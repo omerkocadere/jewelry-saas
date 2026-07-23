@@ -2,7 +2,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <DotnetVersion>10.0.9</DotnetVersion>
+    <DotnetVersion>10.0.10</DotnetVersion>
   </PropertyGroup>
   <!-- ═══════════════════════════════════════════════════════
       DOMAIN
@@ -17,19 +17,19 @@
     <PackageVersion Include="ClosedXML" Version="0.105.0" />
     <PackageVersion Include="MediatR" Version="14.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
-    <PackageVersion Include="Mapster" Version="10.0.10" />
+    <PackageVersion Include="Mapster" Version="10.0.11" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="$(DotnetVersion)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="$(DotnetVersion)" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.16.0" />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.16.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.16.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" Version="1.16.0-beta.1" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.16.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Process" Version="1.16.0-beta.1" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AWS" Version="1.16.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.15.1" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.SqlClient" Version="1.16.0" />
-    <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.7.2" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.17.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.17.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.17.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" Version="1.17.0-beta.1" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.17.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Process" Version="1.17.0-rc.1" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AWS" Version="1.17.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.17.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.SqlClient" Version="1.17.0" />
+    <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.7.3" />
     <!-- HTTP abstractions (IFormFile etc.) -->
     <PackageVersion Include="Microsoft.AspNetCore.Http.Features" Version="5.0.17" />
   </ItemGroup>
@@ -41,23 +41,23 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(DotnetVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(DotnetVersion)" />
     <!-- Caching + localization -->
-    <PackageVersion Include="Microsoft.Extensions.Caching.Hybrid" Version="10.7.0" />
+    <PackageVersion Include="Microsoft.Extensions.Caching.Hybrid" Version="10.8.0" />
     <PackageVersion Include="My.Extensions.Localization.Json" Version="4.1.0" />
     <!-- AWS: S3 storage, CloudFront signing, DI setup -->
-    <PackageVersion Include="AWSSDK.S3" Version="4.0.100.1" />
-    <PackageVersion Include="AWSSDK.Extensions.CloudFront.Signers" Version="4.0.100.1" />
-    <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.100.1" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.0.101.4" />
+    <PackageVersion Include="AWSSDK.Extensions.CloudFront.Signers" Version="4.0.100.6" />
+    <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.100.6" />
     <!-- Sqids: encodes (tenantId, productId) → 5-char public URL slug e.g. "ab12c" -->
     <PackageVersion Include="Sqids" Version="3.2.1" />
     <!-- Image processing: magic-bytes validation, JPEG conversion, EXIF strip, thumbnails -->
     <PackageVersion Include="SixLabors.ImageSharp" Version="4.0.0" />
     <!-- Label generation: 50×30 mm thermal PDF labels with QR codes -->
-    <PackageVersion Include="QuestPDF" Version="2026.6.1" />
+    <PackageVersion Include="QuestPDF" Version="2026.7.1" />
     <!-- QR codes for label URLs (error-correction Q = 25%) -->
     <PackageVersion Include="QRCoder" Version="1.8.0" />
     <!-- Background job orchestration: durable render pipeline + recurring credit-lot expiry sweep -->
-    <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.23" />
-    <PackageVersion Include="Hangfire.SqlServer" Version="1.8.23" />
+    <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.24" />
+    <PackageVersion Include="Hangfire.SqlServer" Version="1.8.24" />
     <!-- Transitive pin: Hangfire.Core pulls Newtonsoft.Json 11.0.1 (NU1903 high-severity). Pin to a safe
          version (transitive pinning is enabled). Hangfire is fully compatible with 13.x. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.3" />
@@ -69,7 +69,11 @@
     <PackageVersion Include="DotNetEnv" Version="3.2.0" />
     <!-- OpenAPI + interactive UI -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="$(DotnetVersion)" />
-    <PackageVersion Include="Scalar.AspNetCore" Version="2.16.8" />
+    <!-- Transitive pin: Microsoft.AspNetCore.OpenApi floors Microsoft.OpenApi at 2.0.0 (NU1903 high-severity,
+         CVE-2026-49451 stack-overflow via circular schema refs). Pin to the latest patched 2.x (fixed in 2.7.5;
+         transitive pinning is enabled). -->
+    <PackageVersion Include="Microsoft.OpenApi" Version="2.11.0" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="2.16.16" />
     <!-- Structured logging -->
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
     <PackageVersion Include="Serilog.Enrichers.Environment" Version="3.0.1" />
@@ -91,14 +95,14 @@
       ANALYSIS
       ═══════════════════════════════════════════════════════ -->
   <ItemGroup Label="Analysis">
-    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.28.0.143324" />
+    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.29.0.143774" />
   </ItemGroup>
   <!-- ═══════════════════════════════════════════════════════
       TESTING
       ═══════════════════════════════════════════════════════ -->
   <ItemGroup Label="Testing">
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
-    <PackageVersion Include="xunit" Version="2.9.2" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="3.0.2" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>
 </Project>
