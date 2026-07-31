@@ -16,7 +16,7 @@ public interface IAiStudioCreditService
     /// </summary>
     Task<Result> ConsumeAsync(
         int tenantId,
-        int amount,
+        decimal amount,
         string reference,
         CancellationToken cancellationToken = default
     );
@@ -35,7 +35,7 @@ public interface IAiStudioCreditService
         int tenantId,
         string consumeReference,
         string refundReference,
-        int? amount = null,
+        decimal? amount = null,
         CancellationToken cancellationToken = default
     );
 
@@ -49,5 +49,5 @@ public interface IAiStudioCreditService
     /// gate and re-checks the balance itself. This only lets job creation reject an obviously unaffordable
     /// request before any upload/storage work runs.
     /// </summary>
-    Task<Result> EnsureSufficientBalanceAsync(int tenantId, int amount, CancellationToken cancellationToken = default);
+    Task<Result> EnsureSufficientBalanceAsync(int tenantId, decimal amount, CancellationToken cancellationToken = default);
 }

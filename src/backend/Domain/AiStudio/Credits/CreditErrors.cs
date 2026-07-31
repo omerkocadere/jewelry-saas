@@ -7,7 +7,7 @@ namespace KuyumSmart.Domain.AiStudio.Credits;
 public static class CreditErrors
 {
     // ─── Consumption ──────────────────────────────────────────────────────────
-    public static Error InsufficientBalance(int requested, int available) =>
+    public static Error InsufficientBalance(decimal requested, decimal available) =>
         Error.PaymentRequired(
             "Credit.Consume.InsufficientBalance",
             "Insufficient credit balance. Requested {0}, available {1}.",

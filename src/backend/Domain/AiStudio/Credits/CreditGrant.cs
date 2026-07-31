@@ -11,7 +11,7 @@ public static class CreditGrant
 {
     public static (CreditLot Lot, CreditTransaction Transaction) Create(
         int tenantId,
-        int credits,
+        decimal credits,
         DateTimeOffset now,
         int validityDays,
         CreditSource source,

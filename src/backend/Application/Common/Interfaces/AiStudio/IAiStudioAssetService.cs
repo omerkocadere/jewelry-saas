@@ -36,12 +36,13 @@ public interface IAiStudioAssetService
     );
 
     /// <summary>
-    /// Validates, normalizes and re-encodes a scene tile thumbnail as WebP (longest side capped at the
-    /// thumbnail dimension) and stores it under a fresh <em>versioned</em> key — a replacement never reuses
-    /// the old URL, so CDN caches can never serve a stale image. Returns the new S3 key; the caller owns
-    /// pointing the tile at it and disposing of the previous object.
+    /// Validates, normalizes and re-encodes a creative direction's cover art as WebP (longest side capped at
+    /// the display dimension, encoded at display quality — it's a prominent, hover-zoomed cover photo, not a
+    /// tiny UI icon) and stores it under a fresh <em>versioned</em> key — a replacement never reuses the old
+    /// URL, so CDN caches can never serve a stale image. Returns the new S3 key; the caller owns pointing the
+    /// direction at it and disposing of the previous object.
     /// </summary>
-    Task<Result<string>> UploadSceneThumbnailAsync(string sceneKey, Stream source, CancellationToken cancellationToken);
+    Task<Result<string>> UploadDirectionCoverAsync(string directionKey, Stream source, CancellationToken cancellationToken);
 
     /// <summary>
     /// Downloads a stored asset, optionally resized so its longest side fits within

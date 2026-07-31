@@ -1,7 +1,7 @@
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
-using KuyumSmart.Domain.AiStudio.Studio.Scenes;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
@@ -56,7 +56,7 @@ public interface IApplicationDbContext
     DbSet<AiStudioJob> AiStudioJobs { get; }
     DbSet<AiStudioAsset> AiStudioAssets { get; }
     DbSet<AiStudioAssetEvent> AiStudioAssetEvents { get; }
-    DbSet<SceneFamily> SceneFamilies { get; }
+    DbSet<CreativeDirection> CreativeDirections { get; }
 
     /// <summary>
     /// Access to Identity Users (returns IUser to avoid tight coupling to Infrastructure).

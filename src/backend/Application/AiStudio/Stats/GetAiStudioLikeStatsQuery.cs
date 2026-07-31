@@ -6,26 +6,12 @@ namespace KuyumSmart.Application.AiStudio.Stats;
 /// <summary>The analytics lens: which card dimension the like-rate table groups by.</summary>
 public enum StatsDimension
 {
-    /// <summary>Scene tile (26 rows) — the default, most actionable view.</summary>
-    Scene = 0,
+    /// <summary>Creative direction key — the default, most actionable view.</summary>
+    Direction = 0,
 
-    /// <summary>Pose clause. Type-scoped by nature (a ring pose and a necklace pose are different lists),
-    /// so the validator requires a JewelryType filter for this lens.</summary>
-    Placement = 1,
+    Channel = 2,
 
-    /// <summary>Composition role (Main/Detail/Styled/TopDown).</summary>
-    Role = 2,
-
-    Palette = 3,
-
-    Lighting = 4,
-
-    /// <summary>Scene card clause (the tile-internal arrangement variant).</summary>
-    Props = 5,
-
-    Channel = 6,
-
-    JewelryType = 7,
+    JewelryType = 3,
 }
 
 /// <summary>One like-rate table row for a single dimension value.</summary>
@@ -34,6 +20,12 @@ public enum StatsDimension
 /// <param name="LikedAssets">Distinct images that received at least one positive signal.</param>
 /// <param name="LikeRatePercent">LikedAssets / Produced × 100 (0 when nothing produced).</param>
 /// <param name="Deleted">Delete events — the negative signal, shown alongside.</param>
+/// <param name="ProductChanged">Distinct images the jeweler flagged as "product came out wrong" (spec §10) —
+/// the negative-fidelity signal. Counted per image, not per click: the report is a repeatable menu action, so
+/// two reports on one image are one broken image.</param>
+/// <param name="ProductChangedRatePercent">ProductChanged / Produced × 100 (0 when nothing produced) — the
+/// actionable "break rate" this signal exists to measure; a high value means the direction/intent/type/channel
+/// tends to distort the product and needs prompt/direction work.</param>
 /// <param name="HasEnoughData">False below the minimum sample (30 produced) — the UI shows a
 /// "not enough data" tag instead of a misleading percentage.</param>
 public sealed record AiStudioLikeStatRow(
@@ -42,6 +34,8 @@ public sealed record AiStudioLikeStatRow(
     int LikedAssets,
     double LikeRatePercent,
     int Deleted,
+    int ProductChanged,
+    double ProductChangedRatePercent,
     bool HasEnoughData
 );
 
@@ -90,12 +84,7 @@ internal sealed class GetAiStudioLikeStatsQueryHandler(IApplicationDbContext dbC
 
         var rows = request.Dimension switch
         {
-            StatsDimension.Scene => await AggregateAsync(events, e => e.SceneKey, cancellationToken),
-            StatsDimension.Placement => await AggregateAsync(events, e => e.Placement, cancellationToken),
-            StatsDimension.Role => await AggregateAsync(events, e => e.Role, cancellationToken),
-            StatsDimension.Palette => await AggregateAsync(events, e => e.Palette, cancellationToken),
-            StatsDimension.Lighting => await AggregateAsync(events, e => e.Lighting, cancellationToken),
-            StatsDimension.Props => await AggregateAsync(events, e => e.Props, cancellationToken),
+            StatsDimension.Direction => await AggregateAsync(events, e => e.CreativeDirectionKey, cancellationToken),
             StatsDimension.Channel => await AggregateAsync(events, e => e.Channel, cancellationToken),
             StatsDimension.JewelryType => await AggregateAsync(events, e => e.JewelryType, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(request), request.Dimension, "Unknown stats dimension."),
@@ -111,11 +100,17 @@ internal sealed class GetAiStudioLikeStatsQueryHandler(IApplicationDbContext dbC
     )
         where TKey : notnull
     {
-        // One grouped query with three conditional aggregates (COUNT(CASE WHEN...) / COUNT(DISTINCT CASE
-        // WHEN...)) instead of three separate round-trips merged in memory — EF Core 10 translates all three
-        // shapes, including the conditional-distinct "liked" count, to a single SQL Server GROUP BY. Every key
+        // One grouped query with four conditional aggregates (COUNT(CASE WHEN...) / COUNT(DISTINCT CASE
+        // WHEN...)) instead of four separate round-trips merged in memory — EF Core 10 translates all four
+        // shapes, including the conditional-distinct counts, to a single SQL Server GROUP BY. Every key
         // with ANY event (produced, liked, or deleted) falls out of the one GroupBy for free, so no separate
         // key-union step is needed either.
+        //
+        // Produced/Deleted are counted raw because they are structurally once-per-asset (the system writes
+        // them on birth and on delete). "Liked" and "ProductChanged" are counted DISTINCT BY ASSET because
+        // both are jeweler-triggered and therefore repeatable — ProductChanged is a plain menu action with
+        // no server-side dedup key, so a double-click appends a second row. Counting those raw would let
+        // ProductChangedRatePercent exceed 100% and overstate the break rate that drives prompt work.
         var results = await events
             .GroupBy(key)
             .Select(g => new
@@ -123,6 +118,10 @@ internal sealed class GetAiStudioLikeStatsQueryHandler(IApplicationDbContext dbC
                 g.Key,
                 Produced = g.Count(e => e.EventType == AiStudioAssetEventType.Produced),
                 Deleted = g.Count(e => e.EventType == AiStudioAssetEventType.Deleted),
+                ProductChanged = g.Where(e => e.EventType == AiStudioAssetEventType.ProductChanged)
+                    .Select(e => e.AssetId)
+                    .Distinct()
+                    .Count(),
                 Liked = g.Where(e => PositiveTypes.Contains(e.EventType)).Select(e => e.AssetId).Distinct().Count(),
             })
             .ToListAsync(cancellationToken);
@@ -136,6 +135,8 @@ internal sealed class GetAiStudioLikeStatsQueryHandler(IApplicationDbContext dbC
                     r.Liked,
                     r.Produced == 0 ? 0 : Math.Round(r.Liked * 100.0 / r.Produced, 1),
                     r.Deleted,
+                    r.ProductChanged,
+                    r.Produced == 0 ? 0 : Math.Round(r.ProductChanged * 100.0 / r.Produced, 1),
                     r.Produced >= MinSample
                 ))
                 .OrderByDescending(r => r.Produced),

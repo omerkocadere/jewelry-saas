@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using KuyumSmart.Domain.AiStudio.Studio;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Rendering;
@@ -27,4 +28,33 @@ public static class JewelryTypeResolver
             "SET" => JewelryType.Set, // Set
             _ => JewelryType.Unknown,
         };
+
+    // The planner's wire vocabulary, in schema order. ONE list drives both directions: the JSON-schema `enum`
+    // the model is constrained to (via CreativePlannerContract) and the parser below. Split, they drift silently
+    // — a schema label with no parser arm degrades to Unknown with no error anywhere.
+    private static readonly (string Label, JewelryType Type)[] PlannerVocabulary =
+    [
+        ("ring", JewelryType.Ring),
+        ("necklace", JewelryType.Necklace),
+        ("earring", JewelryType.Earring),
+        ("bracelet", JewelryType.Bracelet),
+        ("set", JewelryType.Set),
+        ("unknown", JewelryType.Unknown),
+    ];
+
+    /// <summary>The exact <c>jewelryType</c> label set the model may emit — fed straight into both providers'
+    /// JSON schema. Order is preserved so the schema is byte-stable across restarts.</summary>
+    public static readonly string[] PlannerLabels = [.. PlannerVocabulary.Select(v => v.Label)];
+
+    private static readonly FrozenDictionary<string, JewelryType> ByPlannerLabel = PlannerVocabulary.ToFrozenDictionary(
+        v => v.Label,
+        v => v.Type,
+        StringComparer.OrdinalIgnoreCase
+    );
+
+    /// <summary>Maps the planner's wire label (the JSON schema's jewelryType enum string) to the domain
+    /// <see cref="JewelryType"/>. Any unrecognised or missing value degrades to <see cref="JewelryType.Unknown"/>
+    /// so a bad model response never resolves to a wrong guess (unlike Enum.TryParse, which accepts numeric strings).</summary>
+    public static JewelryType FromPlannerLabel(string? label) =>
+        label is not null && ByPlannerLabel.TryGetValue(label.Trim(), out var type) ? type : JewelryType.Unknown;
 }

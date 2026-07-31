@@ -24,8 +24,9 @@ public sealed class CreditTransaction : BaseAuditableEntity<int>, ITenantEntity
 
     public CreditTransactionType Type { get; private set; }
 
-    /// <summary>Signed credit delta: positive for grants (purchase, refund, promo), negative for consumption/expiry.</summary>
-    public int Amount { get; private set; }
+    /// <summary>Signed credit delta: positive for grants (purchase, refund, promo), negative for
+    /// consumption/expiry. Decimal so a premium spend records a fractional movement (e.g. -1.5).</summary>
+    public decimal Amount { get; private set; }
 
     /// <summary>Correlation reference (e.g. AI Studio job id, purchase id) tying related entries together.</summary>
     public string? Reference { get; private set; }
@@ -44,7 +45,7 @@ public sealed class CreditTransaction : BaseAuditableEntity<int>, ITenantEntity
         int tenantId,
         CreditLot? lot,
         CreditTransactionType type,
-        int amount,
+        decimal amount,
         string? reference = null,
         string? description = null
     )

@@ -287,7 +287,7 @@
             [options]="tenantUsers()"
             optionLabel="fullName"
             optionValue="id"
-            [placeholder]="t('productList.createdByFilter')"
+            [placeholder]="t('common.createdBy')"
             [filter]="true"
             [showClear]="true"
             appendTo="body"
@@ -296,7 +296,7 @@
         } @else {
           <app-user-autocomplete
             [formControl]="createdByUserIdCtrl"
-            [placeholder]="t('productList.createdByFilter')"
+            [placeholder]="t('common.createdBy')"
             appendTo="body"
             class="w-full"
           />

@@ -44,8 +44,8 @@ public static class CacheTags
     /// <summary>AI Studio prepaid credit package catalog cache (global — SuperAdmin-managed).</summary>
     public const string CreditPackages = "credit-packages";
 
-    /// <summary>AI Studio scene tile catalog cache (global — seed + SuperAdmin-managed).</summary>
-    public const string AiStudioScenes = "ai-studio-scenes";
+    /// <summary>AI Studio creative direction catalog cache (global — seed + SuperAdmin-managed).</summary>
+    public const string AiStudioDirections = "ai-studio-directions";
 
     /// <summary>Subscription status cache per tenant (tenant-scoped by key, but not via ITenantScoped pipeline).</summary>
     public const string SubscriptionStatus = "subscription-status";

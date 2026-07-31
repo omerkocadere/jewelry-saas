@@ -30,6 +30,7 @@ public sealed partial class AiStudioJobRunner(
     ApplicationDbContext dbContext,
     IAiImageProvider provider,
     ISceneComposer composer,
+    ICreativeSetPlanner planner,
     IAiStudioAssetService assets,
     IAiStudioCreditService credits,
     IServiceScopeFactory scopeFactory,
@@ -117,18 +118,30 @@ public sealed partial class AiStudioJobRunner(
     // Render pipelines
     // ============================================================
 
+    /// <summary>The hidden fallback creative direction (spec §4) a job renders against when its
+    /// <see cref="AiStudioJob.CreativeDirectionKey"/> is blank, or when the chosen direction no longer exists.</summary>
+    private const string AutoDirectionKey = "auto";
+
     private async Task RenderAsync(AiStudioJob job, CancellationToken cancellationToken)
     {
-        // 0. Resolve the render spec from the job's scene tile. Validated at job creation and delete-restricted,
-        //    so a missing scene here is a hard render failure.
-        var scene = await dbContext
-            .SceneFamilies.AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == job.SceneFamilyId, cancellationToken);
-        if (scene is null)
-        {
-            var error = AiStudioErrors.SceneMissing(job.SceneFamilyId);
-            throw new InvalidOperationException($"[scene] {error.Code}: {error.DeveloperMessage}");
-        }
+        // 0. Resolve the creative direction (spec §4) this job renders against. Blank key resolves to the
+        //    hidden "auto" row; a key that no longer exists (direction force-removed after job creation)
+        //    degrades to "auto" too, rather than hard-failing a job whose choice vanished out of band.
+        var directionKey = string.IsNullOrWhiteSpace(job.CreativeDirectionKey)
+            ? AutoDirectionKey
+            : job.CreativeDirectionKey;
+        var direction =
+            await dbContext
+                .CreativeDirections.AsNoTracking()
+                .FirstOrDefaultAsync(d => d.Key == directionKey, cancellationToken)
+            ?? await dbContext
+                .CreativeDirections.AsNoTracking()
+                .FirstOrDefaultAsync(d => d.Key == AutoDirectionKey, cancellationToken);
+        if (direction is null)
+            throw new InvalidOperationException(
+                $"[direction] AiStudio.Render.DirectionMissing: neither '{directionKey}' nor the fallback "
+                    + $"'{AutoDirectionKey}' creative direction exists."
+            );
 
         // Channel recipe (shared by every variation): output shape/size, quality tier, credit cost, per-tier fal
         // model — one source of truth so the charge, the provider request and the recorded asset agree.
@@ -139,26 +152,62 @@ public sealed partial class AiStudioJobRunner(
 
         var reproduce = await LoadReproduceRecipeAsync(job, cancellationToken);
 
+        // Defensive keyless-job guard, moved ahead of composing: the creative-set planner needs a real image URL
+        // (vision), so the presign below must happen before the plan/brief are built, not during Validating.
+        if (string.IsNullOrEmpty(job.SourceImageKey))
+            throw new InvalidOperationException(
+                $"[source-download] {AiStudioErrors.SourceImageMissing.Code}: {AiStudioErrors.SourceImageMissing.DeveloperMessage}"
+            );
+
+        // Presigned S3 URL (15 min TTL): fal.ai fetches the source directly — the server never downloads it. The
+        // creative-set planner (vision) sees this same URL for a product-appropriate plan.
+        var sourceUrl = assets.GetExternalDownloadUrl(job.SourceImageKey);
+
+        // Plan N genuinely-different creative scenes for this job (the creative layer only — identity, angle and
+        // final-prompt assembly stay deterministic in the composer below). The planner is fallback-safe
+        // internally (degrades to FallbackScenePlanner on any LLM failure), so the render stays robust either way.
+        var directionBrief = DirectionBrief.From(direction);
+        var setRequest = new CreativeSetRequest(
+            sourceUrl,
+            directionBrief,
+            job.VariationCount,
+            job.UserDirection,
+            job.Channel
+        );
+        // Reproduce ("generate in this style") pins the source recipe's plan/angle in the composer, so the planner's
+        // output is discarded — skip the paid vision LLM call entirely (no cost, no latency, no tenant image sent to
+        // the sub-processor) and use cheap deterministic plans, which also correctly cover a legacy recipe with no
+        // stored Plan (the composer degrades to these). Fresh renders call the real planner. Reproduce never ran
+        // vision, so it has no DETECTED metal colour — Unknown is honest there. JewelryType is different: it is
+        // not a vision-only fact, so the job's already-resolved type (category-derived, or carried from the
+        // source) is passed through rather than thrown away. The backfill just below is deliberately gated on
+        // `reproduce is null` — there is no detection result to backfill from on this branch.
+        var result =
+            reproduce is null
+                ? await planner.PlanSetAsync(setRequest, cancellationToken)
+                : new CreativeSetResult(job.JewelryType, MetalColour.Unknown, FallbackScenePlanner.Plan(setRequest));
+
+        // Category-first: a product-path type (or explicit) already resolved wins; the planner's vision detection
+        // only fills an upload-path Unknown. Backfilling the tracked job persists it before PersistVariationsAsync
+        // snapshots the asset, so stats (grouped by JewelryType) keep working.
+        if (reproduce is null && job.JewelryType == JewelryType.Unknown && result.JewelryType != JewelryType.Unknown)
+            job.JewelryType = result.JewelryType;
+
+        // Metal colour is transient and product-specific: never reuse an old recipe's colour on a reproduce.
+        var metalColour = reproduce is null ? result.MetalColour : MetalColour.Unknown;
+
         // Compose N genuinely-different variation prompts. JobId seeds the recipe draws (playbook §5.6) — two
-        // jobs on the same tile draw different combinations.
-        var brief = new SceneBrief(
+        // jobs on the same direction draw different combinations.
+        var brief = new CreativeBrief(
             job.Id,
-            new SceneFamilyBrief(
-                scene.Key,
-                scene.SceneSentence,
-                scene.PropPool,
-                scene.PalettePool,
-                scene.Avoid,
-                scene.CompatibleLightModes,
-                scene.PlacementPool
-            ),
+            directionBrief,
             job.Channel,
             job.VariationCount,
             job.JewelryType,
-            job.PinnedRole,
-            job.Mode,
+            metalColour,
             job.UserDirection,
-            Reproduce: reproduce
+            result.Plans,
+            reproduce
         );
         var composed = composer.Compose(brief);
 
@@ -169,22 +218,15 @@ public sealed partial class AiStudioJobRunner(
                 modelId,
                 channelDef.Width,
                 channelDef.Height,
-                channelDef.Tier
+                channelDef.Tier,
+                v.SystemPrompt
             ))
             .ToList();
 
-        // 1. Validating — presign the stored source (defensive keyless-job guard). No credits charged yet, so
-        //    nothing to refund on failure here.
+        // 1. Validating — the source-key presence was already checked above, so this transition never charges
+        //    credits for a keyless job.
         EnsureSuccess(job.StartValidating());
         await dbContext.SaveChangesAsync(cancellationToken);
-
-        if (string.IsNullOrEmpty(job.SourceImageKey))
-            throw new InvalidOperationException(
-                $"[source-download] {AiStudioErrors.SourceImageMissing.Code}: {AiStudioErrors.SourceImageMissing.DeveloperMessage}"
-            );
-
-        // Presigned S3 URL (15 min TTL): fal.ai fetches the source directly — the server never downloads it.
-        var sourceUrl = assets.GetExternalDownloadUrl(job.SourceImageKey);
 
         // 2. RemovingBackground.
         EnsureSuccess(job.StartBackgroundRemoval());
@@ -212,7 +254,7 @@ public sealed partial class AiStudioJobRunner(
             job,
             renders,
             composed,
-            new VariationStamp(modelId, scene.Key, channelDef.Tier),
+            new VariationStamp(modelId, direction.Key, channelDef.Tier),
             cancellationToken
         );
 
@@ -254,7 +296,7 @@ public sealed partial class AiStudioJobRunner(
 
     /// <summary>
     /// Iterate-edit pipeline ("Düzenle", playbook §5.7): one instructed change applied to a finished render.
-    /// Shorter than the render path by design — no scene tile, no reproduce recipe, and no background removal
+    /// Shorter than the render path by design — no creative direction, no reproduce recipe, and no background removal
     /// (the input is already a finished image; extracting the product would destroy the scene the edit must
     /// keep). Source bytes come from the edited asset's stored object directly; the prompt comes from
     /// <see cref="ISceneComposer.ComposeEdit"/>; cost is one variation on the inherited channel. Charge,
@@ -267,18 +309,20 @@ public sealed partial class AiStudioJobRunner(
         var channelDef = AiStudioChannels.Definition(job.Channel);
         var modelId = options.CurrentValue.FalAi.ModelForTier(channelDef.Tier);
 
-        // Source asset's audit fields pass through onto the edited variation: same role, same recipe (the look
-        // is unchanged), same scene snapshot.
+        // Source asset's audit fields pass through onto the edited variation: same recipe (the look is
+        // unchanged), same creative direction.
         var source = await LoadSourceAssetAsync(job, "edit-source", cancellationToken);
 
-        // Compose the edit prompt BEFORE any charge — a compose fault must never cost credits.
-        var instruction =
-            JewelryRenderRules.NormalizeDirection(job.EditInstruction)
-            ?? throw new InvalidOperationException(
+        // Compose the edit prompt BEFORE any charge — a compose fault must never cost credits. EditInstruction
+        // is validator-guaranteed non-blank at job creation (see CreateAiStudioEditJobCommand); reaching here
+        // blank means creation was interrupted before that check landed.
+        if (string.IsNullOrWhiteSpace(job.EditInstruction))
+            throw new InvalidOperationException(
                 "[edit-compose] Edit job has no instruction; creation should have validated it."
             );
+        var instruction = JewelryIdentityRules.NormalizeDirection(job.EditInstruction);
         var composed = composer.ComposeEdit(
-            new EditBrief(job.Id, job.JewelryType, instruction, source.Role, source.RecipeJson)
+            new EditBrief(job.Id, job.JewelryType, instruction, source.RecipeJson, source.Angle)
         );
         var specs = new[]
         {
@@ -288,7 +332,8 @@ public sealed partial class AiStudioJobRunner(
                 modelId,
                 channelDef.Width,
                 channelDef.Height,
-                channelDef.Tier
+                channelDef.Tier,
+                composed.SystemPrompt
             ),
         };
 
@@ -312,7 +357,7 @@ public sealed partial class AiStudioJobRunner(
             job,
             renders,
             [composed],
-            new VariationStamp(modelId, source.SceneKeySnapshot, channelDef.Tier),
+            new VariationStamp(modelId, source.CreativeDirectionKey, channelDef.Tier),
             cancellationToken
         );
 
@@ -333,13 +378,15 @@ public sealed partial class AiStudioJobRunner(
         var channelDef = AiStudioChannels.Definition(job.Channel);
         var modelId = options.CurrentValue.FalAi.UpscaleModelId;
 
-        // Source asset's audit fields pass through onto the 4K master: same role, same recipe (the look is
-        // identical by definition), same scene snapshot.
+        // Source asset's audit fields pass through onto the 4K master: same recipe (the look is identical by
+        // definition), same creative direction.
         var source = await LoadSourceAssetAsync(job, "upscale-source", cancellationToken);
 
         // Provenance for the persisted master. No prompt and Seed = 0 — a pixel upscale composes nothing and no
-        // seed is sent to the upscaler; 0 honestly marks a non-generative row rather than fabricating one.
-        var composed = new RenderVariation(string.Empty, 0, source.Role, source.RecipeJson);
+        // seed is sent to the upscaler; 0 honestly marks a non-generative row rather than fabricating one. The
+        // master's angle is the source's angle by definition (identical look) — carried from the source asset's
+        // own denormalized column, no recipe re-parse.
+        var composed = new RenderVariation(string.Empty, string.Empty, 0, source.RecipeJson, source.Angle);
 
         // 1+2. Validating (presign the source; the provider only probes its header, fal downloads the full
         //      bytes) + skip background removal. 3. Charge the flat upscale cost, enter Rendering.
@@ -354,7 +401,7 @@ public sealed partial class AiStudioJobRunner(
             job,
             [upscaled],
             [composed],
-            new VariationStamp(modelId, source.SceneKeySnapshot, channelDef.Tier),
+            new VariationStamp(modelId, source.CreativeDirectionKey, channelDef.Tier),
             cancellationToken
         );
 
@@ -368,7 +415,7 @@ public sealed partial class AiStudioJobRunner(
 
     /// <summary>
     /// Recipe-reuse ("generate in the style of this image"): when the job reproduces a previous render, load
-    /// that asset's recipe so the composer pins its scene dimensions onto the new product. Bypasses the tenant
+    /// that asset's recipe so the composer pins its direction, plan and look onto the new product. Bypasses the tenant
     /// filter (no tenant context on the background thread) but re-scopes by <c>TenantId</c> as defence-in-depth,
     /// so a stale/forged <c>SourceRecipeAssetId</c> can never read another tenant's recipe. Missing/garbage
     /// recipe degrades gracefully to a normal, freshly-sampled render.
@@ -395,7 +442,7 @@ public sealed partial class AiStudioJobRunner(
     }
 
     /// <summary>The source asset's audit fields a derived pipeline (edit, upscale) passes through onto its
-    /// result: role, recipe, scene snapshot. Same tenant re-scoping as <see cref="LoadReproduceRecipeAsync"/>.
+    /// result: recipe, creative direction key. Same tenant re-scoping as <see cref="LoadReproduceRecipeAsync"/>.
     /// Throws when the asset vanished between create and render — no credits charged yet, so nothing to refund.</summary>
     private async Task<SourceAssetAudit> LoadSourceAssetAsync(
         AiStudioJob job,
@@ -407,7 +454,7 @@ public sealed partial class AiStudioJobRunner(
             .AiStudioAssets.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.Id == job.SourceAssetId && a.TenantId == job.TenantId)
-            .Select(a => new SourceAssetAudit(a.Role, a.RecipeJson, a.SceneKeySnapshot))
+            .Select(a => new SourceAssetAudit(a.RecipeJson, a.CreativeDirectionKey, a.Angle))
             .SingleOrDefaultAsync(cancellationToken);
         if (source is null)
         {
@@ -419,7 +466,7 @@ public sealed partial class AiStudioJobRunner(
     }
 
     /// <summary>Audit pass-through from a derived job's source asset onto its result (see <see cref="LoadSourceAssetAsync"/>).</summary>
-    private sealed record SourceAssetAudit(CompositionRole Role, string RecipeJson, string SceneKeySnapshot);
+    private sealed record SourceAssetAudit(string RecipeJson, string CreativeDirectionKey, AngleFreedom Angle);
 
     /// <summary>Derived pipelines' (edit, upscale) shared prologue — steps 1+2: Validating presigns the source
     /// asset's stored object (fal fetches it directly), then background removal is skipped as an in-memory
@@ -451,7 +498,7 @@ public sealed partial class AiStudioJobRunner(
     /// change tracker — <paramref name="job"/> stays attached through to Complete.</summary>
     private async Task ChargeAndStartRenderingAsync(
         AiStudioJob job,
-        int totalCredits,
+        decimal totalCredits,
         CancellationToken cancellationToken
     )
     {
@@ -556,11 +603,11 @@ public sealed partial class AiStudioJobRunner(
                         Seed = v.Seed,
                         ComposedPrompt = v.Prompt.Truncate(2000),
                         RecipeJson = v.RecipeJson,
-                        SceneKeySnapshot = stamp.SceneKey,
+                        CreativeDirectionKey = stamp.DirectionKey,
                         Channel = job.Channel,
                         JewelryType = job.JewelryType,
                         Tier = stamp.Tier,
-                        Role = v.Role,
+                        Angle = v.Angle, // angle-freedom budget this variation rendered under (provenance)
                         // SourceRecipeAssetId (reference slice) / IsFavorite (favorite slice): defaults.
                     }
                 );
@@ -574,7 +621,7 @@ public sealed partial class AiStudioJobRunner(
     }
 
     /// <summary>Per-job facts stamped identically onto every persisted variation asset.</summary>
-    private readonly record struct VariationStamp(string ModelId, string SceneKey, AiImageTier Tier);
+    private readonly record struct VariationStamp(string ModelId, string DirectionKey, AiImageTier Tier);
 
     // ============================================================
     // Failure handling
@@ -691,7 +738,7 @@ public sealed partial class AiStudioJobRunner(
         LogLevel.Error,
         "AiStudioJobRunner: refund of {Credits} credit(s) for failed job {JobId} (tenant {TenantId}) failed; manual reconciliation needed."
     )]
-    private partial void LogRefundFailed(int jobId, int tenantId, int credits);
+    private partial void LogRefundFailed(int jobId, int tenantId, decimal credits);
 
     [LoggerMessage(LogLevel.Error, "AiStudioJobRunner: failure handling for job {JobId} threw.")]
     private partial void LogFailHandlingFailed(Exception exception, int jobId);
@@ -725,5 +772,5 @@ public sealed partial class AiStudioJobRunner(
         LogLevel.Error,
         "AiStudioJobRunner: per-variation refund of {Credits} credit(s) for partially-failed job {JobId} (tenant {TenantId}) failed; manual reconciliation needed."
     )]
-    private partial void LogPartialRefundFailed(int jobId, int tenantId, int credits);
+    private partial void LogPartialRefundFailed(int jobId, int tenantId, decimal credits);
 }

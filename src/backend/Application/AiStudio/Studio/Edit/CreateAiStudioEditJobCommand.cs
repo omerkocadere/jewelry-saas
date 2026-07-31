@@ -43,14 +43,14 @@ internal sealed class CreateAiStudioEditJobCommandHandler(
         // handler has NO storage side effects at all (the job's source IS the existing asset image), so
         // nothing ever needs compensation before the single save below.
 
-        // Select projects the join's SceneFamilyId/JewelryType directly — one round-trip, no full Job fetch.
+        // Select projects the join's CreativeDirectionKey/JewelryType directly — one round-trip, no full Job fetch.
         var loaded = await dbContext
             .AiStudioAssets.AsNoTracking()
             .Where(a => a.Id == request.SourceAssetId)
             .Select(a => new
             {
                 Asset = a,
-                JobSceneFamilyId = a.Job!.SceneFamilyId,
+                JobCreativeDirectionKey = a.Job!.CreativeDirectionKey,
                 JobJewelryType = a.Job.JewelryType,
             })
             .FirstOrDefaultAsync(cancellationToken);
@@ -60,7 +60,7 @@ internal sealed class CreateAiStudioEditJobCommandHandler(
 
         var source = loaded.Asset;
 
-        // Cost = one variation on the inherited channel (Social=1, Premium=2) — the same table the runner
+        // Cost = one variation on the inherited channel (Social=1.0, Premium=1.5) — the same table the runner
         // charges from, so the pre-check can never disagree with the charge.
         var creditCost = AiStudioChannels.CreditCost(source.Channel);
         var balanceCheck = await credits.EnsureSufficientBalanceAsync(tenantId, creditCost, cancellationToken);
@@ -75,13 +75,13 @@ internal sealed class CreateAiStudioEditJobCommandHandler(
             Kind = AiStudioJobKind.Edit,
             SourceAssetId = request.SourceAssetId,
             // Stored as given (the validator guarantees non-blank, ≤500 chars) — whitespace-collapse happens
-            // once, at render time (AiStudioJobRunner, via JewelryRenderRules.NormalizeDirection), the same
+            // once, at render time (AiStudioJobRunner, via JewelryIdentityRules.NormalizeDirection), the same
             // place UserDirection is normalized. Doing it here too would just be redone downstream.
             EditInstruction = request.Instruction,
             // The asset's stored image is the edit input — referenced in place, never copied. If the asset is
             // deleted while this job waits, the render fails cleanly and refunds (rare, acceptable).
             SourceImageKey = source.AssetKey,
-            SceneFamilyId = loaded.JobSceneFamilyId,
+            CreativeDirectionKey = loaded.JobCreativeDirectionKey,
             Channel = source.Channel,
             JewelryType = loaded.JobJewelryType,
             VariationCount = 1,

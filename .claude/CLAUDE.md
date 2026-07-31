@@ -27,9 +27,6 @@ If there is even a 1% chance a skill applies to what you are doing, you MUST inv
 
 Invoke skills **before** any response, exploration, clarification, or code change. Skills tell you HOW to approach the task — read them before you act.
 
-> [!CAUTION]
-> **NEVER commit automatically.** Do not run `git commit` or any git write command unless the user explicitly asks.
-
 ---
 
 ## Agent Rules
@@ -149,6 +146,7 @@ Deep-dive docs in `docs/` — prefer linking over duplicating.
 | [COOKIE-AUTH-MIGRATION.md](../docs/COOKIE-AUTH-MIGRATION.md)                   | Cookie auth architecture, SameSite behavior, CSRF rationale, identity endpoint flow, logout mechanism                                                                                                                                                                                                                |
 | [CROSS-TAB-AUTH-SYNC.md](../docs/CROSS-TAB-AUTH-SYNC.md)                       | Cross-tab auth state sync via `BroadcastChannel` (login/logout/impersonation propagation)                                                                                                                                                                                                                            |
 | [INVENTORY-SCAN.md](../docs/INVENTORY-SCAN.md)                                 | RFID + QR inventory scan workflows, API endpoints, snapshot logic, StateChanged handling                                                                                                                                                                                                                             |
+| [RFID-DEVICE-PRODUCT-IMAGE.md](../docs/RFID-DEVICE-PRODUCT-IMAGE.md)           | Hand-off brief for the Android RFID terminal team/agent: how to show a product photo from a scanned tag (EPC → ShortCode → image endpoint), contract, caching, rate limits                                                                                                                                           |
 | [IMPERSONATION.md](../docs/IMPERSONATION.md)                                   | SuperAdmin impersonation flow and session semantics                                                                                                                                                                                                                                                                  |
 | [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)             | Single active session per user (last-login-wins)                                                                                                                                                                                                                                                                     |
 | [EF-GLOBAL-QUERY-FILTER-WARNING.md](../docs/EF-GLOBAL-QUERY-FILTER-WARNING.md) | EF Core global query filter + required navigation warning and mitigation                                                                                                                                                                                                                                             |

@@ -59,11 +59,17 @@
         <th scope="col" class="text-right" style="width: 8rem">
           {{ t('platform.aiStats.column.deleted') }}
         </th>
+        <th scope="col" class="text-right" style="width: 8rem">
+          {{ t('platform.aiStats.column.productChanged') }}
+        </th>
+        <th scope="col" class="text-right" style="width: 10rem">
+          {{ t('platform.aiStats.column.breakRate') }}
+        </th>
       </tr>
     </ng-template>
     <ng-template #emptymessage>
       <tr>
-        <td colspan="5" class="text-center">
+        <td colspan="7" class="text-center">
           <div class="p-6">
             <i class="pi pi-chart-bar text-surface-400 mb-2 text-4xl"></i>
             <p class="text-surface-600">{{ t('platform.aiStats.empty') }}</p>
@@ -73,7 +79,7 @@
     </ng-template>
     <ng-template #body let-row>
       <tr>
-        <!-- Pose/card/palette values are prompt clauses (English by design); scene/enum values are keys. -->
+        <!-- Direction/Channel/JewelryType values are shown as their raw key. -->
         <td class="max-w-xl truncate" [title]="row.value">{{ row.value }}</td>
         <td class="text-right">{{ row.produced | number }}</td>
         <td class="text-right">{{ row.likedAssets | number }}</td>
@@ -90,6 +96,26 @@
           }
         </td>
         <td class="text-right" [class.text-red-600]="row.deleted > 0">{{ row.deleted | number }}</td>
+        <td class="text-right" [class.text-red-600]="row.productChanged > 0">
+          {{ row.productChanged | number }}
+        </td>
+        <!-- Break rate (spec §10): how often this direction/intent/type/channel distorted the product. Red when
+             there's enough data and it's non-zero — the actionable "fix this direction's prompt" signal. -->
+        <td
+          class="text-right font-medium"
+          [class.text-red-600]="row.hasEnoughData && row.productChangedRatePercent > 0"
+        >
+          @if (row.hasEnoughData) {
+            {{ row.productChangedRatePercent | number: '1.0-1' }}%
+          } @else {
+            <p-tag
+              [value]="t('platform.aiStats.notEnoughData')"
+              severity="secondary"
+              [rounded]="true"
+              [pTooltip]="t('platform.aiStats.notEnoughDataHint')"
+            />
+          }
+        </td>
       </tr>
     </ng-template>
   </p-table>

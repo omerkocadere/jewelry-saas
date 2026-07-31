@@ -1,4 +1,20 @@
+import { Signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormGroup } from '@angular/forms';
+
+/**
+ * Exposes a reactive form control's value as a signal, seeded from the control's CURRENT value.
+ *
+ * `valueChanges` does not replay, so a plain `toSignal(ctrl.valueChanges)` needs an `initialValue` — and
+ * hand-writing that literal at each call site is where this drifts: the literal silently stops matching the day
+ * the control's default changes. Reading `control.value` keeps the two in step by construction.
+ *
+ * Must be called in an injection context (it is a `toSignal` wrapper), i.e. as a field initializer or inside a
+ * constructor — the same rule the raw call already had.
+ */
+export function controlSignal<T>(control: AbstractControl<T>): Signal<T> {
+  return toSignal(control.valueChanges, { initialValue: control.value });
+}
 
 export function markAllControlsAsDirty(abstractControl: AbstractControl): void {
   // Only update its own state

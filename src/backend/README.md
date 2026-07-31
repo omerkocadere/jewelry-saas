@@ -60,12 +60,12 @@ Run these commands from the repository root (project workspace root). When runni
 
 ## Secret Management
 
-Secrets live in **`src/backend/.env`** — loaded at startup by DotNetEnv (`Env.TraversePath().NoClobber().Load()` in `Program.cs`). The file is git-ignored, and real OS/CI environment variables take precedence over it (`NoClobber`). Edit the file directly; see it for the full key list.
+Secrets live in **`src/backend/Api/.env`** — loaded at startup by DotNetEnv (`Env.TraversePath().NoClobber().Load()` in `Program.cs`). The file is git-ignored, and real OS/CI environment variables take precedence over it (`NoClobber`). Edit the file directly; see it for the full key list.
 
 Nested configuration keys use `__` (double underscore) instead of `:`:
 
 ```bash
-# src/backend/.env   (values redacted)
+# src/backend/Api/.env   (values redacted)
 ConnectionStrings__ProdConnection=...
 ConnectionStrings__TestConnection=...
 SuperAdmin__Email=...          # used by SuperAdminSeeder to create/update the SuperAdmin on startup
@@ -74,6 +74,7 @@ AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 AWS__CloudFront__PrivateKeyPem=...
 AiStudio__FalAi__ApiKey=...
+DeviceAuth__Key=...            # shared secret the RFID handheld sends as X-Device-Key; REQUIRED — the app will not start without it
 ```
 
 Notes:

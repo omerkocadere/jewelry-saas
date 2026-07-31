@@ -1,4 +1,3 @@
-using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 
@@ -6,7 +5,7 @@ namespace KuyumSmart.Application.AiStudio.Studio.Events;
 
 /// <summary>
 /// The single writer of the like-rate analytics log: turns every published asset event into one append-only
-/// <see cref="AiStudioAssetEvent"/> row, denormalizing the asset's birth identity (scene/pose/palette/…)
+/// <see cref="AiStudioAssetEvent"/> row, denormalizing the asset's birth identity (creative direction/channel/…)
 /// so aggregation never needs the asset row or JSON parsing. Runs post-commit via the best-effort notifier —
 /// a failure here is logged by the notifier and never fails the business action.
 /// </summary>
@@ -30,27 +29,16 @@ internal sealed class RecordAiStudioAssetEvent(IApplicationDbContext dbContext, 
         return dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    private AiStudioAssetEvent BuildEvent(AiStudioAsset asset, AiStudioAssetEventType eventType)
-    {
-        // Recipe-less rows (legacy/stub) degrade to empty dimensions rather than being dropped — the
-        // scene/role/channel columns still carry them in the aggregates.
-        var recipe = RenderRecipe.FromJson(asset.RecipeJson);
-
-        return new AiStudioAssetEvent
+    private AiStudioAssetEvent BuildEvent(AiStudioAsset asset, AiStudioAssetEventType eventType) =>
+        new()
         {
             TenantId = asset.TenantId,
             AssetId = asset.Id,
             JobId = asset.JobId,
             EventType = eventType,
             OccurredAt = timeProvider.GetUtcNow(),
-            SceneKey = asset.SceneKeySnapshot,
-            Role = asset.Role,
+            CreativeDirectionKey = asset.CreativeDirectionKey,
             Channel = asset.Channel,
             JewelryType = asset.JewelryType,
-            Placement = recipe?.Placement ?? string.Empty,
-            Palette = recipe?.Palette ?? string.Empty,
-            Props = recipe?.Props ?? string.Empty,
-            Lighting = recipe?.Lighting ?? string.Empty,
         };
-    }
 }

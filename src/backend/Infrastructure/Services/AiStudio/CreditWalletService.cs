@@ -40,7 +40,7 @@ public sealed partial class CreditWalletService(
 
     public async Task<Result> ConsumeAsync(
         int tenantId,
-        int amount,
+        decimal amount,
         string reference,
         CancellationToken cancellationToken = default
     )
@@ -84,7 +84,7 @@ public sealed partial class CreditWalletService(
         int tenantId,
         string consumeReference,
         string refundReference,
-        int? amount = null,
+        decimal? amount = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -162,7 +162,7 @@ public sealed partial class CreditWalletService(
 
     public async Task<Result> EnsureSufficientBalanceAsync(
         int tenantId,
-        int amount,
+        decimal amount,
         CancellationToken cancellationToken = default
     )
     {
@@ -191,7 +191,7 @@ public sealed partial class CreditWalletService(
     /// </summary>
     private Task<Result> WithRetryAsync(
         int tenantId,
-        int amount,
+        decimal amount,
         Func<ApplicationDbContext, CancellationToken, Task<Result>> attempt,
         CancellationToken cancellationToken
     ) =>
@@ -266,5 +266,5 @@ public sealed partial class CreditWalletService(
         LogLevel.Warning,
         "Credit wallet concurrency conflict exhausted retries for tenant {TenantId} (amount {Amount})."
     )]
-    private partial void LogConcurrencyExhausted(int tenantId, int amount);
+    private partial void LogConcurrencyExhausted(int tenantId, decimal amount);
 }

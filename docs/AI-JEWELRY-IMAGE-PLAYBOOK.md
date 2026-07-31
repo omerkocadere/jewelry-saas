@@ -1,15 +1,27 @@
 # AI Kuyum Görsel Üretim Playbook'u
 
 > **Ne bu doküman:** KuyumSmart AI Studio'nun ürettiği görselin **standardı** — sistem buna göre kurulur, her değişiklik
-> buna göre yargılanır. Kanıt tabanı, girdi çekimi, vendor prompt reçetesi, yaratıcı standart (ürün tipi, kompozisyon
-> rolleri, sahne kataloğu, iki-mod varyasyon, kimlik-kilit) ve model seçimi tek referansta toplanır.
+> buna göre yargılanır. Kanıt tabanı, girdi çekimi, vendor prompt reçetesi, yaratıcı standart (ürün tipi, yaratıcı
+> yönler, plan-güdümlü set çeşitliliği, kimlik-kilit) ve model seçimi tek referansta toplanır.
 > **İmplementasyon:** [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) (kredi, pipeline, entity, composer sınıfları, config).
-> **Bugünkü model önerisi:** **Nano Banana 2** (sosyal + premium). Gerekçe: §6 tablosu.
-> **Son güncelleme:** 2026-07-09 (sahne-sahipli yerleşim havuzu — Levitasyon/Su tip yerleşimi yerine kendi
-> yerleşim kartlarını taşır, §5.5; temas-gölgesi cümlesi ışık-nötr. **v2** kanıt tabanı: 2026-07-02, sıfırdan kuruldu).
+> **Bugünkü model önerisi:** **Nano Banana 2** (`fal-ai/nano-banana-2/edit`, sosyal + premium). Gerekçe: §6 tablosu.
+> **Son güncelleme:** 2026-07-26 (**Yaratıcı yön kataloğu yeniden tasarımı** — §5.5'teki 8 gevşek "ruh hali" yönü
+> **10 somut sunum yönüne** (+ gizli `auto`) dönüştü: her yön artık gerçek bir yüzey/kurulum adlandırır, ruh hali
+> ayrı bir karo değil yönün doğal sıcaklığından + serbest metinden gelir. Mekanizma **değişmedi** — yalnız katalog
+> içeriği. Spec `docs/superpowers/specs/2026-07-26-ai-studio-direction-catalog-rework-design.md`.
+> **Önceki:** 2026-07-25 **CreativeSetPlanner + Planlayıcı v2** — set-seviyesi çeşitlilik sabit `VariationIntent`
+> dörtlüsünden job başına tek çağrıda tüm varyasyonları kaynak görselle birlikte gören bir **vision LLM**'e
+> (`ICreativeSetPlanner` → Claude Haiku 4.5) taşındı; aynı gün, aynı tek çağrı ürünün `jewelryType`'ını VE
+> `metalColour`'ını da tespit etmeye başladı — metal rengi `system_prompt`'a pozitif bir kilit oldu (sarı-altın→bakır
+> sürüklenmesini kapatan kanıtlı düzeltme) ve manuel tip seçici kaldırıldı. §5 yeniden yazıldı — spec
+> `docs/superpowers/specs/2026-07-25-ai-studio-creative-set-planner-design.md`,
+> `docs/superpowers/specs/2026-07-25-ai-studio-planner-v2-type-metal-colour-design.md`.
+> **Daha önceki:** 2026-07-24 Motor v2 yeniden tasarımı — 26 katı sahne karosu → 8 gevşek yaratıcı yön, kompozisyon
+> rolleri/ışık modları kaldırıldı, ürün-sıkı/sahne-gevşek kısa prompt; cutout varsayılan KAPALI/doğrudan-gönder §2.
+> **v2** kanıt tabanı: 2026-07-02, sıfırdan kuruldu).
 
 Bölümler: **0** Kanıt tabanı nasıl kuruldu · **1** Fotoğraf konsensüsü (n=22) · **2** Nasıl çalışıyor ·
-**3** Girdi: kuyumcunun fotoğrafı · **4** Vendor prompt reçetesi · **5** Yaratıcı standart v2 ·
+**3** Girdi: kuyumcunun fotoğrafı · **4** Vendor prompt reçetesi · **5** Yaratıcı standart (Motor v2) ·
 **6** Model tablosu · **7** Kaynaklar (iddia-etiketli) · **8** Bakım.
 
 ---
@@ -70,7 +82,7 @@ Profesyonel kuyum fotoğrafçılığının 22 bağımsız kaynağından çıkan 
 | Kural | Kanıt | Not |
 |---|---|---|
 | **Yumuşak/difüz ana ışık** | **18/22** | Softbox/ışık çadırı dili; prompt default'u |
-| **Yansıma kontrolü** | **16/22** | Kuyum fotoğrafının **1 numaralı zorluğu**; "controlled reflections" her prompt'ta |
+| **Yansıma kontrolü** | **16/22** | Kuyum fotoğrafının **1 numaralı zorluğu**; her prompt yansımayı yeni sahneye uyarlar ("environmental reflections"), kaynak yansımayı dondurmaz |
 | **Doğru/tutarlı beyaz ayarı → metalin GERÇEK rengi** | **13/22** | PetaPixel: "fazla turuncu/soluk altın güveni anında yıkar, iade artırır"; GIA: karışık ışık yasak, TEK tutarlı kaynak |
 | Yüzük açılı/dik sunum | 6/22 | Ortery hava-emişli dik tutucu, SLR Lounge glue-dot |
 | Kolye doğal drape/asılı | 5/22 | Büst yalnız **2/22** → büst placement OPSİYONU, default değil |
@@ -99,9 +111,10 @@ Profesyonel kuyum fotoğrafçılığının 22 bağımsız kaynağından çıkan 
 | Inpainting (maske) | Çoğunlukla kilitli | Çok az | Düşük |
 | **Reference-guided edit** ← bizim | Yeniden render | **Evet** | **Orta** |
 
-Arka planı silinmiş ürün **tek referans** olarak modele verilir + sahne prompt'u; model **tüm görseli (ürün dahil)
+Kaynak ürün fotoğrafı **tek referans** olarak modele verilir + yön prompt'u; model **tüm görseli (ürün dahil)
 yeniden render eder.** Ürün yeniden render edildiği için sahnenin yansımasını üstüne alır — güzelliğin kaynağı da,
-kimlik riskinin kaynağı da bu. Kod: [FalAiImageProvider.cs](../src/backend/Infrastructure/Services/AiStudio/FalAiImageProvider.cs),
+kimlik riskinin kaynağı da bu. (Motor v2 varsayılanı: cutout KAPALI → fotoğraf modele **doğrudan** gider; aşağıdaki
+cutout kararı.) Kod: [FalAiImageProvider.cs](../src/backend/Infrastructure/Services/AiStudio/FalAiImageProvider.cs),
 model-başına istek profilleri [FalEditModels.cs](../src/backend/Infrastructure/Services/AiStudio/FalEditModels.cs).
 
 **Kimlik ↔ yansıma dengesinin kaldıraçları** (öncelik sırasıyla):
@@ -115,9 +128,12 @@ OpenAI: extract-first · üçüncü-taraf: cutout-first) 5 gerçek ürün fotoğ
 çifti, taşlı yüzük, zincir kolye, dağınık-vitrin-arka-planlı set; her çiftte aynı prompt+seed, tek fark cutout).
 **Sonuç:** 4 temiz çiftte kalite **başa baş** (kuyumcu gözüyle); en dağınık fotoğrafta (set) **direkt yol üretimi
 reddetti** (fal `no_media_generated`) ve **cutout yanlış kesti** — iki yol da dağınık girdiyi kurtaramadı.
-**Karar: BiRefNet kalır** — temiz girdide zararsız, dağınık girdide direkt yolun sert kırılganlığına karşı sigorta;
-kaldırmak tek config anahtarı (`SkipBackgroundRemoval`), yeni veri gelirse anında dönülür. Asıl ders **girdi
-kalitesi belirleyici** (§3 girdi rehberi + Faz 4 upload-kırpma önerisi + Faz 5 VLM cutout-QA).
+**Karar (güncel, 2026-07-24): BiRefNet kodu KALIR ama VARSAYILAN KAPALI** (`SkipBackgroundRemoval=true` →
+doğrudan-gönder standart). Gerekçe sektör-kanıtı: Pebblely 2026 rebuild cutout adımını kaldırdı; NB2 in-context
+editing ürünü zaten yerinde korur; cutout takıda ince zincir/tırnak/şeffaf-taş kenarını yanlış kesip **kendisi
+bozulma sebebi** olabiliyor (A/B-1'de bile "cutout yanlış kesti" notu). Eski A/B-1 (2026-07-02) 4 temiz çiftte
+başa-baş bulmuştu; büyük oyuncular ölçekte doğrudan-göndermeye geçtiği için varsayılan çevrildi, cutout tek config
+anahtarıyla (`false`) opt-in yedek kalır. Asıl ders **girdi kalitesi belirleyici** (§3 girdi rehberi).
 
 **Determinizm gerçeği:** Gemini/Nano Banana ailesinde **seed mimari olarak yoktur** (autoregressive üretim;
 ai.google.dev image-generation dokümanında seed hiç geçmez; Google'ın kendi forumunda sabit-seed'in bile
@@ -184,7 +200,7 @@ için nefes alanı gerekir.
 ## 4. Vendor Prompt Reçetesi — Resmî Rehberler
 
 Kullandığımız modellerin **üreticilerinin kendi dokümanları** — prompt mimarisinde en yüksek otorite. Composer'ın
-şablonu (§5.4) satır satır buradan türetilmiştir.
+prompt şablonu (§5.4) satır satır buradan türetilmiştir.
 
 ### 4.1 Uzunluk & anlatım
 - **fal:** "tatlı nokta **1-3 açıklayıcı cümle**; aşırı uzun prompt öğeleri deprioritize eder."
@@ -219,156 +235,275 @@ Gerçek seed isteyen A/B adayları: Seedream / FLUX.2 / Qwen.
 
 ---
 
-## 5. Yaratıcı Standart v2
+## 5. Yaratıcı Standart (CreativeSetPlanner)
 
-Çekirdek ilke değişmedi: **önce yapılandırılmış sahne kararı (SceneBrief), sonra prompt.** Prompt string merkezde
-değildir; SceneBrief'in deterministik render'ıdır ve karar asset provenance'ında saklanır (feedback analizi için).
+Çekirdek ilke: **önce yapılandırılmış yaratıcı karar (yön + plan), sonra prompt.** Prompt string merkezde
+değildir; `CreativeBrief`'in deterministik render'ıdır ve karar asset provenance'ında (`CreativeDirectionKey` +
+`RenderRecipe` — yön + `CreativeScenePlan` + `AngleFreedom`) saklanır (feedback analizi için). **Motor v2
+(2026-07-24)** eski "beş bağımsız zar"ı (sahne + placement + lighting + palette + props + role — çelişen kamera/poz
+emirleriyle monotonluk/bozulma üreten kök neden) kaldırdı; yerine **kısa, ürün-sıkı / sahne-gevşek** bir prompt
+geldi. **CreativeSetPlanner (2026-07-25)** bunun üstüne tek bir katman kurdu: set-seviyesi çeşitlilik artık sabit
+bir niyet sıfatından değil, job'a özel **plan üreten bir vision LLM**'den geliyor (§5.3). İmplementasyon:
+[AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) §5.
 
-### 5.1 SceneBrief v2
+### 5.1 Karar nesnesi — `CreativeBrief` + `RenderRecipe`
+
+Composer'ın okuduğu yapılandırılmış karar: **yaratıcı yön** (gevşek dünya cümlesi + avoid) + kanal + ürün tipi +
+kullanıcı serbest metni + **`ICreativeSetPlanner`'ın job için ürettiği `CreativeScenePlan[]`** (§5.3) + **kod-sahipli
+`AngleFreedom`** bütçesi (§5.6). Somut sahne (prop / palet / tam ışık / kompozisyon) **prompt'a elle yazılmaz — plan
+LLM'den gelir, kompozisyona kod çevirir.** Saklanan görünüm (`RenderRecipe`):
 
 ```json
 {
-  "jewelryType": "Necklace",
-  "channel": "InstagramFeed",
-  "mode": "Explore",
-  "sceneFamily": "gift-box",
-  "role": "Main",
-  "recipe": { "scene": "gift-box",
-              "placement": "draped over the edge of a raised element of the scene",
-              "lighting": "soft, diffused studio light … (çekilen ışık cümlesi aynen)",
-              "palette": "in a champagne-and-ivory palette",
-              "props": "styled with a single white flower resting beside the box",
-              "userDirection": null },
+  "directionKey": "gift-box",
+  "plan": {
+    "concept": "intimate premium gifting",
+    "surface": "open velvet jewelry case",
+    "composition": "close and product-dominant",
+    "lighting": "warm restrained glow",
+    "colorRelation": "deep green with warm gold",
+    "propApproach": "minimal, one supporting prop"
+  },
+  "angle": "Subtle",
   "userDirection": null
 }
 ```
 
-> Recipe alanları **RecipeV2 ile birebir aynıdır** (scene + placement + lighting + palette + props +
-> userDirection — §5.6); ışık ayrı bir istek alanı değil, recipe'ye çekilip pinlenen cümledir (katalog v2).
+> `RenderRecipe` yalnız **yön anahtarı + `CreativeScenePlan` + `AngleFreedom` + kullanıcı yönü** taşır (reproduce'in
+> kaynağı); kanal saklanmaz (yeni job'dan gelir). Eski `SceneBrief`'in `placement` / `lighting` / `palette` / `props`
+> alanları ve ardından gelen sabit `VariationIntent` (Commercial/Editorial/AlternativeComposition/Bold, 2026-07-25'te
+> kaldırıldı) donmuş/soyut mantığın kök nedeniydi — plan artık **her job'a özel, LLM'in ürettiği** somut bir sahne.
 
-### 5.2 Ürün tipi belirleyicidir
+### 5.2 Ürün tipi + metal rengi belirleyicidir (kimlik-kilit kuyruğu + pozitif renk kilidi)
 
 `JewelryType` = **Ring · Necklace · Earring · Bracelet · Set** (+ `Unknown` fallback — tip bilinmiyorsa tip-nötr
-güvenli prompt). Ürün yolunda Category-map bedava; upload'da opsiyonel ucuz VLM classify. Tip başına bilgi:
+güvenli kilit). **Kullanıcı elle seçmez** (manuel tip seçici 2026-07-25'te kaldırıldı, planlayıcı v2) — tip
+**kategori-öncelikli** çözülür: ürün yolunda Category-map bedava (`JewelryTypeResolver.FromCategoryCode`);
+upload yolunda kategori sinyali olmadığından `Unknown` başlar ve **`ICreativeSetPlanner`'ın tek vision çağrısının**
+kendi tespitiyle (§5.3) geri-doldurulur — ayrı bir sınıflandırma çağrısı değil, aynı planlama isteğinin bir alanı.
+Motor v2'de tip **poz havuzu değil** — kimlik-kilidinin (`IdentityLock`) prompt'un ÖNüne eklenen **tip-özel
+kuyruğunu** sürer (neyin aynen korunacağını söyler):
 
-Poz havuzları katalog v2'de (2026-07-06) üç turlu kanıt taramasıyla yeniden yazıldı — kanıt raporu:
-`docs/superpowers/specs/2026-07-06-scene-catalog-v2-evidence.md` §1. Kural: **her satır ayrı bir fotoğraf**,
-açı/sıfat varyantı ikinci satır olamaz. Kanal nüansı (kanıt §7.1): beyaz-stüdyo/PDP dünyasında dik-düzgün poz
-konvansiyondur, yaşam-tarzı/editoryal karelerde yatık/yaslı/drape hâkimdir — havuz iki dünyayı da taşır.
-
-| Tip | Poz havuzu (v2) | Koruma listesi eki |
-|---|---|---|
-| **Ring** (6) | yatık (taş okunur) · dik 3/4 · alçağa 45° yaslı · dik elemana yaslı (editoryal) · profil · tam tepeden tabla | prong yapısı, band form/kalınlık |
-| **Necklace** (5) | S-kıvrımı serili · yükseltiden drape (zincir akar) · tam çember pandantif merkez · asılı · büst | zincir baklası, kapama, pandantif form |
-| **Earring** (4) | simetrik çift · asılı çift (hareket) · asimetrik (biri dik, eşi yatık) · risere yaslı çift | çift aynılığı, post/kanca |
-| **Bracelet** (4) | doğal oval (kapama okunur) · açık serili (düz/hafif kavis) · kenarında dik daire · forma drape | halka deseni, en/kalınlık profili |
-| **Set** (4) | dengeli üçgen · temiz sıra · çember-çerçeve (kolye çember, parçalar içinde) · kademeli (kolye yükseltiden sarkar) | her parçanın kendi kimliği |
-
-Eski "anti-pattern: tamamen düz-yatık (yüzük)" hükmü v2 kanıtıyla ÇÜRÜDÜ — yatık yüzük, yaşam-tarzı karelerinin
-ana pozudur (görsel kanıt 4/8 yüzük karesi); dik-düzgün poz PDP bağlamına özgüdür. Sahneye-özel pozlar (kutu
-yastığında, kapta toplanmış) poz havuzuna değil ilgili karonun sahne kartlarına gömülüdür.
-
-### 5.3 Kompozisyon rolleri (Framing'in yerine)
-
-Eski `JewelryFraming` ekseni (Hero/FlatLay/Macro/Floating) kaldırıldı — **Floating üretimden çıktı** (bağlamsız
-süzülme = "floating jewelry syndrome"; bilinçli Levitasyon yalnız kullanıcı-seçimli sahne karosu, §5.5). Yerine
-**kompozisyon rolleri** (picupmedia 7-tür + GIA/Nikon açı nüansları):
-
-| Rol | Ne | Optik dili |
-|---|---|---|
-| **Main** | Ana satış karesi — tip-default sunum | "85mm, f/4", ürün kadranın %50-70'i |
-| **Detail** | Taş/işçilik makrosu | "100mm macro, f/8"; taşlıysa sparkle aksanı (3/22) |
-| **Styled** | Sahne/prop ağırlıklı editoryal | geniş kadraj, negatif alan, ≤3 prop (JCK) |
-| **TopDown** | Boyutlu tepeden flat-lay (v2, kanıt §2: adanmış rehberler + 25 karenin 5'i) | tam tepeden; yükselti + doku + kontrollü gölgeyle BOYUTLU — düz-cansız seriliş yasak (Hogan) |
-
-**Scale v2'de emekli edildi** (2026-07-06): Main'in %90 kopyasıydı; "true real-world size" güvencesi zaten her
-prompt'ta cümle olarak yaşıyor. Auto dağılımı kanala göre (satış yüzeyleri Main+Detail önde, sosyal Styled önde,
-TopDown sosyal/e-ticarette orta sırada, 9:16 Story'de sonda); kullanıcı rolü pinleyebilir.
-
-### 5.4 Prompt şablonu — vendor-hizalı (3-5 cümle)
-
-```
-1. FİİL+SAHNE:   "Replace the background/scene behind the [type] with
-                  [SceneFamily'nin somut sahne cümlesi + recipe çekilişleri]."
-2. KORUMA (ÖNde): "Keep the [type] completely unchanged — preserve its exact metal
-                  colour, stone count and layout, prong/clasp structure, proportions,
-                  thickness, engraving, texture and reflections." (+tip eki, §5.2)
-3. YERLEŞİM+ÖLÇEK: tip-default sunum + "at its true real-world size" + temas gölgesi
-                  + opak keskin / şeffaf alçak-açı [Nikon]
-4. IŞIK+KAMERA:  "soft diffused studio light [18/22], the metal's true colour
-                  preserved [13/22], controlled reflections [16/22]"
-                  + taşlıysa "a small directed accent light adding crisp sparkle
-                  to the stones" [3/22] + rol optiği (§5.3) + kanal kompozisyonu
-5. [USER]:       sanitize edilmiş serbest metin (varsa)
-6. KISA TEKRAR:  "Do not add text, logos, people or hands; do not alter the product."
-```
-
-Canlı insan/el **yasak** (ürün kararı); büst/stand/tabak **serbest** (placement opsiyonu). Yazı/logo yasağı kanıtlı:
-AI'ın ürettiği metin bozuk çıkar ("LAGLLLA" vakası — referans görsel incelemesi).
-
-### 5.5 Sahne kataloğu — 2 eksen + placement
-
-Katalog iki boşluk analizinden geçti: **rakip fiilî katalogları** (8 aracın shipped sahneleri; en zengini CreatorKit
-~22 named, podyum-ağırlıklı; FormaNova felsefesi "az ama kuyum-doğrulanmış") + **gerçek dünya** (maison/DTC/Etsy +
-2026 trendleri). Yapısal ders: **zemin ≠ ışık-ruhu** → iki ayrı eksen. Atılan: Buz (0/8 araç, 0 gerçek-dünya).
-
-**Eksen 1 — Sahne karoları (26, DÜZ grid; her zaman görünür serbest metin kutusu yanında).** Düz karo grid + serbest
-metin evrenseldir — incelenen hiçbir araçta nested grup yok. Her karo bir **SceneFamily**dir:
-`{Key, ad, somut sahne cümlesi, prop havuzu, palet, kısa avoid, önerilen kanallar, uyumlu ışık modları,
-opsiyonel sahne-sahipli yerleşim havuzu}` — DB-driven.
-
-| Grup | Karolar (kanıt) |
+| Tip | Kimlik-kilit kuyruğu (`IdentityLock` eki) |
 |---|---|
-| *Stüdyo/renk* | Beyaz Stüdyo (8/8 araç) · Gradyan Sweep (nötr gri + duotone: navy→gümüş, rose-gold→krem) (Ganoksin; SellerPic) · Siyah/Koyu Kontrast (4-6/8; GIA açık-ton-koyu-zemin) · **Cesur Renk Bloğu** (doygun jewel-tone; marka-rengi girişiyle Tiffany-Blue color-drench deseni) (CreatorKit 7 solid; BrandVM/Wallpaper) · Pastel Renk (3/8) |
-| *Premium yüzey* | Mermer (6/8) · **Podyum/Kaide** (CreatorKit dominant desen; Claid) · Kadife (siyah/bordo/gece mavisi) (4/8) · İpek/Saten (3/8) · **Traverten/Plaster mat taş** (2026 trendi: Dreamstime, Felix Gaertner) · Ayna/Siyah Akrilik Yansıma (SellerPic; CreatorKit) |
-| *Doğal* | Ahşap (6/8) · Mat Taş/Kaya (3/8) · Kum/Bej (2/8; CreatorKit sand) · Yeşillik/Bokeh (2/8; SellerPic) · Taze Çiçek (2/8 + 4 metin kaynağı) · Kuru Botanik (GemFind lavanta) · Su Dalgası (Pebblely; Photta) |
-| *Bağlam (insansız)* | **Hediye Kutusu** (5 metin kaynağı; Photta named; hediye bağlamı ödeme istekliliğini artırır) · Seramik Tabak/Vanity ritüeli (ProductAI; PhotoTechnoLabs) · Vitrin/Butik cam rafı (CreatorKit shopwindow) · **Levitasyon/Akrilik Riser** (sert gölgeli editoryal — kullanıcı SEÇER, default asla) (2026 trendi: Photta, Felix Gaertner, ProductAI) |
-| *Sezonluk* | Sevgililer · Yılbaşı/Kış · Anneler Günü (bahar-çiçeği görsel dili) · Düğün/Gelin — **rakipsiz farklılaşma:** hiçbir rakip bunları named preset sunmuyor (0/8); Türk kuyum satış takvimi için first-class |
+| **Ring** | prong yapısı + band form/kalınlık |
+| **Necklace** | zincir baklası + kapama + pandantif form |
+| **Earring** | çift aynılığı |
+| **Bracelet** | kapama + baklalar |
+| **Set** | her parçanın kendi kimliği |
 
-**Eksen 2 — Işık Modu (sahne üstü modifier, 3 seçenek):**
-- **Yumuşak Stüdyo** (default) (18/22)
-- **Sert Gölge editoryal** (2026'nın 1 numaralı trendi — Photta, Squareshot, Color Experts)
-- **Golden Hour sıcak** (Photta; GemFind)
+Poz artık **dikte edilmez:** Normal Üret kaynak ürünün görüş açısını korur (§5.6) — tip yalnız neyin aynen
+korunacağını söyler, ürünü nasıl pozlayacağını değil. Eski tip-başına poz havuzları (yatık/dik/drape, katalog v2)
+kaldırıldı; girdi-çekim açısı kanıtı §3.3'te, fotoğraf konsensüsü §1/§7'de referans için durur.
 
-**Placement (tip-bazlı):** büst / stand / dik / drape / tabak — §5.2 default'ları, kullanıcı değiştirebilir.
-İstisna: yerleşimi sahnenin KENDİSİ olan karolar (Levitasyon = süzülme, Su = suyun üstünde kuru taş sahne)
-kendi **sahne-sahipli yerleşim havuzunu** taşır ve tip havuzunun yerine o geçer — tip havuzunun "zeminde düz"
-pozu bu sahnelerin cümlesiyle çelişirdi; temas-gölgesi cümlesi de bu karolarda yerleşim kartına bırakılır (2026-07-09).
+**`MetalColour` — pozitif metal-renk kilidi (2026-07-25, planlayıcı v2).** Ürünün metal ton ailesi (`YellowGold ·
+WhiteGold · RoseGold · TwoTone · Other`, + `Unknown` fallback — beyaz altın/platin/gümüş tek ton ailesinde birleşir,
+fotoğraftan ayırt edilemezler) **aynı vision çağrısında** tespit edilir ve `system_prompt`'a `IdentityLock`'un genel
+"gerçek metal rengini koru" cümlesinin üstüne **somut, pozitif** bir kilit olarak eklenir (örn. sarı altın → "keep
+the metal a warm yellow-gold hue; do not shift it toward rose, copper, or white/silver"). **Kanıt (bakır bug'ı):**
+canlı bir sarı-altın yüzük bakır çıktı — kök neden planlayıcının metal tonunu **sahne** alanına (`colorRelation`:
+"rose gold with pastel confetti") yazması ve genel kilidin somut bir sahne metal-adına karşı yeterince güçlü
+olmamasıydı. Çözüm iki parçalı: `colorRelation` artık kuralla ürünün metal rengini asla adlandıramaz (§5.3), VE bu
+pozitif kilit ürünün gerçek tonunu isim vererek savunur. Metal rengi **hiç saklanmaz** — yalnız o job'un promptuna
+akar (reproduce vision'ı tekrar çağırmadığından her zaman `Unknown`/genel kilit kullanır; eski ürünün rengi yeni
+ürüne asla sızmaz).
+
+### 5.3 `ICreativeSetPlanner` — plan-güdümlü set çeşitliliği (`VariationIntent`'in yerine, 2026-07-25)
+
+Eski `JewelryFraming` ekseni (Hero/FlatLay/Macro/Floating) ve onu izleyen `CompositionRole` (Main/Detail/Styled/
+TopDown) **kaldırıldı** — rol/kadraj ekseni prompt'ta kamera dikte edip placement ile çelişiyordu (kök neden). Yerine
+gelen **set-seviyesi `VariationIntent`** (Commercial/Editorial/AlternativeComposition/Bold — sabit dörtlü, composer
+sırayla dağıtırdı) de kısa ömürlü çıktı: canlı üretimde 4 varyasyonun promptunun **%95'i birebir aynı** çıktı — tek
+değişen soyut niyet sıfatıydı, somut sahne (`DirectionSentence`) dördünde de aynıydı ve dört fal çağrısı birbirini
+görmüyordu (set-düzeyi koordinasyon yok). **Kök neden:** çeşitlilik soyut bir sıfattan geliyordu, somut sahne
+tasarımından değil.
+
+**Karar:** yapılandırılmış hibrit bir **planlayıcı** — serbest bir "LLM prompt yazarı" DEĞİL. `ICreativeSetPlanner`
+job başına **tek çağrıda**, kaynak görseli (vision) görerek, seçilen yönün ruhunda ama birbirinden gerçekten farklı
+`CreativeScenePlan[]` üretir — **ve aynı çağrıda** (2026-07-25, planlayıcı v2) ürünün `jewelryType`'ını ve
+`metalColour`'ını da tespit eder (§5.2); ikisi `plans` dizisinin **üstünde** duran set-seviyesi, katı-enum alanlardır
+(ürün tüm varyasyonlarda aynı olduğundan plan-başına değil). Sorumluluk ikiye ayrılır:
+
+| Katman | Sahibi | İçerik |
+|---|---|---|
+| Yaratıcı (sahne, kompozisyon, ışık atmosferi, prop yaklaşımı) | **LLM planlayıcı** | Değişken, çeşitli, yön-ruhuna bağlı |
+| Güvenlik/kimlik/açı/entegrasyon/assembly | **Deterministik kod** | Sabit, kelimesi kelimesine, LLM ezemez |
+
+**`CreativeScenePlan`** altı kısa alan taşır — `concept` (baskın sahne fikri), `surface` (yüzey/ortam), `composition`
+(kompozisyon yaklaşımı), `lighting` (ışık atmosferi), `colorRelation` (renk ilişkisi), `propApproach` (prop
+yaklaşımı). **Kimlik/geometri/açı planın parçası DEĞİL** — planlayıcı bunlara asla karar vermez (açı bütçesi kod-
+sahiplidir, §5.6). Planlayıcının sabit kuralları: (1) set içindeki tüm planlar **aynı seçilen yön ruhunda** kalır,
+(2) planlar birbirinden **en az 3 eksende** ayrışır, (3) set içinde aynı baskın sahne/prop düzeni **tekrar etmez**
+(örn. 4 hediye karesi 4 kez kutu-kurdele olamaz), (4) ürün tipine uygun sunum (yüzük/kolye/küpe/bilezik/set farklı
+ister), (5) kimlik/geometri/açıya **asla dokunmaz**, (6) yalnız yapılandırılmış JSON döner, (7) `colorRelation`
+**yalnız sahne/prop paletini** tarif eder — ürünün metalinin rengini asla adlandırmaz (gold/rose gold/copper/silver
+yazamaz); metal rengi ayrı, pozitif bir kilitle korunur (§5.2, bakır bug'ının kök nedeniydi).
+
+**Model:** Claude **Haiku 4.5** (vision + zorlanmış tool-call ile structured output) — hızlı/ucuz, sınırlı
+yaratıcı-katman planlama görevine yeter. **Sağlayıcı/veri-işleme notu:** Anthropic yeni bir **alt-işleyicidir**;
+tenant ürün görselleri bugünkü tek sağlayıcı fal.ai'nin yanında ikinci bir sağlayıcıya da gider (kullanıcı bunu
+bilerek kabul etti). **`system_prompt` bir garanti DEĞİLDİR** — fal'da "yüksek öncelikli talimat kanalı" olarak
+tanımlanır, "model ürünü bozamaz" garantisi olarak değil; asıl savunma yine kimlik kilidinin prompt'a zorlanması +
+iyi kaynak görsel + `safety_tolerance`.
+
+**Doğrulama + enjeksiyon hiyerarşisi:** plan JSON'u şema-doğrulanır ve sanitize edilir — boş/aşırı-uzun alanlar ve
+enjeksiyon riski taşıyan ifadeler (açı komutları "high angle"/"from behind", insan/el referansları, "ignore"/
+"disregard" gibi talimat-ezme dili) reddedilir; geçersiz plan → fallback. Planlayıcının system-instruction'ı
+otoritedir; kullanıcının serbest metni yalnız **yaratıcı tercih** girdisidir, divergence/kimlik/açı kurallarını
+ezemez — kimlik kuralları zaten planlayıcı tarafından yazılmaz (kod + `system_prompt`), böylece enjeksiyon kimlik
+katmanına ulaşamaz.
+
+**Fallback (küçük, ana motor DEĞİL):** planlayıcı kullanılamazsa (hata/timeout/anahtar yok), yön başına dört sahne
+elle yazmak yerine **birkaç güvenli yapısal kompozisyon** (yön-agnostik: yakın/ürün-baskın · bol negatif alan ·
+atmosferik · grafik) koddan seçilir, `DirectionSentence`'la birleşir. Render yine başarılı olur; sessiz jenerik
+kalite kaybı log'lanır.
+
+Kullanıcıya artık ne niyet adı ne rol/kadraj seçici gösterilir — "1 görsel + yakın plan" gibi ihtiyaçlar serbest
+metin + "Farklı açı" / "Daha sade" sonuç-kartı eylemleriyle karşılanır. "true real-world size" güvencesi hâlâ her
+prompt'ta cümle olarak yaşar; Floating üretimden çıktı ("floating jewelry syndrome" panzehiri); canlı insan/el yasak.
+
+### 5.4 Prompt şablonu — plan + kod-sahipli açı + ayrı `system_prompt` (kısa)
+
+CreativeSetPlanner promptu kısa ve yapılandırılmıştır (fal NB2 rehberi: "tatlı nokta 1-3 cümle, aşırı uzun prompt
+öğeleri deprioritize eder" — §4.1; Google: "sahneyi ANLAT, kelime listeleme"). Somut sahne artık **plandan** gelir
+(donmuş havuz da yok, serbest model-doldurma da yok — LLM'in job'a özel ürettiği yapılandırılmış alanlar):
+
+```
+ANA PROMPT (yaratıcı — fal'ın "prompt" alanı):
+1. FİİL+YÖN:     "Edit the provided image into a premium jewelry campaign photo
+                 set in [yönün gevşek dünya cümlesi]."
+2. SAHNE (plan):  "Scene: [concept], on [surface]. Composition: [composition].
+                 Lighting: [lighting]. Colour: [colorRelation]. Props: [propApproach]."
+                 — CreativeScenePlan'den (§5.3), job'a özel, LLM planlı
+3. AÇI (kod):     AngleFreedom.SourceClose → "Use the source view as a geometric
+                 anchor; keep the piece's original viewing perspective, and do not
+                 invent surfaces not visible in the source."
+                 AngleFreedom.Subtle → "...you may make a subtle, plausible
+                 adjustment to the piece's orientation or viewing perspective when
+                 it improves the composition, keeping the same principal visible
+                 surfaces. Do not reveal or invent hidden geometry..."
+                 — planlayıcı DEĞİL, kod-sahipli bütçe (§5.6); "çapa, hapishane değil"
+4. ENTEGRASYON:   "Integrate the piece into the scene with restrained styling:
+                 position and scale it naturally in frame, let it rest on a
+                 believable surface and pick up the scene's lighting, environmental
+                 reflections and a realistic contact shadow, under professional
+                 jewelry lighting that preserves the true metal colour. Render for
+                 a [oran] composition."
+                 — "restrained styling" + "professional jewelry lighting" kalite
+                   çıpaları: ışık serbest DEĞİL, kimlik lehine sınırlanır
+5. [USER]:       sanitize edilmiş serbest metin (varsa) + yöne-özel avoid
+
+SYSTEM PROMPT (kimlik/koruma — fal'ın ayrı "system_prompt" alanı, deterministik kod):
+6. TASARIM KİLİDİ: "Keep the jewelry's design unchanged — preserve its exact metal
+                 (ÖNde)        colour, stone count and layout, proportions,
+                 engraving and texture, [tip-özel kuyruk §5.2]."
+                 — SADECE tasarım/kimlik; yansıma ve ışık kilide GİRMEZ (ortamsal, §5.2)
+7. METAL RENGİ:  "[MetalColour tespit edildiyse — örn. yellow gold] The piece is yellow
+                 gold — keep the metal a warm yellow-gold hue; do not shift it toward
+                 rose, copper, or white/silver."
+                 — pozitif kilit, tasarım kilidinin ÜSTÜNE (planlayıcı v2, §5.2); Unknown/
+                   Other'da boş döner, tasarım kilidinin genel cümlesi tek başına yeterli kalır
+8. KISA KAPANIŞ: "Do not add text, letters, logos, watermarks, people or hands;
+                 keep every prop secondary, never covering the piece;
+                 do not redraw the piece's geometry."
+```
+
+**İki kanalın ayrılışı bilinçli:** kimlik/koruma dili artık yaratıcı prompt'a hiç karışmıyor — set içindeki her
+varyasyon aynı `system_prompt`'u paylaşır (yön-agnostik, sette yeniden kullanılabilir), yalnız ana prompt planla
+değişir. Bu da planlayıcının dilinin kilit-dilini asla görmemesini garanti eder (enjeksiyon savunması, §5.3).
+
+**Kritik ayrım (yapıştırılmış-görüntü panzehiri):** Kimlik kilidi **tasarımı** dondurur (metal rengi, taş, oran,
+gravür, doku, montür) ama **ışığı, çevresel yansımayı ve temas gölgesini DONDURMAZ** — bunlar ortamsaldır ve yeni
+sahneye uyarlanmalıdır, yoksa ürün sahnenin üstüne "yapıştırılmış" görünür. Eski prompt kimlik kuyruğunda
+`and reflections` + `appearance exactly as captured` + kapanışta `do not alter or repose` taşıyordu; bunlar "yeni ışık
+yarat" talebiyle çeliştiği için model ürünü donduruyordu. Yeni yapı: **tasarım kilitli, açı korunur (tek yerde, ana
+promptta, kod-sahipli — "Farklı açı" edit'iyle çelişmesin diye `system_prompt`'ta DEĞİL), ışık/yansıma/gölge sahneye
+entegre.** Açı neden korunur: tek fotoğraftan yeni açı "under-constrained" (görünmeyen yüzey uydurma = kimlik
+bozulması); belirgin açı değişimi ayrı "Farklı açı" eylemine bırakılır (§7). Işık tamamen serbest **değil** —
+"metalin gerçek rengini koruyan profesyonel kuyum ışığı" kimlik lehine sınırlar; yumuşak/difüz ışık (18/22), doğru
+beyaz ayarı (13/22), kontrollü yansıma (16/22) konsensüsü prompt'un varsayılan dilini besler ama sabit çekiliş
+dayatmaz. Canlı insan/el, yazı/logo **yasak** (ürün kararı; AI metni bozuk çıkar — "LAGLLLA" vakası).
+
+### 5.5 Yaratıcı yön kataloğu — 10 somut sunum + gizli auto (sahne kataloğunun yerine)
+
+26 katı sahne karosu + 3-seçenekli ışık-modu ekseni + tip-bazlı placement havuzları **kaldırıldı** (çelişen "beş
+zar"). İlk Motor v2 (2026-07-24) yerine **8 geniş yaratıcı yön** koydu, ama bu 8'in yarısı **iki farklı dili**
+karıştırıyordu: **somut sunum** (Temiz Stüdyo, Doğal & Organik — ürünün üstünde/içinde durduğu gerçek bir
+yüzey/kurulum adlandırır) ve **belirsiz ruh hali** (Yumuşak & Romantik, Hediye & Kutlama — yüzey/kurulum adlandırmaz,
+yalnız bir his). Sonuç: yüksek-değerli somut bir bakış (hediye kutusunda kuyum) "kutlama" ruh halinin **içine
+gömülüydü** — doğrudan seçilemiyordu; Hediye & Kutlama + Yumuşak & Romantik **örtüşüyordu**; ne saf beyaz packshot ne
+mermer vardı (ikisi de pazaryeri/2026-trend standardı — Amazon beyaz-zemin şartı, mermer adlandırılmış bir 2026
+trendi). **Yaratıcı yön kataloğu yeniden tasarımı** (2026-07-26) bunu düzeltti: her yön artık **somut bir
+sunumdur** — gerçek bir yüzey/kurulum adlandırır; ruh hali yönün doğal sıcaklığından + açıklamasından + serbest
+metinden gelir, ayrı bir "romantik/festif" karo olarak DEĞİL. **Mekanizma değişmedi** — yön yine gevşek bir dünya
+cümlesi + `Avoid`; `ICreativeSetPlanner` yine somut sahneyi içeride icat eder (§5.3). Bu **yalnızca katalog içeriği**
+değişikliği:
+
+1. Beyaz Packshot · 2. Yumuşak Stüdyo · 3. Mermer & Taş · 4. Kadife & Kumaş · 5. Hediye Kutusu · 6. Karanlık &
+Dramatik · 7. Cesur Renk · 8. Doğal & Botanik · 9. Editoryal · 10. Beni Şaşırt
+
+Örnek — **"Karanlık & Dramatik"** her seferinde aynı siyah zemini üretmez; model bu yön içinde koyu mermer / siyah
+cam / kadife / chiaroscuro / metalik gölge / minimal podyum arasından yaratıcı seçim yapar. Kullanıcı yöne bağlı
+kalır ama her Üret'te yeni yorum görür — **istenen çeşitlilik tam budur**.
+
+**Kaldırılan 3 yön:** `clean-studio` (Temiz Stüdyo), `soft-romantic` (Yumuşak & Romantik), `gift-celebration`
+(Hediye & Kutlama) — eski belirsiz-ruh-hali yönleri katalogdan **tamamen çıkarıldı** (seeder `RemovedKeys` ile
+açılışta hard-delete eder; yayın-öncesi, korunacak reproduce provenance'ı yok). Yayın sonrası çıkarmalarda
+hard-delete yerine `IsActive=false` pasifleştirme tercih edilir (§5.6).
+
+**Üç durum:** yön seçildi → o dünyada çeşitlenir · hiç seçim yok → gizli `auto` yönü (güvenli otomatik, provenance
+her zaman dolu) · "Beni Şaşırt" → bilinçli daha cesur yorum. "10" masa-başı kesin sayı **değil** — ilham seti, gerçek
+kullanımdan rafine olur; eski 26 sahnenin bazı fikirleri (sezonluk günler, gradyan sweep, su) artık yalnız yön-içi
+`CreativeScenePlan` detayı olarak yaşayabilir, ayrı bir yön DEĞİL (su/yansıtıcı-yüzey ayrı yön olarak bilinçli
+elendi — ince otorite, yansıma-güvenilirlik riski; on-body/try-on da bilinçli kapsam dışı, aşağıya bakınız). İki
+boşluk analizinin kanıt gövdesi (rakip fiilî katalogları + gerçek dünya/2026 trendleri) §7.3/§7.4'te durur; katalog
+rework'ün kendi kanıt/karar defteri `docs/superpowers/specs/2026-07-26-ai-studio-direction-catalog-rework-design.md`'dedir.
 
 **Dürüst kapsam notu:** rakiplerin en yaygın kuyum-özel özelliği **on-model/try-on** (SellerPic, Mokker vd.) — bizde
 **bilinçli yasak** (ürün-only kararı); ikamesi büst/stand/dik form + ölçek bağlamıdır. İkinci boşluk: **görselden-sahne-al**
-(image reference) — bilinçli ertelendi ([AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) §12).
+(image reference / çoklu-referans) — bilinçli ertelendi ([AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) §12).
 
-### 5.6 İki-mod varyasyon + job-bazlı çekiliş
+### 5.6 Set-seviyesi çeşitlilik + açı + reproduce
 
-Bir karo tek sahne değil, **sahne ailesidir** — içindeki havuzlardan (prop, palet, ışık, yerleşim) her
-job'da farklı kombinasyon çekilir:
+**Çeşitlilik stokastikliğe bırakılmaz** — eksik-tanımlı prompt'ta modeller varsayılana çöker
+([GRADE](https://arxiv.org/pdf/2410.22592)). Bu yüzden set-seviyesinde **planlanır**: §5.3'teki `ICreativeSetPlanner`
+job'un tüm varyasyonlarını kaynak görselle birlikte, tek çağrıda plana döker (eski sabit `VariationIntent` dörtlüsü
+yerine — composer artık sıralı dağıtım yapmaz, plan zaten job'a özel çeşitlenmiş gelir). Eski `Explore`/`Consistent`
+iki-mod kullanıcı seçici **kaldırıldı** — "Consistent" davranışı artık sonuç kartındaki **"Benzerini üret"** eylemi
+(Pebblely'nin "similar vs varied" deseninin sahadaki karşılığı). Varyasyon seed'i `StableSeed($"{jobId}:{i}")` —
+model-seed'i değil (o yok, §4.5), **seçim çeşitliliğinin** tohumudur.
 
-| | **Consistent** (katalog) | **Explore** (sosyal / keşif — default) |
-|---|---|---|
-| Sabit | sahne, ışık, palet, prop | ürün kimliği + ailenin çekirdek konsepti |
-| Değişir | yalnız açı/kırpma | prop / kamera mesafesi / palet — **distinct-draw**, varyasyon başına somut tek fark |
-| Amaç | ürünü karşılaştır, seri tutarlılığı | dikkat çek, feed tekdüzeleşmesin |
+**Açı — "çapa, hapishane değil" (kod-sahipli bütçe):** planlayıcı **asla** açıya karar vermez — Normal Üret'in açı
+davranışı `AngleFreedom{SourceClose,Subtle}` enum'uyla **kod** tarafından sete dağıtılır (`AngleBudget.Distribute`,
+`jobId`'ye göre döndürülen sabit desen — tek varyasyonu tekrar üretmek farklı bir açı-serbestliği dener).
+`SourceClose` kaynak görüş açısını olduğu gibi korur; `Subtle` kompozisyonu iyileştirdiğinde ince/inandırıcı bir
+yönelim-perspektif ayarına izin verir, aynı ana görünür yüzeyleri korur, görünmeyen yüzey uydurmaz. Bu, eski **mutlak**
+açı kilidinden ("Keep the piece's original viewing angle") bilinçli bir yumuşama — 4 kare hep aynı açıda çıkınca
+benzerlik artıyordu. **Büyük dönüşüm / arka-yan yüzey üretimi yok** — o, ayrı risk-yönetimli **"Farklı açı"**
+sonuç-kartı eylemidir (kimlik-kilitli edit-preset — "biraz soldan", "daha yakın"); tek-görselden yeni açı akademik
+olarak under-constrained ([Zero-1-to-3](https://arxiv.org/abs/2303.11328)) → serbest katmanda değil, kaldıraç.
+Çoklu-referans (2-4 açı) daha güçlü açı değişimine izin verir = **v-next** (çoklu-görsel plumbing gerekir). **Açı
+tek başına çözmez:** kurdeleli kutu 4 kez varsa yüzüğü birkaç derece çevirmek aynı sahnenin varyantını verir —
+gerçek çeşitlilik farklı sahne (plan, §5.3) + farklı kompozisyon (plan) + küçük açı (kod) birlikte gelir.
 
-Recipe örnekleme tohumu **job-bazlıdır**: `StableSeed($"{scene.Key}:{job.Id}") + i`. Bu model-seed'i değil (o yok, §4.5),
-**SEÇİM çeşitliliğinin** tohumudur — eski sistemin "tohum preset adına kilitli → herkes sonsuza dek aynı kombinasyon"
-hatasını kökten çözer. Pebblely'nin "similar vs varied" ikilisi bu modelin sahadaki karşılığıdır.
-
-**Recipe-reuse ("bu tarzda üret"):** RecipeV2, **UserDirection dahil** her anlamlı boyutu saklar
-(scene+placement+lighting+palette+props+userDirection+version) (Nightjar Recipe deseni). Reproduce bu boyutları pinler;
-kanal/rol yeni job'dan gelir. Ham `ComposedPrompt` replay reddedildi (2000-char truncate + şablon evrimi); v1 JSON
-geriye-uyumlu okunur.
+**Recipe-reuse ("bu tarzda üret"):** `RenderRecipe` yön + **`CreativeScenePlan` + `AngleFreedom`** + **kullanıcı
+yönünü** saklar (Nightjar Recipe deseni). Reproduce bu boyutları yeni ürüne pinler — plan ürün-bağımsız yaratıcı yön
+olduğundan prompt yeni ürünün kimlik kurallarıyla **yeniden derlenir**; kanal/oran yeni job'dan gelir; planlayıcı
+**tekrar çağrılmaz** (maliyet/gecikme yok, determinizm korunur). Ham `ComposedPrompt` replay reddedildi (2000-char
+truncate + şablon evrimi); JSON tolerant okunur (bozuk/eksik → taze render).
 
 ### 5.7 Kanonik hedef görseller (altın test setinin ilk kartları)
 
 > **Kanonik örnek #1 (kullanıcı referans görseli):** pavé yonca kolye, krem kadife kutunun ÜSTÜNE drape, şampanya ipek
 > zemin, tek beyaz çiçek, sıcak yumuşak ışık, monokrom krem palet. Eski 12-preset mimarisi bunu **üretemezdi**
-> (kutu/çiçek/ipek üç ayrı preset'te kilitliydi); yeni modelde tek karo üretir: **Hediye Kutusu** ailesi (ipek zemin +
-> çiçek prop havuzdan) × Yumuşak Stüdyo ışık × "kolye kutu üstüne drape" placement.
+> (kutu/çiçek/ipek üç ayrı preset'te kilitliydi); CreativeSetPlanner tek yönle üretir: **"Hediye Kutusu"** (veya
+> "Kadife & Kumaş") yönü × planlayıcının o job'a özel ürettiği sahne planı × kullanıcı serbest metni ("kolye
+> krem kadife kutu üstüne drape") — somut çiçek/ipek/ışığı **plan** taşır, katı preset kombinasyonu yok.
 
-Altın test seti ayrıca: 5 tip × 4 sahne × 2 mod — kolye doğal drape, yüzük açılı, ölçek makul, floating/canlı insan/yazı
-yok, 4 varyasyon gerçekten farklı, iki ayrı job aynı sahnede farklı üretir, reproduce edilen görselin serbest-metin
-öğesi (örn. "palmiye") yeni üründe korunur, prompt 3-5 cümle bandında.
+Altın test seti ayrıca: 5 tip × birkaç yön × 4 varyasyon (plan-güdümlü) — kolye doğal drape, yüzük **kaynak-açıda**
+(veya kod-sahipli ince açı sapmasıyla), ölçek makul, floating/canlı insan/yazı yok, 4 varyasyon gerçekten farklı
+(en az 3 eksende ayrışan planlar), iki ayrı job aynı yönde farklı üretir, reproduce edilen görselin serbest-metin
+öğesi (örn. "palmiye") yeni üründe korunur, prompt kısa ve ürün-sıkı.
 
 ---
 
@@ -532,13 +667,13 @@ Her kaynak hangi iddiayı desteklediğiyle etiketli. Format: **Kaynak** — dest
 ### Kavram Sözlüğü
 - **Fidelity (sadakat):** AI çıktısının yüklenen gerçek ürüne bağlılığı. Düşük = "benzer ama farklı" ürün (iade sebebi).
 - **Reference-guided edit:** Ürünü referans + prompt verip modele tüm görseli yeniden render ettirme.
-- **SceneBrief:** Prompt'tan önce gelen yapılandırılmış sahne kararı (§5.1). Prompt bunun render'ı.
-- **SceneFamily:** Sahne ailesi karosu — somut sahne cümlesi + prop/palet/mesafe havuzları (§5.5).
-- **Kompozisyon rolü:** Main/Detail/Styled/TopDown — bir varyasyonun işlevi (§5.3; Scale v2'de emekli).
-- **Consistent / Explore:** İki-mod varyasyon — sabit estetik vs sahne-ekseni keşfi (§5.6).
-- **RecipeV2:** Bir varyasyonun saklanan tam tarifi (scene+placement+lighting+palette+props+**userDirection**+version).
+- **CreativeBrief:** Prompt'tan önce gelen yapılandırılmış yaratıcı karar — yön + planlar (`CreativeScenePlan[]`) + kanal + tip + **metal rengi** + kullanıcı yönü (§5.1). Prompt bunun render'ı.
+- **CreativeDirection (yaratıcı yön):** Modelin her üretimde yeniden yorumladığı gevşek "dünya" cümlesi — donmuş sahne değil, ama her zaman **somut bir sunumu** adlandırır (§5.5; 10 yön + gizli auto).
+- **`ICreativeSetPlanner` / `CreativeScenePlan`:** Job başına tek çağrıda tüm varyasyonları kaynak görselle birlikte planlayan vision LLM seam'i (Claude Haiku 4.5) + ürettiği yapılandırılmış yaratıcı katman (concept/surface/composition/lighting/colorRelation/propApproach) — set-seviyesi çeşitliliğin kaynağı (§5.3; eski sabit `VariationIntent` — Commercial/Editorial/AlternativeComposition/Bold — 2026-07-25'te bununla değiştirildi, kamera dikte etmez). Aynı çağrı, aynı gün eklenen **planlayıcı v2** ile ürünün `jewelryType`'ını ve `metalColour`'ını da tespit eder (§5.2).
+- **`MetalColour`:** Ürünün metal ton ailesi (`YellowGold`/`WhiteGold`/`RoseGold`/`TwoTone`/`Other`/`Unknown`) — planlayıcının tespit ettiği, `system_prompt`'a pozitif bir kilit olarak eklenen, hiç saklanmayan (transient) bir alan (§5.2).
+- **`AngleFreedom`:** Açı için kod-sahipli bütçe (`SourceClose`/`Subtle`) — planlayıcı değil, kod atar; "çapa, hapishane değil" (§5.6).
+- **RenderRecipe:** Bir varyasyonun saklanan "görünümü" — yön anahtarı + `CreativeScenePlan` + `AngleFreedom` + **kullanıcı yönü** (reproduce'in kaynağı; §5.6).
 - **Ground truth:** Korunması gereken asıl veri = yüklenen ürün fotoğrafı.
-- **Distinct-draw:** Explore'da varyasyonlar arası çekilişlerin çakışmamasını garanti eden örnekleme.
 - **MP / 1K-2K-4K:** 1K≈1024px (~1 MP), 2K≈2048px (~4 MP), 4K≈4096px (~8 MP).
 
 ### İlgili Dokümanlar

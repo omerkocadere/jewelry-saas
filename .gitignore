@@ -17,3 +17,6 @@ obj/
 
 # Local temporary build/test artifacts
 .tmp/
+
+# Claude Code local worktrees (session-scoped checkouts, never committed)
+.claude/worktrees/

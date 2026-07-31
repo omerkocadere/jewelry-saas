@@ -17,17 +17,17 @@ public class ProductImageDto
 
     public string OriginalFileName { get; set; } = string.Empty;
 
-    /// <summary>Signed URL for the small thumbnail (max 100px). Used in list rows, gallery thumbnails, edit grid.</summary>
+    /// <summary>Signed URL for the <c>Small</c> variant. Used in list rows, gallery thumbnails, edit grid.</summary>
     public string? SmallUrl { get; set; }
 
     /// <summary>
-    /// Signed URL for the medium image (max 400px).
+    /// Signed URL for the <c>Medium</c> variant.
     /// Used in product list grid-card view only. Left null on detail/edit responses.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? MediumUrl { get; set; }
 
-    /// <summary>Signed URL for the large image (max 800px). Used in product detail gallery.</summary>
+    /// <summary>Signed URL for the <c>Large</c> variant. Used in product detail gallery.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LargeUrl { get; set; }
 

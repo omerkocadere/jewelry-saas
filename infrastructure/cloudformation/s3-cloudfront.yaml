@@ -4,7 +4,7 @@ Description: >
   Provisions a private S3 bucket, an Origin Access Control (OAC), a CloudFront distribution
   with signed URL enforcement, a PublicKey, and a KeyGroup.
   After deployment, set AWS__CloudFront__DomainName, AWS__CloudFront__KeyPairId, and the private key
-  PEM (AWS__CloudFront__PrivateKeyPem) in src/backend/.env (or as real env vars in prod).
+  PEM (AWS__CloudFront__PrivateKeyPem) in src/backend/Api/.env (or as real env vars in prod).
 
 Parameters:
   BucketName:

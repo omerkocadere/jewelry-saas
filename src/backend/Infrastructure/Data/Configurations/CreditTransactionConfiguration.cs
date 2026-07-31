@@ -11,6 +11,9 @@ public sealed class CreditTransactionConfiguration : IEntityTypeConfiguration<Cr
         builder.Property(t => t.Reference).HasMaxLength(200);
         builder.Property(t => t.Description).HasMaxLength(1000);
 
+        // Signed credit delta — decimal so a premium spend records a fractional movement (e.g. -1.5).
+        builder.Property(t => t.Amount).HasPrecision(9, 2);
+
         // Ledger is queried per tenant, newest first.
         builder.HasIndex(t => new { t.TenantId, t.Created });
 

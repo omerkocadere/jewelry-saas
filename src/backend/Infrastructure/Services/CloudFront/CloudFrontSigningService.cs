@@ -1,7 +1,8 @@
+using System.Collections.Concurrent;
 using Amazon.CloudFront;
 using KuyumSmart.Application.Common.DTOs;
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Infrastructure.Configuration;
-using KuyumSmart.Infrastructure.Services.Images;
 
 namespace KuyumSmart.Infrastructure.Services.CloudFront;
 
@@ -66,10 +67,55 @@ public sealed class CloudFrontSigningService : ICloudFrontSigningService
         return new DateTimeOffset(utcNow.Year, utcNow.Month, utcNow.Day, 0, 0, 0, TimeSpan.Zero).AddDays(1).UtcDateTime;
     }
 
+    /// <summary>Most distinct URLs memoized per UTC day. A guard against a crawl over a huge catalog pinning
+    /// unbounded memory in a singleton, not a tuning knob: real traffic (a 24-tile gallery page, a 20-row product
+    /// grid × 4 variants) sits three orders of magnitude below it. Past the cap, signing simply goes uncached —
+    /// no eviction churn, no thrash.</summary>
+    private const int MaxCachedUrlsPerDay = 20_000;
+
+    private DailyUrlCache _urlCache = new(DateTime.MinValue);
+
+    /// <summary>
+    /// Signs a URL, reusing the result for the rest of the UTC day. <see cref="AmazonCloudFrontUrlSigner"/>
+    /// re-reads the PEM and re-imports the RSA key on EVERY call, and callers sign in bulk — the AI Studio
+    /// library signs up to 48 URLs per page (24 assets × asset + source) and every infinite-scroll page and
+    /// filter change repeats it; product queries sign 4 variants per row. Because <see cref="DailyExpiry"/>
+    /// snaps every caller in the same day to one expiry, those signatures are byte-identical, so the cache is a
+    /// pure win with no behaviour change — it just stops re-deriving the same string.
+    /// </summary>
     private string SignCanned(string url, DateTime expiresOn)
+    {
+        // Day rollover (and first use): swap in a fresh table so yesterday's now-expired URLs can't be served.
+        // A racing thread may build a second table and lose the swap — harmless, it re-signs into the winner.
+        var cache = _urlCache;
+        if (cache.ExpiresOn != expiresOn)
+        {
+            cache = new DailyUrlCache(expiresOn);
+            _urlCache = cache;
+        }
+
+        if (cache.Urls.TryGetValue(url, out var cached))
+            return cached;
+
+        var signed = SignUncached(url, expiresOn);
+        if (cache.Urls.Count < MaxCachedUrlsPerDay)
+            cache.Urls[url] = signed;
+        return signed;
+    }
+
+    private string SignUncached(string url, DateTime expiresOn)
     {
         using var reader = new StringReader(_signing!.NormalizedPem);
         return AmazonCloudFrontUrlSigner.GetCannedSignedURL(url, reader, _signing.Options.KeyPairId, expiresOn);
+    }
+
+    /// <summary>One day's worth of memoized signatures. Held as a single swappable object so the rollover is one
+    /// atomic reference write rather than a clear racing against concurrent readers.</summary>
+    private sealed class DailyUrlCache(DateTime expiresOn)
+    {
+        public DateTime ExpiresOn { get; } = expiresOn;
+
+        public ConcurrentDictionary<string, string> Urls { get; } = new(StringComparer.Ordinal);
     }
 
     private string BuildS3Url(string key) =>
@@ -78,10 +124,10 @@ public sealed class CloudFrontSigningService : ICloudFrontSigningService
     private static ProductImageUrls BuildVariantUrls(Func<string, string> urlForSuffix) =>
         new()
         {
-            Small = urlForSuffix(ImageVariantSuffixes.Small),
-            Medium = urlForSuffix(ImageVariantSuffixes.Medium),
-            Large = urlForSuffix(ImageVariantSuffixes.Large),
-            Source = urlForSuffix(ImageVariantSuffixes.Source),
+            Small = urlForSuffix(ProductImageVariant.Small.Suffix()),
+            Medium = urlForSuffix(ProductImageVariant.Medium.Suffix()),
+            Large = urlForSuffix(ProductImageVariant.Large.Suffix()),
+            Source = urlForSuffix(ProductImageVariant.Source.Suffix()),
         };
 
     private sealed record SigningContext(CloudFrontOptions Options, string NormalizedPem);

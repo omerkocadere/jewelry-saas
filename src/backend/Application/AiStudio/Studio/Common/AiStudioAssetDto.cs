@@ -13,9 +13,6 @@ public sealed record AiStudioAssetDto
     /// <summary>What it was rendered for — self-describing aspect ratio + the cost basis of an edit.</summary>
     public AiStudioChannel Channel { get; init; }
 
-    /// <summary>Drives the result card's "what this frame is for" badge.</summary>
-    public CompositionRole Role { get; init; }
-
     /// <summary>Signed CDN URL for the asset image.</summary>
     public string Url { get; init; } = string.Empty;
 }

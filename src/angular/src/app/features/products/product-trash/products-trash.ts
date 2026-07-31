@@ -21,6 +21,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, TableState, ToastHelper } from '@core/ui';
+import { controlSignal } from '@core/utils/form.utils';
 import { TableStateDirective } from '@core/ui/table-state.directive';
 import { DateRangeBinding } from '@core/utils/date-range-binding';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
@@ -104,9 +105,7 @@ export class ProductTrash implements OnInit {
   readonly createdAt = new DateRangeBinding(this.filterForm.controls.createdAtRange);
   readonly lastModifiedAt = new DateRangeBinding(this.filterForm.controls.lastModifiedAtRange);
 
-  private readonly selectedTenantId = toSignal(this.filterForm.controls.tenantId.valueChanges, {
-    initialValue: null,
-  });
+  private readonly selectedTenantId = controlSignal(this.filterForm.controls.tenantId);
 
   private readonly tenantUsersResource = rxResource<UserProfileDto[], number | null>({
     params: () => {

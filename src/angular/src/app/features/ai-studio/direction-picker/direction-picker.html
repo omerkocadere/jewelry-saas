@@ -1,0 +1,51 @@
+<!-- The gallery: a clean, unobstructed cover photo per direction (never a scrim/overlay text) with the name
+     in a caption below it. Description lives in a tooltip — the 8 directions are named clearly enough that the
+     tooltip is supplementary, unlike the old scene picker where the description carried real selection info. -->
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+  @for (direction of directions(); track direction.key) {
+    <button
+      type="button"
+      class="group w-full cursor-pointer overflow-hidden rounded-xl bg-surface-0 p-0 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+      [class]="
+        selectedKey() === direction.key
+          ? 'ring-2 ring-primary-500 shadow-md'
+          : 'ring-1 ring-surface-200 hover:ring-primary-300 hover:shadow-md'
+      "
+      [pTooltip]="direction.description"
+      tooltipPosition="top"
+      showDelay="300"
+      (click)="select(direction)"
+    >
+      <div class="bg-surface-100 relative aspect-4/3 w-full overflow-hidden">
+        @if (direction.thumbnailUrl) {
+          <img
+            [src]="direction.thumbnailUrl"
+            [alt]="direction.displayName"
+            loading="lazy"
+            class="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+          />
+        } @else {
+          <!-- Covers are generated with the system itself and uploaded via the SuperAdmin catalog screen;
+               until then a quiet placeholder keeps the gallery rhythm. -->
+          <div class="text-surface-300 flex h-full w-full items-center justify-center">
+            <i class="pi pi-image text-3xl"></i>
+          </div>
+        }
+
+        @if (selectedKey() === direction.key) {
+          <span
+            class="bg-primary-500 absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full text-white shadow"
+          >
+            <i class="pi pi-check text-sm"></i>
+          </span>
+        }
+      </div>
+
+      <div class="px-3 py-2.5">
+        <span class="text-surface-900 block truncate text-sm font-semibold">{{
+          direction.displayName
+        }}</span>
+      </div>
+    </button>
+  }
+</div>

@@ -33,7 +33,6 @@ internal sealed class GetAiStudioJobQueryHandler(IApplicationDbContext dbContext
                         Id = a.Id,
                         VariationNumber = a.VariationNumber,
                         Channel = a.Channel,
-                        Role = a.Role,
                         Url = a.AssetKey,
                     })
                     .ToList(),

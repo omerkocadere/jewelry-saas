@@ -26,7 +26,9 @@ internal static class OptionsServiceExtensions
             .AddValidatedOptions<AiStudioOptions>(AiStudioOptions.SectionName)
             .AddValidatedOptions<WelcomeCreditOptions>(WelcomeCreditOptions.SectionName)
             .AddValidatedOptions<TurnstileOptions>(TurnstileOptions.SectionName)
-            .AddValidatedOptions<RegistrationOptions>(RegistrationOptions.SectionName);
+            .AddValidatedOptions<RegistrationOptions>(RegistrationOptions.SectionName)
+            .AddValidatedOptions<DeviceAuthOptions>(DeviceAuthOptions.SectionName)
+            .AddValidatedOptions<ProxyHeadersOptions>(ProxyHeadersOptions.SectionName);
 
         return services;
     }

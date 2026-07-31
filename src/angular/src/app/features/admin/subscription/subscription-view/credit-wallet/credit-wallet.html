@@ -178,7 +178,7 @@
         [class.text-red-600]="tx.amount < 0"
         [class.text-green-600]="tx.amount > 0"
       >
-        {{ tx.amount > 0 ? '+' : '' }}{{ tx.amount | number }}
+        {{ tx.amount > 0 ? '+' : '' }}{{ tx.amount | number: '1.0-1' }}
       </td>
       @if (sessionStore.isSuperAdmin()) {
         <td>{{ tx.reference || (tx.lotId ? '#' + tx.lotId : '-') }}</td>

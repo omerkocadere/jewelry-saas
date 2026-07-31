@@ -39,8 +39,9 @@
           @if (store.balanceFirstLoad()) {
             <p-skeleton height="1.5rem" width="4rem" />
           } @else {
-            <!-- Number only — the "Remaining Credits" label above already names the unit. -->
-            <div class="text-primary-600 text-xl font-bold">{{ store.totalCredits() | number }}</div>
+            <!-- Number only — the "Remaining Credits" label above already names the unit. Credits show at most
+                 one decimal (a premium spend can leave a half-credit balance, e.g. 48.5). -->
+            <div class="text-primary-600 text-xl font-bold">{{ store.totalCredits() | number: '1.0-1' }}</div>
           }
         </div>
       </div>
@@ -85,7 +86,7 @@
   <!-- ═══════════ Two-pane: settings rail (left) · result stage (right) ═══════════
        Both panes fill the app-view row and scroll INSIDE themselves — the page itself never scrolls (desktop).
        The left rail's settings body scrolls with "Üret" fixed at its foot (always visible); the right stage
-       (scene gallery / result) scrolls independently. The scene gallery IS the pre-render state of the stage. -->
+       (direction gallery / result) scrolls independently. The direction gallery IS the pre-render state of the stage. -->
   <div
     class="mt-5 grid grid-cols-1 gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[360px_minmax(0,1fr)] lg:grid-rows-1"
   >
@@ -187,8 +188,7 @@
                 [attr.aria-label]="t('aiStudio.chooseImage')"
                 (change)="onInputChange($event)"
               />
-              <!-- Fixed height so the zone is the same size empty vs. filled — picking a photo never shifts
-                   the type chips below it. -->
+              <!-- Fixed height so the zone is the same size empty vs. filled. -->
               <button
                 type="button"
                 class="focus-visible:ring-primary-400 relative flex h-36 w-full cursor-pointer items-center justify-center rounded-xl border-2 border-dashed transition-colors focus:outline-none focus-visible:ring-2"
@@ -229,7 +229,7 @@
                 }
 
                 <!-- Compression runs in-place as an overlay on the fixed-height zone, so nothing below it
-                     shifts while it works (the old below-zone spinner pushed the type chips down — a flicker). -->
+                     shifts while it works. -->
                 @if (processing()) {
                   <div
                     class="bg-surface-0/75 absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl backdrop-blur-sm"
@@ -241,38 +241,6 @@
                   </div>
                 }
               </button>
-
-              @if (!isReproducing()) {
-                <!-- Product type is OPTIONAL: the chips are real jewelry types only — "Otomatik" is the
-                     unset state (composer stays type-neutral), never a chip pretending to be a type. The header
-                     reads "field — current value" (Photoroom-style); the value shows "Otomatik" until a chip is set. -->
-                <div class="mt-4 mb-2 flex items-baseline justify-between gap-2">
-                  <span
-                    id="aiStudioJewelryTypeLabel"
-                    class="text-surface-700 text-sm font-medium"
-                    >{{ t('aiStudio.jewelryType.label') }}</span
-                  >
-                  <span class="text-surface-400 text-sm">{{
-                    jewelryType()
-                      ? t('aiStudio.jewelryType.' + jewelryType())
-                      : t('aiStudio.jewelryType.Unknown')
-                  }}</span>
-                </div>
-                <p-selectbutton
-                  ariaLabelledBy="aiStudioJewelryTypeLabel"
-                  [options]="jewelryTypeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  size="small"
-                  [ngModel]="jewelryType()"
-                  (ngModelChange)="jewelryType.set($event)"
-                  [allowEmpty]="true"
-                  [pt]="{ root: 'flex-wrap' }"
-                />
-                <p class="text-surface-400 mt-1 text-sm">
-                  {{ t('aiStudio.jewelryType.autoHint') }}
-                </p>
-              }
             }
           </section>
 
@@ -293,7 +261,7 @@
             }
           </section>
 
-          <!-- Count + set mode: how many frames, and whether they explore or match. -->
+          <!-- Count: how many frames to render. -->
           <section class="p-4">
             <span
               id="aiStudioVariationCountLabel"
@@ -310,58 +278,11 @@
               [allowEmpty]="false"
               size="small"
             />
-            @if (!isReproducing()) {
-              <span
-                id="aiStudioVariationModeLabel"
-                class="text-surface-700 mt-4 mb-1 block text-sm font-medium"
-                >{{ t('aiStudio.variationMode.label') }}</span
-              >
-              <p-selectbutton
-                ariaLabelledBy="aiStudioVariationModeLabel"
-                [options]="variationModeOptions()"
-                optionLabel="label"
-                optionValue="value"
-                size="small"
-                [ngModel]="variationMode()"
-                (ngModelChange)="variationMode.set($event)"
-                [allowEmpty]="false"
-                [pt]="{ root: 'flex-wrap' }"
-              />
-              <p class="text-surface-400 mt-1 text-sm">{{ t('aiStudio.variationMode.hint') }}</p>
-            }
           </section>
 
-          <!-- Image type + free text (recipe-reuse pins these, so it hides them). -->
+          <!-- Free text (recipe-reuse pins the creative direction, so it hides this too). -->
           @if (!isReproducing()) {
             <section class="p-4">
-              <!-- Image type mirrors product type: real composition roles only, optional (allowEmpty). The header
-                   carries the current value on the right — "Otomatik Algıla" until a chip is picked, which is the
-                   composer's "spread the channel-ranked roles across the set" default (a null pinnedRole). -->
-              <div class="mb-2 flex items-baseline justify-between gap-2">
-                <span
-                  id="aiStudioRoleLabel"
-                  class="text-surface-400 block text-sm font-semibold tracking-wider uppercase"
-                  >{{ t('aiStudio.role.label') }}</span
-                >
-                <span class="text-surface-400 text-sm">{{
-                  pinnedRole() ? t('aiStudio.role.' + pinnedRole()) : t('aiStudio.role.Auto')
-                }}</span>
-              </div>
-              <p-selectbutton
-                ariaLabelledBy="aiStudioRoleLabel"
-                [options]="roleOptions()"
-                optionLabel="label"
-                optionValue="value"
-                size="small"
-                [ngModel]="pinnedRole()"
-                (ngModelChange)="pinnedRole.set($event)"
-                [allowEmpty]="true"
-                [pt]="{ root: 'flex-wrap' }"
-              />
-              <p class="text-surface-400 mt-1 mb-4 text-sm">
-                {{ t('aiStudio.roleHint.' + (pinnedRole() ?? 'Auto')) }}
-              </p>
-
               <label
                 class="text-surface-700 mb-1 block text-sm font-medium"
                 for="aiStudioDirection"
@@ -410,11 +331,11 @@
       </aside>
     }
 
-    <!-- ─────────────────────── RIGHT STAGE — scrolls on its own (scene gallery / result) ─────────────────────── -->
-    <!-- order-1: on mobile (single column) the scene gallery/preview must render before the settings rail, or
-         the Generate button (rail foot) shows up disabled — sceneId is required by canGenerate() — before the
-         user has even scrolled down to pick a scene. lg:order-2 restores the normal left-rail/right-stage
-         reading order once the two-column grid is active. -->
+    <!-- ─────────────────────── RIGHT STAGE — scrolls on its own (direction gallery / result) ─────────────────────── -->
+    <!-- order-1: on mobile (single column) the direction gallery/preview renders before the settings rail —
+         gallery-first (the theme gallery IS the screen), so the user sees the creative choice before scrolling
+         to the form fields. lg:order-2 restores the normal left-rail/right-stage reading order once the
+         two-column grid is active. -->
     <section class="order-1 min-w-0 lg:order-2 lg:min-h-0 lg:overflow-y-auto">
       @if (store.pollLost()) {
         <div class="bg-surface-0 border-surface-200 rounded-2xl border p-5">
@@ -538,7 +459,7 @@
                   <span
                     class="pointer-events-none absolute top-2 right-2 z-10 rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
                   >
-                    {{ t('aiStudio.role.' + asset.role) }}
+                    {{ t('aiStudio.variation', { index: asset.variationNumber }) }}
                   </span>
                   @if (linkedAssetIds().has(asset.id)) {
                     <span
@@ -583,6 +504,15 @@
                         <i class="pi pi-expand text-sm"></i> 4K
                       </button>
                     }
+                    <!-- "Yeniden üret" menu: one-click variation presets (benzerini / daha cesur / daha sade /
+                         farklı açı — paid identity-locked edits) + the "product came out wrong" signal (§10). -->
+                    <button
+                      type="button"
+                      class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
+                      (click)="openVariationMenu($event, asset)"
+                    >
+                      <i class="pi pi-sparkles text-sm"></i> {{ t('aiStudio.regenerate.menu') }}
+                    </button>
                     <!-- Real "download as…" (format menu + browser save) — not a raw <a href> to the
                          CloudFront URL, which just opens the image in a new tab with no format choice. -->
                     <button
@@ -601,6 +531,10 @@
                  DownloadMenu's docs). Each card's download button calls
                  downloadMenu().open($event, asset.id) against this instance. -->
             <app-download-menu #downloadMenuEl />
+
+            <!-- ONE shared "Yeniden üret" popup for the whole grid — openVariationMenu($event, asset) sets the
+                 target asset, then the menu's commands act on it. -->
+            <p-menu #variationMenuEl [model]="variationMenuItems()" [popup]="true" appendTo="body" />
           </div>
         }
       } @else if (isEditing()) {
@@ -652,36 +586,24 @@
           </div>
         </div>
       } @else {
-        <!-- The scene gallery — the pre-render state of the stage (the theme gallery IS the screen). -->
+        <!-- The creative-direction gallery — the pre-render state of the stage (design spec §3/§4). Picking a
+             tile is entirely optional: leaving none selected is "auto" (the backend safe-picks a direction). -->
         <div class="bg-surface-0 border-surface-200 rounded-2xl border p-5">
           <span
             class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase"
-            >{{ t('aiStudio.step.scene') }}</span
+            >{{ t('aiStudio.step.direction') }}</span
           >
-          @if (store.scenesLoading()) {
+          @if (store.directionsLoading()) {
             <p-skeleton height="20rem" />
-          } @else if (store.scenesError()) {
+          } @else if (store.directionsError()) {
             <p-message severity="error" styleClass="w-full">{{
-              t('aiStudio.scenesLoadError')
+              t('aiStudio.directionsLoadError')
             }}</p-message>
           } @else {
-            <app-scene-picker
-              [scenes]="store.scenes()"
-              [(selectedId)]="sceneId"
-              [selectedChannel]="channel()"
+            <app-direction-picker
+              [directions]="store.directions()"
+              [(selectedKey)]="creativeDirectionKey"
             />
-          }
-
-          <!-- Light mood: a modifier on the selected tile; only its compatible modes are offered. -->
-          @if (selectedScene(); as scene) {
-            <!-- Light is no longer a user choice (catalog v2): the composer draws it per variation from the
-                 tile's compatible moods — one less photography question for the jeweler. -->
-            <div class="border-surface-100 mt-5 border-t pt-4">
-              <p class="text-surface-600 min-w-0 text-sm">
-                <span class="text-surface-900 font-semibold">{{ scene.displayName }}</span>
-                — {{ scene.description }}
-              </p>
-            </div>
           }
         </div>
       }

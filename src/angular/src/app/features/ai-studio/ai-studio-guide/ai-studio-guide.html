@@ -36,39 +36,14 @@
       </ul>
     </section>
 
-    <!-- 3 · Image types — the same words the "image type" chips and result badges use. -->
+    <!-- 3 · Variations — the engine always plans several diverse takes on the chosen creative direction
+         itself (design spec §5/§6); there is no mode/role picker to explain here. -->
     <section>
-      <h3 class="text-surface-800 mb-1 font-semibold">{{ t('aiStudio.guide.rolesTitle') }}</h3>
-      <p class="text-surface-500 mb-2">{{ t('aiStudio.guide.rolesIntro') }}</p>
-      <div class="flex flex-col gap-2">
-        @for (role of roles; track role.key) {
-          <div class="bg-surface-50 flex items-start gap-2.5 rounded-lg p-2.5">
-            <i class="pi {{ role.icon }} text-primary-500 mt-0.5"></i>
-            <div>
-              <span class="text-surface-800 block font-medium">{{
-                t('aiStudio.role.' + role.key)
-              }}</span>
-              <span class="text-surface-500">{{ t('aiStudio.roleHint.' + role.key) }}</span>
-            </div>
-          </div>
-        }
-      </div>
+      <h3 class="text-surface-800 mb-1 font-semibold">{{ t('aiStudio.guide.variationsTitle') }}</h3>
+      <p class="text-surface-500">{{ t('aiStudio.guide.variationsIntro') }}</p>
     </section>
 
-    <!-- 4 · Variety modes — each image different vs one style. -->
-    <section>
-      <h3 class="text-surface-800 mb-1 font-semibold">{{ t('aiStudio.guide.modesTitle') }}</h3>
-      <p class="text-surface-600 mb-1.5">
-        <span class="font-medium">{{ t('aiStudio.variationMode.Explore') }}:</span>
-        {{ t('aiStudio.guide.modeExplore') }}
-      </p>
-      <p class="text-surface-600">
-        <span class="font-medium">{{ t('aiStudio.variationMode.Consistent') }}:</span>
-        {{ t('aiStudio.guide.modeConsistent') }}
-      </p>
-    </section>
-
-    <!-- 5 · Credits — cost, refunds, 4K. -->
+    <!-- 4 · Credits — cost, refunds, 4K. -->
     <section>
       <h3 class="text-surface-800 mb-1 font-semibold">{{ t('aiStudio.guide.creditsTitle') }}</h3>
       <p class="text-surface-600">{{ t('aiStudio.guide.creditsText') }}</p>

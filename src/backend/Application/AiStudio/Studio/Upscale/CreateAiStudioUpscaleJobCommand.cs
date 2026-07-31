@@ -40,14 +40,14 @@ internal sealed class CreateAiStudioUpscaleJobCommandHandler(
         // handler has NO storage side effects at all (the job's source IS the existing asset image), so
         // nothing ever needs compensation before the single save below.
 
-        // Select projects the join's SceneFamilyId/JewelryType/Kind directly — one round-trip, no full Job fetch.
+        // Select projects the join's CreativeDirectionKey/JewelryType/Kind directly — one round-trip, no full Job fetch.
         var loaded = await dbContext
             .AiStudioAssets.AsNoTracking()
             .Where(a => a.Id == request.SourceAssetId)
             .Select(a => new
             {
                 Asset = a,
-                JobSceneFamilyId = a.Job!.SceneFamilyId,
+                JobCreativeDirectionKey = a.Job!.CreativeDirectionKey,
                 JobJewelryType = a.Job.JewelryType,
                 JobKind = a.Job.Kind,
             })
@@ -63,7 +63,7 @@ internal sealed class CreateAiStudioUpscaleJobCommandHandler(
             return Result.Failure<int>(AiStudioErrors.AlreadyUpscaled);
 
         // Flat cost — the same constant the runner charges from, so the pre-check can never disagree.
-        const int creditCost = AiStudioChannels.UpscaleCreditCost;
+        const decimal creditCost = AiStudioChannels.UpscaleCreditCost;
         var balanceCheck = await credits.EnsureSufficientBalanceAsync(tenantId, creditCost, cancellationToken);
         if (balanceCheck.IsFailure)
             return Result.Failure<int>(balanceCheck.Error);
@@ -78,7 +78,7 @@ internal sealed class CreateAiStudioUpscaleJobCommandHandler(
             // The asset's stored image is the upscale input — referenced in place, never copied. If the asset
             // is deleted while this job waits, the render fails cleanly and refunds (rare, acceptable).
             SourceImageKey = source.AssetKey,
-            SceneFamilyId = loaded.JobSceneFamilyId,
+            CreativeDirectionKey = loaded.JobCreativeDirectionKey,
             Channel = source.Channel,
             JewelryType = loaded.JobJewelryType,
             VariationCount = 1,

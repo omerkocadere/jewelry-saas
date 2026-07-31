@@ -94,13 +94,13 @@ export function getMenuItems(
         routerLink: '/inventory',
         locked: !session.hasModule('Rfid'),
       },
-      // {
-        // label: t('nav.aiStudio'),
-        // icon: 'pi pi-sparkles',
-        // description: t('nav.desc.aiStudio'),
-        // routerLink: '/ai-studio',
-        // locked: !session.hasModule('AiStudio'),
-      // },
+      {
+        label: t('nav.aiStudio'),
+        icon: 'pi pi-sparkles',
+        description: t('nav.desc.aiStudio'),
+        routerLink: '/ai-studio',
+        locked: !session.hasModule('AiStudio'),
+      },
       {
         label: t('nav.eInvoice'),
         icon: 'pi pi-file-edit',
@@ -209,10 +209,10 @@ export function getMenuItems(
           routerLink: '/platform/subscription-plans',
         },
         {
-          label: t('nav.aiStudioScenes'),
+          label: t('nav.aiStudioDirections'),
           icon: 'pi pi-sparkles',
-          description: t('nav.desc.aiStudioScenes'),
-          routerLink: '/platform/ai-studio-scenes',
+          description: t('nav.desc.aiStudioDirections'),
+          routerLink: '/platform/ai-studio-directions',
         },
         {
           label: t('nav.aiStudioStats'),

@@ -11,6 +11,8 @@ using KuyumSmart.Application.Products.GenerateProductLabelsZpl;
 using KuyumSmart.Application.Products.GetById;
 using KuyumSmart.Application.Products.GetCategories;
 using KuyumSmart.Application.Products.GetDeletedProducts;
+using KuyumSmart.Api.Filters;
+using KuyumSmart.Application.Products.GetProductImage;
 using KuyumSmart.Application.Products.GetProducts;
 using KuyumSmart.Application.Products.MarkAsAvailable;
 using KuyumSmart.Application.Products.MarkAsSold;
@@ -33,8 +35,9 @@ public class Products : IEndpointGroup
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         // ── Anonymous ────────────────────────────────────────────────────────────
-        // Rate-limited per IP: the only anonymous, cross-tenant lookup — throttling blunts
-        // shortcode/barcode enumeration and bulk scraping of another tenant's catalog.
+        // Both endpoints below are cross-tenant: the ShortCode decodes to (tenantId, productId) and the
+        // tenant query filter is bypassed, so an unguessable code is the only credential. Each carries
+        // its own per-IP limiter to blunt enumeration and bulk scraping of another tenant's catalog.
         groupBuilder
             .MapGet(ScanProduct, "scan/{code:maxlength(50)}")
             .Produces<ProductDto>(StatusCodes.Status200OK)
@@ -42,6 +45,20 @@ public class Products : IEndpointGroup
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .AllowAnonymous()
             .RequireRateLimiting(SecurityExtensions.PublicScanRateLimitPolicy);
+
+        // Product photo for the RFID handheld terminal, addressed by the unguessable ShortCode.
+        // Redirects to a signed CDN URL rather than proxying bytes — see GetProductImage below.
+        groupBuilder
+            .MapGet(GetProductImage, "image/{shortCode:maxlength(50)}")
+            .Produces(StatusCodes.Status302Found)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .AllowAnonymous()
+            .RequireRateLimiting(SecurityExtensions.PublicImageRateLimitPolicy)
+            // Shared-secret gate: the endpoint is anonymous but not open — callers must present the
+            // device key. See DeviceAuthOptions for what that does and does not protect.
+            .AddEndpointFilter<DeviceKeyEndpointFilter>();
 
         // ── Any authenticated user ────────────────────────────────────────────────
         var authenticated = groupBuilder.MapGroup(string.Empty).RequireAuthorization();
@@ -159,6 +176,24 @@ public class Products : IEndpointGroup
     {
         var result = await sender.Send(new ScanProductQuery(code, codeType));
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Get a product's primary image by ShortCode — redirects to the signed CDN URL")]
+    [EndpointDescription(
+        "Built for the RFID handheld terminal, which maps a scanned EPC to a ShortCode using the product "
+            + "list returned by RFID_GetProductSnapshot. Responds 302 to a CloudFront signed URL; the signature "
+            + "is pinned to end-of-UTC-day, so the target stays stable and cacheable for the whole day. "
+            + "Any standard HTTP client (OkHttp, Glide, HttpURLConnection) follows the redirect automatically. "
+            + "size accepts small (160px), medium (640px, default) or large (1600px), in any casing."
+    )]
+    private static async Task<IResult> GetProductImage(ISender sender, string shortCode, string? size = null)
+    {
+        // size stays a raw string all the way into the handler. Binding it as the enum directly would
+        // make the contract case-sensitive (minimal-API enum binding has no ignoreCase, and an enum
+        // can't carry the static TryParse that would fix it) and would silently accept numeric values.
+        var result = await sender.Send(new GetProductImageQuery(shortCode, size));
+        // 302, never 301: the signed URL rotates daily and must not be cached permanently.
+        return result.Match(url => Results.Redirect(url), CustomResults.Problem);
     }
 
     [EndpointSummary("Get product list (paginated)")]

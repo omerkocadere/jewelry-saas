@@ -11,7 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormBuilder,
@@ -37,6 +37,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
+import { controlSignal } from '@core/utils/form.utils';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
@@ -76,11 +77,6 @@ function netWeightExceedsGrossWeightValidator(control: AbstractControl): Validat
   const net = control.get('netWeight')?.value as number | null;
   if (gross == null || net == null) return null;
   return net > gross ? { netWeightExceedsGrossWeight: true } : null;
-}
-
-/** Bridges a reactive form control to a signal (DRY wrapper for the repeated toSignal pattern). */
-function controlSignal<T>(control: AbstractControl<T>) {
-  return toSignal(control.valueChanges, { initialValue: control.value });
 }
 
 // Image order format constants (must match backend)

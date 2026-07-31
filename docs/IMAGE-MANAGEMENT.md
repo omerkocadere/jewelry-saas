@@ -35,7 +35,7 @@ The decode, validate, normalize and encode steps live in one shared place, consu
 | File | Responsibility |
 | --- | --- |
 | [`ImageDecoder`](../src/backend/Infrastructure/Services/Images/ImageDecoder.cs) | Hardened ImageSharp config (JPEG/PNG/WebP only), `ValidateAsync` (header-only format/size/dimension check), `NormalizeInPlace` (AutoOrient + metadata strip) |
-| [`WebpEncoding`](../src/backend/Infrastructure/Services/Images/WebpEncoding.cs) | Single source of truth for WebP encoding: quality constants (`ThumbnailQuality` 80, `SourceQuality` 90, `ResizedQuality` 85), the `SourceMaxDimension` (2048) cap + `EncodeAsync` / `EncodeResizedAsync` (resize never upscales) |
+| [`WebpEncoding`](../src/backend/Infrastructure/Services/Images/WebpEncoding.cs) | Single source of truth for WebP encoding: quality constants (`TileQuality` 80 for small grid/table tiles, `SourceQuality` 90 for everything shown big — masters, Large, AI Studio cover art, `PrintQuality` 95 for print/4K upscale), the `SourceMaxDimension` (2048) cap + `EncodeAsync` / `EncodeResizedAsync` (resize never upscales) |
 | [`ImageErrors`](../src/backend/Infrastructure/Services/Images/ImageErrors.cs) | Shared `Image.*` error vocabulary (generic — not S3-specific) |
 | [`ProductImageService`](../src/backend/Infrastructure/Services/Products/ProductImageService.cs) | The product pipeline above (`IProductImageService`). Writes and deletes only — **never builds display URLs** |
 
@@ -91,12 +91,30 @@ Four variants are encoded sequentially and uploaded to S3 in parallel:
 | ------- | ------------------- | -------------- | -------------- | ------------------------------------ |
 | Small   | 160 px              | WebP lossy Q80 | `_small.webp`  | Table-row & gallery thumbnails       |
 | Medium  | 640 px              | WebP lossy Q80 | `_medium.webp` | Grid cards + table zoom-preview      |
-| Large   | 1280 px             | WebP lossy Q80 | `_large.webp`  | Product detail main image            |
+| Large   | 1600 px             | WebP lossy Q85 | `_large.webp`  | Product detail main image · RFID handheld |
 | Source  | 2048 px (max)       | WebP lossy Q90 | `_source.webp` | AI APIs, upscaling, downloads        |
+
+**Three quality tiers, and why they differ:**
+
+| Constant | Value | Applies to | Rationale |
+| --- | --- | --- | --- |
+| `TileQuality` | Q80 | Small, Medium | Genuinely small tiles; higher quality buys nothing visible at that size |
+| `DisplayQuality` | Q85 | Large | The biggest variant a client is *shown* — end of the line, nothing re-encodes it |
+| `SourceQuality` | Q90 | Source, AI Studio covers | Processed further downstream, so loss here compounds through later generations |
+
+Large used to share Q90 with Source. They diverged when Large moved to 1600 px: at that resolution it carries enough real detail that the last five quality points are invisible, while costing a third of the file. Measured with the production encoder on real product photos — **Q85 is 67% of Q90's bytes, Q80 is 56%**. Q80 was rejected: inspected at 1:1 it visibly softens woven-chain and mesh texture, which is exactly what a jewellery customer judges. Source stays at Q90 because it feeds AI edit models and zoom, where quality lost once is lost in every derived image.
+
+Net effect of 1280/Q90 → 1600/Q85: **more pixels and fewer bytes** — roughly a 35 KB median against the old 40 KB, while giving the RFID handheld ~900 px of width instead of ~720 px.
+
+The variant set itself is the [`ProductImageVariant`](../src/backend/Domain/Products/ProductImageVariant.cs) enum, which also owns the S3 key suffixes — encode/upload, the delete sweep, URL signing, and the public image endpoint all derive from it, so adding or renaming a variant is one edit. Pixel caps and quality stay in `ProductImageService`.
 
 Display sizes are picked per frontend surface for the **common device** (1× desktop / 2× phone — see §8), not to cover every edge (4K-retina grid, 3× flagship). Constants live in [`ProductImageService`](../src/backend/Infrastructure/Services/Products/ProductImageService.cs) and apply to **new uploads**; changing them does not re-encode existing images (each variant is a distinct S3 object).
 
-All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding) and never upscale. A 1000×600 image resized to max 100px → 100×60, not 100×100; a 1500px image at the source cap stays 1500px.
+### Device consumption (RFID handheld)
+
+The RFID terminal does not build CDN URLs itself. It calls `GET /api/Products/image/{shortCode}?size=small|medium|large` and follows the **302** to the signed CloudFront URL — no bytes proxied through the API, so CDN caching applies normally. `size` is case-insensitive; `source` is rejected (400) so the 2048px master is never reachable anonymously. Full contract and the ShortCode-vs-EPC rationale → [INVENTORY-SCAN.md](INVENTORY-SCAN.md).
+
+All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding) and never upscale. A 1000×600 image resized to max 160px → 160×96, not 160×160; a 1500px image at the source cap stays 1500px.
 
 **Why 2048px source (`WebpEncoding.SourceMaxDimension`):**
 
@@ -216,6 +234,16 @@ var expiresOn = new DateTimeOffset(utcNow.Year, utcNow.Month, utcNow.Day, 0, 0, 
 
 **Trade-off:** A URL generated at 23:59:59 UTC expires in ~1 second. A product page loaded just before midnight may show broken images for the first few seconds of the new day (before the next page refresh regenerates URLs). This is an acceptable edge case for a product catalog.
 
+### Server-Side Memoization
+
+The daily snap also makes the signature **reusable in-process**, which the service exploits: `SignCanned` memoizes `url → signedUrl` for the rest of the UTC day.
+
+This matters because `AmazonCloudFrontUrlSigner.GetCannedSignedURL` re-reads the PEM and re-imports the RSA key on **every** call, and callers sign in bulk — a product grid signs 4 variants per row, and the AI Studio library signs up to 48 URLs per page (24 assets × asset + source), repeated for every infinite-scroll page and every filter change. Since all same-day callers snap to one `Expires`, those signatures are byte-identical, so caching them is a pure win with no behavioural change.
+
+- **Rollover:** the whole table is a single swappable object (`DailyUrlCache`), so a new UTC day is one atomic reference write rather than a `Clear()` racing concurrent readers. Yesterday's now-expired URLs can never be served.
+- **Bound:** `MaxCachedUrlsPerDay = 20_000`. Past the cap, signing simply goes uncached — no eviction churn. It is a guard against a crawl over a huge catalog pinning memory in a singleton, not a tuning knob; real traffic sits orders of magnitude below it.
+- The service is registered as a **singleton**, so the cache is process-wide.
+
 ### Caching Chain
 
 ```
@@ -287,7 +315,7 @@ openssl rsa -check -in cf_private.pem
 ```
 
 - `cf_public.pem` → CloudFormation parameter `PublicKeyPem`
-- `cf_private.pem` → `AWS__CloudFront__PrivateKeyPem` in `src/backend/.env` (git-ignored); backup in AWS Secrets Manager
+- `cf_private.pem` → `AWS__CloudFront__PrivateKeyPem` in `src/backend/Api/.env` (git-ignored); backup in AWS Secrets Manager
 - Delete both files from local disk after storing the private key
 
 ### Key Rotation
@@ -365,10 +393,10 @@ Omit the `CloudFront` section entirely — `CloudFrontOptions?` binds as `null` 
 
 ### Staging / Production
 
-Secrets are set in **`src/backend/.env`** (loaded by DotNetEnv; git-ignored; real OS/CI env vars override it). Nested keys use `__`:
+Secrets are set in **`src/backend/Api/.env`** (loaded by DotNetEnv; git-ignored; real OS/CI env vars override it). Nested keys use `__`:
 
 ```bash
-# src/backend/.env
+# src/backend/Api/.env
 AWS__CloudFront__DomainName=d3imt6smofqsnj.cloudfront.net
 AWS__CloudFront__KeyPairId=K2SNV56JWEM848
 AWS__CloudFront__PrivateKeyPem=-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----
@@ -380,7 +408,24 @@ In Docker / ECS, provide the same `AWS__*` keys as real environment variables (t
 
 ## 8. Frontend Rendering (NgOptimizedImage)
 
-**Two display tiers, not responsive srcset.** Display surfaces use exactly two variants: **Small** (100px) for thumbnails and **Large** (800px) for everything shown bigger. Each surface binds a single fixed variant — there is deliberately **no** `srcset`/`sizes`/per-DPR selection. Rationale: the backend already ships only the variant(s) each surface needs (so a client-side responsive `srcset` would have to re-inflate the response with extra signed URLs), Large is sharp on every screen incl. retina, and at ~11KB (Small) / ~44KB (Large) the absolute sizes are too small for byte-tuning to matter on this internal-admin + QR-detail catalog. Medium (400px) is still generated but **not currently served** to any display surface; Source (2048px) stays reserved for AI/zoom/downloads.
+**Fixed variant per surface, not responsive srcset.** Each surface binds a single fixed variant — there is deliberately **no** `srcset`/`sizes`/per-DPR selection. Rationale: the backend already ships only the variant(s) each surface needs (so a client-side responsive `srcset` would have to re-inflate the response with extra signed URLs), Large is sharp on every screen incl. retina, and the payloads are small enough that per-DPR byte-tuning would not repay its complexity on this internal-admin + QR-detail catalog. Source (2048px) is never bound to a display surface — it stays reserved for AI processing, export, and downloads.
+
+Measured over all 2 040 product images in the production bucket:
+
+| Variant | Median | Mean | p90 | Max |
+| ------- | -----: | ---: | --: | ---: |
+| Small   |   1 KB | 2 KB |  3 KB |   6 KB |
+| Medium  |  13 KB | 16 KB | 31 KB | 128 KB |
+| Large   |  40 KB | 54 KB | 109 KB | 419 KB |
+| Source  | 203 KB | 295 KB | 606 KB | 3.5 MB |
+
+> These are the images stored **before** Large moved from 1280 px / Q90 to 1600 px / Q85. Changing the
+> constants does not re-encode anything, so the bucket holds a mix. Measured with the production encoder,
+> 1600 px costs 1.30× the bytes of 1280 (1440 → 1.20×, 1920 → 1.77×) while Q85 costs 0.67× of Q90 — the two
+> roughly cancel, so expect new Large files near a **35 KB median and a 95 KB p90**, slightly below the old
+> 1280/Q90 figures despite carrying 1.56× the pixels.
+
+Photo content drives the spread far more than the pixel cap does — a plain band on white sits near the median, a detailed piece with texture and reflections lands near p90. Quote the median and p90 together; a single "typical" figure misleads.
 
 Per surface:
 
@@ -389,7 +434,7 @@ Per surface:
 | Product table row thumbnail | Small (160) | list query (`MainImage.SmallUrl`) |
 | Product table click-to-zoom preview | Medium (640) | list query (`MainImage.MediumUrl`) |
 | Product grid card | Medium (640) | list query (`MainImage.MediumUrl`) |
-| Product detail main image | Large (1280) | detail enrichment (`Images[].LargeUrl`) |
+| Product detail main image | Large (1600) | detail enrichment (`Images[].LargeUrl`) |
 | Product detail gallery thumbnail | Small (160) | detail enrichment (`Images[].SmallUrl`) |
 
 The list query sends `Small + Medium` ([`GetProductsQuery`](../src/backend/Application/Products/GetProducts/GetProductsQuery.cs)); detail enrichment sends `Small + Large` ([`ProductEnrichment.EnrichDetailImages`](../src/backend/Application/Products/Common/ProductEnrichment.cs)). Each surface binds one fixed variant — no responsive `srcset`.

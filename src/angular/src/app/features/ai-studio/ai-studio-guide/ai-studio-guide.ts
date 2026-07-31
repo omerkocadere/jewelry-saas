@@ -4,9 +4,11 @@ import { DrawerModule } from 'primeng/drawer';
 
 /**
  * The "?" help drawer of the create page — a compact, always-reachable guide instead of an onboarding tour
- * (tours interrupt and get skipped; a drawer is read on demand and never blocks work). Five short sections:
+ * (tours interrupt and get skipped; a drawer is read on demand and never blocks work). Four short sections:
  * how it works, how to shoot a good source photo (the single biggest output-quality lever — the A/B-1
- * lesson), what the image types are, the two variety modes, and how credits behave. Pure presentation;
+ * lesson), what a generated set of variations gives you, and how credits behave. There is no
+ * "variety mode" section any more — the engine always plans a purpose-built set itself (design spec §6);
+ * the user only ever chooses a creative direction and, optionally, a free-text sentence. Pure presentation;
  * all copy lives in i18n.
  */
 @Component({
@@ -18,14 +20,6 @@ export class AiStudioGuide {
   /** Two-way visibility — the host's "?" header button opens it. */
   readonly visible = model(false);
   protected readonly t = injectT();
-
-  /** Image types: reuse the chip labels so the guide teaches the exact words the UI uses. */
-  protected readonly roles = [
-    { icon: 'pi-star', key: 'Main' },
-    { icon: 'pi-search-plus', key: 'Detail' },
-    { icon: 'pi-th-large', key: 'TopDown' },
-    { icon: 'pi-sparkles', key: 'Styled' },
-  ] as const;
 
   protected readonly photoTips = [1, 2, 3, 4, 5] as const;
 }

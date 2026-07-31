@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import {
@@ -19,27 +19,18 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 
-/** The analytics lenses in display order — scene first (the most actionable view, user decision). */
-const DIMENSIONS: StatsDimension[] = [
-  'Scene',
-  'Placement',
-  'Role',
-  'Props',
-  'Palette',
-  'Lighting',
-  'Channel',
-  'JewelryType',
-];
+/** The analytics lenses in display order — direction first (the most actionable view, user decision). */
+const DIMENSIONS: StatsDimension[] = ['Direction', 'Channel', 'JewelryType'];
 
 /** The shared composer type list plus 'Unknown' — the honest bucket for events logged before this enum
  * existed (never a user choice, only ever seen in historical data), relevant here but not in the composer. */
 const STATS_JEWELRY_TYPES: JewelryType[] = [...JEWELRY_TYPES, 'Unknown'];
 
 /**
- * SuperAdmin like-rate analytics: which scenes / poses / cards actually earn positive signals (favorite,
- * link-to-product, download, paid 4K, edit, reproduce) relative to how often they are produced. Reads the
- * append-only asset event log via the stats endpoint. The Pose lens is type-scoped by nature (a ring pose
- * and a necklace pose never compare), so switching to it forces a jewelry-type filter (default: Ring).
+ * SuperAdmin like-rate analytics: which creative directions / channels / jewelry types actually earn
+ * positive signals (favorite, link-to-product, download, paid 4K, edit, reproduce) relative to how often
+ * they are produced. Reads the append-only asset event log via the stats endpoint. No lens is type-scoped
+ * here (unlike the retired Pose lens), so the jewelry-type filter is a free, always-optional "all types" toggle.
  */
 @Component({
   selector: 'app-ai-studio-stats',
@@ -61,13 +52,10 @@ export class AiStudioStats {
   private readonly client = inject(AiStudioStatsClient);
   protected readonly t = injectT();
 
-  protected readonly dimension = signal<StatsDimension>('Scene');
+  protected readonly dimension = signal<StatsDimension>('Direction');
 
-  /** Type filter: null = "all types". The Pose lens requires one, so entering it defaults to Ring;
-   * `linkedSignal` re-derives on lens change while staying user-overridable within the lens. */
-  protected readonly jewelryType = linkedSignal<JewelryType | null>(() =>
-    this.dimension() === 'Placement' ? 'Ring' : null,
-  );
+  /** Type filter: null = "all types". No lens forces a value (unlike the retired Pose lens). */
+  protected readonly jewelryType = signal<JewelryType | null>(null);
 
   protected readonly dimensionOptions = computed(() =>
     DIMENSIONS.map((value) => ({ label: this.t('platform.aiStats.dimension.' + value), value })),
@@ -78,8 +66,6 @@ export class AiStudioStats {
       label: this.t('aiStudio.jewelryType.' + value) as string,
       value: value as JewelryType | null,
     }));
-    // "All" is only offered outside the Pose lens (poses of different types never compare).
-    if (this.dimension() === 'Placement') return typeOptions;
     return [{ label: this.t('platform.aiStats.allTypes'), value: null as JewelryType | null }, ...typeOptions];
   });
 

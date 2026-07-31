@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.HttpOverrides;
-
 namespace KuyumSmart.Api.Extensions;
 
 public static class CorsExtensions
@@ -45,34 +43,6 @@ public static class CorsExtensions
                 }
             );
         });
-    }
-
-    public static WebApplication UseProxyHeaders(this WebApplication app)
-    {
-        // Reads X-Forwarded-For (real client IP) and X-Forwarded-Proto (https) from reverse proxy headers.
-        // Needed behind a Linux-based proxy such as AWS ALB + Fargate/App Runner. On Windows IIS
-        // (Azure App Service Windows, dedicated IIS server), UseIISIntegration already does this,
-        // so this middleware is a no-op there.
-        //
-        // KnownNetworks and KnownProxies are cleared on purpose, so the middleware accepts headers
-        // from any upstream proxy (e.g. AWS ALB, whose IPs change). This is safe because ALB always
-        // appends the real client IP to X-Forwarded-For, so a spoofed header ends up on the left
-        // while ForwardLimit=1 reads only the rightmost, trustworthy value.
-        app.UseForwardedHeaders(
-            new ForwardedHeadersOptions
-            {
-                ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
-                KnownIPNetworks = { },
-                KnownProxies = { },
-                // Set explicitly, not left as default: with KnownProxies cleared, only the rightmost
-                // X-Forwarded-For entry (the one the trusted proxy, AWS ALB, adds) is used. This
-                // stops a client from spoofing the login rate-limiter's partition key by prepending
-                // fake IPs. It only holds if Kestrel is reachable solely through that proxy — direct
-                // exposure would reopen the spoof, so keep the host private at the network layer.
-                ForwardLimit = 1,
-            }
-        );
-        return app;
     }
 
     public static WebApplication UseCorsPolicy(this WebApplication app)

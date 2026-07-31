@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Telemetry;
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Infrastructure.Configuration;
 using KuyumSmart.Infrastructure.Services.Images;
 using SixLabors.ImageSharp;
@@ -7,11 +8,11 @@ namespace KuyumSmart.Infrastructure.Services.Products;
 
 /// <summary>
 /// Manages product images in object storage (S3 today, reached through <see cref="IObjectStorage"/> so the
-/// provider can be swapped without touching this class): validates, encodes 3 WebP lossy Q80 thumbnails
-/// (100 / 400 / 800px longest-side) + 1 WebP lossy Q90 source (max 2048px longest-side) sequentially, strips
-/// EXIF, uploads all variants in parallel, and returns the key prefix. Aspect ratio is always preserved — no
-/// cropping or padding. Display URLs are produced separately by <see cref="ICloudFrontSigningService"/>; this
-/// service only writes and deletes.
+/// provider can be swapped without touching this class): validates, encodes 2 WebP lossy Q80 tiles
+/// (160 / 640px longest-side), 1 WebP lossy Q85 display image (max 1600px longest-side), and 1 WebP lossy
+/// Q90 source (max 2048px longest-side) sequentially, strips EXIF, uploads all variants in parallel, and
+/// returns the key prefix. Aspect ratio is always preserved — no cropping or padding. Display URLs are
+/// produced separately by <see cref="ICloudFrontSigningService"/>; this service only writes and deletes.
 /// Thumbnail pattern: <c>{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp</c>
 /// Source pattern:    <c>{prefix}/{tenantId}/{productId}/{imageId}_source.webp</c>
 /// The prefix is configurable via <c>AWS:S3:ImageKeyPrefix</c> (default: "product-images").
@@ -33,26 +34,33 @@ public partial class ProductImageService(
 
     // Display-variant longest-side targets (pixels), sized per frontend surface for the common device
     // (see docs/IMAGE-MANAGEMENT.md §8): Small = table/gallery thumbnails, Medium = grid cards + table
-    // zoom-preview, Large = detail main image. The source cap is the shared WebpEncoding.SourceMaxDimension.
+    // zoom-preview, Large = detail main image + RFID handheld (the biggest variant a client is shown, hence
+    // WebpEncoding.DisplayQuality). The source cap is the shared WebpEncoding.SourceMaxDimension.
+    //
+    // Large is 1600, not 1280, because the RFID handheld now shows product photos full-screen on a
+    // 1080-wide panel. The cap applies to the *longest* side, so a portrait 9:16 photo yields only
+    // 720px of width at 1280 — a 1.5x upscale on that device. 1600 yields ~900px, near 1:1. It stops
+    // short of 1920 (which would match exactly) so Large stays a distinct step below the 2048 source
+    // rather than a near-duplicate of it, and because bytes grow 1.77x at 1920 against 1.30x at 1600.
     private const int SmallSize = 160;
     private const int MediumSize = 640;
-    private const int LargeSize = 1280;
+    private const int LargeSize = 1600;
 
     private const string WebpContentType = "image/webp";
 
     /// <summary>
-    /// The stored variants, each paired with its longest-side cap and WebP quality. Suffixes come from the
-    /// shared <see cref="ImageVariantSuffixes"/> so the encode/upload, delete, and URL-resolution paths can
-    /// never drift apart: adding, renaming, or removing a variant is one edit here (plus its suffix constant),
-    /// and the delete path picks it up automatically via <see cref="ImageVariantSuffixes.All"/>. Order only
-    /// sets the (deterministic) encode/upload sequence; it has no effect on correctness.
+    /// Encoding settings per stored variant: longest-side cap and WebP quality. The variant set itself is
+    /// <see cref="ProductImageVariant"/> — this table only says how each one is encoded, so the encode/upload,
+    /// delete, and URL-resolution paths cannot drift apart. Adding a variant is one enum member plus one row
+    /// here; the delete path picks it up automatically via <see cref="VariantKeys"/>. Order only sets the
+    /// (deterministic) encode/upload sequence; it has no effect on correctness.
     /// </summary>
-    private static readonly (string Suffix, int MaxSize, int Quality)[] Variants =
+    private static readonly (ProductImageVariant Variant, int MaxSize, int Quality)[] Variants =
     [
-        (ImageVariantSuffixes.Small, SmallSize, WebpEncoding.ThumbnailQuality),
-        (ImageVariantSuffixes.Medium, MediumSize, WebpEncoding.ThumbnailQuality),
-        (ImageVariantSuffixes.Large, LargeSize, WebpEncoding.ThumbnailQuality),
-        (ImageVariantSuffixes.Source, WebpEncoding.SourceMaxDimension, WebpEncoding.SourceQuality),
+        (ProductImageVariant.Small, SmallSize, WebpEncoding.TileQuality),
+        (ProductImageVariant.Medium, MediumSize, WebpEncoding.TileQuality),
+        (ProductImageVariant.Large, LargeSize, WebpEncoding.DisplayQuality),
+        (ProductImageVariant.Source, WebpEncoding.SourceMaxDimension, WebpEncoding.SourceQuality),
     ];
 
     // ============================================================
@@ -79,7 +87,7 @@ public partial class ProductImageService(
 
             // 2. Build the object-storage key prefix around a fresh image ID. productId is kept in the path so
             //    the bucket can be browsed per product; each variant's full key is this prefix + its
-            //    ImageVariantSuffixes suffix.
+            //    ProductImageVariant suffix.
             var imageId = Guid.NewGuid().ToString("N");
             var keyPrefix = $"{awsOptions.S3.ImageKeyPrefix}/{tenantId}/{productId}/{imageId}";
 
@@ -99,7 +107,7 @@ public partial class ProductImageService(
                 var uploadTasks = new Task<Result>[Variants.Length];
                 for (var i = 0; i < Variants.Length; i++)
                     uploadTasks[i] = PutVariantAsync(
-                        keyPrefix + Variants[i].Suffix,
+                        keyPrefix + Variants[i].Variant.Suffix(),
                         variantStreams[i],
                         cancellationToken
                     );
@@ -181,7 +189,7 @@ public partial class ProductImageService(
     }
 
     /// <inheritdoc />
-    public string SourceObjectKey(string imageKey) => imageKey + ImageVariantSuffixes.Source;
+    public string SourceObjectKey(string imageKey) => imageKey + ProductImageVariant.Source.Suffix();
 
     // ============================================================
     // Helpers
@@ -189,7 +197,7 @@ public partial class ProductImageService(
 
     /// <summary>Expands an image key prefix into the exact object keys of its stored variants.</summary>
     private static IEnumerable<string> VariantKeys(string imageKey) =>
-        ImageVariantSuffixes.All.Select(suffix => imageKey + suffix);
+        Enum.GetValues<ProductImageVariant>().Select(variant => imageKey + variant.Suffix());
 
     /// <summary>Stores a single variant under <paramref name="key"/> via the storage port; all variants are WebP.</summary>
     private async Task<Result> PutVariantAsync(string key, Stream stream, CancellationToken cancellationToken)

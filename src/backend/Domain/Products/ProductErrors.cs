@@ -26,6 +26,19 @@ public static class ProductErrors
         "SuperAdmin must impersonate a tenant before scanning custom barcodes."
     );
 
+    /// <summary>
+    /// Single 404 for the public image lookup, covering "short code doesn't decode",
+    /// "no such product" and "product has no images". Kept deliberately undifferentiated so an
+    /// anonymous caller can't tell a real short code with no photo from one that decodes to nothing.
+    /// </summary>
+    public static readonly Error ImageNotFound = Error.NotFound(
+        "Product.Image.NotFound",
+        "No image found for the given short code."
+    );
+
+    public static Error ImageSizeInvalid(string size) =>
+        Error.Validation("Product.Image.SizeInvalid", "'{0}' is not a valid image size. Use small, medium or large.", size);
+
     public static readonly Error CategoryNotFound = Error.NotFound(
         "Product.Update.CategoryNotFound",
         "Category not found."

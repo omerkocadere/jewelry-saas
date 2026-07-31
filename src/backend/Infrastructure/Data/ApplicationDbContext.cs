@@ -1,8 +1,8 @@
 using System.Reflection;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
-using KuyumSmart.Domain.AiStudio.Studio.Scenes;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
@@ -77,7 +77,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<AiStudioJob> AiStudioJobs => Set<AiStudioJob>();
     public DbSet<AiStudioAsset> AiStudioAssets => Set<AiStudioAsset>();
     public DbSet<AiStudioAssetEvent> AiStudioAssetEvents => Set<AiStudioAssetEvent>();
-    public DbSet<SceneFamily> SceneFamilies => Set<SceneFamily>();
+    public DbSet<CreativeDirection> CreativeDirections => Set<CreativeDirection>();
 
     /// <summary>
     /// Access to Identity Users as IQueryable<IUser>.

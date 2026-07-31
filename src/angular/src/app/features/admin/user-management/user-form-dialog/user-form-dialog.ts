@@ -8,7 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   CreateUserCommand,
@@ -21,6 +21,7 @@ import { AppRoles } from '@core/constants';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
+import { controlSignal } from '@core/utils/form.utils';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { DialogHeader } from '@shared/ui';
@@ -93,9 +94,7 @@ export class UserFormDialog {
     storeId: [null as number | null],
   });
 
-  private readonly currentRole = toSignal(this.userForm.controls.role.valueChanges, {
-    initialValue: AppRoles.StoreStaff,
-  });
+  private readonly currentRole = controlSignal(this.userForm.controls.role);
 
   /** True when the selected role requires a store assignment. */
   readonly isStoreScoped = computed(() => {

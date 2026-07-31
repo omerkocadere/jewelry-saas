@@ -9,6 +9,12 @@ public class AiStudioJobConfiguration : IEntityTypeConfiguration<AiStudioJob>
     {
         builder.Property(j => j.SourceImageKey).HasMaxLength(512).IsRequired();
         builder.Property(j => j.FailureReason).HasMaxLength(1024);
+        // Credits charged at render start (recorded for audit; refunds read the ledger, not this). Decimal so a
+        // premium job's 1.5-credit charge is stored exactly.
+        builder.Property(j => j.CreditsCharged).HasPrecision(9, 2);
+        // The creative direction (spec §4) this job renders against — stable key, not an FK (see
+        // AiStudioJob.CreativeDirectionKey), so a later direction rename/removal never breaks job history.
+        builder.Property(j => j.CreativeDirectionKey).HasMaxLength(64).IsRequired();
         // Per-variation prompts live on each AiStudioAsset now, so the job has no single ComposedPrompt.
         // Optional free-text direction the jeweler can type in the advanced flow.
         builder.Property(j => j.UserDirection).HasMaxLength(500);
@@ -26,10 +32,7 @@ public class AiStudioJobConfiguration : IEntityTypeConfiguration<AiStudioJob>
         // in memory on that loaded row, not as a query filter. Add a Status index only if a real
         // cross-tenant "scan Queued jobs" sweep is added later (e.g. a recovery pass).
 
-        // Only the delete behavior is set here; the relationship and its SceneFamilyId FK are found by
-        // convention. Override the default Cascade with Restrict so a scene in use can't be hard-deleted
-        // (scenes are soft-deactivated via IsActive, never removed). The Job→Assets relationship stays fully
-        // conventional: bidirectional navigations + required JobId FK already default to Cascade, which is right.
-        builder.HasOne(j => j.SceneFamily).WithMany().OnDelete(DeleteBehavior.Restrict);
+        // The Job→Assets relationship stays fully conventional: bidirectional navigations + required JobId
+        // FK already default to Cascade, which is right.
     }
 }

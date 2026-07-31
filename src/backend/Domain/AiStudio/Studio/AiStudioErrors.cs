@@ -12,14 +12,6 @@ public static class AiStudioErrors
         "AI Studio is not enabled for this tenant's subscription plan."
     );
 
-    public static Error SceneNotFound(int id) =>
-        Error.NotFound("AiStudio.Create.SceneNotFound", "AI Studio scene with ID {0} was not found.", id);
-
-    public static readonly Error SceneInactive = Error.Conflict(
-        "AiStudio.Create.SceneInactive",
-        "The selected AI Studio scene is no longer available."
-    );
-
     // ─── Retrieval ────────────────────────────────────────────────────────────
     public static Error NotFound(int id) =>
         Error.NotFound("AiStudio.Get.NotFound", "AI Studio job with ID {0} was not found.", id);
@@ -32,11 +24,6 @@ public static class AiStudioErrors
         "AiStudio.Render.SourceMissing",
         "The job has no stored source image; creation was interrupted before the upload completed."
     );
-
-    // The scene is validated and delete-restricted at job creation, so a missing one at render time means it
-    // was force-removed out of band; the render fails cleanly (and refunds) rather than rendering a default scene.
-    public static Error SceneMissing(int id) =>
-        Error.Failure("AiStudio.Render.SceneMissing", "AI Studio scene with ID {0} was not found at render time.", id);
 
     // Surfaced when the background runner re-receives a job that was already mid-flight (e.g. the worker
     // crashed or shut down between steps). The forward-only lifecycle makes partial state unsafe to resume,

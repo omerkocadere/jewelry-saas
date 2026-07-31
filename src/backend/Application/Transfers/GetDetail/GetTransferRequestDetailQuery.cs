@@ -79,7 +79,7 @@ internal sealed class GetTransferRequestDetailQueryHandler(
                     ? cfSigningService.GetSignedImageUrls(i.MainImageKey)
                     : null;
 
-                // ThumbnailUrl = Small (160px) for the row icon; PreviewUrl = Large (1280px) so the
+                // ThumbnailUrl = Small (160px) for the row icon; PreviewUrl = Large (1600px) so the
                 // p-image overlay opens the high-res variant on click.
                 return new TransferRequestItemDto(
                     i.ProductId,

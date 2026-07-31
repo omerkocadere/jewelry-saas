@@ -36,6 +36,12 @@ public static class SecurityExtensions
     /// rate to blunt shortcode/barcode enumeration and cross-tenant scraping.</summary>
     public const string PublicScanRateLimitPolicy = "public-scan";
 
+    /// <summary>Rate limiter policy for the anonymous product-image redirect used by the RFID handheld
+    /// terminal. Looser than the scan limiter — an operator sweeping a display case pulls a photo per tag
+    /// and every device in a store shares one NAT'd IP — but still well under the global per-IP baseline,
+    /// because ShortCode possession is the only credential this endpoint asks for.</summary>
+    public const string PublicImageRateLimitPolicy = "public-image";
+
     /// <summary>Rate limiter policy for email-sending Identity endpoints (forgotPassword,
     /// resendConfirmationEmail) — a per-IP cap against inbox-bombing a victim.</summary>
     public const string SensitiveEmailRateLimitPolicy = "sensitive-email";
@@ -90,7 +96,13 @@ public static class SecurityExtensions
             // tuned to a distinct threat and legitimate-use rate:
             //   login    — brute-force / credential-stuffing (per-account lockout is handled by Identity)
             //   register — anonymous tenant-farming that mints real-money fal.ai welcome credits
-            //   scan     — enumerating / scraping another tenant's catalog via the only anonymous lookup
+            //   scan     — enumerating / scraping another tenant's catalog via an anonymous lookup
+            //   image    — same threat, separate budget: the RFID handheld pulls one photo per scanned
+            //              tag, so 30/min would break a routine shelf sweep. Sized for the worst legitimate
+            //              case — several terminals counting stock behind one NAT'd store IP — which is why
+            //              it sits just under the global 300/min baseline rather than near the scan limiter.
+            //              Rate is not the access control here: unguessable ShortCodes are, and this is only
+            //              the volumetric backstop behind them.
             //   ai-gen   — bursting the credit-costing, GPU-backed render queue within an existing balance
             //              (per tenant, the billing unit — CanManageStore endpoints always carry tenant_id)
             //   email    — inbox-bombing via forgotPassword / resendConfirmationEmail. Path-aware: the
@@ -102,6 +114,10 @@ public static class SecurityExtensions
             options.AddPolicy(
                 PublicScanRateLimitPolicy,
                 c => FixedWindowByKey(ClientIpKey(c), 30, TimeSpan.FromMinutes(1))
+            );
+            options.AddPolicy(
+                PublicImageRateLimitPolicy,
+                c => FixedWindowByKey(ClientIpKey(c), 240, TimeSpan.FromMinutes(1))
             );
             options.AddPolicy(
                 AiGenerationRateLimitPolicy,

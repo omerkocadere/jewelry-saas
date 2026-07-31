@@ -36,17 +36,16 @@ public sealed class AiStudioAsset : FullAuditableEntity<int>, ITenantEntity
     /// Re-used verbatim when this asset is picked as a style reference ("generate in this style").</summary>
     public string ComposedPrompt { get; set; } = string.Empty;
 
-    /// <summary>The structured recipe the composer produced for THIS variation — scene key, placement, lighting,
-    /// palette, props and the jeweler's free-text direction — as a small JSON blob (see <c>RenderRecipe</c>).
-    /// Empty until the composer fills it. Channel and role are NOT duplicated here — they live in their own
-    /// columns. Re-applied — not the flat prompt — when this asset is chosen as a style reference ("generate in
-    /// this style"), so the full look (including the user direction) transfers onto a different product while
-    /// the new job keeps channel/role control.</summary>
+    /// <summary>The structured creative recipe the composer produced for THIS variation — the creative direction
+    /// and the jeweler's free-text direction — as a small JSON blob (see <c>RenderRecipe</c>). Empty until the
+    /// composer fills it. Channel is NOT duplicated here — it lives in its own column. Re-applied — not the flat
+    /// prompt — when this asset is chosen as a style reference ("generate in this style"), so the full look
+    /// (including the user direction) transfers onto a different product while the new job keeps its own
+    /// channel control.</summary>
     public string RecipeJson { get; set; } = string.Empty;
 
-    /// <summary>Snapshot of the scene Key this variation was rendered with (the tile may be renamed/deactivated
-    /// later; the snapshot keeps the library row self-describing).</summary>
-    public string SceneKeySnapshot { get; set; } = string.Empty;
+    /// <summary>The creative direction key this variation was rendered with (self-describing provenance).</summary>
+    public string CreativeDirectionKey { get; set; } = string.Empty;
 
     /// <summary>Channel this variation was produced for (drives its aspect ratio / tier).</summary>
     public AiStudioChannel Channel { get; set; }
@@ -54,15 +53,15 @@ public sealed class AiStudioAsset : FullAuditableEntity<int>, ITenantEntity
     /// <summary>Quality tier used (implied by <see cref="Channel"/>); recorded for audit/cost analysis.</summary>
     public AiImageTier Tier { get; set; }
 
-    /// <summary>The composition role this variation was rendered as (Main / Detail / Scale / Styled) — recorded
-    /// for audit/display ("what job does this image do"). Structural metadata only: deliberately NOT part of
-    /// <see cref="RecipeJson"/> — reproduction re-varies the role per the new job rather than pinning it.</summary>
-    public CompositionRole Role { get; set; }
-
     /// <summary>Snapshot of the owning job's jewelry type at render time — copied here for the same reason as
-    /// <see cref="SceneKeySnapshot"/>/<see cref="Channel"/>/<see cref="Tier"/>/<see cref="Role"/>: analytics and
-    /// audit consumers read the asset's own row instead of joining back to <c>AiStudioJob</c>.</summary>
+    /// <see cref="CreativeDirectionKey"/>/<see cref="Channel"/>/<see cref="Tier"/>: analytics and audit
+    /// consumers read the asset's own row instead of joining back to <c>AiStudioJob</c>.</summary>
     public JewelryType JewelryType { get; set; }
+
+    /// <summary>Angle-freedom budget this variation was rendered under (SourceClose anchor vs Subtle re-angle).
+    /// Denormalized from the recipe like <see cref="CreativeDirectionKey"/>/<see cref="Channel"/>/<see cref="Tier"/>
+    /// — internal provenance/analytics only, never surfaced to any DTO or UI.</summary>
+    public AngleFreedom Angle { get; set; }
 
     /// <summary>When this variation re-used another asset's recipe ("generate in the style of that image"),
     /// the source asset id. Null for normal generations.</summary>

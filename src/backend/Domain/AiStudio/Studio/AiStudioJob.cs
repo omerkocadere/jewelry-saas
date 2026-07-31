@@ -1,5 +1,3 @@
-using KuyumSmart.Domain.AiStudio.Studio.Scenes;
-
 namespace KuyumSmart.Domain.AiStudio.Studio;
 
 /// <summary>
@@ -13,10 +11,9 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>S3 key of the validated, normalized source image.</summary>
     public string SourceImageKey { get; set; } = string.Empty;
 
-    /// <summary>The scene tile this job renders against. Required, checked when the job is created.</summary>
-    public int SceneFamilyId { get; set; }
-
-    public SceneFamily? SceneFamily { get; set; }
+    /// <summary>The creative direction (spec §4) this job renders against. Empty resolves to the hidden "auto"
+    /// direction. Stored as the stable key (not an FK) so a later rename/removal never breaks job history.</summary>
+    public string CreativeDirectionKey { get; set; } = string.Empty;
 
     public AiStudioJobStatus Status { get; set; } = AiStudioJobStatus.Queued;
 
@@ -37,14 +34,6 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// Defaults to <see cref="JewelryType.Unknown"/>, which uses safe, type-neutral wording. Set from
     /// an optional user hint for now; category mapping and VLM classification will fill it in later.</summary>
     public JewelryType JewelryType { get; set; } = JewelryType.Unknown;
-
-    /// <summary>Optional pinned composition role. If null (default), the composer spreads the channel-ranked
-    /// roles across the set (playbook §5.3).</summary>
-    public CompositionRole? PinnedRole { get; set; }
-
-    /// <summary>Explore (default) picks a different scene per variation; Consistent keeps one scene across
-    /// the set and only varies the role (playbook §5.6).</summary>
-    public VariationMode Mode { get; set; } = VariationMode.Explore;
 
     /// <summary>When this job reuses a previous variation's recipe ("generate in the style of that image"),
     /// this is the source asset id. Null for normal generations.</summary>
@@ -71,7 +60,7 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// (<c>CreditTransaction</c>) is the source of truth, since this field can fall behind it if the charge
     /// saves but the job update doesn't. Refund logic reads the ledger, not this value.
     /// </summary>
-    public int CreditsCharged { get; set; }
+    public decimal CreditsCharged { get; set; }
 
     /// <summary>Developer-facing reason set when the job ends up <see cref="AiStudioJobStatus.Failed"/>.</summary>
     public string? FailureReason { get; set; }
@@ -102,7 +91,7 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
         Transition(AiStudioJobStatus.Validating, AiStudioJobStatus.RemovingBackground);
 
     /// <summary>Enters the rendering step and records the credits charged.</summary>
-    public Result StartRendering(int creditsCharged)
+    public Result StartRendering(decimal creditsCharged)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(creditsCharged);
 

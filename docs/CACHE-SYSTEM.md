@@ -45,7 +45,7 @@ Order below mirrors `CacheTags.cs`. **12 tags.**
 | `TenantSettings`         | `"tenant-settings"`          | Tenant-scoped — currency, label defaults, allow-public-products                        |
 | `SubscriptionPlans`      | `"subscription-plans"`       | Global — subscription plan catalog                                                     |
 | `CreditPackages`         | `"credit-packages"`          | Global, SuperAdmin-managed; **reader-only** (no mutation command yet — TTL only)        |
-| `AiStudioScenes`         | `"ai-studio-scenes"`         | Global — AI Studio scene tile catalog (seed + SuperAdmin CRUD)                          |
+| `AiStudioDirections`     | `"ai-studio-directions"`     | Global — AI Studio creative direction catalog (seed + SuperAdmin CRUD)                 |
 | `SubscriptionStatus`     | `"subscription-status"`      | Per-tenant key, **manual** cache outside the pipeline — see below                       |
 
 ---
@@ -64,7 +64,7 @@ Order below mirrors `CacheTags.cs`. **12 tags.**
 | `GetDashboardStatisticsQuery`  | `Dashboard`              | Global | **5 min**      | SuperAdmin only; TTL-only, no command invalidation           |
 | `GetAllSubscriptionPlansQuery` | `SubscriptionPlans`      | Global | **1 h**        | Key = `active`/`all`                                         |
 | `GetCreditPackagesQuery`       | `CreditPackages`         | Global | 30 min         | Key includes `ActiveOnly`; reader-only (no mutation cmd yet) |
-| `GetSceneFamiliesQuery`        | `AiStudioScenes`         | Global | **≤ midnight** | Key = `ActiveOnly:Language`; TTL bound to signed-URL expiry  |
+| `GetCreativeDirectionsQuery`   | `AiStudioDirections`     | Global | **≤ midnight** | Key = `ActiveOnly:Language`; TTL bound to signed-URL expiry  |
 | `SearchTenantsQuery`           | `Tenants`                | Global | 30 min         | **Manual** pattern — see below                               |
 
 ---
@@ -84,7 +84,7 @@ When writing a new command, pick the tags for all queries whose cached data woul
 | Tenant settings (currency, label defaults, allow-public products)                               | `TenantSettings`         |
 | Tenant category settings (update, remove)                                                       | `TenantCategorySettings` |
 | Subscription plan (create, update, set-active)                                                  | `SubscriptionPlans`      |
-| AI Studio scene tile (create, update, set-active, upload/remove thumbnail)                      | `AiStudioScenes`         |
+| AI Studio creative direction (create, update, set-active, upload/remove thumbnail)              | `AiStudioDirections`     |
 | AI Studio asset → product link (`LinkAiStudioAssetToProduct`)                                    | `TenantReport`           |
 | InventoryStock scan **close** (`FinalizeQrScan`) — Found/Missing/Surplus counts feed the report | `TenantReport`           |
 | TransferRequest (approve/reject, cancel)                                                         | `TenantReport`           |

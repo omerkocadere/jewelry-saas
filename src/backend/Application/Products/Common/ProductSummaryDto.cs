@@ -33,8 +33,8 @@ public class ProductSummaryDto : ProductBaseDto, IAuditUserNames
 
     /// <summary>
     /// Pre-signed S3 URL variants for the main image thumbnail.
-    /// <c>SmallUrl</c> (≤100 px longest side) for table rows;
-    /// <c>MediumUrl</c> (≤400 px longest side) for grid cards.
+    /// <c>SmallUrl</c> for table rows; <c>MediumUrl</c> for grid cards
+    /// (pixel caps per <c>ProductImageVariant</c>, set in <c>ProductImageService</c>).
     /// <c>null</c> if the product has no images.
     /// Populated in <c>GetProductsQueryHandler</c> after the DB query.
     /// </summary>

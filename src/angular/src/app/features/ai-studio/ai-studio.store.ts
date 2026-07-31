@@ -5,51 +5,40 @@ import {
   AiStudioClient,
   AiStudioCreditsClient,
   AiStudioJobDto,
-  AiStudioScenesClient,
-  CompositionRole,
-  JewelryType,
-  VariationMode,
 } from '@core/api/api-client';
 import { map, Observable, Subscription, tap } from 'rxjs';
+import { AiStudioDirectionCatalog } from './ai-studio-direction-catalog';
 import { pollJobUntilTerminal$ } from './job-polling';
 
 /** Exactly one render source: the upload path (browser-compressed file) or the product path ("üründen üret" —
- * an existing product gallery image, copied server-side, no re-upload; the backend also auto-fills the jewelry
- * type from the product's category when no hint is given). A union — not two independently-optional fields —
- * so the compiler enforces the exclusivity that used to be a doc comment only. */
+ * an existing product gallery image, copied server-side, no re-upload). Neither path sends a jewelry type: the
+ * product path derives it from the product's category, the upload path leaves it Unknown for the vision planner
+ * to backfill. A union — not two independently-optional fields — so the compiler enforces
+ * the exclusivity that used to be a doc comment only. */
 export type RenderSource =
   | { file: File; sourceProductImageId?: never }
   | { file?: never; sourceProductImageId: number };
 
-/** Exactly one scene selection: pick a catalog tile (with its creative levers), or reproduce a saved recipe's
- * style. The backend documents this as a real exclusivity (`SceneFamilyId` is ignored and the levers below
- * don't apply once `SourceRecipeAssetId` is set) — a union, not five independently-optional fields, so the
- * compiler enforces it the same way {@link RenderSource} enforces the file/product-image exclusivity. */
-export type SceneSelection =
+/** Exactly one direction selection: pick a creative direction tile, or reproduce a saved recipe's style. The
+ * backend documents this as a real exclusivity (`creativeDirectionKey` is ignored once `sourceRecipeAssetId`
+ * is set — the recipe already carries its own direction) — a union, not two independently-optional fields, so
+ * the compiler enforces it the same way {@link RenderSource} enforces the file/product-image exclusivity. */
+export type DirectionSelection =
   | {
-      sceneFamilyId: number;
+      /** Omitted (blank) → the backend resolves "auto": it picks the direction itself. */
+      creativeDirectionKey?: string;
       sourceRecipeAssetId?: never;
-      /** Optional product-type hint (ring/necklace/…): activates type-aware presentation + identity locks.
-       * Omitted (Unknown) composes type-neutral; auto-detection fills this in later phases. */
-      jewelryType?: JewelryType;
-      /** Omitted → the composer spreads the channel-ranked roles across the set. */
-      pinnedRole?: CompositionRole;
-      /** Explore (default) draws a different concrete scene per variation; Consistent holds one look. */
-      mode?: VariationMode;
     }
   | {
-      sceneFamilyId?: never;
-      /** Recipe-reuse ("generate in this style"): the source library asset. The backend derives the scene
-       * from it and reproduces its look — the scene tile + creative levers above don't apply. */
+      creativeDirectionKey?: never;
+      /** Recipe-reuse ("generate in this style"): the source library asset. The backend derives the direction
+       * from it and reproduces its look — the direction tile above doesn't apply. */
       sourceRecipeAssetId: number;
-      jewelryType?: never;
-      pinnedRole?: never;
-      mode?: never;
     };
 
 /** Everything the create flow needs to queue a render. */
 export type SubmitRenderInput = RenderSource &
-  SceneSelection & {
+  DirectionSelection & {
     channel: AiStudioChannel;
     variationCount: number;
     /** Free-text creative direction; blank/omitted otherwise. */
@@ -58,30 +47,23 @@ export type SubmitRenderInput = RenderSource &
 
 /**
  * Component-scoped store for the AI Studio create-and-view flow:
- * loads the active scene tile catalog + the tenant's credit balance, submits a render job, and polls it to
- * completion. A TenantAdmin always queries their own tenant (id 0 → resolved from auth claims server-side).
+ * loads the active creative direction catalog + the tenant's credit balance, submits a render job, and polls
+ * it to completion. A TenantAdmin always queries their own tenant (id 0 → resolved from auth claims server-side).
  */
 @Injectable()
 export class AiStudioStore {
   private readonly jobs = inject(AiStudioClient);
-  private readonly scenesClient = inject(AiStudioScenesClient);
   private readonly credits = inject(AiStudioCreditsClient);
   private readonly destroyRef = inject(DestroyRef);
 
   // ─── Catalog ────────────────────────────────────────────────────────────
-  // The flat scene tile grid (playbook §5.5: flat grid, no nested groups — the server's SortOrder IS the layout).
-  private readonly scenesResource = rxResource({
-    stream: () => this.scenesClient.getScenes(true),
-  });
+  // Re-exposed from the shared root-level catalog (the library filter reads the same instance) so the create
+  // page's template keeps one store to talk to and the list is fetched once, not once per navigation.
+  private readonly directionCatalog = inject(AiStudioDirectionCatalog);
 
-  // hasValue() guards everywhere below: reading value() of an errored resource THROWS (ResourceValueError),
-  // and these computeds are evaluated during template render — one failed request would take the whole page
-  // down with it (seen live: a 403 on the balance call froze every control on the create page).
-  readonly scenes = computed(() =>
-    this.scenesResource.hasValue() ? this.scenesResource.value() : [],
-  );
-  readonly scenesLoading = computed(() => this.scenesResource.isLoading());
-  readonly scenesError = computed(() => this.scenesResource.error() != null);
+  readonly directions = this.directionCatalog.directions;
+  readonly directionsLoading = this.directionCatalog.loading;
+  readonly directionsError = this.directionCatalog.error;
 
   // ─── Channels ───────────────────────────────────────────────────────────
   // Static publishing-channel catalog (aspect/tier/credit cost). Served from the backend so the cost the picker
@@ -149,19 +131,15 @@ export class AiStudioStore {
    * image through the JSON `from-product` endpoint (the backend copies the stored photo, no re-upload).
    */
   submitRender(input: SubmitRenderInput) {
-    // jewelryType/mode ride through as-is (undefined when omitted) on both paths — the backend's own
-    // defaults (Unknown/Explore) apply server-side, so there is exactly one place they live.
-    // sceneFamilyId is a required wire field on both endpoints, but the backend ignores it once
-    // sourceRecipeAssetId is set — the `?? 0` here is that documented no-op, not a real value.
+    // creativeDirectionKey blank (undefined) → the backend resolves "auto" rather than the client guessing
+    // a direction. The jewelry type is never client-supplied: the product path derives it from the product's
+    // category, the upload path leaves it to the planner's vision detection.
     const create$ =
       input.sourceProductImageId == null
         ? this.jobs.createJob(
             input.variationCount,
-            input.sceneFamilyId ?? 0,
             input.channel,
-            input.jewelryType,
-            input.pinnedRole,
-            input.mode,
+            input.creativeDirectionKey,
             input.userDirection,
             input.sourceRecipeAssetId,
             { data: input.file, fileName: input.file.name },
@@ -169,11 +147,8 @@ export class AiStudioStore {
         : this.jobs.createJobFromProduct({
             productImageId: input.sourceProductImageId,
             variationCount: input.variationCount,
-            sceneFamilyId: input.sceneFamilyId ?? 0,
             channel: input.channel,
-            jewelryType: input.jewelryType,
-            pinnedRole: input.pinnedRole,
-            mode: input.mode,
+            creativeDirectionKey: input.creativeDirectionKey,
             userDirection: input.userDirection,
             sourceRecipeAssetId: input.sourceRecipeAssetId,
           });

@@ -9,15 +9,11 @@ public class AiStudioAssetEventConfiguration : IEntityTypeConfiguration<AiStudio
     {
         // Append-only analytics facts. AssetId/JobId are deliberate plain scalars (no FK/navigation):
         // the log must outlive the rows it observes (assets soft-delete today, may purge someday).
-        builder.Property(e => e.SceneKey).HasMaxLength(100);
-        // Snapshot clauses mirror their source caps: recipe fields are short prompt sentences.
-        builder.Property(e => e.Placement).HasMaxLength(500);
-        builder.Property(e => e.Palette).HasMaxLength(500);
-        builder.Property(e => e.Props).HasMaxLength(500);
-        builder.Property(e => e.Lighting).HasMaxLength(1000);
+        // CreativeDirectionKey mirrors the asset's own cap (stable key, not an FK).
+        builder.Property(e => e.CreativeDirectionKey).HasMaxLength(64).IsRequired();
 
-        // The stats query groups by a dimension filtered on EventType; scene is the primary dimension.
-        builder.HasIndex(e => new { e.EventType, e.SceneKey });
+        // The stats query groups by a dimension filtered on EventType; creative direction is the primary dimension.
+        builder.HasIndex(e => new { e.EventType, e.CreativeDirectionKey });
         // Date-range filtering for the stats screen.
         builder.HasIndex(e => e.OccurredAt);
     }

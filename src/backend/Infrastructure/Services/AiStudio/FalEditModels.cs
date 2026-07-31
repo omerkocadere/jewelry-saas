@@ -84,18 +84,28 @@ public sealed class NanoBananaEditModel(IOptionsMonitor<AiStudioOptions> options
 
     public bool AcceptsWebpInput => true;
 
-    public object BuildRequestBody(RenderSpec spec, IReadOnlyList<string> imageUrls) =>
-        new
+    public object BuildRequestBody(RenderSpec spec, IReadOnlyList<string> imageUrls)
+    {
+        var body = new Dictionary<string, object?>
         {
-            prompt = spec.Prompt,
-            image_urls = imageUrls,
-            num_images = 1,
-            aspect_ratio = FalAspectRatio.Nearest(spec.Width, spec.Height, AspectRatios),
-            resolution = spec.Tier == AiImageTier.Premium ? "2K" : "1K",
-            seed = spec.Seed,
-            output_format = "png", // lossless transport; the provider re-encodes to WebP
-            safety_tolerance = options.CurrentValue.FalAi.SafetyTolerance,
+            ["prompt"] = spec.Prompt,
+            ["image_urls"] = imageUrls,
+            ["num_images"] = 1,
+            ["aspect_ratio"] = FalAspectRatio.Nearest(spec.Width, spec.Height, AspectRatios),
+            ["resolution"] = spec.Tier == AiImageTier.Premium ? "2K" : "1K",
+            ["seed"] = spec.Seed,
+            ["output_format"] = "png", // lossless transport; the provider re-encodes to WebP
+            ["safety_tolerance"] = options.CurrentValue.FalAi.SafetyTolerance,
         };
+
+        // The deterministic identity/protection layer rides on its own channel — separate from the LLM-planned
+        // creative prompt — so it's added only when the caller actually composed one; an absent/blank value is
+        // omitted entirely rather than sent as an empty string fal would still parse as an (empty) instruction.
+        if (!string.IsNullOrWhiteSpace(spec.SystemPrompt))
+            body["system_prompt"] = spec.SystemPrompt;
+
+        return body;
+    }
 }
 
 /// <summary>

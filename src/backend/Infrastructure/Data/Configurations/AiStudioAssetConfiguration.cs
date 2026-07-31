@@ -10,14 +10,15 @@ public class AiStudioAssetConfiguration : IEntityTypeConfiguration<AiStudioAsset
         builder.Property(a => a.AssetKey).HasMaxLength(512).IsRequired();
 
         // Provenance metadata column lengths. ComposedPrompt mirrors the job's old 2000 cap; ModelId holds a
-        // fal model id; SceneKeySnapshot holds a scene Key. SourceRecipeAssetId is a deliberate plain scalar
-        // (no navigation/FK) — a self-referential FK would add a cascade path for no behavioral gain here.
+        // fal model id; CreativeDirectionKey holds a direction Key (stable, not an FK — see
+        // AiStudioAsset.CreativeDirectionKey). SourceRecipeAssetId is a deliberate plain scalar (no
+        // navigation/FK) — a self-referential FK would add a cascade path for no behavioral gain here.
         builder.Property(a => a.ModelId).HasMaxLength(128);
         builder.Property(a => a.ComposedPrompt).HasMaxLength(2000);
-        builder.Property(a => a.SceneKeySnapshot).HasMaxLength(100);
+        builder.Property(a => a.CreativeDirectionKey).HasMaxLength(64).IsRequired();
 
         // RecipeJson is a small JSON blob (no fixed cap) → leave it nvarchar(max) by convention; the composer
-        // (Dilim 2) bounds the content. Channel/Tier/Role/SourceRecipeAssetId/Seed/IsFavorite map by EF
+        // (Dilim 2) bounds the content. Channel/Tier/Angle/SourceRecipeAssetId/Seed/IsFavorite map by EF
         // convention (enum→int, int?→nullable int, bool→bit) — no explicit configuration needed.
 
         // No HasIndex(JobId): EF Core auto-indexes the FK column by convention.

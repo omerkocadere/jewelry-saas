@@ -10,11 +10,12 @@ public sealed class CreditLot : BaseAuditableEntity<int>, ITenantEntity
 {
     public int TenantId { get; set; }
 
-    /// <summary>Credits granted when the lot was created. Immutable.</summary>
-    public int InitialCredits { get; private set; }
+    /// <summary>Credits granted when the lot was created. Immutable. Decimal so a premium spend can leave a
+    /// fractional balance (e.g. 48.5).</summary>
+    public decimal InitialCredits { get; private set; }
 
     /// <summary>Credits still available to consume. Never negative.</summary>
-    public int RemainingCredits { get; private set; }
+    public decimal RemainingCredits { get; private set; }
 
     public DateTimeOffset PurchasedAt { get; private set; }
 
@@ -45,7 +46,7 @@ public sealed class CreditLot : BaseAuditableEntity<int>, ITenantEntity
 
     public static CreditLot Create(
         int tenantId,
-        int credits,
+        decimal credits,
         DateTimeOffset purchasedAt,
         DateTimeOffset expiresAt,
         CreditSource source,
@@ -78,7 +79,7 @@ public sealed class CreditLot : BaseAuditableEntity<int>, ITenantEntity
     /// (<c>min(amount, RemainingCredits)</c>). Marks the lot <see cref="CreditLotStatus.Depleted"/> when it hits zero.
     /// Used by the wallet service to spread a single consumption across multiple lots.
     /// </summary>
-    public int ConsumeUpTo(int amount)
+    public decimal ConsumeUpTo(decimal amount)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
 
@@ -91,7 +92,7 @@ public sealed class CreditLot : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>Returns credits to this lot (e.g. a failed job refund). Reactivates a depleted lot.</summary>
-    public void Refund(int amount)
+    public void Refund(decimal amount)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
 
@@ -104,7 +105,7 @@ public sealed class CreditLot : BaseAuditableEntity<int>, ITenantEntity
     /// Forfeits all remaining credits and marks the lot expired. Returns the number of credits forfeited,
     /// which the caller records as an Expiry ledger entry.
     /// </summary>
-    public int Expire()
+    public decimal Expire()
     {
         var forfeited = RemainingCredits;
         RemainingCredits = 0;
@@ -119,7 +120,7 @@ public sealed class CreditLot : BaseAuditableEntity<int>, ITenantEntity
     /// Creates a refund lot that expires in <see cref="RefundValidityDays"/> days.
     /// Used when no active lot exists to absorb a refund — the wallet service mints one on the fly.
     /// </summary>
-    public static CreditLot CreateRefundLot(int tenantId, int amount, DateTimeOffset now) =>
+    public static CreditLot CreateRefundLot(int tenantId, decimal amount, DateTimeOffset now) =>
         Create(
             tenantId,
             amount,

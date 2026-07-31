@@ -17,15 +17,13 @@ export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
 export interface IAiStudioClient {
     /**
      * Queue an AI Studio render job from an uploaded source image
-     * @param jewelryType (optional) 
-     * @param pinnedRole (optional) 
-     * @param mode (optional) 
+     * @param creativeDirectionKey (optional) 
      * @param userDirection (optional) 
      * @param sourceRecipeAssetId (optional) 
      * @param file (optional) 
      * @return Created
      */
-    createJob(variationCount: number, sceneFamilyId: number, channel: AiStudioChannel, jewelryType?: JewelryType | undefined, pinnedRole?: CompositionRole | undefined, mode?: VariationMode | undefined, userDirection?: string | undefined, sourceRecipeAssetId?: number | undefined, file?: FileParameter | undefined): Observable<number>;
+    createJob(variationCount: number, channel: AiStudioChannel, creativeDirectionKey?: string | undefined, userDirection?: string | undefined, sourceRecipeAssetId?: number | undefined, file?: FileParameter | undefined): Observable<number>;
     /**
      * Queue an AI Studio render job from an existing product image (no re-upload)
      * @return Created
@@ -53,14 +51,15 @@ export interface IAiStudioClient {
     getJob(id: number): Observable<AiStudioJobDto>;
     /**
      * List the tenant's rendered variation library (paged)
-     * @param sceneFamilyId (optional) 
+     * @param creativeDirectionKey (optional) 
+     * @param createdByUserIds (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getLibrary(favoritesOnly: boolean, sceneFamilyId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfAiStudioLibraryItemDto>;
+    getLibrary(favoritesOnly: boolean, creativeDirectionKey?: string | undefined, createdByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfAiStudioLibraryItemDto>;
     /**
      * Get one library asset's display summary (signed URL + channel)
      * @return OK
@@ -81,6 +80,11 @@ export interface IAiStudioClient {
      * @return No Content
      */
     setAssetFavorite(id: number, isFavorite: boolean): Observable<void>;
+    /**
+     * Record that a rendered variation broke the product (analytics signal, not a re-render)
+     * @return No Content
+     */
+    recordAssetProductChanged(id: number): Observable<void>;
     /**
      * Copy a rendered variation into a product's image gallery (0 credits)
      * @param replaceProductImageId (optional) 
@@ -104,40 +108,26 @@ export class AiStudioClient implements IAiStudioClient {
 
     /**
      * Queue an AI Studio render job from an uploaded source image
-     * @param jewelryType (optional) 
-     * @param pinnedRole (optional) 
-     * @param mode (optional) 
+     * @param creativeDirectionKey (optional) 
      * @param userDirection (optional) 
      * @param sourceRecipeAssetId (optional) 
      * @param file (optional) 
      * @return Created
      */
-    createJob(variationCount: number, sceneFamilyId: number, channel: AiStudioChannel, jewelryType?: JewelryType | undefined, pinnedRole?: CompositionRole | undefined, mode?: VariationMode | undefined, userDirection?: string | undefined, sourceRecipeAssetId?: number | undefined, file?: FileParameter | undefined, httpContext?: HttpContext): Observable<number> {
+    createJob(variationCount: number, channel: AiStudioChannel, creativeDirectionKey?: string | undefined, userDirection?: string | undefined, sourceRecipeAssetId?: number | undefined, file?: FileParameter | undefined, httpContext?: HttpContext): Observable<number> {
         let url_ = this.baseUrl + "/api/ai-studio/jobs?";
         if (variationCount === undefined || variationCount === null)
             throw new globalThis.Error("The parameter 'variationCount' must be defined and cannot be null.");
         else
             url_ += "VariationCount=" + encodeURIComponent("" + variationCount) + "&";
-        if (sceneFamilyId === undefined || sceneFamilyId === null)
-            throw new globalThis.Error("The parameter 'sceneFamilyId' must be defined and cannot be null.");
-        else
-            url_ += "SceneFamilyId=" + encodeURIComponent("" + sceneFamilyId) + "&";
         if (channel === undefined || channel === null)
             throw new globalThis.Error("The parameter 'channel' must be defined and cannot be null.");
         else
             url_ += "Channel=" + encodeURIComponent("" + channel) + "&";
-        if (jewelryType === null)
-            throw new globalThis.Error("The parameter 'jewelryType' cannot be null.");
-        else if (jewelryType !== undefined)
-            url_ += "JewelryType=" + encodeURIComponent("" + jewelryType) + "&";
-        if (pinnedRole === null)
-            throw new globalThis.Error("The parameter 'pinnedRole' cannot be null.");
-        else if (pinnedRole !== undefined)
-            url_ += "PinnedRole=" + encodeURIComponent("" + pinnedRole) + "&";
-        if (mode === null)
-            throw new globalThis.Error("The parameter 'mode' cannot be null.");
-        else if (mode !== undefined)
-            url_ += "Mode=" + encodeURIComponent("" + mode) + "&";
+        if (creativeDirectionKey === null)
+            throw new globalThis.Error("The parameter 'creativeDirectionKey' cannot be null.");
+        else if (creativeDirectionKey !== undefined)
+            url_ += "CreativeDirectionKey=" + encodeURIComponent("" + creativeDirectionKey) + "&";
         if (userDirection === null)
             throw new globalThis.Error("The parameter 'userDirection' cannot be null.");
         else if (userDirection !== undefined)
@@ -644,23 +634,28 @@ export class AiStudioClient implements IAiStudioClient {
 
     /**
      * List the tenant's rendered variation library (paged)
-     * @param sceneFamilyId (optional) 
+     * @param creativeDirectionKey (optional) 
+     * @param createdByUserIds (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getLibrary(favoritesOnly: boolean, sceneFamilyId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfAiStudioLibraryItemDto> {
+    getLibrary(favoritesOnly: boolean, creativeDirectionKey?: string | undefined, createdByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfAiStudioLibraryItemDto> {
         let url_ = this.baseUrl + "/api/ai-studio/library?";
         if (favoritesOnly === undefined || favoritesOnly === null)
             throw new globalThis.Error("The parameter 'favoritesOnly' must be defined and cannot be null.");
         else
             url_ += "FavoritesOnly=" + encodeURIComponent("" + favoritesOnly) + "&";
-        if (sceneFamilyId === null)
-            throw new globalThis.Error("The parameter 'sceneFamilyId' cannot be null.");
-        else if (sceneFamilyId !== undefined)
-            url_ += "SceneFamilyId=" + encodeURIComponent("" + sceneFamilyId) + "&";
+        if (creativeDirectionKey === null)
+            throw new globalThis.Error("The parameter 'creativeDirectionKey' cannot be null.");
+        else if (creativeDirectionKey !== undefined)
+            url_ += "CreativeDirectionKey=" + encodeURIComponent("" + creativeDirectionKey) + "&";
+        if (createdByUserIds === null)
+            throw new globalThis.Error("The parameter 'createdByUserIds' cannot be null.");
+        else if (createdByUserIds !== undefined)
+            createdByUserIds && createdByUserIds.forEach(item => { url_ += "CreatedByUserIds=" + encodeURIComponent("" + item) + "&"; });
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)
@@ -998,6 +993,76 @@ export class AiStudioClient implements IAiStudioClient {
     }
 
     protected processSetAssetFavorite(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Bad Request", status, _responseText, _headers);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Record that a rendered variation broke the product (analytics signal, not a re-render)
+     * @return No Content
+     */
+    recordAssetProductChanged(id: number, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/ai-studio/assets/{id}/product-changed";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processRecordAssetProductChanged(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processRecordAssetProductChanged(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processRecordAssetProductChanged(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -1548,45 +1613,45 @@ export class AiStudioCreditsClient implements IAiStudioCreditsClient {
     }
 }
 
-export interface IAiStudioScenesClient {
+export interface IAiStudioDirectionsClient {
     /**
-     * List AI Studio scene tiles
+     * List AI Studio creative directions
      * @param activeOnly (optional) 
      * @return OK
      */
-    getScenes(activeOnly?: boolean | undefined): Observable<SceneFamilyDto[]>;
+    getDirections(activeOnly?: boolean | undefined): Observable<DirectionDto[]>;
     /**
-     * Create a scene tile
+     * Create a creative direction
      * @return Created
      */
-    createScene(body: CreateSceneFamilyCommand): Observable<number>;
+    createDirection(body: CreateCreativeDirectionCommand): Observable<string>;
     /**
-     * Update a scene tile
+     * Update a creative direction
      * @return No Content
      */
-    updateScene(id: number, body: UpdateSceneFamilyCommand): Observable<void>;
+    updateDirection(key: string, body: UpdateCreativeDirectionCommand): Observable<void>;
     /**
-     * Activate or deactivate a scene tile
+     * Activate or deactivate a creative direction
      * @return No Content
      */
-    setSceneActive(id: number, body: SetActiveRequest): Observable<void>;
+    setDirectionActive(key: string, body: SetActiveRequest): Observable<void>;
     /**
-     * Upload or replace a scene tile's thumbnail
+     * Upload or replace a creative direction's thumbnail
      * @param file (optional) 
      * @return OK
      */
-    uploadSceneThumbnail(id: number, file?: FileParameter | undefined): Observable<string>;
+    uploadDirectionThumbnail(key: string, file?: FileParameter | undefined): Observable<string>;
     /**
-     * Remove a scene tile's thumbnail
+     * Remove a creative direction's thumbnail
      * @return No Content
      */
-    removeSceneThumbnail(id: number): Observable<void>;
+    removeDirectionThumbnail(key: string): Observable<void>;
 }
 
 @Injectable({
     providedIn: 'root'
 })
-export class AiStudioScenesClient implements IAiStudioScenesClient {
+export class AiStudioDirectionsClient implements IAiStudioDirectionsClient {
     private http: HttpClient;
     private baseUrl: string;
     protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
@@ -1597,12 +1662,12 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
     }
 
     /**
-     * List AI Studio scene tiles
+     * List AI Studio creative directions
      * @param activeOnly (optional) 
      * @return OK
      */
-    getScenes(activeOnly?: boolean | undefined, httpContext?: HttpContext): Observable<SceneFamilyDto[]> {
-        let url_ = this.baseUrl + "/api/ai-studio/scenes?";
+    getDirections(activeOnly?: boolean | undefined, httpContext?: HttpContext): Observable<DirectionDto[]> {
+        let url_ = this.baseUrl + "/api/ai-studio/directions?";
         if (activeOnly === null)
             throw new globalThis.Error("The parameter 'activeOnly' cannot be null.");
         else if (activeOnly !== undefined)
@@ -1619,20 +1684,20 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         };
 
         return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processGetScenes(response_);
+            return this.processGetDirections(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processGetScenes(response_ as any);
+                    return this.processGetDirections(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<SceneFamilyDto[]>;
+                    return _observableThrow(e) as any as Observable<DirectionDto[]>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<SceneFamilyDto[]>;
+                return _observableThrow(response_) as any as Observable<DirectionDto[]>;
         }));
     }
 
-    protected processGetScenes(response: HttpResponseBase): Observable<SceneFamilyDto[]> {
+    protected processGetDirections(response: HttpResponseBase): Observable<DirectionDto[]> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -1642,7 +1707,7 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         if (status === 200) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as SceneFamilyDto[];
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as DirectionDto[];
             return _observableOf(result200);
             }));
         } else if (status === 400) {
@@ -1666,11 +1731,11 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
     }
 
     /**
-     * Create a scene tile
+     * Create a creative direction
      * @return Created
      */
-    createScene(body: CreateSceneFamilyCommand, httpContext?: HttpContext): Observable<number> {
-        let url_ = this.baseUrl + "/api/ai-studio/scenes";
+    createDirection(body: CreateCreativeDirectionCommand, httpContext?: HttpContext): Observable<string> {
+        let url_ = this.baseUrl + "/api/ai-studio/directions";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1687,20 +1752,20 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         };
 
         return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processCreateScene(response_);
+            return this.processCreateDirection(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processCreateScene(response_ as any);
+                    return this.processCreateDirection(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<number>;
+                    return _observableThrow(e) as any as Observable<string>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<number>;
+                return _observableThrow(response_) as any as Observable<string>;
         }));
     }
 
-    protected processCreateScene(response: HttpResponseBase): Observable<number> {
+    protected processCreateDirection(response: HttpResponseBase): Observable<string> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -1710,7 +1775,7 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         if (status === 201) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result201: any = null;
-            result201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as number;
+            result201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
             return _observableOf(result201);
             }));
         } else if (status === 400) {
@@ -1740,14 +1805,14 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
     }
 
     /**
-     * Update a scene tile
+     * Update a creative direction
      * @return No Content
      */
-    updateScene(id: number, body: UpdateSceneFamilyCommand, httpContext?: HttpContext): Observable<void> {
-        let url_ = this.baseUrl + "/api/ai-studio/scenes/{id}";
-        if (id === undefined || id === null)
-            throw new globalThis.Error("The parameter 'id' must be defined.");
-        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+    updateDirection(key: string, body: UpdateCreativeDirectionCommand, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/ai-studio/directions/{key}";
+        if (key === undefined || key === null)
+            throw new globalThis.Error("The parameter 'key' must be defined.");
+        url_ = url_.replace("{key}", encodeURIComponent("" + key));
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1763,11 +1828,11 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         };
 
         return this.http.request("put", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processUpdateScene(response_);
+            return this.processUpdateDirection(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processUpdateScene(response_ as any);
+                    return this.processUpdateDirection(response_ as any);
                 } catch (e) {
                     return _observableThrow(e) as any as Observable<void>;
                 }
@@ -1776,7 +1841,7 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         }));
     }
 
-    protected processUpdateScene(response: HttpResponseBase): Observable<void> {
+    protected processUpdateDirection(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -1814,14 +1879,14 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
     }
 
     /**
-     * Activate or deactivate a scene tile
+     * Activate or deactivate a creative direction
      * @return No Content
      */
-    setSceneActive(id: number, body: SetActiveRequest, httpContext?: HttpContext): Observable<void> {
-        let url_ = this.baseUrl + "/api/ai-studio/scenes/{id}/set-active";
-        if (id === undefined || id === null)
-            throw new globalThis.Error("The parameter 'id' must be defined.");
-        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+    setDirectionActive(key: string, body: SetActiveRequest, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/ai-studio/directions/{key}/set-active";
+        if (key === undefined || key === null)
+            throw new globalThis.Error("The parameter 'key' must be defined.");
+        url_ = url_.replace("{key}", encodeURIComponent("" + key));
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1837,11 +1902,11 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         };
 
         return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processSetSceneActive(response_);
+            return this.processSetDirectionActive(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processSetSceneActive(response_ as any);
+                    return this.processSetDirectionActive(response_ as any);
                 } catch (e) {
                     return _observableThrow(e) as any as Observable<void>;
                 }
@@ -1850,7 +1915,7 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         }));
     }
 
-    protected processSetSceneActive(response: HttpResponseBase): Observable<void> {
+    protected processSetDirectionActive(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -1888,15 +1953,15 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
     }
 
     /**
-     * Upload or replace a scene tile's thumbnail
+     * Upload or replace a creative direction's thumbnail
      * @param file (optional) 
      * @return OK
      */
-    uploadSceneThumbnail(id: number, file?: FileParameter | undefined, httpContext?: HttpContext): Observable<string> {
-        let url_ = this.baseUrl + "/api/ai-studio/scenes/{id}/thumbnail";
-        if (id === undefined || id === null)
-            throw new globalThis.Error("The parameter 'id' must be defined.");
-        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+    uploadDirectionThumbnail(key: string, file?: FileParameter | undefined, httpContext?: HttpContext): Observable<string> {
+        let url_ = this.baseUrl + "/api/ai-studio/directions/{key}/thumbnail";
+        if (key === undefined || key === null)
+            throw new globalThis.Error("The parameter 'key' must be defined.");
+        url_ = url_.replace("{key}", encodeURIComponent("" + key));
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = new FormData();
@@ -1916,11 +1981,11 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         };
 
         return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processUploadSceneThumbnail(response_);
+            return this.processUploadDirectionThumbnail(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processUploadSceneThumbnail(response_ as any);
+                    return this.processUploadDirectionThumbnail(response_ as any);
                 } catch (e) {
                     return _observableThrow(e) as any as Observable<string>;
                 }
@@ -1929,7 +1994,7 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         }));
     }
 
-    protected processUploadSceneThumbnail(response: HttpResponseBase): Observable<string> {
+    protected processUploadDirectionThumbnail(response: HttpResponseBase): Observable<string> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -1969,14 +2034,14 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
     }
 
     /**
-     * Remove a scene tile's thumbnail
+     * Remove a creative direction's thumbnail
      * @return No Content
      */
-    removeSceneThumbnail(id: number, httpContext?: HttpContext): Observable<void> {
-        let url_ = this.baseUrl + "/api/ai-studio/scenes/{id}/thumbnail";
-        if (id === undefined || id === null)
-            throw new globalThis.Error("The parameter 'id' must be defined.");
-        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+    removeDirectionThumbnail(key: string, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/ai-studio/directions/{key}/thumbnail";
+        if (key === undefined || key === null)
+            throw new globalThis.Error("The parameter 'key' must be defined.");
+        url_ = url_.replace("{key}", encodeURIComponent("" + key));
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
@@ -1988,11 +2053,11 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         };
 
         return this.http.request("delete", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processRemoveSceneThumbnail(response_);
+            return this.processRemoveDirectionThumbnail(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processRemoveSceneThumbnail(response_ as any);
+                    return this.processRemoveDirectionThumbnail(response_ as any);
                 } catch (e) {
                     return _observableThrow(e) as any as Observable<void>;
                 }
@@ -2001,7 +2066,7 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
         }));
     }
 
-    protected processRemoveSceneThumbnail(response: HttpResponseBase): Observable<void> {
+    protected processRemoveDirectionThumbnail(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -3298,6 +3363,11 @@ export interface IProductsClient {
      */
     scanProduct(code: string, codeType?: ScanCodeType | undefined): Observable<ProductDto>;
     /**
+     * Get a product's primary image by ShortCode — redirects to the signed CDN URL
+     * @param size (optional) 
+     */
+    getProductImage(shortCode: string, size?: string | undefined): Observable<void>;
+    /**
      * Get product list (paginated)
      * @param productCode (optional) 
      * @param productName (optional) 
@@ -3568,6 +3638,84 @@ export class ProductsClient implements IProductsClient {
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Bad Request", status, _responseText, _headers);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status === 429) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result429: any = null;
+            result429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Too Many Requests", status, _responseText, _headers, result429);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Get a product's primary image by ShortCode — redirects to the signed CDN URL
+     * @param size (optional) 
+     */
+    getProductImage(shortCode: string, size?: string | undefined, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/Products/image/{shortCode}?";
+        if (shortCode === undefined || shortCode === null)
+            throw new globalThis.Error("The parameter 'shortCode' must be defined.");
+        url_ = url_.replace("{shortCode}", encodeURIComponent("" + shortCode));
+        if (size === null)
+            throw new globalThis.Error("The parameter 'size' cannot be null.");
+        else if (size !== undefined)
+            url_ += "size=" + encodeURIComponent("" + size) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetProductImage(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetProductImage(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processGetProductImage(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 302) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Found", status, _responseText, _headers);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Bad Request", status, _responseText, _headers);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Unauthorized", status, _responseText, _headers, result401);
             }));
         } else if (status === 404) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -10751,6 +10899,12 @@ export class TenantsClient implements ITenantsClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Forbidden", status, _responseText, _headers);
             }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
         } else if (status === 409) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result409: any = null;
@@ -11070,7 +11224,6 @@ export interface AiStudioAssetDto {
     id: number;
     variationNumber: number;
     channel: AiStudioChannel;
-    role: CompositionRole;
     url: string;
 
     [key: string]: any;
@@ -11105,10 +11258,11 @@ export interface AiStudioLibraryItemDto {
     id: number;
     jobId: number;
     variationNumber: number;
-    role: CompositionRole;
     isFavorite: boolean;
     isUpscale: boolean;
     url: string;
+    directionName: string;
+    sourceUrl?: string | null;
 
     [key: string]: any;
 }
@@ -11119,6 +11273,8 @@ export interface AiStudioLikeStatRow {
     likedAssets: number;
     likeRatePercent: number;
     deleted: number;
+    productChanged: number;
+    productChangedRatePercent: number;
     hasEnoughData: boolean;
 
     [key: string]: any;
@@ -11226,8 +11382,6 @@ export interface ChangeSeatCountCommand {
     [key: string]: any;
 }
 
-export type CompositionRole = "Main" | "Detail" | "Styled" | "TopDown";
-
 export interface CreateAiStudioEditJobCommand {
     sourceAssetId: number;
     instruction: string;
@@ -11238,11 +11392,8 @@ export interface CreateAiStudioEditJobCommand {
 export interface CreateAiStudioJobFromProductRequest {
     productImageId: number;
     variationCount: number;
-    sceneFamilyId: number;
     channel: AiStudioChannel;
-    jewelryType?: JewelryType | null;
-    pinnedRole?: CompositionRole | null;
-    mode?: VariationMode | null;
+    creativeDirectionKey?: string | null;
     userDirection?: string | null;
     sourceRecipeAssetId?: number | null;
 
@@ -11251,6 +11402,18 @@ export interface CreateAiStudioJobFromProductRequest {
 
 export interface CreateAiStudioUpscaleJobCommand {
     sourceAssetId: number;
+
+    [key: string]: any;
+}
+
+export interface CreateCreativeDirectionCommand {
+    key: string;
+    displayName: string;
+    description: string;
+    sortOrder: number;
+    directionSentence: string;
+    avoid: string;
+    surfaceMode: SurfaceMode;
 
     [key: string]: any;
 }
@@ -11287,17 +11450,6 @@ export interface CreateProductCommand {
     customBarcode?: string | null;
     measurementValue?: number | null;
     images?: string[] | null;
-
-    [key: string]: any;
-}
-
-export interface CreateSceneFamilyCommand {
-    key: string;
-    displayName: string;
-    description: string;
-    category: SceneCategory;
-    sortOrder: number;
-    content: SceneContent;
 
     [key: string]: any;
 }
@@ -11471,6 +11623,17 @@ export interface DeletedProductDto {
     [key: string]: any;
 }
 
+export interface DirectionDto {
+    key: string;
+    displayName: string;
+    description: string;
+    sortOrder: number;
+    isActive: boolean;
+    thumbnailUrl: string | null;
+
+    [key: string]: any;
+}
+
 export type DisplayCurrency = "TRY" | "USD" | "EUR";
 
 export interface EmptyTrashCommand {
@@ -11638,8 +11801,6 @@ export type Karat = "8K" | "10K" | "14K" | "18K" | "22K" | "24K" | "800" | "835"
 export type LabelSheetSize = "A4" | "A5" | "Letter";
 
 export type LabelType = "Flag" | "Rfid";
-
-export type LightMode = "SoftStudio" | "HardShadow" | "GoldenHour";
 
 export interface LoginCommand {
     email: string;
@@ -12128,34 +12289,6 @@ export interface ReviewTransferRequestBody {
 
 export type ScanCodeType = "Auto" | "ProductCode";
 
-export type SceneCategory = "Studio" | "Premium" | "Natural" | "Context" | "Seasonal";
-
-export interface SceneContent {
-    sceneSentence: string;
-    propPool: string[];
-    palettePool: string[];
-    avoid: string;
-    recommendedChannels: AiStudioChannel[];
-    compatibleLightModes: LightMode[];
-    placementPool?: string[] | null;
-
-    [key: string]: any;
-}
-
-export interface SceneFamilyDto {
-    id: number;
-    key: string;
-    displayName: string;
-    description: string;
-    sortOrder: number;
-    isActive: boolean;
-    category: SceneCategory;
-    thumbnailUrl?: string | null;
-    recommendedChannels: AiStudioChannel[];
-
-    [key: string]: any;
-}
-
 export interface SetActiveRequest {
     isActive: boolean;
 
@@ -12178,7 +12311,7 @@ export interface StartQrScanCommand {
     [key: string]: any;
 }
 
-export type StatsDimension = "Scene" | "Placement" | "Role" | "Palette" | "Lighting" | "Props" | "Channel" | "JewelryType";
+export type StatsDimension = "Direction" | "Channel" | "JewelryType";
 
 export interface StoreDistributionDto {
     storeId: number;
@@ -12273,6 +12406,8 @@ export interface SubscriptionStatusDto {
 
     [key: string]: any;
 }
+
+export type SurfaceMode = "Grounded" | "Seamless" | "ConceptLed";
 
 export interface TenantCategorySettingDto {
     categoryId: number;
@@ -12408,6 +12543,18 @@ export interface UpdateAllowPublicProductsCommand {
     [key: string]: any;
 }
 
+export interface UpdateCreativeDirectionCommand {
+    key: string;
+    displayName: string;
+    description: string;
+    sortOrder: number;
+    directionSentence: string;
+    avoid: string;
+    surfaceMode: SurfaceMode | null;
+
+    [key: string]: any;
+}
+
 export interface UpdateProductCommand {
     code: string;
     purity?: Karat | null;
@@ -12433,17 +12580,6 @@ export interface UpdateProductCommand {
     imageOrder?: string[] | null;
     deleteAllImages: boolean;
     regenerateCode: boolean;
-
-    [key: string]: any;
-}
-
-export interface UpdateSceneFamilyCommand {
-    id: number;
-    displayName: string;
-    description: string;
-    category: SceneCategory;
-    sortOrder: number;
-    content: SceneContent;
 
     [key: string]: any;
 }
@@ -12571,8 +12707,6 @@ export interface UserSearchDto {
 
     [key: string]: any;
 }
-
-export type VariationMode = "Explore" | "Consistent";
 
 export interface FileParameter {
     data: any;

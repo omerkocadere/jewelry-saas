@@ -199,7 +199,7 @@ dotnet ef migrations remove --project src/backend/Infrastructure --startup-proje
 dotnet ef database update --project src/backend/Infrastructure --startup-project src/backend/Api
 ```
 
-Secrets live in **`src/backend/.env`** (loaded by DotNetEnv at startup, git-ignored) — look there for the keys. Nested config keys use `__`, e.g. `ConnectionStrings__ProdConnection`, `SuperAdmin__Email`, `SuperAdmin__Password`, `AWS__CloudFront__PrivateKeyPem`, `AiStudio__FalAi__ApiKey`. Add or edit secrets in that file; real OS/CI environment variables override it (`NoClobber`).
+Secrets live in **`src/backend/Api/.env`** (loaded by DotNetEnv at startup, git-ignored) — look there for the keys. Nested config keys use `__`, e.g. `ConnectionStrings__ProdConnection`, `SuperAdmin__Email`, `SuperAdmin__Password`, `AWS__CloudFront__PrivateKeyPem`, `AiStudio__FalAi__ApiKey`. Add or edit secrets in that file; real OS/CI environment variables override it (`NoClobber`).
 
 ### Background Services
 

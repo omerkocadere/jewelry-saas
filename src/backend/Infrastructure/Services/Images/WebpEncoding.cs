@@ -11,8 +11,11 @@ namespace KuyumSmart.Infrastructure.Services.Images;
 /// </summary>
 /// <remarks>
 /// Lossy WebP everywhere on purpose: the lossless encoder makes a large unmanaged allocation that can OOM
-/// at <see cref="ImageOptions.MaxResolution"/>. The per-use-case quality ladder below (Q80→Q95) rises with
-/// the output's permanence: display thumbnails stay light, masters and print keep full fidelity.
+/// at <see cref="ImageOptions.MaxResolution"/>. The quality ladder below (Q80 → Q85 → Q90, plus a Q95
+/// print-only ceiling) rises with how much the bytes still have to survive, not merely how big the output is
+/// shown: small grid/table tiles stay light; the largest variant a client is ever shown tops out at Q85
+/// because it is the end of the line; the masters that get re-encoded downstream hold Q90 so loss never
+/// compounds through a later generation; print/4K keeps Q95.
 /// </remarks>
 public static class WebpEncoding
 {
@@ -20,12 +23,25 @@ public static class WebpEncoding
     // Quality levels
     // ============================================================
 
-    /// <summary>Small display tiles — product Small/Medium/Large variants and AI Studio scene thumbnails.
-    /// Shown small; Q80 is the WebP sweet spot (higher just bloats bytes for a gain no one sees at tile size).</summary>
-    public const int ThumbnailQuality = 80;
+    /// <summary>Small grid/table tiles — product Small/Medium variants only. Shown small; Q80 is the WebP
+    /// sweet spot (higher just bloats bytes for a gain no one sees at tile size).</summary>
+    public const int TileQuality = 80;
 
-    /// <summary>Full-resolution masters (product + AI Studio source, fed to AI/zoom) and one-off export
-    /// downloads — the Q90 baseline. Exports aren't stored or hot, so quality wins over a few bytes.</summary>
+    /// <summary>
+    /// The largest variant a client is ever shown — the product Large (detail page, and the RFID
+    /// handheld's full-screen view). Q85 rather than <see cref="SourceQuality"/>: once Large moved to
+    /// 1600 px it carries enough real detail that the last five quality points buy nothing a viewer can
+    /// see, while costing a third of the file (measured: Q85 is 67% of Q90's bytes, Q80 is 56%). Q80 was
+    /// rejected — at 1:1 it visibly softens woven-chain and mesh texture, which is exactly what a jewellery
+    /// customer is judging.
+    /// </summary>
+    public const int DisplayQuality = 85;
+
+    /// <summary>Full-resolution masters that are processed further rather than merely viewed: the product
+    /// and AI Studio sources (fed to AI edit models and zoom), one-off export downloads, and AI Studio
+    /// direction/scene cover art (hover-zoomed). Stays at Q90 because these are re-encoded downstream, and
+    /// quality lost here compounds through every later generation — unlike <see cref="DisplayQuality"/>,
+    /// which is the end of the line.</summary>
     public const int SourceQuality = 90;
 
     /// <summary>Print/4K upscale masters only: at ~4K/300 DPI, Q90 banding shows on smooth metal, and this

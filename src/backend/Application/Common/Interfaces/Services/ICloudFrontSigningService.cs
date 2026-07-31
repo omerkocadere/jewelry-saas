@@ -25,8 +25,10 @@ public interface ICloudFrontSigningService
     ProductImageUrls GetSignedImageUrls(string imageKey);
 
     /// <summary>
-    /// Signs a single, fully-qualified S3 object key (no size-variant suffix). Used for assets that are
-    /// stored under one exact key — e.g. AI Studio variations (<c>ai-studio/{tenant}/{job}/{index}.webp</c>).
+    /// Signs one exact S3 object key. Use it for assets stored under a single key — e.g. AI Studio
+    /// variations (<c>ai-studio/{tenant}/{job}/{index}.webp</c>) — and for callers that need exactly one
+    /// product-image variant, by appending that variant's <c>ProductImageVariant.Suffix()</c> to the
+    /// stored key prefix rather than signing all four via <see cref="GetSignedImageUrls"/>.
     /// </summary>
     /// <param name="key">Full S3 object key, including extension (e.g. <c>ai-studio/1/6/0.webp</c>).</param>
     /// <returns>

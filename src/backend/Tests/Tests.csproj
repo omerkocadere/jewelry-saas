@@ -11,6 +11,8 @@
   <ItemGroup>
     <!-- Application transitively brings Domain, so both layers are testable from here. -->
     <ProjectReference Include="..\Application\Application.csproj" />
+    <!-- Infrastructure: unit-test pure Infrastructure services (e.g. the deterministic DirectionComposer). -->
+    <ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

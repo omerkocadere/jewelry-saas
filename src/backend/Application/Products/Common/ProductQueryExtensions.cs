@@ -35,15 +35,14 @@ public static class ProductQueryExtensions
             .WhereIf(filter.TenantId, p => p.TenantId == filter.TenantId!.Value)
             .WhereIf(filter.CreatedAfter, p => p.Created >= filter.CreatedAfter!.Value)
             .WhereIf(filter.CreatedBefore, p => p.Created < filter.CreatedBefore!.Value.AddDays(1))
-            .WhereIf(
-                filter.CreatedByUserIds is { Length: > 0 },
-                p => p.CreatedBy != null && filter.CreatedByUserIds!.Contains(p.CreatedBy!.Value)
-            )
+            // The Contains overload skips the filter for null/empty. No `!= null` guard on the nullable audit
+            // columns either: SQL's IN never matches NULL, so a system-written row is already excluded.
+            .WhereIf(filter.CreatedByUserIds, p => filter.CreatedByUserIds!.Contains(p.CreatedBy!.Value))
             .WhereIf(filter.LastModifiedAfter, p => p.LastModified >= filter.LastModifiedAfter!.Value)
             .WhereIf(filter.LastModifiedBefore, p => p.LastModified < filter.LastModifiedBefore!.Value.AddDays(1))
             .WhereIf(
-                filter.LastModifiedByUserIds is { Length: > 0 },
-                p => p.LastModifiedBy != null && filter.LastModifiedByUserIds!.Contains(p.LastModifiedBy!.Value)
+                filter.LastModifiedByUserIds,
+                p => filter.LastModifiedByUserIds!.Contains(p.LastModifiedBy!.Value)
             );
 
     /// <summary>
@@ -70,10 +69,7 @@ public static class ProductQueryExtensions
                 filter.MetalType,
                 p => p.PricingMode == PricingMode.GramBased && p.MetalType == filter.MetalType!.Value
             )
-            .WhereIf(
-                filter.SoldByUserIds is { Length: > 0 },
-                p => p.SoldByUserId != null && filter.SoldByUserIds!.Contains(p.SoldByUserId!.Value)
-            )
+            .WhereIf(filter.SoldByUserIds, p => filter.SoldByUserIds!.Contains(p.SoldByUserId!.Value))
             .WhereIf(filter.SoldAfter, p => p.SoldAt >= filter.SoldAfter!.Value)
             .WhereIf(filter.SoldBefore, p => p.SoldAt < filter.SoldBefore!.Value.AddDays(1))
 #pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains

@@ -8,6 +8,7 @@ using KuyumSmart.Application.AiStudio.Studio.Edit;
 using KuyumSmart.Application.AiStudio.Studio.Favorite;
 using KuyumSmart.Application.AiStudio.Studio.GetAsset;
 using KuyumSmart.Application.AiStudio.Studio.GetJob;
+using KuyumSmart.Application.AiStudio.Studio.ProductChanged;
 using KuyumSmart.Application.AiStudio.Studio.Library;
 using KuyumSmart.Application.AiStudio.Studio.Link;
 using KuyumSmart.Application.AiStudio.Studio.Upscale;
@@ -108,6 +109,12 @@ public sealed class AiStudio : IEndpointGroup
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // "The product came out wrong" — an analytics-only signal (spec §10), NOT a free re-render.
+        group
+            .MapPost(RecordAssetProductChanged, "assets/{id:int}/product-changed")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group
             .MapPost(LinkAssetToProduct, "assets/{id:int}/link")
             .Produces<IReadOnlyList<ProductImageDto>>(StatusCodes.Status200OK)
@@ -131,11 +138,8 @@ public sealed class AiStudio : IEndpointGroup
         var command = new CreateAiStudioJobCommand(
             Source: source,
             VariationCount: request.VariationCount,
-            SceneFamilyId: request.SceneFamilyId,
+            CreativeDirectionKey: request.CreativeDirectionKey,
             Channel: request.Channel,
-            JewelryType: request.JewelryType,
-            PinnedRole: request.PinnedRole,
-            Mode: request.Mode,
             UserDirection: request.UserDirection,
             SourceRecipeAssetId: request.SourceRecipeAssetId
         );
@@ -155,11 +159,8 @@ public sealed class AiStudio : IEndpointGroup
         var command = new CreateAiStudioJobCommand(
             Source: null,
             VariationCount: request.VariationCount,
-            SceneFamilyId: request.SceneFamilyId,
+            CreativeDirectionKey: request.CreativeDirectionKey,
             Channel: request.Channel,
-            JewelryType: request.JewelryType,
-            PinnedRole: request.PinnedRole,
-            Mode: request.Mode,
             UserDirection: request.UserDirection,
             SourceRecipeAssetId: request.SourceRecipeAssetId,
             SourceProductImageId: request.ProductImageId
@@ -259,6 +260,17 @@ public sealed class AiStudio : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
+    [EndpointSummary("Record that a rendered variation broke the product (analytics signal, not a re-render)")]
+    private static async Task<IResult> RecordAssetProductChanged(
+        int id,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(new RecordAiStudioAssetProductChangedCommand(id), cancellationToken);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
     [EndpointSummary("Copy a rendered variation into a product's image gallery (0 credits)")]
     private static async Task<IResult> LinkAssetToProduct(
         int id,
@@ -284,17 +296,11 @@ public sealed class AiStudio : IEndpointGroup
 /// </summary>
 public sealed record CreateAiStudioJobRequest(
     int VariationCount,
-    int SceneFamilyId,
     AiStudioChannel Channel,
-    // Optional creative levers are nullable and ride straight through to the command — an omitted one stays
-    // null and the handler resolves the single canonical default (CreateAiStudioJobCommand.Default*). This
-    // mirrors CreateAiStudioJobFromProductRequest exactly, so both create endpoints share one shape and the
-    // defaults live in exactly one place (the handler) rather than being duplicated per request.
-    JewelryType? JewelryType = null,
-    CompositionRole? PinnedRole = null,
-    VariationMode? Mode = null,
+    // Blank/null resolves to the hidden "auto" creative direction in the handler.
+    string? CreativeDirectionKey = null,
     string? UserDirection = null,
-    // Recipe-reuse: reproduces this asset's style; SceneFamilyId is ignored when set (callers may pass 0).
+    // Recipe-reuse: reproduces this asset's style; the direction is derived from the source asset when set.
     int? SourceRecipeAssetId = null
 );
 
@@ -308,11 +314,8 @@ public sealed record CreateAiStudioJobRequest(
 public sealed record CreateAiStudioJobFromProductRequest(
     int ProductImageId,
     int VariationCount,
-    int SceneFamilyId,
     AiStudioChannel Channel,
-    JewelryType? JewelryType = null,
-    CompositionRole? PinnedRole = null,
-    VariationMode? Mode = null,
+    string? CreativeDirectionKey = null,
     string? UserDirection = null,
     int? SourceRecipeAssetId = null
 );

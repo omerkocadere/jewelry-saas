@@ -34,4 +34,10 @@ public enum AiStudioAssetEventType
 
     /// <summary>Soft-deleted from the library — the negative vote.</summary>
     Deleted = 8,
+
+    /// <summary>The jeweler flagged "product changed" — an analytics-only negative-fidelity signal (spec §10):
+    /// NO free re-render (that was removed as abuse-prone); the jeweler re-generates at normal cost. Recorded
+    /// only to measure how often/where the engine breaks the product, to improve it. Wired by the frontend
+    /// result-card action in a later plan.</summary>
+    ProductChanged = 9,
 }

@@ -4,13 +4,17 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 /// Manages product images in Amazon S3 with multi-size variant generation.
 /// </summary>
 /// <remarks>
-/// <b>Image Sizes (4 variants, longest-side resize, aspect ratio preserved):</b>
-/// Small (100px) — list thumbnails | Medium (400px) — product cards | Large (800px) — detail view | Source (max 2048px) — full quality
+/// <b>Image Sizes (4 variants, longest-side resize, aspect ratio preserved):</b> the set is
+/// <see cref="KuyumSmart.Domain.Products.ProductImageVariant"/> — Small (160px) list thumbnails |
+/// Medium (640px) product cards | Large (1600px) detail view + RFID handheld | Source (max 2048px) archival master.
+/// Pixel caps live in <c>ProductImageService</c>; do not restate them elsewhere.
 ///
-/// <b>S3 Key Structure:</b> thumbnails <c>..._small|medium|large.webp</c> + source <c>..._source.webp</c>
-/// e.g. <c>{prefix}/5/123/abc-def-ghi_medium.webp</c> where prefix is <c>AWS:S3:ImageKeyPrefix</c>
+/// <b>S3 Key Structure:</b> the stored key is a prefix; each variant's object key is that prefix plus
+/// <c>ProductImageVariant.Suffix()</c>, e.g. <c>{prefix}/5/123/abc-def-ghi_medium.webp</c> where prefix
+/// is <c>AWS:S3:ImageKeyPrefix</c>.
 ///
-/// <b>Upload Pipeline:</b> validate magic bytes → strip EXIF → encode 3 WebP lossy thumbnails (Q80) + 1 WebP lossy source (Q90) → parallel S3 upload
+/// <b>Upload Pipeline:</b> validate magic bytes → strip EXIF → encode 2 WebP tiles (Q80: Small, Medium)
+/// + Large and Source (Q90) → parallel S3 upload
 ///
 /// <b>Validation:</b> max 5MB, JPEG/PNG/WebP only, min 200px, max 8000px. On S3 failure, uploaded variants are rolled back.
 ///
@@ -22,7 +26,7 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 public interface IProductImageService
 {
     /// <summary>
-    /// Uploads a product image to S3 and generates 3 WebP thumbnails (small, medium, large) plus a WebP source.
+    /// Uploads a product image to S3, generating every <see cref="KuyumSmart.Domain.Products.ProductImageVariant"/>.
     /// </summary>
     /// <remarks>
     /// The S3 upload is a non-transactional side effect, so callers should run it OUTSIDE their retriable DB

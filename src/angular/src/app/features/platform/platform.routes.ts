@@ -40,10 +40,10 @@ export const platformRoutes: Routes = [
     title: 'subscriptionPlans',
   },
   {
-    path: 'ai-studio-scenes',
+    path: 'ai-studio-directions',
     loadComponent: () =>
-      import('./ai-studio-scenes/ai-studio-scenes').then((m) => m.AiStudioScenes),
-    title: 'aiStudioScenes',
+      import('./ai-studio-directions/ai-studio-directions').then((m) => m.AiStudioDirections),
+    title: 'aiStudioDirections',
   },
   {
     path: 'ai-studio-stats',

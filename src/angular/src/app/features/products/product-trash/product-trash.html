@@ -90,7 +90,7 @@
             [options]="tenantUsers()"
             optionLabel="fullName"
             optionValue="id"
-            [placeholder]="t('productTrash.createdByFilter')"
+            [placeholder]="t('common.createdBy')"
             [filter]="true"
             [showClear]="true"
             appendTo="body"
@@ -100,7 +100,7 @@
           <app-user-autocomplete
             [ngModel]="createdByAutocompleteValue()"
             (ngModelChange)="onCreatedByAutocompleteChange($event)"
-            [placeholder]="t('productTrash.createdByFilter')"
+            [placeholder]="t('common.createdBy')"
             appendTo="body"
             class="w-full"
           />

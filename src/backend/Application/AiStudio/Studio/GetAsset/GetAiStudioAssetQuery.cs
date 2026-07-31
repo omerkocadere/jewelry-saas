@@ -29,7 +29,6 @@ internal sealed class GetAiStudioAssetQueryHandler(IApplicationDbContext dbConte
                 Id = a.Id,
                 VariationNumber = a.VariationNumber,
                 Channel = a.Channel,
-                Role = a.Role,
                 Url = a.AssetKey,
             })
             .FirstOrDefaultAsync(cancellationToken);

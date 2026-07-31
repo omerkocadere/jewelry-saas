@@ -19,4 +19,16 @@ namespace KuyumSmart.Application.AiStudio.Studio.Rendering;
 /// <param name="Height">Master output height in px (channel-defined); see <see cref="Width"/>.</param>
 /// <param name="Tier">Quality tier (channel-defined). The provider maps it to the model's resolution knob —
 /// e.g. Nano Banana renders Premium at <c>2K</c>, Social at <c>1K</c>.</param>
-public sealed record RenderSpec(string Prompt, int Seed, string ModelId, int Width, int Height, AiImageTier Tier);
+/// <param name="SystemPrompt">Deterministic identity/protection instructions composed separately from
+/// <see cref="Prompt"/>, so the LLM-planned creative prompt never has to smuggle lock-down rules inline. Sent on
+/// a dedicated <c>system_prompt</c> channel by models that support it (Nano Banana); omitted entirely when null
+/// or blank, and never sent to a model without support (MAI-Image-2.5).</param>
+public sealed record RenderSpec(
+    string Prompt,
+    int Seed,
+    string ModelId,
+    int Width,
+    int Height,
+    AiImageTier Tier,
+    string? SystemPrompt = null
+);

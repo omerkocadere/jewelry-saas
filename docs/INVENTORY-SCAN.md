@@ -13,11 +13,40 @@ RFID scan (existing, atomic, single-user) and QR scan (new, multi-user, with lif
 
 ### Architecture
 
+Three clients, two APIs, one database. The handheld talks to both APIs — never to SQL.
+
 ```
-RFID Device ──(SQL)──▶ SQL Server ──(EF Core)──▶ .NET API ──(HTTP)──▶ Angular SPA
+                      ┌───────────────────┐
+                      │  RFID handheld    │
+                      └─────────┬─────────┘
+                    scan session│  │product image
+                       (HTTP)   │  │   (HTTP)
+              ┌─────────────────┘  └─────────────────┐
+              ▼                                      ▼
+  ┌───────────────────────┐              ┌───────────────────────┐         ┌─────────────┐
+  │ rfid.kuyumsmart.com.tr│              │ app.kuyumsmart.com.tr │◀─HTTP───│ Angular SPA │
+  │ device API            │              │ THIS repo             │         └─────────────┘
+  │ (separate repository) │              │                       │
+  └───────────┬───────────┘              └───────────┬───────────┘
+              │ EXEC RFID_*                          │ EF Core
+              └──────────────────┬───────────────────┘
+                                 ▼
+                        ┌────────────────┐
+                        │   SQL Server   │
+                        └────────────────┘
 ```
 
-The `RFID_*` stored procedures are invoked directly by the RFID hardware over SQL. Only the `InventoryStocks` aggregate is exposed over HTTP for the Angular SPA.
+| Path | Served by | What it does |
+| --- | --- | --- |
+| Handheld → `rfid.` | the device API — a **separate repository** | Runs the `RFID_*` procedures: opens a scan session, closes it with the scanned tags |
+| Handheld → `app.` | this repository | One endpoint only: the product-image redirect ([§ Product photo on the device](#product-photo-on-the-device)) |
+| SPA → `app.` | this repository | Reads the `InventoryStocks` aggregate for the reports UI |
+
+This repository owns the stored procedures (`RFID_SPs.sql`) but **never executes them** — the device API
+does. So the procedure signatures are a contract with that service, not with the hardware.
+
+> Changing a parameter, or the shape of a result set, breaks that service. See the note at the top of
+> `RFID_SPs.sql` before editing.
 
 ### Scan Lifecycle
 
@@ -27,8 +56,9 @@ A scan has two distinct phases separated by the physical act of reading tags.
 ┌──────────────────────────────────────────────────────────────────────────────────┐
 │  PHASE 1 — SCAN OPEN                                                             │
 │                                                                                  │
-│  Operator                RFID Device               SQL Server                   │
+│  Operator                RFID Device               device API                   │
 │  ──────────              ───────────               ──────────                   │
+│                          (HTTP)                    (executes the SP)             │
 │  Select store            (optional category                                      │
 │  (+ opt. category) &      via RFID_GetCategories)                                │
 │  tap "Start"   ────────▶ RFID_GetProductSnapshot(@TenantId, @StoreId,           │
@@ -43,7 +73,9 @@ A scan has two distinct phases separated by the physical act of reading tags.
 │                          ◀─────────┘  Result 1: InventoryStockId                │
 │                                        Result 2: product list                    │
 │                                                  (Code, ProductId, EPC,          │
-│                                                   NetWeight, IsInStock=1)        │
+│                                                   Gross/NetWeight, IsInStock=1,  │
+│                                                   ShortCode, Purity,             │
+│                                                   CategoryName, StoreName)       │
 └──────────────────────────────────────────────────────────────────────────────────┘
                                     │
                           Operator walks the store
@@ -53,8 +85,9 @@ A scan has two distinct phases separated by the physical act of reading tags.
 ┌──────────────────────────────────────────────────────────────────────────────────┐
 │  PHASE 2 — SCAN CLOSE                                                            │
 │                                                                                  │
-│  RFID Device                                      SQL Server                    │
+│  RFID Device                                      device API                    │
 │  ───────────                                      ──────────                    │
+│  (HTTP)                                           (executes the SP)             │
 │  RFID_InsInventoryStock(@id, @tagsJson) ────────▶                               │
 │                                                    1. Resolve EPCs → ProductIds  │
 │                                                       (INSERT InventoryStockDetails) │
@@ -83,7 +116,42 @@ A scan has two distinct phases separated by the physical act of reading tags.
 Result 1 gives the device the `InventoryStockId` it must pass back to `RFID_InsInventoryStock`.
 Result 2 gives the device the product list it uses to cross-reference against scanned EPCs on-device.
 
-**`IsInStock` in Result 2 is always `1`.** The snapshot only contains `State = Active` products, so every row is by definition "in stock" at scan-open. The column exists solely because the device firmware expects it at this position in the result-set shape — its value will never be `0`.
+**`IsInStock` in Result 2 is always `1`.** The snapshot only contains `State = Active` products, so every row is by definition "in stock" at scan-open. The column is kept because the device-defined shape has always carried it — its value will never be `0`.
+
+**Result 2 columns are matched by name, not position.** The device service maps them by column name, so adding a column or changing the order is safe; **renaming** one is not — the field arrives empty on the device instead of raising an error, which is a silent failure. New columns are still appended rather than inserted mid-list — it costs nothing and keeps the shape stable for any consumer that predates the name mapping. Every column is read straight off the snapshot row, so the values are the ones frozen at scan-open.
+
+**`ShortCode` is the last column of Result 2** and is what the device uses to display the product photo (see below). It is nullable — legacy products without a short code return `NULL`, and the device should fall back to a placeholder.
+
+### Product photo on the device
+
+The device shows a product's picture through one anonymous endpoint:
+
+```
+GET /api/Products/image/{shortCode}?size=medium
+→ 302 Found
+  Location: https://<cdn>/product-images/{tenantId}/{productId}/{imageId}_medium.webp?Signature=…
+```
+
+| Aspect       | Behaviour                                                                                                                     |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Lookup key   | `ShortCode` from Result 2 of `RFID_GetProductSnapshot`. The device maps a scanned EPC → `ProductId` → `ShortCode` locally.     |
+| `size`       | `small` (160px) · `medium` (640px, default) · `large` (1600px). Case-insensitive. `source` is rejected with 400.               |
+| Which image  | The product's primary image (lowest `DisplayOrder`). Products with no image return 404.                                        |
+| Response     | `302` to a CloudFront signed URL. The signature is pinned to end-of-UTC-day, so the target is stable and cacheable all day.    |
+| Auth         | Anonymous, rate-limited by `SecurityExtensions.PublicImageRateLimitPolicy` (240 req/min/IP — sized so several terminals counting stock behind one NAT'd store IP don't trip it). |
+| Visibility   | No public-visibility gate — Draft and non-public stock resolve too, which is the point for an inventory device.                |
+
+**Why `ShortCode` and not `EPC`.** The EPC is deterministic and sequential (`4B535{tenantId:D5}0000{productId:D10}`), so an anonymous EPC-addressed endpoint could be walked to scrape every tenant's catalog imagery. `ShortCode` is Sqids-encoded and unguessable — possession of it is the authorization, the same model as the public `/p/{shortCode}` QR page. A shared secret baked into the APK was rejected as an alternative: one APK serves ~100 tenants, so a single decompile would expose all of them.
+
+On Android any standard client follows the redirect with no extra code:
+
+```kotlin
+Glide.with(context)
+    .load("$apiBase/api/Products/image/$shortCode?size=medium")
+    .into(imageView)
+```
+
+Handler: [`GetProductImageQuery`](../src/backend/Application/Products/GetProductImage/GetProductImageQuery.cs) · endpoint: [`Api/Endpoints/Products.cs`](../src/backend/Api/Endpoints/Products.cs).
 
 ### Source of Truth
 
@@ -105,7 +173,7 @@ Result 2 gives the device the product list it uses to cross-reference against sc
 | `RFID_GetStores`            | Store selection on the device — returns active stores for a tenant.                                                                                                                                                                                        |
 | `RFID_GetCategories`        | Category selection on the device — returns the (global) category catalog (`Id`, `Name`, ordered by `DisplayOrder, Code`) so the operator can optionally scope a scan to one category. Mirrors `RFID_GetStores`.                                            |
 | `RFID_GetGoldKarats`        | Karat (ayar) selection on the device — returns the fixed gold karat catalog (`Id` = numeric karat, `Name` = label; 8K–24K) so the operator can optionally scope a scan to one gold karat. Karats are a static enum (hardcoded `VALUES`), not a DB table; silver is out of scope.                                             |
-| `RFID_GetProductSnapshot`   | Opens a scan session: creates `InventoryStocks` row + per-product snapshot. Returns the new ID + product list for the device to diff against scanned tags. Optional trailing `@CategoryId` (`NULL` = whole store) narrows the Stock baseline to one category and freezes `CategoryId`/`CategoryName` on the header; optional trailing `@Purity` (`NULL` = all karats; guarded to gold 8–24, `THROW 50003`) does the same for a single gold karat, frozen as `Purity`. `@CategoryId` and `@Purity` are independent (both may be set → intersection). RFID parity with the QR scopes. |
+| `RFID_GetProductSnapshot`   | Opens a scan session: creates `InventoryStocks` row + per-product snapshot. Returns the new ID + product list for the device to diff against scanned tags (Result 2 ends with `ShortCode`, the key for the product-photo endpoint). Optional trailing `@CategoryId` (`NULL` = whole store) narrows the Stock baseline to one category and freezes `CategoryId`/`CategoryName` on the header; optional trailing `@Purity` (`NULL` = all karats; guarded to gold 8–24, `THROW 50003`) does the same for a single gold karat, frozen as `Purity`. `@CategoryId` and `@Purity` are independent (both may be set → intersection). RFID parity with the QR scopes. |
 | `RFID_GetProducts`          | Legacy device-defined SP. Returns full product list (TenantId/StoreId hardcoded).                                                                                                                                                                          |
 | `RFID_InsInventoryStock`    | Legacy device-defined SP. Closes a scan session: resolves scanned barcodes, populates details, computes counts.                                                                                                                                            |
 | `QR_FinalizeInventoryStock` | QR-flow only SP. Closes a QR scan session: captures `StateAtClose` for every Stock snapshot, materialises Surplus rows, computes Found/Missing/Surplus/StateChanged buckets and weights, writes summary to scan header. Called by `FinalizeQrScanCommand`. |

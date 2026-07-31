@@ -17,8 +17,9 @@ public sealed class WelcomeCreditOptions
     /// <summary>Master switch — off mints nothing, no other behavior changes.</summary>
     public bool Enabled { get; init; } = true;
 
+    /// <summary>Credits gifted to a new trial tenant (spec §13: 100).</summary>
     [Range(1, 10_000)]
-    public int Credits { get; init; } = 150;
+    public int Credits { get; init; } = 100;
 
     [Range(1, 365)]
     public int ValidityDays { get; init; } = 30;

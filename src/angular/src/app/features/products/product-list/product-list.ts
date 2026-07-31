@@ -9,7 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormBuilder,
   FormControl,
@@ -34,6 +34,7 @@ import { BarcodeScanner } from '@core/hardware';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { controlSignal } from '@core/utils/form.utils';
 import { DateRangeBinding } from '@core/utils/date-range-binding';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
@@ -179,9 +180,7 @@ export class ProductList {
   readonly lastModifiedAtRange = new DateRangeBinding(this.filterForm.controls.lastModifiedAtRange);
 
   // Narrows the store dropdown to stores belonging to the selected tenant (SuperAdmin only).
-  private readonly selectedTenantId = toSignal(this.filterForm.controls.tenantId.valueChanges, {
-    initialValue: null,
-  });
+  private readonly selectedTenantId = controlSignal(this.filterForm.controls.tenantId);
   readonly filteredStores = computed(() => {
     const stores = this.lookupService.stores();
     const tenantId = this.selectedTenantId();
@@ -464,36 +463,34 @@ export class ProductList {
       metalCtrl.disable({ emitEvent: false });
     }
 
+    // Each user filter has TWO controls for one value: the array control the API takes, plus a single-select
+    // autocomplete used only when the user list is unbounded (SuperAdmin with no tenant picked — see
+    // showUserMultiSelect). Pair them up once so the bridge and the tenant-change reset can never drift; they
+    // are two halves of one rule, and keeping them apart is how the reset previously had to re-state, in a
+    // comment, that emitEvent:false means the bridge won't fire.
+    const userFilters: [FormControl<number | null>, FormControl<number[] | null>][] = [
+      [this.createdByUserIdCtrl, this.filterForm.controls.createdByUserIds],
+      [this.lastModifiedByUserIdCtrl, this.filterForm.controls.lastModifiedByUserIds],
+      [this.soldByUserIdCtrl, this.filterForm.controls.soldByUserIds],
+    ];
+
+    for (const [single, many] of userFilters) {
+      single.valueChanges
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((id) => many.setValue(id ? [id] : null));
+    }
+
+    // Switching tenant invalidates every user/store selection. Both halves are cleared with emitEvent:false —
+    // silently, so this doesn't fire three separate refetches; TableState refetches once for the tenant change.
     this.filterForm.controls.tenantId.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.filterForm.controls.storeId.setValue(null, { emitEvent: false });
-        this.filterForm.controls.soldByUserIds.setValue(null, { emitEvent: false });
-        this.filterForm.controls.createdByUserIds.setValue(null, { emitEvent: false });
-        this.filterForm.controls.lastModifiedByUserIds.setValue(null, { emitEvent: false });
-        // Reset single-value autocomplete controls too so the displayed selection clears.
-        // These use emitEvent:false, so their bridges (below) won't fire — hence the array
-        // controls above are reset directly.
-        this.soldByUserIdCtrl.setValue(null, { emitEvent: false });
-        this.createdByUserIdCtrl.setValue(null, { emitEvent: false });
-        this.lastModifiedByUserIdCtrl.setValue(null, { emitEvent: false });
+        for (const [single, many] of userFilters) {
+          single.setValue(null, { emitEvent: false });
+          many.setValue(null, { emitEvent: false });
+        }
       });
-
-    // Bridge single-value autocomplete controls to the array form controls.
-    // Each emits to the array control so TableState picks up the change.
-    this.createdByUserIdCtrl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((id) => this.filterForm.controls.createdByUserIds.setValue(id ? [id] : null));
-
-    this.lastModifiedByUserIdCtrl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((id) =>
-        this.filterForm.controls.lastModifiedByUserIds.setValue(id ? [id] : null),
-      );
-
-    this.soldByUserIdCtrl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((id) => this.filterForm.controls.soldByUserIds.setValue(id ? [id] : null));
 
     this.filterForm.controls.pricingMode.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))

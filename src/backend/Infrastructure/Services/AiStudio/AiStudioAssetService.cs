@@ -8,14 +8,18 @@ using SixLabors.ImageSharp;
 namespace KuyumSmart.Infrastructure.Services.AiStudio;
 
 /// <summary>
-/// S3-backed asset service for AI Studio. Sources and scene-tile thumbnails are validated + normalized +
+/// S3-backed asset service for AI Studio. Sources and direction cover art are validated + normalized +
 /// re-encoded WebP on the way in; variations are stored as-is (already WebP from the provider). Asset URLs
 /// are CloudFront signed URLs (via <see cref="ICloudFrontSigningService"/>) when a distribution is configured
 /// — the production distribution is private (OAC) and rejects unsigned requests — otherwise direct
-/// virtual-hosted-style S3. Source encode quality matches the product pipeline
-/// (<see cref="WebpEncoding.SourceQuality"/>, Q90) so the whole codebase has one image-quality standard.
+/// virtual-hosted-style S3. Source encode quality matches the product pipeline's source
+/// (<see cref="WebpEncoding.SourceQuality"/>, Q90) — one standard for every master that is processed
+/// further rather than merely displayed. Product Large sits a tier below at DisplayQuality; nothing here
+/// does, because these assets are re-encoded downstream and quality lost once compounds.
 /// Keys: <c>{prefix}/{tenantId}/{jobId}/source.webp</c> and <c>{prefix}/{tenantId}/{jobId}/{index}.webp</c>
-/// for job assets, <c>{prefix}/scenes/{sceneKey}/{guidv7}.webp</c> for scene-tile thumbnails.
+/// for job assets, <c>{prefix}/scenes/{directionKey}/{guidv7}.webp</c> for direction cover art (the
+/// "scenes" S3 path segment predates the direction catalog and is left as-is — renaming it would not move
+/// or break any already-uploaded object, but it's a storage-layout detail with no bearing on image quality).
 /// </summary>
 public sealed partial class AiStudioAssetService(
     IObjectStorage storage,
@@ -38,9 +42,11 @@ public sealed partial class AiStudioAssetService(
     private const string SourceFileName = "source.webp";
     private const string WebpContentType = "image/webp";
 
-    /// <summary>Scene tile thumbnail longest-side cap: grid tiles render small — 768px stays crisp on retina
-    /// grids at a tiny payload, far below the 2048px source standard.</summary>
-    private const int ThumbnailMaxDimension = 768;
+    /// <summary>Direction cover art longest-side cap: rendered as a prominent, hover-zoomed cover photo (SuperAdmin
+    /// catalog grid + tenant-facing direction picker), not a tiny UI icon — 1280px stays crisp on retina
+    /// grids with headroom for the picker's hover zoom. Its own tier, deliberately below the product Large
+    /// display variant (1600px): cover art is chrome, never the thing a customer inspects.</summary>
+    private const int CoverMaxDimension = 1280;
 
     // ============================================================
     // Key/path helpers
@@ -109,25 +115,25 @@ public sealed partial class AiStudioAssetService(
         return put.IsSuccess ? Result.Success(key) : Result.Failure<string>(put.Error);
     }
 
-    public Task<Result<string>> UploadSceneThumbnailAsync(
-        string sceneKey,
+    public Task<Result<string>> UploadDirectionCoverAsync(
+        string directionKey,
         Stream source,
         CancellationToken cancellationToken
     ) =>
         // Versioned key (time-ordered v7 GUID): every upload lands on a fresh URL, so CloudFront can cache
-        // thumbnails aggressively and still never serve a stale image after a replacement. The "scenes"
+        // cover art aggressively and still never serve a stale image after a replacement. The "scenes"
         // segment cannot collide with job keys — those are "{prefix}/{tenantId}/…" with a numeric tenant id.
         EncodeAndStoreAsync(
-            $"{aws.S3.AiStudioKeyPrefix}/scenes/{sceneKey}/{Guid.CreateVersion7():N}.webp",
+            $"{aws.S3.AiStudioKeyPrefix}/scenes/{directionKey}/{Guid.CreateVersion7():N}.webp",
             source,
-            ThumbnailMaxDimension,
-            WebpEncoding.ThumbnailQuality,
+            CoverMaxDimension,
+            WebpEncoding.SourceQuality,
             cancellationToken
         );
 
     /// <summary>
     /// Shared validate→decode→normalize→encode→store pipeline behind every source-image upload
-    /// (<see cref="UploadSourceAsync"/>, <see cref="UploadSceneThumbnailAsync"/>) — only the target key and
+    /// (<see cref="UploadSourceAsync"/>, <see cref="UploadDirectionCoverAsync"/>) — only the target key and
     /// encode dimension/quality differ per caller.
     /// </summary>
     private async Task<Result<string>> EncodeAndStoreAsync(

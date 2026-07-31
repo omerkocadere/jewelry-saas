@@ -30,6 +30,19 @@ public static class QueryableExtensions
         return value.HasValue ? query.Where(predicate) : query;
     }
 
+    /// <summary>Applies the predicate only when the collection has at least one item — the multi-select filter
+    /// shape (<c>ids is { Length: > 0 }</c> + <c>ids.Contains(...)</c>) that every list query with a "filter by N
+    /// of these" control repeats. Null and empty both mean "no filter", so an empty selection never degenerates
+    /// into <c>IN ()</c> (which matches nothing) — the bug the hand-written guard existed to avoid.</summary>
+    public static IQueryable<T> WhereIf<T, TValue>(
+        this IQueryable<T> query,
+        IReadOnlyCollection<TValue>? values,
+        Expression<Func<T, bool>> predicate
+    )
+    {
+        return values is { Count: > 0 } ? query.Where(predicate) : query;
+    }
+
     // Applies dynamic sorting using System.Linq.Dynamic.Core
     public static IQueryable<T> OrderBy<T>(this IQueryable<T> query, string? orderBy)
     {

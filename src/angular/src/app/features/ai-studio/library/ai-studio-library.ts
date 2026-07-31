@@ -1,25 +1,28 @@
 import { Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
   AiStudioClient,
   AiStudioLibraryItemDto,
-  CompositionRole,
   ProductsClient,
   ProductSearchDto,
 } from '@core/api/api-client';
 import { CoreContext } from '@core/context/core.context';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
+import { controlSignal } from '@core/utils/form.utils';
 import { IMAGE_MAX_COUNT } from '@core/utils/image-compression';
-import { PageHeader } from '@shared/ui';
+import { FilterPanel, PageHeader } from '@shared/ui';
 import { AutoComplete, AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Dialog } from 'primeng/dialog';
 import { ImageModule } from 'primeng/image';
 import { Message } from 'primeng/message';
+import { MultiSelectModule } from 'primeng/multiselect';
+import { SelectModule } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
@@ -34,6 +37,7 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
+import { AiStudioDirectionCatalog } from '../ai-studio-direction-catalog';
 import { DownloadMenu } from '../download-menu/download-menu';
 import { pollJobUntilTerminal$ } from '../job-polling';
 import { productDisplayLabel } from '../product-label';
@@ -53,8 +57,10 @@ const PAGE_SIZE = 24;
   imports: [
     RouterLink,
     FormsModule,
+    ReactiveFormsModule,
     ButtonModule,
     PageHeader,
+    FilterPanel,
     Card,
     ImageModule,
     InfiniteScroll,
@@ -63,6 +69,8 @@ const PAGE_SIZE = 24;
     Skeleton,
     Dialog,
     AutoComplete,
+    SelectModule,
+    MultiSelectModule,
     Tag,
     Tooltip,
   ],
@@ -72,6 +80,7 @@ const PAGE_SIZE = 24;
 export class AiStudioLibrary {
   private readonly client = inject(AiStudioClient);
   private readonly products = inject(ProductsClient);
+  protected readonly lookup = inject(LookupData);
   private readonly router = inject(Router);
   private readonly core = inject(CoreContext);
   private readonly destroyRef = inject(DestroyRef);
@@ -93,8 +102,22 @@ export class AiStudioLibrary {
     return `ai-studio-${asset.jobId}-v${asset.variationNumber}`;
   }
 
-  /** When true, the gallery shows only starred variations (server-side filter). */
-  protected readonly favoritesOnly = signal(false);
+  // ── Library filters (one reactive form; TableState.withFilter drives every refetch) ─────────────
+  /** Creative-direction options for the filter dropdown — the same shared, error-guarded catalog the create
+   *  page's tile grid reads, so the list is fetched once rather than per page. */
+  protected readonly directions = inject(AiStudioDirectionCatalog).directions;
+
+  /** Every library filter in one form. createdByUserIds is a plain array control bound straight to a
+   *  <p-multiSelect> of tenant users; favoritesOnly lives here too (not a standalone signal) so toggling
+   *  it flows through withFilter like the others — one refetch path, no manual reload(). */
+  protected readonly filterForm = new FormGroup({
+    creativeDirectionKey: new FormControl<string | null>(null),
+    createdByUserIds: new FormControl<number[] | null>(null),
+    favoritesOnly: new FormControl<boolean>(false, { nonNullable: true }),
+  });
+
+  /** Read-only mirror of the favoritesOnly control for the template + the unstar-while-filtered logic. */
+  protected readonly favoritesOnly = controlSignal(this.filterForm.controls.favoritesOnly);
 
   /**
    * Optimistic star state keyed by asset id. TableState owns an immutable accumulated list with no per-item
@@ -138,13 +161,15 @@ export class AiStudioLibrary {
   protected readonly actionIconSkeletons = Array.from({ length: 5 });
 
   constructor() {
-    // getLibrary's trailing params are the standard [page, pageSize, orderBy, searchTerm] tuple;
-    // sceneFamilyId (second arg) is unused here — the library lists every variation, unfiltered.
+    // One reactive form → one refetch path. withFilter resets to page 1 on any change and TableState's
+    // accumulator resets when page 1 arrives, so infinite scroll stays correct. 200ms debounce keeps the
+    // favourites/direction toggles snappy (there is no free-text field here).
     this.library
       .withPageSize(PAGE_SIZE)
-      // favoritesOnly is read at fetch time; toggling it calls reload() to re-query from page 1. sceneFamilyId
-      // is unused here (the library lists every variation); the trailing args are [page, pageSize, orderBy, search].
-      .connectSource((args) => this.client.getLibrary(this.favoritesOnly(), undefined, ...args));
+      .withFilter(this.filterForm, { debounceMs: 200 })
+      .connectSource((f, args) =>
+        this.client.getLibrary(f.favoritesOnly ?? false, f.creativeDirectionKey, f.createdByUserIds, ...args),
+      );
 
     this.favoriteToggle$
       .pipe(
@@ -175,22 +200,6 @@ export class AiStudioLibrary {
   /** Effective star state for a tile — the optimistic override wins over the last-fetched server value. */
   protected isFavorite(asset: AiStudioLibraryItemDto): boolean {
     return this.favoriteOverrides().get(asset.id) ?? asset.isFavorite;
-  }
-
-  /**
-   * PrimeIcon per composition role, for the gallery tile's role badge — lets the jeweler scan each image's
-   * purpose at a glance. Keyed by the full {@link CompositionRole} union so adding a role is a compile error
-   * until mapped.
-   */
-  private static readonly ROLE_ICONS: Record<CompositionRole, string> = {
-    Main: 'pi-image',
-    Detail: 'pi-search-plus',
-    TopDown: 'pi-th-large',
-    Styled: 'pi-sparkles',
-  };
-
-  protected roleIcon(role: CompositionRole): string {
-    return AiStudioLibrary.ROLE_ICONS[role];
   }
 
   /** "Generate in this style": open the create page reproducing this asset's recipe on a new product upload.
@@ -285,10 +294,9 @@ export class AiStudioLibrary {
     this.favoriteToggle$.next({ id: asset.id, next });
   }
 
-  /** Toggle the favorites-only filter and re-query from page 1 (connectSource reads the signal at fetch time). */
+  /** Toggle the favorites-only filter — sets the form control; withFilter re-queries from page 1. */
   protected toggleFavoritesFilter(): void {
-    this.favoritesOnly.update((v) => !v);
-    this.library.reload();
+    this.filterForm.controls.favoritesOnly.setValue(!this.favoritesOnly());
   }
 
   private setOverride(id: number, value: boolean): void {

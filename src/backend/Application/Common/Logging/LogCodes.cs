@@ -36,7 +36,7 @@ public static class LogCodes
     public const string ImpersonateEnd = "IMP-END";
 
     // ── S3 / Image storage ────────────────────────────────────
-    /// <summary>One product image uploaded (always 4 S3 variants: 100/400/800px + source). Use as a per-image counter.</summary>
+    /// <summary>One product image uploaded (always every <c>ProductImageVariant</c>). Use as a per-image counter.</summary>
     public const string S3UploadOk = "S3-OK";
 
     /// <summary>S3 upload or image processing failed.</summary>

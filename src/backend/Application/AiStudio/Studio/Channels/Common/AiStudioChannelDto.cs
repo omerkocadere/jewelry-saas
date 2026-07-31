@@ -21,6 +21,6 @@ public sealed record AiStudioChannelDto
     /// <summary>Quality/cost tier implied by this channel (drives the Social/Premium badge).</summary>
     public AiImageTier Tier { get; init; }
 
-    /// <summary>Credits consumed per variation on this channel.</summary>
-    public int CreditCost { get; init; }
+    /// <summary>Credits consumed per variation on this channel (social 1.0, premium 1.5).</summary>
+    public decimal CreditCost { get; init; }
 }

@@ -1,8 +1,19 @@
 -- =============================================================================
 -- RFID Device Stored Procedures
--- These SPs are called directly by the RFID device via SQL connection.
+-- These SPs back the RFID device flows (called through the device-facing API).
 -- SP signatures (name + parameters) are device-defined and must not be changed.
 -- =============================================================================
+
+-- A procedure permanently captures the SET options in effect when it is CREATEd, and
+-- InventoryStockProductSnapshots carries a filtered index — so a procedure compiled with
+-- QUOTED_IDENTIFIER OFF fails at *runtime* with error 1934 the first time it INSERTs, long
+-- after the deploy looked successful. SSMS defaults these ON, sqlcmd defaults QUOTED_IDENTIFIER
+-- OFF; setting them here makes the script produce identical procedures from either client.
+-- These are session-scoped and persist across the GO batches below, so once is enough —
+-- but if you ever run a single procedure from this file in isolation, run these two lines first.
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 
 -- =============================================================================
@@ -215,14 +226,28 @@ BEGIN
     SELECT @InventoryStockId AS Id;
 
     -- Result set 2: product list for the device to diff against scanned tags.
-    --   IsInStock is always 1 here because the snapshot now only contains Active
-    --   products (filtered above); it is kept for backwards compatibility with
-    --   the device-defined result-set shape.
+    --   The device maps these by COLUMN NAME, not by position, so column order here is free —
+    --   but the names are a contract. Renaming one breaks the device silently (the field simply
+    --   arrives empty); adding one is safe.
+    --   IsInStock is always 1 here because the snapshot only contains Active products (filtered
+    --   above); it is kept because the device-defined shape has always carried it.
+    --   Every column is read straight off the snapshot row — these values were frozen at
+    --   scan-open, so a later rename or edit cannot alter what the operator is counting.
+    --   ShortCode addresses the product-photo endpoint
+    --   (GET /api/Products/image/{shortCode}?size=medium); EPC identifies the tag. EPC is
+    --   deliberately NOT the image key: it is deterministic and sequential, so an anonymous
+    --   EPC-addressed endpoint would be trivially enumerable across tenants. ShortCode is
+    --   nullable — a product without one returns NULL and the device shows a placeholder.
     SELECT Code,
            ProductId,
            EPC = CONCAT('4B535', FORMAT(@TenantId, 'd5'), FORMAT(0, 'd4'), FORMAT(ProductId, 'd10') ),
+           GrossWeight = ISNULL(GrossWeight, 0),
            NetWeight = ISNULL(NetWeight, 0),
-           IsInStock = CAST(1 AS BIT)
+           IsInStock = CAST(1 AS BIT),
+           ShortCode,
+           Purity,
+           CategoryName,
+           StoreName
     FROM   dbo.InventoryStockProductSnapshots
     WHERE  InventoryStockId = @InventoryStockId
       AND  Kind = 1;

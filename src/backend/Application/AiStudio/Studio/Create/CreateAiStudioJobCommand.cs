@@ -1,6 +1,7 @@
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Subscriptions;
@@ -19,23 +20,20 @@ namespace KuyumSmart.Application.AiStudio.Studio.Create;
 /// not that it matters here, since this command is never bound directly; both endpoints construct it manually.</param>
 /// <param name="Channel">Publish target — drives aspect ratio, quality tier, and per-variation credit cost
 /// (<see cref="AiStudioChannels"/>).</param>
-/// <param name="JewelryType">Jewelry product family (playbook §5.2). Null/Unknown composes type-neutral.</param>
-/// <param name="PinnedRole">Optional pinned composition role; null spreads the channel-ranked roles across the set.</param>
-/// <param name="Mode">Explore (default) varies the scene per variation; Consistent holds one scene across the
-/// set. Null resolves to the handler default (Explore).</param>
+/// <param name="CreativeDirectionKey">The creative direction (spec §4) to render against. Blank/null resolves
+/// to the hidden "auto" direction. Ignored when <paramref name="SourceRecipeAssetId"/> is set — recipe-reuse
+/// takes the direction from the source asset instead.</param>
 /// <param name="UserDirection">Optional free-text creative direction, folded into every variation's prompt.</param>
 /// <param name="SourceRecipeAssetId">Reproduce this library asset's recipe on the new source; when set,
-/// <paramref name="SceneFamilyId"/> is ignored.</param>
+/// <paramref name="CreativeDirectionKey"/> is ignored.</param>
 /// <param name="SourceProductImageId">Product-path source: an existing <c>ProductImage</c> copied server-side.
-/// Also auto-fills <paramref name="JewelryType"/> from the product's category when left Unknown.</param>
+/// Its category derives the job's jewelry type (<see cref="JewelryTypeResolver.FromCategoryCode"/>). The upload
+/// path has no such signal — the type stays Unknown until the vision planner's detection backfills it.</param>
 public sealed record CreateAiStudioJobCommand(
     Stream? Source,
     int VariationCount,
-    int SceneFamilyId,
     AiStudioChannel Channel,
-    JewelryType? JewelryType = null,
-    CompositionRole? PinnedRole = null,
-    VariationMode? Mode = null,
+    string? CreativeDirectionKey = null,
     string? UserDirection = null,
     int? SourceRecipeAssetId = null,
     int? SourceProductImageId = null
@@ -54,22 +52,13 @@ internal sealed class CreateAiStudioJobCommandHandler(
     AiStudioAssetEventNotifier eventNotifier
 ) : ICommandHandler<CreateAiStudioJobCommand, int>
 {
-    // Defaults applied when the client omits an optional creative lever (the one-click flow). Named for
-    // discoverability (these are product-tuning knobs) and private since the handler is their only consumer.
-    // Living here rather than on the command record also avoids the parameter-name-shadows-the-type collision
-    // that would otherwise force each enum to be written fully qualified.
-    private const JewelryType DefaultJewelryType = JewelryType.Unknown;
-    private const VariationMode DefaultMode = VariationMode.Explore;
-
     public async Task<Result<int>> Handle(CreateAiStudioJobCommand request, CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId!.Value;
 
-        var mode = request.Mode ?? DefaultMode;
-
-        var scene = await ResolveSceneAsync(request, cancellationToken);
-        if (scene.IsFailure)
-            return Result.Failure<int>(scene.Error);
+        var direction = await ResolveDirectionAsync(request, cancellationToken);
+        if (direction.IsFailure)
+            return Result.Failure<int>(direction.Error);
 
         // Product path: resolve the gallery image up front so a bad id fails before any side effect.
         ProductSource? productSource = null;
@@ -87,7 +76,7 @@ internal sealed class CreateAiStudioJobCommandHandler(
             return Result.Failure<int>(balanceCheck.Error);
 
         // Persist first (AwaitingSource, not yet processable) to get the job id the source S3 key embeds.
-        var job = NewJob(request, tenantId, scene.Value, ResolveJewelryType(request, productSource), mode);
+        var job = NewJob(request, tenantId, direction.Value, ResolveJewelryType(productSource));
 
         Result<string> upload;
         try
@@ -131,7 +120,7 @@ internal sealed class CreateAiStudioJobCommandHandler(
 
         // Post-commit analytics: being picked as a style source ("generate in this style") is a like-signal
         // for the SOURCE asset. Loaded fresh (rare path) — no Job include needed, the event reads only the
-        // asset's own denormalized columns (JewelryType/SceneKeySnapshot/Role/Channel/RecipeJson).
+        // asset's own denormalized columns (JewelryType/CreativeDirectionKey/Channel/RecipeJson).
         if (request.SourceRecipeAssetId is int styleSourceId)
         {
             var styleSource = await dbContext
@@ -184,64 +173,65 @@ internal sealed class CreateAiStudioJobCommandHandler(
         return new ProductSource(source.ImageKey, source.CategoryCode);
     }
 
-    /// <summary>An explicit hint always wins; Unknown on the product path falls back to the category code.</summary>
-    private static JewelryType ResolveJewelryType(CreateAiStudioJobCommand request, ProductSource? productSource)
-    {
-        var jewelryType = request.JewelryType ?? DefaultJewelryType;
-        return jewelryType == JewelryType.Unknown && productSource is not null
+    // Upload path has no category signal → Unknown (the runner fills it from the LLM's vision detection).
+    // Product path derives a reliable type from the product's category.
+    private static JewelryType ResolveJewelryType(ProductSource? productSource) =>
+        productSource is not null
             ? JewelryTypeResolver.FromCategoryCode(productSource.CategoryCode)
-            : jewelryType;
-    }
+            : JewelryType.Unknown;
 
-    /// <summary>Recipe-reuse takes the scene id from the source asset's job (works even if the tile was later
-    /// deactivated). Otherwise validates the client-picked tile against the catalog.</summary>
-    private async Task<Result<int>> ResolveSceneAsync(
+    /// <summary>Recipe-reuse takes the creative direction key from the source asset's job (works even if the
+    /// direction was later deactivated). Otherwise validates the client-picked key against the catalog; blank
+    /// resolves to the hidden "auto" direction, which is exempt from the active check by design (the seeder
+    /// always creates it inactive).</summary>
+    private async Task<Result<string>> ResolveDirectionAsync(
         CreateAiStudioJobCommand request,
         CancellationToken cancellationToken
     )
     {
         if (request.SourceRecipeAssetId is int sourceAssetId)
         {
-            var sceneId = await dbContext
+            var directionKey = await dbContext
                 .AiStudioAssets.AsNoTracking()
                 .Where(a => a.Id == sourceAssetId)
-                .Select(a => (int?)a.Job!.SceneFamilyId)
+                .Select(a => a.CreativeDirectionKey)
                 .SingleOrDefaultAsync(cancellationToken);
-            if (sceneId is null)
-                return Result.Failure<int>(AiStudioErrors.AssetNotFound(sourceAssetId));
-            return sceneId.Value;
+            if (directionKey is null)
+                return Result.Failure<string>(AiStudioErrors.AssetNotFound(sourceAssetId));
+            return directionKey;
         }
 
-        var scene = await dbContext
-            .SceneFamilies.AsNoTracking()
-            .Where(s => s.Id == request.SceneFamilyId)
-            .Select(s => new { s.Id, s.IsActive })
+        var key = string.IsNullOrWhiteSpace(request.CreativeDirectionKey)
+            ? "auto"
+            : request.CreativeDirectionKey.Trim().ToLowerInvariant();
+
+        var direction = await dbContext
+            .CreativeDirections.AsNoTracking()
+            .Where(d => d.Key == key)
+            .Select(d => new { d.IsActive })
             .SingleOrDefaultAsync(cancellationToken);
 
-        if (scene is null)
-            return Result.Failure<int>(AiStudioErrors.SceneNotFound(request.SceneFamilyId));
-        if (!scene.IsActive)
-            return Result.Failure<int>(AiStudioErrors.SceneInactive);
+        if (direction is null)
+            return Result.Failure<string>(CreativeDirectionErrors.NotFound(key));
+        if (key != "auto" && !direction.IsActive)
+            return Result.Failure<string>(CreativeDirectionErrors.Inactive);
 
-        return scene.Id;
+        return key;
     }
 
     private static AiStudioJob NewJob(
         CreateAiStudioJobCommand request,
         int tenantId,
-        int sceneFamilyId,
-        JewelryType jewelryType,
-        VariationMode mode
+        string creativeDirectionKey,
+        JewelryType jewelryType
     ) =>
         new()
         {
             TenantId = tenantId,
             VariationCount = request.VariationCount,
-            SceneFamilyId = sceneFamilyId,
+            CreativeDirectionKey = creativeDirectionKey,
             Channel = request.Channel,
             JewelryType = jewelryType,
-            PinnedRole = request.PinnedRole,
-            Mode = mode,
             UserDirection = string.IsNullOrWhiteSpace(request.UserDirection) ? null : request.UserDirection.Trim(),
             SourceRecipeAssetId = request.SourceRecipeAssetId,
             Status = AiStudioJobStatus.AwaitingSource,

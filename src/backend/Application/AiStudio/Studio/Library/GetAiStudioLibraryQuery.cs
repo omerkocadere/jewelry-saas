@@ -5,34 +5,47 @@ using KuyumSmart.Domain.AiStudio.Studio;
 namespace KuyumSmart.Application.AiStudio.Studio.Library;
 
 /// <summary>
-/// Paged render library for the current tenant (newest first), optionally filtered by scene tile. Tenant-scoped:
-/// the global tenant filter restricts results to the caller's tenant. Not cached — the background processor
-/// adds assets outside the command pipeline, so a cached list would go stale without an invalidation hook.
+/// Paged render library for the current tenant (newest first), optionally filtered by creative direction,
+/// creating user, and favorites. Tenant-scoped: the global tenant filter restricts results to the caller's
+/// tenant. Not cached — the background processor adds assets outside the command pipeline, so a cached list
+/// would go stale without an invalidation hook.
 /// </summary>
 public sealed record GetAiStudioLibraryQuery
     : QueryParamsBase,
         IQuery<PaginatedList<AiStudioLibraryItemDto>>,
         ITenantScoped
 {
-    public int? SceneFamilyId { get; init; }
+    public string? CreativeDirectionKey { get; init; }
+
+    /// <summary>Filter to variations whose OWNING JOB was created by any of these users. Targets Job.CreatedBy,
+    /// not Asset.CreatedBy: assets are written by the background runner (no user context) so Asset.CreatedBy is
+    /// null, whereas the job is created in the requesting user's context. Null/empty = every creator.</summary>
+    public int[]? CreatedByUserIds { get; init; }
 
     /// <summary>When true, returns only starred variations. Default false (the full library).</summary>
     public bool FavoritesOnly { get; init; }
 }
 
-internal sealed class GetAiStudioLibraryQueryHandler(IApplicationDbContext dbContext, IAiStudioAssetService assets)
-    : IQueryHandler<GetAiStudioLibraryQuery, PaginatedList<AiStudioLibraryItemDto>>
+internal sealed class GetAiStudioLibraryQueryHandler(
+    IApplicationDbContext dbContext,
+    IAiStudioAssetService assets,
+    ILocalizer localizer
+) : IQueryHandler<GetAiStudioLibraryQuery, PaginatedList<AiStudioLibraryItemDto>>
 {
     public async Task<Result<PaginatedList<AiStudioLibraryItemDto>>> Handle(
         GetAiStudioLibraryQuery request,
         CancellationToken cancellationToken
     )
     {
-        // Project directly to DTO in SQL (EF turns a.Job!.SceneFamilyId into a JOIN — no Include needed).
-        // Url temporarily holds AssetKey; CloudFront signing is not SQL-translatable and runs in memory below.
+        // Project directly to DTO in SQL (EF turns a.Job!.* into a JOIN — no Include needed). Url / SourceUrl /
+        // DirectionName temporarily hold the raw asset key / source key / direction KEY; CloudFront signing and
+        // culture localization are not SQL-translatable and run in memory below.
         var paged = await dbContext
             .AiStudioAssets.AsNoTracking()
-            .WhereIf(request.SceneFamilyId, a => a.Job!.SceneFamilyId == request.SceneFamilyId!.Value)
+            .WhereIf(request.CreativeDirectionKey, a => a.Job!.CreativeDirectionKey == request.CreativeDirectionKey!)
+            // No null guard on CreatedBy: SQL's IN never matches NULL, so a runner-written (userless) job is
+            // already excluded — an explicit IS NOT NULL would only add noise to the predicate.
+            .WhereIf(request.CreatedByUserIds, a => request.CreatedByUserIds!.Contains(a.Job!.CreatedBy!.Value))
             .WhereIf(request.FavoritesOnly, a => a.IsFavorite)
             .OrderBy(request.OrderBy ?? "Created desc")
             .Select(a => new AiStudioLibraryItemDto
@@ -40,13 +53,27 @@ internal sealed class GetAiStudioLibraryQueryHandler(IApplicationDbContext dbCon
                 Id = a.Id,
                 JobId = a.JobId,
                 VariationNumber = a.VariationNumber,
-                Role = a.Role,
                 IsFavorite = a.IsFavorite,
                 IsUpscale = a.Job!.Kind == AiStudioJobKind.Upscale,
                 Url = a.AssetKey,
+                SourceUrl = a.Job!.SourceImageKey,
+                DirectionName = a.Job!.CreativeDirectionKey,
             })
             .PageByAsync(request);
 
-        return paged.Map(item => item with { Url = assets.GetAssetUrl(item.Url) });
+        return paged.Map(item =>
+            item with
+            {
+                Url = assets.GetAssetUrl(item.Url),
+                // Defensive: a job with no source key yields null so the card hides the "source" action. Every job
+                // that produced an asset does carry one — edit/upscale included — so this should never fire.
+                SourceUrl = string.IsNullOrEmpty(item.SourceUrl) ? null : assets.GetAssetUrl(item.SourceUrl),
+                // Resolve the direction key to a localized display name (falls back to the key when untranslated,
+                // e.g. a since-removed direction on an older asset); empty stays empty so the card hides the badge.
+                DirectionName = string.IsNullOrEmpty(item.DirectionName)
+                    ? string.Empty
+                    : localizer[$"AiStudio.Direction.{item.DirectionName}.DisplayName", item.DirectionName],
+            }
+        );
     }
 }

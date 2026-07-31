@@ -2,6 +2,7 @@ using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Infrastructure.Services.Background;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Services.AiStudio;
 
@@ -46,9 +47,26 @@ internal static class AiStudioServiceExtensions
             services.AddHttpClient<IAiImageProvider, StubAiImageProvider>();
         }
 
-        // Scene composer (the render "brain"): stateless + pure → singleton. TemplateSceneComposer is the
+        // Scene composer (the render "brain"): stateless + pure → singleton. DirectionComposer is the
         // deterministic default; an LLM-backed composer can replace it behind ISceneComposer later.
-        services.AddSingleton<ISceneComposer, TemplateSceneComposer>();
+        services.AddSingleton<ISceneComposer, DirectionComposer>();
+
+        // CreativeSetPlanner: a vision LLM plans a diverse scene set per job. Provider is config-selectable
+        // (AiStudio:Planner:Provider) for A/B comparing image quality across Anthropic and OpenAI — both typed
+        // clients are registered unconditionally (each is cheap/idle until its provider is selected) and
+        // IPlannerClient resolves to whichever the config picks. CreativeSetPlanner is fallback-safe by
+        // construction (degrades to FallbackScenePlanner on any client failure), so it is always wired, even
+        // with no API key configured for the selected provider (dev/CI/no-key boot).
+        services.AddHttpClient<AnthropicPlannerClient>(client => client.Timeout = TimeSpan.FromSeconds(30));
+        services.AddHttpClient<OpenAiPlannerClient>(client => client.Timeout = TimeSpan.FromSeconds(30));
+        services.AddScoped<IPlannerClient>(sp =>
+        {
+            var provider = sp.GetRequiredService<IOptionsMonitor<AiStudioOptions>>().CurrentValue.Planner.Provider;
+            return provider == PlannerProvider.OpenAi
+                ? sp.GetRequiredService<OpenAiPlannerClient>()
+                : sp.GetRequiredService<AnthropicPlannerClient>();
+        });
+        services.AddScoped<ICreativeSetPlanner, CreativeSetPlanner>();
 
         services.AddScoped<IAiStudioAssetService, AiStudioAssetService>();
         services.AddScoped<IAiStudioJobQueue, AiStudioJobQueue>();

@@ -19,13 +19,9 @@ import {
   AiStudioChannelDto,
   AiStudioClient,
   ApiException,
-  CompositionRole,
-  JewelryType,
   ProductImageDto,
   ProductsClient,
-  VariationMode,
 } from '@core/api/api-client';
-import { JEWELRY_TYPES } from '@core/constants';
 import { CoreContext } from '@core/context/core.context';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
@@ -36,9 +32,11 @@ import {
 } from '@core/utils/image-compression';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { Dialog } from 'primeng/dialog';
+import { Menu } from 'primeng/menu';
 import { ImageModule } from 'primeng/image';
 import { ImageCompareModule } from 'primeng/imagecompare';
 import { Message } from 'primeng/message';
@@ -50,18 +48,33 @@ import { finalize } from 'rxjs';
 import { AiStudioGuide } from './ai-studio-guide/ai-studio-guide';
 import { AiStudioStore, SubmitRenderInput } from './ai-studio.store';
 import { ChannelPicker } from './channel-picker/channel-picker';
+import { DirectionPicker } from './direction-picker/direction-picker';
 import { DownloadMenu } from './download-menu/download-menu';
 import { ImageTilePicker } from './image-tile-picker/image-tile-picker';
 import { ModeBanner } from './mode-banner/mode-banner';
 import { productDisplayLabel } from './product-label';
-import { ScenePicker } from './scene-picker/scene-picker';
 import { ShowcaseDismissedFlag } from './showcase-dismissed-flag';
 
 /** A single variation by default — cheapest first render; the picker offers up to four for a full set. */
 const DEFAULT_VARIATIONS = 1;
 const VARIATION_OPTIONS = [1, 2, 3, 4];
-const ROLES: CompositionRole[] = ['Main', 'Detail', 'TopDown', 'Styled'];
-const VARIATION_MODES: VariationMode[] = ['Explore', 'Consistent'];
+
+/**
+ * One-click "regenerate from this result" presets (spec §3/§6/§7). Each is a canned EDIT instruction sent
+ * through the existing identity-locked edit pipeline — never user-visible, so they live here in English (the
+ * model's strongest language) rather than i18n. Every one reasserts the identity lock so a style/angle nudge
+ * can't redraw the product. Kept ≤500 chars to fit the edit-instruction column.
+ */
+const VARIATION_PRESETS = {
+  similar:
+    'Generate a fresh alternative of this jewelry photo: keep the piece itself pixel-faithful (same metal colour, stones, prongs, proportions and engravings), but re-imagine the background, props, lighting mood and composition for a distinct yet equally premium result.',
+  bolder:
+    'Re-render this jewelry photo with a bolder, more dramatic editorial mood — richer or more contrasting colours, stronger lighting and a more striking background — while keeping the piece itself completely unchanged (same metal colour, stones, prongs, proportions and engravings).',
+  simpler:
+    'Re-render this jewelry photo in a cleaner, more minimal style — a simpler, calmer background, softer palette and generous negative space — while keeping the piece itself completely unchanged (same metal colour, stones, prongs, proportions and engravings).',
+  angle:
+    "Show the same jewelry piece from a slightly different viewing angle for variety, keeping its exact shape, proportions, stones, prongs and details unchanged; if a faithful new angle isn't clear, keep the closest faithful view. Do not distort or invent geometry.",
+} as const;
 
 /** Builds a transparent SVG placeholder data-URI in the given pixel shape. */
 function channelSpacerUri(width: number, height: number): string {
@@ -88,11 +101,13 @@ function parsePositiveId(raw: string | undefined): number | null {
 }
 
 /**
- * AI Studio "create & view" page — gallery-first layout. Three zones: a top strip for the input & output
- * shape (source photo + type chips · format · count + set mode), the scene gallery as the center stage
- * (swaps to role-badged result cards while a job runs), and a sticky bottom action bar (frame-type chips ·
- * free text · cost + generate). Composes three optional modes on the base flow: product ("üründen üret"),
- * iterate-edit ("Düzenle"), and recipe-reuse. Library, exports and product-linking search live in the library page.
+ * AI Studio "create & view" page — gallery-first layout. The left rail collects the simple inputs (source
+ * photo, format, variation count, optional free-text sentence — the jewelry type is derived server-side, never
+ * asked for); the right stage is the
+ * creative-direction gallery pre-render (swaps to variation-numbered result cards while a job runs) — one of the
+ * catalog's loose directions (design spec §4), or none at all ("auto": the backend safe-picks one). Composes three
+ * optional modes on the base flow: product ("üründen üret"), iterate-edit ("Düzenle"), and recipe-reuse.
+ * Library, exports and product-linking search live in the library page.
  */
 @Component({
   selector: 'app-ai-studio',
@@ -104,6 +119,7 @@ function parsePositiveId(raw: string | undefined): number | null {
     ButtonModule,
     CheckboxModule,
     Dialog,
+    Menu,
     ImageCompareModule,
     ImageModule,
     Message,
@@ -113,11 +129,11 @@ function parsePositiveId(raw: string | undefined): number | null {
     TooltipModule,
     AiStudioGuide,
     ChannelPicker,
+    DirectionPicker,
     DownloadMenu,
     ImageTilePicker,
     ModeBanner,
     ProductDetail,
-    ScenePicker,
   ],
   providers: [AiStudioStore],
   templateUrl: './ai-studio.html',
@@ -284,6 +300,9 @@ export class AiStudio {
   /** The gallery image picked as the replace target (confirmed via the dialog footer). */
   protected readonly replaceTargetImageId = signal<number | null>(null);
   protected readonly replacing = signal(false);
+  /** Images already reported as "product came out wrong" this session — blocks a second round-trip and flips
+   *  the menu item to an already-reported state. */
+  protected readonly productChangedAssetIds = signal<ReadonlySet<number>>(new Set());
 
   /** Shows the linked product's detail as a drawer, without leaving the AI Studio session. It also gates the
    *  drawer's `@defer (when …)` in the template — first open code-loads + mounts `<app-product-detail>`, and
@@ -387,7 +406,7 @@ export class AiStudio {
    * back button), but our own transitions {@link editResult}/{@link exitEditMode} `.set()` it in the SAME tick
    * as the store change. `editFrom` (a route input) updates a tick AFTER router.navigate resolves, so keying
    * edit mode off it directly lags on BOTH transitions — entering, the store is already reset while the route
-   * is still null (flashes the scene picker); exiting, the results are already restored while the route is
+   * is still null (flashes the direction gallery); exiting, the results are already restored while the route is
    * still set (leaves the edit banner over them → a transient scrollbar). Owning the value locally closes both
    * gaps; the route stays in sync only as a side effect (for refresh-survival).
    */
@@ -464,7 +483,7 @@ export class AiStudio {
    */
   protected editResult(asset: AiStudioAssetDto): void {
     // Flip edit mode on synchronously and seed the asset we already hold — the image shows instantly (cached,
-    // same URL) with no scene-picker flash and no getAsset wait; the route param below only backs a refresh.
+    // same URL) with no direction-gallery flash and no getAsset wait; the route param below only backs a refresh.
     this.editSeedAsset.set(asset);
     this.editAssetId.set(asset.id);
     // Park the finished job (not a full reset() — entering edit spends nothing, so the balance must not reload)
@@ -494,14 +513,9 @@ export class AiStudio {
   protected readonly selectedFile = signal<File | null>(null);
   protected readonly previewUrl = signal<string | null>(null);
   protected readonly channel = signal<AiStudioChannel | null>(null);
-  protected readonly sceneId = signal<number | null>(null);
+  /** The chosen creative-direction tile key; undefined = "auto" (the backend safe-picks a direction). */
+  protected readonly creativeDirectionKey = signal<string | undefined>(undefined);
   protected readonly variationCount = signal(DEFAULT_VARIATIONS);
-  /** Optional product-type hint; null ("Otomatik") composes type-neutral (auto-detection lands in later phases). */
-  protected readonly jewelryType = signal<JewelryType | null>(null);
-  /** Pinned composition role; null = the composer spreads the channel-ranked roles across the set. */
-  protected readonly pinnedRole = signal<CompositionRole | null>(null);
-  /** Explore varies the concrete scene per variation; Consistent holds one look for catalog series. */
-  protected readonly variationMode = signal<VariationMode>('Explore');
   protected readonly userDirection = signal('');
   /** True while the selected file is being compressed to WebP — blocks generate and drives a spinner. */
   protected readonly processing = signal(false);
@@ -585,14 +599,6 @@ export class AiStudio {
   }
 
   // ══════════════════════════════════════════════════════════════════════
-  // ─── Scene × light-mode axis ────────────────────────────────────────────
-  // ══════════════════════════════════════════════════════════════════════
-  /** The selected tile's full catalog entry (name/description for the info line under the grid). */
-  protected readonly selectedScene = computed(
-    () => this.store.scenes().find((s) => s.id === this.sceneId()) ?? null,
-  );
-
-  // ══════════════════════════════════════════════════════════════════════
   // ─── Option lists (SelectButton adapters; i18n-reactive ones recompute on language change) ───
   // ══════════════════════════════════════════════════════════════════════
   /** Segmented 1–4 picker options — numerals need no i18n, so a plain constant (not a computed) suffices. */
@@ -600,27 +606,6 @@ export class AiStudio {
     label: `${n}`,
     value: n,
   }));
-
-  /** Maps a constant value list to `{label, value}` SelectButton options via `aiStudio.{i18nGroup}.{value}` —
-   *  the one shape jewelryType/role/variationMode options all share, so a 4th list needs no new boilerplate. */
-  private localizedOptions<T extends string>(
-    values: readonly T[],
-    i18nGroup: string,
-  ): { label: string; value: T }[] {
-    return values.map((value) => ({ label: this.t(`aiStudio.${i18nGroup}.${value}`), value }));
-  }
-
-  protected readonly jewelryTypeOptions = computed(() =>
-    this.localizedOptions(JEWELRY_TYPES, 'jewelryType'),
-  );
-
-  /** Image-type chips — real composition roles only. Leaving them unset (allowEmpty ⇒ null pinnedRole) is the
-   * "Otomatik Algıla" state: the composer spreads the channel-ranked roles across the set. No fake "Auto" chip. */
-  protected readonly roleOptions = computed(() => this.localizedOptions(ROLES, 'role'));
-
-  protected readonly variationModeOptions = computed(() =>
-    this.localizedOptions(VARIATION_MODES, 'variationMode'),
-  );
 
   // ══════════════════════════════════════════════════════════════════════
   // ─── Derived state (shared across modes) ────────────────────────────────
@@ -671,8 +656,8 @@ export class AiStudio {
     () =>
       this.hasSource() &&
       this.channel() != null &&
-      // Recipe-reuse derives the scene from the source asset, so no tile selection is required there.
-      (this.isReproducing() || this.sceneId() != null) &&
+      // No direction requirement: leaving the picker untouched is a first-class "auto" choice (design spec
+      // §4), not a pending one — same as recipe-reuse, which derives the direction from the source asset.
       this.creditCost() > 0 &&
       this.hasEnoughCredits() &&
       !this.processing() &&
@@ -731,11 +716,11 @@ export class AiStudio {
       ? { sourceProductImageId: this.sourceImageId()! }
       : { file: this.selectedFile()! };
 
-    // Recipe-reuse: reproduce the source asset's style on the new product — the scene is derived server-side
-    // and the creative levers (light/type/direction) come from the pinned recipe, so this branch omits them
-    // (SceneSelection makes the two shapes mutually exclusive at the type level, not just by convention).
-    // Otherwise, defaults are omitted so the backend/composer defaults stay the single source of truth (in
-    // product mode an omitted type is auto-filled from the product's category server-side).
+    // Recipe-reuse: reproduce the source asset's style on the new product — the direction is derived
+    // server-side from the pinned recipe, so this branch omits it (DirectionSelection makes the two shapes
+    // mutually exclusive at the type level, not just by convention). Otherwise, an unset direction rides as
+    // undefined so the backend resolves "auto" (in product mode an omitted type is auto-filled from the
+    // product's category server-side).
     const payload: SubmitRenderInput = this.isReproducing()
       ? {
           ...source,
@@ -745,12 +730,9 @@ export class AiStudio {
         }
       : {
           ...source,
-          sceneFamilyId: this.sceneId()!,
+          creativeDirectionKey: this.creativeDirectionKey(),
           channel: this.channel()!,
           variationCount: count,
-          jewelryType: this.jewelryType() ?? undefined,
-          pinnedRole: this.pinnedRole() ?? undefined,
-          mode: this.variationMode(),
           userDirection: this.userDirection().trim() || undefined,
         };
 
@@ -758,13 +740,17 @@ export class AiStudio {
     this.store.submitRender(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
-  /** Clears the finished job and the chosen source so the user can render another (keeps channel/scene). */
+  /** Clears the finished job, the chosen source, and the per-render inputs (variation count → default, free-text
+   *  direction cleared) so the user starts a truly fresh render. Keeps channel/direction — the deliberate
+   *  convenience, so the style choice never has to be re-picked. */
   protected startOver(): void {
     this.store.reset();
     this.revokePreview();
     this.selectedFile.set(null);
     this.previewUrl.set(null);
     this.sourceImageId.set(null);
+    this.variationCount.set(DEFAULT_VARIATIONS);
+    this.userDirection.set('');
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -772,8 +758,8 @@ export class AiStudio {
   // ══════════════════════════════════════════════════════════════════════
   /** Non-null when the finished job delivered fewer variations than requested. Surfaces as a warn banner
    * that also names the manual follow-up (count = 1 + pinned image type). A one-click "retry the missing"
-   * was removed: a fresh job restarts the channel's role order at index 0, so in Auto mode it regenerates
-   * the FIRST role again instead of the missing one — the manual path is the only correct one today. */
+   * was removed: a fresh job restarts the set's variation sequence from the first slot, so it regenerates
+   * the FIRST variation again instead of the missing one — the manual path is the only correct one today. */
   protected readonly partial = computed(() => {
     const job = this.store.job();
     if (job?.status !== 'Completed' || job.assets.length >= job.variationCount) return null;
@@ -800,6 +786,111 @@ export class AiStudio {
       acceptIcon: 'pi pi-expand',
       successMessage: this.t('aiStudio.upscale.queued'),
     });
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Regenerate-from-result presets + "product changed" signal ──────────
+  // ══════════════════════════════════════════════════════════════════════
+  /** One shared "Yeniden üret" popup menu for the whole result grid (like the download popup) — opened against
+   *  the hovered card's asset, whose id every menu command then acts on. */
+  protected readonly variationMenu = viewChild.required<Menu>('variationMenuEl');
+  /** The asset the currently-open variation menu / product-changed action targets. */
+  private readonly menuAsset = signal<AiStudioAssetDto | null>(null);
+
+  /** Menu model rebuilt for the active card: four one-click "regenerate with a twist" presets (each a paid,
+   *  identity-locked edit — §3/§6/§7) plus the separate "product came out wrong" analytics signal (§10). */
+  protected readonly variationMenuItems = computed<MenuItem[]>(() => {
+    const asset = this.menuAsset();
+    if (!asset) return [];
+    const reported = this.productChangedAssetIds().has(asset.id);
+    return [
+      {
+        label: this.t('aiStudio.regenerate.similar'),
+        icon: 'pi pi-clone',
+        command: () => this.regenerateFromAsset(asset, VARIATION_PRESETS.similar),
+      },
+      {
+        label: this.t('aiStudio.regenerate.bolder'),
+        icon: 'pi pi-bolt',
+        command: () => this.regenerateFromAsset(asset, VARIATION_PRESETS.bolder),
+      },
+      {
+        label: this.t('aiStudio.regenerate.simpler'),
+        icon: 'pi pi-minus-circle',
+        command: () => this.regenerateFromAsset(asset, VARIATION_PRESETS.simpler),
+      },
+      {
+        label: this.t('aiStudio.regenerate.angle'),
+        icon: 'pi pi-sync',
+        command: () => this.regenerateFromAsset(asset, VARIATION_PRESETS.angle),
+      },
+      { separator: true },
+      reported
+        ? {
+            label: this.t('aiStudio.regenerate.productChangedAlready'),
+            icon: 'pi pi-check',
+            disabled: true,
+          }
+        : {
+            label: this.t('aiStudio.regenerate.productChanged'),
+            icon: 'pi pi-flag',
+            command: () => this.reportProductChanged(asset),
+          },
+    ];
+  });
+
+  /** Open the shared variation menu against a specific result card. */
+  protected openVariationMenu(event: Event, asset: AiStudioAssetDto): void {
+    this.menuAsset.set(asset);
+    this.variationMenu().toggle(event);
+  }
+
+  /** One-click paid re-render of a finished result with a canned twist — routed through the edit pipeline
+   *  (identity-locked, one instruction), so the product is preserved while background/style/angle shift.
+   *  Confirms first (it charges a credit); blocks when a job is in flight or credits are short. */
+  private regenerateFromAsset(asset: AiStudioAssetDto, instruction: string): void {
+    if (!this.canSubmitBase()) return;
+    const cost = this.channelsByKey().get(asset.channel)?.creditCost ?? 0;
+    if (cost <= 0 || this.store.totalCredits() < cost) {
+      this.core.msg.error(this.t('aiStudio.insufficientCredits'));
+      return;
+    }
+    this.core.confirm.confirmAction(() => this.store.submitEdit(asset.id, instruction, asset.channel), {
+      header: this.t('aiStudio.regenerate.confirmTitle'),
+      message: this.t('aiStudio.regenerate.confirmMessage', { cost }),
+      severity: 'info',
+      acceptLabel: this.t('aiStudio.regenerate.action'),
+      acceptIcon: 'pi pi-sparkles',
+      successMessage: this.t('aiStudio.regenerate.queued'),
+    });
+  }
+
+  /** "The product came out wrong" — records an analytics-only signal (spec §10); NO free re-render. A toast
+   *  confirms the report was logged; the jeweler re-generates at normal cost like any other render.
+   *
+   *  Armed SYNCHRONOUSLY before dispatch: the menu item stays clickable while the request is in flight, so
+   *  without this guard a double-click appends a second event row for the same image. The stats query counts
+   *  distinct flagged assets so duplicates can't skew the break rate, but there is no reason to spend the
+   *  round-trip — and re-reporting the same image should read as already-done, not as a fresh thank-you. */
+  protected reportProductChanged(asset: AiStudioAssetDto): void {
+    if (this.productChangedAssetIds().has(asset.id)) {
+      this.core.msg.info(this.t('aiStudio.regenerate.productChangedAlready'));
+      return;
+    }
+    this.productChangedAssetIds.update((ids) => new Set(ids).add(asset.id));
+    this.aiClient
+      .recordAssetProductChanged(asset.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.core.msg.success(this.t('aiStudio.regenerate.productChangedThanks')),
+        // Let the jeweler try again — the signal is only worth having if a transient failure isn't final.
+        error: () =>
+          this.productChangedAssetIds.update((ids) => {
+            const next = new Set(ids);
+            next.delete(asset.id);
+            return next;
+          }),
+      });
   }
 
   // ══════════════════════════════════════════════════════════════════════

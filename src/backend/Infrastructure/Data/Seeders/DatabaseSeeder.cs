@@ -65,8 +65,8 @@ public static partial class DatabaseSeeder
             // 5. Seed AI Studio credit packages (catalog; editable by SuperAdmin afterwards)
             await CreditPackageSeeder.SeedAsync(context, logger);
 
-            // 6. Seed the AI Studio scene tile catalog (editable by SuperAdmin afterwards)
-            await SceneFamilySeeder.SeedAsync(context, logger);
+            // 6. Seed the AI Studio creative direction catalog (editable by SuperAdmin afterwards)
+            await CreativeDirectionSeeder.SeedAsync(context, logger);
 
             LogSeedingCompleted(logger);
         }
