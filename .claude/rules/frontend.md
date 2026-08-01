@@ -5,42 +5,41 @@ paths:
 
 # Frontend Rules (Angular 22)
 
-Loads when working under `src/angular/**`. Core conventions live in `.claude/CLAUDE.md`.
+**Modernize on touch:** when you edit an existing Angular file, bring it to current Angular idiom
+with the official migration schematics, **scoped to that file** via `--path`. Don't sweep unrelated files.
 
-**Angular framework guidance → invoke the `angular-developer` skill** before non-trivial Angular work (official standards + CLI MCP + `ng` usage). **PrimeNG → #primeng MCP.** The conventions below are KuyumSmart-specific.
+**Structure:** `core/` (singletons: auth, state, interceptors, i18n, layout; `core/api/` = NSwag
+client) · `features/` (lazy-loaded) · `shared/` (reusable).
+Path aliases: `@core/*`, `@features/*`, `@shared/*`, `@environments/*`.
 
-**Modernize on touch (project policy):** the codebase was scaffolded on Angular 21 — when you edit an existing Angular file, modernize it with the official migration schematics (list → skill's `references/migrations.md`), **scoped to the file you touch** via `--path`; don't sweep unrelated files. App is already zoneless — no OnPush/zoneless migration needed.
+## TableState
 
-**Structure:** `core/` (singletons: auth, state, interceptors, i18n, layout; `core/api/` = NSwag client) · `features/` (lazy-loaded) · `shared/` (reusable). Path aliases: `@core/*`, `@features/*`, `@shared/*`.
+Every `p-table` with `[lazy]="true"` **must** use `TableState<TDto>` from `@core/ui`, provided in the
+component. Never hand-roll pagination, sorting, or filter debouncing. Its `args` tuple is
+`[pageNumber, pageSize, orderBy, searchTerm]` — **spread it last** so it lines up with the generated
+NSwag signature. Full guide: `src/angular/src/app/core/ui/TABLE-STATE-USAGE.md`.
 
-## TableState (lazy p-table)
+## CoreContext
 
-Every `p-table` with `[lazy]="true"` **must** use `TableState<TDto>` from `@core/ui` (provide it in the component). Never manage pagination/sorting/filter-debouncing manually.
+Inject `CoreContext`, never the PrimeNG services directly: `core.session`, `core.busy`, `core.msg`
+(toast — **not** `toast`), `core.error`, `core.confirm`, `core.can('perm')`, `core.canAny(...)`.
+The helpers behind it absorb ExpressionChanged errors, type-to-confirm, and global modals.
 
-```typescript
-readonly productsTable = inject(TableState<ProductDto>);
-ngOnInit() {
-  this.productsTable.withFilter(this.filterForm)             // omit withFilter for filter-less tables
-    .connectSource((f, args) => this.api.getProducts(f.categoryId, ...args));
-}
-```
+## i18n
 
-`args` is `[pageNumber, pageSize, orderBy, searchTerm]` — spread last to match NSwag signatures. Full guide: `src/angular/src/app/core/ui/TABLE-STATE-USAGE.md`.
-
-## CoreContext & Helpers
-
-Inject `CoreContext` instead of PrimeNG services directly: `core.session`, `core.busy`, `core.msg` (toast — **not** `toast`), `core.error`, `core.confirm`, `core.can('perm')`, `core.canAny(...)`. Underlying helpers (`ToastHelper`, `ConfirmDialogHelper`, `GlobalDialogHelper`) handle ExpressionChanged errors, type-to-confirm, and global modals.
-
-## i18n (Transloco)
-
-`@jsverse/transloco`; languages `en-US` (default), `tr-TR`, `de-DE`; files `src/angular/public/assets/i18n/{lang}.json`. Use `injectT()`: `t('products.title')` in template, `this.t('key', { count: 5 })` in TS.
+Transloco. Languages `en-US` (default), `tr-TR`, `de-DE`; files in
+`src/angular/public/assets/i18n/{lang}.json`. Use `injectT()` — `t('products.title')` in a template,
+`this.t('key', { count: 5 })` in TypeScript.
 
 ## Styling
 
-> **Always consult `docs/DESIGN-SYSTEM.md`** before writing UI — colors, components, and the **error/empty state standards (Section 17)** every page must follow. Never invent ad-hoc error/empty designs.
+> **Read `docs/DESIGN-SYSTEM.md` before writing UI.** Its error and empty states are a fixed
+> standard — never invent an ad-hoc one.
 
-PrimeNG for interactive components, Tailwind v4 for layout/spacing/color.
+PrimeNG for interactive components, Tailwind v4 for layout, spacing, and color.
 
-## API & Errors
+## API errors
 
-NSwag methods return RxJS Observables. Data loading → `rxResource` / `toSignal()`; local state → `signal`; derived → `computed`; synced dependent → `linkedSignal`; mutations & navigation → `subscribe`. Backend failures surface as `ApiException`; read the code via `error.result.errors[0].code`. Set the `SUPPRESS_ERROR_TOAST` `HttpContext` token to suppress the global error interceptor's auto-toast when handling inline.
+NSwag methods return Observables. Backend failures surface as `ApiException`; read the code via
+`error.result.errors[0].code`. When you handle an error inline, set the `SUPPRESS_ERROR_TOAST`
+`HttpContext` token so the global interceptor doesn't also toast it.
