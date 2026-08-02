@@ -12,7 +12,9 @@ export interface NavMenuItem {
    * Only parent items carry one — it's what AppShell.expandedKey holds.
    */
   key?: string;
-  /** When true the item is rendered as non-clickable with a "coming soon" badge. */
+  /** When true the feature itself is not live yet: rendered dimmed and `aria-disabled`, with
+   *  {@link unavailableReason} as the tooltip and accessible name. No badge is drawn — the reason
+   *  text carries it, so the collapsed rail and touch (no hover) are covered too. */
   disabled?: boolean;
   /** When true the module is not in the tenant's plan: rendered non-clickable with a lock icon (upsell cue). */
   locked?: boolean;

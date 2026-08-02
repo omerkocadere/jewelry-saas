@@ -635,7 +635,7 @@ src/angular/src/app/
 /p/:shortCode        → redirect to /product/:shortCode
 /kiosk               → [authGuard] KioskComponent (no AppShell)
 
-[authGuard] AppShellComponent:
+[authGuard] AppShell:
   /home              → Home
   /profile           → UserProfile
   /payment           → SubscriptionPayment

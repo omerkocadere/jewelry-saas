@@ -48,15 +48,21 @@
        action lives on the banner and is admin-only. -->
   @if (showSubscriptionSection()) {
     <div class="mb-3">
+      <!-- A heading, not a bold <p>. The popover is a dialog with two stacked sections, and a
+           screen-reader user navigating it by heading found neither — this was flagged on the
+           component this one replaces (PR #73) and carried forward unfixed. h3 rather than h2:
+           the page below still owns h1/h2, and a dialog should not outrank it. -->
       <p-message [icon]="alert.look().icon" [severity]="alert.look().messageSeverity">
-        <p class="font-semibold text-sm text-color mb-1">{{ alert.text().title }}</p>
+        <h3 class="font-semibold text-sm text-color mb-1">{{ alert.text().title }}</h3>
         <p class="text-sm text-muted-color">{{ alert.text().message }}</p>
       </p-message>
     </div>
   }
 
   <div class="flex items-center justify-between mb-3">
-    <span class="font-semibold text-sm">{{ t('notification.title') }}</span>
+    <!-- Sibling of the subscription heading above, so it takes the same level — otherwise the
+         dialog's two sections announce as one labelled block and one unlabelled one. -->
+    <h3 class="font-semibold text-sm">{{ t('notification.title') }}</h3>
     @if (rows().length > 0) {
       <div class="flex items-center">
         @if (notificationManager.unreadCount() > 0) {
@@ -126,7 +132,20 @@
                 </span>
                 <span class="text-muted-color shrink-0">•</span>
               }
-              <span class="shrink-0">{{ row.notification.created | date: 'short' }}</span>
+              <!-- Both readings, side by side: the clock time answers "when exactly", the elapsed
+                   label answers "how long ago". Relative alone would have pushed the exact instant
+                   into the hover tooltip, and there is no hover on a phone — which is most of this
+                   app's traffic. Both come from the server clock (NotificationSseEvent.Created); a
+                   client stamp made every row read "less than a minute ago".
+                   <time> carries the machine-readable instant, and `title` still gives the full
+                   date (with the day) on desktop for anything older than today. -->
+              <time
+                class="shrink-0"
+                [attr.datetime]="row.notification.created"
+                [title]="row.notification.created | date: 'medium'"
+                >{{ row.notification.created | date: 'shortTime' }} ·
+                {{ row.notification.created | relativeTime }}</time
+              >
             </span>
           </div>
           <!-- Same `alert-dot` the nav and the bell icon use — this was a hand-rolled

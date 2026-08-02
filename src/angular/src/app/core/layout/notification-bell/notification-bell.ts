@@ -5,6 +5,7 @@ import { NotificationDto } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { NotificationManager } from '@core/services/notification-manager';
 import { SubscriptionStore } from '@core/state';
+import { RelativeTimePipe } from '@shared/pipes/relative-time.pipe';
 import { SubscriptionAlert } from '../subscription-alert';
 // The declarables, not their NgModules: the bell renders inside AppShell, so whatever the modules
 // re-export would ride along in the eager bundle unused. Same reasoning as SubscriptionBanner.
@@ -41,7 +42,7 @@ function parsePayload(notification: NotificationDto): TransferNotificationPayloa
  *  into one icon/popover. The subscription section renders above the transfer list. */
 @Component({
   selector: 'app-notification-bell',
-  imports: [ButtonDirective, Popover, Tooltip, DatePipe, Message],
+  imports: [ButtonDirective, Popover, Tooltip, DatePipe, RelativeTimePipe, Message],
   templateUrl: './notification-bell.html',
 })
 export class NotificationBell {
