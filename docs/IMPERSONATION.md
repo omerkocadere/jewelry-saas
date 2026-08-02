@@ -384,7 +384,7 @@ readonly isImpersonating = computed(() => this.#user()?.isImpersonating ?? false
 
 No client-side state is stored for impersonation. On page reload, `AuthService.initialize()` re-fetches the profile from the backend, and all impersonation state is naturally restored.
 
-`SessionStore` uses `linkedSignal` for `#roles` and `#permissions` — both automatically reset to `[]` whenever `#user` changes. This means when the cookie is swapped during impersonation and `fetchCurrentUserProfile()` updates the user, stale roles/permissions from the previous identity are immediately discarded before the new values are written.
+Roles are not stored separately — `#roles` is `computed(() => this.#user()?.roles ?? [])`. When the cookie is swapped during impersonation and `fetchCurrentUserProfile()` writes the new profile, the roles of the previous identity cannot survive: there is no second copy to go stale. The same holds for `storeId` and `enabledModules`, which are also derived from `#user`.
 
 **Backend `UserProfileDto` exposes two impersonation fields:**
 

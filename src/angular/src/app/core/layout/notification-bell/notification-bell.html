@@ -1,0 +1,143 @@
+<!-- Wrapper lets us manually position the dot right on the icon,
+     because p-overlaybadge anchors to the bounding box which is much
+     larger than the visual area of a text+rounded button. This still
+     applies post-merge: the bell keeps its ghost/text button look, so
+     the manual dot (now color-driven by hasAlert()/dotColorClass()) stays. -->
+<div class="relative inline-flex">
+  <!-- The button's whole content is an icon, so its accessible name has to be stated: without the
+       `aria-label` it announced as a bare "button". `aria-haspopup="dialog"` matches the `role` the
+       popover actually renders, and `overlayVisible()` is Popover's own public state signal — the
+       same idiom UserAvatarMenu uses for Menu. -->
+  <button
+    pButton
+    iconOnly
+    size="large"
+    [rounded]="true"
+    severity="secondary"
+    variant="text"
+    [attr.aria-label]="t('notification.title')"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="op.overlayVisible()"
+    (click)="togglePanel($event)"
+  >
+    <i class="pi pi-bell text-lg" aria-hidden="true"></i>
+    <!-- The dot is decorative — colour alone can't carry "you have something waiting". The count
+         and the billing warning are both inside the popover, so this only has to say that there is
+         a reason to open it. -->
+    @if (hasAlert()) {
+      <span class="sr-only">{{ t('notification.hasAlertAria') }}</span>
+    }
+  </button>
+  @if (hasAlert()) {
+    <span
+      aria-hidden="true"
+      class="alert-dot absolute top-2 right-2"
+      [class]="dotColorClass()"
+    ></span>
+  }
+</div>
+
+<!-- `styleClass`, not `class`: on an overlay the latter lands on the invisible host, not the panel.
+     Width is mobile-first — 90vw on a phone, where a flat 20rem leaves almost no backdrop left to
+     tap for dismissal. -->
+<p-popover #op styleClass="w-[90vw] sm:w-80" [ariaLabel]="t('notification.title')">
+  <!-- Subscription status section (reused from the former standalone
+       subscription-notifications component) — always rendered above the transfer
+       feed so a billing warning is never missed just because the user opened the
+       bell to check transfer updates. Informational for every role; the payment
+       action lives on the banner and is admin-only. -->
+  @if (showSubscriptionSection()) {
+    <div class="mb-3">
+      <p-message [icon]="alert.look().icon" [severity]="alert.look().messageSeverity">
+        <p class="font-semibold text-sm text-color mb-1">{{ alert.text().title }}</p>
+        <p class="text-sm text-muted-color">{{ alert.text().message }}</p>
+      </p-message>
+    </div>
+  }
+
+  <div class="flex items-center justify-between mb-3">
+    <span class="font-semibold text-sm">{{ t('notification.title') }}</span>
+    @if (rows().length > 0) {
+      <div class="flex items-center">
+        @if (notificationManager.unreadCount() > 0) {
+          <button
+            pButton
+            iconOnly
+            size="small"
+            [rounded]="true"
+            variant="text"
+            severity="secondary"
+            [attr.aria-label]="t('notification.markAllRead')"
+            [pTooltip]="t('notification.markAllRead')"
+            tooltipPosition="bottom"
+            (click)="markAllReadAndHide()"
+          >
+            <i class="pi pi-eye" aria-hidden="true"></i>
+          </button>
+        }
+        <button
+          pButton
+          iconOnly
+          size="small"
+          [rounded]="true"
+          variant="text"
+          severity="danger"
+          [attr.aria-label]="t('notification.clearAll')"
+          [pTooltip]="t('notification.clearAll')"
+          tooltipPosition="bottom"
+          (click)="clearAllAndHide()"
+        >
+          <i class="pi pi-trash" aria-hidden="true"></i>
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (rows().length === 0) {
+    <p class="text-sm text-muted-color text-center py-4">{{ t('notification.empty') }}</p>
+  } @else {
+    <div class="flex flex-col gap-1 max-h-96 overflow-y-auto">
+      @for (row of rows(); track row.notification.id) {
+        <button
+          type="button"
+          (click)="openTransfer(row.notification)"
+          class="flex items-start gap-2 p-2 rounded-lg hover:bg-emphasis cursor-pointer text-left w-full"
+          [class.opacity-60]="row.notification.isRead"
+        >
+          <i class="pi pi-arrow-right-arrow-left text-accent-primary mt-0.5 shrink-0"></i>
+          <div class="flex flex-col gap-0.5 flex-1 min-w-0">
+            <span class="text-xs font-medium text-color truncate">
+              {{ t('notification.' + row.notification.type) }}
+            </span>
+            @if (row.payload.sourceStoreName && row.payload.targetStoreName) {
+              <span class="text-xs text-muted-color truncate">
+                {{ row.payload.sourceStoreName }} → {{ row.payload.targetStoreName }}
+                @if (row.payload.productCount) {
+                  <span class="text-muted-color"
+                    >· {{ t('notification.itemCount', { count: row.payload.productCount }) }}</span
+                  >
+                }
+              </span>
+            }
+            <span class="text-xs text-muted-color flex items-center gap-1.5 min-w-0">
+              @if (row.payload.actorName) {
+                <span class="inline-flex items-center gap-1 truncate">
+                  <i class="pi pi-user text-[10px] shrink-0"></i>{{ row.payload.actorName }}
+                </span>
+                <span class="text-muted-color shrink-0">•</span>
+              }
+              <span class="shrink-0">{{ row.notification.created | date: 'short' }}</span>
+            </span>
+          </div>
+          <!-- Same `alert-dot` the nav and the bell icon use — this was a hand-rolled
+               `w-2 h-2 rounded-full`, i.e. the fourth copy of the geometry that utility exists to
+               keep in one place. -->
+          @if (!row.notification.isRead) {
+            <span aria-hidden="true" class="alert-dot bg-accent-primary shrink-0 mt-1"></span>
+            <span class="sr-only">{{ t('notification.unreadAria') }}</span>
+          }
+        </button>
+      }
+    </div>
+  }
+</p-popover>

@@ -1,0 +1,29 @@
+<!-- Sits inside the menu popup, so it borrows the menu's own horizontal padding rhythm. -->
+<div class="flex items-center justify-between gap-3 px-3 py-2">
+  <span id="themeSwitcherLabel" class="text-sm text-muted-color">{{ t('theme.label') }}</span>
+
+  <!-- One-way binding + explicit set: ThemeManager owns the preference (it also persists it and
+       tracks the OS), so the control reflects that signal rather than holding its own copy. -->
+  <p-selectbutton
+    size="small"
+    ariaLabelledBy="themeSwitcherLabel"
+    [options]="options()"
+    optionValue="value"
+    optionLabel="label"
+    [allowEmpty]="false"
+    [ngModel]="theme.preference()"
+    (ngModelChange)="theme.set($event)"
+  >
+    <!-- Icon-only: the visible label is dropped, so each segment carries its name for screen
+         readers and a tooltip for everyone else. -->
+    <ng-template #item let-option>
+      <i
+        [class]="option.icon"
+        [pTooltip]="option.label"
+        tooltipPosition="top"
+        aria-hidden="true"
+      ></i>
+      <span class="sr-only">{{ option.label }}</span>
+    </ng-template>
+  </p-selectbutton>
+</div>

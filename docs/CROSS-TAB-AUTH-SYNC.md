@@ -109,7 +109,7 @@ mesaj geldi
   │    ├─ #loggingOut = false
   │    └─ handleRemoteSessionChange()
   │         ├─ fetchCurrentUserProfile()
-  │         │    ├─ SessionStore güncelle (user, roles)
+  │         │    ├─ SessionStore.setUser() (roller profilden türetilir)
   │         │    ├─ LanguageService.syncFromProfile()
   │         │    └─ SuperAdmin ise → SubscriptionStore güncelle
   │         ├─ hata → catchError → EMPTY (sessiz fail, logout yok)
@@ -138,7 +138,7 @@ Her iki sinyal de `asReadonly()` ile dışarıya expose edilir — interceptor t
 Bu metot login, cross-tab sync ve app init tarafından ortak kullanılır. Yaptıkları:
 
 1. Backend'den `getProfile()` çağrısı
-2. `SessionStore.setUser()` + `setRoles()` günceller
+2. `SessionStore.setUser()` günceller — roller, `storeId` ve `enabledModules` profilden türetildiği için tek yazma yeterlidir
 3. `LanguageService.syncFromProfile()` ile dil tercihini senkronize eder
 4. SuperAdmin ise `SubscriptionStore.updateSubscriptionState('Active', 'Full', null)` — SuperAdmin'in tenant'ı olmadığı için backend subscription header göndermez; bu satır default `PaymentOnly` state'inin üzerine yazar
 

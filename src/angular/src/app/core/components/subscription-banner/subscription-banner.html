@@ -1,8 +1,0 @@
-@if (store.showPaymentBanner()){
-<p-message [severity]="store.subsSeverity().messageSeverity" class="mb-6">
-  <div class="flex items-center justify-between w-full gap-6">
-    <span class="flex-1">{{ store.subsMessage().message }}</span>
-    <p-button label="Ödeme Yap" [severity]="store.subsSeverity().severity" size="small" (onClick)="goToPayment()" />
-  </div>
-</p-message>
-}

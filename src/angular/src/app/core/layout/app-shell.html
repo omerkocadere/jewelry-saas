@@ -1,33 +1,49 @@
 <!-- Enterprise SaaS Topbar - Glass Effect -->
 @if (!topbarHidden()) {
   <div
-    class="fixed top-0 right-0 h-16 bg-surface-0/80 backdrop-blur-xl border-b border-surface-200 flex items-center px-4 gap-3 z-50 shadow-sm transition-[left] duration-300"
-    [class.left-0]="isMobile()"
-    [class.left-64]="!isMobile() && !sidebarCollapsed()"
-    [class.left-16]="!isMobile() && sidebarCollapsed()"
+    class="fixed top-0 right-0 left-(--rail) h-14 bg-content/80 backdrop-blur-xl border-b border-surface flex items-center px-4 gap-3 z-50 shadow-sm transition-[left] duration-300"
   >
     <!-- LEFT: Mobile logo + toggle -->
     @if (isMobile()) {
+      <!--
+        The square mark, not the wordmark. The wordmark is 400×54, so at `h-7` it renders 207px
+        wide — over half a 360px topbar, which already has to hold the menu toggle, three actions
+        (136px) and, while impersonating, the tenant badge. It was the reason the right-hand group
+        got pushed off-screen. The mark is 32px and leaves the row 50px of slack even in the worst
+        case; the same asset already stands in for the wordmark in the collapsed desktop rail.
+
+        w-auto: NgOptimizedImage writes the intrinsic width/height attributes, so the Tailwind
+        height alone would stretch it. disableOptimizedSrcset: the app's IMAGE_LOADER is a
+        pass-through (see app.config.ts) and can't resize.
+      -->
       <a routerLink="/home" class="shrink-0 cursor-pointer">
-        <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-7" />
+        <img
+          ngSrc="favicon/favicon-96x96.png"
+          width="96"
+          height="96"
+          priority
+          disableOptimizedSrcset
+          alt="KuyumSmart"
+          class="h-8 w-auto"
+        />
       </a>
       <div class="relative h-full flex items-center shrink-0 ml-3">
-        <div class="h-full w-px bg-surface-200"></div>
+        <!-- `border-surface`, not `bg-emphasis`: emphasis is the hover-surface wash, a step lighter
+             than every other rule in the UI, which left this divider looking washed out next to the
+             topbar's own bottom border. Dividers get the border token (DESIGN-SYSTEM.md, Tier 1). -->
+        <div class="h-full border-l border-surface"></div>
         <!-- Wrapper keeps badge visible outside pRipple's overflow:hidden boundary -->
         <div class="absolute left-1/2 -translate-x-1/2">
-          <button
-            type="button"
-            pRipple
-            (click)="toggleSidebar()"
-            class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
-            [class.rotate-180]="drawerVisible()"
-          >
-            <i class="pi pi-chevron-right text-sm"></i>
-          </button>
-          <!-- Pending-approval signal: a dot is enough here; full count shows on the in-drawer menu item -->
+          <!-- `touch`: the expander is transparent and sits inside the topbar's own padding, so
+               nothing shifts — see NavToggle for why the phone needs it and the desktop doesn't. -->
+          <app-nav-toggle touch [open]="drawerVisible()" (toggled)="toggleSidebar()" />
+          <!-- Pending-approval signal: a dot is enough here; the full count is announced on the
+               in-drawer menu item, so this purely visual duplicate stays out of the a11y tree.
+               The ring is what separates it from the toggle's own border underneath. -->
           @if (transferAlerts.pendingCount()) {
             <span
-              class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-surface-0 pointer-events-none"
+              aria-hidden="true"
+              class="alert-dot absolute -top-0.5 -right-0.5 bg-accent-error ring-2 ring-content"
             ></span>
           }
         </div>
@@ -35,38 +51,12 @@
     }
 
     <!-- CENTER: Impersonation banner or spacer -->
-    @if (impersonationService.isImpersonating()) {
-      @let currentUser = user();
-      <div class="flex-1 flex items-center justify-center px-2">
-        <div
-          class="flex items-center gap-2.5 bg-orange-50 border border-orange-200 rounded-xl px-3 py-1.5 shadow-sm max-w-full overflow-hidden"
-        >
-          <i class="pi pi-eye text-orange-600 shrink-0 text-sm"></i>
-          <div class="min-w-0 flex flex-col">
-            <span class="text-xs font-bold text-orange-900 leading-tight truncate">{{
-              t('app.viewingAsTenant', { tenantName: currentUser?.tenantName ?? '' })
-            }}</span>
-            @if (impersonatorName(); as name) {
-              <span class="text-xs text-orange-600 leading-tight truncate">{{
-                t('app.impersonatedBy', { name })
-              }}</span>
-            }
-          </div>
-          <p-button
-            icon="pi pi-sign-out"
-            size="small"
-            severity="warn"
-            variant="text"
-            rounded
-            [dt]="{
-              'text.warn.hover.background': 'rgba(234,88,12,0.2)',
-              'text.warn.active.background': 'rgba(234,88,12,0.3)',
-            }"
-            [pTooltip]="t('app.exitImpersonationTooltip')"
-            tooltipPosition="bottom"
-            (onClick)="exitImpersonation()"
-          />
-        </div>
+    @if (impersonation.isImpersonating()) {
+      <!-- `min-w-0` is load-bearing: a flex child defaults to `min-width: auto` and refuses to
+           shrink below its content, so this wrapper grew to whatever the tenant name needed and
+           shoved the entire right-hand action group off the screen instead of truncating. -->
+      <div class="flex-1 min-w-0 flex items-center justify-center px-2">
+        <app-impersonation-badge tooltipPosition="bottom" class="shadow-sm max-w-full" />
       </div>
     } @else {
       <div class="flex-1"></div>
@@ -76,8 +66,8 @@
     <div class="flex items-center gap-2 shrink-0">
       <app-whatsapp-button />
 
-      <!-- Merged bell: transfer event feed for everyone, plus a TenantAdmin-only
-           subscription status section inside the popover (see NotificationBell). -->
+      <!-- Merged bell: transfer event feed plus the subscription status section
+           inside the popover (see NotificationBell). -->
       <app-notification-bell />
 
       <!-- User Profile Dropdown -->
@@ -85,7 +75,7 @@
         [user]="user()"
         [initials]="userInitials()"
         [menuItems]="userMenuItems()"
-        [showName]="true"
+        showName
       />
     </div>
   </div>
@@ -93,124 +83,139 @@
 
 <!-- Mobile & Desktop: Drawer/Sidebar -->
 @if (isMobile()) {
-  <!-- Mobile: PrimeNG Drawer with Enterprise Styling -->
-  <p-drawer [(visible)]="drawerVisible" position="left">
+  <!-- Mobile: PrimeNG Drawer with Enterprise Styling.
+       Drawer's own `.p-drawer-left` rule is a flat `width: 20rem`, which on a 360px phone leaves a
+       40px strip of backdrop — the only tap target for dismissing it. 85vw keeps that strip usable
+       at every width and still caps at 20rem once there's room. -->
+  <p-drawer [(visible)]="drawerVisible" position="left" styleClass="w-[85vw] max-w-80">
     <!-- Custom Header -->
     <ng-template #header>
       <div class="flex items-center gap-2.5 px-2">
-        <a routerLink="/home" class="cursor-pointer">
-          <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-8" />
+        <!-- No `priority`: the drawer only renders once opened, well after first paint. -->
+        <a routerLink="/home" class="cursor-pointer" (click)="closeMobileDrawer()">
+          <img
+            ngSrc="brand/ks-brand.png"
+            width="400"
+            height="54"
+            disableOptimizedSrcset
+            alt="KuyumSmart"
+            class="h-8 w-auto"
+          />
         </a>
       </div>
     </ng-template>
 
-    <!-- Navigation Menu -->
-    <app-mobile-nav-menu
+    <!-- Navigation Menu — the drawer variant: PrimeNG's panel already scrolls and pads. -->
+    <app-nav-menu
+      variant="drawer"
       [menuItems]="menuItems()"
-      [expandedItems]="expandedItems()"
+      [expandedKey]="expandedKey()"
       (itemToggled)="toggleMenuItem($event)"
-      (navigated)="navigate($event)"
+      (navigated)="closeMobileDrawer()"
     />
 
     <!-- Footer: Logout -->
     <ng-template #footer>
-      <div class="border-t border-surface-200 pt-3 px-2">
-        <p-button
-          [label]="t('auth.logout')"
-          icon="pi pi-sign-out"
-          severity="secondary"
-          styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
-          variant="text"
-          (onClick)="logout()"
-        />
+      <div class="border-t border-surface pt-3 px-2">
+        <app-logout-button />
       </div>
     </ng-template>
   </p-drawer>
 } @else {
   <!-- Desktop: Custom Sidebar with Enterprise Design -->
+  <!--
+    Width comes from `--rail` (see AppShell.railWidth), which the topbar's `left` and <main>'s
+    `margin-left` read too — so the three can no longer drift apart.
+
+    Header height is `h-14`, matched by the topbar and by <main>'s `pt-18` (56px bar + 16px gap) —
+    those three move together or the topbar stops lining up with this header. The collapsed rail is
+    no longer square with it; the width is set by the icon row, not by the header.
+  -->
   <aside
-    class="fixed top-0 bottom-0 left-0 bg-surface-0 border-r border-surface-200 flex flex-col transition-[width] duration-300 z-50"
-    [class.w-16]="sidebarCollapsed()"
-    [class.w-64]="!sidebarCollapsed()"
+    class="fixed top-0 bottom-0 left-0 w-(--rail) bg-content border-r border-surface flex flex-col transition-[width] duration-300 z-50"
   >
-    <!-- Sidebar Header: Logo + Collapse Toggle (always visible) -->
+    <!-- Sidebar Header: Logo + Collapse Toggle (always visible).
+         The 15px start-pad is fixed rather than switched per state, and there is no `justify-*`:
+         the logo box below shrinks *in place*, so anything that repositioned it would fight that.
+         A conditional `justify-center` did exactly that — it applied on the first frame while the
+         box was still 178px wide, centring it inside the 58px rail and throwing the wordmark 76px
+         to the left before it had shrunk at all.
+         15px is also what centres the collapsed 28px mark: 15 + 14 = 29 = half of the 58px rail,
+         which puts it on the same axis as the nav icons below. The toggle is absolutely positioned,
+         so it ignores all of this. -->
     <div
-      class="flex items-center border-b border-surface-200 shrink-0 h-16 relative shadow-sm"
-      [class]="sidebarCollapsed() ? 'justify-center pe-4' : 'justify-between px-2 lg:px-4'"
+      class="flex items-center border-b border-surface shrink-0 h-14 relative shadow-sm ps-[15px]"
     >
-      @if (!sidebarCollapsed()) {
-        <a routerLink="/home" class="cursor-pointer">
-          <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-7" />
-        </a>
-      } @else {
-        <a routerLink="/home" class="cursor-pointer">
-          <img src="favicon/favicon-96x96.png" alt="KuyumSmart" class="h-8" />
-        </a>
-      }
-      <button
-        type="button"
-        pRipple
-        (click)="toggleSidebar()"
-        class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute -right-4 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
-        [class.rotate-180]="toggleRotation()"
+      <!--
+        Both marks stay mounted and cross-fade, rather than an `@if` swapping them. The swap used to
+        fire the instant `sidebarCollapsed()` flipped, so the wordmark vanished while the rail was
+        still at full width and only then began to shrink — it read as the brand being yanked out.
+
+        The box clips (`overflow-hidden`) and its width animates on the same 300ms curve as the rail,
+        so the wordmark is trimmed away by the rail closing on it. `max-w-none` is load-bearing:
+        preflight's `max-width: 100%` would otherwise squash the wordmark down to the box instead of
+        letting it be clipped. 178px is the wordmark's natural width at `h-6` (400×54 scaled to 24px).
+
+        Clipping lives here and not on the header or the rail: the toggle overhangs the rail's edge
+        on purpose and must not be clipped with it.
+      -->
+      <a
+        routerLink="/home"
+        class="relative block h-7 shrink-0 cursor-pointer overflow-hidden transition-[width] duration-300"
+        [class]="sidebarCollapsed() ? 'w-7' : 'w-[178px]'"
       >
-        <i class="pi pi-chevron-left text-sm"></i>
-      </button>
+        <img
+          ngSrc="brand/ks-brand.png"
+          width="400"
+          height="54"
+          priority
+          disableOptimizedSrcset
+          alt="KuyumSmart"
+          class="absolute inset-y-0 left-0 my-auto h-6 w-auto max-w-none transition-opacity duration-300"
+          [class.opacity-0]="sidebarCollapsed()"
+        />
+        <!-- aria-hidden: the wordmark above already names the link, and both are the same brand. -->
+        <img
+          ngSrc="favicon/favicon-96x96.png"
+          width="96"
+          height="96"
+          priority
+          disableOptimizedSrcset
+          alt=""
+          aria-hidden="true"
+          class="absolute inset-y-0 left-0 my-auto h-7 w-7 transition-opacity duration-300"
+          [class.opacity-0]="!sidebarCollapsed()"
+        />
+      </a>
+      <!-- Overhangs the rail edge on purpose, so it stays reachable at either width. -->
+      <app-nav-toggle
+        class="absolute -right-3.5"
+        [open]="!sidebarCollapsed()"
+        (toggled)="toggleSidebar()"
+      />
     </div>
 
     <!-- Navigation Menu -->
-    <app-desktop-nav-menu
-      [sidebarCollapsed]="sidebarCollapsed()"
+    <app-nav-menu
+      [collapsed]="sidebarCollapsed()"
       [menuItems]="menuItems()"
-      [expandedItems]="expandedItems()"
+      [expandedKey]="expandedKey()"
       (itemToggled)="toggleMenuItem($event)"
     />
 
     <!-- Footer -->
-    <div class="border-t border-surface-200">
+    <div class="border-t border-surface">
       @if (topbarHidden()) {
         <!-- Compact mode: impersonation warning -->
-        @if (impersonationService.isImpersonating()) {
-          @let currentUser = user();
-          <div
-            class="mx-2 mt-2 rounded-xl bg-orange-50 border border-orange-200 px-2.5 py-2 flex items-center gap-2 overflow-hidden"
-            [title]="sidebarCollapsed() ? (currentUser?.tenantName ?? '') : ''"
-          >
-            <i class="pi pi-eye text-orange-600 shrink-0 text-sm"></i>
-            @if (!sidebarCollapsed()) {
-              <div class="min-w-0 flex-1">
-                <span class="text-xs font-bold text-orange-900 leading-tight truncate block">{{
-                  t('app.viewingAsTenant', { tenantName: currentUser?.tenantName ?? '' })
-                }}</span>
-                @if (impersonatorName(); as name) {
-                  <span class="text-xs text-orange-600 leading-tight truncate block">{{
-                    t('app.impersonatedBy', { name })
-                  }}</span>
-                }
-              </div>
-              <p-button
-                icon="pi pi-sign-out"
-                size="small"
-                severity="warn"
-                variant="text"
-                rounded
-                [dt]="{
-                  'text.warn.hover.background': 'rgba(234,88,12,0.2)',
-                  'text.warn.active.background': 'rgba(234,88,12,0.3)',
-                }"
-                [pTooltip]="t('app.exitImpersonationTooltip')"
-                tooltipPosition="top"
-                (onClick)="exitImpersonation()"
-              />
-            }
-          </div>
+        @if (impersonation.isImpersonating()) {
+          <app-impersonation-badge class="mx-2 mt-2" [showDetails]="!sidebarCollapsed()" />
         }
 
         <!-- Compact mode: user row — avatar (opens the profile/logout menu) + action
              icons. No name text here: at this sidebar width, avatar + full name + 3
              icons cannot fit on one line without truncating the name to a couple of
              illegible characters, so it's dropped in favor of a name that actually
-             fits (available on hover via the button's title, and inside the profile
+             fits (available on hover via the avatar's tooltip, and inside the profile
              page). Row↔column is a single binary toggle on sidebarCollapsed() — NOT
              flex-wrap: wrap reflows continuously as the sidebar's own width animates,
              which crosses several intermediate line-break thresholds (2 lines, then
@@ -220,32 +225,27 @@
           class="p-2 flex items-center justify-center gap-1 [view-transition-name:sidebar-footer-actions]"
           [class.flex-col]="sidebarCollapsed()"
         >
-          <app-user-avatar-menu [user]="user()" [initials]="userInitials()" [menuItems]="userMenuItems()" />
+          <!-- Last in the rail's column, so the profile sits at the very bottom of the sidebar the
+               way rail layouts everywhere put it. `order`, not DOM order: in the expanded row this
+               is a horizontal strip where "bottom" means nothing and the avatar reads better first,
+               next to the name it stands in for. Reordering the markup would have moved it in both. -->
+          <app-user-avatar-menu
+            [user]="user()"
+            [initials]="userInitials()"
+            [menuItems]="userMenuItems()"
+            [class.order-last]="sidebarCollapsed()"
+          />
 
           <app-whatsapp-button />
           <app-notification-bell />
-          <p-button
-            icon="pi pi-sign-out"
-            severity="secondary"
-            variant="text"
-            rounded
-            [pTooltip]="t('app.logoutTooltip')"
-            tooltipPosition="top"
-            (onClick)="logout()"
-          />
+          <!-- No logout button here: the avatar menu beside it already ends with Logout, and the
+               same destructive action twice in one row is a misclick waiting to happen. -->
         </div>
       } @else {
-        <!-- Normal mode: just logout -->
+        <!-- Normal mode: just logout. The collapsed rail has no room for the label; the tooltip and
+             the accessible name that replace it follow from `labelHidden` inside the component. -->
         <div class="p-2">
-          <p-button
-            icon="pi pi-sign-out"
-            [label]="sidebarCollapsed() ? '' : t('auth.logout')"
-            [title]="sidebarCollapsed() ? t('app.logoutTooltip') : ''"
-            severity="secondary"
-            variant="text"
-            styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
-            (onClick)="logout()"
-          />
+          <app-logout-button [labelHidden]="sidebarCollapsed()" />
         </div>
       }
     </div>
@@ -254,10 +254,8 @@
 
 <!-- Main Content Area (Below Menubar) -->
 <main
-  class="min-h-dvh px-6 p-4 transition-[margin,padding-top] duration-300"
-  [class.pt-20]="!topbarHidden()"
-  [class.ml-64]="!isMobile() && !sidebarCollapsed()"
-  [class.ml-16]="!isMobile() && sidebarCollapsed()"
+  class="min-h-dvh ml-(--rail) px-4 py-4 sm:px-6 transition-[margin,padding-top] duration-300"
+  [class.pt-18]="!topbarHidden()"
 >
   <!-- Global Subscription Banner (Overdue/Suspended alerts) -->
   <app-subscription-banner />

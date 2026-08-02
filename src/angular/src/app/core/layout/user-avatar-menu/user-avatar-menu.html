@@ -1,0 +1,43 @@
+<!-- `aria-haspopup`/`aria-expanded` are declared here, not left to Menu: its docs claim the popup
+     writes them onto the trigger, but the v22 source only keeps `target` for focus return and
+     positioning. `menu.visible()` is Menu's own public state signal.
+     The tooltip is suppressed rather than emptied when the name is already on screen — same
+     `[tooltipDisabled]` idiom the collapsed sidebar uses for its nav items (nav-menu.html). -->
+<button
+  type="button"
+  pRipple
+  (click)="menu.toggle($event)"
+  class="flex items-center rounded-lg border border-transparent cursor-pointer transition-colors hover:bg-emphasis hover:border-surface"
+  [class]="showName() ? 'gap-2.5 px-2 py-1.5' : 'p-1.5'"
+  [pTooltip]="accessibleName() ?? ''"
+  [tooltipDisabled]="showName()"
+  tooltipPosition="top"
+  [attr.aria-label]="accessibleName()"
+  aria-haspopup="menu"
+  [attr.aria-expanded]="menu.visible()"
+>
+  <!-- One avatar, not a branch per state: Avatar already renders `label` when it has one and
+       falls back to `icon` when it doesn't, so the initials-vs-placeholder choice is its job. -->
+  <p-avatar
+    [label]="initials() ?? undefined"
+    icon="pi pi-user"
+    shape="circle"
+    class="shrink-0"
+    [class]="avatarClass()"
+  />
+  @if (showName()) {
+    <div class="text-left hidden sm:block">
+      <div class="text-sm font-semibold text-color leading-tight">{{ user()?.firstName }}</div>
+      <div class="text-sm text-muted-color leading-tight">{{ user()?.lastName }}</div>
+    </div>
+    <i class="pi pi-chevron-down text-xs text-muted-color" aria-hidden="true"></i>
+  }
+</button>
+<!-- The theme switch goes in `#start`, not in the item model: that slot sits outside the item list,
+     so clicking a segment doesn't trigger a menu-item click and the popup stays open while you
+     compare schemes. Overriding `#item` instead would also mean re-rendering every other row. -->
+<p-menu #menu [model]="menuItems()" popup>
+  <ng-template #start>
+    <app-theme-switcher />
+  </ng-template>
+</p-menu>

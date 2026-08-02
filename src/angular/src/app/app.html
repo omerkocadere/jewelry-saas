@@ -1,131 +1,107 @@
 <router-outlet />
 <!-- GLOBAL UI ELEMENTS -->
 
-<!-- 1. Custom Global Dialog (Managed by DialogStore) -->
-<p-dialog
-  [visible]="globalDialogHelper.visible()"
-  [modal]="true"
-  [resizable]="false"
-  [draggable]="false"
-  styleClass="min-w-sm max-w-7xl overflow-hidden"
-  contentStyleClass="p-0"
-  [showHeader]="false"
+<!-- 1. Global message dialog (driven by GlobalDialogHelper) -->
+<app-alert-dialog
+  [(visible)]="globalDialogHelper.visible"
+  [severity]="globalDialogHelper.severity()"
+  [header]="globalDialogHelper.header()"
+  [message]="globalDialogHelper.message()"
 >
-  <div class="relative">
-    <app-decorative-line [color]="globalDialogHelper.severity()" />
-
-    <div class="p-4">
-      <!-- Icon Container -->
-      <div
-        class="w-20 h-20 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
-      >
-        <i class="text-4xl" [class]="globalDialogIcon() + ' ' + globalDialogSeverityColor()"></i>
-      </div>
-
-      <!-- Header -->
-      <h2 class="text-2xl font-bold text-slate-800 mb-3">{{ globalDialogHelper.header() }}</h2>
-
-      <!-- Message -->
-      <p class="text-slate-500 font-light leading-relaxed">
-        {{ globalDialogHelper.message() }}
-      </p>
-    </div>
-  </div>
-
-  <ng-template #footer>
-    <p-button
-      [label]="t('common.ok')"
-      icon="pi pi-check"
-      (onClick)="globalDialogHelper.close()"
-      [autofocus]="true"
-      fluid
-      class="justify-center"
-    />
+  <ng-template #alertFooter>
+    <button pButton (click)="globalDialogHelper.close()" pAutoFocus fluid class="justify-center">
+      <i class="pi pi-check"></i>
+      {{ t('common.ok') }}
+    </button>
   </ng-template>
-</p-dialog>
+</app-alert-dialog>
 
-<!-- 2. Toast Messages (Managed by MessageHelper) -->
+<!--
+  2. Toast messages (driven by ToastHelper)
+
+  Every key of `breakpoints` is a max-width media query and its value the style block for that query —
+  so declarations belong *inside* the '640px' entry. `bottom` sat next to it as a sibling, which
+  PrimeNG emitted as `@media screen and (max-width: bottom)` and the browser discarded.
+-->
 <p-toast
   position="bottom-right"
   [breakpoints]="{
     '640px': {
       width: '70%',
+      bottom: '0px',
     },
-    bottom: '0px',
   }"
 />
 
-<!-- 3. Confirm Dialog (Managed by confirmDialogHelper) -->
-<p-dialog
-  [visible]="confirmDialogHelper.visible()"
-  [modal]="true"
-  [closable]="false"
-  [closeOnEscape]="false"
-  [draggable]="false"
-  [resizable]="false"
-  [blockScroll]="true"
-  styleClass="max-w-md overflow-hidden"
-  contentStyleClass="p-0"
-  [showHeader]="false"
->
-  @let config = confirmDialogHelper.config();
-  <div class="relative">
-    <app-decorative-line [color]="config?.severity || 'info'" />
+<!-- 3. Confirm dialog (driven by ConfirmDialogHelper).
 
-    <div class="flex flex-col items-center p-8 bg-white rounded-b-lg">
-      <!-- Icon Container -->
-      <div
-        class="w-16 h-16 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
-      >
-        <i class="text-3xl" [class]="confirmationIcon() + ' ' + confirmationSeverityColor()"></i>
-      </div>
-
-      <!-- Header -->
-      <h2 class="text-2xl font-bold text-slate-800 mb-3">
-        {{ config?.header }}
-      </h2>
-
-      <!-- Message -->
-      <p class="text-slate-500">
-        {{ config?.message }}
-      </p>
-
+     The dialog only opens through showDialog(), which sets config first — so `config` is always
+     present here and every field is required, no optional chaining needed. The `@if` is what proves
+     that to the type checker, and it wraps the whole element because `header`/`message` are required
+     inputs that cannot take the undefined of an unset config. -->
+@if (confirmDialogHelper.config(); as config) {
+  <app-alert-dialog
+    [(visible)]="confirmDialogHelper.visible"
+    [dismissable]="false"
+    [severity]="config.severity"
+    [header]="config.header"
+    [message]="config.message"
+    [icon]="config.icon"
+  >
       <!-- Type-to-Confirm Input -->
-      @if (config?.confirmPhrase) {
-        <div class="mt-6 w-full text-left">
-          <p class="text-sm text-slate-500 mb-2">
-            {{ t('confirm.typeToConfirm', { phrase: config!.confirmPhrase! }) }}
-          </p>
-          <input
-            #phraseInput
-            pInputText
-            class="w-full"
-            [value]="confirmDialogHelper.confirmPhraseInput()"
-            (input)="confirmDialogHelper.setConfirmPhraseInput(phraseInput.value)"
-            autocomplete="off"
-            spellcheck="false"
-          />
-        </div>
-      }
-    </div>
-  </div>
+    @if (config.confirmPhrase) {
+      <div class="mt-6 w-full text-left">
+        <!-- A real <label for>, not a <p>: the phrase prompt is the field's only description, so
+             without the association a screen reader announces an unnamed text box. -->
+        <label for="confirm-phrase" class="block text-sm text-muted-color mb-2">
+          {{ t('confirm.typeToConfirm', { phrase: config.confirmPhrase }) }}
+        </label>
+        <input
+          #phraseInput
+          id="confirm-phrase"
+          pInputText
+          class="w-full"
+          [value]="confirmDialogHelper.confirmPhraseInput()"
+          (input)="confirmDialogHelper.setConfirmPhraseInput(phraseInput.value)"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+    }
 
-  <ng-template #footer>
-    <p-button
-      [label]="t('common.cancel')"
-      icon="pi pi-times"
-      [outlined]="true"
-      severity="secondary"
-      [disabled]="confirmDialogHelper.loading()"
-      (onClick)="confirmDialogHelper.onReject()"
-    />
-    <p-button
-      [label]="config?.acceptLabel || t('common.confirm')"
-      [icon]="config?.acceptIcon || 'pi pi-check'"
-      [severity]="config?.acceptSeverity || 'primary'"
-      [loading]="confirmDialogHelper.loading()"
-      [disabled]="!confirmDialogHelper.canAccept()"
-      (onClick)="confirmDialogHelper.onAccept()"
-    />
-  </ng-template>
-</p-dialog>
+    <ng-template #alertFooter>
+      <!-- Wrapped so the pair can stack: PrimeNG's own footer is a no-wrap flex row, and
+           `acceptLabel` is caller-supplied — a long one ("Tüm ürünleri kalıcı olarak sil") pushes the
+           two buttons past the panel edge on a phone. Accept sits below Cancel, nearest the thumb. -->
+      <div class="flex flex-col sm:flex-row sm:justify-end gap-2 w-full">
+        <button
+          pButton
+          [outlined]="true"
+          severity="secondary"
+          class="justify-center"
+          [disabled]="confirmDialogHelper.loading()"
+          (click)="confirmDialogHelper.onReject()"
+        >
+          <i class="pi pi-times"></i>
+          {{ t('common.cancel') }}
+        </button>
+        <!--
+          No `[loading]` — it only ever painted `p-disabled` while leaving the button clickable.
+          Native `disabled` is the replacement and actually blocks the second click.
+        -->
+        <button
+          pButton
+          [severity]="config.acceptSeverity"
+          class="justify-center"
+          [disabled]="confirmDialogHelper.loading() || !confirmDialogHelper.canAccept()"
+          (click)="confirmDialogHelper.onAccept()"
+        >
+          <i
+            [class]="confirmDialogHelper.loading() ? 'pi pi-spin pi-spinner' : config.acceptIcon"
+          ></i>
+          {{ config.acceptLabel }}
+        </button>
+      </div>
+    </ng-template>
+  </app-alert-dialog>
+}

@@ -22,8 +22,12 @@ NSwag signature. Full guide: `src/angular/src/app/core/ui/TABLE-STATE-USAGE.md`.
 ## CoreContext
 
 Inject `CoreContext`, never the PrimeNG services directly: `core.session`, `core.busy`, `core.msg`
-(toast — **not** `toast`), `core.error`, `core.confirm`, `core.can('perm')`, `core.canAny(...)`.
+(toast — **not** `toast`), `core.error`, `core.confirm`, `core.fileDownload`, `core.language`.
 The helpers behind it absorb ExpressionChanged errors, type-to-confirm, and global modals.
+
+Gate UI on **roles and plan modules** via `core.session` — `isTenantAdmin()`, `isAnyAdmin()`,
+`canManageStore()`, `canEditProduct(storeId)`, `hasModule('Rfid')`. There is no permission-string
+API; the backend authorizes by role and module, and the frontend mirrors exactly that.
 
 ## i18n
 
@@ -33,10 +37,12 @@ Transloco. Languages `en-US` (default), `tr-TR`, `de-DE`; files in
 
 ## Styling
 
-> **Read `docs/DESIGN-SYSTEM.md` before writing UI.** Its error and empty states are a fixed
-> standard — never invent an ad-hoc one.
+> **Read `docs/DESIGN-SYSTEM.md` before writing UI.** It owns the colour vocabulary, the button and
+> panel shapes, and the fixed error/empty states — never invent an ad-hoc one, and don't restate its
+> rules here or in CLAUDE.md.
 
-PrimeNG for interactive components, Tailwind v4 for layout, spacing, and color.
+PrimeNG for interactive components, Tailwind v4 for layout and spacing. Colour comes from the design
+system's nine semantic names, never from a raw palette class.
 
 ## API errors
 

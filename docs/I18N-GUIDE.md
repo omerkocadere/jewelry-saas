@@ -776,7 +776,7 @@ Tenants choose a `DisplayCurrency` (`TRY`, `USD`, or `EUR`) stored via `Tenant.P
 | EUR price | `1.234,56 €` | `€1,234.56` | `1.234,56 €` |
 | Weight    | `3,75 gr`    | `3.75 g`    | `3,75 g`     |
 
-Angular's `LOCALE_ID` (set at bootstrap via `LanguageService.currentLang()`) drives built-in pipe formatting. PrimeNG `InputNumber` uses its own locale from PrimeNG translations.
+Angular's `LOCALE_ID` (set at bootstrap via `LanguageService.currentLang()`) drives built-in pipe formatting. PrimeNG `InputNumber` needs an explicit `[locale]` binding — v22 made it a signal input, so it cannot be defaulted from a directive; every `p-inputnumber` binds the component's `LOCALE_ID`.
 
 ### Language Switch Requires Page Reload
 
