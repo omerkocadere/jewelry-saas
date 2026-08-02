@@ -1,33 +1,72 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { computed, signal, Service } from '@angular/core';
 import { AccessLevel, SubscriptionStatus } from '@core/api/api-client';
-import { injectT } from '@core/i18n';
-import { PrimeNGBadgeSeverity, PrimeNGMessageSeverity } from '@shared/types/primeng.types';
+
+/** The full set of subscription facts the backend sends, moved around as one value. */
+interface SubscriptionState {
+  status: SubscriptionStatus;
+  /** Days until the status changes: Active=period end, Overdue=grace end, Suspended=suspension end. */
+  daysRemaining: number | null;
+  accessLevel: AccessLevel;
+  isTrial: boolean;
+  isVip: boolean;
+}
+
+/**
+ * What we assume whenever the real subscription state is unknown — before the first API
+ * response, and again after logout. Deliberately the most restrictive combination: assuming
+ * no access until the backend says otherwise avoids a flash of full access, whereas the
+ * permissive assumption would briefly render an unlocked UI to a user who may not have paid.
+ */
+const UNKNOWN_SUBSCRIPTION: SubscriptionState = {
+  status: 'Inactive',
+  daysRemaining: null,
+  accessLevel: 'PaymentOnly',
+  isTrial: false,
+  isVip: false,
+};
 
 /**
  * Subscription Store - Centralized state management for subscription status
  *
  * This store tracks the user's subscription status and computes derived states
  * for UI elements like banners, read-only modes, and access restrictions.
+ *
+ * The real status arrives on every API response via the subscription-status interceptor.
  */
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class SubscriptionStore {
-  // Private writable signals (state)
-  // Default to Inactive/PaymentOnly as the safest loading state.
-  // The real status is set on the first API response via HTTP interceptor.
-  // Using restrictive defaults prevents a flash of full access before the
-  // subscription status is loaded from the backend.
-  readonly #status = signal<SubscriptionStatus>('Inactive');
-  readonly #accessLevel = signal<AccessLevel>('PaymentOnly');
-  // Days remaining until status changes (meaning depends on status: Active=period end, Overdue=grace end, Suspended=suspension end)
-  readonly #daysRemaining = signal<number | null>(null);
-  readonly #isTrial = signal(false);
-  readonly #isVip = signal(false);
-  readonly #t = injectT();
+  /**
+   * One signal for the whole subscription, not five parallel ones: the backend sends these
+   * facts together in a single response, so they update together and can never be observed
+   * half-applied (e.g. the new status against the previous access level).
+   *
+   * `equal` is not an optimisation detail — it is what makes the object signal behave like the five
+   * primitives it replaces. The interceptor writes a *fresh literal* on every single API response
+   * (the backend stamps the subscription headers on every authenticated `/api/*` reply), and a new
+   * object is never `Object.is`-equal to the last one. Without this, each response would notify
+   * consumers, and `isPaymentOnly` feeds AppShell's menu — so every request would mark the shell
+   * dirty and schedule a change-detection tick in an app that is deliberately zoneless. Five field
+   * comparisons per response instead.
+   */
+  readonly #state = signal(UNKNOWN_SUBSCRIPTION, {
+    equal: (a, b) =>
+      a.status === b.status &&
+      a.accessLevel === b.accessLevel &&
+      a.daysRemaining === b.daysRemaining &&
+      a.isTrial === b.isTrial &&
+      a.isVip === b.isVip,
+  });
+  // Field-level computeds rather than direct `#state()` reads. `equal` above already absorbs the
+  // no-change case; these cover the other one — when a *different* field moves. A ticking
+  // `daysRemaining` must not invalidate everything keyed on `status`.
+  readonly status = computed(() => this.#state().status);
+  readonly daysRemaining = computed(() => this.#state().daysRemaining);
+  readonly isTrial = computed(() => this.#state().isTrial);
+
+  readonly #accessLevel = computed(() => this.#state().accessLevel);
 
   /** True when the current session belongs to a VIP tenant (bypasses all subscription enforcement). */
-  readonly isVip = this.#isVip.asReadonly();
+  readonly #isVip = computed(() => this.#state().isVip);
 
   // Computed signals (derived state)
   // VIP tenants receive full server-side access regardless of AccessLevel header value.
@@ -47,14 +86,14 @@ export class SubscriptionStore {
    */
   readonly showPaymentBanner = computed(() => {
     if (this.#isVip()) return false;
-    const status = this.#status();
+    const status = this.status();
     return status === 'Suspended' || status === 'Inactive';
   });
 
   readonly showNotification = computed(() => {
     if (this.#isVip()) return false;
-    const status = this.#status();
-    const days = this.#daysRemaining();
+    const status = this.status();
+    const days = this.daysRemaining();
 
     // Show banner if:
     // 1. Active + ≤5 days remaining (pre-expiry warning)
@@ -69,152 +108,7 @@ export class SubscriptionStore {
     );
   });
 
-  /**
-   * Banner severity based on subscription status lifecycle:
-   * - Active (pre-expiry): Info (blue) - gentle reminder
-   * - Overdue (grace period): Warning (yellow) - urgent, payment needed soon
-   * - Suspended (read-only): Error (red) - critical, limited access
-   */
-  readonly subsSeverity = computed<{
-    severity: PrimeNGBadgeSeverity;
-    icon: string;
-    messageSeverity: PrimeNGMessageSeverity;
-  }>(() => {
-    const status = this.#status();
-
-    switch (status) {
-      case 'Active':
-        // Pre-expiry warning (5 days before subscription ends)
-        return { severity: 'info', icon: 'pi pi-info-circle', messageSeverity: 'info' };
-      case 'Overdue':
-        // Grace period - subscription expired but still have access
-        return { severity: 'warn', icon: 'pi pi-exclamation-triangle', messageSeverity: 'warn' };
-      case 'Suspended':
-        // Grace period expired - read-only access only
-        return { severity: 'danger', icon: 'pi pi-times-circle', messageSeverity: 'error' };
-      case 'Inactive':
-        // Subscription fully expired - payment required
-        return { severity: 'danger', icon: 'pi pi-ban', messageSeverity: 'error' };
-      default:
-        return { severity: 'info', icon: 'pi pi-info-circle', messageSeverity: 'info' };
-    }
-  });
-
-  /**
-   * Banner message and title: Frontend generates Turkish messages based on status + days
-   * Modern SaaS pattern: Backend sends data, frontend generates localized messages
-   */
-  readonly subsMessage = computed<{ title: string; message: string }>(() => {
-    const status = this.#status();
-    const days = this.#daysRemaining();
-    const isTrial = this.#isTrial();
-
-    // Generate messages based on status + days + trial
-    switch (status) {
-      case 'Active':
-        // Pre-expiry warning (≤5 days until subscription ends)
-        if (days !== null && days <= 5) {
-          // Trial-specific message
-          if (isTrial) {
-            const trialKey = this.#getDaysBannerKey(
-              days,
-              'subscription.banner.trialExpiringTodayMessage',
-              'subscription.banner.trialExpiringOneDayMessage',
-              'subscription.banner.trialExpiringMessage',
-            );
-            return {
-              title: this.#t('subscription.banner.trialExpiringTitle'),
-              message: this.#t(trialKey, { days }),
-            };
-          }
-
-          // Regular subscription message
-          const activeKey = this.#getDaysBannerKey(
-            days,
-            'subscription.banner.activeTodayMessage',
-            'subscription.banner.activeOneDayMessage',
-            'subscription.banner.activeMessage',
-          );
-          return {
-            title: this.#t('subscription.banner.activeTitle'),
-            message: this.#t(activeKey, { days }),
-          };
-        }
-        return { title: '', message: '' };
-
-      case 'Overdue':
-        // Grace period (subscription expired but still have access)
-        if (days !== null && days >= 0) {
-          const overdueKey = this.#getDaysBannerKey(
-            days,
-            'subscription.banner.overdueWithDaysTodayMessage',
-            'subscription.banner.overdueWithDaysOneDayMessage',
-            'subscription.banner.overdueWithDaysMessage',
-          );
-          return {
-            title: this.#t('subscription.banner.overdueWithDaysTitle'),
-            message: this.#t(overdueKey, { days }),
-          };
-        }
-        return {
-          title: this.#t('subscription.banner.overdueTitle'),
-          message: this.#t('subscription.banner.overdueMessage'),
-        };
-
-      case 'Suspended':
-        // Grace period expired (read-only access)
-        return {
-          title: this.#t('subscription.banner.suspendedTitle'),
-          message: this.#t('subscription.banner.suspendedMessage'),
-        };
-
-      case 'Inactive':
-        // Subscription fully expired — no access
-        if (isTrial) {
-          return {
-            title: this.#t('subscription.banner.trialExpiredTitle'),
-            message: this.#t('subscription.banner.trialExpiredMessage'),
-          };
-        }
-        return {
-          title: this.#t('subscription.banner.inactiveTitle'),
-          message: this.#t('subscription.banner.inactiveMessage'),
-        };
-
-      default:
-        return { title: '', message: '' };
-    }
-  });
-
-  /** Selects the correct i18n key based on the number of days remaining. */
-  #getDaysBannerKey(days: number, todayKey: string, oneDayKey: string, pluralKey: string): string {
-    if (days === 0) return todayKey;
-    if (days === 1) return oneDayKey;
-    return pluralKey;
-  }
-
-  // State setters (called by interceptor or components)
-  setStatus(status: SubscriptionStatus): void {
-    this.#status.set(status);
-  }
-
-  setAccessLevel(level: AccessLevel): void {
-    this.#accessLevel.set(level);
-  }
-
-  setDaysRemaining(days: number | null): void {
-    this.#daysRemaining.set(days);
-  }
-
-  setIsTrial(isTrial: boolean): void {
-    this.#isTrial.set(isTrial);
-  }
-
-  setIsVip(isVip: boolean): void {
-    this.#isVip.set(isVip);
-  }
-
-  // Bulk update (called by interceptor)
+  /** Applies the subscription headers from an API response. Called by the interceptor. */
   updateSubscriptionState(
     status: SubscriptionStatus,
     accessLevel: AccessLevel,
@@ -222,19 +116,14 @@ export class SubscriptionStore {
     isTrial = false,
     isVip = false,
   ): void {
-    this.#status.set(status);
-    this.#accessLevel.set(accessLevel);
-    this.#daysRemaining.set(daysRemaining);
-    this.#isTrial.set(isTrial);
-    this.#isVip.set(isVip);
+    this.#state.set({ status, accessLevel, daysRemaining, isTrial, isVip });
   }
 
-  // Reset to default (on logout)
+  /**
+   * Drops back to the restrictive defaults on logout, so the next session can't briefly
+   * inherit the previous user's access level before its first API response lands.
+   */
   reset(): void {
-    this.#status.set('Active');
-    this.#accessLevel.set('Full');
-    this.#daysRemaining.set(null);
-    this.#isTrial.set(false);
-    this.#isVip.set(false);
+    this.#state.set(UNKNOWN_SUBSCRIPTION);
   }
 }

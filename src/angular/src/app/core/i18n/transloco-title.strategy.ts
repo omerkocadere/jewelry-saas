@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
@@ -17,7 +17,7 @@ import { TranslocoService } from '@jsverse/transloco';
  *
  * Registration: { provide: TitleStrategy, useClass: TranslocoTitleStrategy }
  */
-@Injectable()
+@Service({ autoProvided: false })
 export class TranslocoTitleStrategy extends TitleStrategy {
   private readonly title = inject(Title);
   private readonly transloco = inject(TranslocoService);

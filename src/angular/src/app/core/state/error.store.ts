@@ -1,5 +1,5 @@
-import { Injectable, computed, signal } from '@angular/core';
-import { ProblemDetails } from '../api/api-client';
+import { computed, signal, Service } from '@angular/core';
+import { ProblemDetails } from '@core/api/api-client';
 
 /** Shape of each item in the custom ValidationError extensions array emitted by the backend. */
 export interface ValidationErrorItem {
@@ -7,9 +7,7 @@ export interface ValidationErrorItem {
   message?: string;
 }
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class ErrorStore {
   // ============ STATE ============
   readonly #validationErrors = signal<string[]>([]);
@@ -27,8 +25,13 @@ export class ErrorStore {
   readonly hasErrors = computed(() => this.#validationErrors().length > 0);
 
   // ============ ACTIONS ============
+  /**
+   * Guarded because this runs on every NavigationStart (see `provideNavigationReset`): a fresh `[]`
+   * is never `Object.is`-equal to the old one, so an unguarded `set` would notify — and schedule a
+   * change detection pass in a zoneless app — on every navigation of a normally-empty signal.
+   */
   clearErrors(): void {
-    this.#validationErrors.set([]);
+    if (this.#validationErrors().length > 0) this.#validationErrors.set([]);
   }
 
   /**

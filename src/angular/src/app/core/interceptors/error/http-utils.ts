@@ -32,23 +32,29 @@ export const DevLogger = {
     console.groupEnd();
   },
 
-  logResponse: (
-    id: string,
-    duration: number,
-    res?: HttpResponse<unknown>,
-    err?: HttpErrorResponse,
-  ) => {
-    const icon = err ? '❌ Err' : '✅ Res';
-    const status = err ? err.status : res?.status;
-    const data = err ? err.error || err.message : res?.body;
-
-    console.groupCollapsed(`${icon} [${id}] ${status} (${duration}ms)`);
-    if (err) {
-      console.error(data);
-    } else {
-      console.log(data);
-    }
+  logResponse: (id: string, duration: number, res: HttpResponse<unknown>) => {
+    console.groupCollapsed(`✅ Res [${id}] ${res.status} (${duration}ms)`);
+    console.log(res.body);
     console.groupEnd();
+  },
+
+  /**
+   * For a request that set `SUPPRESS_ERROR_TOAST`: the caller handles the failure itself, so the
+   * response is an expected branch rather than a fault — the startup session probe's 401 ("no cookie
+   * yet") is the canonical case. Still logged, because it is real traffic worth seeing, but not as
+   * an error: a console full of red for the ordinary logged-out first paint trains everyone to
+   * ignore the red.
+   */
+  logHandled: (id: string, body: Partial<ProblemDetails>) => {
+    console.debug(`↩️ [${id}] Handled by caller:`, body);
+  },
+
+  logError: (id: string, body: Partial<ProblemDetails>) => {
+    console.error(`❌ [${id}] Error Parsed:`, body);
+  },
+
+  logCompleted: (id: string, duration: number) => {
+    console.debug(`🏁 [${id}] Completed in ${duration}ms`);
   },
 };
 

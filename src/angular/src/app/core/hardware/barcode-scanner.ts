@@ -1,4 +1,4 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, signal, Service } from '@angular/core';
 import { debounceTime, filter, fromEvent, map, merge, Observable, scan, share, tap } from 'rxjs';
 
 const BUFFER_TIMEOUT_MS = 3000;
@@ -44,7 +44,7 @@ export function extractBarcode(raw: string): string | null {
   return code.length > 0 && code.length <= 50 ? code : null;
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class BarcodeScanner {
   /**
    * Reference-counted pause state. Multiple callers (e.g. ProductListComponent and

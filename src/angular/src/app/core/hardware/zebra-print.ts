@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { signal, Service } from '@angular/core';
 
 /**
  * Communicates with Zebra Browser Print — a small desktop service that bridges
@@ -24,7 +24,7 @@ export interface ZebraDevice {
   manufacturer?: string;
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class ZebraPrint {
   readonly status = signal<ZebraPrintStatus>('idle');
   readonly availablePrinters = signal<ZebraDevice[]>([]);

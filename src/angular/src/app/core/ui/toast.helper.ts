@@ -1,11 +1,9 @@
-import { Injectable, inject } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { PrimeNGMessageSeverity } from '@shared/types/primeng.types';
 import { MessageService } from 'primeng/api';
+import { MessageSeverity } from 'primeng/types/message';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class ToastHelper {
   readonly #messageService = inject(MessageService);
   readonly #t = injectT();
@@ -30,7 +28,7 @@ export class ToastHelper {
    * Convenience method when a custom severity or non-default summary is needed.
    * Param order matches all other helpers: detail first (the required value), summary second (optional override).
    */
-  custom(severity: PrimeNGMessageSeverity, detail: string, summary?: string, life?: number): void {
+  custom(severity: MessageSeverity, detail: string, summary?: string, life?: number): void {
     this.show(severity, summary ?? detail, detail, life);
   }
 
@@ -38,12 +36,7 @@ export class ToastHelper {
     this.#messageService.clear();
   }
 
-  private show(
-    severity: PrimeNGMessageSeverity,
-    summary: string,
-    detail: string,
-    life = 5000,
-  ): void {
+  private show(severity: MessageSeverity, summary: string, detail: string, life = 5000): void {
     this.#messageService.add({ severity, summary, detail, life });
   }
 }

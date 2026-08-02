@@ -1,17 +1,10 @@
-import {
-  HttpContextToken,
-  HttpErrorResponse,
-  HttpInterceptorFn,
-  HttpResponse,
-} from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject, isDevMode } from '@angular/core';
 import { from, throwError } from 'rxjs';
 import { catchError, finalize, mergeMap, tap } from 'rxjs/operators';
+import { SUPPRESS_ERROR_TOAST } from '../http-context';
 import { ApiErrorHandler } from './api-error-handler';
 import { DevLogger, generateRequestId, parseErrorBody } from './http-utils';
-
-// Context Token
-export const SUPPRESS_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   // Dependencies
@@ -38,8 +31,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       return from(parseErrorBody(error)).pipe(
         mergeMap((parsedBody) => {
           if (isDev) {
-            // Logging after Blob is parsed is more meaningful
-            console.error(`❌ [${requestId}] Error Parsed:`, parsedBody);
+            // Logging after the Blob is parsed is more meaningful.
+            if (suppressToast) DevLogger.logHandled(requestId, parsedBody);
+            else DevLogger.logError(requestId, parsedBody);
           }
 
           // Business Logic Delegation
@@ -52,7 +46,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
     }),
     finalize(() => {
       if (isDev) {
-        console.debug(`🏁 [${requestId}] Completed in ${Date.now() - startTime}ms`);
+        DevLogger.logCompleted(requestId, Date.now() - startTime);
       }
     }),
   );

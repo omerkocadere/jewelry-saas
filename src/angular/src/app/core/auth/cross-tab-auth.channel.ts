@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Service } from '@angular/core';
 import { EMPTY, Observable, filter, fromEvent, map, share } from 'rxjs';
 
 // The three auth events that can be sent between browser tabs:
@@ -23,7 +23,7 @@ export interface CrossTabAuthMessage {
  * so we check `typeof BroadcastChannel` at construction time.
  * If it's missing, channel stays null and everything gracefully no-ops.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class CrossTabAuthChannel {
   // Create a BroadcastChannel named 'kuyumsmart-auth'.
   // If running on the server (SSR), BroadcastChannel doesn't exist → store null.

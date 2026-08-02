@@ -1,4 +1,9 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpHeaders,
+  HttpInterceptorFn,
+  HttpResponse,
+} from '@angular/common/http';
 import { inject } from '@angular/core';
 import { AccessLevel, SubscriptionStatus } from '@core/api/api-client';
 import { SubscriptionStore } from '@core/state';
@@ -36,7 +41,7 @@ function parseHeaderValue<T extends string>(value: string, validValues: readonly
  * 1. Parse subscription-related headers (X-Subscription-Status, X-Access-Level, X-Days-Remaining, X-Is-Trial)
  * 2. Update the SubscriptionStore with current subscription state
  *
- * This interceptor runs after auth and loading interceptors in the chain.
+ * This interceptor runs after the auth interceptor in the chain.
  *
  * Modern SaaS Pattern:
  * - Backend sends ONLY data (status, access level, days remaining)
@@ -50,7 +55,7 @@ export const subscriptionStatusInterceptor: HttpInterceptorFn = (req, next) => {
    * Helper function to extract and update subscription headers.
    * Modern SaaS: Backend sends only data (status, access, days remaining, isTrial), no messages.
    */
-  const extractSubscriptionHeaders = (headers: HttpResponse<unknown>['headers']): void => {
+  const extractSubscriptionHeaders = (headers: HttpHeaders): void => {
     const statusHeader = headers.get('X-Subscription-Status');
     const accessLevelHeader = headers.get('X-Access-Level');
     const daysRemainingHeader = headers.get('X-Days-Remaining');

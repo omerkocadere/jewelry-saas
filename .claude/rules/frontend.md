@@ -19,13 +19,14 @@ component. Never hand-roll pagination, sorting, or filter debouncing. Its `args`
 `[pageNumber, pageSize, orderBy, searchTerm]` — **spread it last** so it lines up with the generated
 NSwag signature. Full guide: `src/angular/src/app/core/ui/TABLE-STATE-USAGE.md`.
 
-## CoreContext
+## Cross-cutting services
 
-Inject `CoreContext`, never the PrimeNG services directly: `core.session`, `core.busy`, `core.msg`
-(toast — **not** `toast`), `core.error`, `core.confirm`, `core.fileDownload`, `core.language`.
-The helpers behind it absorb ExpressionChanged errors, type-to-confirm, and global modals.
+Never inject PrimeNG's `MessageService`/`ConfirmationService` directly — use `ToastHelper`/
+`ConfirmDialogHelper`/`FileDownloadHelper` (`@core/ui`) instead; they absorb ExpressionChanged
+errors, type-to-confirm, and global modals. There is no global loading indicator —
+request-in-flight state isn't tracked anywhere.
 
-Gate UI on **roles and plan modules** via `core.session` — `isTenantAdmin()`, `isAnyAdmin()`,
+Gate UI on **roles and plan modules** via `SessionStore` — `isTenantAdmin()`, `isAnyAdmin()`,
 `canManageStore()`, `canEditProduct(storeId)`, `hasModule('Rfid')`. There is no permission-string
 API; the backend authorizes by role and module, and the frontend mirrors exactly that.
 

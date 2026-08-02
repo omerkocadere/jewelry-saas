@@ -451,7 +451,7 @@ export const languageInterceptor: HttpInterceptorFn = (req, next) => {
 Position in the interceptor chain (from `app.config.ts`):
 
 ```
-credentialsInterceptor → languageInterceptor → authInterceptor → loadingInterceptor → subscriptionStatusInterceptor → errorInterceptor
+credentialsInterceptor → languageInterceptor → authInterceptor → subscriptionStatusInterceptor → errorInterceptor
 ```
 
 Placed **before** `authInterceptor` so even unauthenticated requests (login, registration, public endpoints) carry the language.

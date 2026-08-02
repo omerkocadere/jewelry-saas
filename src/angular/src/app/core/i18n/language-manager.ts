@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, signal, Service } from '@angular/core';
+import { injectLocalStorage } from '@core/utils/local-storage';
 import { TranslocoService } from '@jsverse/transloco';
 import type { Locale } from 'date-fns';
 import { de, enUS, tr } from 'date-fns/locale';
@@ -24,12 +25,14 @@ const LANG_STORAGE_KEY = 'ks_lang';
  * init() must be called via provideAppInitializer() so Angular waits for
  * the translation file to load before the first render, preventing FOUC.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class LanguageManager {
   private readonly transloco = inject(TranslocoService);
   // Use the DOCUMENT token instead of the global `document` to stay SSR-safe.
   private readonly document = inject(DOCUMENT);
   private readonly primeNG = inject(PrimeNG);
+  // Declared before `#currentLang`: field initializers run top-down, and getInitialLang() reads it.
+  private readonly storage = injectLocalStorage();
 
   readonly #currentLang = signal<SupportedLang>(this.getInitialLang());
 
@@ -76,7 +79,7 @@ export class LanguageManager {
    * the new locale for Angular's built-in pipes (CurrencyPipe, DatePipe, etc.).
    */
   setLanguage(lang: SupportedLang): void {
-    this.document.defaultView?.localStorage.setItem(LANG_STORAGE_KEY, lang);
+    this.storage.set(LANG_STORAGE_KEY, lang);
     this.document.defaultView?.location.reload();
   }
 
@@ -95,14 +98,13 @@ export class LanguageManager {
   }
 
   private getInitialLang(): SupportedLang {
-    // Use document.defaultView instead of global `localStorage`/`navigator` to stay platform-safe.
-    const win = this.document.defaultView;
-    const stored = win?.localStorage.getItem(LANG_STORAGE_KEY);
+    const stored = this.storage.get(LANG_STORAGE_KEY);
     if (stored) return this.normalize(stored);
 
-    // navigator.language is typed as `string` in TypeScript's DOM lib — never undefined.
-    // `win?.navigator.language` keeps optional chaining at the window level, not on .language.
-    const browser = win?.navigator.language;
+    // Use document.defaultView instead of the global `navigator` to stay platform-safe.
+    // navigator.language is typed as `string` in TypeScript's DOM lib — never undefined, so the
+    // optional chaining belongs at the window level, not on `.language`.
+    const browser = this.document.defaultView?.navigator.language;
     return this.normalize(browser);
   }
 
