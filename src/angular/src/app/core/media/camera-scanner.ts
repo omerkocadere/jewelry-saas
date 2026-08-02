@@ -1,7 +1,18 @@
-import { computed, inject, Injectable, isDevMode, signal } from '@angular/core';
+import { computed, inject, isDevMode, signal, Service } from '@angular/core';
 import { extractBarcode } from '@core/hardware';
 import { BarcodeDetector } from 'barcode-detector/ponyfill';
-import { filter, map, Observable } from 'rxjs';
+import {
+  catchError,
+  defer,
+  EMPTY,
+  exhaustMap,
+  filter,
+  from,
+  interval,
+  map,
+  Observable,
+  tap,
+} from 'rxjs';
 import { CameraManager } from './camera-manager';
 
 /**
@@ -19,7 +30,7 @@ import { CameraManager } from './camera-manager';
  * The ZXing WASM binary is fetched once from jsDelivr CDN and cached by the browser.
  * For offline/air-gapped kiosks, override the WASM path via prepareZXingModule().
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class CameraScanner {
   private readonly camera = inject(CameraManager);
 
@@ -53,32 +64,51 @@ export class CameraScanner {
    * Runs continuous barcode detection on a playing `<video>` element.
    * Emits raw decoded barcode values (not short-code-extracted).
    *
-   * Detection runs at ~5 fps via setInterval with a busy guard to prevent
-   * overlapping `detect()` calls. A 2-second cooldown suppresses duplicate
-   * emissions of the same barcode value.
+   * Detection runs at ~5 fps via `interval` + `exhaustMap`, which drops ticks while a
+   * `detect()` call is still in flight instead of firing overlapping ones. A 2-second
+   * cooldown suppresses duplicate emissions of the same barcode value.
    *
    * Unsubscribing stops the detection loop but NOT the camera —
    * call `stop()` to release the camera.
    */
   scan(video: HTMLVideoElement): Observable<string> {
-    return new Observable<string>((subscriber) => {
-      let busy = false;
-      let consecutiveErrors = 0;
+    const COOLDOWN_MS = 2000;
+    const MAX_CONSECUTIVE_ERRORS = 10;
+
+    // `defer` so the cooldown map and the error counter are built per *subscription*, not per
+    // `scan()` call. Without it a stored stream that is resubscribed — a stop/start cycle, a
+    // `retry()` — would inherit the previous run's counter and could trip the error threshold on
+    // its first tick, or swallow a legitimate re-scan of a barcode read seconds earlier.
+    return defer(() => {
       /**
        * Per-barcode cooldown map. Tracks the last emission time for each raw value
        * independently so that two different barcodes in frame cannot cause an A→B→A
        * flip-flop by alternating which one appears first in the detector results.
        */
       const recentScans = new Map<string, number>();
-      const COOLDOWN_MS = 2000;
-      const MAX_CONSECUTIVE_ERRORS = 10;
+      let consecutiveErrors = 0;
 
-      const intervalId = setInterval(async () => {
-        if (busy || video.readyState < HTMLMediaElement.HAVE_ENOUGH_DATA) return;
-        busy = true;
-        try {
-          const barcodes = await this.#detector.detect(video);
-          consecutiveErrors = 0;
+      return interval(200).pipe(
+        filter(() => video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA),
+        // exhaustMap drops ticks while the previous detect() call is still in flight —
+        // detect() can take longer than the 200ms interval on slower devices, and firing
+        // overlapping detect() calls would race on the same video frame for no benefit.
+        exhaustMap(() =>
+          from(this.#detector.detect(video)).pipe(
+            tap(() => {
+              consecutiveErrors = 0;
+            }),
+            catchError((err: unknown) => {
+              if (isDevMode()) console.error('[Camera] detection error:', err);
+              if (++consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+                this.#detectionError.set('camera.error');
+                throw new Error('Barcode detection failed repeatedly');
+              }
+              return EMPTY; // transient failure — skip this tick, retry on the next interval
+            }),
+          ),
+        ),
+        map((barcodes) => {
           const now = Date.now();
           // Prune stale cooldown entries to prevent unbounded map growth
           // in long-running kiosk sessions.
@@ -94,22 +124,13 @@ export class CameraScanner {
           for (const { rawValue } of barcodes) {
             if (rawValue && now - (recentScans.get(rawValue) ?? 0) > COOLDOWN_MS) {
               recentScans.set(rawValue, now);
-              subscriber.next(rawValue);
-              break;
+              return rawValue;
             }
           }
-        } catch (err) {
-          if (isDevMode()) console.error('[Camera] detection error:', err);
-          if (++consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-            this.#detectionError.set('kiosk.camera.error');
-            subscriber.error(new Error('Barcode detection failed repeatedly'));
-          }
-        } finally {
-          busy = false;
-        }
-      }, 200);
-
-      return () => clearInterval(intervalId);
+          return null;
+        }),
+        filter((value): value is string => value !== null),
+      );
     });
   }
 

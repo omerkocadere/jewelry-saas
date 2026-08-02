@@ -100,16 +100,18 @@ export class AppShell {
   private readonly navStore = inject(NavigationStore);
   private readonly runViewTransition = injectViewTransition();
 
-  // ── Layout signals (forwarded from NavigationStore for template access) ──────
+  // ── Layout signals ───────────────────────────────────────────────────────────
 
   /** Drives the mobile vs desktop layout branches. Breakpoint is NavigationStore's to define. */
   protected readonly isMobile = this.navStore.isMobile;
 
-  /** Desktop sidebar icon-only rail. Also drives the toggle chevron's rotation. */
+  /**
+   * Desktop sidebar icon-only rail. Also drives the toggle chevron's rotation.
+   *
+   * Store-owned: it has to survive the shell being destroyed on the way to a route outside the
+   * shell's group (`/kiosk`, `/login`, the public short-code pages).
+   */
   protected readonly sidebarCollapsed = this.navStore.sidebarCollapsed;
-
-  /** Mobile drawer open/closed. Two-way bound to <p-drawer [(visible)]>. */
-  protected readonly drawerVisible = this.navStore.drawerVisible;
 
   /**
    * The rail's current width, published as the `--rail` custom property on the host.
@@ -192,6 +194,22 @@ export class AppShell {
   );
 
   /**
+   * Mobile drawer open/closed. Two-way bound to `<p-drawer [(visible)]>`, so it must stay writable —
+   * `linkedSignal` is, unlike `computed`.
+   *
+   * Closes on a breakpoint change (never left open behind the desktop layout) and on any completed
+   * navigation, including programmatic ones the tap handler never sees — a guard redirect, or
+   * logging out from inside the drawer. {@link closeMobileDrawer} covers the case no navigation
+   * reports: tapping the entry for the page you are already on.
+   *
+   * Must stay below `currentUrl` — a field initializer only sees fields already initialized.
+   */
+  protected readonly drawerVisible = linkedSignal<{ mobile: boolean; url: string }, boolean>({
+    source: () => ({ mobile: this.isMobile(), url: this.currentUrl() }),
+    computation: () => false,
+  });
+
+  /**
    * The one expanded parent nav item, by NavMenuItem.key — null when all are collapsed.
    *
    * Accordion: only ever one section is open, so this is a single key rather than a set of
@@ -269,7 +287,10 @@ export class AppShell {
    * either way, so this is purely about the parts CSS cannot reach.
    */
   protected toggleSidebar(): void {
-    this.runViewTransition(() => this.navStore.toggleSidebar());
+    this.runViewTransition(() => {
+      if (this.isMobile()) this.drawerVisible.update((v) => !v);
+      else this.navStore.sidebarCollapsed.update((v) => !v);
+    });
   }
 
   /** Expand or collapse a parent menu item. Leaf items have no key and never reach here. */
@@ -304,12 +325,12 @@ export class AppShell {
    * do that. (The previous version fired router.navigate() on top of the anchor's own
    * navigation, so every tap started two — the first getting cancelled by the second.)
    *
-   * Bound to the tap rather than to a NavigationEnd because tapping the entry for the page
+   * Kept alongside `drawerVisible`'s own URL-driven reset because tapping the entry for the page
    * you are already on has to close the drawer too, and that navigation is skipped, not
    * completed — so no router event arrives.
    */
   protected closeMobileDrawer(): void {
-    this.navStore.drawerVisible.set(false);
+    this.drawerVisible.set(false);
   }
 
   /**

@@ -1,7 +1,9 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
+import { inject, signal, Service } from '@angular/core';
 import { Router } from '@angular/router';
 import { LoginCommand, UserProfileDto, UsersClient } from '@core/api/api-client';
 import { LanguageManager } from '@core/i18n';
+import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/http-context';
 import { SessionStore, SubscriptionStore } from '@core/state';
 import { EMPTY, Observable, catchError, finalize, map, switchMap, tap } from 'rxjs';
 import { CrossTabAuthChannel } from './cross-tab-auth.channel';
@@ -14,9 +16,7 @@ import { CrossTabAuthChannel } from './cross-tab-auth.channel';
  * - No token is stored in the frontend, no header is added, refresh endpoint is not called.
  * - 401 = cookie expired or SecurityStamp changed → interceptor logs out.
  */
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class AuthManager {
   private readonly apiClient = inject(UsersClient);
   private readonly router = inject(Router);
@@ -52,7 +52,7 @@ export class AuthManager {
    */
   initialize(): Observable<void> {
     this.#initializing.set(true);
-    return this.fetchCurrentUserProfile().pipe(
+    return this.fetchCurrentUserProfile(true).pipe(
       map(() => void 0),
       catchError(() => EMPTY),
       finalize(() => this.#initializing.set(false)),
@@ -84,9 +84,7 @@ export class AuthManager {
     this.#loggingOut.set(true);
 
     this.crossTab.broadcast({ type: 'LOGOUT' });
-    this.sessionStore.clearSession();
-    this.subscriptionStore.reset();
-    this.router.navigate(['/login']);
+    this.clearLocalSession();
     this.apiClient
       .logout()
       .pipe(catchError(() => EMPTY))
@@ -96,12 +94,23 @@ export class AuthManager {
   /**
    * Fetch the current user's profile.
    * Works if the cookie is valid. Used in login, impersonation, and app init.
+   *
+   * @param anticipates401 Marks a call whose 401 is an *answer*, not a fault — the startup probe in
+   *   {@link initialize}, where "is there a session?" is the entire question and "no" is a normal
+   *   reply. It sets `SUPPRESS_ERROR_TOAST`, which is how this app tells the global error
+   *   interceptor that the caller owns the failure. Leave it false anywhere a session is already
+   *   supposed to exist (login, impersonation) — there, a 401 really is a fault worth reporting.
    */
-  fetchCurrentUserProfile(): Observable<UserProfileDto> {
-    return this.apiClient.getProfile().pipe(
+  fetchCurrentUserProfile(anticipates401 = false): Observable<UserProfileDto> {
+    const context = anticipates401
+      ? new HttpContext().set(SUPPRESS_ERROR_TOAST, true)
+      : undefined;
+
+    return this.apiClient.getProfile(context).pipe(
       tap((profile) => {
+        // Roles, store assignment and plan modules all derive from the profile inside
+        // SessionStore, so this single write is the whole session update.
         this.sessionStore.setUser(profile);
-        this.sessionStore.setRoles(profile.roles);
         this.language.syncFromProfile(profile.preferredLanguage);
         // SuperAdmin has no tenant, so the backend never sends subscription headers.
         // Without this, the store stays at the default PaymentOnly state.
@@ -134,12 +143,17 @@ export class AuthManager {
         case 'LOGOUT':
           if (this.#loggingOut()) return;
           this.#loggingOut.set(true);
-          this.sessionStore.clearSession();
-          this.subscriptionStore.reset();
-          this.router.navigate(['/login']);
+          this.clearLocalSession();
           break;
       }
     });
+  }
+
+  /** Clears session state and returns to the login page — shared by local and remote logout. */
+  private clearLocalSession(): void {
+    this.sessionStore.clearSession();
+    this.subscriptionStore.reset();
+    this.router.navigate(['/login']);
   }
 
   /** Another tab logged in or updated session — refresh local profile from backend. */

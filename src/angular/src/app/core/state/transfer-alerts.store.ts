@@ -1,8 +1,8 @@
-import { inject, Injectable, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { inject, linkedSignal, Service, signal } from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TransferRequestsClient } from '@core/api/api-client';
 import { NotificationManager } from '@core/services/notification-manager';
-import { merge } from 'rxjs';
+import { map, merge } from 'rxjs';
 import { SessionStore } from './session.store';
 
 /**
@@ -27,14 +27,74 @@ import { SessionStore } from './session.store';
  * The reconnect snapshot matters because a browser that wakes from sleep may miss the
  * live event that removed a Pending transfer, so we re-query the real count after reconnect.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class TransferAlertsStore {
   private readonly notificationManager = inject(NotificationManager);
   private readonly client = inject(TransferRequestsClient);
   private readonly session = inject(SessionStore);
 
-  /** Pending transfer requests awaiting the current user's review. Feeds the menu badge. */
-  readonly pendingCount = signal(0);
+  /**
+   * `undefined` params park the resource in `idle` and never call the loader — the built-in way to
+   * say "there is nothing to fetch". Anyone without an approval queue (not authenticated, or
+   * authenticated without TenantAdmin/StockOfficer) lands there, which also covers login/logout
+   * without a separate subscription: canManageStore() derives from the user profile, so it already
+   * reads false while logged out.
+   */
+  /**
+   * Bumped by {@link refresh}. Part of `params` rather than a `reload()` call because
+   * `ResourceRef.reload()` is a documented no-op while the resource is `idle` or `loading` — a
+   * refresh triggered in the moment right after login, when the first load is still in flight, would
+   * be dropped and the badge would keep the pre-event count. A params change restarts the fetch in
+   * any state.
+   */
+  private readonly refreshTick = signal(0);
+
+  private readonly pendingCountResource = rxResource({
+    params: () =>
+      this.session.canManageStore()
+        ? {
+            // StockOfficers only review requests targeting their own store; TenantAdmins see all.
+            targetStoreId: this.session.isStockOfficer()
+              ? (this.session.storeId() ?? undefined)
+              : undefined,
+            tick: this.refreshTick(),
+          }
+        : undefined,
+    stream: ({ params }) =>
+      this.client
+        .getTransferRequests(
+          'Pending',
+          undefined, // sourceStoreId
+          params.targetStoreId,
+          undefined, // createdAfter
+          undefined, // createdBefore
+          undefined, // requestedByUserIds
+          undefined, // reviewedByUserIds
+          1, // pageNumber
+          1, // pageSize — we only need totalCount, not the rows
+        )
+        .pipe(map((res) => res.totalCount)),
+  });
+
+  /**
+   * Pending transfer requests awaiting the current user's review. Feeds the menu badge.
+   *
+   * Holds the last known count while the resource has no value of its own. Reading `value()` of an
+   * errored resource throws (ResourceValueError), and falling back to 0 would make one failed
+   * refetch — a 502 from a restarting backend, a dropped connection — silently erase the badge until
+   * some later event happens to reload it. A count that is briefly stale beats a count that is wrong.
+   *
+   * "No approval queue" is reported as a definite 0 rather than an unknown, so the held value cannot
+   * outlive the session that produced it: on logout `canManageStore()` goes false and the count
+   * drops immediately, instead of being carried into the next user's first paint.
+   */
+  readonly pendingCount = linkedSignal<number | null, number>({
+    source: () => {
+      if (!this.session.canManageStore()) return 0;
+      return this.pendingCountResource.hasValue() ? this.pendingCountResource.value() : null;
+    },
+    computation: (count, previous) => count ?? previous?.value ?? 0,
+  });
 
   constructor() {
     // Re-count on live notifications and on reconnect snapshots. Browsers usually
@@ -43,17 +103,6 @@ export class TransferAlertsStore {
     merge(this.notificationManager.sseEvents$, this.notificationManager.streamResynced$)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.refresh());
-
-    // Fetch on login; clear on logout (no tenant context, nothing to await).
-    toObservable(this.session.isAuthenticated)
-      .pipe(takeUntilDestroyed())
-      .subscribe((isAuthenticated) => {
-        if (isAuthenticated) {
-          this.refresh();
-        } else {
-          this.pendingCount.set(0);
-        }
-      });
   }
 
   /**
@@ -61,29 +110,6 @@ export class TransferAlertsStore {
    * so the badge updates instantly without waiting for the SSE round-trip.
    */
   refresh(): void {
-    // Only reviewers (TenantAdmin / StockOfficer) have an approval queue.
-    if (!this.session.canManageStore()) {
-      this.pendingCount.set(0);
-      return;
-    }
-
-    // StockOfficers only review requests targeting their own store; TenantAdmins see all.
-    const targetStoreId = this.session.isStockOfficer()
-      ? (this.session.storeId() ?? undefined)
-      : undefined;
-
-    this.client
-      .getTransferRequests(
-        'Pending',
-        undefined, // sourceStoreId
-        targetStoreId,
-        undefined, // createdAfter
-        undefined, // createdBefore
-        undefined, // requestedByUserIds
-        undefined, // reviewedByUserIds
-        1, // pageNumber
-        1, // pageSize — we only need totalCount, not the rows
-      )
-      .subscribe({ next: (res) => this.pendingCount.set(res.totalCount) });
+    this.refreshTick.update((tick) => tick + 1);
   }
 }

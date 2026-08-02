@@ -1,13 +1,14 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { Router } from '@angular/router';
 import { ProblemDetails } from '@core/api/api-client';
-import { ErrorCodes } from '@core/constants';
+import { ErrorCodes, isCredentialEndpoint } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ErrorStore } from '@core/state';
 import { GlobalDialogHelper, ToastHelper } from '@core/ui';
+import { AlertSeverity } from '@shared/types';
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class ApiErrorHandler {
   private readonly msg = inject(ToastHelper);
   private readonly dialog = inject(GlobalDialogHelper);
@@ -16,46 +17,39 @@ export class ApiErrorHandler {
   readonly #t = injectT();
 
   /**
-   * Returns true when the URL is a credential endpoint where errors must NOT
-   * show a toast — the caller (login/register form) handles the error itself.
-   *
-   *  /api/Users/identity/* → login, logout, security stamp (MapIdentityApi)
-   *  /api/Users/register   → user registration
-   *
-   * Uses URL parsing so substring matches like "/register-device" cannot cause
-   * false positives (same strategy as isIdentityEndpoint in auth.interceptor).
-   *
    * NOTE: 401 redirect is NOT handled here — auth.interceptor owns that entirely
    * via authService.logout(). This service only suppresses toasts for credential flows.
    */
-  private isCredentialEndpoint(url: string): boolean {
-    try {
-      const path = new URL(url, location.origin).pathname;
-      return (
-        path.startsWith('/api/Users/identity/') ||
-        path === '/api/Users/register' ||
-        path === '/api/Users/login'
-      );
-    } catch {
-      return false;
-    }
-  }
-
   public handle(
     error: HttpErrorResponse,
     parsedBody: Partial<ProblemDetails>,
     url: string,
     suppressToast: boolean,
   ): void {
-    const isAccountRequest = this.isCredentialEndpoint(url);
+    const isAccountRequest = isCredentialEndpoint(url);
     const title = parsedBody.title;
     const detail = parsedBody.detail ?? '';
 
-    // Helper for showing toast
+    // The two ways of staying quiet are not the same strength, and it matters here:
+    //
+    // `suppressToast` is the caller explicitly claiming the failure, so it silences the modal
+    // branches (500/503/unknown) as well. The startup session probe sets it — with the backend down,
+    // its status-0 failure would otherwise open a blocking "Network error" dialog over the login
+    // screen, which is exactly the interruption the flag exists to prevent.
+    //
+    // `isAccountRequest` is only a URL heuristic: the login form handles *credential* errors itself,
+    // but it has nothing to say about a 500 from the login endpoint. That still deserves a dialog,
+    // so it suppresses toasts only.
     const showToast = (d: string, t: string) => {
       if (!isAccountRequest && !suppressToast) {
         this.msg.error(d, t);
       }
+    };
+
+    const showDialog = (t: string, d: string, severity?: AlertSeverity) => {
+      if (suppressToast) return;
+      if (severity) this.dialog.show(t, d, severity);
+      else this.dialog.showError(t, d);
     };
 
     switch (error.status) {
@@ -73,9 +67,12 @@ export class ApiErrorHandler {
         break;
 
       case HttpStatusCode.PaymentRequired: // 402
-        // Subscription inactive - redirect only (banner shows message)
-        // Single source of truth: SubscriptionStore generates all subscription messages
-        this.router.navigate(['/payment']);
+        // Subscription inactive — redirect only; the banner carries the message, and
+        // SubscriptionAlert is the single source of truth for its wording and severity.
+        // Reaches every role, which is why /payment has no role guard and handles roles itself.
+        // `void`: a cancelled navigation is nothing this handler can act on, and an unhandled
+        // rejection out of an interceptor is worse than none.
+        void this.router.navigate(['/payment']);
         break;
 
       case HttpStatusCode.Forbidden: // 403
@@ -100,11 +97,11 @@ export class ApiErrorHandler {
         break;
 
       case HttpStatusCode.InternalServerError: // 500
-        this.dialog.show(this.#t('errors.internalError'), detail, 'error');
+        showDialog(this.#t('errors.internalError'), detail);
         break;
 
       case HttpStatusCode.ServiceUnavailable: // 503
-        this.dialog.show(
+        showDialog(
           this.#t('errors.serviceUnavailable'),
           detail || this.#t('errors.serviceUnavailableDetail'),
           'warn',
@@ -112,7 +109,7 @@ export class ApiErrorHandler {
         break;
 
       default:
-        this.handleUnknownError(error, title ?? undefined, detail);
+        this.handleUnknownError(error, title ?? undefined, detail, showDialog);
         break;
     }
   }
@@ -121,16 +118,15 @@ export class ApiErrorHandler {
     error: HttpErrorResponse,
     defaultTitle: string | undefined,
     detail: string,
+    showDialog: (title: string, detail: string) => void,
   ): void {
     const isNetworkError = error.status === 0;
     const title = isNetworkError
       ? this.#t('errors.networkError')
       : (defaultTitle ?? this.#t('errors.error'));
     const effectiveDetail =
-      (detail && detail.trim().length > 0 ? detail : '') ||
-      (error.message && error.message.trim().length > 0 ? error.message : '') ||
-      this.#t('errors.unexpectedError');
+      detail.trim() || error.message.trim() || this.#t('errors.unexpectedError');
     const msg = isNetworkError ? this.#t('errors.networkDetail') : effectiveDetail;
-    this.dialog.show(title, msg, 'error');
+    showDialog(title, msg);
   }
 }

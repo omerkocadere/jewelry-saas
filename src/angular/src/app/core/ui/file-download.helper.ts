@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, inject } from '@angular/core';
+import { inject, Service } from '@angular/core';
 
 /**
  * Triggers a browser "save to device" for an in-memory blob.
@@ -16,7 +16,7 @@ import { Injectable, inject } from '@angular/core';
  * the network download is done, we're only writing them to disk. It also matches the de-facto
  * FileSaver.js `saveAs(blob, fileName)` API that frontend devs recognize.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class FileDownloadHelper {
   private readonly document = inject(DOCUMENT);
 

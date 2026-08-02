@@ -31,10 +31,10 @@ the checks below and show the output.
 
 **Check the live source before writing code.** Your training data is stale even for familiar tech:
 
-| Area           | Source                                                      |
-| -------------- | ----------------------------------------------------------- |
-| .NET / EF / C# | `#context7` · `#microsoft-docs`                             |
-| Angular        | `angular-developer` skill (carries `#angular-cli` and `ng`) |
+| Area           | Source                                                                       |
+| -------------- | ---------------------------------------------------------------------------- |
+| .NET / EF / C# | `#context7` · `#microsoft-docs`                                              |
+| Angular        | `angular-developer` skill (carries `#angular-cli` and `ng`)                  |
 | PrimeNG        | `#primeng` MCP · `primeng:*` skills — majors break, so check `version` first |
 
 **Convention is never a justification for a smell.** When asked whether something is the right
@@ -62,8 +62,6 @@ with what the source says, then act. On major decisions, weigh pros/cons and off
   the trade-off rather than silently over-engineering.
 - **Improve what you encounter**, even pre-existing code you only passed through — pragmatic, not
   dogmatic.
-- **Comment liberally.** Explain the WHY — domain rules, non-obvious decisions, anything a reader
-  would pause on. Default to commenting; silence is not preferred here.
 - Raise realistic, high-impact concerns (tenant leaks, race conditions, N+1) — not theoretical ones.
 
 ## Never do

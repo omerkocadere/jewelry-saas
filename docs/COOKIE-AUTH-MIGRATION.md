@@ -264,9 +264,8 @@ Credentials → Language → Auth → Loading → SubscriptionStatus → Error
 | 1   | `credentialsInterceptor`        | `withCredentials: true` on all requests — cookie flows |
 | 2   | `languageInterceptor`           | `Accept-Language` header for backend localization      |
 | 3   | `authInterceptor`               | 401 → logout (with init/logout/identity guards)        |
-| 4   | `loadingInterceptor`            | Busy counter for global loading spinner                |
-| 5   | `subscriptionStatusInterceptor` | Reads `X-Subscription-*` headers from every response   |
-| 6   | `errorInterceptor`              | Parses error body, routes to toast/dialog/store        |
+| 4   | `subscriptionStatusInterceptor` | Reads `X-Subscription-*` headers from every response   |
+| 5   | `errorInterceptor`              | Parses error body, routes to toast/dialog/store        |
 
 ### credentialsInterceptor — Why First?
 
@@ -288,7 +287,7 @@ Three guards prevent false-positive logouts:
 | ---------------------- | ------------------------------------------------------------------------------ |
 | `isInitializing()`     | 401 during `provideAppInitializer` — expected when there's no cookie           |
 | `isLoggingOut()`       | Concurrent 401s from N in-flight requests triggering N logout calls            |
-| `isIdentityEndpoint()` | `/api/Users/identity/*` returns 401 for bad credentials — not a session expiry |
+| `isCredentialEndpoint()` | `/api/Users/identity/*`, `/login`, `/register` return 401 for bad credentials — not a session expiry |
 
 ```typescript
 // Simplified logic:

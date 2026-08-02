@@ -7,11 +7,19 @@ import {
   HttpStatusCode,
 } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { isCredentialEndpoint } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { environment } from '@environments/environment';
+import { safeParseUrl } from '@shared/utils/url.utils';
 import { EMPTY, Observable, catchError, throwError } from 'rxjs';
 import { AuthManager } from './auth-manager';
+
+// Resolved once at module load — `environment.apiUrl` is a build-time constant, so re-parsing it
+// on every request `isApiRequest` handles would just repeat the same result. In production it is
+// `''`, which resolves against `safeParseUrl`'s default base to the page's own origin: the backend
+// serves the app, so API requests are relative.
+const apiOrigin = safeParseUrl(environment.apiUrl);
 
 /**
  * Authentication Interceptor — Cookie-based, simplified
@@ -36,7 +44,7 @@ export const authInterceptor: HttpInterceptorFn = (
         error.status === HttpStatusCode.Unauthorized &&
         !auth.isInitializing() &&
         !auth.isLoggingOut() &&
-        !isIdentityEndpoint(req.url)
+        !isCredentialEndpoint(req.url)
       ) {
         // If the backend set X-Session-Takeover, show a contextual message before logout.
         // This header is set by SessionVersionStampValidator when a newer login was detected
@@ -48,7 +56,7 @@ export const authInterceptor: HttpInterceptorFn = (
         auth.logout();
         return EMPTY;
       }
-      // For identity endpoints (login, register, etc.), propagate the error so callers
+      // For credential endpoints (login, register, etc.), propagate the error so callers
       // (e.g. the login form) can handle 401 as "invalid credentials" themselves.
       return throwError(() => error);
     }),
@@ -56,34 +64,21 @@ export const authInterceptor: HttpInterceptorFn = (
 };
 
 /**
- * Checks if the given URL belongs to our own API.
- * Security: Interceptor only runs for our own API domain.
- * Supports both production and local development URLs.
+ * Checks if the given URL belongs to our own API — the gate that keeps 401-triggered logout off
+ * third-party responses.
+ *
+ * Compared by resolved origin + `/api/` path rather than `startsWith(apiUrl)`: in production
+ * `apiUrl` is `''` (the backend serves the app from its own origin, so requests are relative), and
+ * `'anything'.startsWith('')` is always true — a prefix test would classify *every* request,
+ * including assets and third-party hosts, as ours. Resolving against `location.origin` handles the
+ * relative and absolute forms with one rule, the same way {@link isCredentialEndpoint} does.
  */
 function isApiRequest(url: string): boolean {
-  const matchesApiUrl = url.startsWith(environment.apiUrl);
-  const matchesLocalUrl =
-    !environment.production && environment.localUrl ? url.startsWith(environment.localUrl) : false;
-
-  return matchesApiUrl || matchesLocalUrl;
-}
-
-/**
- * Checks if the URL targets an unauthenticated auth endpoint (login, register, etc.).
- * These endpoints return 4xx for bad credentials — that is NOT a session expiry and must
- * not trigger logout. The error must propagate to callers (e.g. the login form).
- *
- * Uses URL constructor + try/catch to handle both absolute and relative URLs safely.
- */
-function isIdentityEndpoint(url: string): boolean {
-  try {
-    const path = new URL(url, location.origin).pathname;
-    return (
-      path.startsWith('/api/Users/identity/') ||
-      // Custom login endpoint — wrong credentials return 4xx and must not trigger logout.
-      path === '/api/Users/login'
-    );
-  } catch {
-    return false;
-  }
+  const target = safeParseUrl(url);
+  return (
+    target !== null &&
+    apiOrigin !== null &&
+    target.origin === apiOrigin.origin &&
+    target.pathname.startsWith('/api/')
+  );
 }

@@ -1,133 +1,60 @@
-import { ApplicationRef, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { signal, Service } from '@angular/core';
+import { injectLocalStorage } from '@core/utils/local-storage';
+import { mediaQuerySignal } from '@core/utils/media-query.signal';
+
+/** Persists compact mode across refreshes. */
+const COMPACT_MODE_KEY = 'ks-layout-compact';
 
 /**
- * NavigationStore — shared state for the app layout, built with signals.
+ * Below this we swap the desktop sidebar for the mobile drawer.
  *
- * Holds everything that decides how navigation looks:
- * - Are we on mobile or desktop? (breakpoint: 1024px)
- * - Is the desktop sidebar collapsed (icon-only) or expanded?
- * - Is the mobile drawer open or closed?
- * - Compact mode: is the topbar hidden? (desktop only, saved in localStorage)
- *
- * Provided at root, so AppShellComponent and any child component read the
- * same signals without passing them down through inputs.
- *
- * Browser APIs (matchMedia, localStorage) are guarded with
- * `globalThis.window !== undefined` in case this code runs where there is
- * no window yet (e.g. during SSR module evaluation).
+ * Tailwind's `md`, not `lg`: at `lg` a 1000px-wide window — an ordinary half-screen laptop split —
+ * still got the phone layout, which hides the nav behind a tap even though there is room for the
+ * rail. 768px leaves 544px of content beside the 224px rail, and the rail collapses to 58px when
+ * that is not enough, so the drawer is only needed on genuinely narrow screens.
  */
-@Injectable({ providedIn: 'root' })
+const MOBILE_QUERY = '(max-width: 767px)';
+
+/**
+ * NavigationStore — the layout facts more than one feature needs, built with signals.
+ *
+ * Holds exactly two things:
+ * - Are we on mobile or desktop? (breakpoint: 768px) — also read by FilterPanel
+ * - Compact mode: is the topbar hidden? (desktop only, saved in localStorage) — also read by
+ *   AI Studio, which sizes its canvas against it
+ *
+ * The mobile drawer deliberately does *not* live here — it is transient view state, and parked at
+ * root it outlived the shell that rendered it (logging out from inside the drawer left it open over
+ * the next session's /home). It is AppShell's own signal, and dies with it.
+ *
+ * `sidebarCollapsed` stays, even though only AppShell reads it: lifetime decides scope, not
+ * readership. `/kiosk`, `/login` and the public short-code routes sit outside the shell's route
+ * group, so the shell is destroyed on the way there — and a rail the user deliberately collapsed
+ * must still be collapsed when they come back, exactly like `topbarHidden`.
+ */
+@Service()
 export class NavigationStore {
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly appRef = inject(ApplicationRef);
+  private readonly storage = injectLocalStorage();
 
-  // Kept as a field so we can pass the same function reference to removeEventListener.
-  private readonly mediaQueryListener = () => this.updateMobileState();
-
-  // Created in the constructor, not here, so we don't touch `window` before it exists.
-  private readonly mediaQuery?: MediaQueryList;
-
-  /** True when the viewport is narrower than 1024px (Tailwind's `lg` breakpoint). */
-  readonly isMobile = signal(false);
+  /** True when the viewport is narrower than 768px (Tailwind's `md` breakpoint). */
+  readonly isMobile = mediaQuerySignal(MOBILE_QUERY);
 
   /**
    * Desktop sidebar state.
-   * - false → full width (w-64), labels visible
-   * - true  → icon-only (w-16), labels hidden
-   * Ignored on mobile — the drawer is used instead.
+   * - false → full width, labels visible
+   * - true  → the icon-only rail, labels hidden
+   * The two widths belong to AppShell (`railWidth`), not here. Ignored on mobile, which uses the
+   * drawer.
    */
   readonly sidebarCollapsed = signal(false);
 
   /**
-   * Mobile drawer open/closed.
-   * Always false on desktop. Set to true when the user taps the hamburger button.
-   */
-  readonly drawerVisible = signal(false);
-
-  /**
    * Compact mode: hides the horizontal topbar to save vertical space.
-   * Desktop only — AppShellComponent checks `!isMobile()` before using this.
-   * Saved to localStorage as `ks-layout-compact` so it survives a page refresh.
-   * Defaults to true (sidebar-first layout), so a cleared cache still looks the same.
+   * Desktop only — AppShell checks `!isMobile()` before using this.
+   * Defaults to true (sidebar-first layout), so a cleared cache still looks the same —
+   * hence testing against `'false'` rather than `'true'`.
    */
-  readonly topbarHidden = signal(
-    globalThis.window === undefined
-      ? true
-      : (localStorage.getItem('ks-layout-compact') ?? 'true') === 'true',
-  );
-
-  constructor() {
-    // Only touch matchMedia in the browser, not during SSR.
-    if (globalThis.window !== undefined) {
-      this.mediaQuery = globalThis.window.matchMedia('(max-width: 1023px)');
-
-      // Set the initial mobile/desktop state.
-      this.updateMobileState();
-
-      // Watch for viewport changes, and clean up when the app is destroyed.
-      this.mediaQuery.addEventListener('change', this.mediaQueryListener);
-      this.destroyRef.onDestroy(() =>
-        this.mediaQuery?.removeEventListener('change', this.mediaQueryListener),
-      );
-    }
-  }
-
-  /**
-   * Checks matchMedia and updates `isMobile`. Also closes the mobile drawer
-   * when we switch to desktop. This is done here as a plain function call
-   * (not inside an effect()) because updating one signal from inside another
-   * signal's reactive context can cause update loops — Angular's docs warn
-   * against this.
-   */
-  private updateMobileState(): void {
-    if (this.mediaQuery) {
-      const newIsMobile = this.mediaQuery.matches;
-      this.isMobile.set(newIsMobile);
-      if (!newIsMobile) {
-        this.drawerVisible.set(false);
-      }
-    }
-  }
-
-  /**
-   * Main navigation toggle button. What it does depends on the current mode:
-   * - Mobile: opens/closes the drawer.
-   * - Desktop: collapses/expands the sidebar (icon-only ↔ full width).
-   *
-   * On desktop, collapsing the sidebar also flips the footer row between a
-   * horizontal and a vertical layout. A normal CSS `transition` can't animate
-   * that (flex-direction isn't animatable), so we wrap the state change in a
-   * View Transition instead — the browser takes a snapshot before and after
-   * and cross-fades between them. We feature-detect it since not all browsers
-   * support it yet.
-   *
-   * The update callback is async and awaits `ApplicationRef.whenStable()`: this
-   * app is zoneless, so a signal write only *schedules* change detection — the
-   * DOM is not updated synchronously. Without awaiting the render, the browser
-   * would capture the "after" snapshot before the layout actually changed and
-   * cross-fade two identical frames (no visible animation, then an abrupt snap).
-   */
-  toggleSidebar(): void {
-    if (this.isMobile()) {
-      this.drawerVisible.update((v) => !v);
-      return;
-    }
-
-    if (typeof document.startViewTransition !== 'function') {
-      this.sidebarCollapsed.update((v) => !v);
-      return;
-    }
-
-    // If the user toggles again before the animation finishes, the browser
-    // cancels the first transition and its `finished` promise rejects. That's
-    // expected, not an error, so we just ignore it here.
-    document
-      .startViewTransition(async () => {
-        this.sidebarCollapsed.update((v) => !v);
-        await this.appRef.whenStable();
-      })
-      .finished.catch(() => undefined);
-  }
+  readonly topbarHidden = signal(this.storage.get(COMPACT_MODE_KEY) !== 'false');
 
   /**
    * Toggles compact mode (shows/hides the topbar).
@@ -135,10 +62,8 @@ export class NavigationStore {
    * Saves the new value to localStorage so it survives a refresh.
    */
   toggleTopbar(): void {
-    const newValue = !this.topbarHidden();
-    this.topbarHidden.set(newValue);
-    if (globalThis.window !== undefined) {
-      localStorage.setItem('ks-layout-compact', String(newValue));
-    }
+    const hidden = !this.topbarHidden();
+    this.topbarHidden.set(hidden);
+    this.storage.set(COMPACT_MODE_KEY, String(hidden));
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { Router } from '@angular/router';
 import { ImpersonationClient } from '@core/api/api-client';
 import { SessionStore } from '@core/state';
@@ -20,9 +20,7 @@ import { AuthManager } from './auth-manager';
  * - isImpersonating and user metadata are derived from SessionStore (single source of truth).
  * - On page refresh, AuthService.initialize() → fetchCurrentUserProfile() restores everything.
  */
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class ImpersonationManager {
   private readonly apiClient = inject(ImpersonationClient);
   private readonly auth = inject(AuthManager);
