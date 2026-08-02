@@ -176,7 +176,8 @@ internal sealed class CreateTransferRequestCommandHandler(
                     notification.Id,
                     NotificationType.TransferRequestCreated,
                     notification.ReferenceId,
-                    payload
+                    payload,
+                    notification.Created
                 )
             );
     }

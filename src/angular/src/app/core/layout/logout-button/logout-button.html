@@ -1,0 +1,22 @@
+<!--
+  `labelHidden()` is what turns the tooltip and the accessible name on, not a separate knob per
+  caller: the tooltip exists precisely because the label is gone, so the two cannot be set
+  inconsistently. Where the label *is* visible it is already the accessible name, and an `aria-label`
+  would silently override it — which is why the attribute is dropped rather than always present.
+-->
+<button
+  pButton
+  severity="danger"
+  variant="text"
+  class="w-full justify-center"
+  [attr.aria-label]="labelHidden() ? t('app.logoutTooltip') : null"
+  [pTooltip]="t('app.logoutTooltip')"
+  [tooltipDisabled]="!labelHidden()"
+  tooltipPosition="right"
+  (click)="auth.logout()"
+>
+  <i class="pi pi-sign-out"></i>
+  @if (!labelHidden()) {
+    {{ t('auth.logout') }}
+  }
+</button>

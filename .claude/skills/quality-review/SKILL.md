@@ -3,7 +3,7 @@ name: quality-review
 description: Use when the user wants a file (or PR) reviewed for bugs, simplification, and modern/best-practice adherence all at once — a whole-file quality review, not just a diff.
 ---
 
-Run `/code-review --fix <target>` (no effort level — use whatever the session's current effort is), where `<target>` is whatever path/file/PR the user gave as an argument (default to the file currently open or discussed if none given). `--fix` applies the findings to the working tree, so every file the review touches gets its fix written, not just reported.
+Run `/code-review --fix <target>` (not `/code-review:code-review`) (no effort level — use whatever the session's current effort is), where `<target>` is whatever path/file/PR the user gave as an argument (default to the file currently open or discussed if none given). `--fix` applies the findings to the working tree, so every file the review touches gets its fix written, not just reported.
 
 Add to the request, verbatim:
 

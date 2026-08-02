@@ -1,45 +1,65 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NgOptimizedImage } from '@angular/common';
+import { Component, computed, inject, linkedSignal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthManager, ImpersonationManager } from '@core/auth';
-import { SubscriptionBanner } from '@core/components/subscription-banner/subscription-banner';
 import { injectT } from '@core/i18n';
-import {
-  ErrorStore,
-  NavigationStore,
-  SessionStore,
-  SubscriptionStore,
-  TransferAlertsStore,
-} from '@core/state';
-import { NotificationBell } from '@shared/components/notification-bell/notification-bell';
-import { UserAvatarMenu } from '@shared/components/user-avatar-menu/user-avatar-menu';
+import { NavigationStore, SessionStore, SubscriptionStore, TransferAlertsStore } from '@core/state';
+import { injectViewTransition } from '@core/utils/view-transition';
 import { WhatsappButton } from '@shared/components/whatsapp-button/whatsapp-button';
 import { MenuItem } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { DrawerModule } from 'primeng/drawer';
-import { Ripple } from 'primeng/ripple';
-import { TooltipModule } from 'primeng/tooltip';
-import { filter } from 'rxjs';
-import { DesktopNavMenu } from './desktop-nav-menu';
-import { getMenuItems, NavMenuItem } from './menu-items';
-import { MobileNavMenu } from './mobile-nav-menu';
+// The declarable, not `DrawerModule`: this is the eagerly-bundled shell, so anything the module
+// re-exports would ship with it unused. Same reasoning as its child components.
+import { Drawer } from 'primeng/drawer';
+import { filter, map } from 'rxjs';
+import { ImpersonationBadge } from './impersonation-badge/impersonation-badge';
+import { LogoutButton } from './logout-button/logout-button';
+import { getMenuItems, NavBadge, NavMenuItem } from './menu-items';
+import { NavMenu } from './nav-menu/nav-menu';
+import { NavToggle } from './nav-toggle/nav-toggle';
+import { NotificationBell } from './notification-bell/notification-bell';
+import { SubscriptionBanner } from './subscription-banner/subscription-banner';
+import { UserAvatarMenu } from './user-avatar-menu/user-avatar-menu';
+
+/**
+ * The three widths the sidebar rail can take, as CSS lengths — see {@link AppShell.railWidth}.
+ *
+ * `collapsed` is deliberately not a Tailwind step: 58px is exactly twice the nav icon's distance
+ * from the rail's left edge, which is what keeps the icons centred without shifting as the rail
+ * animates. nav-menu.html's header comment carries the arithmetic; this is the half it has to match.
+ *
+ * `open` (224px, i.e. `w-56`) is one stop below the usual `w-64` — the labels are short, and 256px
+ * of chrome ate too much of the tables this app is mostly made of.
+ *
+ * `mobile` is zero because the drawer overlays rather than displacing, which lets the topbar and
+ * `<main>` read `--rail` unconditionally instead of branching on `isMobile()` a second and third time.
+ */
+const RAIL_WIDTH = {
+  mobile: '0px',
+  collapsed: '58px',
+  open: '224px',
+} as const;
 
 /**
  * AppShellComponent — Root layout for all authenticated routes.
  *
  * Layout structure:
  * ┌─────────────────────────────────────────────────┐
- * │  Topbar (h-16, glass, hidden in compact mode)   │
+ * │  Topbar (glass, hidden in compact mode)         │
  * ├──────────────┬──────────────────────────────────┤
  * │              │                                  │
  * │    Sidebar   │        <router-outlet>           │
- * │  (w-64/w-16) │                                  │
+ * │ (open/rail)  │                                  │
  * │              │                                  │
  * └──────────────┴──────────────────────────────────┘
  *
+ * No pixel figures here on purpose — they used to be restated in this comment and drifted from the
+ * template within one refactor. The rail width is `railWidth()` below; the breakpoint lives in
+ * NavigationStore.
+ *
  * Responsive behaviour:
- * - Desktop (≥1024px): Fixed sidebar, topbar starts at sidebar edge
- * - Mobile  (<1024px): Full-width topbar with hamburger, sidebar = PrimeNG Drawer overlay
+ * - Desktop: Fixed sidebar, topbar starts at the sidebar edge
+ * - Mobile:  Full-width topbar with hamburger, sidebar = PrimeNG Drawer overlay
  *
  * Compact mode (desktop only):
  * - Topbar is hidden; sidebar gains a logo header + user profile row in footer
@@ -50,95 +70,163 @@ import { MobileNavMenu } from './mobile-nav-menu';
   imports: [
     RouterOutlet,
     RouterLink,
-    DrawerModule,
-    ButtonModule,
-    Ripple,
+    NgOptimizedImage,
+    Drawer,
+    NavToggle,
+    LogoutButton,
     SubscriptionBanner,
-    TooltipModule,
-    MobileNavMenu,
-    DesktopNavMenu,
+    ImpersonationBadge,
+    NavMenu,
     NotificationBell,
     WhatsappButton,
     UserAvatarMenu,
   ],
   templateUrl: './app-shell.html',
-  styleUrl: './app-shell.css',
+  host: {
+    // Publishes the rail geometry to the whole subtree — see `railWidth`.
+    '[style.--rail]': 'railWidth()',
+  },
 })
 export class AppShell {
-  protected readonly sessionStore = inject(SessionStore);
-  protected readonly impersonationService = inject(ImpersonationManager);
+  protected readonly impersonation = inject(ImpersonationManager);
   protected readonly t = injectT();
-  private readonly subscriptionStore = inject(SubscriptionStore);
-  private readonly authService = inject(AuthManager);
-  private readonly router = inject(Router);
-  private readonly navStore = inject(NavigationStore);
-  private readonly errorStore = inject(ErrorStore);
   /** Drives the Transfers menu badge (pending approvals awaiting this user). */
   protected readonly transferAlerts = inject(TransferAlertsStore);
 
+  private readonly sessionStore = inject(SessionStore);
+  private readonly subscriptionStore = inject(SubscriptionStore);
+  private readonly auth = inject(AuthManager);
+  private readonly router = inject(Router);
+  private readonly navStore = inject(NavigationStore);
+  private readonly runViewTransition = injectViewTransition();
+
   // ── Layout signals (forwarded from NavigationStore for template access) ──────
 
-  /** true when viewport < 1024 px. Drives mobile vs desktop layout branches. */
-  readonly isMobile = this.navStore.isMobile;
+  /** Drives the mobile vs desktop layout branches. Breakpoint is NavigationStore's to define. */
+  protected readonly isMobile = this.navStore.isMobile;
 
-  /** Desktop sidebar icon-only mode (w-16). */
-  readonly sidebarCollapsed = this.navStore.sidebarCollapsed;
+  /** Desktop sidebar icon-only rail. Also drives the toggle chevron's rotation. */
+  protected readonly sidebarCollapsed = this.navStore.sidebarCollapsed;
 
   /** Mobile drawer open/closed. Two-way bound to <p-drawer [(visible)]>. */
-  readonly drawerVisible = this.navStore.drawerVisible;
+  protected readonly drawerVisible = this.navStore.drawerVisible;
+
+  /**
+   * The rail's current width, published as the `--rail` custom property on the host.
+   *
+   * One value, three consumers: the topbar's `left`, the rail's own `width`, and `<main>`'s
+   * `margin-left` all read it. They used to be three separate ternaries in the template, each
+   * restating the same two numbers, kept in step only by a comment asking the next reader to move
+   * all three together — and with `w-56` beside `58px`, a grep for one number missed the others.
+   *
+   * The transitions still animate: `--rail` itself is not transitioned (an unregistered custom
+   * property can't be), but changing it changes the computed value of `left`/`width`/`margin-left`,
+   * and those carry the `transition-*` classes.
+   *
+   * Why each width is the number it is: {@link RAIL_WIDTH}.
+   */
+  protected readonly railWidth = computed(() => {
+    if (this.isMobile()) return RAIL_WIDTH.mobile;
+    return this.sidebarCollapsed() ? RAIL_WIDTH.collapsed : RAIL_WIDTH.open;
+  });
 
   /**
    * Whether the topbar should be hidden.
    * Forced to false on mobile — compact mode is desktop-only.
    */
-  readonly topbarHidden = computed(() => !this.isMobile() && this.navStore.topbarHidden());
+  protected readonly topbarHidden = computed(
+    () => !this.isMobile() && this.navStore.topbarHidden(),
+  );
 
   // ── User signals ─────────────────────────────────────────────────────────────
 
-  readonly user = this.sessionStore.user;
-  readonly userInitials = this.sessionStore.userInitials;
-
-  /** Full name of the SuperAdmin who initiated the impersonation, or null when not impersonating. */
-  readonly impersonatorName = computed(() => this.sessionStore.user()?.impersonatorName ?? null);
+  protected readonly user = this.sessionStore.user;
+  protected readonly userInitials = this.sessionStore.userInitials;
 
   // ── Derived presentation signals ─────────────────────────────────────────────
 
   /**
-   * Controls the `rotate-180` class on the desktop sidebar toggle chevron (pi-chevron-left).
-   * Rotates to point right (→) when collapsed, left (←) when expanded.
+   * Navigation menu badges — maps a menu item's routerLink to the count to show on it.
+   *
+   * This is the only place that knows a badge exists: `getMenuItems` matches on routerLink and
+   * never names a feature, so a second source is an entry here and nothing else. The aria label is
+   * built here too, because only this side knows what the number counts.
+   *
+   * An absent entry, not a zero one, is how "no badge" is expressed.
    */
-  readonly toggleRotation = computed(() => this.sidebarCollapsed());
+  private readonly menuBadges = computed<Record<string, NavBadge>>(() => {
+    const badges: Record<string, NavBadge> = {};
+    const pendingTransfers = this.transferAlerts.pendingCount();
 
-  /**
-   * Navigation menu badges — maps routerLink → count.
-   * To add a badge to any menu item, add its routerLink key here.
-   * getMenuItems() reads this map generically; no changes needed there.
-   */
-  private readonly menuBadges = computed<Record<string, number>>(() => ({
-    transfers: this.transferAlerts.pendingCount(),
-  }));
+    if (pendingTransfers) {
+      badges['/transfers'] = {
+        count: pendingTransfers,
+        ariaLabel: this.t('nav.transfersPendingAria', { count: pendingTransfers }),
+      };
+    }
+
+    return badges;
+  });
 
   /**
    * Navigation menu tree — recomputed when session/subscription state or any
    * badge count changes.
    */
-  readonly menuItems = computed(() =>
+  protected readonly menuItems = computed(() =>
     getMenuItems(this.sessionStore, this.subscriptionStore, this.t, this.menuBadges()),
   );
 
   /**
-   * Tracks which parent nav items are expanded in the sidebar.
-   * Uses a Set<key> so toggling is O(1) and Angular change detection only fires
-   * when the entire Set reference changes (immutable update pattern).
+   * URL of the most recent completed navigation.
+   *
+   * Seeded with the URL at construction time so a deep link or a browser refresh runs
+   * through the same code path as an in-app navigation — that case used to need a
+   * separate imperative call alongside the router subscription.
    */
-  readonly expandedItems = signal<Set<string>>(new Set());
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  /**
+   * The one expanded parent nav item, by NavMenuItem.key — null when all are collapsed.
+   *
+   * Accordion: only ever one section is open, so this is a single key rather than a set of
+   * them. A linkedSignal rather than a plain signal because it is both user-writable
+   * (toggleMenuItem) and derived from the active route: landing on a child route has to
+   * open its parent.
+   *
+   * `menuItems` is read *tracked*, so the derivation also re-runs when the menu itself changes.
+   * That matters because `getMenuItems` returns an empty list while SubscriptionStore is still at
+   * its restrictive `PaymentOnly` default — matching a deep link against nothing, and never getting
+   * a second chance, would leave /admin/users with its parent section shut. This read used to be
+   * `untracked` to keep locale changes from re-running route matching; that saved nothing, because
+   * the keys and routerLinks are language-independent, so a rebuild for new labels recomputes the
+   * identical key and linkedSignal drops the write as equal.
+   */
+  protected readonly expandedKey = linkedSignal<string, string | null>({
+    source: this.currentUrl,
+    computation: (url, previous) => {
+      const activeParentKey = this.menuItems().find((item) =>
+        item.children?.some((child) => child.routerLink && url.startsWith(child.routerLink)),
+      )?.key;
+
+      // A route under a parent opens that parent. A route that belongs to no parent (a
+      // top-level item like /products) leaves whatever was open alone — navigating away
+      // from a section shouldn't fold it up behind you.
+      return activeParentKey ?? previous?.value ?? null;
+    },
+  });
 
   /**
    * PrimeNG MenuItem[] for the user profile dropdown (topbar + sidebar footer).
    * Reactively rebuilt whenever locale, mobile state, or topbarHidden changes.
    * — Desktop only: includes the Hide/Show navbar toggle item.
    */
-  readonly userMenuItems = computed<MenuItem[]>(() => {
+  protected readonly userMenuItems = computed<MenuItem[]>(() => {
     const items: MenuItem[] = [
       {
         label: this.t('nav.profile'),
@@ -160,6 +248,9 @@ export class AppShell {
       );
     }
 
+    // The theme switch is no longer an item here — it renders as a segmented control in the menu's
+    // `#start` slot (see UserAvatarMenu), so all three choices stay visible and picking one doesn't
+    // close the popup. It still belongs to this menu because the choice is global and persisted.
     items.push({
       label: this.t('auth.logout'),
       icon: 'pi pi-sign-out',
@@ -170,103 +261,63 @@ export class AppShell {
   });
 
   /**
-   * Exit impersonation and return to SuperAdmin session
+   * Mobile: opens/closes the drawer. Desktop: collapses/expands the sidebar.
+   *
+   * Wrapped in a View Transition because collapsing also flips the compact footer row between a
+   * horizontal and a vertical layout, and `flex-direction` is not animatable by CSS — the browser
+   * cross-fades a before/after snapshot instead. The rail's own width animates via `transition-*`
+   * either way, so this is purely about the parts CSS cannot reach.
    */
-  exitImpersonation(): void {
-    this.impersonationService.exitImpersonation();
+  protected toggleSidebar(): void {
+    this.runViewTransition(() => this.navStore.toggleSidebar());
   }
 
-  constructor() {
-    // Auto-expand the correct parent menu item when navigating directly to a child
-    // route (e.g. deep-link or browser refresh).
-    // takeUntilDestroyed() (no arg) resolves DestroyRef from the current injection
-    // context — safe here because constructor runs inside the injection context.
-    this.router.events
-      .pipe(
-        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-        takeUntilDestroyed(),
-      )
-      .subscribe((event: NavigationEnd) => {
-        this.expandParentForActiveRoute(event.urlAfterRedirects);
-        // Close mobile drawer on any navigation (covers logo click via routerLink)
-        if (this.isMobile()) {
-          this.navStore.drawerVisible.set(false);
-        }
+  /** Expand or collapse a parent menu item. Leaf items have no key and never reach here. */
+  protected toggleMenuItem(item: NavMenuItem): void {
+    const key = item.key;
+    if (!key) {
+      return;
+    }
+
+    // The collapsed rail has no room for a child list and drops it, so a bare toggle here was a
+    // dead click: the only entries with children are Management and Platform Management, which
+    // means every /admin/* and /platform/* page was unreachable from the nav until the user
+    // happened to re-open the rail from the header chevron. Opening a section opens the rail with
+    // it — the same View Transition the chevron uses, since this flips the footer row too.
+    if (this.sidebarCollapsed()) {
+      this.runViewTransition(() => {
+        this.navStore.sidebarCollapsed.set(false);
+        this.expandedKey.set(key);
       });
-
-    // Also run once on initial load so the active parent is pre-expanded.
-    this.expandParentForActiveRoute(this.router.url);
-  }
-
-  /**
-   * Expand parent menu item if current route matches any child
-   */
-  private expandParentForActiveRoute(url: string): void {
-    const items = this.menuItems();
-
-    for (const item of items) {
-      if (item.children) {
-        // Check if any child route matches current URL
-        const hasActiveChild = item.children.some(
-          (child) => child.routerLink && url.startsWith(child.routerLink),
-        );
-
-        if (hasActiveChild) {
-          const expanded = this.expandedItems();
-          const newExpanded = new Set(expanded);
-          newExpanded.add(item.key!);
-          this.expandedItems.set(newExpanded);
-          break; // Only expand one parent
-        }
-      }
-    }
-  }
-
-  /**
-   * Toggle sidebar
-   */
-  toggleSidebar(): void {
-    this.navStore.toggleSidebar();
-  }
-
-  /**
-   * Toggle parent menu item expansion
-   */
-  toggleMenuItem(item: NavMenuItem): void {
-    const expanded = this.expandedItems();
-    const newExpanded = new Set(expanded);
-
-    if (newExpanded.has(item.key!)) {
-      newExpanded.delete(item.key!);
-    } else {
-      newExpanded.add(item.key!);
+      return;
     }
 
-    this.expandedItems.set(newExpanded);
+    // Accordion: opening a section closes whichever one was open, and tapping the open
+    // section closes it.
+    this.expandedKey.update((current) => (current === key ? null : key));
   }
 
   /**
-   * Check if menu item is expanded
+   * Dismiss the mobile drawer after the user taps something inside it.
+   *
+   * Deliberately does *not* navigate: the drawer's links are real routerLinks and already
+   * do that. (The previous version fired router.navigate() on top of the anchor's own
+   * navigation, so every tap started two — the first getting cancelled by the second.)
+   *
+   * Bound to the tap rather than to a NavigationEnd because tapping the entry for the page
+   * you are already on has to close the drawer too, and that navigation is skipped, not
+   * completed — so no router event arrives.
    */
-  isExpanded(item: NavMenuItem): boolean {
-    return this.expandedItems().has(item.key!);
+  protected closeMobileDrawer(): void {
+    this.navStore.drawerVisible.set(false);
   }
 
   /**
-   * Navigate to a route and auto-close mobile drawer
+   * End the session. Page-scoped state (validation errors, the global dialog) is not cleared here:
+   * `AuthManager.logout()` navigates to /login, and `provideNavigationReset()` clears it on every
+   * NavigationStart — doing it again here would give one reset rule two owners.
    */
-  navigate(route: string): void {
-    this.router.navigate([route]);
-    if (this.isMobile()) {
-      this.navStore.drawerVisible.set(false);
-    }
-  }
-
-  /**
-   * Logout
-   */
-  logout(): void {
-    this.authService.logout();
-    this.errorStore.clearErrors();
+  protected logout(): void {
+    this.auth.logout();
   }
 }

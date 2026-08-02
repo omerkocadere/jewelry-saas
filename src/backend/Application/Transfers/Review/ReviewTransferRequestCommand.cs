@@ -146,7 +146,13 @@ internal sealed class ReviewTransferRequestCommandHandler(
         foreach (var notification in notifications)
             notificationEventBus.Publish(
                 notification.RecipientUserId,
-                new NotificationSseEvent(notification.Id, notificationType, notification.ReferenceId, payload)
+                new NotificationSseEvent(
+                    notification.Id,
+                    notificationType,
+                    notification.ReferenceId,
+                    payload,
+                    notification.Created
+                )
             );
 
         return Result.Success();

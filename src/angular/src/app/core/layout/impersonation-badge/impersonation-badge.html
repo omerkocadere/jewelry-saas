@@ -1,0 +1,56 @@
+<!-- The tenant name lives in the sr-only line below, not on this icon.
+
+     It used to hang off the icon's `pTooltip` with `tooltipEvent="both"`, which was dead config: an
+     <i> is not focusable, so the focus half could never fire and the tooltip stayed hover-only. That
+     left the collapsed rail — where this icon is the *entire* badge — with no accessible text at
+     all. Announcing it as text instead is reachable without a pointer and without inventing a
+     focusable non-control.
+
+     The tooltip stays for pointer users, where the visible text is either absent (collapsed rail,
+     phone) or truncated. -->
+<i
+  aria-hidden="true"
+  class="pi pi-eye text-accent-warn shrink-0 text-sm"
+  [pTooltip]="viewingAsLabel()"
+  tooltipPosition="right"
+></i>
+
+<!-- Unconditional, and the badge's only accessible name: the visible copy below is dropped entirely
+     under `sm` and never rendered at all on the collapsed rail. -->
+<span class="sr-only">{{ viewingAsLabel() }}</span>
+
+@if (showDetails()) {
+  <!-- Dropped below `sm`, not truncated. On a phone this chip shares the topbar with the brand
+       mark and three actions; the ~50px it would get renders "Topalo…", which tells you less than
+       the icon does. `aria-hidden` because the sr-only line above already carries this text — the
+       two must not both be announced. -->
+  <div class="min-w-0 flex-1 flex-col hidden sm:flex">
+    <span aria-hidden="true" class="text-xs font-bold text-color leading-tight truncate">{{
+      viewingAsLabel()
+    }}</span>
+    @if (impersonatorName(); as name) {
+      <span class="text-xs text-accent-warn leading-tight truncate">{{
+        t('app.impersonatedBy', { name })
+      }}</span>
+    }
+  </div>
+
+  <!-- The small size resolves to an icon-only width of 1.75rem — 28px, well under the touch minimum,
+       and on mobile this badge lives in the topbar. `touch-target` buys the missing 16px as an
+       invisible hit area inside the chip's own padding. -->
+  <button
+    pButton
+    iconOnly
+    size="small"
+    severity="warn"
+    variant="text"
+    rounded
+    class="touch-target"
+    [attr.aria-label]="t('app.exitImpersonationAria')"
+    [pTooltip]="t('app.exitImpersonationTooltip')"
+    [tooltipPosition]="tooltipPosition()"
+    (click)="impersonation.exitImpersonation()"
+  >
+    <i class="pi pi-sign-out"></i>
+  </button>
+}

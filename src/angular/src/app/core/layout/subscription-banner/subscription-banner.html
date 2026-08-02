@@ -1,0 +1,27 @@
+@if (store.showPaymentBanner()) {
+  <p-message [severity]="alert.look().messageSeverity" class="mb-6">
+    <!-- Stacks on a phone. The message is a full sentence, so side-by-side leaves it a column
+         barely wide enough for two words. `min-w-0` on the text: a flex child defaults to
+         `min-width: auto` and refuses to shrink below its content, which is what pushes the
+         button off-screen instead of wrapping the sentence. -->
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3 w-full">
+      <span class="flex-1 min-w-0">{{ alert.text().message }}</span>
+      <!-- The state is for everyone; the action is not. A role that cannot open /payment gets the
+           one thing it can act on instead of a button that 403s — see SubscriptionAlert.canPay. -->
+      @if (alert.canPay()) {
+        <button
+          pButton
+          [severity]="alert.look().severity"
+          class="shrink-0 w-full sm:w-auto justify-center"
+          (click)="goToPayment()"
+        >
+          {{ t('subscription.banner.payButton') }}
+        </button>
+      } @else {
+        <span class="shrink-0 text-sm font-medium">{{
+          t('subscription.banner.contactAdmin')
+        }}</span>
+      }
+    </div>
+  </p-message>
+}

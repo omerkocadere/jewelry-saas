@@ -564,24 +564,33 @@ public sealed record SubscriptionStatusDto
 `SubscriptionStore` (`core/state/subscription.store.ts`) — signal-based reactive store fed by the response interceptor. Defaults to a deny-by-default state until the first response arrives.
 
 ```typescript
-@Injectable({ providedIn: "root" })
+// Status, accessLevel, daysRemaining, isTrial and isVip arrive together on one response,
+// so they are held as ONE signal — they can never be observed half-applied.
+const UNKNOWN_SUBSCRIPTION = {
+  status: "Inactive",
+  daysRemaining: null,
+  accessLevel: "PaymentOnly",
+  isTrial: false,
+  isVip: false,
+};
+
+@Service()
 export class SubscriptionStore {
-  readonly status = signal<SubscriptionStatus>("Inactive");
-  readonly accessLevel = signal<AccessLevel>("PaymentOnly");
-  readonly daysRemaining = signal<number | null>(null);
-  readonly isTrial = signal(false);
-  readonly isVip = signal(false);
+  readonly #state = signal(UNKNOWN_SUBSCRIPTION);
+  readonly isVip = computed(() => this.#state().isVip);
 
-  // VIP overrides: Full access regardless of underlying AccessLevel
-  readonly isReadOnly = computed(() => !this.isVip() && this.accessLevel() === "ReadOnly");
-  readonly isPaymentOnly = computed(() => !this.isVip() && this.accessLevel() === "PaymentOnly");
-  readonly canEdit = computed(() => this.isVip() || this.accessLevel() === "Full");
+  // VIP overrides: full access regardless of the underlying AccessLevel
+  readonly isReadOnly = computed(() => this.#accessLevel() === "ReadOnly" && !this.isVip());
+  readonly isPaymentOnly = computed(() => this.#accessLevel() === "PaymentOnly" && !this.isVip());
+  readonly canEdit = computed(() => this.#accessLevel() === "Full" || this.isVip());
 
-  // No banners/notifications shown for VIP tenants
-  readonly showPaymentBanner = computed(
-    () => !this.isVip() && (this.accessLevel() === "ReadOnly" || this.accessLevel() === "PaymentOnly"),
-  );
-  readonly showNotification = computed(() => !this.isVip() && this.accessLevel() !== "Full");
+  // Banner and notification are driven by STATUS, not access level. No banners for VIP tenants.
+  readonly showPaymentBanner = computed(() => /* Suspended | Inactive */);
+  readonly showNotification = computed(() => /* Active&&days<=5 | Overdue | Suspended | Inactive */);
+
+  // Restrictive defaults on logout too, so the next session can't inherit the previous
+  // user's access level before its first response lands.
+  reset(): void { this.#state.set(UNKNOWN_SUBSCRIPTION); }
 }
 ```
 
@@ -594,7 +603,8 @@ export class SubscriptionStore {
 | Component                       | Purpose                                              |
 | ------------------------------- | ---------------------------------------------------- |
 | `SubscriptionBanner`            | Warning banner for `Overdue` / `Suspended`           |
-| `NotificationBell` (`shared/components/notification-bell`) | Merged bell — subscription status section (TenantAdmin only) rendered above the transfer-request notification list, one shared badge/popover (formerly a separate `SubscriptionNotifications` bell) |
+| `NotificationBell` (`core/layout/notification-bell`) | Merged bell — subscription status section (TenantAdmin only) rendered above the transfer-request notification list, one shared badge/popover (formerly a separate `SubscriptionNotifications` bell) |
+| `SubscriptionAlert` (`core/layout/subscription-alert.ts`) | View model turning subscription state into a severity, an icon and localized copy. Shared by `NotificationBell` and `SubscriptionBanner` so the bell's dot colour and the banner cannot disagree. `SubscriptionStore` holds state only. |
 | `SubscriptionView`              | Unified subscription management panel                |
 | `subscription-plans` (platform) | SuperAdmin CRUD for `SubscriptionPlan` catalog       |
 | `SubscriptionRequiredDirective` | Disables form controls when not Full access          |

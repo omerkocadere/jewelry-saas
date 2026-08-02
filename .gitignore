@@ -20,3 +20,6 @@ obj/
 
 # Claude Code local worktrees (session-scoped checkouts, never committed)
 .claude/worktrees/
+
+# Playwright MCP output (browser screenshots, console/page dumps from local UI checks)
+.playwright-mcp/

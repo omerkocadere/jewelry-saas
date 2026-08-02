@@ -50,7 +50,7 @@ hiç sekme değiştirmeden sayfayı açık/görünür bırakırsa hiç tetiklenm
 3. **Şablon — `product-detail.html`:** Fiyatın yakınında küçük, sessiz bir ibare:
    ```html
    @if (lastFetchedAt(); as t) {
-     <span class="text-xs text-surface-500">
+     <span class="text-xs text-muted-color">
        {{ t('productDetail.priceAsOf') }} {{ t | date: 'HH:mm' }}
      </span>
    }

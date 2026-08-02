@@ -10,7 +10,15 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 /// <param name="Type">The category of notification (e.g. transfer request created/approved/rejected).</param>
 /// <param name="ReferenceId">The ID of the related entity (e.g. TransferRequestId).</param>
 /// <param name="Payload">JSON-serialised event payload string.</param>
-public sealed record NotificationSseEvent(int NotificationId, NotificationType Type, int ReferenceId, string Payload);
+/// <param name="Created">Server timestamp the notification was persisted at — lets the frontend
+/// render a consistent "time ago" regardless of the client clock.</param>
+public sealed record NotificationSseEvent(
+    int NotificationId,
+    NotificationType Type,
+    int ReferenceId,
+    string Payload,
+    DateTimeOffset Created
+);
 
 /// <summary>
 /// In-process pub/sub bus that delivers real-time notification events to SSE-connected users.

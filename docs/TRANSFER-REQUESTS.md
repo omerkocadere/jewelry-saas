@@ -330,7 +330,7 @@ The frontend parses `Payload` per `Type` to render the rich line, and uses `Refe
 | `features/transfers/transfer-detail-dialog/transfer-detail-dialog.ts` | Detail view + approve / reject / cancel actions (`canReview` / `canCancel`); shows total item count + total gross weight + per-item gross weight; **Excel export** button (raw `HttpClient` blob → `FileDownloadHelper`); item preview opens the Large image variant |
 | `features/transfers/routes.ts`                            | `TRANSFER_ROUTES` — lazy-loaded under `/transfers`  |
 | `features/transfers/transfer-role.guard.ts`               | Functional guard — redirects to `/` if not `canManageStore()` |
-| `shared/components/notification-bell/notification-bell.ts`| Bell — event feed (created/approved/rejected), unread **dot**, mark-all-read, clear-all, row→detail-modal. Appears in the topbar (normal mode) and in the sidebar footer (compact/topbar-hidden mode). |
+| `core/layout/notification-bell/notification-bell.ts`| Bell — event feed (created/approved/rejected), unread **dot**, mark-all-read, clear-all, row→detail-modal. Appears in the topbar (normal mode) and in the sidebar footer (compact/topbar-hidden mode). |
 | `core/services/notification-manager.ts`                   | SSE `EventSource` client (singleton); `notifications`/`unreadCount` signals; `markAllRead` / `markOneRead` / `clearAll` |
 | `core/services/transfer-alerts-store.ts`                  | Derives the **sidebar "Transfers" badge** = count of Pending requests awaiting the user; refreshed on SSE + own actions |
 

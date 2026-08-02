@@ -1,0 +1,21 @@
+<!--
+  One chevron and one rotation rule covers both shells, because the arrow always points at what the
+  click will do: left to close, right to open. The two copies this replaces used opposite base icons
+  (`chevron-right` on mobile, `chevron-left` on desktop) and therefore opposite rotation conditions,
+  which is why nobody noticed they had drifted apart.
+
+  Only `rotate` is slow; the hover colours stay at 300ms. A single `transition-all duration-[1s]`
+  would drag the background fade out to a second too and feel unresponsive.
+-->
+<button
+  type="button"
+  pRipple
+  (click)="toggled.emit()"
+  [attr.aria-label]="t('app.toggleSidebarAria')"
+  [attr.aria-expanded]="open()"
+  class="cursor-pointer relative w-7 h-7 rounded-lg flex items-center justify-center text-muted-color hover:bg-emphasis hover:text-color transition-[rotate,background-color,color] duration-[1s,300ms,300ms] bg-content/80 backdrop-blur border border-surface shadow-sm"
+  [class]="touch() ? 'touch-target' : ''"
+  [class.rotate-180]="!open()"
+>
+  <i class="pi pi-chevron-left text-lg"></i>
+</button>

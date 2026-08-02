@@ -67,7 +67,7 @@
 | Technology      | Purpose                                              |
 | --------------- | ---------------------------------------------------- |
 | Angular 21      | Standalone components, signal-based reactivity       |
-| PrimeNG 21      | UI component library (DataTable, Dialog, FileUpload) |
+| PrimeNG 22      | UI component library (DataTable, Dialog, FileUpload) |
 | Tailwind CSS v4 | Utility-first styling + `tailwindcss-primeui`        |
 | Transloco v8    | i18n (Turkish, English, German)                      |
 | NSwag           | Type-safe API client generation from OpenAPI spec    |
@@ -635,7 +635,7 @@ src/angular/src/app/
 /p/:shortCode        → redirect to /product/:shortCode
 /kiosk               → [authGuard] KioskComponent (no AppShell)
 
-[authGuard] AppShellComponent:
+[authGuard] AppShell:
   /home              → Home
   /profile           → UserProfile
   /payment           → SubscriptionPayment

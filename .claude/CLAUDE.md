@@ -4,7 +4,7 @@
 marketing content, publish to social. Many stores share one instance under **strict tenant isolation**.
 
 **Stack:** .NET 10 (Minimal API, EF Core, MediatR, Mapster) + Angular 22 (standalone, zoneless,
-PrimeNG, Tailwind v4) + NSwag.
+PrimeNG 22, Tailwind v4) + NSwag.
 **Structure:** `src/backend/{Domain,Application,Infrastructure,Api}` (dependencies flow inward,
 Infrastructure implements Application interfaces) · `src/angular` · `docs/` · `tools/`
 
@@ -132,5 +132,9 @@ dotnet ef database update  --project src/backend/Infrastructure --startup-projec
 
 **Config & API keys** → `src/backend/Api/.env` (git-ignored, loaded by DotNetEnv at startup). Nested
 keys use `__`, e.g. `ConnectionStrings__ProdConnection`.
+
+**Browser-test login** → read `KUYUMSMART_TEST_EMAIL` / `KUYUMSMART_TEST_PASSWORD` from the env
+(`.claude/settings.local.json`, git-ignored) when a test needs a session — don't ask, never commit
+the values. Single-tenant account; isolation tests need a second one.
 
 **Target:** .NET 10 / C# 14 / Angular 22 · **Updated:** August 2026

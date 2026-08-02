@@ -144,7 +144,7 @@ ImpersonatorId  // null if not impersonating
 │  Angular (auth.service.ts)                                           │
 │  ⑤ switchMap → GET /api/Users/profile                                │
 │     Browser automatically sends the cookie                           │
-│  ⑥ Response: UserProfileDto → SessionStore.setUser() + setRoles()    │
+│  ⑥ Response: UserProfileDto → SessionStore.setUser()                 │
 │  ⑦ LanguageService.syncFromProfile()                                 │
 │  ⑧ crossTab.broadcast({ type: 'LOGIN' })                            │
 │  ⑨ Router navigates to returnUrl or /home                            │
@@ -458,20 +458,28 @@ KuyumSmart does **not** use `UseAntiforgery()` or `withXsrfConfiguration()`. Thi
 
 **File**: `src/angular/src/app/core/state/session.store.ts`
 
-| Name              | Type                     | Source                                         |
-| ----------------- | ------------------------ | ---------------------------------------------- |
-| `user`            | `UserProfileDto \| null` | Backend profile response                       |
-| `roles`           | `string[]`               | `linkedSignal` — auto-resets when user changes |
-| `permissions`     | `string[]`               | `linkedSignal` — auto-resets when user changes |
-| `isAuthenticated` | `computed`               | `user !== null && !!user.email`                |
-| `isTenantAdmin`   | `linkedSignal`           | `roles.includes(AppRoles.TenantAdmin)`         |
-| `isSuperAdmin`    | `linkedSignal`           | `roles.includes(AppRoles.SuperAdmin)`          |
-| `isAnyAdmin`      | `computed`               | `isTenantAdmin() \|\| isSuperAdmin()`          |
-| `isImpersonating` | `computed`               | `user?.isImpersonating ?? false`               |
-| `tenantCurrency`  | `computed`               | `user?.preferredCurrency ?? 'TRY'`             |
-| `userInitials`    | `computed`               | `firstName[0] + lastName[0]`                   |
+`#user` is the only writable signal. Everything below is `computed` from it, so a single
+`setUser()` updates the whole session and nothing can be left holding the previous identity's data.
 
-**Single source of truth**: All auth state derives from the backend profile. No client-side token storage, no localStorage, no sessionStorage.
+| Name              | Source                                              |
+| ----------------- | --------------------------------------------------- |
+| `user`            | Backend profile response (the one writable signal)  |
+| `isAuthenticated` | `user !== null && !!user.email`                     |
+| `isTenantAdmin`   | `user.roles` includes `AppRoles.TenantAdmin`        |
+| `isSuperAdmin`    | `user.roles` includes `AppRoles.SuperAdmin`         |
+| `isStoreStaff`    | `user.roles` includes `AppRoles.StoreStaff`         |
+| `isStockOfficer`  | `user.roles` includes `AppRoles.StockOfficer`       |
+| `isAnyAdmin`      | `isTenantAdmin() \|\| isSuperAdmin()`               |
+| `canManageStore`  | `isTenantAdmin() \|\| isStockOfficer()`             |
+| `storeId`         | `user?.storeId ?? null` (store-scoped roles only)   |
+| `enabledModules`  | `user?.enabledModules ?? []` (tenant plan modules)  |
+| `isImpersonating` | `user?.isImpersonating ?? false`                    |
+| `userInitials`    | `firstName[0] + lastName[0]`                        |
+
+Store-scoped checks take an argument, so they are methods rather than signals:
+`canEditProduct(storeId)`, `canMarkSold(storeId)`, `hasModule('Rfid')`.
+
+**Single source of truth**: All auth state derives from the backend profile. No client-side token storage, no localStorage, no sessionStorage. Gating is by **role and plan module** — there is no permission-string API.
 
 ---
 

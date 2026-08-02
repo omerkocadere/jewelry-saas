@@ -1,6 +1,5 @@
 import type { TranslateFn } from '@core/i18n';
-import { SessionStore } from '../../core/state';
-import { SubscriptionStore } from '../../core/state/subscription.store';
+import { SessionStore, SubscriptionStore } from '@core/state';
 
 export interface NavMenuItem {
   label: string;
@@ -8,22 +7,86 @@ export interface NavMenuItem {
   description?: string;
   routerLink?: string;
   children?: NavMenuItem[];
-  expanded?: boolean; // For parent items collapse state
-  /** Stable key for tracking expanded state (must not change with language). */
+  /**
+   * Stable key for tracking expanded state (must not change with language).
+   * Only parent items carry one — it's what AppShell.expandedKey holds.
+   */
   key?: string;
-  /** When true the item is rendered as non-clickable with a "coming soon" badge. */
+  /** When true the feature itself is not live yet: rendered dimmed and `aria-disabled`, with
+   *  {@link unavailableReason} as the tooltip and accessible name. No badge is drawn — the reason
+   *  text carries it, so the collapsed rail and touch (no hover) are covered too. */
   disabled?: boolean;
   /** When true the module is not in the tenant's plan: rendered non-clickable with a lock icon (upsell cue). */
   locked?: boolean;
-  /** Optional notification count rendered as a right-aligned badge (omitted when falsy). */
+  /** Why a `disabled`/`locked` item can't be opened. Written by {@link decorate}; feeds both the
+   *  tooltip and the accessible name, so the two cannot disagree. */
+  unavailableReason?: string;
+  /** Notification count rendered as a right-aligned badge. Both badge fields are written by
+   *  {@link decorate}, never by the factory itself. */
   badgeCount?: number;
+  /** Screen-reader text for `badgeCount` — see {@link NavBadge.ariaLabel}. */
+  badgeAriaLabel?: string;
 }
 
+/**
+ * Gold on the active item, via `accent-primary` rather than a numbered stop: `primary-800` measured
+ * 6.47:1 in light but 2.10:1 in dark, so the active item was unreadable there. The token carries the
+ * right stop for each scheme.
+ *
+ * The colour is repeated under `hover:` because `bg-emphasis` is a *pair* — it sets a background and
+ * the text colour that belongs on it. As `hover:bg-emphasis` that becomes a `.class:hover` rule,
+ * which outranks a plain class no matter the source order, so hovering the active item washed the
+ * gold back to body text. Stating the hover colour puts both rules at the same specificity.
+ */
 export const NAV_ACTIVE_CLASS =
-  'bg-surface-100 text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md';
+  'bg-emphasis text-accent-primary hover:text-accent-primary font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-accent-primary after:rounded-r-md';
 
-export function isNavItemExpanded(item: NavMenuItem, expandedItems: Set<string>): boolean {
-  return item.key !== undefined && expandedItems.has(item.key);
+/** A notification count to hang off a menu item, addressed by that item's `routerLink`. */
+export interface NavBadge {
+  count: number;
+  /**
+   * Screen-reader text for the count. The badge renders a bare number, which says nothing about what
+   * it counts — and on the collapsed rail it degrades to a coloured dot with no number at all.
+   * Supplied by the caller rather than derived here, so the wording can stay specific to whatever
+   * source populated the badge.
+   */
+  ariaLabel: string;
+}
+
+/**
+ * Fills in everything the factory above deliberately doesn't know: the caller's badges (matched on
+ * `routerLink`) and the reason a `disabled`/`locked` row can't be opened.
+ *
+ * Both are a single pass at the end rather than lookups inside the factory. That way the factory
+ * never names an individual feature — adding a second badge source is a change in the caller alone,
+ * which is what its doc claimed while it was in fact reading one hardcoded `'transfers'` key — and
+ * the unavailable reason is resolved once per build instead of twice per row per change detection
+ * (the template used to call a method for the tooltip and again for the `aria-label`).
+ *
+ * One walk, not two: the two concerns are independent but the traversal isn't, and a second
+ * recursion over the same tree is the kind of thing that silently stops matching the first.
+ *
+ * `disabled` (not built yet) outranks `locked` (not in the tenant's plan).
+ *
+ * Mutates in place: every item was constructed fresh a few lines above, so there is nothing shared
+ * to copy defensively away from.
+ */
+function decorate(items: NavMenuItem[], badges: Record<string, NavBadge>, t: TranslateFn): void {
+  for (const item of items) {
+    const badge = item.routerLink ? badges[item.routerLink] : undefined;
+    if (badge) {
+      item.badgeCount = badge.count;
+      item.badgeAriaLabel = badge.ariaLabel;
+    }
+
+    if (item.disabled || item.locked) {
+      item.unavailableReason = item.disabled ? t('nav.inactive') : t('nav.moduleLocked');
+    }
+
+    if (item.children) {
+      decorate(item.children, badges, t);
+    }
+  }
 }
 
 /**
@@ -32,9 +95,9 @@ export function isNavItemExpanded(item: NavMenuItem, expandedItems: Set<string>)
  * @param session - User session information
  * @param subscription - Subscription status information
  * @param t - Translation function from injectT()
- * @param badges - Optional map of routerLink → badge count; any menu item whose
- *   `routerLink` has a positive entry in this map will render a badge.
- *   Add new badge sources in AppShell.menuBadges — no changes needed here.
+ * @param badges - Optional map of routerLink → {@link NavBadge}; any menu item whose `routerLink`
+ *   has an entry renders a badge. Add new badge sources in AppShell.menuBadges — no changes needed
+ *   here.
  *
  * CRITICAL: PaymentOnly users (inactive subscription) should NOT see navigation menu.
  * They should be automatically redirected to payment page by interceptor.
@@ -44,7 +107,7 @@ export function getMenuItems(
   session: SessionStore,
   subscription: SubscriptionStore,
   t: TranslateFn,
-  badges: Record<string, number> = {},
+  badges: Record<string, NavBadge> = {},
 ): NavMenuItem[] {
   // PaymentOnly users: Return empty menu (they should be at /subscription/payment anyway)
   if (subscription.isPaymentOnly()) {
@@ -71,22 +134,17 @@ export function getMenuItems(
     },
   ];
 
-  // Transfers — visible to TenantAdmin and StockOfficer
-  if (session.canManageStore()) {
-    items.push({
-      label: t('nav.transfers'),
-      icon: 'pi pi-arrow-right-arrow-left',
-      description: t('nav.desc.transfers'),
-      routerLink: '/transfers',
-      badgeCount: (badges['transfers'] ?? 0) > 0 ? badges['transfers'] : undefined,
-    });
-  }
-
-  // Inventory is restricted to TenantAdmin and StockOfficer.
+  // Store-management section — TenantAdmin and StockOfficer only.
   // Module-gated items render locked (non-clickable, lock icon) when the plan lacks the module —
   // mirrors the backend ModuleGateBehaviour so users never click into a "module not enabled" error.
   if (session.canManageStore()) {
     items.push(
+      {
+        label: t('nav.transfers'),
+        icon: 'pi pi-arrow-right-arrow-left',
+        description: t('nav.desc.transfers'),
+        routerLink: '/transfers',
+      },
       {
         label: t('nav.inventory'),
         icon: 'pi pi-wifi',
@@ -122,7 +180,6 @@ export function getMenuItems(
       label: t('nav.management'),
       icon: 'pi pi-cog',
       key: 'admin',
-      expanded: false,
       children: [
         {
           label: t('nav.stores'),
@@ -170,7 +227,6 @@ export function getMenuItems(
       label: t('nav.platformManagement'),
       icon: 'pi pi-cog',
       key: 'platform',
-      expanded: false,
       children: [
         {
           label: t('nav.dashboard'),
@@ -224,5 +280,6 @@ export function getMenuItems(
     });
   }
 
+  decorate(items, badges, t);
   return items;
 }
