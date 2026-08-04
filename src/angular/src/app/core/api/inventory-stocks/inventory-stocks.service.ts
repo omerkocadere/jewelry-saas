@@ -5,25 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type {
   GetInventoryScanProductsParams,
@@ -33,17 +20,14 @@ import type {
   PaginatedListOfInventoryStockReportDto,
   QrScanLiveDto,
   RegisterQrScanItemCommand,
-  StartQrScanCommand
+  StartQrScanCommand,
 } from '../models';
-
-
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -55,7 +39,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -114,9 +98,7 @@ function filterParams(
       const filtered = value.filter(
         (item) =>
           item != null &&
-          (typeof item === 'string' ||
-            typeof item === 'number' ||
-            typeof item === 'boolean'),
+          (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean'),
       ) as Array<string | number | boolean>;
       if (filtered.length) {
         filteredParams[key] = filtered;
@@ -129,9 +111,7 @@ function filterParams(
       filteredParams[key] = preserveRequiredNullables ? null : '';
     } else if (
       value != null &&
-      (typeof value === 'string' ||
-        typeof value === 'number' ||
-        typeof value === 'boolean')
+      (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
     ) {
       filteredParams[key] = value;
     }
@@ -139,345 +119,375 @@ function filterParams(
   return filteredParams;
 }
 
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class InventoryStocksService {
   private readonly http = inject(HttpClient);
-/**
- * Returns a paginated list of completed inventory stock snapshots for the current tenant. Supports filtering by date range and search term.
- * @summary List inventory stock snapshots
- */
- getInventoryStockList<TData = PaginatedListOfInventoryStockReportDto>(params?: GetInventoryStockListParams, options?: HttpClientBodyOptions): Observable<TData>;
- getInventoryStockList<TData = PaginatedListOfInventoryStockReportDto>(params?: GetInventoryStockListParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getInventoryStockList<TData = PaginatedListOfInventoryStockReportDto>(params?: GetInventoryStockListParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Returns a paginated list of completed inventory stock snapshots for the current tenant. Supports filtering by date range and search term.
+   * @summary List inventory stock snapshots
+   */
   getInventoryStockList<TData = PaginatedListOfInventoryStockReportDto>(
-    params?: GetInventoryStockListParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: GetInventoryStockListParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getInventoryStockList<TData = PaginatedListOfInventoryStockReportDto>(
+    params?: GetInventoryStockListParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getInventoryStockList<TData = PaginatedListOfInventoryStockReportDto>(
+    params?: GetInventoryStockListParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getInventoryStockList<TData = PaginatedListOfInventoryStockReportDto>(
+    params?: GetInventoryStockListParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/InventoryStocks`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/InventoryStocks`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/InventoryStocks`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/InventoryStocks`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/InventoryStocks`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/InventoryStocks`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * Retrieves the summary report of a completed inventory scan, including total product count, matched and unmatched quantities.
- * @summary Get inventory scan report
- */
- getInventoryScanReport<TData = InventoryStockReportDto>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- getInventoryScanReport<TData = InventoryStockReportDto>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getInventoryScanReport<TData = InventoryStockReportDto>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Retrieves the summary report of a completed inventory scan, including total product count, matched and unmatched quantities.
+   * @summary Get inventory scan report
+   */
   getInventoryScanReport<TData = InventoryStockReportDto>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getInventoryScanReport<TData = InventoryStockReportDto>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getInventoryScanReport<TData = InventoryStockReportDto>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getInventoryScanReport<TData = InventoryStockReportDto>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/InventoryStocks/${id}`,{
+      return this.http.get<TData>(`/api/InventoryStocks/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/InventoryStocks/${id}`,{
+      return this.http.get<TData>(`/api/InventoryStocks/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/InventoryStocks/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/InventoryStocks/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Returns a paginated list of products that were scanned during a specific inventory session, including quantities and discrepancies.
- * @summary Get scanned products for an inventory stock
- */
- getInventoryScanProducts<TData = PaginatedListOfInventoryProductDto>(inventoryStockId: number,
-    params: GetInventoryScanProductsParams, options?: HttpClientBodyOptions): Observable<TData>;
- getInventoryScanProducts<TData = PaginatedListOfInventoryProductDto>(inventoryStockId: number,
-    params: GetInventoryScanProductsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getInventoryScanProducts<TData = PaginatedListOfInventoryProductDto>(inventoryStockId: number,
-    params: GetInventoryScanProductsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Returns a paginated list of products that were scanned during a specific inventory session, including quantities and discrepancies.
+   * @summary Get scanned products for an inventory stock
+   */
   getInventoryScanProducts<TData = PaginatedListOfInventoryProductDto>(
     inventoryStockId: number,
-    params: GetInventoryScanProductsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params: GetInventoryScanProductsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getInventoryScanProducts<TData = PaginatedListOfInventoryProductDto>(
+    inventoryStockId: number,
+    params: GetInventoryScanProductsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getInventoryScanProducts<TData = PaginatedListOfInventoryProductDto>(
+    inventoryStockId: number,
+    params: GetInventoryScanProductsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getInventoryScanProducts<TData = PaginatedListOfInventoryProductDto>(
+    inventoryStockId: number,
+    params: GetInventoryScanProductsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/InventoryStocks/${inventoryStockId}/products`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/InventoryStocks/${inventoryStockId}/products`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/InventoryStocks/${inventoryStockId}/products`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/InventoryStocks/${inventoryStockId}/products`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/InventoryStocks/${inventoryStockId}/products`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/InventoryStocks/${inventoryStockId}/products`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * Creates a new inventory QR scan session and returns its ID. The caller automatically becomes the session owner (TenantAdmin required). Other users can join via POST qr/{id}/join.
- * @summary Start a new QR scan session
- */
- startQrScan<TData = number>(startQrScanCommand: StartQrScanCommand, options?: HttpClientBodyOptions): Observable<TData>;
- startQrScan<TData = number>(startQrScanCommand: StartQrScanCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- startQrScan<TData = number>(startQrScanCommand: StartQrScanCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Creates a new inventory QR scan session and returns its ID. The caller automatically becomes the session owner (TenantAdmin required). Other users can join via POST qr/{id}/join.
+   * @summary Start a new QR scan session
+   */
   startQrScan<TData = number>(
-    startQrScanCommand: StartQrScanCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    startQrScanCommand: StartQrScanCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  startQrScan<TData = number>(
+    startQrScanCommand: StartQrScanCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  startQrScan<TData = number>(
+    startQrScanCommand: StartQrScanCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  startQrScan<TData = number>(
+    startQrScanCommand: StartQrScanCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/InventoryStocks/qr/start`,
-      startQrScanCommand,{
+      return this.http.post<TData>(`/api/InventoryStocks/qr/start`, startQrScanCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/InventoryStocks/qr/start`,
-      startQrScanCommand,{
+      return this.http.post<TData>(`/api/InventoryStocks/qr/start`, startQrScanCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/InventoryStocks/qr/start`,
-      startQrScanCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/InventoryStocks/qr/start`, startQrScanCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Registers the calling user as a participant in the specified active QR scan session. A user can only participate in one active session at a time.
- * @summary Join an existing QR scan session
- */
- joinQrScan<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- joinQrScan<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- joinQrScan<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Registers the calling user as a participant in the specified active QR scan session. A user can only participate in one active session at a time.
+   * @summary Join an existing QR scan session
+   */
+  joinQrScan<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   joinQrScan<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  joinQrScan<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  joinQrScan<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/join`,
-      undefined,{
+      return this.http.post<TData>(`/api/InventoryStocks/qr/${id}/join`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/join`,
-      undefined,{
+      return this.http.post<TData>(`/api/InventoryStocks/qr/${id}/join`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/join`,
-      undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/InventoryStocks/qr/${id}/join`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Records a single product QR scan within an active session. Returns the updated item count for that product so the mobile client can give instant feedback.
- * @summary Register a scanned product item
- */
- registerQrScanItem<TData = void>(id: number,
-    registerQrScanItemCommand: RegisterQrScanItemCommand, options?: HttpClientBodyOptions): Observable<TData>;
- registerQrScanItem<TData = void>(id: number,
-    registerQrScanItemCommand: RegisterQrScanItemCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- registerQrScanItem<TData = void>(id: number,
-    registerQrScanItemCommand: RegisterQrScanItemCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Records a single product QR scan within an active session. Returns the updated item count for that product so the mobile client can give instant feedback.
+   * @summary Register a scanned product item
+   */
   registerQrScanItem<TData = void>(
     id: number,
-    registerQrScanItemCommand: RegisterQrScanItemCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    registerQrScanItemCommand: RegisterQrScanItemCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  registerQrScanItem<TData = void>(
+    id: number,
+    registerQrScanItemCommand: RegisterQrScanItemCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  registerQrScanItem<TData = void>(
+    id: number,
+    registerQrScanItemCommand: RegisterQrScanItemCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  registerQrScanItem<TData = void>(
+    id: number,
+    registerQrScanItemCommand: RegisterQrScanItemCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/items`,
-      registerQrScanItemCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
+        `/api/InventoryStocks/qr/${id}/items`,
+        registerQrScanItemCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/items`,
-      registerQrScanItemCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
+        `/api/InventoryStocks/qr/${id}/items`,
+        registerQrScanItemCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
-    return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/items`,
-      registerQrScanItemCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/InventoryStocks/qr/${id}/items`, registerQrScanItemCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Opens a Server-Sent Events stream for the specified QR scan session. Delivers an 'initial-state' event with current scan data, then real-time 'scan-item' and 'status-changed' events until the session closes. A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
- * @summary Stream QR scan events (SSE)
- */
- streamQrScanEvents<TData = QrScanLiveDto>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- streamQrScanEvents<TData = QrScanLiveDto>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- streamQrScanEvents<TData = QrScanLiveDto>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Opens a Server-Sent Events stream for the specified QR scan session. Delivers an 'initial-state' event with current scan data, then real-time 'scan-item' and 'status-changed' events until the session closes. A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
+   * @summary Stream QR scan events (SSE)
+   */
   streamQrScanEvents<TData = QrScanLiveDto>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  streamQrScanEvents<TData = QrScanLiveDto>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  streamQrScanEvents<TData = QrScanLiveDto>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  streamQrScanEvents<TData = QrScanLiveDto>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/InventoryStocks/qr/${id}/events`,{
+      return this.http.get<TData>(`/api/InventoryStocks/qr/${id}/events`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/InventoryStocks/qr/${id}/events`,{
+      return this.http.get<TData>(`/api/InventoryStocks/qr/${id}/events`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/InventoryStocks/qr/${id}/events`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/InventoryStocks/qr/${id}/events`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Closes the QR scan session and commits the scanned quantities as the new inventory snapshot. Only the session owner (TenantAdmin) or a SuperAdmin can finalize.
- * @summary Finalize a QR scan session
- */
- finalizeQrScan<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- finalizeQrScan<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- finalizeQrScan<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Closes the QR scan session and commits the scanned quantities as the new inventory snapshot. Only the session owner (TenantAdmin) or a SuperAdmin can finalize.
+   * @summary Finalize a QR scan session
+   */
+  finalizeQrScan<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   finalizeQrScan<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  finalizeQrScan<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  finalizeQrScan<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/finalize`,
-      undefined,{
+      return this.http.post<TData>(`/api/InventoryStocks/qr/${id}/finalize`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/finalize`,
-      undefined,{
+      return this.http.post<TData>(`/api/InventoryStocks/qr/${id}/finalize`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/finalize`,
-      undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/InventoryStocks/qr/${id}/finalize`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Discards all scanned data and marks the session as cancelled without creating an inventory snapshot. Only the session owner (TenantAdmin) or a SuperAdmin can cancel.
- * @summary Cancel a QR scan session
- */
- cancelQrScan<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- cancelQrScan<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- cancelQrScan<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Discards all scanned data and marks the session as cancelled without creating an inventory snapshot. Only the session owner (TenantAdmin) or a SuperAdmin can cancel.
+   * @summary Cancel a QR scan session
+   */
+  cancelQrScan<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   cancelQrScan<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  cancelQrScan<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  cancelQrScan<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/cancel`,
-      undefined,{
+      return this.http.post<TData>(`/api/InventoryStocks/qr/${id}/cancel`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/cancel`,
-      undefined,{
+      return this.http.post<TData>(`/api/InventoryStocks/qr/${id}/cancel`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/InventoryStocks/qr/${id}/cancel`,
-      undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/InventoryStocks/qr/${id}/cancel`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-};
-
+}

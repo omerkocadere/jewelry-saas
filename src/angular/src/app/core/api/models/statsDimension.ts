@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type StatsDimension = typeof StatsDimension[keyof typeof StatsDimension];
-
+export type StatsDimension = (typeof StatsDimension)[keyof typeof StatsDimension];
 
 export const StatsDimension = {
   Direction: 'Direction',

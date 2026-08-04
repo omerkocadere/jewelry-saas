@@ -5,39 +5,20 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
-import type {
-  NotificationDto,
-  NotificationSseEvent
-} from '../models';
-
-
+import type { NotificationDto, NotificationSseEvent } from '../models';
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -49,7 +30,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -69,190 +50,178 @@ type HttpClientObserveOptions = HttpClientOptions & {
   readonly observe?: 'body' | 'events' | 'response';
 };
 
-
-
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class NotificationsService {
   private readonly http = inject(HttpClient);
-/**
- * Returns the 50 most recent notifications for the authenticated user, ordered by newest first.
- * @summary Get notifications for the current user
- */
- getNotifications<TData = NotificationDto[]>( options?: HttpClientBodyOptions): Observable<TData>;
- getNotifications<TData = NotificationDto[]>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getNotifications<TData = NotificationDto[]>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Returns the 50 most recent notifications for the authenticated user, ordered by newest first.
+   * @summary Get notifications for the current user
+   */
+  getNotifications<TData = NotificationDto[]>(options?: HttpClientBodyOptions): Observable<TData>;
   getNotifications<TData = NotificationDto[]>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getNotifications<TData = NotificationDto[]>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getNotifications<TData = NotificationDto[]>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Notifications`,{
+      return this.http.get<TData>(`/api/Notifications`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Notifications`,{
+      return this.http.get<TData>(`/api/Notifications`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Notifications`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/Notifications`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Permanently removes every notification belonging to the authenticated user (bell 'clear all').
- * @summary Delete all notifications for the current user
- */
- deleteNotifications<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- deleteNotifications<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- deleteNotifications<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Permanently removes every notification belonging to the authenticated user (bell 'clear all').
+   * @summary Delete all notifications for the current user
+   */
+  deleteNotifications<TData = void>(options?: HttpClientBodyOptions): Observable<TData>;
+  deleteNotifications<TData = void>(options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
   deleteNotifications<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteNotifications<TData = void>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/api/Notifications`,{
+      return this.http.delete<TData>(`/api/Notifications`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/api/Notifications`,{
+      return this.http.delete<TData>(`/api/Notifications`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.delete<TData>(
-      `/api/Notifications`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.delete<TData>(`/api/Notifications`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Sets IsRead=true and ReadAt=now for all unread notifications belonging to the current user.
- * @summary Mark all notifications as read
- */
- markNotificationsRead<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- markNotificationsRead<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- markNotificationsRead<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Sets IsRead=true and ReadAt=now for all unread notifications belonging to the current user.
+   * @summary Mark all notifications as read
+   */
+  markNotificationsRead<TData = void>(options?: HttpClientBodyOptions): Observable<TData>;
   markNotificationsRead<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  markNotificationsRead<TData = void>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  markNotificationsRead<TData = void>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Notifications/read-all`,
-      undefined,{
+      return this.http.post<TData>(`/api/Notifications/read-all`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Notifications/read-all`,
-      undefined,{
+      return this.http.post<TData>(`/api/Notifications/read-all`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Notifications/read-all`,
-      undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Notifications/read-all`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Sets IsRead=true and ReadAt=now for the specified notification. Returns 404 if the notification does not belong to the current user.
- * @summary Mark a single notification as read
- */
- markNotificationRead<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- markNotificationRead<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- markNotificationRead<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Sets IsRead=true and ReadAt=now for the specified notification. Returns 404 if the notification does not belong to the current user.
+   * @summary Mark a single notification as read
+   */
   markNotificationRead<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  markNotificationRead<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  markNotificationRead<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  markNotificationRead<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Notifications/${id}/read`,
-      undefined,{
+      return this.http.post<TData>(`/api/Notifications/${id}/read`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Notifications/${id}/read`,
-      undefined,{
+      return this.http.post<TData>(`/api/Notifications/${id}/read`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Notifications/${id}/read`,
-      undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Notifications/${id}/read`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Opens a Server-Sent Events stream for the current user. The first event is always 'initial-state' carrying the user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes. A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
- * @summary Stream real-time notifications (SSE)
- */
- streamNotifications<TData = NotificationSseEvent>( options?: HttpClientBodyOptions): Observable<TData>;
- streamNotifications<TData = NotificationSseEvent>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- streamNotifications<TData = NotificationSseEvent>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Opens a Server-Sent Events stream for the current user. The first event is always 'initial-state' carrying the user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes. A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
+   * @summary Stream real-time notifications (SSE)
+   */
   streamNotifications<TData = NotificationSseEvent>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  streamNotifications<TData = NotificationSseEvent>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  streamNotifications<TData = NotificationSseEvent>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  streamNotifications<TData = NotificationSseEvent>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Notifications/stream`,{
+      return this.http.get<TData>(`/api/Notifications/stream`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Notifications/stream`,{
+      return this.http.get<TData>(`/api/Notifications/stream`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Notifications/stream`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/Notifications/stream`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-};
-
+}

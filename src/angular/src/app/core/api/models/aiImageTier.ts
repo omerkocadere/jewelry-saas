@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type AiImageTier = typeof AiImageTier[keyof typeof AiImageTier];
-
+export type AiImageTier = (typeof AiImageTier)[keyof typeof AiImageTier];
 
 export const AiImageTier = {
   Social: 'Social',

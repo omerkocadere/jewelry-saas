@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type CancelReason = typeof CancelReason[keyof typeof CancelReason];
-
+export type CancelReason = (typeof CancelReason)[keyof typeof CancelReason];
 
 export const CancelReason = {
   ManualUserAction: 'ManualUserAction',

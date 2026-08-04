@@ -5,25 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type {
   CreateTenantCommand,
@@ -32,17 +19,14 @@ import type {
   SearchTenantsParams,
   SetTenantVipCommand,
   TenantSearchDto,
-  UpdateTenantCommand
+  UpdateTenantCommand,
 } from '../models';
-
-
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -54,7 +38,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -113,9 +97,7 @@ function filterParams(
       const filtered = value.filter(
         (item) =>
           item != null &&
-          (typeof item === 'string' ||
-            typeof item === 'number' ||
-            typeof item === 'boolean'),
+          (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean'),
       ) as Array<string | number | boolean>;
       if (filtered.length) {
         filteredParams[key] = filtered;
@@ -128,9 +110,7 @@ function filterParams(
       filteredParams[key] = preserveRequiredNullables ? null : '';
     } else if (
       value != null &&
-      (typeof value === 'string' ||
-        typeof value === 'number' ||
-        typeof value === 'boolean')
+      (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
     ) {
       filteredParams[key] = value;
     }
@@ -138,237 +118,256 @@ function filterParams(
   return filteredParams;
 }
 
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class TenantsService {
   private readonly http = inject(HttpClient);
-/**
- * Retrieves tenants with pagination, filtering, and sorting. SuperAdmin only.
- * @summary Get all tenants with pagination and filtering
- */
- getAllTenants<TData = PaginatedListOfTenantDto>(params?: GetAllTenantsParams, options?: HttpClientBodyOptions): Observable<TData>;
- getAllTenants<TData = PaginatedListOfTenantDto>(params?: GetAllTenantsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getAllTenants<TData = PaginatedListOfTenantDto>(params?: GetAllTenantsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Retrieves tenants with pagination, filtering, and sorting. SuperAdmin only.
+   * @summary Get all tenants with pagination and filtering
+   */
   getAllTenants<TData = PaginatedListOfTenantDto>(
-    params?: GetAllTenantsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: GetAllTenantsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getAllTenants<TData = PaginatedListOfTenantDto>(
+    params?: GetAllTenantsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getAllTenants<TData = PaginatedListOfTenantDto>(
+    params?: GetAllTenantsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getAllTenants<TData = PaginatedListOfTenantDto>(
+    params?: GetAllTenantsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Tenants`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Tenants`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Tenants`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Tenants`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Tenants`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/Tenants`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * Provisions a new tenant with its settings, initial admin user, first store, and a subscription (trial or paid) in one atomic operation. SuperAdmin only.
- * @summary Create a new tenant
- */
- createTenant<TData = number>(createTenantCommand: CreateTenantCommand, options?: HttpClientBodyOptions): Observable<TData>;
- createTenant<TData = number>(createTenantCommand: CreateTenantCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createTenant<TData = number>(createTenantCommand: CreateTenantCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Provisions a new tenant with its settings, initial admin user, first store, and a subscription (trial or paid) in one atomic operation. SuperAdmin only.
+   * @summary Create a new tenant
+   */
   createTenant<TData = number>(
-    createTenantCommand: CreateTenantCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    createTenantCommand: CreateTenantCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createTenant<TData = number>(
+    createTenantCommand: CreateTenantCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createTenant<TData = number>(
+    createTenantCommand: CreateTenantCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createTenant<TData = number>(
+    createTenantCommand: CreateTenantCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Tenants`,
-      createTenantCommand,{
+      return this.http.post<TData>(`/api/Tenants`, createTenantCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Tenants`,
-      createTenantCommand,{
+      return this.http.post<TData>(`/api/Tenants`, createTenantCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Tenants`,
-      createTenantCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Tenants`, createTenantCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Lightweight tenant search for autocomplete. Returns id and name only. SuperAdmin only.
- * @summary Search tenants by name
- */
- searchTenants<TData = TenantSearchDto[]>(params?: SearchTenantsParams, options?: HttpClientBodyOptions): Observable<TData>;
- searchTenants<TData = TenantSearchDto[]>(params?: SearchTenantsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- searchTenants<TData = TenantSearchDto[]>(params?: SearchTenantsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Lightweight tenant search for autocomplete. Returns id and name only. SuperAdmin only.
+   * @summary Search tenants by name
+   */
   searchTenants<TData = TenantSearchDto[]>(
-    params?: SearchTenantsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: SearchTenantsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  searchTenants<TData = TenantSearchDto[]>(
+    params?: SearchTenantsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  searchTenants<TData = TenantSearchDto[]>(
+    params?: SearchTenantsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  searchTenants<TData = TenantSearchDto[]>(
+    params?: SearchTenantsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Tenants/search`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Tenants/search`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Tenants/search`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Tenants/search`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Tenants/search`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/Tenants/search`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * Updates an existing tenant. SuperAdmin only.
- * @summary Update tenant
- */
- updateTenant<TData = void>(id: number,
-    updateTenantCommand: UpdateTenantCommand, options?: HttpClientBodyOptions): Observable<TData>;
- updateTenant<TData = void>(id: number,
-    updateTenantCommand: UpdateTenantCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- updateTenant<TData = void>(id: number,
-    updateTenantCommand: UpdateTenantCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Updates an existing tenant. SuperAdmin only.
+   * @summary Update tenant
+   */
   updateTenant<TData = void>(
     id: number,
-    updateTenantCommand: UpdateTenantCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    updateTenantCommand: UpdateTenantCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateTenant<TData = void>(
+    id: number,
+    updateTenantCommand: UpdateTenantCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateTenant<TData = void>(
+    id: number,
+    updateTenantCommand: UpdateTenantCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateTenant<TData = void>(
+    id: number,
+    updateTenantCommand: UpdateTenantCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.put<TData>(
-      `/api/Tenants/${id}`,
-      updateTenantCommand,{
+      return this.http.put<TData>(`/api/Tenants/${id}`, updateTenantCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.put<TData>(
-      `/api/Tenants/${id}`,
-      updateTenantCommand,{
+      return this.http.put<TData>(`/api/Tenants/${id}`, updateTenantCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.put<TData>(
-      `/api/Tenants/${id}`,
-      updateTenantCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.put<TData>(`/api/Tenants/${id}`, updateTenantCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Soft-deletes a tenant and all related data (users, stores, products). SuperAdmin only.
- * @summary Delete tenant
- */
- deleteTenant<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- deleteTenant<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- deleteTenant<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Soft-deletes a tenant and all related data (users, stores, products). SuperAdmin only.
+   * @summary Delete tenant
+   */
+  deleteTenant<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   deleteTenant<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deleteTenant<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteTenant<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/api/Tenants/${id}`,{
+      return this.http.delete<TData>(`/api/Tenants/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/api/Tenants/${id}`,{
+      return this.http.delete<TData>(`/api/Tenants/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.delete<TData>(
-      `/api/Tenants/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.delete<TData>(`/api/Tenants/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Grants or revokes VIP status for a tenant. VIP tenants bypass all subscription enforcement and receive full access regardless of their subscription state. SuperAdmin only.
- * @summary Set tenant VIP status
- */
- setTenantVip<TData = void>(id: number,
-    setTenantVipCommand: SetTenantVipCommand, options?: HttpClientBodyOptions): Observable<TData>;
- setTenantVip<TData = void>(id: number,
-    setTenantVipCommand: SetTenantVipCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- setTenantVip<TData = void>(id: number,
-    setTenantVipCommand: SetTenantVipCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Grants or revokes VIP status for a tenant. VIP tenants bypass all subscription enforcement and receive full access regardless of their subscription state. SuperAdmin only.
+   * @summary Set tenant VIP status
+   */
   setTenantVip<TData = void>(
     id: number,
-    setTenantVipCommand: SetTenantVipCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    setTenantVipCommand: SetTenantVipCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  setTenantVip<TData = void>(
+    id: number,
+    setTenantVipCommand: SetTenantVipCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  setTenantVip<TData = void>(
+    id: number,
+    setTenantVipCommand: SetTenantVipCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  setTenantVip<TData = void>(
+    id: number,
+    setTenantVipCommand: SetTenantVipCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.put<TData>(
-      `/api/Tenants/${id}/vip`,
-      setTenantVipCommand,{
+      return this.http.put<TData>(`/api/Tenants/${id}/vip`, setTenantVipCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.put<TData>(
-      `/api/Tenants/${id}/vip`,
-      setTenantVipCommand,{
+      return this.http.put<TData>(`/api/Tenants/${id}/vip`, setTenantVipCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.put<TData>(
-      `/api/Tenants/${id}/vip`,
-      setTenantVipCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.put<TData>(`/api/Tenants/${id}/vip`, setTenantVipCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-};
-
+}

@@ -5,25 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type {
   CreateTransferRequestCommand,
@@ -31,17 +18,14 @@ import type {
   PaginatedListOfTransferRequestSummaryDto,
   ReviewTransferRequestBody,
   Stream,
-  TransferRequestDetailDto
+  TransferRequestDetailDto,
 } from '../models';
-
-
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -53,7 +37,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -112,9 +96,7 @@ function filterParams(
       const filtered = value.filter(
         (item) =>
           item != null &&
-          (typeof item === 'string' ||
-            typeof item === 'number' ||
-            typeof item === 'boolean'),
+          (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean'),
       ) as Array<string | number | boolean>;
       if (filtered.length) {
         filteredParams[key] = filtered;
@@ -127,9 +109,7 @@ function filterParams(
       filteredParams[key] = preserveRequiredNullables ? null : '';
     } else if (
       value != null &&
-      (typeof value === 'string' ||
-        typeof value === 'number' ||
-        typeof value === 'boolean')
+      (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
     ) {
       filteredParams[key] = value;
     }
@@ -137,272 +117,312 @@ function filterParams(
   return filteredParams;
 }
 
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class TransferRequestsService {
   private readonly http = inject(HttpClient);
-/**
- * Creates a transfer request to move products from a source store to a target store. StockOfficers can only request transfers from their assigned store.
- * @summary Create a new transfer request
- */
- createTransferRequest<TData = number>(createTransferRequestCommand: CreateTransferRequestCommand, options?: HttpClientBodyOptions): Observable<TData>;
- createTransferRequest<TData = number>(createTransferRequestCommand: CreateTransferRequestCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createTransferRequest<TData = number>(createTransferRequestCommand: CreateTransferRequestCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Creates a transfer request to move products from a source store to a target store. StockOfficers can only request transfers from their assigned store.
+   * @summary Create a new transfer request
+   */
   createTransferRequest<TData = number>(
-    createTransferRequestCommand: CreateTransferRequestCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    createTransferRequestCommand: CreateTransferRequestCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createTransferRequest<TData = number>(
+    createTransferRequestCommand: CreateTransferRequestCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createTransferRequest<TData = number>(
+    createTransferRequestCommand: CreateTransferRequestCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createTransferRequest<TData = number>(
+    createTransferRequestCommand: CreateTransferRequestCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/TransferRequests`,
-      createTransferRequestCommand,{
+      return this.http.post<TData>(`/api/TransferRequests`, createTransferRequestCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/TransferRequests`,
-      createTransferRequestCommand,{
+      return this.http.post<TData>(`/api/TransferRequests`, createTransferRequestCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/TransferRequests`,
-      createTransferRequestCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/TransferRequests`, createTransferRequestCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Returns a paginated list of transfer requests for the current tenant. StockOfficers only see requests involving their assigned store.
- * @summary Get transfer requests (paginated)
- */
- getTransferRequests<TData = PaginatedListOfTransferRequestSummaryDto>(params?: GetTransferRequestsParams, options?: HttpClientBodyOptions): Observable<TData>;
- getTransferRequests<TData = PaginatedListOfTransferRequestSummaryDto>(params?: GetTransferRequestsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getTransferRequests<TData = PaginatedListOfTransferRequestSummaryDto>(params?: GetTransferRequestsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Returns a paginated list of transfer requests for the current tenant. StockOfficers only see requests involving their assigned store.
+   * @summary Get transfer requests (paginated)
+   */
   getTransferRequests<TData = PaginatedListOfTransferRequestSummaryDto>(
-    params?: GetTransferRequestsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: GetTransferRequestsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getTransferRequests<TData = PaginatedListOfTransferRequestSummaryDto>(
+    params?: GetTransferRequestsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getTransferRequests<TData = PaginatedListOfTransferRequestSummaryDto>(
+    params?: GetTransferRequestsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getTransferRequests<TData = PaginatedListOfTransferRequestSummaryDto>(
+    params?: GetTransferRequestsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/TransferRequests`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/TransferRequests`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/TransferRequests`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/TransferRequests`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/TransferRequests`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/TransferRequests`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * Approves a pending transfer request and moves the products to the target store. StockOfficers can only approve transfers targeting their assigned store.
- * @summary Approve a pending transfer request
- */
- approveTransferRequest<TData = void>(id: number,
-    reviewTransferRequestBody: ReviewTransferRequestBody, options?: HttpClientBodyOptions): Observable<TData>;
- approveTransferRequest<TData = void>(id: number,
-    reviewTransferRequestBody: ReviewTransferRequestBody, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- approveTransferRequest<TData = void>(id: number,
-    reviewTransferRequestBody: ReviewTransferRequestBody, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Approves a pending transfer request and moves the products to the target store. StockOfficers can only approve transfers targeting their assigned store.
+   * @summary Approve a pending transfer request
+   */
   approveTransferRequest<TData = void>(
     id: number,
-    reviewTransferRequestBody: ReviewTransferRequestBody, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    reviewTransferRequestBody: ReviewTransferRequestBody,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  approveTransferRequest<TData = void>(
+    id: number,
+    reviewTransferRequestBody: ReviewTransferRequestBody,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  approveTransferRequest<TData = void>(
+    id: number,
+    reviewTransferRequestBody: ReviewTransferRequestBody,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  approveTransferRequest<TData = void>(
+    id: number,
+    reviewTransferRequestBody: ReviewTransferRequestBody,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/TransferRequests/${id}/approve`,
-      reviewTransferRequestBody,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
+        `/api/TransferRequests/${id}/approve`,
+        reviewTransferRequestBody,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/TransferRequests/${id}/approve`,
-      reviewTransferRequestBody,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
+        `/api/TransferRequests/${id}/approve`,
+        reviewTransferRequestBody,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
-    return this.http.post<TData>(
-      `/api/TransferRequests/${id}/approve`,
-      reviewTransferRequestBody,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/TransferRequests/${id}/approve`, reviewTransferRequestBody, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Rejects a pending transfer request without moving any products. StockOfficers can only reject transfers targeting their assigned store.
- * @summary Reject a pending transfer request
- */
- rejectTransferRequest<TData = void>(id: number,
-    reviewTransferRequestBody: ReviewTransferRequestBody, options?: HttpClientBodyOptions): Observable<TData>;
- rejectTransferRequest<TData = void>(id: number,
-    reviewTransferRequestBody: ReviewTransferRequestBody, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- rejectTransferRequest<TData = void>(id: number,
-    reviewTransferRequestBody: ReviewTransferRequestBody, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Rejects a pending transfer request without moving any products. StockOfficers can only reject transfers targeting their assigned store.
+   * @summary Reject a pending transfer request
+   */
   rejectTransferRequest<TData = void>(
     id: number,
-    reviewTransferRequestBody: ReviewTransferRequestBody, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    reviewTransferRequestBody: ReviewTransferRequestBody,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  rejectTransferRequest<TData = void>(
+    id: number,
+    reviewTransferRequestBody: ReviewTransferRequestBody,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  rejectTransferRequest<TData = void>(
+    id: number,
+    reviewTransferRequestBody: ReviewTransferRequestBody,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  rejectTransferRequest<TData = void>(
+    id: number,
+    reviewTransferRequestBody: ReviewTransferRequestBody,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/TransferRequests/${id}/reject`,
-      reviewTransferRequestBody,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
+        `/api/TransferRequests/${id}/reject`,
+        reviewTransferRequestBody,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/TransferRequests/${id}/reject`,
-      reviewTransferRequestBody,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
+        `/api/TransferRequests/${id}/reject`,
+        reviewTransferRequestBody,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
-    return this.http.post<TData>(
-      `/api/TransferRequests/${id}/reject`,
-      reviewTransferRequestBody,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/TransferRequests/${id}/reject`, reviewTransferRequestBody, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Cancels a pending transfer request. The original requester may cancel their own request; TenantAdmins may cancel any pending request.
- * @summary Cancel a pending transfer request
- */
- cancelTransferRequest<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- cancelTransferRequest<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- cancelTransferRequest<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Cancels a pending transfer request. The original requester may cancel their own request; TenantAdmins may cancel any pending request.
+   * @summary Cancel a pending transfer request
+   */
   cancelTransferRequest<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  cancelTransferRequest<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  cancelTransferRequest<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  cancelTransferRequest<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/TransferRequests/${id}/cancel`,
-      undefined,{
+      return this.http.post<TData>(`/api/TransferRequests/${id}/cancel`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/TransferRequests/${id}/cancel`,
-      undefined,{
+      return this.http.post<TData>(`/api/TransferRequests/${id}/cancel`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/TransferRequests/${id}/cancel`,
-      undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/TransferRequests/${id}/cancel`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Returns the full detail of a transfer request including all product items. StockOfficers can only access requests involving their assigned store.
- * @summary Get transfer request detail
- */
- getTransferRequestDetail<TData = TransferRequestDetailDto>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- getTransferRequestDetail<TData = TransferRequestDetailDto>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getTransferRequestDetail<TData = TransferRequestDetailDto>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Returns the full detail of a transfer request including all product items. StockOfficers can only access requests involving their assigned store.
+   * @summary Get transfer request detail
+   */
   getTransferRequestDetail<TData = TransferRequestDetailDto>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getTransferRequestDetail<TData = TransferRequestDetailDto>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getTransferRequestDetail<TData = TransferRequestDetailDto>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getTransferRequestDetail<TData = TransferRequestDetailDto>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/TransferRequests/${id}`,{
+      return this.http.get<TData>(`/api/TransferRequests/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/TransferRequests/${id}`,{
+      return this.http.get<TData>(`/api/TransferRequests/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/TransferRequests/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/TransferRequests/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Returns an .xlsx workbook listing the products in the transfer request (code, name, gross/net weight). StockOfficers can only export requests involving their assigned store.
- * @summary Export a transfer request's products as Excel
- */
- exportTransferRequest<TData = Stream>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- exportTransferRequest<TData = Stream>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- exportTransferRequest<TData = Stream>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Returns an .xlsx workbook listing the products in the transfer request (code, name, gross/net weight). StockOfficers can only export requests involving their assigned store.
+   * @summary Export a transfer request's products as Excel
+   */
   exportTransferRequest<TData = Stream>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  exportTransferRequest<TData = Stream>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  exportTransferRequest<TData = Stream>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  exportTransferRequest<TData = Stream>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get(
-      `/api/TransferRequests/${id}/export`,{
+      return this.http.get(`/api/TransferRequests/${id}/export`, {
         responseType: 'blob',
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',}
-    ) as Observable<HttpEvent<TData>>;
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }) as Observable<HttpEvent<TData>>;
     }
 
     if (options?.observe === 'response') {
-      return this.http.get(
-      `/api/TransferRequests/${id}/export`,{
+      return this.http.get(`/api/TransferRequests/${id}/export`, {
         responseType: 'blob',
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',}
-    ) as Observable<AngularHttpResponse<TData>>;
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }) as Observable<AngularHttpResponse<TData>>;
     }
 
-    return this.http.get(
-      `/api/TransferRequests/${id}/export`,{
-        responseType: 'blob',
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',}
-    ) as Observable<TData>;
+    return this.http.get(`/api/TransferRequests/${id}/export`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    }) as Observable<TData>;
   }
-};
-
+}

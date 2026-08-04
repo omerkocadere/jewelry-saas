@@ -7,6 +7,6 @@
  */
 
 export type PostApiUsersIdentityLoginParams = {
-useCookies?: boolean;
-useSessionCookies?: boolean;
+  useCookies?: boolean;
+  useSessionCookies?: boolean;
 };

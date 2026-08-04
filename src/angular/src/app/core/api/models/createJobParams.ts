@@ -8,9 +8,9 @@
 import type { AiStudioChannel } from './aiStudioChannel';
 
 export type CreateJobParams = {
-VariationCount: number;
-Channel: AiStudioChannel;
-CreativeDirectionKey?: string;
-UserDirection?: string;
-SourceRecipeAssetId?: number;
+  VariationCount: number;
+  Channel: AiStudioChannel;
+  CreativeDirectionKey?: string;
+  UserDirection?: string;
+  SourceRecipeAssetId?: number;
 };

@@ -5,25 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type {
   BulkDeleteProductsCommand,
@@ -47,17 +34,14 @@ import type {
   ProductSearchDto,
   ScanProductParams,
   SearchProductsParams,
-  UpdateProductCommand
+  UpdateProductCommand,
 } from '../models';
-
-
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -69,7 +53,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -128,9 +112,7 @@ function filterParams(
       const filtered = value.filter(
         (item) =>
           item != null &&
-          (typeof item === 'string' ||
-            typeof item === 'number' ||
-            typeof item === 'boolean'),
+          (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean'),
       ) as Array<string | number | boolean>;
       if (filtered.length) {
         filteredParams[key] = filtered;
@@ -143,9 +125,7 @@ function filterParams(
       filteredParams[key] = preserveRequiredNullables ? null : '';
     } else if (
       value != null &&
-      (typeof value === 'string' ||
-        typeof value === 'number' ||
-        typeof value === 'boolean')
+      (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
     ) {
       filteredParams[key] = value;
     }
@@ -153,896 +133,1030 @@ function filterParams(
   return filteredParams;
 }
 
-
-
-export type ExportProductsAccept = typeof ExportProductsAccept[keyof typeof ExportProductsAccept];
-
-export const ExportProductsAccept = {
-  application_vnd_openxmlformats_officedocument_spreadsheetml_sheet: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  text_csv_charset_utf_8: 'text/csv; charset=utf-8',
-} as const;
-
 @Injectable({ providedIn: 'root' })
 export class ProductsService {
   private readonly http = inject(HttpClient);
-/**
- * Auto mode: Sqids round-trip decides cross-tenant (ShortCode) vs tenant-scoped (CustomBarcode|Code). Pass codeType=ProductCode to bypass Sqids detection and match by product Code directly.
- * @summary Scan barcode — unified ShortCode / CustomBarcode / ProductCode lookup
- */
- scanProduct<TData = ProductDto>(code: string,
-    params?: ScanProductParams, options?: HttpClientBodyOptions): Observable<TData>;
- scanProduct<TData = ProductDto>(code: string,
-    params?: ScanProductParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- scanProduct<TData = ProductDto>(code: string,
-    params?: ScanProductParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Auto mode: Sqids round-trip decides cross-tenant (ShortCode) vs tenant-scoped (CustomBarcode|Code). Pass codeType=ProductCode to bypass Sqids detection and match by product Code directly.
+   * @summary Scan barcode — unified ShortCode / CustomBarcode / ProductCode lookup
+   */
   scanProduct<TData = ProductDto>(
     code: string,
-    params?: ScanProductParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: ScanProductParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  scanProduct<TData = ProductDto>(
+    code: string,
+    params?: ScanProductParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  scanProduct<TData = ProductDto>(
+    code: string,
+    params?: ScanProductParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  scanProduct<TData = ProductDto>(
+    code: string,
+    params?: ScanProductParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Products/scan/${code}`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Products/scan/${code}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Products/scan/${code}`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Products/scan/${code}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Products/scan/${code}`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/Products/scan/${code}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * Built for the RFID handheld terminal, which maps a scanned EPC to a ShortCode using the product list returned by RFID_GetProductSnapshot. Responds 302 to a CloudFront signed URL; the signature is pinned to end-of-UTC-day, so the target stays stable and cacheable for the whole day. Any standard HTTP client (OkHttp, Glide, HttpURLConnection) follows the redirect automatically. size accepts small (160px), medium (640px, default) or large (1600px), in any casing.
- * @summary Get a product's primary image by ShortCode — redirects to the signed CDN URL
- */
- getProductImage<TData = unknown>(shortCode: string,
-    params?: GetProductImageParams, options?: HttpClientBodyOptions): Observable<TData>;
- getProductImage<TData = unknown>(shortCode: string,
-    params?: GetProductImageParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getProductImage<TData = unknown>(shortCode: string,
-    params?: GetProductImageParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Built for the RFID handheld terminal, which maps a scanned EPC to a ShortCode using the product list returned by RFID_GetProductSnapshot. Responds 302 to a CloudFront signed URL; the signature is pinned to end-of-UTC-day, so the target stays stable and cacheable for the whole day. Any standard HTTP client (OkHttp, Glide, HttpURLConnection) follows the redirect automatically. size accepts small (160px), medium (640px, default) or large (1600px), in any casing.
+   * @summary Get a product's primary image by ShortCode — redirects to the signed CDN URL
+   */
   getProductImage<TData = unknown>(
     shortCode: string,
-    params?: GetProductImageParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: GetProductImageParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getProductImage<TData = unknown>(
+    shortCode: string,
+    params?: GetProductImageParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getProductImage<TData = unknown>(
+    shortCode: string,
+    params?: GetProductImageParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getProductImage<TData = unknown>(
+    shortCode: string,
+    params?: GetProductImageParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Products/image/${shortCode}`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Products/image/${shortCode}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Products/image/${shortCode}`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Products/image/${shortCode}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Products/image/${shortCode}`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/Products/image/${shortCode}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * @summary Get product list (paginated)
- */
- getProducts<TData = PaginatedListOfProductSummaryDto>(params?: GetProductsParams, options?: HttpClientBodyOptions): Observable<TData>;
- getProducts<TData = PaginatedListOfProductSummaryDto>(params?: GetProductsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getProducts<TData = PaginatedListOfProductSummaryDto>(params?: GetProductsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Get product list (paginated)
+   */
   getProducts<TData = PaginatedListOfProductSummaryDto>(
-    params?: GetProductsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: GetProductsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getProducts<TData = PaginatedListOfProductSummaryDto>(
+    params?: GetProductsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getProducts<TData = PaginatedListOfProductSummaryDto>(
+    params?: GetProductsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getProducts<TData = PaginatedListOfProductSummaryDto>(
+    params?: GetProductsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Products`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Products`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Products`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Products`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Products`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/Products`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * @summary Create a new product
- */
- createProduct<TData = number>(createProductCommand: CreateProductCommand, options?: HttpClientBodyOptions): Observable<TData>;
- createProduct<TData = number>(createProductCommand: CreateProductCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createProduct<TData = number>(createProductCommand: CreateProductCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Create a new product
+   */
   createProduct<TData = number>(
-    createProductCommand: CreateProductCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {const formData = new FormData();
-if(createProductCommand.code !== undefined && createProductCommand.code !== null) {
- formData.append(`code`, createProductCommand.code);
- }
-if(createProductCommand.purity !== undefined && createProductCommand.purity !== null) {
- formData.append(`purity`, createProductCommand.purity);
- }
-if(createProductCommand.grossWeight !== undefined && createProductCommand.grossWeight !== null) {
- formData.append(`grossWeight`, createProductCommand.grossWeight.toString())
- }
-if(createProductCommand.netWeight !== undefined && createProductCommand.netWeight !== null) {
- formData.append(`netWeight`, createProductCommand.netWeight.toString())
- }
-if(createProductCommand.workmanship !== undefined && createProductCommand.workmanship !== null) {
- formData.append(`workmanship`, createProductCommand.workmanship.toString())
- }
-formData.append(`pricingMode`, createProductCommand.pricingMode);
-if(createProductCommand.metalType !== undefined && createProductCommand.metalType !== null) {
- formData.append(`metalType`, createProductCommand.metalType);
- }
-if(createProductCommand.fixedCost !== undefined && createProductCommand.fixedCost !== null) {
- formData.append(`fixedCost`, createProductCommand.fixedCost.toString())
- }
-if(createProductCommand.fixedCostCurrency !== undefined && createProductCommand.fixedCostCurrency !== null) {
- formData.append(`fixedCostCurrency`, createProductCommand.fixedCostCurrency);
- }
-formData.append(`profitMargin`, createProductCommand.profitMargin.toString())
-if(createProductCommand.productName !== undefined && createProductCommand.productName !== null) {
- formData.append(`productName`, createProductCommand.productName);
- }
-if(createProductCommand.description !== undefined && createProductCommand.description !== null) {
- formData.append(`description`, createProductCommand.description);
- }
-formData.append(`categoryId`, createProductCommand.categoryId.toString())
-formData.append(`storeId`, createProductCommand.storeId.toString())
-formData.append(`state`, createProductCommand.state);
-if(createProductCommand.soldPrice !== undefined && createProductCommand.soldPrice !== null) {
- formData.append(`soldPrice`, createProductCommand.soldPrice.toString())
- }
-if(createProductCommand.soldCurrencyCode !== undefined && createProductCommand.soldCurrencyCode !== null) {
- formData.append(`soldCurrencyCode`, createProductCommand.soldCurrencyCode);
- }
-formData.append(`isPublic`, createProductCommand.isPublic.toString())
-if(createProductCommand.customBarcode !== undefined && createProductCommand.customBarcode !== null) {
- formData.append(`customBarcode`, createProductCommand.customBarcode);
- }
-if(createProductCommand.measurementValue !== undefined && createProductCommand.measurementValue !== null) {
- formData.append(`measurementValue`, createProductCommand.measurementValue.toString())
- }
-if(createProductCommand.images !== undefined && createProductCommand.images !== null) {
- createProductCommand.images.forEach(value => formData.append(`images`, value));
- }
+    createProductCommand: CreateProductCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createProduct<TData = number>(
+    createProductCommand: CreateProductCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createProduct<TData = number>(
+    createProductCommand: CreateProductCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createProduct<TData = number>(
+    createProductCommand: CreateProductCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const formData = new FormData();
+    if (createProductCommand.code !== undefined && createProductCommand.code !== null) {
+      formData.append(`code`, createProductCommand.code);
+    }
+    if (createProductCommand.purity !== undefined && createProductCommand.purity !== null) {
+      formData.append(`purity`, createProductCommand.purity);
+    }
+    if (
+      createProductCommand.grossWeight !== undefined &&
+      createProductCommand.grossWeight !== null
+    ) {
+      formData.append(`grossWeight`, createProductCommand.grossWeight.toString());
+    }
+    if (createProductCommand.netWeight !== undefined && createProductCommand.netWeight !== null) {
+      formData.append(`netWeight`, createProductCommand.netWeight.toString());
+    }
+    if (
+      createProductCommand.workmanship !== undefined &&
+      createProductCommand.workmanship !== null
+    ) {
+      formData.append(`workmanship`, createProductCommand.workmanship.toString());
+    }
+    formData.append(`pricingMode`, createProductCommand.pricingMode);
+    if (createProductCommand.metalType !== undefined && createProductCommand.metalType !== null) {
+      formData.append(`metalType`, createProductCommand.metalType);
+    }
+    if (createProductCommand.fixedCost !== undefined && createProductCommand.fixedCost !== null) {
+      formData.append(`fixedCost`, createProductCommand.fixedCost.toString());
+    }
+    if (
+      createProductCommand.fixedCostCurrency !== undefined &&
+      createProductCommand.fixedCostCurrency !== null
+    ) {
+      formData.append(`fixedCostCurrency`, createProductCommand.fixedCostCurrency);
+    }
+    formData.append(`profitMargin`, createProductCommand.profitMargin.toString());
+    if (
+      createProductCommand.productName !== undefined &&
+      createProductCommand.productName !== null
+    ) {
+      formData.append(`productName`, createProductCommand.productName);
+    }
+    if (
+      createProductCommand.description !== undefined &&
+      createProductCommand.description !== null
+    ) {
+      formData.append(`description`, createProductCommand.description);
+    }
+    formData.append(`categoryId`, createProductCommand.categoryId.toString());
+    formData.append(`storeId`, createProductCommand.storeId.toString());
+    formData.append(`state`, createProductCommand.state);
+    if (createProductCommand.soldPrice !== undefined && createProductCommand.soldPrice !== null) {
+      formData.append(`soldPrice`, createProductCommand.soldPrice.toString());
+    }
+    if (
+      createProductCommand.soldCurrencyCode !== undefined &&
+      createProductCommand.soldCurrencyCode !== null
+    ) {
+      formData.append(`soldCurrencyCode`, createProductCommand.soldCurrencyCode);
+    }
+    formData.append(`isPublic`, createProductCommand.isPublic.toString());
+    if (
+      createProductCommand.customBarcode !== undefined &&
+      createProductCommand.customBarcode !== null
+    ) {
+      formData.append(`customBarcode`, createProductCommand.customBarcode);
+    }
+    if (
+      createProductCommand.measurementValue !== undefined &&
+      createProductCommand.measurementValue !== null
+    ) {
+      formData.append(`measurementValue`, createProductCommand.measurementValue.toString());
+    }
+    if (createProductCommand.images !== undefined && createProductCommand.images !== null) {
+      createProductCommand.images.forEach((value) => formData.append(`images`, value));
+    }
 
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Products`,
-      formData,{
+      return this.http.post<TData>(`/api/Products`, formData, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Products`,
-      formData,{
+      return this.http.post<TData>(`/api/Products`, formData, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Products`,
-      formData,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Products`, formData, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Returns up to 10 products matching the optional search term, with each product's current image count. Used by the AI Studio 'link asset to product' picker.
- * @summary Search products in the current tenant (autocomplete)
- */
- searchProducts<TData = ProductSearchDto[]>(params?: SearchProductsParams, options?: HttpClientBodyOptions): Observable<TData>;
- searchProducts<TData = ProductSearchDto[]>(params?: SearchProductsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- searchProducts<TData = ProductSearchDto[]>(params?: SearchProductsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Returns up to 10 products matching the optional search term, with each product's current image count. Used by the AI Studio 'link asset to product' picker.
+   * @summary Search products in the current tenant (autocomplete)
+   */
   searchProducts<TData = ProductSearchDto[]>(
-    params?: SearchProductsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: SearchProductsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  searchProducts<TData = ProductSearchDto[]>(
+    params?: SearchProductsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  searchProducts<TData = ProductSearchDto[]>(
+    params?: SearchProductsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  searchProducts<TData = ProductSearchDto[]>(
+    params?: SearchProductsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Products/search`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Products/search`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Products/search`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Products/search`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Products/search`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/Products/search`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * @summary Get product details by ID
- */
- getProductById<TData = ProductDto>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- getProductById<TData = ProductDto>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getProductById<TData = ProductDto>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Get product details by ID
+   */
   getProductById<TData = ProductDto>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getProductById<TData = ProductDto>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getProductById<TData = ProductDto>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getProductById<TData = ProductDto>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Products/${id}`,{
+      return this.http.get<TData>(`/api/Products/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Products/${id}`,{
+      return this.http.get<TData>(`/api/Products/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Products/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/Products/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Update an existing product (including images)
- */
- updateProduct<TData = void>(id: number,
-    updateProductCommand: UpdateProductCommand, options?: HttpClientBodyOptions): Observable<TData>;
- updateProduct<TData = void>(id: number,
-    updateProductCommand: UpdateProductCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- updateProduct<TData = void>(id: number,
-    updateProductCommand: UpdateProductCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Update an existing product (including images)
+   */
   updateProduct<TData = void>(
     id: number,
-    updateProductCommand: UpdateProductCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {const formData = new FormData();
-formData.append(`code`, updateProductCommand.code);
-if(updateProductCommand.purity !== undefined && updateProductCommand.purity !== null) {
- formData.append(`purity`, updateProductCommand.purity);
- }
-if(updateProductCommand.grossWeight !== undefined && updateProductCommand.grossWeight !== null) {
- formData.append(`grossWeight`, updateProductCommand.grossWeight.toString())
- }
-if(updateProductCommand.netWeight !== undefined && updateProductCommand.netWeight !== null) {
- formData.append(`netWeight`, updateProductCommand.netWeight.toString())
- }
-if(updateProductCommand.workmanship !== undefined && updateProductCommand.workmanship !== null) {
- formData.append(`workmanship`, updateProductCommand.workmanship.toString())
- }
-formData.append(`pricingMode`, updateProductCommand.pricingMode);
-if(updateProductCommand.metalType !== undefined && updateProductCommand.metalType !== null) {
- formData.append(`metalType`, updateProductCommand.metalType);
- }
-if(updateProductCommand.fixedCost !== undefined && updateProductCommand.fixedCost !== null) {
- formData.append(`fixedCost`, updateProductCommand.fixedCost.toString())
- }
-if(updateProductCommand.fixedCostCurrency !== undefined && updateProductCommand.fixedCostCurrency !== null) {
- formData.append(`fixedCostCurrency`, updateProductCommand.fixedCostCurrency);
- }
-formData.append(`profitMargin`, updateProductCommand.profitMargin.toString())
-if(updateProductCommand.productName !== undefined && updateProductCommand.productName !== null) {
- formData.append(`productName`, updateProductCommand.productName);
- }
-if(updateProductCommand.description !== undefined && updateProductCommand.description !== null) {
- formData.append(`description`, updateProductCommand.description);
- }
-formData.append(`categoryId`, updateProductCommand.categoryId.toString())
-formData.append(`storeId`, updateProductCommand.storeId.toString())
-formData.append(`state`, updateProductCommand.state);
-if(updateProductCommand.soldPrice !== undefined && updateProductCommand.soldPrice !== null) {
- formData.append(`soldPrice`, updateProductCommand.soldPrice.toString())
- }
-if(updateProductCommand.soldCurrencyCode !== undefined && updateProductCommand.soldCurrencyCode !== null) {
- formData.append(`soldCurrencyCode`, updateProductCommand.soldCurrencyCode);
- }
-formData.append(`isPublic`, updateProductCommand.isPublic.toString())
-if(updateProductCommand.customBarcode !== undefined && updateProductCommand.customBarcode !== null) {
- formData.append(`customBarcode`, updateProductCommand.customBarcode);
- }
-if(updateProductCommand.measurementValue !== undefined && updateProductCommand.measurementValue !== null) {
- formData.append(`measurementValue`, updateProductCommand.measurementValue.toString())
- }
-if(updateProductCommand.newImages !== undefined && updateProductCommand.newImages !== null) {
- updateProductCommand.newImages.forEach(value => formData.append(`newImages`, value));
- }
-if(updateProductCommand.imageOrder !== undefined && updateProductCommand.imageOrder !== null) {
- updateProductCommand.imageOrder.forEach(value => formData.append(`imageOrder`, value));
- }
-formData.append(`deleteAllImages`, updateProductCommand.deleteAllImages.toString())
-formData.append(`regenerateCode`, updateProductCommand.regenerateCode.toString())
+    updateProductCommand: UpdateProductCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateProduct<TData = void>(
+    id: number,
+    updateProductCommand: UpdateProductCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateProduct<TData = void>(
+    id: number,
+    updateProductCommand: UpdateProductCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateProduct<TData = void>(
+    id: number,
+    updateProductCommand: UpdateProductCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const formData = new FormData();
+    formData.append(`code`, updateProductCommand.code);
+    if (updateProductCommand.purity !== undefined && updateProductCommand.purity !== null) {
+      formData.append(`purity`, updateProductCommand.purity);
+    }
+    if (
+      updateProductCommand.grossWeight !== undefined &&
+      updateProductCommand.grossWeight !== null
+    ) {
+      formData.append(`grossWeight`, updateProductCommand.grossWeight.toString());
+    }
+    if (updateProductCommand.netWeight !== undefined && updateProductCommand.netWeight !== null) {
+      formData.append(`netWeight`, updateProductCommand.netWeight.toString());
+    }
+    if (
+      updateProductCommand.workmanship !== undefined &&
+      updateProductCommand.workmanship !== null
+    ) {
+      formData.append(`workmanship`, updateProductCommand.workmanship.toString());
+    }
+    formData.append(`pricingMode`, updateProductCommand.pricingMode);
+    if (updateProductCommand.metalType !== undefined && updateProductCommand.metalType !== null) {
+      formData.append(`metalType`, updateProductCommand.metalType);
+    }
+    if (updateProductCommand.fixedCost !== undefined && updateProductCommand.fixedCost !== null) {
+      formData.append(`fixedCost`, updateProductCommand.fixedCost.toString());
+    }
+    if (
+      updateProductCommand.fixedCostCurrency !== undefined &&
+      updateProductCommand.fixedCostCurrency !== null
+    ) {
+      formData.append(`fixedCostCurrency`, updateProductCommand.fixedCostCurrency);
+    }
+    formData.append(`profitMargin`, updateProductCommand.profitMargin.toString());
+    if (
+      updateProductCommand.productName !== undefined &&
+      updateProductCommand.productName !== null
+    ) {
+      formData.append(`productName`, updateProductCommand.productName);
+    }
+    if (
+      updateProductCommand.description !== undefined &&
+      updateProductCommand.description !== null
+    ) {
+      formData.append(`description`, updateProductCommand.description);
+    }
+    formData.append(`categoryId`, updateProductCommand.categoryId.toString());
+    formData.append(`storeId`, updateProductCommand.storeId.toString());
+    formData.append(`state`, updateProductCommand.state);
+    if (updateProductCommand.soldPrice !== undefined && updateProductCommand.soldPrice !== null) {
+      formData.append(`soldPrice`, updateProductCommand.soldPrice.toString());
+    }
+    if (
+      updateProductCommand.soldCurrencyCode !== undefined &&
+      updateProductCommand.soldCurrencyCode !== null
+    ) {
+      formData.append(`soldCurrencyCode`, updateProductCommand.soldCurrencyCode);
+    }
+    formData.append(`isPublic`, updateProductCommand.isPublic.toString());
+    if (
+      updateProductCommand.customBarcode !== undefined &&
+      updateProductCommand.customBarcode !== null
+    ) {
+      formData.append(`customBarcode`, updateProductCommand.customBarcode);
+    }
+    if (
+      updateProductCommand.measurementValue !== undefined &&
+      updateProductCommand.measurementValue !== null
+    ) {
+      formData.append(`measurementValue`, updateProductCommand.measurementValue.toString());
+    }
+    if (updateProductCommand.newImages !== undefined && updateProductCommand.newImages !== null) {
+      updateProductCommand.newImages.forEach((value) => formData.append(`newImages`, value));
+    }
+    if (updateProductCommand.imageOrder !== undefined && updateProductCommand.imageOrder !== null) {
+      updateProductCommand.imageOrder.forEach((value) => formData.append(`imageOrder`, value));
+    }
+    formData.append(`deleteAllImages`, updateProductCommand.deleteAllImages.toString());
+    formData.append(`regenerateCode`, updateProductCommand.regenerateCode.toString());
 
     if (options?.observe === 'events') {
-      return this.http.put<TData>(
-      `/api/Products/${id}`,
-      formData,{
+      return this.http.put<TData>(`/api/Products/${id}`, formData, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.put<TData>(
-      `/api/Products/${id}`,
-      formData,{
+      return this.http.put<TData>(`/api/Products/${id}`, formData, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.put<TData>(
-      `/api/Products/${id}`,
-      formData,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.put<TData>(`/api/Products/${id}`, formData, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Move product to trash (soft delete)
- */
- deleteProduct<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- deleteProduct<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- deleteProduct<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Move product to trash (soft delete)
+   */
+  deleteProduct<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   deleteProduct<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deleteProduct<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteProduct<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/api/Products/${id}`,{
+      return this.http.delete<TData>(`/api/Products/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/api/Products/${id}`,{
+      return this.http.delete<TData>(`/api/Products/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.delete<TData>(
-      `/api/Products/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.delete<TData>(`/api/Products/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Get products in trash
- */
- getDeletedProducts<TData = PaginatedListOfDeletedProductDto>(params?: GetDeletedProductsParams, options?: HttpClientBodyOptions): Observable<TData>;
- getDeletedProducts<TData = PaginatedListOfDeletedProductDto>(params?: GetDeletedProductsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getDeletedProducts<TData = PaginatedListOfDeletedProductDto>(params?: GetDeletedProductsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Get products in trash
+   */
   getDeletedProducts<TData = PaginatedListOfDeletedProductDto>(
-    params?: GetDeletedProductsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: GetDeletedProductsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getDeletedProducts<TData = PaginatedListOfDeletedProductDto>(
+    params?: GetDeletedProductsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getDeletedProducts<TData = PaginatedListOfDeletedProductDto>(
+    params?: GetDeletedProductsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getDeletedProducts<TData = PaginatedListOfDeletedProductDto>(
+    params?: GetDeletedProductsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Products/trash`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Products/trash`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Products/trash`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Products/trash`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Products/trash`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/Products/trash`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * @summary Export filtered products as Excel or CSV (max 10 000 rows, includes audit columns)
- */
- exportProducts(accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    params?: ExportProductsParams, options?: HttpClientOptions): Observable<string>;
-  exportProducts(accept: 'text/csv; charset=utf-8',
-    params?: ExportProductsParams, options?: HttpClientOptions): Observable<string>;
-  exportProducts(accept?: ExportProductsAccept,
-    params?: ExportProductsParams, options?: HttpClientOptions): Observable<unknown | string>;
+  /**
+   * @summary Export filtered products as Excel or CSV (max 10 000 rows, includes audit columns)
+   */
+  exportProducts(params?: ExportProductsParams, options?: HttpClientBodyOptions): Observable<Blob>;
   exportProducts(
-    accept: ExportProductsAccept = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     params?: ExportProductsParams,
-    options?: HttpClientOptions
-  ): Observable<unknown | string> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<Blob>>;
+  exportProducts(
+    params?: ExportProductsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<Blob>>;
+  exportProducts(
+    params?: ExportProductsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
-    const headers = options?.headers instanceof HttpHeaders
-      ? options.headers.set('Accept', accept)
-      : { ...(options?.headers ?? {}), Accept: accept };
-
-    if (accept.includes('json') || accept.includes('+json')) {
-      return this.http.get<unknown>(`/api/Products/export`, {
-        ...options,
-        responseType: 'json',
-        headers,
-        params: filteredParams,
-
-      });
-    } else if (accept.startsWith('text/') || accept.includes('xml')) {
-      return this.http.get(`/api/Products/export`, {
-        ...options,
-        responseType: 'text',
-        headers,
-        params: filteredParams,
-
-      }) as Observable<any>;
-    }
-
-    return this.http.get<unknown>(`/api/Products/export`, {
-        ...options,
-        responseType: 'json',
-        headers,
-        params: filteredParams,
-
-      });
-  }
-/**
- * @summary Get all categories
- */
- getCategories<TData = CategoryDto[]>( options?: HttpClientBodyOptions): Observable<TData>;
- getCategories<TData = CategoryDto[]>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getCategories<TData = CategoryDto[]>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  getCategories<TData = CategoryDto[]>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Products/categories`,{
+      return this.http.get(`/api/Products/export`, {
+        responseType: 'blob',
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+        params: filteredParams,
+      }) as Observable<HttpEvent<Blob>>;
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Products/categories`,{
+      return this.http.get(`/api/Products/export`, {
+        responseType: 'blob',
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+        params: filteredParams,
+      }) as Observable<AngularHttpResponse<Blob>>;
     }
 
-    return this.http.get<TData>(
-      `/api/Products/categories`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get(`/api/Products/export`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    }) as Observable<Blob>;
   }
-/**
- * Transitions an Active product to Sold state and records the sale price, currency, timestamp, and seller.
- * @summary Mark product as sold
- */
- markAsSold<TData = void>(id: number,
-    markAsSoldCommand: MarkAsSoldCommand, options?: HttpClientBodyOptions): Observable<TData>;
- markAsSold<TData = void>(id: number,
-    markAsSoldCommand: MarkAsSoldCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- markAsSold<TData = void>(id: number,
-    markAsSoldCommand: MarkAsSoldCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Get all categories
+   */
+  getCategories<TData = CategoryDto[]>(options?: HttpClientBodyOptions): Observable<TData>;
+  getCategories<TData = CategoryDto[]>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getCategories<TData = CategoryDto[]>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getCategories<TData = CategoryDto[]>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Products/categories`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Products/categories`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/Products/categories`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * Transitions an Active product to Sold state and records the sale price, currency, timestamp, and seller.
+   * @summary Mark product as sold
+   */
   markAsSold<TData = void>(
     id: number,
-    markAsSoldCommand: MarkAsSoldCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    markAsSoldCommand: MarkAsSoldCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  markAsSold<TData = void>(
+    id: number,
+    markAsSoldCommand: MarkAsSoldCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  markAsSold<TData = void>(
+    id: number,
+    markAsSoldCommand: MarkAsSoldCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  markAsSold<TData = void>(
+    id: number,
+    markAsSoldCommand: MarkAsSoldCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.patch<TData>(
-      `/api/Products/${id}/sold`,
-      markAsSoldCommand,{
+      return this.http.patch<TData>(`/api/Products/${id}/sold`, markAsSoldCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.patch<TData>(
-      `/api/Products/${id}/sold`,
-      markAsSoldCommand,{
+      return this.http.patch<TData>(`/api/Products/${id}/sold`, markAsSoldCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.patch<TData>(
-      `/api/Products/${id}/sold`,
-      markAsSoldCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.patch<TData>(`/api/Products/${id}/sold`, markAsSoldCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Reverts a Sold product back to Active state, e.g. when a sale is cancelled or an item is returned.
- * @summary Mark sold product as available again
- */
- markAsAvailable<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- markAsAvailable<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- markAsAvailable<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Reverts a Sold product back to Active state, e.g. when a sale is cancelled or an item is returned.
+   * @summary Mark sold product as available again
+   */
+  markAsAvailable<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   markAsAvailable<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  markAsAvailable<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  markAsAvailable<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.patch<TData>(
-      `/api/Products/${id}/available`,
-      undefined,{
+      return this.http.patch<TData>(`/api/Products/${id}/available`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.patch<TData>(
-      `/api/Products/${id}/available`,
-      undefined,{
+      return this.http.patch<TData>(`/api/Products/${id}/available`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.patch<TData>(
-      `/api/Products/${id}/available`,
-      undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.patch<TData>(`/api/Products/${id}/available`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Generates a multi-page PDF with thermal labels for the specified product IDs. Returns application/pdf.
- * @summary Generate bulk thermal-label PDF for selected products
- */
- generateLabels(generateProductLabelsPdfCommand: GenerateProductLabelsPdfCommand, options?: HttpClientBodyOptions): Observable<Blob>;
- generateLabels(generateProductLabelsPdfCommand: GenerateProductLabelsPdfCommand, options?: HttpClientEventOptions): Observable<HttpEvent<Blob>>;
- generateLabels(generateProductLabelsPdfCommand: GenerateProductLabelsPdfCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<Blob>>;
+  /**
+   * Generates a multi-page PDF with thermal labels for the specified product IDs. Returns application/pdf.
+   * @summary Generate bulk thermal-label PDF for selected products
+   */
   generateLabels(
-    generateProductLabelsPdfCommand: GenerateProductLabelsPdfCommand, options?: HttpClientObserveOptions): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
+    generateProductLabelsPdfCommand: GenerateProductLabelsPdfCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<Blob>;
+  generateLabels(
+    generateProductLabelsPdfCommand: GenerateProductLabelsPdfCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<Blob>>;
+  generateLabels(
+    generateProductLabelsPdfCommand: GenerateProductLabelsPdfCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<Blob>>;
+  generateLabels(
+    generateProductLabelsPdfCommand: GenerateProductLabelsPdfCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
     if (options?.observe === 'events') {
-      return this.http.post(
-      `/api/Products/labels`,
-      generateProductLabelsPdfCommand,{
+      return this.http.post(`/api/Products/labels`, generateProductLabelsPdfCommand, {
         responseType: 'blob',
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',}
-    ) as Observable<HttpEvent<Blob>>;
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }) as Observable<HttpEvent<Blob>>;
     }
 
     if (options?.observe === 'response') {
-      return this.http.post(
-      `/api/Products/labels`,
-      generateProductLabelsPdfCommand,{
+      return this.http.post(`/api/Products/labels`, generateProductLabelsPdfCommand, {
         responseType: 'blob',
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',}
-    ) as Observable<AngularHttpResponse<Blob>>;
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }) as Observable<AngularHttpResponse<Blob>>;
     }
 
-    return this.http.post(
-      `/api/Products/labels`,
-      generateProductLabelsPdfCommand,{
-        responseType: 'blob',
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',}
-    ) as Observable<Blob>;
+    return this.http.post(`/api/Products/labels`, generateProductLabelsPdfCommand, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    }) as Observable<Blob>;
   }
-/**
- * Returns a ready-to-send ZPL batch (printer config + one label block per product) using the tenant's ZPL template when configured.
- * @summary Generate raw ZPL payload for direct printing via Zebra Browser Print
- */
- generateZplLabels(generateProductLabelsZplCommand: GenerateProductLabelsZplCommand, options?: HttpClientBodyOptions): Observable<string>;
- generateZplLabels(generateProductLabelsZplCommand: GenerateProductLabelsZplCommand, options?: HttpClientEventOptions): Observable<HttpEvent<string>>;
- generateZplLabels(generateProductLabelsZplCommand: GenerateProductLabelsZplCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<string>>;
+  /**
+   * Returns a ready-to-send ZPL batch (printer config + one label block per product) using the tenant's ZPL template when configured.
+   * @summary Generate raw ZPL payload for direct printing via Zebra Browser Print
+   */
   generateZplLabels(
-    generateProductLabelsZplCommand: GenerateProductLabelsZplCommand, options?: HttpClientObserveOptions): Observable<string | HttpEvent<string> | AngularHttpResponse<string>> {
+    generateProductLabelsZplCommand: GenerateProductLabelsZplCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<string>;
+  generateZplLabels(
+    generateProductLabelsZplCommand: GenerateProductLabelsZplCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<string>>;
+  generateZplLabels(
+    generateProductLabelsZplCommand: GenerateProductLabelsZplCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<string>>;
+  generateZplLabels(
+    generateProductLabelsZplCommand: GenerateProductLabelsZplCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<string | HttpEvent<string> | AngularHttpResponse<string>> {
     if (options?.observe === 'events') {
-      return this.http.post<string>(
-      `/api/Products/labels/zpl`,
-      generateProductLabelsZplCommand,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',}
-    );
+      return this.http.post<string>(`/api/Products/labels/zpl`, generateProductLabelsZplCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<string>(
-      `/api/Products/labels/zpl`,
-      generateProductLabelsZplCommand,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',}
-    );
+      return this.http.post<string>(`/api/Products/labels/zpl`, generateProductLabelsZplCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
     }
 
-    return this.http.post<string>(
-      `/api/Products/labels/zpl`,
-      generateProductLabelsZplCommand,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',}
-    );
+    return this.http.post<string>(`/api/Products/labels/zpl`, generateProductLabelsZplCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Moves multiple products to a specified store within the same tenant. Fails if the target store or any product is not found.
- * @summary Bulk move products to a different store
- */
- bulkMoveProductsToStore<TData = BulkMoveResultDto>(bulkMoveProductsToStoreCommand: BulkMoveProductsToStoreCommand, options?: HttpClientBodyOptions): Observable<TData>;
- bulkMoveProductsToStore<TData = BulkMoveResultDto>(bulkMoveProductsToStoreCommand: BulkMoveProductsToStoreCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- bulkMoveProductsToStore<TData = BulkMoveResultDto>(bulkMoveProductsToStoreCommand: BulkMoveProductsToStoreCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Moves multiple products to a specified store within the same tenant. Fails if the target store or any product is not found.
+   * @summary Bulk move products to a different store
+   */
   bulkMoveProductsToStore<TData = BulkMoveResultDto>(
-    bulkMoveProductsToStoreCommand: BulkMoveProductsToStoreCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    bulkMoveProductsToStoreCommand: BulkMoveProductsToStoreCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  bulkMoveProductsToStore<TData = BulkMoveResultDto>(
+    bulkMoveProductsToStoreCommand: BulkMoveProductsToStoreCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  bulkMoveProductsToStore<TData = BulkMoveResultDto>(
+    bulkMoveProductsToStoreCommand: BulkMoveProductsToStoreCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  bulkMoveProductsToStore<TData = BulkMoveResultDto>(
+    bulkMoveProductsToStoreCommand: BulkMoveProductsToStoreCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/Products/bulk/move-to-store`,
-      bulkMoveProductsToStoreCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
+        `/api/Products/bulk/move-to-store`,
+        bulkMoveProductsToStoreCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/Products/bulk/move-to-store`,
-      bulkMoveProductsToStoreCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
+        `/api/Products/bulk/move-to-store`,
+        bulkMoveProductsToStoreCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
     return this.http.post<TData>(
       `/api/Products/bulk/move-to-store`,
-      bulkMoveProductsToStoreCommand,{
+      bulkMoveProductsToStoreCommand,
+      {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
-      }
+      },
     );
   }
-/**
- * @summary Restore product from trash
- */
- restoreProduct<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- restoreProduct<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- restoreProduct<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Restore product from trash
+   */
+  restoreProduct<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   restoreProduct<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  restoreProduct<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  restoreProduct<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Products/trash/${id}/restore`,
-      undefined,{
+      return this.http.post<TData>(`/api/Products/trash/${id}/restore`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Products/trash/${id}/restore`,
-      undefined,{
+      return this.http.post<TData>(`/api/Products/trash/${id}/restore`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Products/trash/${id}/restore`,
-      undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Products/trash/${id}/restore`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Soft-deletes multiple products in a single operation, moving them to trash. Products already in trash are silently skipped.
- * @summary Bulk move products to trash (soft delete)
- */
- bulkSoftDeleteProducts<TData = BulkDeleteResultDto>(bulkDeleteProductsCommand: BulkDeleteProductsCommand, options?: HttpClientBodyOptions): Observable<TData>;
- bulkSoftDeleteProducts<TData = BulkDeleteResultDto>(bulkDeleteProductsCommand: BulkDeleteProductsCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- bulkSoftDeleteProducts<TData = BulkDeleteResultDto>(bulkDeleteProductsCommand: BulkDeleteProductsCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Soft-deletes multiple products in a single operation, moving them to trash. Products already in trash are silently skipped.
+   * @summary Bulk move products to trash (soft delete)
+   */
   bulkSoftDeleteProducts<TData = BulkDeleteResultDto>(
-    bulkDeleteProductsCommand: BulkDeleteProductsCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    bulkDeleteProductsCommand: BulkDeleteProductsCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  bulkSoftDeleteProducts<TData = BulkDeleteResultDto>(
+    bulkDeleteProductsCommand: BulkDeleteProductsCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  bulkSoftDeleteProducts<TData = BulkDeleteResultDto>(
+    bulkDeleteProductsCommand: BulkDeleteProductsCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  bulkSoftDeleteProducts<TData = BulkDeleteResultDto>(
+    bulkDeleteProductsCommand: BulkDeleteProductsCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Products/bulk/soft-delete`,
-      bulkDeleteProductsCommand,{
+      return this.http.post<TData>(`/api/Products/bulk/soft-delete`, bulkDeleteProductsCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Products/bulk/soft-delete`,
-      bulkDeleteProductsCommand,{
+      return this.http.post<TData>(`/api/Products/bulk/soft-delete`, bulkDeleteProductsCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Products/bulk/soft-delete`,
-      bulkDeleteProductsCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Products/bulk/soft-delete`, bulkDeleteProductsCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Permanently delete product from trash
- */
- permanentDeleteProduct<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- permanentDeleteProduct<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- permanentDeleteProduct<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Permanently delete product from trash
+   */
   permanentDeleteProduct<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  permanentDeleteProduct<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  permanentDeleteProduct<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  permanentDeleteProduct<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/api/Products/trash/${id}`,{
+      return this.http.delete<TData>(`/api/Products/trash/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/api/Products/trash/${id}`,{
+      return this.http.delete<TData>(`/api/Products/trash/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.delete<TData>(
-      `/api/Products/trash/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.delete<TData>(`/api/Products/trash/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Permanently deletes multiple products from trash in a single operation. Uses POST because some proxies strip DELETE request bodies.
- * @summary Bulk permanently delete products from trash
- */
- bulkPermanentDeleteProducts<TData = BulkDeleteResultDto>(bulkPermanentDeleteProductsCommand: BulkPermanentDeleteProductsCommand, options?: HttpClientBodyOptions): Observable<TData>;
- bulkPermanentDeleteProducts<TData = BulkDeleteResultDto>(bulkPermanentDeleteProductsCommand: BulkPermanentDeleteProductsCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- bulkPermanentDeleteProducts<TData = BulkDeleteResultDto>(bulkPermanentDeleteProductsCommand: BulkPermanentDeleteProductsCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Permanently deletes multiple products from trash in a single operation. Uses POST because some proxies strip DELETE request bodies.
+   * @summary Bulk permanently delete products from trash
+   */
   bulkPermanentDeleteProducts<TData = BulkDeleteResultDto>(
-    bulkPermanentDeleteProductsCommand: BulkPermanentDeleteProductsCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    bulkPermanentDeleteProductsCommand: BulkPermanentDeleteProductsCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  bulkPermanentDeleteProducts<TData = BulkDeleteResultDto>(
+    bulkPermanentDeleteProductsCommand: BulkPermanentDeleteProductsCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  bulkPermanentDeleteProducts<TData = BulkDeleteResultDto>(
+    bulkPermanentDeleteProductsCommand: BulkPermanentDeleteProductsCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  bulkPermanentDeleteProducts<TData = BulkDeleteResultDto>(
+    bulkPermanentDeleteProductsCommand: BulkPermanentDeleteProductsCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/Products/trash/bulk-delete`,
-      bulkPermanentDeleteProductsCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
+        `/api/Products/trash/bulk-delete`,
+        bulkPermanentDeleteProductsCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/Products/trash/bulk-delete`,
-      bulkPermanentDeleteProductsCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
+        `/api/Products/trash/bulk-delete`,
+        bulkPermanentDeleteProductsCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
     return this.http.post<TData>(
       `/api/Products/trash/bulk-delete`,
-      bulkPermanentDeleteProductsCommand,{
+      bulkPermanentDeleteProductsCommand,
+      {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
-      }
+      },
     );
   }
-/**
- * @summary Empty trash — permanently delete all trashed products
- */
- emptyTrash<TData = BulkDeleteResultDto>(emptyTrashCommand: EmptyTrashCommand, options?: HttpClientBodyOptions): Observable<TData>;
- emptyTrash<TData = BulkDeleteResultDto>(emptyTrashCommand: EmptyTrashCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- emptyTrash<TData = BulkDeleteResultDto>(emptyTrashCommand: EmptyTrashCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Empty trash — permanently delete all trashed products
+   */
   emptyTrash<TData = BulkDeleteResultDto>(
-    emptyTrashCommand: EmptyTrashCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    emptyTrashCommand: EmptyTrashCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  emptyTrash<TData = BulkDeleteResultDto>(
+    emptyTrashCommand: EmptyTrashCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  emptyTrash<TData = BulkDeleteResultDto>(
+    emptyTrashCommand: EmptyTrashCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  emptyTrash<TData = BulkDeleteResultDto>(
+    emptyTrashCommand: EmptyTrashCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Products/trash/empty`,
-      emptyTrashCommand,{
+      return this.http.post<TData>(`/api/Products/trash/empty`, emptyTrashCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Products/trash/empty`,
-      emptyTrashCommand,{
+      return this.http.post<TData>(`/api/Products/trash/empty`, emptyTrashCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Products/trash/empty`,
-      emptyTrashCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Products/trash/empty`, emptyTrashCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-};
-
+}

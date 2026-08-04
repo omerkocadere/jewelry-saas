@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type ProviderStatus = typeof ProviderStatus[keyof typeof ProviderStatus];
-
+export type ProviderStatus = (typeof ProviderStatus)[keyof typeof ProviderStatus];
 
 export const ProviderStatus = {
   Valid: 'Valid',

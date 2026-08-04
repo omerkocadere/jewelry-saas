@@ -5,42 +5,26 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type {
   CreateSubscriptionPlanCommand,
   GetAllParams,
   SetActiveRequest,
   SubscriptionPlanDto,
-  UpdateSubscriptionPlanCommand
+  UpdateSubscriptionPlanCommand,
 } from '../models';
-
-
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -52,7 +36,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -111,9 +95,7 @@ function filterParams(
       const filtered = value.filter(
         (item) =>
           item != null &&
-          (typeof item === 'string' ||
-            typeof item === 'number' ||
-            typeof item === 'boolean'),
+          (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean'),
       ) as Array<string | number | boolean>;
       if (filtered.length) {
         filteredParams[key] = filtered;
@@ -126,9 +108,7 @@ function filterParams(
       filteredParams[key] = preserveRequiredNullables ? null : '';
     } else if (
       value != null &&
-      (typeof value === 'string' ||
-        typeof value === 'number' ||
-        typeof value === 'boolean')
+      (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
     ) {
       filteredParams[key] = value;
     }
@@ -136,163 +116,172 @@ function filterParams(
   return filteredParams;
 }
 
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class SubscriptionPlansService {
   private readonly http = inject(HttpClient);
-/**
- * @summary List all subscription plans
- */
- getAll<TData = SubscriptionPlanDto[]>(params?: GetAllParams, options?: HttpClientBodyOptions): Observable<TData>;
- getAll<TData = SubscriptionPlanDto[]>(params?: GetAllParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getAll<TData = SubscriptionPlanDto[]>(params?: GetAllParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary List all subscription plans
+   */
   getAll<TData = SubscriptionPlanDto[]>(
-    params?: GetAllParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: GetAllParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getAll<TData = SubscriptionPlanDto[]>(
+    params?: GetAllParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getAll<TData = SubscriptionPlanDto[]>(
+    params?: GetAllParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getAll<TData = SubscriptionPlanDto[]>(
+    params?: GetAllParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/SubscriptionPlans`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/SubscriptionPlans`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/SubscriptionPlans`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/SubscriptionPlans`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/SubscriptionPlans`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/SubscriptionPlans`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * @summary Create a new subscription plan
- */
- create<TData = number>(createSubscriptionPlanCommand: CreateSubscriptionPlanCommand, options?: HttpClientBodyOptions): Observable<TData>;
- create<TData = number>(createSubscriptionPlanCommand: CreateSubscriptionPlanCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- create<TData = number>(createSubscriptionPlanCommand: CreateSubscriptionPlanCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Create a new subscription plan
+   */
   create<TData = number>(
-    createSubscriptionPlanCommand: CreateSubscriptionPlanCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    createSubscriptionPlanCommand: CreateSubscriptionPlanCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  create<TData = number>(
+    createSubscriptionPlanCommand: CreateSubscriptionPlanCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  create<TData = number>(
+    createSubscriptionPlanCommand: CreateSubscriptionPlanCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  create<TData = number>(
+    createSubscriptionPlanCommand: CreateSubscriptionPlanCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/SubscriptionPlans`,
-      createSubscriptionPlanCommand,{
+      return this.http.post<TData>(`/api/SubscriptionPlans`, createSubscriptionPlanCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/SubscriptionPlans`,
-      createSubscriptionPlanCommand,{
+      return this.http.post<TData>(`/api/SubscriptionPlans`, createSubscriptionPlanCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/SubscriptionPlans`,
-      createSubscriptionPlanCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/SubscriptionPlans`, createSubscriptionPlanCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Update an existing subscription plan
- */
- update<TData = void>(id: number,
-    updateSubscriptionPlanCommand: UpdateSubscriptionPlanCommand, options?: HttpClientBodyOptions): Observable<TData>;
- update<TData = void>(id: number,
-    updateSubscriptionPlanCommand: UpdateSubscriptionPlanCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- update<TData = void>(id: number,
-    updateSubscriptionPlanCommand: UpdateSubscriptionPlanCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Update an existing subscription plan
+   */
   update<TData = void>(
     id: number,
-    updateSubscriptionPlanCommand: UpdateSubscriptionPlanCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    updateSubscriptionPlanCommand: UpdateSubscriptionPlanCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  update<TData = void>(
+    id: number,
+    updateSubscriptionPlanCommand: UpdateSubscriptionPlanCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  update<TData = void>(
+    id: number,
+    updateSubscriptionPlanCommand: UpdateSubscriptionPlanCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  update<TData = void>(
+    id: number,
+    updateSubscriptionPlanCommand: UpdateSubscriptionPlanCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.put<TData>(
-      `/api/SubscriptionPlans/${id}`,
-      updateSubscriptionPlanCommand,{
+      return this.http.put<TData>(`/api/SubscriptionPlans/${id}`, updateSubscriptionPlanCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.put<TData>(
-      `/api/SubscriptionPlans/${id}`,
-      updateSubscriptionPlanCommand,{
+      return this.http.put<TData>(`/api/SubscriptionPlans/${id}`, updateSubscriptionPlanCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.put<TData>(
-      `/api/SubscriptionPlans/${id}`,
-      updateSubscriptionPlanCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.put<TData>(`/api/SubscriptionPlans/${id}`, updateSubscriptionPlanCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Activate or deactivate a subscription plan
- */
- setActive<TData = void>(id: number,
-    setActiveRequest: SetActiveRequest, options?: HttpClientBodyOptions): Observable<TData>;
- setActive<TData = void>(id: number,
-    setActiveRequest: SetActiveRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- setActive<TData = void>(id: number,
-    setActiveRequest: SetActiveRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Activate or deactivate a subscription plan
+   */
   setActive<TData = void>(
     id: number,
-    setActiveRequest: SetActiveRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    setActiveRequest: SetActiveRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  setActive<TData = void>(
+    id: number,
+    setActiveRequest: SetActiveRequest,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  setActive<TData = void>(
+    id: number,
+    setActiveRequest: SetActiveRequest,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  setActive<TData = void>(
+    id: number,
+    setActiveRequest: SetActiveRequest,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/SubscriptionPlans/${id}/set-active`,
-      setActiveRequest,{
+      return this.http.post<TData>(`/api/SubscriptionPlans/${id}/set-active`, setActiveRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/SubscriptionPlans/${id}/set-active`,
-      setActiveRequest,{
+      return this.http.post<TData>(`/api/SubscriptionPlans/${id}/set-active`, setActiveRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/SubscriptionPlans/${id}/set-active`,
-      setActiveRequest,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/SubscriptionPlans/${id}/set-active`, setActiveRequest, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-};
-
+}

@@ -7,5 +7,5 @@
  */
 
 export type SetAssetFavoriteParams = {
-isFavorite: boolean;
+  isFavorite: boolean;
 };

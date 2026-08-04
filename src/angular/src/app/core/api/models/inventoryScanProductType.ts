@@ -6,8 +6,8 @@
  * OpenAPI spec version: v1
  */
 
-export type InventoryScanProductType = typeof InventoryScanProductType[keyof typeof InventoryScanProductType];
-
+export type InventoryScanProductType =
+  (typeof InventoryScanProductType)[keyof typeof InventoryScanProductType];
 
 export const InventoryScanProductType = {
   Found: 'Found',

@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type ProductState = typeof ProductState[keyof typeof ProductState];
-
+export type ProductState = (typeof ProductState)[keyof typeof ProductState];
 
 export const ProductState = {
   Draft: 'Draft',

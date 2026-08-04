@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type AccessLevel = typeof AccessLevel[keyof typeof AccessLevel];
-
+export type AccessLevel = (typeof AccessLevel)[keyof typeof AccessLevel];
 
 export const AccessLevel = {
   Full: 'Full',

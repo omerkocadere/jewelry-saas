@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type MetalType = typeof MetalType[keyof typeof MetalType];
-
+export type MetalType = (typeof MetalType)[keyof typeof MetalType];
 
 export const MetalType = {
   Gold: 'Gold',

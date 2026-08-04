@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type PricingMode = typeof PricingMode[keyof typeof PricingMode];
-
+export type PricingMode = (typeof PricingMode)[keyof typeof PricingMode];
 
 export const PricingMode = {
   GramBased: 'GramBased',

@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type InventoryStockStatus = typeof InventoryStockStatus[keyof typeof InventoryStockStatus];
-
+export type InventoryStockStatus = (typeof InventoryStockStatus)[keyof typeof InventoryStockStatus];
 
 export const InventoryStockStatus = {
   Open: 'Open',

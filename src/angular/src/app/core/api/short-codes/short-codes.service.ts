@@ -5,40 +5,24 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type {
   DecodeShortCodeCommand,
   DecodedShortCodeDto,
-  EncodeShortCodeCommand
+  EncodeShortCodeCommand,
 } from '../models';
-
-
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -50,7 +34,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -70,83 +54,83 @@ type HttpClientObserveOptions = HttpClientOptions & {
   readonly observe?: 'body' | 'events' | 'response';
 };
 
-
-
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class ShortCodesService {
   private readonly http = inject(HttpClient);
-/**
- * @summary Encode TenantId + ProductId into ShortCode (SuperAdmin only)
- */
- encodeShortCode(encodeShortCodeCommand: EncodeShortCodeCommand, options?: HttpClientBodyOptions): Observable<string>;
- encodeShortCode(encodeShortCodeCommand: EncodeShortCodeCommand, options?: HttpClientEventOptions): Observable<HttpEvent<string>>;
- encodeShortCode(encodeShortCodeCommand: EncodeShortCodeCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<string>>;
+  /**
+   * @summary Encode TenantId + ProductId into ShortCode (SuperAdmin only)
+   */
   encodeShortCode(
-    encodeShortCodeCommand: EncodeShortCodeCommand, options?: HttpClientObserveOptions): Observable<string | HttpEvent<string> | AngularHttpResponse<string>> {
+    encodeShortCodeCommand: EncodeShortCodeCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<string>;
+  encodeShortCode(
+    encodeShortCodeCommand: EncodeShortCodeCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<string>>;
+  encodeShortCode(
+    encodeShortCodeCommand: EncodeShortCodeCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<string>>;
+  encodeShortCode(
+    encodeShortCodeCommand: EncodeShortCodeCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<string | HttpEvent<string> | AngularHttpResponse<string>> {
     if (options?.observe === 'events') {
-      return this.http.post<string>(
-      `/api/ShortCodes/encode`,
-      encodeShortCodeCommand,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',}
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.post<string>(
-      `/api/ShortCodes/encode`,
-      encodeShortCodeCommand,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',}
-    );
-    }
-
-    return this.http.post<string>(
-      `/api/ShortCodes/encode`,
-      encodeShortCodeCommand,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',}
-    );
-  }
-/**
- * @summary Decode ShortCode into TenantId + ProductId (SuperAdmin only)
- */
- decodeShortCode<TData = DecodedShortCodeDto>(decodeShortCodeCommand: DecodeShortCodeCommand, options?: HttpClientBodyOptions): Observable<TData>;
- decodeShortCode<TData = DecodedShortCodeDto>(decodeShortCodeCommand: DecodeShortCodeCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- decodeShortCode<TData = DecodedShortCodeDto>(decodeShortCodeCommand: DecodeShortCodeCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  decodeShortCode<TData = DecodedShortCodeDto>(
-    decodeShortCodeCommand: DecodeShortCodeCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/ShortCodes/decode`,
-      decodeShortCodeCommand,{
+      return this.http.post<string>(`/api/ShortCodes/encode`, encodeShortCodeCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/ShortCodes/decode`,
-      decodeShortCodeCommand,{
+      return this.http.post<string>(`/api/ShortCodes/encode`, encodeShortCodeCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/ShortCodes/decode`,
-      decodeShortCodeCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<string>(`/api/ShortCodes/encode`, encodeShortCodeCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-};
+  /**
+   * @summary Decode ShortCode into TenantId + ProductId (SuperAdmin only)
+   */
+  decodeShortCode<TData = DecodedShortCodeDto>(
+    decodeShortCodeCommand: DecodeShortCodeCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  decodeShortCode<TData = DecodedShortCodeDto>(
+    decodeShortCodeCommand: DecodeShortCodeCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  decodeShortCode<TData = DecodedShortCodeDto>(
+    decodeShortCodeCommand: DecodeShortCodeCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  decodeShortCode<TData = DecodedShortCodeDto>(
+    decodeShortCodeCommand: DecodeShortCodeCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/ShortCodes/decode`, decodeShortCodeCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
 
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(`/api/ShortCodes/decode`, decodeShortCodeCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.post<TData>(`/api/ShortCodes/decode`, decodeShortCodeCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+}

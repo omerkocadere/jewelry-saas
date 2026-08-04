@@ -7,5 +7,5 @@
  */
 
 export type SearchUsersParams = {
-term?: string;
+  term?: string;
 };

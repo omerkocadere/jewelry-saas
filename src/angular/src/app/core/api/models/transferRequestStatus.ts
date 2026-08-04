@@ -6,8 +6,8 @@
  * OpenAPI spec version: v1
  */
 
-export type TransferRequestStatus = typeof TransferRequestStatus[keyof typeof TransferRequestStatus];
-
+export type TransferRequestStatus =
+  (typeof TransferRequestStatus)[keyof typeof TransferRequestStatus];
 
 export const TransferRequestStatus = {
   Pending: 'Pending',

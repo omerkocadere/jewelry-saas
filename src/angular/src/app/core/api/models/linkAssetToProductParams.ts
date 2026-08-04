@@ -7,6 +7,6 @@
  */
 
 export type LinkAssetToProductParams = {
-productId: number;
-replaceProductImageId?: number;
+  productId: number;
+  replaceProductImageId?: number;
 };

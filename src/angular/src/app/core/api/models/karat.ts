@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type Karat = typeof Karat[keyof typeof Karat];
-
+export type Karat = (typeof Karat)[keyof typeof Karat];
 
 export const Karat = {
   '8K': '8K',

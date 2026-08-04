@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type LabelSheetSize = typeof LabelSheetSize[keyof typeof LabelSheetSize];
-
+export type LabelSheetSize = (typeof LabelSheetSize)[keyof typeof LabelSheetSize];
 
 export const LabelSheetSize = {
   A4: 'A4',

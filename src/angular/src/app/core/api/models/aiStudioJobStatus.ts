@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type AiStudioJobStatus = typeof AiStudioJobStatus[keyof typeof AiStudioJobStatus];
-
+export type AiStudioJobStatus = (typeof AiStudioJobStatus)[keyof typeof AiStudioJobStatus];
 
 export const AiStudioJobStatus = {
   Queued: 'Queued',

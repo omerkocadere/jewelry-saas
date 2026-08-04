@@ -9,8 +9,8 @@ import type { JewelryType } from './jewelryType';
 import type { StatsDimension } from './statsDimension';
 
 export type GetAiStudioLikeStatsParams = {
-dimension: StatsDimension;
-jewelryType?: JewelryType;
-from?: string;
-to?: string;
+  dimension: StatsDimension;
+  jewelryType?: JewelryType;
+  from?: string;
+  to?: string;
 };

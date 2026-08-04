@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type Provider = typeof Provider[keyof typeof Provider];
-
+export type Provider = (typeof Provider)[keyof typeof Provider];
 
 export const Provider = {
   Harem: 'Harem',

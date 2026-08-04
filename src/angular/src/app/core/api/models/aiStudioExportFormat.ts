@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type AiStudioExportFormat = typeof AiStudioExportFormat[keyof typeof AiStudioExportFormat];
-
+export type AiStudioExportFormat = (typeof AiStudioExportFormat)[keyof typeof AiStudioExportFormat];
 
 export const AiStudioExportFormat = {
   Original: 'Original',

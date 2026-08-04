@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type InventoryScanType = typeof InventoryScanType[keyof typeof InventoryScanType];
-
+export type InventoryScanType = (typeof InventoryScanType)[keyof typeof InventoryScanType];
 
 export const InventoryScanType = {
   Rfid: 'Rfid',

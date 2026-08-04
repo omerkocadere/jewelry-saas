@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type ScanCodeType = typeof ScanCodeType[keyof typeof ScanCodeType];
-
+export type ScanCodeType = (typeof ScanCodeType)[keyof typeof ScanCodeType];
 
 export const ScanCodeType = {
   Auto: 'Auto',

@@ -5,25 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type {
   AiStudioAssetDto,
@@ -39,17 +26,14 @@ import type {
   LinkAssetToProductParams,
   PaginatedListOfAiStudioLibraryItemDto,
   ProductImageDto,
-  SetAssetFavoriteParams
+  SetAssetFavoriteParams,
 } from '../models';
-
-
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -61,7 +45,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -120,9 +104,7 @@ function filterParams(
       const filtered = value.filter(
         (item) =>
           item != null &&
-          (typeof item === 'string' ||
-            typeof item === 'number' ||
-            typeof item === 'boolean'),
+          (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean'),
       ) as Array<string | number | boolean>;
       if (filtered.length) {
         filteredParams[key] = filtered;
@@ -135,9 +117,7 @@ function filterParams(
       filteredParams[key] = preserveRequiredNullables ? null : '';
     } else if (
       value != null &&
-      (typeof value === 'string' ||
-        typeof value === 'number' ||
-        typeof value === 'boolean')
+      (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
     ) {
       filteredParams[key] = value;
     }
@@ -145,506 +125,562 @@ function filterParams(
   return filteredParams;
 }
 
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class AiStudioService {
   private readonly http = inject(HttpClient);
-/**
- * @summary Queue an AI Studio render job from an uploaded source image
- */
- createJob<TData = number>(createJobBody: CreateJobBody,
-    params: CreateJobParams, options?: HttpClientBodyOptions): Observable<TData>;
- createJob<TData = number>(createJobBody: CreateJobBody,
-    params: CreateJobParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createJob<TData = number>(createJobBody: CreateJobBody,
-    params: CreateJobParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Queue an AI Studio render job from an uploaded source image
+   */
   createJob<TData = number>(
     createJobBody: CreateJobBody,
-    params: CreateJobParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {const formData = new FormData();
-formData.append(`file`, createJobBody.file);
+    params: CreateJobParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createJob<TData = number>(
+    createJobBody: CreateJobBody,
+    params: CreateJobParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createJob<TData = number>(
+    createJobBody: CreateJobBody,
+    params: CreateJobParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createJob<TData = number>(
+    createJobBody: CreateJobBody,
+    params: CreateJobParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const formData = new FormData();
+    formData.append(`file`, createJobBody.file);
 
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/ai-studio/jobs`,
-      formData,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.post<TData>(`/api/ai-studio/jobs`, formData, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/ai-studio/jobs`,
-      formData,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.post<TData>(`/api/ai-studio/jobs`, formData, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/ai-studio/jobs`,
-      formData,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.post<TData>(`/api/ai-studio/jobs`, formData, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * @summary Queue an AI Studio render job from an existing product image (no re-upload)
- */
- createJobFromProduct<TData = number>(createAiStudioJobFromProductRequest: CreateAiStudioJobFromProductRequest, options?: HttpClientBodyOptions): Observable<TData>;
- createJobFromProduct<TData = number>(createAiStudioJobFromProductRequest: CreateAiStudioJobFromProductRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createJobFromProduct<TData = number>(createAiStudioJobFromProductRequest: CreateAiStudioJobFromProductRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Queue an AI Studio render job from an existing product image (no re-upload)
+   */
   createJobFromProduct<TData = number>(
-    createAiStudioJobFromProductRequest: CreateAiStudioJobFromProductRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    createAiStudioJobFromProductRequest: CreateAiStudioJobFromProductRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createJobFromProduct<TData = number>(
+    createAiStudioJobFromProductRequest: CreateAiStudioJobFromProductRequest,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createJobFromProduct<TData = number>(
+    createAiStudioJobFromProductRequest: CreateAiStudioJobFromProductRequest,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createJobFromProduct<TData = number>(
+    createAiStudioJobFromProductRequest: CreateAiStudioJobFromProductRequest,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/ai-studio/jobs/from-product`,
-      createAiStudioJobFromProductRequest,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
+        `/api/ai-studio/jobs/from-product`,
+        createAiStudioJobFromProductRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/ai-studio/jobs/from-product`,
-      createAiStudioJobFromProductRequest,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
+        `/api/ai-studio/jobs/from-product`,
+        createAiStudioJobFromProductRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
     return this.http.post<TData>(
       `/api/ai-studio/jobs/from-product`,
-      createAiStudioJobFromProductRequest,{
+      createAiStudioJobFromProductRequest,
+      {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
-      }
+      },
     );
   }
-/**
- * @summary Queue an iterate-edit job: one instructed change on a finished variation
- */
- createEditJob<TData = number>(createAiStudioEditJobCommand: CreateAiStudioEditJobCommand, options?: HttpClientBodyOptions): Observable<TData>;
- createEditJob<TData = number>(createAiStudioEditJobCommand: CreateAiStudioEditJobCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createEditJob<TData = number>(createAiStudioEditJobCommand: CreateAiStudioEditJobCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Queue an iterate-edit job: one instructed change on a finished variation
+   */
   createEditJob<TData = number>(
-    createAiStudioEditJobCommand: CreateAiStudioEditJobCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    createAiStudioEditJobCommand: CreateAiStudioEditJobCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createEditJob<TData = number>(
+    createAiStudioEditJobCommand: CreateAiStudioEditJobCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createEditJob<TData = number>(
+    createAiStudioEditJobCommand: CreateAiStudioEditJobCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createEditJob<TData = number>(
+    createAiStudioEditJobCommand: CreateAiStudioEditJobCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/ai-studio/jobs/edit`,
-      createAiStudioEditJobCommand,{
+      return this.http.post<TData>(`/api/ai-studio/jobs/edit`, createAiStudioEditJobCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/ai-studio/jobs/edit`,
-      createAiStudioEditJobCommand,{
+      return this.http.post<TData>(`/api/ai-studio/jobs/edit`, createAiStudioEditJobCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/ai-studio/jobs/edit`,
-      createAiStudioEditJobCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/ai-studio/jobs/edit`, createAiStudioEditJobCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Queue a Print/4K upscale job: the same image pixel-upscaled to a print-grade master
- */
- createUpscaleJob<TData = number>(createAiStudioUpscaleJobCommand: CreateAiStudioUpscaleJobCommand, options?: HttpClientBodyOptions): Observable<TData>;
- createUpscaleJob<TData = number>(createAiStudioUpscaleJobCommand: CreateAiStudioUpscaleJobCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createUpscaleJob<TData = number>(createAiStudioUpscaleJobCommand: CreateAiStudioUpscaleJobCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Queue a Print/4K upscale job: the same image pixel-upscaled to a print-grade master
+   */
   createUpscaleJob<TData = number>(
-    createAiStudioUpscaleJobCommand: CreateAiStudioUpscaleJobCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    createAiStudioUpscaleJobCommand: CreateAiStudioUpscaleJobCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createUpscaleJob<TData = number>(
+    createAiStudioUpscaleJobCommand: CreateAiStudioUpscaleJobCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createUpscaleJob<TData = number>(
+    createAiStudioUpscaleJobCommand: CreateAiStudioUpscaleJobCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createUpscaleJob<TData = number>(
+    createAiStudioUpscaleJobCommand: CreateAiStudioUpscaleJobCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/ai-studio/jobs/upscale`,
-      createAiStudioUpscaleJobCommand,{
+      return this.http.post<TData>(`/api/ai-studio/jobs/upscale`, createAiStudioUpscaleJobCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/ai-studio/jobs/upscale`,
-      createAiStudioUpscaleJobCommand,{
+      return this.http.post<TData>(`/api/ai-studio/jobs/upscale`, createAiStudioUpscaleJobCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/ai-studio/jobs/upscale`,
-      createAiStudioUpscaleJobCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/ai-studio/jobs/upscale`, createAiStudioUpscaleJobCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary List the publishing channels (aspect, tier, credit cost) for the create flow
- */
- getChannels<TData = AiStudioChannelDto[]>( options?: HttpClientBodyOptions): Observable<TData>;
- getChannels<TData = AiStudioChannelDto[]>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getChannels<TData = AiStudioChannelDto[]>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary List the publishing channels (aspect, tier, credit cost) for the create flow
+   */
+  getChannels<TData = AiStudioChannelDto[]>(options?: HttpClientBodyOptions): Observable<TData>;
   getChannels<TData = AiStudioChannelDto[]>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getChannels<TData = AiStudioChannelDto[]>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getChannels<TData = AiStudioChannelDto[]>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/ai-studio/channels`,{
+      return this.http.get<TData>(`/api/ai-studio/channels`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/ai-studio/channels`,{
+      return this.http.get<TData>(`/api/ai-studio/channels`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/ai-studio/channels`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/ai-studio/channels`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Get an AI Studio render job's status and variation URLs
- */
- getJob<TData = AiStudioJobDto>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- getJob<TData = AiStudioJobDto>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getJob<TData = AiStudioJobDto>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Get an AI Studio render job's status and variation URLs
+   */
+  getJob<TData = AiStudioJobDto>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   getJob<TData = AiStudioJobDto>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getJob<TData = AiStudioJobDto>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getJob<TData = AiStudioJobDto>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/ai-studio/jobs/${id}`,{
+      return this.http.get<TData>(`/api/ai-studio/jobs/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/ai-studio/jobs/${id}`,{
+      return this.http.get<TData>(`/api/ai-studio/jobs/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/ai-studio/jobs/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/ai-studio/jobs/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary List the tenant's rendered variation library (paged)
- */
- getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(params: GetLibraryParams, options?: HttpClientBodyOptions): Observable<TData>;
- getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(params: GetLibraryParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(params: GetLibraryParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary List the tenant's rendered variation library (paged)
+   */
   getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
-    params: GetLibraryParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: GetLibraryParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
+    params?: GetLibraryParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
+    params?: GetLibraryParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
+    params?: GetLibraryParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/ai-studio/library`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/ai-studio/library`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/ai-studio/library`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/ai-studio/library`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/ai-studio/library`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/ai-studio/library`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * @summary Get one library asset's display summary (signed URL + channel)
- */
- getAsset<TData = AiStudioAssetDto>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- getAsset<TData = AiStudioAssetDto>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getAsset<TData = AiStudioAssetDto>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Get one library asset's display summary (signed URL + channel)
+   */
   getAsset<TData = AiStudioAssetDto>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getAsset<TData = AiStudioAssetDto>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getAsset<TData = AiStudioAssetDto>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getAsset<TData = AiStudioAssetDto>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/ai-studio/assets/${id}`,{
+      return this.http.get<TData>(`/api/ai-studio/assets/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/ai-studio/assets/${id}`,{
+      return this.http.get<TData>(`/api/ai-studio/assets/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/ai-studio/assets/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/ai-studio/assets/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Delete a rendered variation from the library
- */
- deleteAsset<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- deleteAsset<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- deleteAsset<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Delete a rendered variation from the library
+   */
+  deleteAsset<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   deleteAsset<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deleteAsset<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteAsset<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/api/ai-studio/assets/${id}`,{
+      return this.http.delete<TData>(`/api/ai-studio/assets/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/api/ai-studio/assets/${id}`,{
+      return this.http.delete<TData>(`/api/ai-studio/assets/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.delete<TData>(
-      `/api/ai-studio/assets/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.delete<TData>(`/api/ai-studio/assets/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Download a rendered variation, optionally resized (0 credits)
- */
- downloadAsset(id: number,
-    params: DownloadAssetParams, options?: HttpClientBodyOptions): Observable<Blob>;
- downloadAsset(id: number,
-    params: DownloadAssetParams, options?: HttpClientEventOptions): Observable<HttpEvent<Blob>>;
- downloadAsset(id: number,
-    params: DownloadAssetParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<Blob>>;
+  /**
+   * @summary Download a rendered variation, optionally resized (0 credits)
+   */
   downloadAsset(
     id: number,
-    params: DownloadAssetParams, options?: HttpClientObserveOptions): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params: DownloadAssetParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<Blob>;
+  downloadAsset(
+    id: number,
+    params: DownloadAssetParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<Blob>>;
+  downloadAsset(
+    id: number,
+    params: DownloadAssetParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<Blob>>;
+  downloadAsset(
+    id: number,
+    params: DownloadAssetParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get(
-      `/api/ai-studio/assets/${id}/download`,{
+      return this.http.get(`/api/ai-studio/assets/${id}/download`, {
         responseType: 'blob',
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    ) as Observable<HttpEvent<Blob>>;
+        params: filteredParams,
+      }) as Observable<HttpEvent<Blob>>;
     }
 
     if (options?.observe === 'response') {
-      return this.http.get(
-      `/api/ai-studio/assets/${id}/download`,{
+      return this.http.get(`/api/ai-studio/assets/${id}/download`, {
         responseType: 'blob',
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    ) as Observable<AngularHttpResponse<Blob>>;
+        params: filteredParams,
+      }) as Observable<AngularHttpResponse<Blob>>;
     }
 
-    return this.http.get(
-      `/api/ai-studio/assets/${id}/download`,{
-        responseType: 'blob',
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    ) as Observable<Blob>;
+    return this.http.get(`/api/ai-studio/assets/${id}/download`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    }) as Observable<Blob>;
   }
-/**
- * @summary Mark or unmark a rendered variation as a favorite
- */
- setAssetFavorite<TData = void>(id: number,
-    params: SetAssetFavoriteParams, options?: HttpClientBodyOptions): Observable<TData>;
- setAssetFavorite<TData = void>(id: number,
-    params: SetAssetFavoriteParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- setAssetFavorite<TData = void>(id: number,
-    params: SetAssetFavoriteParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Mark or unmark a rendered variation as a favorite
+   */
   setAssetFavorite<TData = void>(
     id: number,
-    params: SetAssetFavoriteParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params: SetAssetFavoriteParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  setAssetFavorite<TData = void>(
+    id: number,
+    params: SetAssetFavoriteParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  setAssetFavorite<TData = void>(
+    id: number,
+    params: SetAssetFavoriteParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  setAssetFavorite<TData = void>(
+    id: number,
+    params: SetAssetFavoriteParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.put<TData>(
-      `/api/ai-studio/assets/${id}/favorite`,
-      undefined,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.put<TData>(`/api/ai-studio/assets/${id}/favorite`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.put<TData>(
-      `/api/ai-studio/assets/${id}/favorite`,
-      undefined,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.put<TData>(`/api/ai-studio/assets/${id}/favorite`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.put<TData>(
-      `/api/ai-studio/assets/${id}/favorite`,
-      undefined,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.put<TData>(`/api/ai-studio/assets/${id}/favorite`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * @summary Record that a rendered variation broke the product (analytics signal, not a re-render)
- */
- recordAssetProductChanged<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- recordAssetProductChanged<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- recordAssetProductChanged<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Record that a rendered variation broke the product (analytics signal, not a re-render)
+   */
   recordAssetProductChanged<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  recordAssetProductChanged<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  recordAssetProductChanged<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  recordAssetProductChanged<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/ai-studio/assets/${id}/product-changed`,
-      undefined,{
+      return this.http.post<TData>(`/api/ai-studio/assets/${id}/product-changed`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/ai-studio/assets/${id}/product-changed`,
-      undefined,{
+      return this.http.post<TData>(`/api/ai-studio/assets/${id}/product-changed`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/ai-studio/assets/${id}/product-changed`,
-      undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/ai-studio/assets/${id}/product-changed`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Copy a rendered variation into a product's image gallery (0 credits)
- */
- linkAssetToProduct<TData = ProductImageDto[]>(id: number,
-    params: LinkAssetToProductParams, options?: HttpClientBodyOptions): Observable<TData>;
- linkAssetToProduct<TData = ProductImageDto[]>(id: number,
-    params: LinkAssetToProductParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- linkAssetToProduct<TData = ProductImageDto[]>(id: number,
-    params: LinkAssetToProductParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Copy a rendered variation into a product's image gallery (0 credits)
+   */
   linkAssetToProduct<TData = ProductImageDto[]>(
     id: number,
-    params: LinkAssetToProductParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params: LinkAssetToProductParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  linkAssetToProduct<TData = ProductImageDto[]>(
+    id: number,
+    params: LinkAssetToProductParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  linkAssetToProduct<TData = ProductImageDto[]>(
+    id: number,
+    params: LinkAssetToProductParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  linkAssetToProduct<TData = ProductImageDto[]>(
+    id: number,
+    params: LinkAssetToProductParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/ai-studio/assets/${id}/link`,
-      undefined,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.post<TData>(`/api/ai-studio/assets/${id}/link`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/ai-studio/assets/${id}/link`,
-      undefined,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.post<TData>(`/api/ai-studio/assets/${id}/link`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/ai-studio/assets/${id}/link`,
-      undefined,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.post<TData>(`/api/ai-studio/assets/${id}/link`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-};
+}
 
-export type CreateJobClientResult = NonNullable<number>
-export type CreateJobFromProductClientResult = NonNullable<number>
-export type CreateEditJobClientResult = NonNullable<number>
-export type CreateUpscaleJobClientResult = NonNullable<number>
-export type GetChannelsClientResult = NonNullable<AiStudioChannelDto[]>
-export type GetJobClientResult = NonNullable<AiStudioJobDto>
-export type GetLibraryClientResult = NonNullable<PaginatedListOfAiStudioLibraryItemDto>
-export type GetAssetClientResult = NonNullable<AiStudioAssetDto>
-export type DeleteAssetClientResult = NonNullable<void>
-export type DownloadAssetClientResult = NonNullable<Blob>
-export type SetAssetFavoriteClientResult = NonNullable<void>
-export type RecordAssetProductChangedClientResult = NonNullable<void>
-export type LinkAssetToProductClientResult = NonNullable<ProductImageDto[]>
+export type CreateJobClientResult = NonNullable<number>;
+export type CreateJobFromProductClientResult = NonNullable<number>;
+export type CreateEditJobClientResult = NonNullable<number>;
+export type CreateUpscaleJobClientResult = NonNullable<number>;
+export type GetChannelsClientResult = NonNullable<AiStudioChannelDto[]>;
+export type GetJobClientResult = NonNullable<AiStudioJobDto>;
+export type GetLibraryClientResult = NonNullable<PaginatedListOfAiStudioLibraryItemDto>;
+export type GetAssetClientResult = NonNullable<AiStudioAssetDto>;
+export type DeleteAssetClientResult = NonNullable<void>;
+export type DownloadAssetClientResult = NonNullable<Blob>;
+export type SetAssetFavoriteClientResult = NonNullable<void>;
+export type RecordAssetProductChangedClientResult = NonNullable<void>;
+export type LinkAssetToProductClientResult = NonNullable<ProductImageDto[]>;

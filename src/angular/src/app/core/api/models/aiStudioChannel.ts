@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type AiStudioChannel = typeof AiStudioChannel[keyof typeof AiStudioChannel];
-
+export type AiStudioChannel = (typeof AiStudioChannel)[keyof typeof AiStudioChannel];
 
 export const AiStudioChannel = {
   InstagramFeed: 'InstagramFeed',

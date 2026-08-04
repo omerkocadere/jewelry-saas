@@ -6,8 +6,8 @@
  * OpenAPI spec version: v1
  */
 
-export type CategoryMeasurementType = typeof CategoryMeasurementType[keyof typeof CategoryMeasurementType];
-
+export type CategoryMeasurementType =
+  (typeof CategoryMeasurementType)[keyof typeof CategoryMeasurementType];
 
 export const CategoryMeasurementType = {
   None: 'None',

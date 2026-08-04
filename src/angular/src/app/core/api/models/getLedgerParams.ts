@@ -7,9 +7,9 @@
  */
 
 export type GetLedgerParams = {
-TenantId: number;
-PageNumber?: number;
-PageSize?: number;
-OrderBy?: string;
-SearchTerm?: string;
+  TenantId: number;
+  PageNumber?: number;
+  PageSize?: number;
+  OrderBy?: string;
+  SearchTerm?: string;
 };

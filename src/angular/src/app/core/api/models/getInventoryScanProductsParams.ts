@@ -10,13 +10,13 @@ import type { MetalType } from './metalType';
 import type { ProductState } from './productState';
 
 export type GetInventoryScanProductsParams = {
-ProductType: InventoryScanProductType;
-CategoryName?: string;
-MetalType?: MetalType;
-StoreId?: number;
-State?: ProductState;
-PageNumber?: number;
-PageSize?: number;
-OrderBy?: string;
-SearchTerm?: string;
+  ProductType: InventoryScanProductType;
+  CategoryName?: string;
+  MetalType?: MetalType;
+  StoreId?: number;
+  State?: ProductState;
+  PageNumber?: number;
+  PageSize?: number;
+  OrderBy?: string;
+  SearchTerm?: string;
 };

@@ -5,25 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type {
   CreateCreditPurchaseCommand,
@@ -32,17 +19,14 @@ import type {
   GetLedgerParams,
   GetPackagesParams,
   GrantAiStudioCreditsCommand,
-  PaginatedListOfCreditTransactionDto
+  PaginatedListOfCreditTransactionDto,
 } from '../models';
-
-
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -54,7 +38,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -113,9 +97,7 @@ function filterParams(
       const filtered = value.filter(
         (item) =>
           item != null &&
-          (typeof item === 'string' ||
-            typeof item === 'number' ||
-            typeof item === 'boolean'),
+          (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean'),
       ) as Array<string | number | boolean>;
       if (filtered.length) {
         filteredParams[key] = filtered;
@@ -128,9 +110,7 @@ function filterParams(
       filteredParams[key] = preserveRequiredNullables ? null : '';
     } else if (
       value != null &&
-      (typeof value === 'string' ||
-        typeof value === 'number' ||
-        typeof value === 'boolean')
+      (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
     ) {
       filteredParams[key] = value;
     }
@@ -138,187 +118,215 @@ function filterParams(
   return filteredParams;
 }
 
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class AiStudioCreditsService {
   private readonly http = inject(HttpClient);
-/**
- * @summary List AI Studio credit packages
- */
- getPackages<TData = CreditPackageDto[]>(params?: GetPackagesParams, options?: HttpClientBodyOptions): Observable<TData>;
- getPackages<TData = CreditPackageDto[]>(params?: GetPackagesParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getPackages<TData = CreditPackageDto[]>(params?: GetPackagesParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary List AI Studio credit packages
+   */
   getPackages<TData = CreditPackageDto[]>(
-    params?: GetPackagesParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: GetPackagesParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getPackages<TData = CreditPackageDto[]>(
+    params?: GetPackagesParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getPackages<TData = CreditPackageDto[]>(
+    params?: GetPackagesParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getPackages<TData = CreditPackageDto[]>(
+    params?: GetPackagesParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/ai-studio/credits/packages`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/ai-studio/credits/packages`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/ai-studio/credits/packages`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/ai-studio/credits/packages`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/ai-studio/credits/packages`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/ai-studio/credits/packages`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * @summary Record a manual credit purchase for a tenant
- */
- createPurchase<TData = number>(createCreditPurchaseCommand: CreateCreditPurchaseCommand, options?: HttpClientBodyOptions): Observable<TData>;
- createPurchase<TData = number>(createCreditPurchaseCommand: CreateCreditPurchaseCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createPurchase<TData = number>(createCreditPurchaseCommand: CreateCreditPurchaseCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Record a manual credit purchase for a tenant
+   */
   createPurchase<TData = number>(
-    createCreditPurchaseCommand: CreateCreditPurchaseCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    createCreditPurchaseCommand: CreateCreditPurchaseCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createPurchase<TData = number>(
+    createCreditPurchaseCommand: CreateCreditPurchaseCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createPurchase<TData = number>(
+    createCreditPurchaseCommand: CreateCreditPurchaseCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createPurchase<TData = number>(
+    createCreditPurchaseCommand: CreateCreditPurchaseCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/ai-studio/credits/purchases`,
-      createCreditPurchaseCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
+        `/api/ai-studio/credits/purchases`,
+        createCreditPurchaseCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/ai-studio/credits/purchases`,
-      createCreditPurchaseCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
+        `/api/ai-studio/credits/purchases`,
+        createCreditPurchaseCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
-    return this.http.post<TData>(
-      `/api/ai-studio/credits/purchases`,
-      createCreditPurchaseCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/ai-studio/credits/purchases`, createCreditPurchaseCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Gift AI Studio credits to a tenant (no payment)
- */
- createGrant<TData = number>(grantAiStudioCreditsCommand: GrantAiStudioCreditsCommand, options?: HttpClientBodyOptions): Observable<TData>;
- createGrant<TData = number>(grantAiStudioCreditsCommand: GrantAiStudioCreditsCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createGrant<TData = number>(grantAiStudioCreditsCommand: GrantAiStudioCreditsCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Gift AI Studio credits to a tenant (no payment)
+   */
   createGrant<TData = number>(
-    grantAiStudioCreditsCommand: GrantAiStudioCreditsCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    grantAiStudioCreditsCommand: GrantAiStudioCreditsCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createGrant<TData = number>(
+    grantAiStudioCreditsCommand: GrantAiStudioCreditsCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createGrant<TData = number>(
+    grantAiStudioCreditsCommand: GrantAiStudioCreditsCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createGrant<TData = number>(
+    grantAiStudioCreditsCommand: GrantAiStudioCreditsCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/ai-studio/credits/grants`,
-      grantAiStudioCreditsCommand,{
+      return this.http.post<TData>(`/api/ai-studio/credits/grants`, grantAiStudioCreditsCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/ai-studio/credits/grants`,
-      grantAiStudioCreditsCommand,{
+      return this.http.post<TData>(`/api/ai-studio/credits/grants`, grantAiStudioCreditsCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/ai-studio/credits/grants`,
-      grantAiStudioCreditsCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/ai-studio/credits/grants`, grantAiStudioCreditsCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Get a tenant's credit balance
- */
- getBalance<TData = CreditBalanceDto>(tenantId: number, options?: HttpClientBodyOptions): Observable<TData>;
- getBalance<TData = CreditBalanceDto>(tenantId: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getBalance<TData = CreditBalanceDto>(tenantId: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Get a tenant's credit balance
+   */
   getBalance<TData = CreditBalanceDto>(
-    tenantId: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    tenantId: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getBalance<TData = CreditBalanceDto>(
+    tenantId: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getBalance<TData = CreditBalanceDto>(
+    tenantId: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getBalance<TData = CreditBalanceDto>(
+    tenantId: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/ai-studio/credits/balance/${tenantId}`,{
+      return this.http.get<TData>(`/api/ai-studio/credits/balance/${tenantId}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/ai-studio/credits/balance/${tenantId}`,{
+      return this.http.get<TData>(`/api/ai-studio/credits/balance/${tenantId}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/ai-studio/credits/balance/${tenantId}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/ai-studio/credits/balance/${tenantId}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Get a tenant's credit ledger (paged)
- */
- getLedger<TData = PaginatedListOfCreditTransactionDto>(params: GetLedgerParams, options?: HttpClientBodyOptions): Observable<TData>;
- getLedger<TData = PaginatedListOfCreditTransactionDto>(params: GetLedgerParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getLedger<TData = PaginatedListOfCreditTransactionDto>(params: GetLedgerParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Get a tenant's credit ledger (paged)
+   */
   getLedger<TData = PaginatedListOfCreditTransactionDto>(
-    params: GetLedgerParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params: GetLedgerParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getLedger<TData = PaginatedListOfCreditTransactionDto>(
+    params: GetLedgerParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getLedger<TData = PaginatedListOfCreditTransactionDto>(
+    params: GetLedgerParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getLedger<TData = PaginatedListOfCreditTransactionDto>(
+    params: GetLedgerParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/ai-studio/credits/ledger`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/ai-studio/credits/ledger`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/ai-studio/credits/ledger`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/ai-studio/credits/ledger`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/ai-studio/credits/ledger`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/ai-studio/credits/ledger`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-};
-
+}

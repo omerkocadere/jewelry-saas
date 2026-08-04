@@ -7,13 +7,13 @@
  */
 
 export type GetAllUsersParams = {
-FirstName?: string;
-LastName?: string;
-Email?: string;
-TenantName?: string;
-Role?: string;
-PageNumber?: number;
-PageSize?: number;
-OrderBy?: string;
-SearchTerm?: string;
+  FirstName?: string;
+  LastName?: string;
+  Email?: string;
+  TenantName?: string;
+  Role?: string;
+  PageNumber?: number;
+  PageSize?: number;
+  OrderBy?: string;
+  SearchTerm?: string;
 };

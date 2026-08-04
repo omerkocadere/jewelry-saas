@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type JewelryType = typeof JewelryType[keyof typeof JewelryType];
-
+export type JewelryType = (typeof JewelryType)[keyof typeof JewelryType];
 
 export const JewelryType = {
   Unknown: 'Unknown',

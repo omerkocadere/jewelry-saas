@@ -8,5 +8,5 @@
 import type { AiStudioExportFormat } from './aiStudioExportFormat';
 
 export type DownloadAssetParams = {
-format: AiStudioExportFormat;
+  format: AiStudioExportFormat;
 };

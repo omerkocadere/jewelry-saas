@@ -7,5 +7,5 @@
  */
 
 export type GetAllParams = {
-activeOnly?: boolean;
+  activeOnly?: boolean;
 };

@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type PaymentMethod = typeof PaymentMethod[keyof typeof PaymentMethod];
-
+export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
 
 export const PaymentMethod = {
   Manual: 'Manual',

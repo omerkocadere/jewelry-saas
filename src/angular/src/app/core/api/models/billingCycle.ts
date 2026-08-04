@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type BillingCycle = typeof BillingCycle[keyof typeof BillingCycle];
-
+export type BillingCycle = (typeof BillingCycle)[keyof typeof BillingCycle];
 
 export const BillingCycle = {
   Monthly: 'Monthly',

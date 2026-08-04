@@ -7,5 +7,5 @@
  */
 
 export type GetProductImageParams = {
-size?: string;
+  size?: string;
 };

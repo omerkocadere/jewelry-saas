@@ -8,10 +8,10 @@
 import type { SubscriptionStatus } from './subscriptionStatus';
 
 export type GetAllTenantsParams = {
-SubscriptionPlanId?: number;
-SubscriptionStatus?: SubscriptionStatus;
-PageNumber?: number;
-PageSize?: number;
-OrderBy?: string;
-SearchTerm?: string;
+  SubscriptionPlanId?: number;
+  SubscriptionStatus?: SubscriptionStatus;
+  PageNumber?: number;
+  PageSize?: number;
+  OrderBy?: string;
+  SearchTerm?: string;
 };

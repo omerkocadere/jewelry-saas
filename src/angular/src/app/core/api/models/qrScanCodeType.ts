@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type QrScanCodeType = typeof QrScanCodeType[keyof typeof QrScanCodeType];
-
+export type QrScanCodeType = (typeof QrScanCodeType)[keyof typeof QrScanCodeType];
 
 export const QrScanCodeType = {
   ShortCode: 'ShortCode',

@@ -8,15 +8,15 @@
 import type { TransferRequestStatus } from './transferRequestStatus';
 
 export type GetTransferRequestsParams = {
-Status?: TransferRequestStatus;
-SourceStoreId?: number;
-TargetStoreId?: number;
-CreatedAfter?: string;
-CreatedBefore?: string;
-RequestedByUserIds?: number[];
-ReviewedByUserIds?: number[];
-PageNumber?: number;
-PageSize?: number;
-OrderBy?: string;
-SearchTerm?: string;
+  Status?: TransferRequestStatus;
+  SourceStoreId?: number;
+  TargetStoreId?: number;
+  CreatedAfter?: string;
+  CreatedBefore?: string;
+  RequestedByUserIds?: number[];
+  ReviewedByUserIds?: number[];
+  PageNumber?: number;
+  PageSize?: number;
+  OrderBy?: string;
+  SearchTerm?: string;
 };

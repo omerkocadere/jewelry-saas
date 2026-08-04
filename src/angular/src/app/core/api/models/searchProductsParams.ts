@@ -7,5 +7,5 @@
  */
 
 export type SearchProductsParams = {
-term?: string;
+  term?: string;
 };

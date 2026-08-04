@@ -8,5 +8,5 @@
 import type { ScanCodeType } from './scanCodeType';
 
 export type ScanProductParams = {
-codeType?: ScanCodeType;
+  codeType?: ScanCodeType;
 };

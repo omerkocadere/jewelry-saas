@@ -7,17 +7,17 @@
  */
 
 export type GetDeletedProductsParams = {
-ProductCode?: string;
-StoreId?: number;
-TenantId?: number;
-CreatedAfter?: string;
-CreatedBefore?: string;
-CreatedByUserIds?: number[];
-LastModifiedAfter?: string;
-LastModifiedBefore?: string;
-LastModifiedByUserIds?: number[];
-PageNumber?: number;
-PageSize?: number;
-OrderBy?: string;
-SearchTerm?: string;
+  ProductCode?: string;
+  StoreId?: number;
+  TenantId?: number;
+  CreatedAfter?: string;
+  CreatedBefore?: string;
+  CreatedByUserIds?: number[];
+  LastModifiedAfter?: string;
+  LastModifiedBefore?: string;
+  LastModifiedByUserIds?: number[];
+  PageNumber?: number;
+  PageSize?: number;
+  OrderBy?: string;
+  SearchTerm?: string;
 };

@@ -17,4 +17,8 @@ export interface ProblemDetails {
   detail?: string | null;
   /** @nullable */
   instance?: string | null;
+  /** Machine-readable error code, e.g. AiStudio.Asset.NotFound. */
+  code?: string;
+  /** Correlates the failure with the server-side trace. */
+  traceId?: string;
 }

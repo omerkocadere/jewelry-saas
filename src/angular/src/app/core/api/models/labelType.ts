@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type LabelType = typeof LabelType[keyof typeof LabelType];
-
+export type LabelType = (typeof LabelType)[keyof typeof LabelType];
 
 export const LabelType = {
   Flag: 'Flag',

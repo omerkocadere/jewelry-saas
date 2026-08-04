@@ -6,8 +6,8 @@
  * OpenAPI spec version: v1
  */
 
-export type CreditTransactionType = typeof CreditTransactionType[keyof typeof CreditTransactionType];
-
+export type CreditTransactionType =
+  (typeof CreditTransactionType)[keyof typeof CreditTransactionType];
 
 export const CreditTransactionType = {
   Purchase: 'Purchase',

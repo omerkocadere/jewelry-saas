@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type SurfaceMode = typeof SurfaceMode[keyof typeof SurfaceMode];
-
+export type SurfaceMode = (typeof SurfaceMode)[keyof typeof SurfaceMode];
 
 export const SurfaceMode = {
   Grounded: 'Grounded',

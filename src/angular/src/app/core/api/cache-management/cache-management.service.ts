@@ -5,38 +5,20 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
-import type {
-  CacheTagInfo
-} from '../models';
-
-
+import type { CacheTagInfo } from '../models';
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -48,7 +30,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -68,116 +50,105 @@ type HttpClientObserveOptions = HttpClientOptions & {
   readonly observe?: 'body' | 'events' | 'response';
 };
 
-
-
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class CacheManagementService {
   private readonly http = inject(HttpClient);
-/**
- * Returns all registered cache tag names with metadata. Use the 'isTenantScoped' flag to determine whether a tag requires a tenant prefix ('t:{tenantId}:{tag}') when invalidating.
- * @summary List registered cache tags
- */
- getTags<TData = CacheTagInfo[]>( options?: HttpClientBodyOptions): Observable<TData>;
- getTags<TData = CacheTagInfo[]>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getTags<TData = CacheTagInfo[]>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Returns all registered cache tag names with metadata. Use the 'isTenantScoped' flag to determine whether a tag requires a tenant prefix ('t:{tenantId}:{tag}') when invalidating.
+   * @summary List registered cache tags
+   */
+  getTags<TData = CacheTagInfo[]>(options?: HttpClientBodyOptions): Observable<TData>;
+  getTags<TData = CacheTagInfo[]>(options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
   getTags<TData = CacheTagInfo[]>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getTags<TData = CacheTagInfo[]>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/CacheManagement/tags`,{
+      return this.http.get<TData>(`/api/CacheManagement/tags`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/CacheManagement/tags`,{
+      return this.http.get<TData>(`/api/CacheManagement/tags`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/CacheManagement/tags`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/CacheManagement/tags`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Removes all cached entries across all tenants by invalidating the global tag. Use with caution — this causes a temporary spike in database load.
- * @summary Clear entire cache
- */
- clearAll<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- clearAll<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- clearAll<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Removes all cached entries across all tenants by invalidating the global tag. Use with caution — this causes a temporary spike in database load.
+   * @summary Clear entire cache
+   */
+  clearAll<TData = void>(options?: HttpClientBodyOptions): Observable<TData>;
+  clearAll<TData = void>(options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
   clearAll<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  clearAll<TData = void>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/api/CacheManagement`,{
+      return this.http.delete<TData>(`/api/CacheManagement`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/api/CacheManagement`,{
+      return this.http.delete<TData>(`/api/CacheManagement`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.delete<TData>(
-      `/api/CacheManagement`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.delete<TData>(`/api/CacheManagement`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Removes all cached entries associated with a specific tag. For tenant-scoped tags, use the format 't:{tenantId}:{tag}' (e.g., 't:5:stores' to clear store cache for tenant 5).
- * @summary Clear cache by tag
- */
- clearByTag<TData = void>(tag: string, options?: HttpClientBodyOptions): Observable<TData>;
- clearByTag<TData = void>(tag: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- clearByTag<TData = void>(tag: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Removes all cached entries associated with a specific tag. For tenant-scoped tags, use the format 't:{tenantId}:{tag}' (e.g., 't:5:stores' to clear store cache for tenant 5).
+   * @summary Clear cache by tag
+   */
+  clearByTag<TData = void>(tag: string, options?: HttpClientBodyOptions): Observable<TData>;
   clearByTag<TData = void>(
-    tag: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    tag: string,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  clearByTag<TData = void>(
+    tag: string,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  clearByTag<TData = void>(
+    tag: string,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/api/CacheManagement/tags/${tag}`,{
+      return this.http.delete<TData>(`/api/CacheManagement/tags/${tag}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/api/CacheManagement/tags/${tag}`,{
+      return this.http.delete<TData>(`/api/CacheManagement/tags/${tag}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.delete<TData>(
-      `/api/CacheManagement/tags/${tag}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.delete<TData>(`/api/CacheManagement/tags/${tag}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-};
-
+}

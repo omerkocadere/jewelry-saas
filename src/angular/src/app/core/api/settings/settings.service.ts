@@ -5,41 +5,25 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type {
   TenantSettingsDto,
   UpdateAllowPublicProductsCommand,
   UpdateTenantCurrencyCommand,
-  UpdateTenantLabelDefaultsCommand
+  UpdateTenantLabelDefaultsCommand,
 } from '../models';
-
-
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -51,7 +35,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -71,156 +55,170 @@ type HttpClientObserveOptions = HttpClientOptions & {
   readonly observe?: 'body' | 'events' | 'response';
 };
 
-
-
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
   private readonly http = inject(HttpClient);
-/**
- * @summary Get all tenant settings
- */
- getSettings<TData = TenantSettingsDto>( options?: HttpClientBodyOptions): Observable<TData>;
- getSettings<TData = TenantSettingsDto>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getSettings<TData = TenantSettingsDto>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Get all tenant settings
+   */
+  getSettings<TData = TenantSettingsDto>(options?: HttpClientBodyOptions): Observable<TData>;
   getSettings<TData = TenantSettingsDto>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getSettings<TData = TenantSettingsDto>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getSettings<TData = TenantSettingsDto>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Settings`,{
+      return this.http.get<TData>(`/api/Settings`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Settings`,{
+      return this.http.get<TData>(`/api/Settings`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Settings`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/Settings`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Sets the currency in which product prices are displayed to this tenant's users. Prices are calculated directly in the chosen currency using direct exchange rates.
- * @summary Update the tenant's preferred display currency
- */
- updateCurrency<TData = void>(updateTenantCurrencyCommand: UpdateTenantCurrencyCommand, options?: HttpClientBodyOptions): Observable<TData>;
- updateCurrency<TData = void>(updateTenantCurrencyCommand: UpdateTenantCurrencyCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- updateCurrency<TData = void>(updateTenantCurrencyCommand: UpdateTenantCurrencyCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Sets the currency in which product prices are displayed to this tenant's users. Prices are calculated directly in the chosen currency using direct exchange rates.
+   * @summary Update the tenant's preferred display currency
+   */
   updateCurrency<TData = void>(
-    updateTenantCurrencyCommand: UpdateTenantCurrencyCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    updateTenantCurrencyCommand: UpdateTenantCurrencyCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateCurrency<TData = void>(
+    updateTenantCurrencyCommand: UpdateTenantCurrencyCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateCurrency<TData = void>(
+    updateTenantCurrencyCommand: UpdateTenantCurrencyCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateCurrency<TData = void>(
+    updateTenantCurrencyCommand: UpdateTenantCurrencyCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.put<TData>(
-      `/api/Settings/currency`,
-      updateTenantCurrencyCommand,{
+      return this.http.put<TData>(`/api/Settings/currency`, updateTenantCurrencyCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.put<TData>(
-      `/api/Settings/currency`,
-      updateTenantCurrencyCommand,{
+      return this.http.put<TData>(`/api/Settings/currency`, updateTenantCurrencyCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.put<TData>(
-      `/api/Settings/currency`,
-      updateTenantCurrencyCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.put<TData>(`/api/Settings/currency`, updateTenantCurrencyCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Toggle tenant-wide public product access via QR/shortcode URLs
- */
- updateAllowPublicProducts<TData = void>(updateAllowPublicProductsCommand: UpdateAllowPublicProductsCommand, options?: HttpClientBodyOptions): Observable<TData>;
- updateAllowPublicProducts<TData = void>(updateAllowPublicProductsCommand: UpdateAllowPublicProductsCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- updateAllowPublicProducts<TData = void>(updateAllowPublicProductsCommand: UpdateAllowPublicProductsCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Toggle tenant-wide public product access via QR/shortcode URLs
+   */
   updateAllowPublicProducts<TData = void>(
-    updateAllowPublicProductsCommand: UpdateAllowPublicProductsCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    updateAllowPublicProductsCommand: UpdateAllowPublicProductsCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateAllowPublicProducts<TData = void>(
+    updateAllowPublicProductsCommand: UpdateAllowPublicProductsCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateAllowPublicProducts<TData = void>(
+    updateAllowPublicProductsCommand: UpdateAllowPublicProductsCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateAllowPublicProducts<TData = void>(
+    updateAllowPublicProductsCommand: UpdateAllowPublicProductsCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.put<TData>(
-      `/api/Settings/public-products`,
-      updateAllowPublicProductsCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
+        `/api/Settings/public-products`,
+        updateAllowPublicProductsCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
       return this.http.put<TData>(
-      `/api/Settings/public-products`,
-      updateAllowPublicProductsCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
+        `/api/Settings/public-products`,
+        updateAllowPublicProductsCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
-    return this.http.put<TData>(
-      `/api/Settings/public-products`,
-      updateAllowPublicProductsCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.put<TData>(`/api/Settings/public-products`, updateAllowPublicProductsCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Update tenant default label type and sheet size
- */
- updateLabelDefaults<TData = void>(updateTenantLabelDefaultsCommand: UpdateTenantLabelDefaultsCommand, options?: HttpClientBodyOptions): Observable<TData>;
- updateLabelDefaults<TData = void>(updateTenantLabelDefaultsCommand: UpdateTenantLabelDefaultsCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- updateLabelDefaults<TData = void>(updateTenantLabelDefaultsCommand: UpdateTenantLabelDefaultsCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Update tenant default label type and sheet size
+   */
   updateLabelDefaults<TData = void>(
-    updateTenantLabelDefaultsCommand: UpdateTenantLabelDefaultsCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    updateTenantLabelDefaultsCommand: UpdateTenantLabelDefaultsCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateLabelDefaults<TData = void>(
+    updateTenantLabelDefaultsCommand: UpdateTenantLabelDefaultsCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateLabelDefaults<TData = void>(
+    updateTenantLabelDefaultsCommand: UpdateTenantLabelDefaultsCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateLabelDefaults<TData = void>(
+    updateTenantLabelDefaultsCommand: UpdateTenantLabelDefaultsCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.put<TData>(
-      `/api/Settings/label-defaults`,
-      updateTenantLabelDefaultsCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
+        `/api/Settings/label-defaults`,
+        updateTenantLabelDefaultsCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
       return this.http.put<TData>(
-      `/api/Settings/label-defaults`,
-      updateTenantLabelDefaultsCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
+        `/api/Settings/label-defaults`,
+        updateTenantLabelDefaultsCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
-    return this.http.put<TData>(
-      `/api/Settings/label-defaults`,
-      updateTenantLabelDefaultsCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.put<TData>(`/api/Settings/label-defaults`, updateTenantLabelDefaultsCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-};
-
+}

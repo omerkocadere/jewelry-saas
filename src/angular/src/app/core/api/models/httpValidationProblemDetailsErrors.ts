@@ -6,4 +6,4 @@
  * OpenAPI spec version: v1
  */
 
-export type HttpValidationProblemDetailsErrors = {[key: string]: string[]};
+export type HttpValidationProblemDetailsErrors = { [key: string]: string[] };

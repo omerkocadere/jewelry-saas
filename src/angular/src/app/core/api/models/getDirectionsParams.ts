@@ -7,5 +7,5 @@
  */
 
 export type GetDirectionsParams = {
-activeOnly?: boolean;
+  activeOnly?: boolean;
 };

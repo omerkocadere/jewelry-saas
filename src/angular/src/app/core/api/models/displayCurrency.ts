@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type DisplayCurrency = typeof DisplayCurrency[keyof typeof DisplayCurrency];
-
+export type DisplayCurrency = (typeof DisplayCurrency)[keyof typeof DisplayCurrency];
 
 export const DisplayCurrency = {
   TRY: 'TRY',

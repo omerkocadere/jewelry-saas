@@ -7,5 +7,5 @@
  */
 
 export type GetPackagesParams = {
-activeOnly?: boolean;
+  activeOnly?: boolean;
 };

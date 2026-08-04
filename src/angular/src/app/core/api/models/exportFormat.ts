@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type ExportFormat = typeof ExportFormat[keyof typeof ExportFormat];
-
+export type ExportFormat = (typeof ExportFormat)[keyof typeof ExportFormat];
 
 export const ExportFormat = {
   Excel: 'Excel',

@@ -5,25 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type {
   AccessTokenResponse,
@@ -51,17 +38,14 @@ import type {
   UpdateUserLanguageCommand,
   UpdateUserProfileCommand,
   UserProfileDto,
-  UserSearchDto
+  UserSearchDto,
 } from '../models';
-
-
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -73,7 +57,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -132,9 +116,7 @@ function filterParams(
       const filtered = value.filter(
         (item) =>
           item != null &&
-          (typeof item === 'string' ||
-            typeof item === 'number' ||
-            typeof item === 'boolean'),
+          (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean'),
       ) as Array<string | number | boolean>;
       if (filtered.length) {
         filteredParams[key] = filtered;
@@ -147,9 +129,7 @@ function filterParams(
       filteredParams[key] = preserveRequiredNullables ? null : '';
     } else if (
       value != null &&
-      (typeof value === 'string' ||
-        typeof value === 'number' ||
-        typeof value === 'boolean')
+      (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
     ) {
       filteredParams[key] = value;
     }
@@ -157,856 +137,924 @@ function filterParams(
   return filteredParams;
 }
 
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class UsersService {
   private readonly http = inject(HttpClient);
- postApiUsersIdentityRegister<TData = void>(registerRequest: RegisterRequest, options?: HttpClientBodyOptions): Observable<TData>;
- postApiUsersIdentityRegister<TData = void>(registerRequest: RegisterRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postApiUsersIdentityRegister<TData = void>(registerRequest: RegisterRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   postApiUsersIdentityRegister<TData = void>(
-    registerRequest: RegisterRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    registerRequest: RegisterRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  postApiUsersIdentityRegister<TData = void>(
+    registerRequest: RegisterRequest,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  postApiUsersIdentityRegister<TData = void>(
+    registerRequest: RegisterRequest,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  postApiUsersIdentityRegister<TData = void>(
+    registerRequest: RegisterRequest,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/identity/register`,
-      registerRequest,{
+      return this.http.post<TData>(`/api/Users/identity/register`, registerRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/identity/register`,
-      registerRequest,{
+      return this.http.post<TData>(`/api/Users/identity/register`, registerRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/identity/register`,
-      registerRequest,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Users/identity/register`, registerRequest, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
- postApiUsersIdentityLogin<TData = AccessTokenResponse>(loginRequest: LoginRequest,
-    params?: PostApiUsersIdentityLoginParams, options?: HttpClientBodyOptions): Observable<TData>;
- postApiUsersIdentityLogin<TData = AccessTokenResponse>(loginRequest: LoginRequest,
-    params?: PostApiUsersIdentityLoginParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postApiUsersIdentityLogin<TData = AccessTokenResponse>(loginRequest: LoginRequest,
-    params?: PostApiUsersIdentityLoginParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   postApiUsersIdentityLogin<TData = AccessTokenResponse>(
     loginRequest: LoginRequest,
-    params?: PostApiUsersIdentityLoginParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: PostApiUsersIdentityLoginParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  postApiUsersIdentityLogin<TData = AccessTokenResponse>(
+    loginRequest: LoginRequest,
+    params?: PostApiUsersIdentityLoginParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  postApiUsersIdentityLogin<TData = AccessTokenResponse>(
+    loginRequest: LoginRequest,
+    params?: PostApiUsersIdentityLoginParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  postApiUsersIdentityLogin<TData = AccessTokenResponse>(
+    loginRequest: LoginRequest,
+    params?: PostApiUsersIdentityLoginParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/identity/login`,
-      loginRequest,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.post<TData>(`/api/Users/identity/login`, loginRequest, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/identity/login`,
-      loginRequest,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.post<TData>(`/api/Users/identity/login`, loginRequest, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/identity/login`,
-      loginRequest,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.post<TData>(`/api/Users/identity/login`, loginRequest, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
- postApiUsersIdentityRefresh<TData = AccessTokenResponse>(refreshRequest: RefreshRequest, options?: HttpClientBodyOptions): Observable<TData>;
- postApiUsersIdentityRefresh<TData = AccessTokenResponse>(refreshRequest: RefreshRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postApiUsersIdentityRefresh<TData = AccessTokenResponse>(refreshRequest: RefreshRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   postApiUsersIdentityRefresh<TData = AccessTokenResponse>(
-    refreshRequest: RefreshRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    refreshRequest: RefreshRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  postApiUsersIdentityRefresh<TData = AccessTokenResponse>(
+    refreshRequest: RefreshRequest,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  postApiUsersIdentityRefresh<TData = AccessTokenResponse>(
+    refreshRequest: RefreshRequest,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  postApiUsersIdentityRefresh<TData = AccessTokenResponse>(
+    refreshRequest: RefreshRequest,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/identity/refresh`,
-      refreshRequest,{
+      return this.http.post<TData>(`/api/Users/identity/refresh`, refreshRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/identity/refresh`,
-      refreshRequest,{
+      return this.http.post<TData>(`/api/Users/identity/refresh`, refreshRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/identity/refresh`,
-      refreshRequest,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Users/identity/refresh`, refreshRequest, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
- mapIdentityApiApiUsersIdentityConfirmEmail<TData = void>(params: MapIdentityApiApiUsersIdentityConfirmEmailParams, options?: HttpClientBodyOptions): Observable<TData>;
- mapIdentityApiApiUsersIdentityConfirmEmail<TData = void>(params: MapIdentityApiApiUsersIdentityConfirmEmailParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- mapIdentityApiApiUsersIdentityConfirmEmail<TData = void>(params: MapIdentityApiApiUsersIdentityConfirmEmailParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   mapIdentityApiApiUsersIdentityConfirmEmail<TData = void>(
-    params: MapIdentityApiApiUsersIdentityConfirmEmailParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params: MapIdentityApiApiUsersIdentityConfirmEmailParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  mapIdentityApiApiUsersIdentityConfirmEmail<TData = void>(
+    params: MapIdentityApiApiUsersIdentityConfirmEmailParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  mapIdentityApiApiUsersIdentityConfirmEmail<TData = void>(
+    params: MapIdentityApiApiUsersIdentityConfirmEmailParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  mapIdentityApiApiUsersIdentityConfirmEmail<TData = void>(
+    params: MapIdentityApiApiUsersIdentityConfirmEmailParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Users/identity/confirmEmail`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Users/identity/confirmEmail`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Users/identity/confirmEmail`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Users/identity/confirmEmail`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Users/identity/confirmEmail`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/Users/identity/confirmEmail`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
- postApiUsersIdentityResendConfirmationEmail<TData = void>(resendConfirmationEmailRequest: ResendConfirmationEmailRequest, options?: HttpClientBodyOptions): Observable<TData>;
- postApiUsersIdentityResendConfirmationEmail<TData = void>(resendConfirmationEmailRequest: ResendConfirmationEmailRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postApiUsersIdentityResendConfirmationEmail<TData = void>(resendConfirmationEmailRequest: ResendConfirmationEmailRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   postApiUsersIdentityResendConfirmationEmail<TData = void>(
-    resendConfirmationEmailRequest: ResendConfirmationEmailRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    resendConfirmationEmailRequest: ResendConfirmationEmailRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  postApiUsersIdentityResendConfirmationEmail<TData = void>(
+    resendConfirmationEmailRequest: ResendConfirmationEmailRequest,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  postApiUsersIdentityResendConfirmationEmail<TData = void>(
+    resendConfirmationEmailRequest: ResendConfirmationEmailRequest,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  postApiUsersIdentityResendConfirmationEmail<TData = void>(
+    resendConfirmationEmailRequest: ResendConfirmationEmailRequest,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/Users/identity/resendConfirmationEmail`,
-      resendConfirmationEmailRequest,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
+        `/api/Users/identity/resendConfirmationEmail`,
+        resendConfirmationEmailRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/Users/identity/resendConfirmationEmail`,
-      resendConfirmationEmailRequest,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
+        `/api/Users/identity/resendConfirmationEmail`,
+        resendConfirmationEmailRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
     return this.http.post<TData>(
       `/api/Users/identity/resendConfirmationEmail`,
-      resendConfirmationEmailRequest,{
+      resendConfirmationEmailRequest,
+      {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
-      }
+      },
     );
   }
- postApiUsersIdentityForgotPassword<TData = void>(forgotPasswordRequest: ForgotPasswordRequest, options?: HttpClientBodyOptions): Observable<TData>;
- postApiUsersIdentityForgotPassword<TData = void>(forgotPasswordRequest: ForgotPasswordRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postApiUsersIdentityForgotPassword<TData = void>(forgotPasswordRequest: ForgotPasswordRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   postApiUsersIdentityForgotPassword<TData = void>(
-    forgotPasswordRequest: ForgotPasswordRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    forgotPasswordRequest: ForgotPasswordRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  postApiUsersIdentityForgotPassword<TData = void>(
+    forgotPasswordRequest: ForgotPasswordRequest,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  postApiUsersIdentityForgotPassword<TData = void>(
+    forgotPasswordRequest: ForgotPasswordRequest,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  postApiUsersIdentityForgotPassword<TData = void>(
+    forgotPasswordRequest: ForgotPasswordRequest,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/identity/forgotPassword`,
-      forgotPasswordRequest,{
+      return this.http.post<TData>(`/api/Users/identity/forgotPassword`, forgotPasswordRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/identity/forgotPassword`,
-      forgotPasswordRequest,{
+      return this.http.post<TData>(`/api/Users/identity/forgotPassword`, forgotPasswordRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/identity/forgotPassword`,
-      forgotPasswordRequest,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Users/identity/forgotPassword`, forgotPasswordRequest, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
- postApiUsersIdentityResetPassword<TData = void>(resetPasswordRequest: ResetPasswordRequest, options?: HttpClientBodyOptions): Observable<TData>;
- postApiUsersIdentityResetPassword<TData = void>(resetPasswordRequest: ResetPasswordRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postApiUsersIdentityResetPassword<TData = void>(resetPasswordRequest: ResetPasswordRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   postApiUsersIdentityResetPassword<TData = void>(
-    resetPasswordRequest: ResetPasswordRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    resetPasswordRequest: ResetPasswordRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  postApiUsersIdentityResetPassword<TData = void>(
+    resetPasswordRequest: ResetPasswordRequest,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  postApiUsersIdentityResetPassword<TData = void>(
+    resetPasswordRequest: ResetPasswordRequest,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  postApiUsersIdentityResetPassword<TData = void>(
+    resetPasswordRequest: ResetPasswordRequest,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/identity/resetPassword`,
-      resetPasswordRequest,{
+      return this.http.post<TData>(`/api/Users/identity/resetPassword`, resetPasswordRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/identity/resetPassword`,
-      resetPasswordRequest,{
+      return this.http.post<TData>(`/api/Users/identity/resetPassword`, resetPasswordRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/identity/resetPassword`,
-      resetPasswordRequest,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Users/identity/resetPassword`, resetPasswordRequest, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
- postApiUsersIdentityManage2fa<TData = TwoFactorResponse>(twoFactorRequest: TwoFactorRequest, options?: HttpClientBodyOptions): Observable<TData>;
- postApiUsersIdentityManage2fa<TData = TwoFactorResponse>(twoFactorRequest: TwoFactorRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postApiUsersIdentityManage2fa<TData = TwoFactorResponse>(twoFactorRequest: TwoFactorRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   postApiUsersIdentityManage2fa<TData = TwoFactorResponse>(
-    twoFactorRequest: TwoFactorRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    twoFactorRequest: TwoFactorRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  postApiUsersIdentityManage2fa<TData = TwoFactorResponse>(
+    twoFactorRequest: TwoFactorRequest,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  postApiUsersIdentityManage2fa<TData = TwoFactorResponse>(
+    twoFactorRequest: TwoFactorRequest,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  postApiUsersIdentityManage2fa<TData = TwoFactorResponse>(
+    twoFactorRequest: TwoFactorRequest,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/identity/manage/2fa`,
-      twoFactorRequest,{
+      return this.http.post<TData>(`/api/Users/identity/manage/2fa`, twoFactorRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/identity/manage/2fa`,
-      twoFactorRequest,{
+      return this.http.post<TData>(`/api/Users/identity/manage/2fa`, twoFactorRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/identity/manage/2fa`,
-      twoFactorRequest,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Users/identity/manage/2fa`, twoFactorRequest, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
- getApiUsersIdentityManageInfo<TData = InfoResponse>( options?: HttpClientBodyOptions): Observable<TData>;
- getApiUsersIdentityManageInfo<TData = InfoResponse>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getApiUsersIdentityManageInfo<TData = InfoResponse>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   getApiUsersIdentityManageInfo<TData = InfoResponse>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getApiUsersIdentityManageInfo<TData = InfoResponse>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getApiUsersIdentityManageInfo<TData = InfoResponse>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getApiUsersIdentityManageInfo<TData = InfoResponse>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Users/identity/manage/info`,{
+      return this.http.get<TData>(`/api/Users/identity/manage/info`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Users/identity/manage/info`,{
+      return this.http.get<TData>(`/api/Users/identity/manage/info`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Users/identity/manage/info`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/Users/identity/manage/info`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
- postApiUsersIdentityManageInfo<TData = InfoResponse>(infoRequest: InfoRequest, options?: HttpClientBodyOptions): Observable<TData>;
- postApiUsersIdentityManageInfo<TData = InfoResponse>(infoRequest: InfoRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postApiUsersIdentityManageInfo<TData = InfoResponse>(infoRequest: InfoRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   postApiUsersIdentityManageInfo<TData = InfoResponse>(
-    infoRequest: InfoRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    infoRequest: InfoRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  postApiUsersIdentityManageInfo<TData = InfoResponse>(
+    infoRequest: InfoRequest,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  postApiUsersIdentityManageInfo<TData = InfoResponse>(
+    infoRequest: InfoRequest,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  postApiUsersIdentityManageInfo<TData = InfoResponse>(
+    infoRequest: InfoRequest,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/identity/manage/info`,
-      infoRequest,{
+      return this.http.post<TData>(`/api/Users/identity/manage/info`, infoRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/identity/manage/info`,
-      infoRequest,{
+      return this.http.post<TData>(`/api/Users/identity/manage/info`, infoRequest, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/identity/manage/info`,
-      infoRequest,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Users/identity/manage/info`, infoRequest, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Creates a new user account with their first store. After registration, client should call /identity/login?useCookies=true to establish a session.
- * @summary Register a new user with store
- */
- registerUser<TData = void>(registerUserCommand: RegisterUserCommand, options?: HttpClientBodyOptions): Observable<TData>;
- registerUser<TData = void>(registerUserCommand: RegisterUserCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- registerUser<TData = void>(registerUserCommand: RegisterUserCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Creates a new user account with their first store. After registration, client should call /identity/login?useCookies=true to establish a session.
+   * @summary Register a new user with store
+   */
   registerUser<TData = void>(
-    registerUserCommand: RegisterUserCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    registerUserCommand: RegisterUserCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  registerUser<TData = void>(
+    registerUserCommand: RegisterUserCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  registerUser<TData = void>(
+    registerUserCommand: RegisterUserCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  registerUser<TData = void>(
+    registerUserCommand: RegisterUserCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/register`,
-      registerUserCommand,{
+      return this.http.post<TData>(`/api/Users/register`, registerUserCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/register`,
-      registerUserCommand,{
+      return this.http.post<TData>(`/api/Users/register`, registerUserCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/register`,
-      registerUserCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Users/register`, registerUserCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Clears the authentication cookie server-side to log out the current user.
- * @summary Logout current user
- */
- logout<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- logout<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- logout<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Clears the authentication cookie server-side to log out the current user.
+   * @summary Logout current user
+   */
+  logout<TData = void>(options?: HttpClientBodyOptions): Observable<TData>;
+  logout<TData = void>(options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+  logout<TData = void>(options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   logout<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/logout`,
-      undefined,{
+      return this.http.post<TData>(`/api/Users/logout`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/logout`,
-      undefined,{
+      return this.http.post<TData>(`/api/Users/logout`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/logout`,
-      undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Users/logout`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Validates credentials, increments SessionVersion (invalidating other active sessions), and sets a persistent auth cookie.
- * @summary Login
- */
- loginUser<TData = void>(loginCommand: LoginCommand, options?: HttpClientBodyOptions): Observable<TData>;
- loginUser<TData = void>(loginCommand: LoginCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- loginUser<TData = void>(loginCommand: LoginCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Validates credentials, increments SessionVersion (invalidating other active sessions), and sets a persistent auth cookie.
+   * @summary Login
+   */
   loginUser<TData = void>(
-    loginCommand: LoginCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    loginCommand: LoginCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  loginUser<TData = void>(
+    loginCommand: LoginCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  loginUser<TData = void>(
+    loginCommand: LoginCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  loginUser<TData = void>(
+    loginCommand: LoginCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/login`,
-      loginCommand,{
+      return this.http.post<TData>(`/api/Users/login`, loginCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/login`,
-      loginCommand,{
+      return this.http.post<TData>(`/api/Users/login`, loginCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/login`,
-      loginCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Users/login`, loginCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Retrieves the current user's profile including FirstName, LastName, and Roles for frontend session management.
- * @summary Get current user profile
- */
- getProfile<TData = UserProfileDto>( options?: HttpClientBodyOptions): Observable<TData>;
- getProfile<TData = UserProfileDto>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getProfile<TData = UserProfileDto>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Retrieves the current user's profile including FirstName, LastName, and Roles for frontend session management.
+   * @summary Get current user profile
+   */
+  getProfile<TData = UserProfileDto>(options?: HttpClientBodyOptions): Observable<TData>;
   getProfile<TData = UserProfileDto>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getProfile<TData = UserProfileDto>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getProfile<TData = UserProfileDto>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Users/profile`,{
+      return this.http.get<TData>(`/api/Users/profile`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Users/profile`,{
+      return this.http.get<TData>(`/api/Users/profile`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Users/profile`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/Users/profile`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Updates the current user's profile information.
- * @summary Update current user profile
- */
- updateProfile<TData = void>(updateUserProfileCommand: UpdateUserProfileCommand, options?: HttpClientBodyOptions): Observable<TData>;
- updateProfile<TData = void>(updateUserProfileCommand: UpdateUserProfileCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- updateProfile<TData = void>(updateUserProfileCommand: UpdateUserProfileCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Updates the current user's profile information.
+   * @summary Update current user profile
+   */
   updateProfile<TData = void>(
-    updateUserProfileCommand: UpdateUserProfileCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    updateUserProfileCommand: UpdateUserProfileCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateProfile<TData = void>(
+    updateUserProfileCommand: UpdateUserProfileCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateProfile<TData = void>(
+    updateUserProfileCommand: UpdateUserProfileCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateProfile<TData = void>(
+    updateUserProfileCommand: UpdateUserProfileCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.put<TData>(
-      `/api/Users/profile`,
-      updateUserProfileCommand,{
+      return this.http.put<TData>(`/api/Users/profile`, updateUserProfileCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.put<TData>(
-      `/api/Users/profile`,
-      updateUserProfileCommand,{
+      return this.http.put<TData>(`/api/Users/profile`, updateUserProfileCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.put<TData>(
-      `/api/Users/profile`,
-      updateUserProfileCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.put<TData>(`/api/Users/profile`, updateUserProfileCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Updates only the preferred display language without requiring full profile data.
- * @summary Update current user's preferred language
- */
- updateLanguage<TData = void>(updateUserLanguageCommand: UpdateUserLanguageCommand, options?: HttpClientBodyOptions): Observable<TData>;
- updateLanguage<TData = void>(updateUserLanguageCommand: UpdateUserLanguageCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- updateLanguage<TData = void>(updateUserLanguageCommand: UpdateUserLanguageCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Updates only the preferred display language without requiring full profile data.
+   * @summary Update current user's preferred language
+   */
   updateLanguage<TData = void>(
-    updateUserLanguageCommand: UpdateUserLanguageCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    updateUserLanguageCommand: UpdateUserLanguageCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateLanguage<TData = void>(
+    updateUserLanguageCommand: UpdateUserLanguageCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateLanguage<TData = void>(
+    updateUserLanguageCommand: UpdateUserLanguageCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateLanguage<TData = void>(
+    updateUserLanguageCommand: UpdateUserLanguageCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.patch<TData>(
-      `/api/Users/language`,
-      updateUserLanguageCommand,{
+      return this.http.patch<TData>(`/api/Users/language`, updateUserLanguageCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.patch<TData>(
-      `/api/Users/language`,
-      updateUserLanguageCommand,{
+      return this.http.patch<TData>(`/api/Users/language`, updateUserLanguageCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.patch<TData>(
-      `/api/Users/language`,
-      updateUserLanguageCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.patch<TData>(`/api/Users/language`, updateUserLanguageCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Creates a new user account. SuperAdmin can create users for any tenant, TenantAdmin can create users for their own tenant.
- * @summary Create new user
- */
- createUser(createUserCommand: CreateUserCommand, options?: HttpClientBodyOptions): Observable<string>;
- createUser(createUserCommand: CreateUserCommand, options?: HttpClientEventOptions): Observable<HttpEvent<string>>;
- createUser(createUserCommand: CreateUserCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<string>>;
+  /**
+   * Creates a new user account. SuperAdmin can create users for any tenant, TenantAdmin can create users for their own tenant.
+   * @summary Create new user
+   */
   createUser(
-    createUserCommand: CreateUserCommand, options?: HttpClientObserveOptions): Observable<string | HttpEvent<string> | AngularHttpResponse<string>> {
+    createUserCommand: CreateUserCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<string>;
+  createUser(
+    createUserCommand: CreateUserCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<string>>;
+  createUser(
+    createUserCommand: CreateUserCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<string>>;
+  createUser(
+    createUserCommand: CreateUserCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<string | HttpEvent<string> | AngularHttpResponse<string>> {
     if (options?.observe === 'events') {
-      return this.http.post<string>(
-      `/api/Users`,
-      createUserCommand,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',}
-    );
+      return this.http.post<string>(`/api/Users`, createUserCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<string>(
-      `/api/Users`,
-      createUserCommand,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',}
-    );
+      return this.http.post<string>(`/api/Users`, createUserCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
     }
 
-    return this.http.post<string>(
-      `/api/Users`,
-      createUserCommand,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',}
-    );
+    return this.http.post<string>(`/api/Users`, createUserCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Retrieves paginated list of all users across all tenants. Accessible by SuperAdmin only.
- * @summary Get all users across all tenants
- */
- getAllUsers<TData = PaginatedListOfUserProfileDto>(params?: GetAllUsersParams, options?: HttpClientBodyOptions): Observable<TData>;
- getAllUsers<TData = PaginatedListOfUserProfileDto>(params?: GetAllUsersParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getAllUsers<TData = PaginatedListOfUserProfileDto>(params?: GetAllUsersParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Retrieves paginated list of all users across all tenants. Accessible by SuperAdmin only.
+   * @summary Get all users across all tenants
+   */
   getAllUsers<TData = PaginatedListOfUserProfileDto>(
-    params?: GetAllUsersParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: GetAllUsersParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getAllUsers<TData = PaginatedListOfUserProfileDto>(
+    params?: GetAllUsersParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getAllUsers<TData = PaginatedListOfUserProfileDto>(
+    params?: GetAllUsersParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getAllUsers<TData = PaginatedListOfUserProfileDto>(
+    params?: GetAllUsersParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Users`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Users`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Users`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Users`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Users`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/Users`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * Retrieves all users belonging to a specific tenant. Accessible by roles that can manage store operations.
- * @summary Get users for specific tenant
- */
- getUsersByTenant<TData = UserProfileDto[]>(tenantId: number, options?: HttpClientBodyOptions): Observable<TData>;
- getUsersByTenant<TData = UserProfileDto[]>(tenantId: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getUsersByTenant<TData = UserProfileDto[]>(tenantId: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Retrieves all users belonging to a specific tenant. Accessible by roles that can manage store operations.
+   * @summary Get users for specific tenant
+   */
   getUsersByTenant<TData = UserProfileDto[]>(
-    tenantId: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    tenantId: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getUsersByTenant<TData = UserProfileDto[]>(
+    tenantId: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getUsersByTenant<TData = UserProfileDto[]>(
+    tenantId: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getUsersByTenant<TData = UserProfileDto[]>(
+    tenantId: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Users/tenant/${tenantId}`,{
+      return this.http.get<TData>(`/api/Users/tenant/${tenantId}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Users/tenant/${tenantId}`,{
+      return this.http.get<TData>(`/api/Users/tenant/${tenantId}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Users/tenant/${tenantId}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/Users/tenant/${tenantId}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Updates user information. Accessible by SuperAdmin and TenantAdmin users.
- * @summary Update user details
- */
- updateUser<TData = void>(id: string,
-    updateUserCommand: UpdateUserCommand, options?: HttpClientBodyOptions): Observable<TData>;
- updateUser<TData = void>(id: string,
-    updateUserCommand: UpdateUserCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- updateUser<TData = void>(id: string,
-    updateUserCommand: UpdateUserCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Updates user information. Accessible by SuperAdmin and TenantAdmin users.
+   * @summary Update user details
+   */
   updateUser<TData = void>(
     id: string,
-    updateUserCommand: UpdateUserCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    updateUserCommand: UpdateUserCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateUser<TData = void>(
+    id: string,
+    updateUserCommand: UpdateUserCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateUser<TData = void>(
+    id: string,
+    updateUserCommand: UpdateUserCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateUser<TData = void>(
+    id: string,
+    updateUserCommand: UpdateUserCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.put<TData>(
-      `/api/Users/${id}`,
-      updateUserCommand,{
+      return this.http.put<TData>(`/api/Users/${id}`, updateUserCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.put<TData>(
-      `/api/Users/${id}`,
-      updateUserCommand,{
+      return this.http.put<TData>(`/api/Users/${id}`, updateUserCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.put<TData>(
-      `/api/Users/${id}`,
-      updateUserCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.put<TData>(`/api/Users/${id}`, updateUserCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Deletes a user account. Prevents deletion of the last admin user of a tenant. Accessible by SuperAdmin and TenantAdmin users.
- * @summary Delete user
- */
- deleteUser<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- deleteUser<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- deleteUser<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Deletes a user account. Prevents deletion of the last admin user of a tenant. Accessible by SuperAdmin and TenantAdmin users.
+   * @summary Delete user
+   */
+  deleteUser<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
   deleteUser<TData = void>(
-    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: string,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deleteUser<TData = void>(
+    id: string,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteUser<TData = void>(
+    id: string,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/api/Users/${id}`,{
+      return this.http.delete<TData>(`/api/Users/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/api/Users/${id}`,{
+      return this.http.delete<TData>(`/api/Users/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.delete<TData>(
-      `/api/Users/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.delete<TData>(`/api/Users/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Resets a user's password and logs them out from all devices. Accessible by SuperAdmin and TenantAdmin users.
- * @summary Reset user password
- */
- resetUserPassword<TData = void>(id: string,
-    resetUserPasswordCommand: ResetUserPasswordCommand, options?: HttpClientBodyOptions): Observable<TData>;
- resetUserPassword<TData = void>(id: string,
-    resetUserPasswordCommand: ResetUserPasswordCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- resetUserPassword<TData = void>(id: string,
-    resetUserPasswordCommand: ResetUserPasswordCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Resets a user's password and logs them out from all devices. Accessible by SuperAdmin and TenantAdmin users.
+   * @summary Reset user password
+   */
   resetUserPassword<TData = void>(
     id: string,
-    resetUserPasswordCommand: ResetUserPasswordCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    resetUserPasswordCommand: ResetUserPasswordCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  resetUserPassword<TData = void>(
+    id: string,
+    resetUserPasswordCommand: ResetUserPasswordCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  resetUserPassword<TData = void>(
+    id: string,
+    resetUserPasswordCommand: ResetUserPasswordCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  resetUserPassword<TData = void>(
+    id: string,
+    resetUserPasswordCommand: ResetUserPasswordCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/${id}/reset-password`,
-      resetUserPasswordCommand,{
+      return this.http.post<TData>(`/api/Users/${id}/reset-password`, resetUserPasswordCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/${id}/reset-password`,
-      resetUserPasswordCommand,{
+      return this.http.post<TData>(`/api/Users/${id}/reset-password`, resetUserPasswordCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/${id}/reset-password`,
-      resetUserPasswordCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Users/${id}/reset-password`, resetUserPasswordCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Returns up to 20 users matching the optional search term. Scoped to the caller's tenant; SuperAdmins see users across all tenants.
- * @summary Search users in the current tenant (autocomplete)
- */
- searchUsers<TData = UserSearchDto[]>(params?: SearchUsersParams, options?: HttpClientBodyOptions): Observable<TData>;
- searchUsers<TData = UserSearchDto[]>(params?: SearchUsersParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- searchUsers<TData = UserSearchDto[]>(params?: SearchUsersParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Returns up to 20 users matching the optional search term. Scoped to the caller's tenant; SuperAdmins see users across all tenants.
+   * @summary Search users in the current tenant (autocomplete)
+   */
   searchUsers<TData = UserSearchDto[]>(
-    params?: SearchUsersParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    params?: SearchUsersParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  searchUsers<TData = UserSearchDto[]>(
+    params?: SearchUsersParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  searchUsers<TData = UserSearchDto[]>(
+    params?: SearchUsersParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  searchUsers<TData = UserSearchDto[]>(
+    params?: SearchUsersParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Users/search`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Users/search`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Users/search`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      return this.http.get<TData>(`/api/Users/search`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,}
-    );
+        params: filteredParams,
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Users/search`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
+    return this.http.get<TData>(`/api/Users/search`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
   }
-/**
- * Creates a new SuperAdmin user account. Accessible by SuperAdmin only.
- * @summary Create a new SuperAdmin user
- */
- createSuperAdmin<TData = number>(createSuperAdminCommand: CreateSuperAdminCommand, options?: HttpClientBodyOptions): Observable<TData>;
- createSuperAdmin<TData = number>(createSuperAdminCommand: CreateSuperAdminCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createSuperAdmin<TData = number>(createSuperAdminCommand: CreateSuperAdminCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Creates a new SuperAdmin user account. Accessible by SuperAdmin only.
+   * @summary Create a new SuperAdmin user
+   */
   createSuperAdmin<TData = number>(
-    createSuperAdminCommand: CreateSuperAdminCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    createSuperAdminCommand: CreateSuperAdminCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createSuperAdmin<TData = number>(
+    createSuperAdminCommand: CreateSuperAdminCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createSuperAdmin<TData = number>(
+    createSuperAdminCommand: CreateSuperAdminCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createSuperAdmin<TData = number>(
+    createSuperAdminCommand: CreateSuperAdminCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Users/superadmin`,
-      createSuperAdminCommand,{
+      return this.http.post<TData>(`/api/Users/superadmin`, createSuperAdminCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Users/superadmin`,
-      createSuperAdminCommand,{
+      return this.http.post<TData>(`/api/Users/superadmin`, createSuperAdminCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Users/superadmin`,
-      createSuperAdminCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Users/superadmin`, createSuperAdminCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-};
-
+}

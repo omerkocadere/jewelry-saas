@@ -5,40 +5,20 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
-import type {
-  CreateStoreCommand,
-  StoreDto,
-  UpdateStoreCommand
-} from '../models';
-
-
+import type { CreateStoreCommand, StoreDto, UpdateStoreCommand } from '../models';
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -50,7 +30,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -70,189 +50,187 @@ type HttpClientObserveOptions = HttpClientOptions & {
   readonly observe?: 'body' | 'events' | 'response';
 };
 
-
-
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class StoresService {
   private readonly http = inject(HttpClient);
-/**
- * @summary Get stores for current tenant
- */
- getStores<TData = StoreDto[]>( options?: HttpClientBodyOptions): Observable<TData>;
- getStores<TData = StoreDto[]>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getStores<TData = StoreDto[]>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Get stores for current tenant
+   */
+  getStores<TData = StoreDto[]>(options?: HttpClientBodyOptions): Observable<TData>;
+  getStores<TData = StoreDto[]>(options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
   getStores<TData = StoreDto[]>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getStores<TData = StoreDto[]>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Stores`,{
+      return this.http.get<TData>(`/api/Stores`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Stores`,{
+      return this.http.get<TData>(`/api/Stores`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Stores`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/Stores`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Create a new store
- */
- createStore<TData = number>(createStoreCommand: CreateStoreCommand, options?: HttpClientBodyOptions): Observable<TData>;
- createStore<TData = number>(createStoreCommand: CreateStoreCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createStore<TData = number>(createStoreCommand: CreateStoreCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Create a new store
+   */
   createStore<TData = number>(
-    createStoreCommand: CreateStoreCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    createStoreCommand: CreateStoreCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createStore<TData = number>(
+    createStoreCommand: CreateStoreCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createStore<TData = number>(
+    createStoreCommand: CreateStoreCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createStore<TData = number>(
+    createStoreCommand: CreateStoreCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Stores`,
-      createStoreCommand,{
+      return this.http.post<TData>(`/api/Stores`, createStoreCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Stores`,
-      createStoreCommand,{
+      return this.http.post<TData>(`/api/Stores`, createStoreCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Stores`,
-      createStoreCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Stores`, createStoreCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Get store details by ID
- */
- getStoreById<TData = StoreDto>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- getStoreById<TData = StoreDto>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getStoreById<TData = StoreDto>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Get store details by ID
+   */
+  getStoreById<TData = StoreDto>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   getStoreById<TData = StoreDto>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getStoreById<TData = StoreDto>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getStoreById<TData = StoreDto>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Stores/${id}`,{
+      return this.http.get<TData>(`/api/Stores/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Stores/${id}`,{
+      return this.http.get<TData>(`/api/Stores/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Stores/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/Stores/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Update an existing store
- */
- updateStore<TData = void>(id: number,
-    updateStoreCommand: UpdateStoreCommand, options?: HttpClientBodyOptions): Observable<TData>;
- updateStore<TData = void>(id: number,
-    updateStoreCommand: UpdateStoreCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- updateStore<TData = void>(id: number,
-    updateStoreCommand: UpdateStoreCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Update an existing store
+   */
   updateStore<TData = void>(
     id: number,
-    updateStoreCommand: UpdateStoreCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    updateStoreCommand: UpdateStoreCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateStore<TData = void>(
+    id: number,
+    updateStoreCommand: UpdateStoreCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateStore<TData = void>(
+    id: number,
+    updateStoreCommand: UpdateStoreCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateStore<TData = void>(
+    id: number,
+    updateStoreCommand: UpdateStoreCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.put<TData>(
-      `/api/Stores/${id}`,
-      updateStoreCommand,{
+      return this.http.put<TData>(`/api/Stores/${id}`, updateStoreCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.put<TData>(
-      `/api/Stores/${id}`,
-      updateStoreCommand,{
+      return this.http.put<TData>(`/api/Stores/${id}`, updateStoreCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.put<TData>(
-      `/api/Stores/${id}`,
-      updateStoreCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.put<TData>(`/api/Stores/${id}`, updateStoreCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * @summary Delete a store (soft delete)
- */
- deleteStore<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
- deleteStore<TData = void>(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- deleteStore<TData = void>(id: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * @summary Delete a store (soft delete)
+   */
+  deleteStore<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   deleteStore<TData = void>(
-    id: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deleteStore<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteStore<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/api/Stores/${id}`,{
+      return this.http.delete<TData>(`/api/Stores/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/api/Stores/${id}`,{
+      return this.http.delete<TData>(`/api/Stores/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.delete<TData>(
-      `/api/Stores/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.delete<TData>(`/api/Stores/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-};
-
+}

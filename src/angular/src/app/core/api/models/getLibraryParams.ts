@@ -7,11 +7,11 @@
  */
 
 export type GetLibraryParams = {
-CreativeDirectionKey?: string;
-CreatedByUserIds?: number[];
-FavoritesOnly: boolean;
-PageNumber?: number;
-PageSize?: number;
-OrderBy?: string;
-SearchTerm?: string;
+  CreativeDirectionKey?: string;
+  CreatedByUserIds?: number[];
+  FavoritesOnly?: boolean;
+  PageNumber?: number;
+  PageSize?: number;
+  OrderBy?: string;
+  SearchTerm?: string;
 };

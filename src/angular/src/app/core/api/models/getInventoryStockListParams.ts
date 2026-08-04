@@ -9,13 +9,13 @@ import type { InventoryScanType } from './inventoryScanType';
 import type { InventoryStockStatus } from './inventoryStockStatus';
 
 export type GetInventoryStockListParams = {
-StoreId?: number;
-DateOn?: string;
-ScanTypes?: InventoryScanType[];
-Statuses?: InventoryStockStatus[];
-ScannedByUserIds?: number[];
-PageNumber?: number;
-PageSize?: number;
-OrderBy?: string;
-SearchTerm?: string;
+  StoreId?: number;
+  DateOn?: string;
+  ScanTypes?: InventoryScanType[];
+  Statuses?: InventoryStockStatus[];
+  ScannedByUserIds?: number[];
+  PageNumber?: number;
+  PageSize?: number;
+  OrderBy?: string;
+  SearchTerm?: string;
 };

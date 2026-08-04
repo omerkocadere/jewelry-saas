@@ -7,5 +7,5 @@
  */
 
 export type SearchTenantsParams = {
-TenantName?: string;
+  TenantName?: string;
 };

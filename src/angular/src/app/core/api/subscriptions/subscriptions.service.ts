@@ -5,25 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import {
-  HttpClient,
-  HttpHeaders,
-  HttpResponse as AngularHttpResponse
-} from '@angular/common/http';
-import type {
-  HttpContext,
-  HttpEvent,
-  HttpParams
-} from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
+import type { HttpContext, HttpEvent, HttpParams } from '@angular/common/http';
 
-import {
-  Injectable,
-  inject
-} from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import {
-  Observable
-} from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type {
   CancelSubscriptionCommand,
@@ -33,17 +20,14 @@ import type {
   SubscriptionDetailDto,
   UndoCancellationCommand,
   UpdateSubscriptionCommand,
-  UsageInfoDto
+  UsageInfoDto,
 } from '../models';
-
-
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
   readonly context?: HttpContext;
   readonly params?:
-        | HttpParams
-      | Record<string, string | number | boolean | Array<string | number | boolean>>;
+    HttpParams | Record<string, string | number | boolean | Array<string | number | boolean>>;
   readonly reportProgress?: boolean;
   readonly withCredentials?: boolean;
   readonly credentials?: RequestCredentials;
@@ -55,7 +39,7 @@ interface HttpClientOptions {
   readonly referrer?: string;
   readonly integrity?: string;
   readonly referrerPolicy?: ReferrerPolicy;
-  readonly transferCache?: {includeHeaders?: string[]} | boolean;
+  readonly transferCache?: { includeHeaders?: string[] } | boolean;
   readonly timeout?: number;
 }
 
@@ -75,304 +59,327 @@ type HttpClientObserveOptions = HttpClientOptions & {
   readonly observe?: 'body' | 'events' | 'response';
 };
 
-
-
-
-
-
-
 @Injectable({ providedIn: 'root' })
 export class SubscriptionsService {
   private readonly http = inject(HttpClient);
-/**
- * Returns full subscription details including plan, billing cycle, and period history. SuperAdmin can query any tenant; TenantAdmin is restricted to their own tenant.
- * @summary Get subscription details for a tenant
- */
- getSubscriptionByTenant<TData = SubscriptionDetailDto>(tenantId: number, options?: HttpClientBodyOptions): Observable<TData>;
- getSubscriptionByTenant<TData = SubscriptionDetailDto>(tenantId: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getSubscriptionByTenant<TData = SubscriptionDetailDto>(tenantId: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Returns full subscription details including plan, billing cycle, and period history. SuperAdmin can query any tenant; TenantAdmin is restricted to their own tenant.
+   * @summary Get subscription details for a tenant
+   */
   getSubscriptionByTenant<TData = SubscriptionDetailDto>(
-    tenantId: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    tenantId: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getSubscriptionByTenant<TData = SubscriptionDetailDto>(
+    tenantId: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getSubscriptionByTenant<TData = SubscriptionDetailDto>(
+    tenantId: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getSubscriptionByTenant<TData = SubscriptionDetailDto>(
+    tenantId: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Subscriptions/tenant/${tenantId}`,{
+      return this.http.get<TData>(`/api/Subscriptions/tenant/${tenantId}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Subscriptions/tenant/${tenantId}`,{
+      return this.http.get<TData>(`/api/Subscriptions/tenant/${tenantId}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Subscriptions/tenant/${tenantId}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/Subscriptions/tenant/${tenantId}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Returns the tenant's current resource usage against their plan limits (e.g. product count, store count). SuperAdmin specifies tenantId explicitly; TenantAdmin uses their own tenant.
- * @summary Get current usage and plan limits
- */
- getUsage<TData = UsageInfoDto>(tenantId: number, options?: HttpClientBodyOptions): Observable<TData>;
- getUsage<TData = UsageInfoDto>(tenantId: number, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getUsage<TData = UsageInfoDto>(tenantId: number, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Returns the tenant's current resource usage against their plan limits (e.g. product count, store count). SuperAdmin specifies tenantId explicitly; TenantAdmin uses their own tenant.
+   * @summary Get current usage and plan limits
+   */
   getUsage<TData = UsageInfoDto>(
-    tenantId: number, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    tenantId: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getUsage<TData = UsageInfoDto>(
+    tenantId: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getUsage<TData = UsageInfoDto>(
+    tenantId: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getUsage<TData = UsageInfoDto>(
+    tenantId: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/Subscriptions/usage/${tenantId}`,{
+      return this.http.get<TData>(`/api/Subscriptions/usage/${tenantId}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/Subscriptions/usage/${tenantId}`,{
+      return this.http.get<TData>(`/api/Subscriptions/usage/${tenantId}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.get<TData>(
-      `/api/Subscriptions/usage/${tenantId}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.get<TData>(`/api/Subscriptions/usage/${tenantId}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Creates the tenant's subscription along with its first billing period. Fails with 409 if a subscription already exists for the tenant. SuperAdmin only.
- * @summary Create a new subscription for a tenant
- */
- createSubscription<TData = number>(createSubscriptionCommand: CreateSubscriptionCommand, options?: HttpClientBodyOptions): Observable<TData>;
- createSubscription<TData = number>(createSubscriptionCommand: CreateSubscriptionCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- createSubscription<TData = number>(createSubscriptionCommand: CreateSubscriptionCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Creates the tenant's subscription along with its first billing period. Fails with 409 if a subscription already exists for the tenant. SuperAdmin only.
+   * @summary Create a new subscription for a tenant
+   */
   createSubscription<TData = number>(
-    createSubscriptionCommand: CreateSubscriptionCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    createSubscriptionCommand: CreateSubscriptionCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  createSubscription<TData = number>(
+    createSubscriptionCommand: CreateSubscriptionCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  createSubscription<TData = number>(
+    createSubscriptionCommand: CreateSubscriptionCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  createSubscription<TData = number>(
+    createSubscriptionCommand: CreateSubscriptionCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Subscriptions`,
-      createSubscriptionCommand,{
+      return this.http.post<TData>(`/api/Subscriptions`, createSubscriptionCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Subscriptions`,
-      createSubscriptionCommand,{
+      return this.http.post<TData>(`/api/Subscriptions`, createSubscriptionCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Subscriptions`,
-      createSubscriptionCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Subscriptions`, createSubscriptionCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Records a manual payment and advances the subscription to the next billing period. SuperAdmin only.
- * @summary Record a manual payment for a subscription
- */
- recordPayment<TData = number>(recordPaymentCommand: RecordPaymentCommand, options?: HttpClientBodyOptions): Observable<TData>;
- recordPayment<TData = number>(recordPaymentCommand: RecordPaymentCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- recordPayment<TData = number>(recordPaymentCommand: RecordPaymentCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Records a manual payment and advances the subscription to the next billing period. SuperAdmin only.
+   * @summary Record a manual payment for a subscription
+   */
   recordPayment<TData = number>(
-    recordPaymentCommand: RecordPaymentCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    recordPaymentCommand: RecordPaymentCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  recordPayment<TData = number>(
+    recordPaymentCommand: RecordPaymentCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  recordPayment<TData = number>(
+    recordPaymentCommand: RecordPaymentCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  recordPayment<TData = number>(
+    recordPaymentCommand: RecordPaymentCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Subscriptions/record-payment`,
-      recordPaymentCommand,{
+      return this.http.post<TData>(`/api/Subscriptions/record-payment`, recordPaymentCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Subscriptions/record-payment`,
-      recordPaymentCommand,{
+      return this.http.post<TData>(`/api/Subscriptions/record-payment`, recordPaymentCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Subscriptions/record-payment`,
-      recordPaymentCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Subscriptions/record-payment`, recordPaymentCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Changes the subscription plan and/or billing cycle. Takes effect on the next billing period. SuperAdmin only.
- * @summary Update a subscription's plan or billing cycle
- */
- updateSubscription<TData = void>(updateSubscriptionCommand: UpdateSubscriptionCommand, options?: HttpClientBodyOptions): Observable<TData>;
- updateSubscription<TData = void>(updateSubscriptionCommand: UpdateSubscriptionCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- updateSubscription<TData = void>(updateSubscriptionCommand: UpdateSubscriptionCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Changes the subscription plan and/or billing cycle. Takes effect on the next billing period. SuperAdmin only.
+   * @summary Update a subscription's plan or billing cycle
+   */
   updateSubscription<TData = void>(
-    updateSubscriptionCommand: UpdateSubscriptionCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    updateSubscriptionCommand: UpdateSubscriptionCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateSubscription<TData = void>(
+    updateSubscriptionCommand: UpdateSubscriptionCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateSubscription<TData = void>(
+    updateSubscriptionCommand: UpdateSubscriptionCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateSubscription<TData = void>(
+    updateSubscriptionCommand: UpdateSubscriptionCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Subscriptions/update`,
-      updateSubscriptionCommand,{
+      return this.http.post<TData>(`/api/Subscriptions/update`, updateSubscriptionCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Subscriptions/update`,
-      updateSubscriptionCommand,{
+      return this.http.post<TData>(`/api/Subscriptions/update`, updateSubscriptionCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Subscriptions/update`,
-      updateSubscriptionCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Subscriptions/update`, updateSubscriptionCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Adjusts the seat count. Cannot reduce seats below the number of currently active users. SuperAdmin only.
- * @summary Change the licensed seat count for a subscription
- */
- changeSeatCount<TData = void>(changeSeatCountCommand: ChangeSeatCountCommand, options?: HttpClientBodyOptions): Observable<TData>;
- changeSeatCount<TData = void>(changeSeatCountCommand: ChangeSeatCountCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- changeSeatCount<TData = void>(changeSeatCountCommand: ChangeSeatCountCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Adjusts the seat count. Cannot reduce seats below the number of currently active users. SuperAdmin only.
+   * @summary Change the licensed seat count for a subscription
+   */
   changeSeatCount<TData = void>(
-    changeSeatCountCommand: ChangeSeatCountCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    changeSeatCountCommand: ChangeSeatCountCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  changeSeatCount<TData = void>(
+    changeSeatCountCommand: ChangeSeatCountCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  changeSeatCount<TData = void>(
+    changeSeatCountCommand: ChangeSeatCountCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  changeSeatCount<TData = void>(
+    changeSeatCountCommand: ChangeSeatCountCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Subscriptions/change-seat-count`,
-      changeSeatCountCommand,{
+      return this.http.post<TData>(`/api/Subscriptions/change-seat-count`, changeSeatCountCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Subscriptions/change-seat-count`,
-      changeSeatCountCommand,{
+      return this.http.post<TData>(`/api/Subscriptions/change-seat-count`, changeSeatCountCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Subscriptions/change-seat-count`,
-      changeSeatCountCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Subscriptions/change-seat-count`, changeSeatCountCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Marks the subscription for cancellation at the end of the current billing period. Auto-renewal is disabled; the subscription remains active until the period expires. SuperAdmin only.
- * @summary Cancel subscription auto-renewal
- */
- cancelSubscription<TData = void>(cancelSubscriptionCommand: CancelSubscriptionCommand, options?: HttpClientBodyOptions): Observable<TData>;
- cancelSubscription<TData = void>(cancelSubscriptionCommand: CancelSubscriptionCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- cancelSubscription<TData = void>(cancelSubscriptionCommand: CancelSubscriptionCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Marks the subscription for cancellation at the end of the current billing period. Auto-renewal is disabled; the subscription remains active until the period expires. SuperAdmin only.
+   * @summary Cancel subscription auto-renewal
+   */
   cancelSubscription<TData = void>(
-    cancelSubscriptionCommand: CancelSubscriptionCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    cancelSubscriptionCommand: CancelSubscriptionCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  cancelSubscription<TData = void>(
+    cancelSubscriptionCommand: CancelSubscriptionCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  cancelSubscription<TData = void>(
+    cancelSubscriptionCommand: CancelSubscriptionCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  cancelSubscription<TData = void>(
+    cancelSubscriptionCommand: CancelSubscriptionCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/Subscriptions/cancel`,
-      cancelSubscriptionCommand,{
+      return this.http.post<TData>(`/api/Subscriptions/cancel`, cancelSubscriptionCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
-    );
+      });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/Subscriptions/cancel`,
-      cancelSubscriptionCommand,{
+      return this.http.post<TData>(`/api/Subscriptions/cancel`, cancelSubscriptionCommand, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
-    );
+      });
     }
 
-    return this.http.post<TData>(
-      `/api/Subscriptions/cancel`,
-      cancelSubscriptionCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Subscriptions/cancel`, cancelSubscriptionCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-/**
- * Reverts a pending cancellation and re-enables auto-renewal for the subscription. Valid as long as the subscription has CancelAtPeriodEnd set. SuperAdmin only.
- * @summary Undo a pending subscription cancellation
- */
- undoCancellation<TData = void>(undoCancellationCommand: UndoCancellationCommand, options?: HttpClientBodyOptions): Observable<TData>;
- undoCancellation<TData = void>(undoCancellationCommand: UndoCancellationCommand, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- undoCancellation<TData = void>(undoCancellationCommand: UndoCancellationCommand, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  /**
+   * Reverts a pending cancellation and re-enables auto-renewal for the subscription. Valid as long as the subscription has CancelAtPeriodEnd set. SuperAdmin only.
+   * @summary Undo a pending subscription cancellation
+   */
   undoCancellation<TData = void>(
-    undoCancellationCommand: UndoCancellationCommand, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    undoCancellationCommand: UndoCancellationCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  undoCancellation<TData = void>(
+    undoCancellationCommand: UndoCancellationCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  undoCancellation<TData = void>(
+    undoCancellationCommand: UndoCancellationCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  undoCancellation<TData = void>(
+    undoCancellationCommand: UndoCancellationCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/Subscriptions/undo-cancellation`,
-      undoCancellationCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
+        `/api/Subscriptions/undo-cancellation`,
+        undoCancellationCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/Subscriptions/undo-cancellation`,
-      undoCancellationCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
+        `/api/Subscriptions/undo-cancellation`,
+        undoCancellationCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
-    return this.http.post<TData>(
-      `/api/Subscriptions/undo-cancellation`,
-      undoCancellationCommand,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
+    return this.http.post<TData>(`/api/Subscriptions/undo-cancellation`, undoCancellationCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
-};
-
+}

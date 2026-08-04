@@ -7,5 +7,5 @@
  */
 
 export type GetTenantReportParams = {
-StoreId?: number;
+  StoreId?: number;
 };

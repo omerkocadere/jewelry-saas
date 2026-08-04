@@ -5,7 +5,8 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { IFormFile } from './iFormFile';
 
 export type UploadDirectionThumbnailBody = {
-  file: Blob;
+  file: IFormFile;
 };

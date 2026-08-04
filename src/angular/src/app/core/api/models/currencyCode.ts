@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export type CurrencyCode = typeof CurrencyCode[keyof typeof CurrencyCode];
-
+export type CurrencyCode = (typeof CurrencyCode)[keyof typeof CurrencyCode];
 
 export const CurrencyCode = {
   XAU_TRY: 'XAU_TRY',
