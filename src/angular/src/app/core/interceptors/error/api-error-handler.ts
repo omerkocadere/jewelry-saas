@@ -17,79 +17,61 @@ const flattenFieldErrors = (errors: NonNullable<ApiProblem['errors']>): string =
 
 @Service()
 export class ApiErrorHandler {
-  private readonly msg = inject(ToastHelper);
-  private readonly dialog = inject(GlobalDialogHelper);
-  private readonly router = inject(Router);
+  readonly #toast = inject(ToastHelper);
+  readonly #dialog = inject(GlobalDialogHelper);
+  readonly #router = inject(Router);
   readonly #t = injectT();
 
-  /**
-   * NOTE: 401 redirect is NOT handled here — auth.interceptor owns that entirely
-   * via authService.logout(). This service only suppresses toasts for credential flows.
-   */
-  public handle(
+  handle(
     error: HttpErrorResponse,
     parsedBody: ApiProblem,
     url: string,
     suppression: ErrorSuppression = 'none',
   ): void {
-    const isAccountRequest = isCredentialEndpoint(url);
-    const title = parsedBody.title;
     const detail = parsedBody.detail ?? '';
 
-    // isAccountRequest is a URL heuristic, not a suppression level: the login form shows credential
-    // errors itself, but a 500 from the login endpoint still deserves a dialog — so it gates
-    // showToast only, never showDialog.
-    const showToast = (d: string, t: string) => {
-      if (!isAccountRequest && suppression !== 'all') {
-        this.msg.error(d, t);
-      }
+    // A URL heuristic, not a suppression level: the login form shows credential errors itself, but a
+    // 500 from the login endpoint still deserves a dialog — so it gates toasts only.
+    const isAccountRequest = isCredentialEndpoint(url);
+
+    const showToast = (body: string, title: string) => {
+      if (!isAccountRequest && suppression !== 'all') this.#toast.error(body, title);
     };
 
-    const showDialog = (t: string, d: string, severity?: AlertSeverity) => {
+    const showDialog = (title: string, body: string, severity?: AlertSeverity) => {
       if (suppression === 'all') return;
-      if (severity) this.dialog.show(t, d, severity);
-      else this.dialog.showError(t, d);
+      if (severity) this.#dialog.show(title, body, severity);
+      else this.#dialog.showError(title, body);
     };
 
     switch (error.status) {
       case HttpStatusCode.BadRequest: // 400
-        // Most screens don't subscribe to an error branch, so field messages are flattened into a
-        // toast rather than silently dropped — unless the caller already renders them itself.
-        if (parsedBody.errors) {
-          if (suppression === 'none') {
-            showToast(flattenFieldErrors(parsedBody.errors), this.#t('errors.validationTitle'));
-          }
-        } else {
+        // Most screens have no error branch, so field messages are flattened into a toast rather
+        // than dropped — unless the caller renders them itself, which is what `fields` means.
+        if (!parsedBody.errors) {
           showToast(detail, this.#t('errors.validationTitle'));
+        } else if (suppression === 'none') {
+          showToast(flattenFieldErrors(parsedBody.errors), this.#t('errors.validationTitle'));
         }
         break;
 
       case HttpStatusCode.Unauthorized: // 401
-        // auth.interceptor is the sole owner of 401 → logout → redirect.
-        // It runs AFTER this interceptor in the response chain and calls
-        // authService.logout() which does the full: clearSession + navigate(['/login'])
-        // + apiClient.logout() + cross-tab broadcast.
-        // Doing anything here would be a double-action with an incomplete logout.
+        // auth.interceptor owns 401 alone: clear session, log out, redirect, broadcast cross-tab.
+        // It runs after this one, so anything here would half-log-out the user.
         break;
 
       case HttpStatusCode.PaymentRequired: // 402
-        // Subscription inactive — redirect only; the banner carries the message, and
-        // SubscriptionAlert is the single source of truth for its wording and severity.
-        // Reaches every role, which is why /payment has no role guard and handles roles itself.
-        // `void`: a cancelled navigation is nothing this handler can act on, and an unhandled
-        // rejection out of an interceptor is worse than none.
-        void this.router.navigate(['/payment']);
+        // Redirect only — the /payment banner carries the wording, for every role. `void` because a
+        // cancelled navigation is nothing this handler can act on, and an unhandled rejection out of
+        // an interceptor is worse than none.
+        void this.#router.navigate(['/payment']);
         break;
 
       case HttpStatusCode.Forbidden: // 403
-        // Check if it's a subscription-related error
+        // A suspended tenant may still read, so no redirect here — just say why the write failed.
         if (parsedBody.code === ErrorCodes.SUBSCRIPTION_SUSPENDED_WRITE_ATTEMPT) {
-          // Suspended user tried to write (POST/PUT/DELETE)
-          // DON'T redirect - user can still view data (GET requests allowed)
-          // Show toast message explaining write operations are disabled
           showToast(this.#t('errors.suspendedWrite'), this.#t('errors.restrictedAccess'));
         } else {
-          // Generic 403 - access denied (not subscription-related)
           showToast(detail || this.#t('errors.forbidden'), this.#t('errors.accessDenied'));
         }
         break;
@@ -114,25 +96,27 @@ export class ApiErrorHandler {
         );
         break;
 
-      default:
-        this.handleUnknownError(error, title ?? undefined, detail, showDialog);
+      default: {
+        const unknown = this.#unknownError(error, parsedBody.title ?? undefined, detail);
+        showDialog(unknown.title, unknown.detail);
         break;
+      }
     }
   }
 
-  private handleUnknownError(
-    error: HttpErrorResponse,
-    defaultTitle: string | undefined,
-    detail: string,
-    showDialog: (title: string, detail: string) => void,
-  ): void {
-    const isNetworkError = error.status === 0;
-    const title = isNetworkError
-      ? this.#t('errors.networkError')
-      : (defaultTitle ?? this.#t('errors.error'));
-    const effectiveDetail =
-      detail.trim() || error.message.trim() || this.#t('errors.unexpectedError');
-    const msg = isNetworkError ? this.#t('errors.networkDetail') : effectiveDetail;
-    showDialog(title, msg);
+  /**
+   * Status 0 means the browser never reached the server, so there is no body to quote — it gets its
+   * own wording. Everything else falls back through the body, then the transport error, then a
+   * generic line, because an empty dialog tells the user nothing.
+   */
+  #unknownError(error: HttpErrorResponse, bodyTitle: string | undefined, detail: string) {
+    if (error.status === 0) {
+      return { title: this.#t('errors.networkError'), detail: this.#t('errors.networkDetail') };
+    }
+
+    return {
+      title: bodyTitle ?? this.#t('errors.error'),
+      detail: detail.trim() || error.message.trim() || this.#t('errors.unexpectedError'),
+    };
   }
 }
