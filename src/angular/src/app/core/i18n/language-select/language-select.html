@@ -1,0 +1,31 @@
+<!-- One-way binding: LanguageManager owns the preference, so the control reflects `selected()` rather
+     than holding its own copy. `aria-pressed` per segment comes from SelectButton; the group itself
+     has none, so it needs the label — it is rendered without a heading on the auth card. -->
+<p-selectbutton
+  size="small"
+  [options]="options"
+  optionLabel="label"
+  optionValue="value"
+  [allowEmpty]="false"
+  [disabled]="pending() !== null"
+  [attr.aria-label]="t('profilePage.languageSection')"
+  [ngModel]="selected()"
+  (ngModelChange)="langChange.emit($event)"
+>
+  <ng-template #item let-option>
+    @if (pending() === option.value) {
+      <i class="pi pi-spinner pi-spin"></i>
+    } @else {
+      <img
+        [src]="'assets/flags/' + option.flagCode + '.png'"
+        [srcset]="'assets/flags/' + option.flagCode + '@2x.png 2x'"
+        width="16"
+        height="12"
+        alt=""
+        aria-hidden="true"
+        class="rounded-sm"
+      />
+    }
+    <span class="text-xs font-medium">{{ option.label }}</span>
+  </ng-template>
+</p-selectbutton>

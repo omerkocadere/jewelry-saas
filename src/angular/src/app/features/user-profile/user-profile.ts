@@ -9,7 +9,7 @@ import {
   required,
 } from '@angular/forms/signals';
 import { AuthManager } from '@core/auth';
-import { LanguageManager, SupportedLang, injectT } from '@core/i18n';
+import { LanguageManager, LanguageSelect, SupportedLang, injectT } from '@core/i18n';
 import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
 import { FieldError, matches, submitToApi } from '@shared/forms';
@@ -41,6 +41,7 @@ import { UsersService } from '@core/api/users/users.service';
     InputPassword,
     Message,
     PageHeader,
+    LanguageSelect,
     FormField,
     FormRoot,
     FieldError,
@@ -55,15 +56,7 @@ export class UserProfile {
   private readonly language = inject(LanguageManager);
   protected readonly t = injectT();
 
-  readonly pendingLang = signal<SupportedLang | null>(null);
-
-  readonly currentLang = this.language.currentLang;
-
-  readonly languageOptions: { label: string; value: SupportedLang; flagCode: string }[] = [
-    { label: 'Türkçe', value: 'tr-TR', flagCode: 'tr' },
-    { label: 'English', value: 'en-US', flagCode: 'us' },
-    { label: 'Deutsch', value: 'de-DE', flagCode: 'de' },
-  ];
+  protected readonly pendingLang = signal<SupportedLang | null>(null);
 
   // Single source of truth: SessionStore's user signal (no API call on init!)
   protected readonly userProfile = this.sessionStore.user;
@@ -155,9 +148,7 @@ export class UserProfile {
     },
   );
 
-  onLanguageChange(lang: SupportedLang): void {
-    if (lang === this.currentLang()) return;
-
+  protected onLanguageChange(lang: SupportedLang): void {
     this.pendingLang.set(lang);
     const command: UpdateUserLanguageCommand = { language: lang };
     this.apiClient

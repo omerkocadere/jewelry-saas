@@ -29,17 +29,13 @@ export interface NavMenuItem {
 }
 
 /**
- * Gold on the active item, via `accent-primary` rather than a numbered stop: `primary-800` measured
- * 6.47:1 in light but 2.10:1 in dark, so the active item was unreadable there. The token carries the
- * right stop for each scheme.
- *
- * The colour is repeated under `hover:` because `bg-emphasis` is a *pair* — it sets a background and
- * the text colour that belongs on it. As `hover:bg-emphasis` that becomes a `.class:hover` rule,
- * which outranks a plain class no matter the source order, so hovering the active item washed the
- * gold back to body text. Stating the hover colour puts both rules at the same specificity.
+ * One set or the other, never both. The active row deliberately has no hover shade: clicking always
+ * hovers, and the second shade lands ~13 frames later, which reads as a flicker.
  */
-export const NAV_ACTIVE_CLASS =
-  'bg-emphasis text-accent-primary hover:text-accent-primary font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-accent-primary after:rounded-r-md';
+export const NAV_ROW_IDLE = 'hover:bg-emphasis transition-colors';
+
+export const NAV_ROW_ACTIVE =
+  'bg-highlight text-accent-primary font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-accent-primary after:rounded-r-md';
 
 /** A notification count to hang off a menu item, addressed by that item's `routerLink`. */
 export interface NavBadge {

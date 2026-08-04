@@ -19,36 +19,30 @@ backend contract change (`npm run api`, backend listening); never ask the user t
 service from `@core/api/{tag}/{tag}.service` and types from `@core/api/models`; every operation takes
 one params object — `getProducts({ PageNumber: 1, PageSize: 20 })`.
 
-`api-client.ts` in the same folder is the **retired NSwag output**. It is frozen — the generator, its
-config and its npm script are gone, so it can no longer be regenerated — and it is deleted along with
-the last `features/` files that still import it. **Never write new code against it, and never touch
-it to fix a contract change: move the call site to Orval instead.**
+`api-client.ts` in the same folder is the **retired NSwag output** — frozen, no longer regenerable,
+deleted with its last call sites. **Never write new code against it, and never patch it for a
+contract change: move the call site to Orval instead.**
 
 **Reads vs commands — one shape each, no exceptions.**
 
 - **Read** → `rxResource({ params, stream })`, where `stream` calls the generated service method.
-- **Command** → `await lastValueFrom(service.method(...))`. `resource` is read-only by
-  documentation (`@angular/core`: *"intended for _read_ operations, not operations which perform
-  mutations"*) and aborts in-flight requests when its context is destroyed, which would truncate a
-  write.
-- **"Fetch nothing yet"** → return `undefined` from `params`. That, and only that, leaves the
-  resource `idle`. `null` does **not** — it is a valid param value and the request goes out. Never
-  fake it inside `stream`: `of([])` reports `resolved` with data that was never fetched, and
-  `EMPTY` errors outright (*"Resource completed before producing a value"*). `params` is also the
-  only reactive place — `stream` runs untracked, so a signal read there never triggers a refetch.
+- **Command** → `await lastValueFrom(service.method(...))`. `resource` is read-only by documentation
+  and aborts in-flight requests when its context is destroyed, which would truncate a write.
+- **"Fetch nothing yet"** → return `undefined` from `params`, and only that. `null` is a valid param
+  value and the request goes out. Never fake it inside `stream`: `of([])` reports `resolved` for data
+  never fetched, `EMPTY` errors outright. `params` is also the only reactive place — `stream` runs
+  untracked.
 
-Orval emits **no** `httpResource` wrappers (`retrievalClient: 'httpClient'`). It cannot: the
-generated request callback always returns a request (`params?.() ?? {}`), so it can never go idle.
-Details in `docs/API-CLIENT.md`.
+Orval emits **no** `httpResource` wrappers: its request callback always returns a request
+(`params?.() ?? {}`), so it can never go idle. Details in `docs/API-CLIENT.md`.
 
 ## TableState
 
 Every `p-table` with `[lazy]="true"` **must** use `TableState<TDto>` from `@core/ui`, provided in the
-component. Never hand-roll pagination, sorting, or filter debouncing. The full API is documented on
-the class itself in `core/ui/table.state.ts`.
+component — never hand-roll pagination, sorting or filter debouncing. Full API on the class itself.
 
-One call wires it up. Annotate the `params` return type — that is what type-checks every key
-against the generated contract:
+One call wires it up. Annotate the `params` return type; that is what type-checks every key against
+the generated contract:
 
 ```ts
 private readonly criteria = rawValueSignal(this.filterForm);   // @core/utils/form.utils
@@ -61,20 +55,17 @@ this.table.connectSource({
 });
 ```
 
-`params` runs in a reactive computed, so any signal read there is tracked — filtering by a route id
-or a view-mode signal needs no manual `reload()`. Return `undefined` to fetch nothing.
+`params` runs in a reactive computed, so a route id or view-mode signal read there needs no manual
+`reload()`. Return `undefined` to fetch nothing.
 
-`clear` is what the "clear filters" button calls: the state reads `criteria`, so it cannot reset it
-itself. Put the filters back to their **defaults**, not to empty — a pre-filled store or a
-non-nullable toggle keeps its starting value.
+`clear` backs the "clear filters" button — the state reads `criteria` and cannot reset it itself. Put
+the filters back to their **defaults**, not to empty.
 
 > **Why these filter forms are still reactive `FormGroup`s.** PrimeNG 22.0.0 has no Signal Forms
-> support — zero files reference `FormValueControl`, `primeng-select.mjs` still imports
-> `NG_VALUE_ACCESSOR`. A maintainer says it lands in **22.0.1**
-> ([primefaces/discussions#4648](https://github.com/orgs/primefaces/discussions/4648)); check
-> `npm view primeng version` before assuming it shipped. `TableState` takes `criteria` as a plain
-> `Signal` precisely so that switch costs nothing here: each screen swaps `rawValueSignal(form)` for
-> its model signal and rewrites `clear`. Dialog forms already use Signal Forms (`@shared/forms`).
+> support; a maintainer says 22.0.1
+> ([primefaces/discussions#4648](https://github.com/orgs/primefaces/discussions/4648)) — check
+> `npm view primeng version` before assuming it shipped. `criteria` is a plain `Signal` so the switch
+> costs one line per screen. Dialog forms already use Signal Forms (`@shared/forms`).
 
 Template: `first` and `rows` are PrimeNG `model()` inputs, so bind them two-way and let PrimeNG
 write paging back. Sort is one-way, so it comes back through `(onSort)`. Do not bind `onLazyLoad`,
@@ -87,13 +78,11 @@ and do not bind `[sortField]` — that makes PrimeNG re-sort and emit `onSort` t
          (onSort)="table.onSort($event)">
 ```
 
-**Lookup data has one owner.** Categories, stores, tenant settings (currency, public-product
-toggle, label defaults), tenant users and category margins are loaded once per session by
-`LookupData` (`@core/data/lookup-data`). Read them from there — never add a second resource for the
-same endpoint. After a partial settings save, call `patchTenantSettings(patch)` so the cached row
-stays current without refetching; `refresh()` reloads everything and is for identity changes.
-A screen only fetches users itself when it needs a **different** tenant than the session's
-(SuperAdmin picking one), and then only once that tenant is chosen.
+**Lookup data has one owner.** Categories, stores, tenant settings, tenant users and category margins
+load once per session via `LookupData` (`@core/data/lookup-data`). Read them from there — never add a
+second resource for the same endpoint. After a partial settings save call `patchTenantSettings(patch)`
+rather than refetching; `refresh()` is for identity changes. A screen fetches users itself only when
+it needs a **different** tenant than the session's, and only once that tenant is chosen.
 
 ## Cross-cutting services
 
@@ -118,65 +107,51 @@ Transloco. Languages `en-US` (default), `tr-TR`, `de-DE`; files in
 > panel shapes, and the fixed error/empty states — never invent an ad-hoc one, and don't restate its
 > rules here or in CLAUDE.md.
 
-PrimeNG for interactive components, Tailwind v4 for layout and spacing. Colour comes from the design
-system's nine semantic names, never from a raw palette class.
+**A PrimeNG component first, hand-built markup only as a fallback.** Search `#primeng` before writing
+markup; cosmetic differences never justify rejecting one, and `pt` carries classes onto its inner
+elements. Tailwind v4 handles layout around the components; colour comes from the design system's
+fifteen semantic names, never a raw palette class.
 
 ## API errors
 
-Generated methods return Observables, so a failure arrives as Angular's `HttpErrorResponse`. The parsed
-RFC 9457 body is `error.error`, typed as `ApiProblem` (`@core/interceptors/error/http-utils`) — an
-alias for the generated `HttpValidationProblemDetails`, nothing hand-declared: `error.error.code` for
-the machine-readable code, `error.error.errors` for field messages. Every member is optional, which
-is what lets one type cover a validator failure, a domain error, and an empty body alike. `errors`
-holds **one array per field**, because the backend groups every failed rule for a property together
-(`ValidationBehaviour`) — so a single field can carry several messages, and its keys are the JSON
-paths (`images[0].file`), camel-cased per segment there.
+A failure arrives as `HttpErrorResponse`; its RFC 9457 body is `error.error`, typed as `ApiProblem`
+(`@core/interceptors/error/http-utils`) — an alias for the generated `HttpValidationProblemDetails`,
+nothing hand-declared. Every member is optional, so one type covers a validator failure, a domain
+error and an empty body alike. `errors` holds **one array per field** (`ValidationBehaviour` groups
+every failed rule for a property), keyed by JSON path (`images[0].file`), camel-cased per segment.
 
-Two schema transformers in `Api/Extensions/OpenApiExtensions.cs` shape that type, and both are where
-you go when the client's error type is wrong: `DescribeProblemExtensions` names `code`/`traceId`
-(they ride in `ProblemDetails.Extensions`, which .NET emits no schema property for) and drops
-`errors` from `required`; `MarkRequiredProperties` supplies the `required` set .NET otherwise omits.
-Fix the document, never re-declare the shape on this side.
+When that type is wrong, fix the OpenAPI document — never re-declare the shape here. Two transformers
+in `Api/Extensions/OpenApiExtensions.cs` own it: `DescribeProblemExtensions` (names `code`/`traceId`,
+drops `errors` from `required`) and `MarkRequiredProperties`.
 
 **A 400 that names fields is toasted**, flattened into one line, unless the caller claims it via
-**`SUPPRESS_ERRORS`** (`@core/interceptors/http-context`) — one `HttpContextToken<ErrorSuppression>`,
-not two independent booleans, because the levels are a scale, each silencing everything the one
-below it does, plus more:
-
-- **`'fields'`** — "I render field messages myself." Silences only that toast; a 500 keeps its
-  dialog. `submitToApi` sets this.
-- **`'all'`** — "I own every outcome." Silences toasts *and* dialogs. For a call whose failure is
-  an expected answer, like the startup session probe's 401.
+**`SUPPRESS_ERRORS`** (`@core/interceptors/http-context`). One token, not two booleans, because the
+levels are a scale: **`'fields'`** silences that toast alone (a 500 keeps its dialog) and is what
+`submitToApi` sets; **`'all'`** silences dialogs too, for a call whose failure is an expected answer
+like the startup session probe's 401.
 
 In a Signal Forms submit action use `submitToApi` (`@shared/forms`): it maps the dictionary onto the
-fields, sets the narrow token itself, and needs no try/catch. It takes a factory, because the token
-has to go on the request as it is built:
+fields, sets the token itself, and needs no try/catch. It takes a factory because the token has to go
+on the request as it is built:
 
 ```ts
 const failure = await submitToApi(field, (o) => this.stores.createStore(command, o));
 ```
 
-**`<app-field-error>` on an input always takes `[label]`** — the same translated text as the input's
-own `<label>`. The messages name the field ("E-posta alanı zorunludur."), which is what tells the
-user which of three red fields to fix. Leave `[label]` off only on the form root.
+**`<app-field-error>` on an input always takes `[label]`** — the input's own translated label. The
+message names the field ("E-posta alanı zorunludur."), which is what tells the user which of three
+red fields to fix. Leave it off only on the form root.
 
 **Every form ends with a root `<app-field-error [field]="form" />`.** A message whose field name
-matches nothing lands on the form root, and without that line it is invisible. It happens on the
-Identity endpoints by design — `MapIdentityApi` keys its dictionary by `IdentityError.Code`
-(`PasswordMismatch`), not by property name. Anywhere else it means the validator and the form have
-drifted apart, and dev mode logs a warning naming the key. Root errors carry their own text
-(`server`) or use a field-less message (`requestFailed`), so the missing label costs nothing there.
+matches nothing lands there, and without that line it is invisible. Expected on the Identity
+endpoints — `MapIdentityApi` keys its dictionary by `IdentityError.Code` (`PasswordMismatch`), not by
+property name. Anywhere else it means validator and form have drifted, and dev mode logs the key.
 
-> **`pInputText`/`pInputPassword` show `p-invalid` before the user ever touches the field.**
-> `[formField]` pushes the field's raw `invalid()` into any co-located directive with a matching
-> `@Input`; PrimeNG's `invalid` input has no touched-gating of its own (unlike Angular Material's
-> `ErrorStateMatcher`), so a required empty field renders red on first paint — login, register,
-> user-profile all show it. **Not fixable per field:** `[invalid]="field().touched() && field().invalid()"`
-> next to `[formField]` is a compiler error (`NG8022` — `invalid` is a reserved control-binding name
-> whenever `[formField]` is present), and `SignalFormsConfig` only exposes a CSS-class map, not input
-> remapping. Same root cause as the PrimeNG 22.0.1 Signal Forms gap above — deferred (2026-08-04)
-> until PrimeNG adopts touched-aware invalid semantics; re-check with `npm view primeng version`.
-> `<app-field-error>`'s error *text* is unaffected, it already gates on `touched()` itself.
+> **`pInputText`/`pInputPassword` render `p-invalid` before the field is touched.** `[formField]`
+> pushes raw `invalid()` into any co-located directive with a matching `@Input`, and PrimeNG's has no
+> touched-gating. Not fixable per field: `[invalid]` next to `[formField]` is `NG8022`, and
+> `SignalFormsConfig` only exposes a CSS-class map. Deferred 2026-08-04; re-check with
+> `npm view primeng version`. The error *text* is unaffected — it gates on `touched()` itself.
 
 Whatever runs **after** a successful submit — a navigation, a session refresh — belongs in its own
 try/catch. `FormRoot.onSubmit` calls `submit()` without awaiting or catching, so a rejection there

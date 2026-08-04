@@ -27,8 +27,6 @@ export class App {
 
   // The two global overlays render here rather than in a layout, because every feature reaches them
   // through the helper and only the root component is mounted on every route, authenticated or not.
-  // Injected directly rather than through CoreContext: this component *hosts* the overlays (and
-  // CoreContext does not expose GlobalDialogHelper at all) — the CoreContext rule is for consumers.
   protected readonly globalDialogHelper = inject(GlobalDialogHelper);
   protected readonly confirmDialogHelper = inject(ConfirmDialogHelper);
 }

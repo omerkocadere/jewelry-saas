@@ -137,4 +137,8 @@ keys use `__`, e.g. `ConnectionStrings__ProdConnection`.
 (`.claude/settings.local.json`, git-ignored) when a test needs a session — don't ask, never commit
 the values. Single-tenant account; isolation tests need a second one.
 
+**Prod** → `app.kuyumsmart.com.tr`, self-hosted Windows server behind **IIS** (in-process, so
+ASP.NET Core serves `wwwroot`), **Cloudflare DNS-only** — nothing proxies in front. The Azure Web
+App the CI deploys to is a test site, not prod.
+
 **Target:** .NET 10 / C# 14 / Angular 22 · **Updated:** August 2026

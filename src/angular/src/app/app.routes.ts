@@ -1,11 +1,12 @@
 import { Routes } from '@angular/router';
-import { AppShell } from '@core/layout/app-shell';
-import { adminGuard } from './core/auth/admin.guard';
-import { authGuard } from './core/auth/auth.guard';
-import { canManageStoreGuard } from './core/auth/can-manage-store.guard';
-import { guestGuard } from './core/auth/guest.guard';
-import { registrationEnabledGuard } from './core/auth/registration-enabled.guard';
-import { superAdminGuard } from './core/auth/super-admin.guard';
+import {
+  adminGuard,
+  authGuard,
+  canManageStoreGuard,
+  guestGuard,
+  registrationEnabledGuard,
+  superAdminGuard,
+} from '@core/auth';
 // All guards are CanMatchFn — evaluated before route matching and before lazy bundle download.
 
 export const routes: Routes = [
@@ -58,7 +59,12 @@ export const routes: Routes = [
   // canMatch: lazy child bundles are never downloaded for unauthenticated users
   {
     path: '',
-    component: AppShell,
+    // Lazy on measurement, not on habit: making the shell eager moves 103 kB into the initial bundle
+    // (64.0 → 82.4 kB gzip, +29%) and every anonymous visitor — QR-scan product pages, landing, login
+    // — pays it. `PreloadAllModules` does cover `loadComponent`, so the shell is already in cache by
+    // the time a logged-in user navigates; only a hard refresh straight onto an authenticated URL
+    // fetches it inline. That one case is not worth a 29% initial-bundle tax on everyone else.
+    loadComponent: () => import('@core/layout/app-shell').then((m) => m.AppShell),
     canMatch: [authGuard],
     children: [
       {
@@ -88,7 +94,8 @@ export const routes: Routes = [
       {
         path: 'ai-studio',
         canMatch: [canManageStoreGuard],
-        loadChildren: () => import('./features/ai-studio/ai-studio.routes').then((m) => m.aiStudioRoutes),
+        loadChildren: () =>
+          import('./features/ai-studio/ai-studio.routes').then((m) => m.aiStudioRoutes),
       },
       {
         path: 'inventory',

@@ -28,13 +28,10 @@ export class UserAvatarMenu {
    *  still renders the attribute, and AXE reads that as a missing accessible name. */
   protected readonly accessibleName = computed(() => this.user()?.fullName ?? null);
 
-  /** Only the emphasis differs between the initials badge and the placeholder; every layout class
-   *  the two share stays on the element in the template. No gradient: DESIGN-SYSTEM.md principle 2
-   *  puts depth in the shadow, and a numbered palette stop can't follow the colour scheme — a fixed
-   *  light fill under `text-color` would lose its contrast the moment the theme flips to dark. */
+  /** Only what Avatar's own preset leaves out: it already paints the fill and the text, but
+   *  `fontWeight` defaults to `normal`. The placeholder silhouette is muted so it reads quieter
+   *  than a real name. */
   protected readonly avatarClass = computed(() =>
-    this.initials()
-      ? 'bg-emphasis border border-surface text-color font-semibold shadow-sm'
-      : 'bg-emphasis text-muted-color',
+    this.initials() ? 'font-semibold shadow-sm' : 'text-muted-color',
   );
 }

@@ -4,7 +4,7 @@ import { injectT } from '@core/i18n';
 import { Badge } from 'primeng/badge';
 import { Ripple } from 'primeng/ripple';
 import { Tooltip } from 'primeng/tooltip';
-import { NAV_ACTIVE_CLASS, NavMenuItem } from '../menu-items';
+import { NAV_ROW_ACTIVE, NAV_ROW_IDLE, NavMenuItem } from '../menu-items';
 
 /** Which shell the nav is rendering into: the desktop sidebar rail, or the mobile drawer panel. */
 export type NavVariant = 'rail' | 'drawer';
@@ -49,7 +49,10 @@ export class NavMenu {
   readonly navigated = output<void>();
 
   protected readonly t = injectT();
-  protected readonly routerLinkActiveClass = NAV_ACTIVE_CLASS;
+  /** The row's colours, picked by state rather than layered — see the constants for why. */
+  protected rowState(active: boolean): string {
+    return active ? NAV_ROW_ACTIVE : NAV_ROW_IDLE;
+  }
 
   protected readonly isDrawer = computed(() => this.variant() === 'drawer');
 

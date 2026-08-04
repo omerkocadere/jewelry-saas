@@ -26,23 +26,23 @@ import {
   withViewTransitions,
 } from '@angular/router';
 import { API_BASE_URL } from '@core/api/api-client';
-import { AuthManager } from '@core/auth';
+import { authInterceptor, AuthManager } from '@core/auth';
 import {
+  DEFAULT_LANG,
+  LANGUAGE_OPTIONS,
   languageInterceptor,
   LanguageManager,
   TranslocoHttpLoader,
   TranslocoTitleStrategy,
 } from '@core/i18n';
 import {
-  authInterceptor,
+  apiBaseUrlInterceptor,
   credentialsInterceptor,
   errorInterceptor,
-  loadingInterceptor,
   subscriptionStatusInterceptor,
 } from '@core/interceptors';
 import { NotificationManager } from '@core/services/notification-manager';
 import { KuyumPreset, ThemeManager } from '@core/theme';
-import { provideCdnPreconnect } from '@core/utils/cdn-preconnect.provider';
 import { provideNavigationReset } from '@core/utils/navigation-reset.provider';
 import { environment } from '@environments/environment';
 import { provideTransloco } from '@jsverse/transloco';
@@ -79,10 +79,10 @@ export const appConfig: ApplicationConfig = {
       // rely on upload progress tracking, so XHR backend must be explicitly opted in.
       withXhr(),
       withInterceptors([
-        credentialsInterceptor, // 1. withCredentials: true (cookie transmission)
-        languageInterceptor, // 2. Accept-Language header (language info)
-        authInterceptor, // 3. 401 → logout (skipped during init)
-        loadingInterceptor, // 4. Loading spinner
+        apiBaseUrlInterceptor, // 1. `/api/...` → absolute URL in development
+        credentialsInterceptor, // 2. withCredentials: true (cookie transmission)
+        languageInterceptor, // 3. Accept-Language header (language info)
+        authInterceptor, // 4. 401 → logout (skipped during init)
         subscriptionStatusInterceptor, // 5. Subscription check
         errorInterceptor, // 6. Error handling
       ]),
@@ -119,9 +119,9 @@ export const appConfig: ApplicationConfig = {
     // i18n — Transloco
     provideTransloco({
       config: {
-        availableLangs: ['tr-TR', 'en-US', 'de-DE'],
-        defaultLang: 'en-US',
-        fallbackLang: 'en-US',
+        availableLangs: LANGUAGE_OPTIONS.map((o) => o.value),
+        defaultLang: DEFAULT_LANG,
+        fallbackLang: DEFAULT_LANG,
         reRenderOnLangChange: true,
         prodMode: !isDevMode(),
         missingHandler: {
@@ -130,7 +130,8 @@ export const appConfig: ApplicationConfig = {
       },
       loader: TranslocoHttpLoader,
     }),
-    // API Base URL (clients are providedIn: 'root' via NSwag useSingletonProvider)
+    // Only the retired `api-client.ts` injects this; the Orval client uses relative `/api/...` URLs
+    // and `apiBaseUrlInterceptor`. Goes away with that file.
     { provide: API_BASE_URL, useValue: environment.apiUrl },
 
     // Pass-through loader: the backend already returns the exact signed CloudFront URL to display, and
@@ -139,9 +140,6 @@ export const appConfig: ApplicationConfig = {
     { provide: IMAGE_LOADER, useValue: (config: ImageLoaderConfig) => config.src },
 
     // App Initialization (runs before app renders, in order of declaration)
-
-    // 0. Warm the image-CDN connection before the first image fetch.
-    provideCdnPreconnect(),
 
     // 1. Load translations first — prevents flash of untranslated content (FOUC).
     provideAppInitializer(() => inject(LanguageManager).init()),
@@ -162,7 +160,7 @@ export const appConfig: ApplicationConfig = {
       inject(NotificationManager);
     }),
 
-    // 5. Clear page-scoped UI state (validation errors, global dialog) on every NavigationStart.
+    // 5. Close the global dialog on every NavigationStart — it describes the page being left.
     provideNavigationReset(),
 
     // Required by p-toast, which ToastHelper drives. ConfirmationService is deliberately absent:
