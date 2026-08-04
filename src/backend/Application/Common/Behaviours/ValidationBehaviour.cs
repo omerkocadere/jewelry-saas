@@ -19,6 +19,7 @@ public sealed class ValidationBehaviour<TRequest, TResponse>(IEnumerable<IValida
         if (failures.Count == 0)
             return await next(cancellationToken);
 
+        // Keys stay as the validator named them; CustomResults renames them for the wire.
         var fields = failures
             .GroupBy(f => f.PropertyName)
             .ToDictionary(g => g.Key, g => g.Select(f => f.ErrorMessage).Distinct().ToArray());

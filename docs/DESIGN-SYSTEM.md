@@ -150,18 +150,20 @@ card out of utility classes.
 | A destructive action fired without confirmation | `severity="danger"` behind a confirm      |
 
 Motion is restrained: 200–300ms for layout transitions, 400ms+ only for deliberate moments like
-modals. Minimum touch target 44px on mobile. Colour alone never carries meaning — pair it with text
-or an icon.
+modals. Colour alone never carries meaning — pair it with text or an icon.
+
+Touch targets are **24×24 px** (WCAG 2.2 AA; 44px is AAA, not the bar here). PrimeNG's `small` icon
+button is 28px, so dense UI needs nothing special — never an invisible hit-area expander, whose
+overlap fires the wrong button. Crowding is the real defect, not smallness: when an icon row is
+tight add gap, and give a destructive action more than the minimum.
 
 ### Named utilities
 
-Two rules above are small enough to be re-typed wrongly, so they have names in `src/styles.css`.
-Use the name, never the classes it stands for.
+One rule has a name in `src/styles.css`. Use the name, never the classes it stands for.
 
-| Utility        | Use it for                                                                     |
-| -------------- | ------------------------------------------------------------------------------ |
-| `touch-target` | Reaching the 44px floor on a control whose visual size is fixed by its design. Adds an invisible pseudo-element, so nothing around it grows. |
-| `alert-dot`    | The "something is waiting for you" dot on an icon — pending transfers, unread events. Size and shape only; pair it with an `accent-*` background and your own positioning. |
+| Utility     | Use it for                                                                        |
+| ----------- | --------------------------------------------------------------------------------- |
+| `alert-dot` | The "something is waiting for you" dot on an icon — pending transfers, unread events. Size and shape only; pair it with an `accent-*` background and your own positioning. |
 
 ---
 

@@ -96,7 +96,7 @@ public sealed class AiStudioDirections : IEndpointGroup
         CancellationToken cancellationToken
     )
     {
-        // IFormFile is the lone body parameter (multipart) so NSwag emits a proper FileParameter. Model
+        // IFormFile is the lone body parameter (multipart) so the generated client emits a real file field. Model
         // binding buffers the upload, so OpenReadStream is seekable — hand it to the handler directly
         // (see AiStudio.CreateJob for the full no-MemoryStream-copy rationale).
         using var content = file.OpenReadStream();

@@ -1,5 +1,39 @@
 {
   "tailwindCSS.rootFontSize": 14,
   "sonarlint.analysisExcludesStandalone": "**/Api/.env",
-  "markdown.validate.enabled": true
+  "markdown.validate.enabled": true,
+
+  // Formatting is declared per language on purpose — there is no global `defaultFormatter`, so any
+  // file type not listed here keeps whatever each machine already uses (SQL, for one).
+  // The versions come from the repo, not the machine: Prettier from src/angular/package.json,
+  // CSharpier from src/backend/.config/dotnet-tools.json. Both extensions prefer those over a
+  // global install, so every checkout formats identically.
+  "[typescript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[javascript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[html]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[css]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[json]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[csharp]": {
+    "editor.defaultFormatter": "csharpier.csharpier-vscode",
+    "editor.formatOnSave": true
+  }
 }

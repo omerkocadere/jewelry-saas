@@ -4,6 +4,7 @@ using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
@@ -12,14 +13,11 @@ namespace KuyumSmart.Api.Extensions;
 
 public static class OpenApiExtensions
 {
+    private const string ProblemJson = "application/problem+json";
+    private const string ProblemSchemaId = nameof(HttpValidationProblemDetails);
+
     public static IServiceCollection AddOpenApiWithSecurity(this IServiceCollection services)
     {
-        // Configure JSON options for enum serialization
-        services.ConfigureHttpJsonOptions(options =>
-        {
-            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
-        });
-
         services.AddOpenApi(options =>
         {
             options.AddDocumentTransformer(
@@ -37,52 +35,60 @@ public static class OpenApiExtensions
             // This enables the Scalar UI "Authorize" button so developers can set their token.
             options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
 
-            // Add 401/403 responses to all endpoints that require authorization.
-            options.AddOperationTransformer(static (operation, context, _) => AddAuthResponses(operation, context));
+            // Describes the failure shapes no endpoint spells out for itself. Documentation only — the
+            // generated TypeScript client is byte-identical without it, since Angular's HttpClient parses
+            // an error body regardless of what the document declares. Kept because Scalar renders it and
+            // it is what the contract actually returns.
+            options.AddOperationTransformer(AddCommonResponsesAsync);
 
-            // Mark non-nullable C# properties as OpenAPI `required`.
-            // .NET 10's OpenAPI generator does not do this by default, which causes
-            // NSwag's markOptionalProperties:true to add `?` to every TypeScript property.
+            // .NET 10 marks nothing as `required`, so every property reaches the client optional.
+            // Measured: without this, 55 generated files differ and optional properties jump from
+            // 13% to 31%.
             options.AddSchemaTransformer(static (schema, context, _) => MarkRequiredProperties(schema, context));
 
-            // .NET 10's OpenAPI generator emits IFormFile as an empty object component schema instead of a
-            // binary string. NSwag then references an undefined `FileParameter` TypeScript type (compile error)
-            // for single-file uploads. Rewriting the IFormFile schema to `{ type: string, format: binary }`
-            // makes NSwag emit and use a proper FileParameter. Applies to every file-upload endpoint.
-            options.AddSchemaTransformer(static (schema, context, _) => MapFormFileToBinary(schema, context));
-
-            // ...and inline that binary schema into multipart request bodies. NSwag only emits the
-            // FileParameter type for an *inline* binary form property — a `$ref` to a binary component is
-            // not recognized as a file, so the reference must be replaced with an inline binary schema.
-            options.AddDocumentTransformer(static (document, _, _) => InlineBinaryFormProperties(document));
-
-            // Fix: .NET 10 bug (dotnet/aspnetcore#65017) — when an enum type is used as both
-            // nullable and non-nullable in the same API surface, the shared component schema
-            // gets a spurious `null` appended to its `enum` values array.
-            // NSwag interprets any enum schema containing `null` as unresolvable and emits an
-            // anonymous TypeScript interface (e.g. `FixedCostCurrency`, `SoldCurrencyCode`)
-            // instead of the actual named enum type (`DisplayCurrency`, etc.).
-            // Workaround: strip `null` from all enum component schemas after generation.
-            // Nullability at usage sites is already expressed via `oneOf: [{type: null}, {$ref}]`
-            // so removing it from the component schema is correct and safe.
-            // Remove this transformer once aspnetcore#65251 is merged and shipped.
-            options.AddDocumentTransformer(static (document, _, _) => PruneNullFromEnumSchemas(document));
+            // Puts the `code`/`traceId` extensions on the error schemas so the client gets them typed.
+            options.AddSchemaTransformer(static (schema, context, _) => DescribeProblemExtensions(schema, context));
         });
         return services;
     }
 
-    private static Task AddAuthResponses(OpenApiOperation operation, OpenApiOperationTransformerContext context)
+    /// <summary>
+    /// Declares the responses no endpoint spells out for itself.
+    /// <para>
+    /// Every request passes through <c>ValidationBehaviour</c>, so any operation can answer 400 with an
+    /// RFC 9457 payload whose <c>errors</c> dictionary names the offending fields. Declaring the
+    /// <em>schema</em> — not merely the status code — is what makes the generated client parse that body
+    /// into a typed object; a bare status leaves the caller holding an unparsed string.
+    /// </para>
+    /// <para>
+    /// 401/403 follow the endpoint's own authorization metadata. Operations that already declare any of
+    /// these keep their own declaration: <c>TryAdd</c> never overwrites.
+    /// </para>
+    /// </summary>
+    private static async Task AddCommonResponsesAsync(
+        OpenApiOperation operation,
+        OpenApiOperationTransformerContext context,
+        CancellationToken cancellationToken
+    )
     {
         operation.Responses ??= [];
+
         operation.Responses.TryAdd(
             StatusCodes.Status400BadRequest.ToString(),
-            new OpenApiResponse { Description = "Bad Request" }
+            new OpenApiResponse
+            {
+                Description = "Bad Request",
+                Content = new Dictionary<string, OpenApiMediaType>
+                {
+                    [ProblemJson] = new() { Schema = await ProblemSchemaRefAsync(context, cancellationToken) },
+                },
+            }
         );
 
         var requiresAuth = context.Description.ActionDescriptor.EndpointMetadata.Any(static m => m is IAuthorizeData);
 
         if (!requiresAuth)
-            return Task.CompletedTask;
+            return;
 
         operation.Responses.TryAdd(
             StatusCodes.Status401Unauthorized.ToString(),
@@ -92,6 +98,64 @@ public static class OpenApiExtensions
             StatusCodes.Status403Forbidden.ToString(),
             new OpenApiResponse { Description = "Forbidden" }
         );
+    }
+
+    /// <summary>
+    /// Registers <c>HttpValidationProblemDetails</c> as a document component once and returns a
+    /// reference to it, so all 131 operations share the one schema.
+    /// <para>
+    /// <c>GetOrCreateSchemaAsync</c> returns an <see cref="OpenApiSchema"/>, never a reference, so
+    /// assigning its result inlines the whole shape into every operation — measured: 125 inline copies
+    /// made the generated client emit 250 anonymous model files instead of reusing the one named type.
+    /// The <c>AddComponent</c> + <see cref="OpenApiSchemaReference"/> pair below is the shape
+    /// Microsoft's own "Support for generating OpenApiSchemas in transformers" sample uses.
+    /// </para>
+    /// </summary>
+    private static async Task<IOpenApiSchema> ProblemSchemaRefAsync(
+        OpenApiOperationTransformerContext context,
+        CancellationToken cancellationToken
+    )
+    {
+        var schema = await context.GetOrCreateSchemaAsync(
+            typeof(HttpValidationProblemDetails),
+            cancellationToken: cancellationToken
+        );
+
+        // Returns false once the component is registered, so every operation after the first only
+        // takes the reference. It also registers the schema with the document's workspace, which a
+        // hand-written `Components.Schemas[id] = ...` does not.
+        context.Document?.AddComponent(ProblemSchemaId, schema);
+
+        return new OpenApiSchemaReference(ProblemSchemaId, context.Document);
+    }
+
+    /// <summary>
+    /// Describes the members every error body carries beyond RFC 9457: <c>code</c> from
+    /// <c>CustomResults</c> and <c>traceId</c> from ASP.NET's problem-details writer.
+    /// <para>
+    /// Both travel in <c>ProblemDetails.Extensions</c>, a dictionary that .NET renders as no schema
+    /// property at all — so the field the client branches on (<c>Subscription.SuspendedWriteAttempt</c>
+    /// and friends) would otherwise be invisible to the generator and have to be hand-declared
+    /// downstream. A new extension member stays invisible until it is named here.
+    /// </para>
+    /// </summary>
+    private static Task DescribeProblemExtensions(OpenApiSchema schema, OpenApiSchemaTransformerContext context)
+    {
+        var type = context.JsonTypeInfo.Type;
+        if (type != typeof(ProblemDetails) && type != typeof(HttpValidationProblemDetails))
+            return Task.CompletedTask;
+
+        schema.Properties ??= new Dictionary<string, IOpenApiSchema>();
+        schema.Properties["code"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.String,
+            Description = "Machine-readable error code, e.g. AiStudio.Asset.NotFound.",
+        };
+        schema.Properties["traceId"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.String,
+            Description = "Correlates the failure with the server-side trace.",
+        };
 
         return Task.CompletedTask;
     }
@@ -109,6 +173,22 @@ public static class OpenApiExtensions
             if (prop.AttributeProvider is not PropertyInfo pi)
                 continue;
 
+            // A non-nullable CLR property is not automatically a schema property: route-bound ids and
+            // dictionary bags like `ProblemDetails.Extensions` are serialized but never emitted as one.
+            // Naming them in `required` produces a schema that requires a field it does not define.
+            if (schema.Properties?.ContainsKey(prop.Name) != true)
+                continue;
+
+            // `HttpValidationProblemDetails.Errors` is non-nullable in C# but absent from most 400s:
+            // those come from `CustomResults.BuildProblem` and carry no field dictionary. Required, it
+            // would be a promise the API does not keep and every client would correct it downstream.
+            // Compared case-insensitively: `prop.Name` is the JSON name (`errors`), not the CLR one.
+            if (
+                typeInfo.Type == typeof(HttpValidationProblemDetails)
+                && string.Equals(prop.Name, nameof(HttpValidationProblemDetails.Errors), StringComparison.OrdinalIgnoreCase)
+            )
+                continue;
+
             var nullInfo = nullCtx.Create(pi);
             if (IsNonNullable(nullInfo))
                 schema.Required.Add(prop.Name);
@@ -117,62 +197,8 @@ public static class OpenApiExtensions
         return Task.CompletedTask;
     }
 
-    private static Task MapFormFileToBinary(OpenApiSchema schema, OpenApiSchemaTransformerContext context)
-    {
-        if (context.JsonTypeInfo.Type != typeof(IFormFile))
-            return Task.CompletedTask;
-
-        schema.Type = JsonSchemaType.String;
-        schema.Format = "binary";
-        schema.Properties?.Clear();
-        schema.Required?.Clear(); // string schema must not carry an object `required` list (set by MarkRequiredProperties)
-        return Task.CompletedTask;
-    }
-
-    private static Task InlineBinaryFormProperties(OpenApiDocument document)
-    {
-        var requestSchemas =
-            from pathItem in document.Paths.Values
-            from operation in pathItem.Operations?.Values ?? Enumerable.Empty<OpenApiOperation>()
-            from mediaType in operation.RequestBody?.Content?.Values ?? Enumerable.Empty<OpenApiMediaType>()
-            let properties = mediaType.Schema?.Properties
-            where properties is not null
-            select properties;
-
-        foreach (var properties in requestSchemas)
-            InlineBinaryProperties(properties);
-
-        return Task.CompletedTask;
-    }
-
-    private static void InlineBinaryProperties(IDictionary<string, IOpenApiSchema> properties)
-    {
-        foreach (var key in properties.Keys.ToList())
-        {
-            // The IFormFile component was already rewritten to binary; a reference proxies its Format, so any
-            // binary-format property (ref or inline) is replaced with a fresh inline binary schema that NSwag
-            // recognizes as a file.
-            if (properties[key].Format == "binary")
-                properties[key] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" };
-        }
-    }
-
     private static bool IsNonNullable(NullabilityInfo nullInfo) =>
         nullInfo.WriteState is not NullabilityState.Nullable && nullInfo.ReadState is not NullabilityState.Nullable;
-
-    private static Task PruneNullFromEnumSchemas(OpenApiDocument document)
-    {
-        if (document.Components?.Schemas is null)
-            return Task.CompletedTask;
-
-        foreach (var entry in document.Components.Schemas.Values)
-        {
-            if (entry is OpenApiSchema { Enum.Count: > 0 } schema)
-                schema.Enum.Remove(null!);
-        }
-
-        return Task.CompletedTask;
-    }
 
     public static WebApplication UseOpenApiWithSecurity(this WebApplication app)
     {

@@ -37,7 +37,7 @@
 | `src/angular/public/assets/i18n/tr-TR.json`                            | ✅    | `labels.sendToPrinter`, `printerStatus*`, `printerSend*`                |
 | `src/angular/public/assets/i18n/en-US.json`                            | ✅    |                                                                         |
 | `src/angular/public/assets/i18n/de-DE.json`                            | ✅    |                                                                         |
-| `src/angular/src/app/core/api/api-client.ts`                           | ✅    | NSwag yenilendi, `generateZplLabels()` mevcut                           |
+| `src/angular/src/app/core/api/` (üretilen istemci)                     | ✅    | İstemci yenilendi, `generateZplLabels()` mevcut                         |
 
 ## Temel Notlar
 

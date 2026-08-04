@@ -32,6 +32,10 @@ public class Products : IEndpointGroup
     private const string ApplicationXlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private const string TextCsv = "text/csv; charset=utf-8";
 
+    /// <summary>What the export declares in OpenAPI — the response is one of the two above, chosen at
+    /// runtime by the <c>Format</c> query param.</summary>
+    private const string ApplicationOctetStream = "application/octet-stream";
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         // ── Anonymous ────────────────────────────────────────────────────────────
@@ -80,9 +84,15 @@ public class Products : IEndpointGroup
 
         authenticated
             .MapGet(ExportProducts, "export")
-            // Stream (not byte[]) makes .NET emit a binary OpenAPI schema so NSwag generates a valid
-            // Observable<FileResponse> instead of a broken Observable<string>. See TransferRequests export.
-            .Produces<Stream>(StatusCodes.Status200OK, ApplicationXlsx, TextCsv);
+            // Stream (not byte[]) makes .NET emit a binary OpenAPI schema; byte[] is read as a base64
+            // JSON string, which the generated client hands back as text. See TransferRequests export.
+            //
+            // One content type, deliberately: declaring both xlsx and csv sent Orval down its
+            // Accept-header overload branch, which never consults the binary schema and typed the
+            // response as `string` — the caller then had to bypass the generated client entirely.
+            // The concrete type varies with the `Format` query param, so octet-stream is the honest
+            // single answer for the document.
+            .Produces<Stream>(StatusCodes.Status200OK, ApplicationOctetStream);
 
         authenticated.MapGet(GetCategories, "categories").Produces<List<CategoryDto>>(StatusCodes.Status200OK);
 
@@ -119,7 +129,7 @@ public class Products : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict)
             .DisableAntiforgery();
 
-        // Stream (not byte[]) → binary OpenAPI schema → NSwag generates Observable<FileResponse>.
+        // Stream (not byte[]) → binary OpenAPI schema → the generated client returns the PDF bytes.
         canManageStore.MapPost(GenerateLabels, "labels").Produces<Stream>(StatusCodes.Status200OK, ApplicationPdf);
 
         canManageStore

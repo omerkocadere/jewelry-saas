@@ -22,8 +22,8 @@ public sealed record GetAiStudioLibraryQuery
     /// null, whereas the job is created in the requesting user's context. Null/empty = every creator.</summary>
     public int[]? CreatedByUserIds { get; init; }
 
-    /// <summary>When true, returns only starred variations. Default false (the full library).</summary>
-    public bool FavoritesOnly { get; init; }
+    /// <summary>Only starred variations. Null = the full library.</summary>
+    public bool? FavoritesOnly { get; init; }
 }
 
 internal sealed class GetAiStudioLibraryQueryHandler(
@@ -46,7 +46,10 @@ internal sealed class GetAiStudioLibraryQueryHandler(
             // No null guard on CreatedBy: SQL's IN never matches NULL, so a runner-written (userless) job is
             // already excluded — an explicit IS NOT NULL would only add noise to the predicate.
             .WhereIf(request.CreatedByUserIds, a => request.CreatedByUserIds!.Contains(a.Job!.CreatedBy!.Value))
-            .WhereIf(request.FavoritesOnly, a => a.IsFavorite)
+            // `== true` on purpose: for a nullable struct WhereIf only checks HasValue, so passing the
+            // `bool?` straight in would treat an explicit `false` as a filter. Both null and false mean
+            // "no constraint" here — unlike Products.IsPublic, where false really is "hidden only".
+            .WhereIf(request.FavoritesOnly == true, a => a.IsFavorite)
             .OrderBy(request.OrderBy ?? "Created desc")
             .Select(a => new AiStudioLibraryItemDto
             {

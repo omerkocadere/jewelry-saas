@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/com
 import { inject, isDevMode } from '@angular/core';
 import { from, throwError } from 'rxjs';
 import { catchError, finalize, mergeMap, tap } from 'rxjs/operators';
-import { SUPPRESS_ERROR_TOAST } from '../http-context';
+import { SUPPRESS_ERRORS } from '../http-context';
 import { ApiErrorHandler } from './api-error-handler';
 import { DevLogger, generateRequestId, parseErrorBody } from './http-utils';
 
@@ -14,7 +14,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const startTime = Date.now();
   const requestId = generateRequestId();
   const isDev = isDevMode();
-  const suppressToast = req.context.get(SUPPRESS_ERROR_TOAST);
+  const suppression = req.context.get(SUPPRESS_ERRORS);
 
   if (isDev) {
     DevLogger.logRequest(req, requestId);
@@ -32,12 +32,12 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         mergeMap((parsedBody) => {
           if (isDev) {
             // Logging after the Blob is parsed is more meaningful.
-            if (suppressToast) DevLogger.logHandled(requestId, parsedBody);
+            if (suppression === 'all') DevLogger.logHandled(requestId, parsedBody);
             else DevLogger.logError(requestId, parsedBody);
           }
 
           // Business Logic Delegation
-          errorHandler.handle(error, parsedBody, req.url, suppressToast);
+          errorHandler.handle(error, parsedBody, req.url, suppression);
 
           // Rethrow the error (so components can also be notified)
           return throwError(() => error);

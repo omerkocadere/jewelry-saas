@@ -5,26 +5,16 @@ import {
   HttpResponse,
 } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { AccessLevel, SubscriptionStatus } from '@core/api/api-client';
+import { AccessLevel, SubscriptionStatus } from '@core/api/models';
 import { SubscriptionStore } from '@core/state';
 import { tap } from 'rxjs';
 
 /**
- * Valid SubscriptionStatus values — derived from the generated type alias.
- * `satisfies` ensures compile-time alignment with the api-client type.
+ * Every value the backend can send, off the generated const objects. Hand-listing them meant a new
+ * backend status was rejected below and left the store on the previous session's access level.
  */
-const SUBSCRIPTION_STATUS_VALUES = [
-  'Active',
-  'Overdue',
-  'Suspended',
-  'Inactive',
-] as const satisfies SubscriptionStatus[];
-
-/**
- * Valid AccessLevel values — derived from the generated type alias.
- * `satisfies` ensures compile-time alignment with the api-client type.
- */
-const ACCESS_LEVEL_VALUES = ['Full', 'ReadOnly', 'PaymentOnly'] as const satisfies AccessLevel[];
+const SUBSCRIPTION_STATUSES: readonly SubscriptionStatus[] = Object.values(SubscriptionStatus);
+const ACCESS_LEVELS: readonly AccessLevel[] = Object.values(AccessLevel);
 
 /**
  * Type-safe header value parser. Returns `null` for unknown/invalid values
@@ -63,8 +53,8 @@ export const subscriptionStatusInterceptor: HttpInterceptorFn = (req, next) => {
     const isVipHeader = headers.get('X-Is-Vip');
 
     if (statusHeader && accessLevelHeader) {
-      const status = parseHeaderValue<SubscriptionStatus>(statusHeader, SUBSCRIPTION_STATUS_VALUES);
-      const accessLevel = parseHeaderValue<AccessLevel>(accessLevelHeader, ACCESS_LEVEL_VALUES);
+      const status = parseHeaderValue<SubscriptionStatus>(statusHeader, SUBSCRIPTION_STATUSES);
+      const accessLevel = parseHeaderValue<AccessLevel>(accessLevelHeader, ACCESS_LEVELS);
 
       // Do not update store if either header contains an unrecognised value.
       if (!status || !accessLevel) return;

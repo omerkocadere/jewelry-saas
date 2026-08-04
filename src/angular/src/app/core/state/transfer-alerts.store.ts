@@ -1,6 +1,6 @@
 import { inject, linkedSignal, Service, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TransferRequestsClient } from '@core/api/api-client';
+import { TransferRequestsService } from '@core/api/transfer-requests/transfer-requests.service';
 import { NotificationManager } from '@core/services/notification-manager';
 import { map, merge } from 'rxjs';
 import { SessionStore } from './session.store';
@@ -30,16 +30,9 @@ import { SessionStore } from './session.store';
 @Service()
 export class TransferAlertsStore {
   private readonly notificationManager = inject(NotificationManager);
-  private readonly client = inject(TransferRequestsClient);
+  private readonly client = inject(TransferRequestsService);
   private readonly session = inject(SessionStore);
 
-  /**
-   * `undefined` params park the resource in `idle` and never call the loader — the built-in way to
-   * say "there is nothing to fetch". Anyone without an approval queue (not authenticated, or
-   * authenticated without TenantAdmin/StockOfficer) lands there, which also covers login/logout
-   * without a separate subscription: canManageStore() derives from the user profile, so it already
-   * reads false while logged out.
-   */
   /**
    * Bumped by {@link refresh}. Part of `params` rather than a `reload()` call because
    * `ResourceRef.reload()` is a documented no-op while the resource is `idle` or `loading` — a
@@ -49,6 +42,13 @@ export class TransferAlertsStore {
    */
   private readonly refreshTick = signal(0);
 
+  /**
+   * `undefined` params park the resource in `idle` and never call the loader — the built-in way to
+   * say "there is nothing to fetch". Anyone without an approval queue (not authenticated, or
+   * authenticated without TenantAdmin/StockOfficer) lands there, which also covers login/logout
+   * without a separate subscription: canManageStore() derives from the user profile, so it already
+   * reads false while logged out.
+   */
   private readonly pendingCountResource = rxResource({
     params: () =>
       this.session.canManageStore()
@@ -62,17 +62,12 @@ export class TransferAlertsStore {
         : undefined,
     stream: ({ params }) =>
       this.client
-        .getTransferRequests(
-          'Pending',
-          undefined, // sourceStoreId
-          params.targetStoreId,
-          undefined, // createdAfter
-          undefined, // createdBefore
-          undefined, // requestedByUserIds
-          undefined, // reviewedByUserIds
-          1, // pageNumber
-          1, // pageSize — we only need totalCount, not the rows
-        )
+        .getTransferRequests({
+          Status: 'Pending',
+          TargetStoreId: params.targetStoreId,
+          PageNumber: 1,
+          PageSize: 1, // only totalCount is read, never the rows
+        })
         .pipe(map((res) => res.totalCount)),
   });
 

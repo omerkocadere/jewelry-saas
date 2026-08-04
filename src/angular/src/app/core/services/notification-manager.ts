@@ -1,11 +1,8 @@
 import { computed, effect, inject, Service, signal } from '@angular/core';
-import {
-  API_BASE_URL,
-  NotificationDto,
-  NotificationsClient,
-  NotificationSseEvent,
-} from '@core/api/api-client';
+import type { NotificationDto, NotificationSseEvent } from '@core/api/models';
+import { NotificationsService } from '@core/api/notifications/notifications.service';
 import { SessionStore } from '@core/state';
+import { environment } from '@environments/environment';
 import { parseSseData } from '@shared/utils/sse.utils';
 import { Subject } from 'rxjs';
 
@@ -16,9 +13,8 @@ const MAX_RECONNECT_DELAY_MS = 30_000;
 
 @Service()
 export class NotificationManager {
-  private readonly notificationsClient = inject(NotificationsClient);
+  private readonly notificationsClient = inject(NotificationsService);
   private readonly sessionStore = inject(SessionStore);
-  private readonly apiBaseUrl = inject(API_BASE_URL);
 
   readonly #notifications = signal<NotificationDto[]>([]);
   /** Server-owned list — only the SSE stream and this service's own commands may write it. */
@@ -59,9 +55,10 @@ export class NotificationManager {
   private connect(): void {
     if (this.eventSource) return;
 
-    // EventSource is a native browser API and cannot be driven by the generated NSwag client,
-    // so the stream URL is the one place we compose a route by hand.
-    this.eventSource = new EventSource(`${this.apiBaseUrl}/api/Notifications/stream`, {
+    // EventSource is a native browser API: it never passes through HttpClient, so neither the
+    // generated client nor the interceptors apply. This is one of the few places a route and its
+    // origin are composed by hand.
+    this.eventSource = new EventSource(`${environment.apiUrl}/api/Notifications/stream`, {
       withCredentials: true,
     });
 

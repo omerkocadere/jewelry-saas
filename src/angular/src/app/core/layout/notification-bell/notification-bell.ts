@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { NotificationDto } from '@core/api/api-client';
+import type { NotificationDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { NotificationManager } from '@core/services/notification-manager';
 import { SubscriptionStore } from '@core/state';

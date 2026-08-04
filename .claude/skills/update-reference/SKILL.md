@@ -33,7 +33,7 @@ Each specialist doc owns a specific subsystem in depth. Update the relevant one(
 | `COOKIE-AUTH-MIGRATION.md`          | Cookie auth, SameSite, CSRF policy, identity endpoint, or logout flow changed |
 | `IMPERSONATION.md`                  | SuperAdmin impersonation flow changed                                     |
 | `CONCURRENT-SESSION-LIMIT.md`       | Session version logic or last-login-wins behavior changed                 |
-| `NSWAG-CLIENT.md`                   | NSwag config, generated client structure, or tag → client mapping changed |
+| `API-CLIENT.md`                     | Orval config, generated client structure, or tag → service mapping changed |
 | `EF-GLOBAL-QUERY-FILTER-WARNING.md` | EF query filter edge cases or soft-delete filter logic changed            |
 | `PWA-SETUP.md`                      | PWA manifest, icons, or service worker policy changed                     |
 | `CROSS-TAB-AUTH-SYNC.md`            | Cross-tab auth sync (`BroadcastChannel`) changed                          |

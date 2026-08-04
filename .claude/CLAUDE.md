@@ -4,7 +4,7 @@
 marketing content, publish to social. Many stores share one instance under **strict tenant isolation**.
 
 **Stack:** .NET 10 (Minimal API, EF Core, MediatR, Mapster) + Angular 22 (standalone, zoneless,
-PrimeNG 22, Tailwind v4) + NSwag.
+PrimeNG 22, Tailwind v4) + Orval.
 **Structure:** `src/backend/{Domain,Application,Infrastructure,Api}` (dependencies flow inward,
 Infrastructure implements Application interfaces) · `src/angular` · `docs/` · `tools/`
 
@@ -69,8 +69,10 @@ with what the source says, then act. On major decisions, weigh pros/cons and off
 - **Never trust a client-supplied tenant ID.** Always read `ICurrentUser.TenantId` from auth claims.
   It is **null for SuperAdmin** — null-check before use (`TenantId!.Value` only where `ITenantScoped`
   guarantees it). Backend FluentValidation is authoritative; never trust frontend validation alone.
-- **Never hand-edit `src/angular/src/app/core/api/api-client.ts`** — it is NSwag-generated.
-  Regenerate it yourself after any backend contract change; never ask the user to.
+- **Never hand-edit anything under `src/angular/src/app/core/api/`** — Orval generates it.
+  Regenerate it yourself after any backend contract change; never ask the user to. (`api-client.ts`
+  in that folder is the retired NSwag output: frozen, no longer regenerable, and deleted with its
+  last call sites.)
 
 ---
 
@@ -87,7 +89,7 @@ Ordered — don't skip or reorder. Layer detail lives in the area rules.
 7. `Api/Endpoints/{Entity}.cs` — endpoint group with the correct auth policy
 8. **Localization — all 6 files, none optional:** `Api/Resources/Localization/AppTranslations.{tr,en,de}.json`
    - `angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`
-9. Regenerate the NSwag client (below)
+9. Regenerate the API client (below)
 10. `src/angular/src/app/features/{feature}/` — component + template + lazy route
 11. Run the `update-reference` skill
 
@@ -110,14 +112,14 @@ cd src/angular; npm run lint      # no new warnings
 cd src/angular; npm run build     # prod build must succeed
 ```
 
-**Regenerate the API client** — needs **two** terminals; running `npm run nswag` in the same
+**Regenerate the API client** — needs **two** terminals; running the generator in the same
 terminal as `dotnet run` kills the backend:
 
 ```powershell
 # Terminal 1 — background; wait for "Now listening on: http://localhost:5122"
 cd src/backend/Api && dotnet run
 # Terminal 2 — only after the backend is listening
-cd src/angular && npm run nswag
+cd src/angular && npm run api
 ```
 
 **Migrations** — from the repo root:

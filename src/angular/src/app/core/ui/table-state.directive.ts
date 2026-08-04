@@ -1,26 +1,23 @@
-import { AfterViewInit, Directive, inject, Input } from '@angular/core';
+import { Directive, effect, inject, input } from '@angular/core';
 import { Table } from 'primeng/table';
-import { TableState } from '@core/ui';
 
 /**
- * Directive to automatically bind TableState to PrimeNG Table component.
- * Eliminates the need for manual ViewChild + ngAfterViewInit in each component.
+ * Gives the PrimeNG table instance to its `TableState`, which needs it for `reset()` — only
+ * `Table.reset()` clears PrimeNG's sort arrow. Everything else is a signal binding.
  *
- * Usage:
- * <p-table [tableState]="productsTable" ...>
+ * ```html
+ * <p-table [appTableState]="productsTable" …>
+ * ```
  */
-@Directive({
-  selector: 'p-table[appTableState]',
-})
-export class TableStateDirective implements AfterViewInit {
+@Directive({ selector: 'p-table[appTableState]' })
+export class TableStateDirective {
   private readonly table = inject(Table);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  @Input('appTableState') tableState!: TableState<any>;
+  // Typed by what it uses, not by `TableState<TDto>` — the DTO generic would force every
+  // consumer's table into one type parameter for no reason.
+  readonly appTableState = input.required<{ attachTable: (table: Table) => void }>();
 
-  ngAfterViewInit(): void {
-    if (this.tableState) {
-      this.tableState.withTableRef(this.table);
-    }
+  constructor() {
+    effect(() => this.appTableState().attachTable(this.table));
   }
 }

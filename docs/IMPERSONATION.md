@@ -20,7 +20,7 @@ SuperAdmin users can temporarily assume any tenant user's identity to see the ap
   - [Endpoint Authorization](#endpoint-authorization)
   - [Domain Errors](#domain-errors)
 - [Frontend](#frontend)
-  - [ImpersonationService](#impersonationservice)
+  - [ImpersonationManager](#impersonationmanager)
   - [SessionStore](#sessionstore)
   - [Login As UI](#login-as-ui)
   - [Impersonation Banner](#impersonation-banner)
@@ -45,7 +45,7 @@ A simple `X-Tenant-Id` header approach only switches the tenant context — the 
 | **State management** | No sessionStorage, no localStorage, no client-side duplication                             |
 | **Session expiry**   | `IsPersistent = false` — impersonation ends when the browser closes                        |
 | **Exit mechanism**   | Server-side only — the frontend does not need to know how to restore the previous session  |
-| **Page refresh**     | `AuthService.initialize()` re-fetches the profile → all state is restored from the backend |
+| **Page refresh**     | `AuthManager.initialize()` re-fetches the profile → all state is restored from the backend |
 
 ---
 
@@ -124,7 +124,7 @@ Api/
 Frontend/
   core/
     auth/
-      impersonation.service.ts            — Impersonate / exit API calls + navigation
+      impersonation-manager.ts            — Impersonate / exit API calls + navigation
     state/
       session.store.ts                    — isImpersonating computed signal
     layout/
@@ -325,15 +325,15 @@ All errors are defined as `static readonly` in `ImpersonationErrors.cs`:
 
 ## Frontend
 
-### ImpersonationService
+### ImpersonationManager
 
-`core/auth/impersonation.service.ts` — Injectable singleton. Uses the NSwag-generated `ImpersonationClient` for API calls. No client-side state.
+`core/auth/impersonation-manager.ts` — `@Service()` singleton. Uses the generated `ImpersonationService` (Orval) for API calls. No client-side state.
 
 ```typescript
-@Injectable({ providedIn: "root" })
-export class ImpersonationService {
-  private readonly apiClient = inject(ImpersonationClient);
-  private readonly authService = inject(AuthService);
+@Service()
+export class ImpersonationManager {
+  private readonly apiClient = inject(ImpersonationService);
+  private readonly auth = inject(AuthManager);
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
 
@@ -341,9 +341,9 @@ export class ImpersonationService {
 
   impersonate(userId: number): Observable<void> {
     return this.apiClient.impersonateUser(userId).pipe(
-      switchMap(() => this.authService.fetchCurrentUserProfile()),
+      switchMap(() => this.auth.fetchCurrentUserProfile()),
       tap(() => {
-        this.authService.broadcastSessionUpdate();
+        this.auth.broadcastSessionUpdate();
         this.router.navigate(["/"]);
       }),
       map(() => void 0),
@@ -353,13 +353,13 @@ export class ImpersonationService {
   exitImpersonation(): void {
     this.apiClient
       .exitImpersonation()
-      .pipe(switchMap(() => this.authService.fetchCurrentUserProfile()))
+      .pipe(switchMap(() => this.auth.fetchCurrentUserProfile()))
       .subscribe({
         next: () => {
-          this.authService.broadcastSessionUpdate();
+          this.auth.broadcastSessionUpdate();
           this.router.navigate(["/platform/tenants"]);
         },
-        error: () => this.authService.logout(),
+        error: () => this.auth.logout(),
       });
   }
 }
@@ -372,7 +372,7 @@ Both methods follow the same pattern:
 3. **`broadcastSessionUpdate()`** → other tabs are synchronized via `BroadcastChannel`
 4. **Router navigate** → `impersonate` goes to `/`, `exit` goes to `/platform/tenants`
 
-`exitImpersonation` calls `authService.logout()` on error to clear an inconsistent session (e.g., cookie was replaced but profile fetch failed).
+`exitImpersonation` calls `auth.logout()` on error to clear an inconsistent session (e.g., cookie was replaced but profile fetch failed).
 
 ### SessionStore
 
@@ -382,7 +382,7 @@ Both methods follow the same pattern:
 readonly isImpersonating = computed(() => this.#user()?.isImpersonating ?? false);
 ```
 
-No client-side state is stored for impersonation. On page reload, `AuthService.initialize()` re-fetches the profile from the backend, and all impersonation state is naturally restored.
+No client-side state is stored for impersonation. On page reload, `AuthManager.initialize()` re-fetches the profile from the backend, and all impersonation state is naturally restored.
 
 Roles are not stored separately — `#roles` is `computed(() => this.#user()?.roles ?? [])`. When the cookie is swapped during impersonation and `fetchCurrentUserProfile()` writes the new profile, the roles of the previous identity cannot survive: there is no second copy to go stale. The same holds for `storeId` and `enabledModules`, which are also derived from `#user`.
 

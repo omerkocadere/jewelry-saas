@@ -1,8 +1,8 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: July 31, 2026
+**Last Updated**: August 3, 2026
 
-> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [NSWAG-CLIENT.md](NSWAG-CLIENT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
+> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [API-CLIENT.md](API-CLIENT.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
 
 ---
 
@@ -64,13 +64,13 @@
 
 ### Frontend
 
-| Technology      | Purpose                                              |
-| --------------- | ---------------------------------------------------- |
-| Angular 21      | Standalone components, signal-based reactivity       |
-| PrimeNG 22      | UI component library (DataTable, Dialog, FileUpload) |
-| Tailwind CSS v4 | Utility-first styling + `tailwindcss-primeui`        |
-| Transloco v8    | i18n (Turkish, English, German)                      |
-| NSwag           | Type-safe API client generation from OpenAPI spec    |
+| Technology      | Purpose                                                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Angular 22      | Standalone, zoneless, signal-based reactivity                                                                        |
+| PrimeNG 22      | UI component library (DataTable, Dialog, FileUpload)                                                                 |
+| Tailwind CSS v4 | Utility-first styling + `tailwindcss-primeui`                                                                        |
+| Transloco v8    | i18n (Turkish, English, German)                                                                                      |
+| Orval           | Type-safe API client generation from OpenAPI spec — one service + `httpResource` file per tag ([API-CLIENT.md](API-CLIENT.md)) |
 
 ### Infrastructure
 
@@ -578,43 +578,56 @@ Per-tenant computed subscription status cache. Invalidated on VIP flag or subscr
 ```
 src/angular/src/app/
 ├── core/
-│   ├── api/            → NSwag-generated API client (DO NOT edit manually)
-│   ├── auth/           → AuthService, ImpersonationService, guards
-│   ├── state/          → SessionStore, SubscriptionStore, NavigationStore
-│   ├── ui/             → TableState, InfiniteScroll directive, Toast/ConfirmDialog/GlobalDialog helpers
-│   ├── i18n/           → LanguageService, interceptor, PrimeNG locales
-│   ├── layout/         → AppShell, menu items
-│   ├── services/       → ToastHelper, ConfirmDialogHelper, ThemeService, NotificationService
-│   └── data/           → LookupDataService (categories, karats, stores)
+│   ├── api/            → generated API client (DO NOT edit manually) — one folder per tag:
+│   │                     {tag}.service.ts (HttpClient) + {tag}.resource.ts (httpResource) + models/
+│   ├── auth/           → AuthManager, ImpersonationManager, guards, cross-tab channel
+│   ├── interceptors/   → apiBaseUrl, credentials, language, auth, subscriptionStatus, error (in that order)
+│   ├── state/          → SessionStore, SubscriptionStore, NavigationStore, TransferAlertsStore
+│   ├── ui/             → TableState + [appTableState], InfiniteScroll directive, Toast/ConfirmDialog/GlobalDialog/FileDownload helpers
+│   ├── i18n/           → LanguageManager, injectT, interceptor, PrimeNG locales, Transloco loader/title strategy
+│   ├── theme/          → ThemeManager, KuyumSmart PrimeNG preset
+│   ├── layout/         → AppShell, menu items, NotificationBell, UserAvatarMenu
+│   ├── services/       → NotificationManager (SSE push)
+│   ├── hardware/       → Barcode scanner, Zebra printing
+│   ├── media/          → CameraManager, camera scanner
+│   ├── constants/      → API endpoints, app roles, error codes, language codes
+│   ├── utils/          → form.utils (controlSignal, rawValueSignal), local-storage, media-query signal, navigation reset
+│   └── data/           → LookupData (categories, karats, stores)
 ├── features/
 │   ├── products/       → ProductList, ProductFormDialog, ProductDetail, ProductTrash, ProductMoveDialog, MarkAsSoldDialog, Kiosk
 │   ├── transfers/      → TransferList, TransferDetailDialog (transfer-role.guard)
 │   ├── inventory/      → InventoryScanList, InventoryScanReport, QrScanStart, QrScan
+│   ├── ai-studio/      → Composer, Library, DirectionPicker, DownloadMenu (see AI-STUDIO-SYSTEM.md)
+│   ├── stores/         → Store management
 │   ├── auth/           → Login, Register
 │   ├── admin/          → UserManagement, Subscription, Reports, TenantCategorySettings, TenantSettings
 │   ├── platform/       → TenantManagement, PlatformUsers, Cache, ShortCodes, Dashboard, AiStudioDirections
 │   ├── user-profile/   → Profile settings
 │   ├── landing/        → Public marketing page
 │   └── home/           → Dashboard/home
-├── shared/
-│   ├── ui/             → PageHeader, DialogHeader, SummaryCard, ChartCard
-│   ├── components/     → FieldErrors, ExchangeRateBar, TenantAutocomplete, NotificationBell
-│   ├── pipes/          → AppCurrencyPipe, GramPipe (locale-aware gram formatting)
-│   ├── directives/     → InputNumberLocaleDirective
-│   └── validators/     → Custom form validators
-└── services/           → CameraService, ImageUtils
+└── shared/
+    ├── ui/             → PageHeader, DialogHeader, FilterPanel, StatCard, SummaryCard, ChartCard, AlertDialog, ImagePreview
+    ├── components/     → FieldErrors, ExchangeRateBar, EntityAutocomplete (+ tenant/user), Turnstile, ExpandPanel
+    ├── forms/          → submitToApi (Signal Forms → API errors), validators, field-error helpers
+    ├── pipes/          → AppCurrencyPipe, GramPipe (locale-aware gram formatting), RelativeTimePipe
+    ├── utils/          → DateRangeBinding, image compression, SSE utils, phone/url helpers
+    ├── types/          → Shared unions (alert severity, palette)
+    ├── constants/      → Currency and demo constants
+    └── validators/     → Custom form validators
 ```
 
 ### Key Patterns
 
-| Pattern                 | Implementation                             |
-| ----------------------- | ------------------------------------------ |
-| Standalone components   | No NgModules                               |
-| Signal-based reactivity | `signal()`, `computed()`, `linkedSignal()` |
-| Functional DI           | `inject()` over constructor injection      |
-| Template separation     | `templateUrl: './component.html'`          |
-| Reactive data fetching  | `rxResource` for data loading              |
-| Translation             | `injectT()` → `t('key')` in templates      |
+| Pattern                 | Implementation                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| Standalone components   | No NgModules                                                                               |
+| Signal-based reactivity | `signal()`, `computed()`, `linkedSignal()`, `debounced()`                                  |
+| Functional DI           | `inject()` over constructor injection                                                      |
+| Template separation     | `templateUrl: './component.html'`                                                          |
+| Reactive reads          | Generated `get*Resource()` (`httpResource`); `rxResource` where the request must be skippable |
+| Commands (writes)       | Generated service method + `await lastValueFrom(...)` — `resource` is read-only            |
+| Lazy tables             | `TableState<TDto>` provided per component (never hand-rolled paging/sorting/debounce)       |
+| Translation             | `injectT()` → `t('key')` in templates                                                      |
 
 > For i18n setup, language detection, `injectT()` internals, and backend localization pipeline, see [I18N-GUIDE.md](I18N-GUIDE.md).
 
@@ -670,24 +683,27 @@ src/angular/src/app/
 | `SessionStore`      | Global    | User profile, roles, isImpersonating, isAuthenticated; computed helpers: `isTenantAdmin()`, `isStockOfficer()`, `canManageStore()`                                                                                                                                                         |
 | `SubscriptionStore` | Global    | Status, accessLevel (Full/ReadOnly/PaymentOnly), daysRemaining                                                                                                                                                                                                                             |
 | `NavigationStore`   | Global    | Mobile/desktop breakpoint and the persisted compact mode. The sidebar rail and mobile drawer are AppShell's own signals — root-scoped view state outlived the shell it belonged to                                                                                                                                                                                                                              |
-| `ErrorStore`        | Page      | Error parsing from ProblemDetails                                                                                                                                                                                                                                                          |
-| `TableState<T>`     | Per-table | Pagination, sorting, filtering (reusable provider); also exposes `linkedSignal` accumulation (`accumulatedItems`/`hasMore`/`loadMore`) for infinite-scroll grids via the `[appInfiniteScroll]` directive — see [TABLE-STATE-USAGE.md](../src/angular/src/app/core/ui/TABLE-STATE-USAGE.md) |
+| `TransferAlertsStore` | Global  | Pending inter-store transfer counts driving the nav badge                                                                                                                                                                                                                                  |
+| `TableState<T>`     | Per-table | Paging, sorting, debounced filtering and selection for a lazy `p-table`. One `connectSource({ criteria, params, fetch })` call wires it to any generated service method; `params` runs in a reactive computed (signals read there are tracked) and returning `undefined` fetches nothing. Also exposes `linkedSignal` accumulation (`accumulatedItems`/`hasMore`/`loadMore`) for infinite-scroll grids via `[appInfiniteScroll]`. Full contract on the class in `src/angular/src/app/core/ui/table.state.ts` |
 
 ### API Integration
 
-Backend OpenAPI spec is the source of truth. After backend changes:
+Backend OpenAPI spec is the source of truth. **Orval** generates one folder per endpoint tag —
+`{tag}.service.ts` (`HttpClient`, all verbs) and `{tag}.resource.ts` (`httpResource`, GET only) —
+plus one `models/` file per DTO, enum and `*Params` type. Params are a single PascalCase object;
+annotate it with its `Get*Params` type so a renamed backend field becomes a compile error.
 
 ```powershell
 # Terminal 1 — keep running
 cd src/backend/Api && dotnet run
 
 # Terminal 2 — regenerate client
-cd src/angular && npm run nswag
+cd src/angular && npm run api
 ```
 
-> **Never edit** `src/angular/src/app/core/api/api-client.ts` — it is regenerated by NSwag.
+> **Never edit anything under** `src/angular/src/app/core/api/` — it is regenerated.
 
-> For NSwag configuration, client architecture, and tag → client mapping, see [NSWAG-CLIENT.md](NSWAG-CLIENT.md).
+> For Orval configuration, generated shapes, base-URL handling, and the reads-vs-commands rule, see [API-CLIENT.md](API-CLIENT.md). The retired NSwag output (`api-client.ts`) is frozen in the same folder until its last call sites move over.
 
 ---
 
@@ -845,16 +861,16 @@ AWS__CloudFront__PrivateKeyPem=...
 AiStudio__FalAi__ApiKey=...
 ```
 
-### NSwag Client Regeneration
+### API Client Regeneration
 
-Run in **separate terminals** — `npm run nswag` in the same terminal as `dotnet run` kills the backend.
+Run in **separate terminals** — the generator in the same terminal as `dotnet run` kills the backend.
 
 ```powershell
 # Terminal 1
 cd src/backend/Api && dotnet run
 
 # Terminal 2
-cd src/angular && npm run nswag
+cd src/angular && npm run api
 ```
 
 ### Request Pipeline

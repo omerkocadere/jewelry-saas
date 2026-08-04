@@ -1,511 +1,436 @@
 import {
   computed,
-  DestroyRef,
+  debounced,
   inject,
-  Injectable,
+  Injector,
   linkedSignal,
+  Resource,
+  Service,
   Signal,
   signal,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormGroup } from '@angular/forms';
-import { PaginatedList } from '@core/models/common.model';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { isFilterValueActive } from '@core/utils/form.utils';
-import { PaginatorState } from 'primeng/paginator';
-import { Table, TableLazyLoadEvent } from 'primeng/table';
-import { debounceTime, distinctUntilChanged, Observable, of } from 'rxjs';
+import { SortEvent } from 'primeng/api';
+import { Table } from 'primeng/table';
+import { Observable } from 'rxjs';
+
+/** The paging fields every generated `Get*Params` type has. */
+export interface PageParams {
+  PageNumber: number;
+  PageSize: number;
+  OrderBy?: string;
+}
+
+/** What this state reads from a paginated response. Every `PaginatedListOf*` fits. */
+export interface Page<T> {
+  items: T[];
+  totalCount: number;
+  pageNumber: number;
+  hasNextPage: boolean;
+}
+
+/** Criteria with empty values stripped, to match the generated params' optional fields. */
+export type Criteria<T> = { [K in keyof T]: Exclude<T[K], null> | undefined };
 
 /**
- * Strips `null` from a FormGroup's raw value type — backend criteria are typed
- * with optional fields, not nullable ones, so NSwag-generated clients accept `T | undefined`.
+ * How a table fetches — the two halves of `rxResource({ params, stream })`.
+ *
+ * `params` runs in a reactive computed, so any signal you read there is tracked and refetches on
+ * change. Return `undefined` to fetch nothing. `fetch` just calls the generated method.
+ *
+ * Annotate the `params` return type (`(f, page): GetProductsParams => …`) — that is what
+ * type-checks the keys against the API contract.
  */
-type RawFormValue<T extends FormGroup> = ReturnType<T['getRawValue']>;
-export type FormCriteria<T extends FormGroup> = {
-  [K in keyof RawFormValue<T>]: Exclude<RawFormValue<T>[K], null> | undefined;
-};
-
-/**
- * Pagination tuple spread as the trailing arguments of every paginated NSwag method
- * (`QueryParamsBase` on the backend: `[page, pageSize, orderBy, searchTerm]`).
- */
-export type PaginationArgs = readonly [
-  pageNumber: number,
-  pageSize: number,
-  orderBy: string | undefined,
-  searchTerm: string | undefined,
-];
-
-export interface FilterOptions {
-  /** Debounce on form value changes. Default 500ms. */
+export interface TableSource<TDto, TParams, TCriteria> {
+  /** Filter values. Debounced, and emptied keys dropped, before they reach `params`. */
+  criteria?: Signal<TCriteria>;
+  /** Debounce on criteria changes. Default 500ms. */
   debounceMs?: number;
-  /** Form field name treated as the free-text search param. Default `'searchTerm'`. */
-  searchFieldName?: string;
-  /**
-   * Minimum text length before a request fires. When any string field is non-empty
-   * but shorter than this, the request is suppressed and `shortCriteriaWarning`
-   * flips on. Set to 0 to disable.
-   */
+  /** Skip the request while a text field is shorter than this, and warn instead. 0 disables. */
   minLength?: number;
+  /**
+   * Put the filters back to their defaults. Called by `reset()` — the "clear filters" button.
+   * `criteria` is read-only here, so whoever owns it has to be the one to clear it.
+   */
+  clear?: () => void;
+  params: (criteria: Criteria<TCriteria>, page: PageParams) => TParams | undefined;
+  fetch: (params: NoInfer<TParams>) => Observable<Page<TDto>>;
 }
 
-const DEFAULTS: Required<FilterOptions> = {
-  debounceMs: 500,
-  searchFieldName: 'searchTerm',
-  minLength: 0,
-};
+const DEFAULT_DEBOUNCE_MS = 500;
+const DEFAULT_PAGE_SIZE = 10;
 
-/** Treat `null`, `undefined`, and `''` as the same "empty" so a typed-then-cleared field doesn't refetch. */
-function normalizeForCompare(v: unknown): unknown {
-  if (v === '' || v === null) return undefined;
-  if (Array.isArray(v)) return v.map(normalizeForCompare);
-  if (v && typeof v === 'object' && !(v instanceof Date)) {
-    return Object.fromEntries(Object.entries(v).map(([k, val]) => [k, normalizeForCompare(val)]));
+/**
+ * One definition of "no filter", shared by the comparison, by what gets sent, and — through
+ * `isFilterValueActive` — by the badge count. Written separately it drifted on `[]`: the badge
+ * counted a cleared multiselect as unset while the request still carried it.
+ */
+const isEmpty = (value: unknown): boolean => !isFilterValueActive(value);
+
+/** Treat `null`, `undefined` and `''` alike, so typing then clearing a field does not refetch. */
+function normalizeForCompare(value: unknown): unknown {
+  if (isEmpty(value)) return undefined;
+  if (Array.isArray(value)) return value.map(normalizeForCompare);
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, val]) => [key, normalizeForCompare(val)]),
+    );
   }
-  return v;
+  return value;
 }
 
-/** Deep equality with `null` / `''` normalization. */
-const deepEqual = (a: unknown, b: unknown) =>
+const deepEqual = <T,>(a: T, b: T): boolean =>
   JSON.stringify(normalizeForCompare(a)) === JSON.stringify(normalizeForCompare(b));
 
-/** Recursively converts `null` → `undefined` so criteria match NSwag's optional types. */
-function removeNulls<T>(obj: unknown): T {
-  if (obj === null) return undefined as T;
-  if (obj instanceof Date) return obj as T;
-  // `null` is handled above; `undefined` and primitives fall through here because
-  // `typeof undefined === 'undefined'` — it can never satisfy `typeof obj === 'object'`.
-  if (typeof obj !== 'object') return obj as T;
-  if (Array.isArray(obj)) return obj.map(removeNulls) as T;
-  const out: Record<string, unknown> = {};
-  for (const k in obj) {
-    if (Object.hasOwn(obj, k)) out[k] = removeNulls((obj as Record<string, unknown>)[k]);
-  }
-  return out as T;
+/**
+ * Turns an empty value into `undefined` so callers can write `f.categoryId` instead of
+ * `f.categoryId ?? undefined` at every key, and {@link Criteria} is true at runtime.
+ *
+ * `undefined` and not `null`, because that is the only one the generated client drops before the
+ * wire — `null` and `''` both reach the query string as an empty value. `null` comes from the
+ * widgets (PrimeNG's clear button writes it into the control: `primeng-select.mjs` →
+ * `updateModel(multiple ? [] : null)`), `''` from clearing a text input, and both mean the same
+ * thing: no filter.
+ *
+ * Shallow on purpose — filter values are flat, and a `Date` or a multiselect's array must be
+ * handed on untouched.
+ *
+ * Exported for anything that has to build the same query outside the table, such as an export.
+ */
+export function stripEmpty<T extends object>(values: T): Criteria<T> {
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [key, isEmpty(value) ? undefined : value]),
+  ) as Criteria<T>;
 }
 
+function hasTooShortText(values: object, minLength: number): boolean {
+  if (minLength <= 0) return false;
+  return Object.values(values).some(
+    (value) => typeof value === 'string' && value.length > 0 && value.length < minLength,
+  );
+}
+
+function countActive(values: object, minLength: number): number {
+  const min = Math.max(minLength, 1);
+  return Object.values(values).filter(
+    (value) => isFilterValueActive(value) && (typeof value !== 'string' || value.length >= min),
+  ).length;
+}
+
+/** The generics only matter at the `connectSource` call, so the stored source erases them. */
+type ErasedSource<TDto> = TableSource<TDto, unknown, Record<string, unknown>>;
+
 /**
- * Lazy table state for PrimeNG: pagination, sorting, debounced filtering, caching.
+ * Lazy table state for PrimeNG: paging, sorting, debounced filtering, selection.
  *
- * **Reactivity model:** every state signal feeds into one `rxResource`. A single
- * `.set()` on any of them triggers exactly one API call — no manual `reload()`
- * orchestration is needed. Angular batches concurrent signal writes.
+ * One `rxResource` reads all of it. Its `params` calls your `params` function, so signals you read
+ * there are tracked too — filtering by a route id or a view-mode signal needs no manual refetch.
+ *
+ * Uses the generated service methods, not the generated `get*Resource()` helpers: those own their
+ * params signal, and a resource can only skip a request when `params` itself returns `undefined`.
+ * A table that must not fetch until a tenant is picked cannot say that through them.
  *
  * @example
- * readonly table = inject(TableState<ProductDto>);
+ * ```ts
+ * // providers: [TableState]
+ * readonly table = inject(TableState<TenantDto>);
+ * private readonly criteria = rawValueSignal(this.filterForm);
  *
- * ngOnInit() {
- *   this.table
- *     .withFilter(this.filterForm, { minLength: 2 })
- *     .connectSource((f, args) => this.api.getProducts(f.categoryId, ...args));
+ * constructor() {
+ *   this.table.connectSource({
+ *     criteria: this.criteria,
+ *     clear: () => this.filterForm.reset(),
+ *     params: (f, page): GetAllTenantsParams => ({ ...page, SearchTerm: f.searchTerm }),
+ *     fetch: (params) => this.tenants.getAllTenants(params),
+ *   });
  * }
+ * ```
+ *
+ * Template — `first` and `rows` are PrimeNG `model()` inputs, so they bind two-way and PrimeNG
+ * writes paging back here itself. `onLazyLoad` is not used.
+ *
+ * ```html
+ * <p-table [appTableState]="table" [value]="table.items()" [lazy]="true" [paginator]="true"
+ *          [(first)]="table.first" [(rows)]="table.pageSize"
+ *          [totalRecords]="table.totalCount()" [loading]="table.status() === 'loading'"
+ *          (onSort)="table.onSort($event)">
+ * ```
  */
-@Injectable()
+@Service({ autoProvided: false })
 export class TableState<TDto> {
-  private readonly destroyRef = inject(DestroyRef);
+  readonly #injector = inject(Injector);
 
-  readonly page = signal(1);
-  readonly pageSize = signal(10);
-  readonly first = signal(0);
+  /** 0-based row offset, two-way bound to `<p-table [(first)]>`. Resets when filters change. */
+  readonly first = linkedSignal<unknown, number>({
+    source: () => this.#criteria(),
+    computation: () => 0,
+  });
+
+  /** Two-way bound to `<p-table [(rows)]>`. */
+  readonly pageSize = signal(DEFAULT_PAGE_SIZE);
+
   readonly sortField = signal<string | undefined>(undefined);
   readonly sortOrder = signal(1);
 
-  /** Set by `withFilter()`. Public so `FilterPanel` can subscribe via DI. */
-  filterForm?: FormGroup;
+  readonly #source = signal<ErasedSource<TDto> | null>(null);
 
-  /** Exposed for `FilterPanel` so it can apply the same `minLength` to the badge count. */
-  readonly minLengthValue = signal(DEFAULTS.minLength);
-
-  /** True when any text field is non-empty but shorter than `minLength`. */
-  readonly shortCriteriaWarning = signal(false);
-
-  /** Number of filters applied to the API. Drives `FilterPanel`'s badge. */
-  readonly activeFilterCount = signal(0);
-
-  private opts = DEFAULTS;
-  private tableRef?: Table;
-  private defaultSortField?: string;
-  private defaultSortOrder = 1;
-  private apiFn?: (criteria: unknown, p: PaginationArgs) => Observable<PaginatedList<TDto>>;
-
-  // ── DTO-based selection (opt-in via withSelection()) ─────────────────
-  // Stores full DTO objects keyed by their ID so selection survives page
-  // changes and business logic (hasMixedStores, etc.) sees all selected
-  // items regardless of which page is currently loaded.
-  private _idSelector: (item: TDto) => string | number = (item) =>
-    (item as Record<string, unknown>)['id'] as string | number;
-  private readonly _selectedDtos = signal<ReadonlyMap<string | number, TDto>>(new Map());
-
-  /**
-   * Drives `rxResource`. Deep equality is essential: `reset()` uses `emitEvent: true`
-   * so the badge updates immediately, then the debounce fires the same empty values
-   * 500ms later — deep equality short-circuits that into a no-op.
-   */
-  private readonly apiValues = signal<Record<string, unknown>>({}, { equal: deepEqual });
-
-  /**
-   * Optional external signal filter set by `withSignalFilter()`.
-   * When present, `params()` reads it directly — Angular tracks it without any effect().
-   */
-  private externalFilter: Signal<Record<string, unknown>> | null = null;
-
-  /** Incremented by `reload()` to force a refetch without changing form/pagination state. */
-  private readonly reloadTrigger = signal(0);
-
-  private readonly resource = rxResource({
-    params: () => ({
-      trigger: this.reloadTrigger(),
-      page: this.page(),
-      pageSize: this.pageSize(),
-      sortField: this.sortField(),
-      sortOrder: this.sortOrder(),
-      values: this.externalFilter ? this.externalFilter() : this.apiValues(),
-    }),
-    stream: ({ params }) => {
-      if (!this.apiFn) {
-        const empty: PaginatedList<TDto> = {
-          items: [],
-          totalCount: 0,
-          pageNumber: 1,
-          totalPages: 0,
-          hasPreviousPage: false,
-          hasNextPage: false,
-        };
-        return of(empty);
-      }
-
-      const searchTerm = params.values[this.opts.searchFieldName] as string | undefined;
-      const criteria = Object.fromEntries(
-        Object.entries(params.values).filter(([k]) => k !== this.opts.searchFieldName),
-      );
-      const direction = params.sortOrder === 1 ? 'asc' : 'desc';
-      const orderBy = params.sortField ? `${params.sortField} ${direction}` : undefined;
-
-      return this.apiFn(removeNulls(criteria), [
-        params.page,
-        params.pageSize,
-        orderBy,
-        searchTerm || undefined,
-      ]);
-    },
-  });
-
-  // `hasValue()` guards against the brief error/undefined window so consumers never see `null`.
-  readonly items = computed(() =>
-    this.resource.hasValue() ? (this.resource.value()?.items ?? []) : ([] as TDto[]),
-  );
-  readonly totalCount = computed(() =>
-    this.resource.hasValue() ? (this.resource.value()?.totalCount ?? 0) : 0,
-  );
-  readonly status = computed<'idle' | 'loading' | 'success' | 'error'>(() => {
-    if (this.resource.error()) return 'error';
-    if (this.resource.isLoading()) return 'loading';
-    return this.resource.value() ? 'success' : 'idle';
-  });
-  /**
-   * True once at least one page has loaded and its value is still held — including during reloads,
-   * since the resource retains its previous value while `status()` is momentarily `'loading'`.
-   * Distinguishes "loaded (even to an empty result)" from "never loaded", which `status()` alone
-   * cannot: both the first load and a reload report `'loading'`. Consumers that want to show
-   * result metadata (e.g. a total-count label) without flickering on every table interaction should
-   * gate on this rather than on `status() === 'success'`.
-   */
-  readonly hasValue = computed(() => this.resource.hasValue());
-
-  /**
-   * Accumulated items across sequential `loadMore()` calls — for infinite-scroll grids.
-   * Derived purely from the resource value (which carries `pageNumber`/`hasNextPage`), so there is
-   * no desync with the `page` signal. `linkedSignal` resets the accumulation whenever a fresh
-   * page 1 arrives (filter/sort/reload all reset to page 1) and appends on each subsequent page.
-   * Lazy like `computed`: table/paginator consumers that never read it pay nothing.
-   */
-  private readonly _accumulated = linkedSignal<PaginatedList<TDto> | null, TDto[]>({
-    source: () => (this.resource.hasValue() ? this.resource.value() : null),
-    computation: (data, prev) => {
-      if (!data) return prev?.value ?? [];
-      if (data.pageNumber <= 1) return data.items ?? []; // fresh start (filter/sort/reload)
-
-      // Append only rows we haven't accumulated yet. Keying on id (not on the
-      // previous source's pageNumber) makes this idempotent: a page that re-arrives
-      // — e.g. via refresh()/retry, where the previous source briefly goes null
-      // during loading — can no longer duplicate rows.
-      const prevItems = prev?.value ?? [];
-      const seen = new Set(prevItems.map((it) => this._idSelector(it)));
-      const fresh = (data.items ?? []).filter((it) => !seen.has(this._idSelector(it)));
-      return fresh.length ? [...prevItems, ...fresh] : prevItems;
-    },
-  });
-
-  /** Read-only accumulated list for infinite-scroll grids. Only meaningful with sequential `loadMore()`. */
-  readonly accumulatedItems = this._accumulated.asReadonly();
-
-  /**
-   * Whether the backend reports a further page (drives the scroll sentinel).
-   * Guarded with `hasValue()`: reading `resource.value()` in the error state throws at
-   * runtime (Angular resource contract), and the grid template reads `hasMore()` during
-   * render — so an unguarded read would crash change detection on a failed fetch.
-   */
-  readonly hasMore = computed(() =>
-    this.resource.hasValue() ? (this.resource.value()?.hasNextPage ?? false) : false,
+  /** A text filter is non-empty but below `minLength`. FilterPanel shows a chip for this. */
+  readonly shortCriteriaWarning = computed(() =>
+    hasTooShortText(this.#debouncedValues(), this.minLengthValue()),
   );
 
+  /** So FilterPanel can name the threshold in its message. Read off the source rather than copied
+   *  out of it, so the two cannot disagree. */
+  readonly minLengthValue = computed(() => this.#source()?.minLength ?? 0);
+
+  /** Set by `connectSource`. `debounced()` resolves its first value immediately, so the initial
+   * load carries a pre-seeded form's values rather than waiting out the debounce. */
+  readonly #debouncedCriteria = signal<Resource<Record<string, unknown>> | null>(null);
+  readonly #debouncedValues = computed(() => this.#debouncedCriteria()?.value() ?? {});
+
   /**
-   * True when an infinite-scroll `loadMore()` (page > 1) failed — as opposed to an initial or
-   * `reload()` failure (page 1), which lands the whole grid in an error state. The errored page
-   * number disambiguates the two: `loadMore()` advances `page` *before* the fetch, so a failure
-   * with `page > 1` is always a load-more failure with rows already on screen.
+   * Criteria as sent to the API: debounced, with empty keys dropped. Holds the last applied values
+   * while a text filter is below `minLength`, so the list stays put instead of emptying.
    *
-   * Grids bind this to show an inline "couldn't load more — retry" affordance instead of falsely
-   * reporting end-of-list (`hasMore()` reads `null` and returns false in the error state). Retry
-   * with `refresh()`, which re-fetches the same failed page and appends it.
+   * `equal` because the computation reads `minLengthValue` too, and that must not re-run this into
+   * a new object — `first` resets to zero whenever this changes.
    */
-  readonly loadMoreError = computed(() => this.status() === 'error' && this.page() > 1);
+  readonly #criteria = linkedSignal<Record<string, unknown>, Record<string, unknown>>({
+    source: this.#debouncedValues,
+    computation: (values, previous) =>
+      hasTooShortText(values, this.minLengthValue()) ? (previous?.value ?? {}) : stripEmpty(values),
+    equal: deepEqual,
+  });
+  /**
+   * Bumped by `reload()` / `refresh()`. A counter rather than `ResourceRef.reload()` because that
+   * returns false and does nothing while the resource is idle or loading — a refresh fired right
+   * after a save, with the first fetch still in flight, would be dropped. A params change restarts
+   * the fetch in any state.
+   */
+  readonly #reloadTrigger = signal(0);
 
-  /** Wire a source without a filter form — simple lists, dashboard tables. */
-  connectSource(fn: (p: PaginationArgs) => Observable<PaginatedList<TDto>>): this {
-    this.apiFn = (_, p) => fn(p);
+  #idSelector: (item: TDto) => string | number = (item) =>
+    (item as Record<string, unknown>)['id'] as string | number;
+  /** Full DTOs keyed by id, so selection survives paging and reloads. */
+  readonly #selected = signal<ReadonlyMap<string | number, TDto>>(new Map());
+  #tableRef?: Table;
+
+  /** `"field asc"` / `"field desc"` — what the backend's `OrderBy` expects. */
+  readonly #orderBy = computed(() => {
+    const field = this.sortField();
+    if (!field) return undefined;
+    return `${field} ${this.sortOrder() === 1 ? 'asc' : 'desc'}`;
+  });
+
+  /**
+   * The request to send, or `undefined` for "don't". Deep equality means two triggers that produce
+   * the same request — a signal and a debounced filter landing on the same values — fetch once.
+   */
+  readonly #request = computed(
+    () => {
+      const source = this.#source();
+      if (!source) return undefined; // not connected yet → idle
+
+      const params = source.params(this.#criteria() as Criteria<Record<string, unknown>>, {
+        PageNumber: Math.floor(this.first() / this.pageSize()) + 1,
+        PageSize: this.pageSize(),
+        OrderBy: this.#orderBy(),
+      });
+      if (params === undefined) return undefined; // caller says "nothing to fetch" → idle
+
+      // `fetch` rides along so `stream` needs no second lookup. `JSON.stringify` ignores
+      // functions, so it plays no part in the equality check above.
+      return { reload: this.#reloadTrigger(), params, fetch: source.fetch };
+    },
+    { equal: deepEqual },
+  );
+
+  readonly #resource = rxResource({
+    params: () => this.#request(),
+    stream: ({ params }) => params.fetch(params.params),
+  });
+
+  /** The last loaded page, or `undefined` before the first one. */
+  readonly #page = computed(() =>
+    // Guarded: reading the value of an errored resource throws, and templates read this on render.
+    this.#resource.hasValue() ? this.#resource.value() : undefined,
+  );
+
+  readonly items = computed<TDto[]>(() => this.#page()?.items ?? []);
+  readonly totalCount = computed(() => this.#page()?.totalCount ?? 0);
+  /** Backend says there is another page. Drives the scroll sentinel. */
+  readonly hasMore = computed(() => this.#page()?.hasNextPage ?? false);
+
+  readonly status = computed<'idle' | 'loading' | 'success' | 'error'>(() => {
+    if (this.#resource.error()) return 'error';
+    if (this.#resource.isLoading()) return 'loading';
+    return this.#page() ? 'success' : 'idle';
+  });
+
+  /**
+   * A page has loaded and is still held, including during reloads. `status()` cannot tell
+   * "loaded, maybe empty" from "never loaded" — both report `'loading'`.
+   */
+  readonly hasValue = computed(() => this.#page() !== undefined);
+
+  /** How many filters are set. Reads the undebounced source so the badge updates instantly. */
+  readonly activeFilterCount = computed(() => {
+    const criteria = this.#source()?.criteria;
+    return criteria ? countActive(criteria(), this.minLengthValue()) : 0;
+  });
+
+  /**
+   * Items collected across `loadMore()` calls, for infinite-scroll grids. Derived from the
+   * response, so it cannot desync: page one restarts the list, later pages append.
+   */
+  readonly accumulatedItems = linkedSignal<Page<TDto> | undefined, TDto[]>({
+    source: this.#page,
+    computation: (page, previous) => {
+      if (!page) return previous?.value ?? [];
+      if (page.pageNumber <= 1) return page.items;
+
+      // Keyed on id, so a page that arrives twice (retry, refresh) cannot duplicate rows.
+      const previousItems = previous?.value ?? [];
+      const seen = new Set(previousItems.map((item) => this.#idSelector(item)));
+      const fresh = page.items.filter((item) => !seen.has(this.#idSelector(item)));
+      return fresh.length ? [...previousItems, ...fresh] : previousItems;
+    },
+  }).asReadonly();
+
+  /**
+   * A `loadMore()` failed, as opposed to an initial load — rows are already on screen. Grids show
+   * an inline retry instead of "end of list", since `hasMore()` reads false on error.
+   */
+  readonly loadMoreError = computed(() => this.status() === 'error' && this.first() > 0);
+
+  // ── setup ────────────────────────────────────────────────────────────────
+
+  /**
+   * Wire the table to its data source. Safe from a field initializer, the constructor or
+   * `ngOnInit` — the source is a signal, so it cannot race the resource's first run.
+   *
+   * **Call once per instance.** `debounced()` hands back a `Resource`, not a `ResourceRef`, so there
+   * is no handle to dispose the previous one: a second call would leave the old debounce chain
+   * subscribed to the old criteria signal for the component's lifetime. Nothing needs to re-connect
+   * today — a source that has to change should read a signal inside `params`, which is reactive.
+   */
+  connectSource<TParams, TCriteria extends object>(source: TableSource<TDto, TParams, TCriteria>) {
+    if (source.criteria) {
+      // An explicit injector: `connectSource` is often called from `ngOnInit`, which is not an
+      // injection context.
+      this.#debouncedCriteria.set(
+        debounced(
+          source.criteria as Signal<Record<string, unknown>>,
+          source.debounceMs ?? DEFAULT_DEBOUNCE_MS,
+          { injector: this.#injector, equal: deepEqual },
+        ),
+      );
+    }
+
+    this.#source.set(source as unknown as ErasedSource<TDto>);
     return this;
   }
-  /**
-   * Attach a signal as the filter source — Angular tracks the signal directly inside
-   * `params()`, so no FormGroup, no effect(), no patchValue() needed.
-   *
-   * Ideal when the filter is a computed signal (e.g. `resolvedTenantId`) rather than a form.
-   *
-   * ```ts
-   * this.ledgerTable
-   *   .withSignalFilter(this.store.resolvedTenantId)
-   *   .connectSource((f, args) =>
-   *     f['tenantId'] == null ? EMPTY : this.client.getLedger(f['tenantId'] as number, ...args)
-   *   );
-   * ```
-   */
-  withSignalFilter<T extends Record<string, unknown>>(source: Signal<T>) {
-    this.externalFilter = source;
-    return {
-      connectSource: (
-        fn: (criteria: T, p: PaginationArgs) => Observable<PaginatedList<TDto>>,
-      ): TableState<TDto> => {
-        this.apiFn = (c, p) => fn(c as T, p);
-        return this;
-      },
-    };
-  }
 
-  /**
-   * Attach a filter form and chain `.connectSource()`. On each debounced change:
-   * if any string field is shorter than `minLength`, the request is suppressed and
-   * the existing list stays intact — `apiValues` is only written with applied values.
-   */
-  withFilter<TForm extends FormGroup>(form: TForm, options?: FilterOptions) {
-    this.filterForm = form;
-    this.opts = { ...DEFAULTS, ...options };
-    this.minLengthValue.set(this.opts.minLength);
-    this.apiValues.set(form.getRawValue());
-
-    form.valueChanges
-      .pipe(
-        debounceTime(this.opts.debounceMs),
-        distinctUntilChanged(deepEqual),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(() => {
-        const values = form.getRawValue();
-        this.activeFilterCount.set(this.countActive(values));
-
-        if (this.opts.minLength > 0) {
-          const tooShort = Object.values(values).some(
-            (v) => typeof v === 'string' && v.length > 0 && v.length < this.opts.minLength,
-          );
-          this.shortCriteriaWarning.set(tooShort);
-          if (tooShort) return; // apiValues untouched → list stays, no request fires
-        }
-
-        this.page.set(1);
-        this.first.set(0);
-        this.apiValues.set(values);
-      });
-
-    return {
-      connectSource: (
-        fn: (criteria: FormCriteria<TForm>, p: PaginationArgs) => Observable<PaginatedList<TDto>>,
-      ): TableState<TDto> => {
-        this.apiFn = (c, p) => fn(c as FormCriteria<TForm>, p);
-        return this;
-      },
-    };
-  }
-
-  withPageSize(size: number): this {
+  /** Rows per page. Also callable at runtime, e.g. when a grid/table toggle changes it. */
+  withPageSize(size: number) {
     this.pageSize.set(size);
     return this;
   }
 
-  /**
-   * Set the default sort before the first render. Without this, PrimeNG emits an
-   * unsorted lazyLoad first, then a sorted one when the template's static `sortField`
-   * applies — two requests instead of one. Bind `[sortField]` / `[sortOrder]` on
-   * `<p-table>` so PrimeNG and TableState start in lockstep.
-   */
-  withDefaultSort(field: string, order = 1): this {
-    this.defaultSortField = field;
-    this.defaultSortOrder = order;
-    this.sortField.set(field);
-    this.sortOrder.set(order);
+  /** Opt in to selection that survives paging and reloads. */
+  withSelection(idSelector: (item: TDto) => string | number = this.#idSelector) {
+    this.#idSelector = idSelector;
     return this;
   }
 
-  /** Bind the underlying PrimeNG table so `reset()` can clear its internal pagination state. */
-  withTableRef(ref: Table): this {
-    this.tableRef = ref;
-    return this;
+  /** Called by `TableStateDirective` so `reset()` can clear PrimeNG's own sort and paging. */
+  attachTable(table: Table): void {
+    this.#tableRef = table;
   }
 
-  /** Refetch with current filters and pagination, jumping back to page 1. */
+  // ── commands ─────────────────────────────────────────────────────────────
+
+  /** Refetch from page one, keeping filters and sort. Use after a create or delete. */
   reload(): void {
-    this.page.set(1);
     this.first.set(0);
-    this.reloadTrigger.update((v) => v + 1);
+    this.#reloadTrigger.update((tick) => tick + 1);
   }
 
-  /** Refetch keeping the current page, sort, and filters (unlike reload() which jumps to page 1). */
+  /** Refetch the current page, keeping everything. Use after an in-place edit. */
   refresh(): void {
-    this.reloadTrigger.update((v) => v + 1);
+    this.#reloadTrigger.update((tick) => tick + 1);
   }
 
   /**
-   * Restore filter form, pagination, and sort to their defaults. No-op when
-   * already at defaults — keeps the FilterPanel "clear" button cheap to spam.
+   * Back to defaults: filters, sort and page. PrimeNG's own `reset()` clears its sort arrow and
+   * writes `first` back here through the two-way binding.
+   *
+   * No reload trigger. Everything this touches is already part of the request, so the refetch
+   * follows on its own — and when nothing was set, nothing changes and no request goes out.
+   * Bumping the trigger here would instead fire one request with the filters still in place,
+   * before the cleared form has made it through the debounce.
    */
   reset(): void {
-    if (this.isAtDefaults()) return;
-
-    this.page.set(1);
+    const source = this.#source();
+    source?.clear?.();
+    // Apply the cleared criteria now instead of waiting out the debounce. Otherwise the sort reset
+    // below lands first and the filters follow half a second later — one click, two requests. When
+    // the debounce does resolve it produces the same values, and `equal` drops it.
+    this.#criteria.set(stripEmpty(source?.criteria?.() ?? {}));
+    this.sortField.set(undefined);
+    this.sortOrder.set(1);
     this.first.set(0);
-    this.sortField.set(this.defaultSortField);
-    this.sortOrder.set(this.defaultSortOrder);
-    this.tableRef?.reset();
-
-    if (this.filterForm) {
-      this.shortCriteriaWarning.set(false);
-      this.activeFilterCount.set(0);
-      this.filterForm.reset();
-      this.apiValues.set(this.filterForm.getRawValue());
-    } else {
-      this.reloadTrigger.update((v) => v + 1);
-    }
+    this.#tableRef?.reset();
   }
 
-  private countActive(values: Record<string, unknown>): number {
-    const min = Math.max(this.opts.minLength, 1);
-    return Object.values(values).filter(
-      (v) => isFilterValueActive(v) && (typeof v !== 'string' || v.length >= min),
-    ).length;
-  }
-
-  /** Standalone `<p-paginator>` handler — for grid/card views without `<p-table>`. */
-  onPageChange(e: PaginatorState): void {
-    const first = e.first ?? 0;
-    const rows = e.rows ?? this.pageSize();
-    this.page.set(Math.floor(first / rows) + 1);
-    this.first.set(first);
-    if (rows !== this.pageSize()) this.pageSize.set(rows);
-  }
-
-  /** `<p-table (onLazyLoad)>` handler — pagination + sort in one event. */
-  onLazyLoad(e: TableLazyLoadEvent): void {
-    this.page.set(Math.floor((e.first ?? 0) / (e.rows ?? 10)) + 1);
-    this.first.set(e.first ?? 0);
-    if (e.rows) this.pageSize.set(e.rows);
-    if (e.sortField) {
-      this.sortField.set(e.sortField as string);
-      this.sortOrder.set(e.sortOrder ?? 1);
-    } else {
-      this.sortField.set(undefined);
-    }
-  }
+  // ── PrimeNG glue ─────────────────────────────────────────────────────────
 
   /**
-   * Advance one page for infinite-scroll grids. No-op while loading or when there is no next page,
-   * so the scroll sentinel can fire freely without guards on its side.
+   * `<p-table (onSort)>` handler. Paging needs no handler — `first` and `rows` bind two-way.
+   * Leave `[sortField]` unbound: binding it makes PrimeNG re-sort and emit this event twice.
    */
+  onSort(event: SortEvent): void {
+    this.sortField.set(event.field ?? undefined);
+    this.sortOrder.set(event.order ?? 1);
+  }
+
+  /** Next page for infinite-scroll grids. No-op while loading or at the end of the list. */
   loadMore(): void {
     if (this.status() === 'loading' || !this.hasMore()) return;
-    const next = this.page() + 1;
-    this.page.set(next);
-    this.first.set((next - 1) * this.pageSize());
+    this.first.update((first) => first + this.pageSize());
   }
 
-  private isAtDefaults(): boolean {
-    return (
-      this.formIsEmpty() &&
-      this.page() === 1 &&
-      this.sortField() === this.defaultSortField &&
-      this.sortOrder() === this.defaultSortOrder
-    );
-  }
+  // ── selection ────────────────────────────────────────────────────────────
 
-  private formIsEmpty(): boolean {
-    if (!this.filterForm) return true;
-    return Object.values(this.filterForm.value as Record<string, unknown>).every(
-      (v) => !isFilterValueActive(v),
-    );
-  }
+  /** Every selected DTO across all pages. Use this for bulk actions. */
+  readonly selection = computed<TDto[]>(() => Array.from(this.#selected().values()));
 
-  // ── ID-based selection API ────────────────────────────────────────
-
-  /**
-   * Opt-in: persist selection across page changes and filter reloads.
-   * Chain anywhere in setup — no ordering requirement.
-   */
-  withSelection(
-    idSelector: (item: TDto) => string | number = (item) =>
-      (item as Record<string, unknown>)['id'] as string | number,
-  ): this {
-    this._idSelector = idSelector;
-    return this;
-  }
-
-  /**
-   * All selected DTOs across every page. Use this for business logic
-   * (hasMixedStores, bulk delete, etc.). Only non-empty after `withSelection()`.
-   */
-  readonly selection = computed<TDto[]>(() => Array.from(this._selectedDtos().values()));
-
-  /**
-   * Selected DTOs on the current page only, using the same object references
-   * PrimeNG rendered. Bind to `[selection]` — PrimeNG checks rows by reference.
-   */
+  /** Selected DTOs on the current page, as the objects PrimeNG rendered — it matches by reference. */
   readonly pageSelection = computed<TDto[]>(() => {
-    const map = this._selectedDtos();
-    return this.items().filter((item) => map.has(this._idSelector(item)));
+    const selected = this.#selected();
+    return this.items().filter((item) => selected.has(this.#idSelector(item)));
   });
 
+  /** Selected ids — use `.size` for counts and badges. */
+  readonly selectedIds = computed<ReadonlySet<string | number>>(
+    () => new Set(this.#selected().keys()),
+  );
+
   /**
-   * Called from PrimeNG's `(selectionChange)`. Merges current-page changes
-   * into the DTO map while preserving selections from other pages.
-   *
-   * PrimeNG limitation: `(selectionChange)` only fires with current-page items.
-   * Navigating to page 2 would wipe page 1 selections. To prevent this, we
-   * replace only the current page's slice while preserving other pages.
+   * `<p-table (selectionChange)>` handler. PrimeNG only reports the current page, so this replaces
+   * that page's slice and leaves the other pages alone.
    */
   setSelection(items: TDto[]): void {
-    const currentPageIds = new Set(this.items().map((i) => this._idSelector(i)));
-    const next = new Map<string | number, TDto>(this._selectedDtos() as Map<string | number, TDto>);
-    for (const id of currentPageIds) next.delete(id);
-    for (const item of items) next.set(this._idSelector(item), item);
-    this._selectedDtos.set(next);
+    const currentPage = new Set(this.items().map((item) => this.#idSelector(item)));
+    const next = new Map(this.#selected());
+    for (const id of currentPage) next.delete(id);
+    for (const item of items) next.set(this.#idSelector(item), item);
+    this.#selected.set(next);
   }
 
-  /** Clear all selections. Call after a bulk action completes. */
+  /** Clear every selection. Call after a bulk action completes. */
   clearSelection(): void {
-    this._selectedDtos.set(new Map());
+    this.#selected.set(new Map());
   }
-
-  /**
-   * Reactive signal of selected IDs. Use `.size` for count checks in templates.
-   * (`productsTable.selectedIds().size > 0`)
-   */
-  readonly selectedIds = computed<ReadonlySet<string | number>>(
-    () => new Set(this._selectedDtos().keys()),
-  );
 }

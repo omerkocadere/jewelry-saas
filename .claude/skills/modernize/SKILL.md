@@ -58,9 +58,34 @@ overlays — `class` hits the host, `styleClass` the panel.
 
 ## 3. Responsive
 
-Read the template at phone width first. Tailwind is mobile-first: the unprefixed utility **is** the
-phone, and `sm:` / `md:` / `lg:` only add to it. A `max-*:` variant is the tell that the base was
-written for desktop and is being undone downward — invert it instead of stacking another override.
+Tailwind is mobile-first: the unprefixed utility **is** the phone, and `sm:` / `md:` / `lg:` only add
+to it. A `max-*:` variant means the base was written for desktop and is being undone downward —
+invert it instead of stacking another override.
+
+**Check four widths in the browser, not by reading.** Start the stack, log in with the test account
+(`.claude/CLAUDE.md` says where the credentials live), and drive it with Playwright `browser_resize`:
+
+| Width  | Why this one                                                             |
+| ------ | ------------------------------------------------------------------------ |
+| 360px  | phone — the unprefixed base: truncation, touch, no sideways scroll       |
+| 768px  | tablet — `sm:`/`md:` on, `lg:` off, still the mobile shell (<1024px)     |
+| 1280px | laptop — sidebar expanded, the densest real layout                       |
+| 1920px | wide — where fixed `max-w-*` leaves dead space and grids stop filling    |
+
+Measure at each width instead of eyeballing:
+
+```js
+// must be 0
+document.documentElement.scrollWidth - document.documentElement.clientWidth
+// targets under 24px (WCAG 2.2 AA). Above that is not a finding — PrimeNG `small` is 28px.
+[...document.querySelectorAll('button,a,[role=button]')]
+  .map(el => ({ el: el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 30),
+                ...el.getBoundingClientRect().toJSON() }))
+  .filter(r => r.width && (r.width < 24 || r.height < 24))
+```
+
+Never widen a passing control with an invisible hit-area expander — the added area is invisible, so
+neighbours silently overlap and the wrong button fires. Bigger control, or more gap.
 
 What actually breaks:
 
@@ -72,15 +97,16 @@ What actually breaks:
 - **Multi-column layouts** start at one column: `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`.
 - **Hover-only meaning.** A row action that only appears on hover, a tooltip that carries the whole
   explanation — touch has no hover. Needs a tap path, or `tooltipEvent="both"`.
-- **`size="small"`** belongs on dense desktop screens; on the phone branch it puts controls under the
-  44px touch minimum.
+- **Crowding, not smallness.** Icon buttons sitting flush against each other are the real touch
+  defect — most of all when one of them destroys something. Add gap.
 
 `NavigationStore.isMobile()` is the app's own line at <1024px (Tailwind `lg`), for what a class can't
 express — a different component, not a different width. Prefer the class.
 
 ## 4. Simplify
 
-Invoke the `simplify` skill on what changed.
+Invoke the `simplify` skill on what changed; if it isn't installed, do the pass yourself rather than
+skip it — drop what the framework already does, collapse repetition, cut comments to what and why.
 
 ## Verify
 
@@ -88,9 +114,10 @@ Invoke the `simplify` skill on what changed.
 cd src/angular; npm run build && npm run lint
 ```
 
-That's the whole bar. Neither catches a lost `pTemplate` or `styleClass`, and neither has a viewport
-at all, so when rendering or layout changed, name the screen **and the width** that still needs a
-human look instead of trying to prove it yourself.
+Neither catches a lost `pTemplate` or `styleClass`, and neither has a viewport — step 3's four
+widths are the rest of the bar, and they are yours to run. Say which widths you actually loaded.
+Hand back only what resists automation: colour and spacing judgement, or a route the test account
+cannot reach (SuperAdmin screens on a TenantAdmin login). Name the screen **and** the width.
 
 Honour `.claude/rules/frontend.md` and `docs/DESIGN-SYSTEM.md` throughout. Report what changed, what
 you deliberately left alone, and anything behavioural you didn't apply unilaterally.

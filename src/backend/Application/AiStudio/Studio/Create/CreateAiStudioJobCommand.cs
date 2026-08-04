@@ -15,8 +15,8 @@ namespace KuyumSmart.Application.AiStudio.Studio.Create;
 /// </summary>
 /// <param name="Source">Upload-path source stream, supplied by the endpoint. Null on the product path. Exactly
 /// one of this and <paramref name="SourceProductImageId"/> must be set (validator-enforced). Stays a raw
-/// <c>Stream</c> rather than an <c>IFormFile</c> property because NSwag can't generate a working multipart
-/// client for a file nested inside a bound record (same limitation <c>CreateProductCommand.Images</c> hit) —
+/// <c>Stream</c> rather than an <c>IFormFile</c> property because a file nested inside a bound record does not
+/// survive client generation as multipart (same limitation <c>CreateProductCommand.Images</c> hit) —
 /// not that it matters here, since this command is never bound directly; both endpoints construct it manually.</param>
 /// <param name="Channel">Publish target — drives aspect ratio, quality tier, and per-variation credit cost
 /// (<see cref="AiStudioChannels"/>).</param>

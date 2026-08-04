@@ -1,5 +1,5 @@
 import { computed, signal, Service } from '@angular/core';
-import { UserProfileDto } from '@core/api/api-client';
+import type { UserProfileDto } from '@core/api/models';
 import { AppRoles } from '@core/constants';
 
 /**

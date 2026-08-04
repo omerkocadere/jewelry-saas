@@ -15,10 +15,7 @@ internal sealed class SetCreativeDirectionActiveCommandHandler(IApplicationDbCon
     public async Task<Result> Handle(SetCreativeDirectionActiveCommand request, CancellationToken cancellationToken)
     {
         var key = request.Key.Trim().ToLowerInvariant();
-        var direction = await dbContext.CreativeDirections.FirstOrDefaultAsync(
-            d => d.Key == key,
-            cancellationToken
-        );
+        var direction = await dbContext.CreativeDirections.FirstOrDefaultAsync(d => d.Key == key, cancellationToken);
         if (direction is null)
             return Result.Failure(CreativeDirectionErrors.NotFound(key));
 

@@ -1,23 +1,9 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('profilePage.title')" [subtitle]="t('profilePage.subtitle')" />
 
-  @if (errorStore.hasErrors()) {
-    <div>
-      @for (error of errorStore.validationErrors(); track error) {
-        <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
-          {{ error }}
-        </p-message>
-      }
-    </div>
-  }
-
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
     <p-card [header]="t('profilePage.personalInfo')" class="h-full">
-      <form
-        [formGroup]="profileForm()"
-        (ngSubmit)="onProfileSubmit()"
-        class="flex flex-col gap-4 mt-3"
-      >
+      <form [formRoot]="profileForm" class="flex flex-col gap-4 mt-3">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <!-- First Name -->
           <div class="flex flex-col gap-2">
@@ -25,13 +11,12 @@
               <input
                 pInputText
                 id="firstName"
-                formControlName="firstName"
-                maxlength="50"
                 class="w-full"
+                [formField]="profileForm.firstName"
               />
               <label for="firstName">{{ t('profilePage.firstName') }}</label>
             </p-floatlabel>
-            <app-field-errors for="firstName" [label]="t('profilePage.firstName')" />
+            <app-field-error [field]="profileForm.firstName" [label]="t('profilePage.firstName')" />
           </div>
 
           <!-- Last Name -->
@@ -40,13 +25,12 @@
               <input
                 pInputText
                 id="lastName"
-                formControlName="lastName"
-                maxlength="50"
                 class="w-full"
+                [formField]="profileForm.lastName"
               />
               <label for="lastName">{{ t('profilePage.lastName') }}</label>
             </p-floatlabel>
-            <app-field-errors for="lastName" [label]="t('profilePage.lastName')" />
+            <app-field-error [field]="profileForm.lastName" [label]="t('profilePage.lastName')" />
           </div>
 
           <!-- Email -->
@@ -55,113 +39,108 @@
               <input
                 pInputText
                 id="email"
-                formControlName="email"
                 type="email"
-                maxlength="50"
                 class="w-full"
+                [formField]="profileForm.email"
               />
               <label for="email">{{ t('profilePage.email') }}</label>
             </p-floatlabel>
-            <app-field-errors for="email" [label]="t('profilePage.email')" />
+            <app-field-error [field]="profileForm.email" [label]="t('profilePage.email')" />
           </div>
 
           <!-- Phone Number -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
-              <p-inputmask
+              <input
+                pInputText
                 id="phoneNumber"
-                formControlName="phoneNumber"
-                mask="(999) 999-9999"
-                [unmask]="true"
-                [autoClear]="true"
-                fluid
+                pInputMask="(999) 999-9999"
+                class="w-full"
+                [formField]="profileForm.phoneNumber"
               />
               <label for="phoneNumber">{{ t('profilePage.phone') }}</label>
             </p-floatlabel>
-            <app-field-errors for="phoneNumber" [label]="t('profilePage.phone')" />
+            <app-field-error [field]="profileForm.phoneNumber" [label]="t('profilePage.phone')" />
           </div>
         </div>
 
+        <app-field-error [field]="profileForm" />
+
         <div class="flex justify-end">
-          <p-button
-            [label]="t('profilePage.save')"
-            icon="pi pi-check"
-            type="submit"
-            [loading]="profileLoading()"
-          />
+          <button pButton type="submit" [disabled]="profileForm().submitting()">
+            <i
+              class="pi"
+              [class]="profileForm().submitting() ? 'pi-spinner pi-spin' : 'pi-check'"
+            ></i>
+            {{ t('profilePage.save') }}
+          </button>
         </div>
       </form>
     </p-card>
 
     <p-card [header]="t('profilePage.passwordSection')" class="h-full">
-      <p-message severity="warn" size="small" styleClass="mb-4"
+      <p-message severity="warn" size="small" class="mb-4"
         >{{ t('profilePage.passwordWarning') }}
       </p-message>
 
-      <form
-        [formGroup]="passwordResetForm"
-        (ngSubmit)="onPasswordResetSubmit()"
-        class="flex flex-col gap-4 mt-3"
-      >
+      <form [formRoot]="passwordResetForm" class="flex flex-col gap-4 mt-3">
         <div class="grid grid-cols-1 gap-3">
           <!-- Old Password -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
-              <p-password
+              <input
+                pInputPassword
                 id="oldPassword"
-                formControlName="oldPassword"
-                [feedback]="false"
-                [toggleMask]="true"
-                fluid
+                class="w-full"
+                autocomplete="current-password"
+                [formField]="passwordResetForm.oldPassword"
               />
               <label for="oldPassword">{{ t('profilePage.currentPassword') }}</label>
             </p-floatlabel>
-            <app-field-errors for="oldPassword" [label]="t('profilePage.currentPassword')" />
+            <app-field-error [field]="passwordResetForm.oldPassword" [label]="t('profilePage.currentPassword')" />
           </div>
 
           <!-- New Password -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
-              <p-password
+              <input
+                pInputPassword
                 id="password"
-                formControlName="password"
-                [feedback]="false"
-                [toggleMask]="true"
-                fluid
+                class="w-full"
+                autocomplete="new-password"
+                [formField]="passwordResetForm.password"
               />
               <label for="password">{{ t('profilePage.newPassword') }}</label>
             </p-floatlabel>
-            <app-field-errors for="password" [label]="t('profilePage.newPassword')" />
+            <app-field-error [field]="passwordResetForm.password" [label]="t('profilePage.newPassword')" />
           </div>
 
           <!-- Confirm Password -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
-              <p-password
+              <input
+                pInputPassword
                 id="confirmPassword"
-                formControlName="confirmPassword"
-                [toggleMask]="true"
-                [feedback]="false"
-                fluid
+                class="w-full"
+                autocomplete="new-password"
+                [formField]="passwordResetForm.confirmPassword"
               />
               <label for="confirmPassword">{{ t('profilePage.confirmPassword') }}</label>
             </p-floatlabel>
-            <app-field-errors
-              for="confirmPassword"
-              [label]="t('profilePage.confirmPassword')"
-              [formErrorKeys]="['passwordMismatch']"
-            />
+            <app-field-error [field]="passwordResetForm.confirmPassword" [label]="t('profilePage.confirmPassword')" />
           </div>
-
         </div>
 
+        <app-field-error [field]="passwordResetForm" />
+
         <div class="flex justify-end">
-          <p-button
-            [label]="t('profilePage.changePasswordButton')"
-            icon="pi pi-lock"
-            type="submit"
-            [loading]="passwordResetLoading()"
-          />
+          <button pButton type="submit" [disabled]="passwordResetForm().submitting()">
+            <i
+              class="pi"
+              [class]="passwordResetForm().submitting() ? 'pi-spinner pi-spin' : 'pi-lock'"
+            ></i>
+            {{ t('profilePage.changePasswordButton') }}
+          </button>
         </div>
       </form>
     </p-card>
@@ -175,31 +154,36 @@
       }}</p-message>
       <div class="flex flex-wrap gap-3">
         @for (option of languageOptions; track option.value) {
-          <p-button
-            [severity]="currentLang() === option.value ? 'primary' : 'secondary'"
-            [variant]="currentLang() === option.value ? undefined : 'outlined'"
-            [loading]="pendingLang() === option.value"
-            [disabled]="pendingLang() !== null && pendingLang() !== option.value"
-            (onClick)="onLanguageChange(option.value)"
+          @let isActive = currentLang() === option.value;
+          <button
+            pButton
+            [severity]="isActive ? 'primary' : 'secondary'"
+            [variant]="isActive ? undefined : 'outlined'"
+            [disabled]="pendingLang() !== null"
+            [attr.aria-pressed]="isActive"
+            (click)="onLanguageChange(option.value)"
             size="small"
-            styleClass="rounded-xl font-medium transition-all"
+            class="rounded-xl font-medium transition-all"
           >
             <div class="flex items-center gap-2">
-              <img
-                [src]="'assets/flags/' + option.flagCode + '.png'"
-                [srcset]="'assets/flags/' + option.flagCode + '@2x.png 2x'"
-                width="20"
-                height="15"
-                alt=""
-                aria-hidden="true"
-                class="rounded-sm"
-              />
+              @if (pendingLang() === option.value) {
+                <i class="pi pi-spinner pi-spin w-5"></i>
+              } @else {
+                <img
+                  [src]="'assets/flags/' + option.flagCode + '.png'"
+                  [srcset]="'assets/flags/' + option.flagCode + '@2x.png 2x'"
+                  width="20"
+                  height="15"
+                  alt=""
+                  aria-hidden="true"
+                  class="rounded-sm"
+                />
+              }
               <span>{{ option.label }}</span>
             </div>
-          </p-button>
+          </button>
         }
       </div>
     </div>
   </p-card>
-
 </div>

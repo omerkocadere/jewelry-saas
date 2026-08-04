@@ -253,19 +253,24 @@ authService.logout();
 
 The `isCredentialEndpoint()` guard (`@core/constants`, shared with `ApiErrorHandler`) covers `/api/Users/identity/*`, `/api/Users/login` and `/api/Users/register` so that credential errors from the login form are not misinterpreted as session expiry and do not trigger automatic logout.
 
-### Auth service login call
+### Auth manager login call
 
-**File:** `src/angular/src/app/core/auth/auth.service.ts`
+**File:** `src/angular/src/app/core/auth/auth-manager.ts`
 
-Uses the NSwag-generated `UsersClient` to call the custom endpoint:
+Uses the generated `UsersService` (Orval) to call the custom endpoint. Login is a command, so it is
+awaited rather than exposed as a resource:
 
 ```typescript
-login(request: LoginCommand): Observable<UserProfileDto> {
-  return this.apiClient.login(request).pipe(
-    finalize(() => this.#loggingOut.set(false)),
-    switchMap(() => this.fetchCurrentUserProfile()),
-    tap(() => this.crossTab.broadcast({ type: 'LOGIN' })),
-  );
+async login(request: LoginCommand): Promise<UserProfileDto> {
+  try {
+    await lastValueFrom(this.apiClient.loginUser(request));
+    const profile = await lastValueFrom(this.fetchCurrentUserProfile());
+    this.crossTab.broadcast({ type: 'LOGIN' });
+    return profile;
+  } finally {
+    // Released on success and on failure alike.
+    this.#loggingOut.set(false);
+  }
 }
 ```
 
@@ -317,7 +322,7 @@ Sessions issued before `SessionVersion` was deployed do not carry the `"sv"` cla
 | `src/backend/Infrastructure/Identity/IdentityServiceExtensions.cs`             | Replaces default validator; sets `ValidationInterval = 3 min`    |
 | `src/backend/Api/Endpoints/Users.cs`                                           | Blocks `POST /identity/login` with 410 Gone                      |
 | `src/angular/src/app/core/auth/auth.interceptor.ts`                            | Handles `X-Session-Takeover` header, shows takeover toast        |
-| `src/angular/src/app/core/auth/auth.service.ts`                                | Uses NSwag `UsersClient` for login                               |
+| `src/angular/src/app/core/auth/auth-manager.ts`                                | Uses the generated `UsersService` for login                      |
 | `src/backend/Infrastructure/Data/Migrations/`                                  | `AddSessionVersionToApplicationUser`                             |
 | 6 × localization files                                                     | `Auth.Login.SessionTakenOver` / `auth.sessionTakenOver`          |
 

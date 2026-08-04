@@ -1,11 +1,12 @@
 import { HttpContext } from '@angular/common/http';
 import { inject, signal, Service } from '@angular/core';
 import { Router } from '@angular/router';
-import { LoginCommand, UserProfileDto, UsersClient } from '@core/api/api-client';
+import type { LoginCommand, UserProfileDto } from '@core/api/models';
+import { UsersService } from '@core/api/users/users.service';
 import { LanguageManager } from '@core/i18n';
-import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/http-context';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { SessionStore, SubscriptionStore } from '@core/state';
-import { EMPTY, Observable, catchError, finalize, map, switchMap, tap } from 'rxjs';
+import { EMPTY, Observable, catchError, finalize, lastValueFrom, map, tap } from 'rxjs';
 import { CrossTabAuthChannel } from './cross-tab-auth.channel';
 
 /**
@@ -18,7 +19,7 @@ import { CrossTabAuthChannel } from './cross-tab-auth.channel';
  */
 @Service()
 export class AuthManager {
-  private readonly apiClient = inject(UsersClient);
+  private readonly apiClient = inject(UsersService);
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
   private readonly subscriptionStore = inject(SubscriptionStore);
@@ -59,19 +60,28 @@ export class AuthManager {
     );
   }
 
+  /** Re-reads the profile into SessionStore and tells the other tabs — after the user edits it. */
+  async refreshSession(): Promise<void> {
+    await lastValueFrom(this.fetchCurrentUserProfile());
+    this.broadcastSessionUpdate();
+  }
+
   /**
    * Login — Calls the custom /api/Users/login endpoint (LoginCommand).
    * Backend atomically increments SessionVersion (invalidating all other active sessions),
    * then sets a persistent 7-day HttpOnly auth cookie.
    * After the cookie is set, the profile is fetched to populate SessionStore.
    */
-  login(request: LoginCommand): Observable<UserProfileDto> {
-    return this.apiClient.loginUser(request).pipe(
-      // Reset the guard on success, error, or unsubscription (e.g. component destroyed mid-request).
-      finalize(() => this.#loggingOut.set(false)),
-      switchMap(() => this.fetchCurrentUserProfile()),
-      tap(() => this.crossTab.broadcast({ type: 'LOGIN' })),
-    );
+  async login(request: LoginCommand): Promise<UserProfileDto> {
+    try {
+      await lastValueFrom(this.apiClient.loginUser(request));
+      const profile = await lastValueFrom(this.fetchCurrentUserProfile());
+      this.crossTab.broadcast({ type: 'LOGIN' });
+      return profile;
+    } finally {
+      // Released on success and on failure alike.
+      this.#loggingOut.set(false);
+    }
   }
 
   /**
@@ -97,16 +107,14 @@ export class AuthManager {
    *
    * @param anticipates401 Marks a call whose 401 is an *answer*, not a fault — the startup probe in
    *   {@link initialize}, where "is there a session?" is the entire question and "no" is a normal
-   *   reply. It sets `SUPPRESS_ERROR_TOAST`, which is how this app tells the global error
+   *   reply. It sets `SUPPRESS_ERRORS` to `'all'`, which is how this app tells the global error
    *   interceptor that the caller owns the failure. Leave it false anywhere a session is already
    *   supposed to exist (login, impersonation) — there, a 401 really is a fault worth reporting.
    */
   fetchCurrentUserProfile(anticipates401 = false): Observable<UserProfileDto> {
-    const context = anticipates401
-      ? new HttpContext().set(SUPPRESS_ERROR_TOAST, true)
-      : undefined;
+    const context = anticipates401 ? new HttpContext().set(SUPPRESS_ERRORS, 'all') : undefined;
 
-    return this.apiClient.getProfile(context).pipe(
+    return this.apiClient.getProfile({ context }).pipe(
       tap((profile) => {
         // Roles, store assignment and plan modules all derive from the profile inside
         // SessionStore, so this single write is the whole session update.
@@ -153,7 +161,9 @@ export class AuthManager {
   private clearLocalSession(): void {
     this.sessionStore.clearSession();
     this.subscriptionStore.reset();
-    this.router.navigate(['/login']);
+    // `void` like every other unawaited navigation here — a cancelled one rejects, and nothing
+    // in this method can act on that.
+    void this.router.navigate(['/login']);
   }
 
   /** Another tab logged in or updated session — refresh local profile from backend. */
@@ -164,7 +174,7 @@ export class AuthManager {
         // If this tab is still on a guest page (login/register), redirect to home
         const url = this.router.url;
         if (url.startsWith('/login') || url.startsWith('/register')) {
-          this.router.navigate(['/home']);
+          void this.router.navigate(['/home']);
         }
       });
   }

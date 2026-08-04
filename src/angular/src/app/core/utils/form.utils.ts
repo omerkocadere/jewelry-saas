@@ -1,6 +1,7 @@
 import { Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { AbstractControl, FormArray, FormGroup } from '@angular/forms';
+import { AbstractControl, FormGroup } from '@angular/forms';
+import { map } from 'rxjs';
 
 /**
  * Exposes a reactive form control's value as a signal, seeded from the control's CURRENT value.
@@ -16,21 +17,21 @@ export function controlSignal<T>(control: AbstractControl<T>): Signal<T> {
   return toSignal(control.valueChanges, { initialValue: control.value });
 }
 
-export function markAllControlsAsDirty(abstractControl: AbstractControl): void {
-  // Only update its own state
-  abstractControl.markAsDirty({ onlySelf: true });
-
-  // If this is a FormGroup or FormArray, iterate its children as well
-  if (abstractControl instanceof FormGroup || abstractControl instanceof FormArray) {
-    for (const control of Object.values(abstractControl.controls)) {
-      markAllControlsAsDirty(control);
-    }
-  }
+/**
+ * A FormGroup's raw value as a signal. Use it to feed a filter form into
+ * `TableState.connectSource({ criteria })`.
+ *
+ * Raw value, because `valueChanges` drops disabled controls and filters still need them.
+ * Call it in an injection context (field initializer or constructor).
+ */
+export function rawValueSignal<T extends FormGroup>(form: T): Signal<ReturnType<T['getRawValue']>> {
+  const raw = () => form.getRawValue() as ReturnType<T['getRawValue']>;
+  return toSignal(form.valueChanges.pipe(map(raw)), { initialValue: raw() });
 }
 
 /**
  * Returns true when a single form control value should be considered "active" (non-empty).
- * Used by TableState (reset early-return guard) and FilterPanel (active badge count).
+ * Used by TableState for the filter badge count.
  */
 export function isFilterValueActive(val: unknown): boolean {
   if (Array.isArray(val)) return val.length > 0;
