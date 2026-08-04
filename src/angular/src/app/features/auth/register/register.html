@@ -3,23 +3,29 @@
   [title]="t('authPage.registerTitle')"
   [subtitle]="t('authPage.registerSubtitle')"
 >
-  <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-3">
+  <form [formRoot]="registerForm" class="flex flex-col gap-3">
     <!-- Brand Name (Tenant Name) -->
     <div class="flex flex-col gap-1">
       <p-floatlabel variant="on" class="child-input-luxury">
-        <input pInputText id="tenantName" formControlName="tenantName" fluid />
+        <input pInputText id="tenantName" fluid [formField]="registerForm.tenantName" />
         <label for="tenantName">{{ t('authPage.brandName') }}</label>
       </p-floatlabel>
-      <app-field-errors for="tenantName" [label]="t('authPage.brandName')" />
+      <app-field-error [field]="registerForm.tenantName" [label]="t('authPage.brandName')" />
     </div>
 
     <!-- Store Name -->
     <div class="flex flex-col gap-1">
       <p-floatlabel variant="on" class="child-input-luxury">
-        <input pInputText id="storeName" formControlName="storeName" fluid autocomplete="off" />
+        <input
+          pInputText
+          id="storeName"
+          fluid
+          autocomplete="off"
+          [formField]="registerForm.storeName"
+        />
         <label for="storeName">{{ t('authPage.storeName') }}</label>
       </p-floatlabel>
-      <app-field-errors for="storeName" [label]="t('authPage.storeName')" />
+      <app-field-error [field]="registerForm.storeName" [label]="t('authPage.storeName')" />
     </div>
 
     <!-- Email -->
@@ -28,105 +34,97 @@
         <input
           pInputText
           id="email"
-          formControlName="email"
           type="email"
           fluid
           autocomplete="email"
+          [formField]="registerForm.email"
         />
         <label for="email">{{ t('authPage.emailLabel') }}</label>
       </p-floatlabel>
-      <app-field-errors for="email" [label]="t('authPage.emailLabel')" />
+      <app-field-error [field]="registerForm.email" [label]="t('authPage.emailLabel')" />
     </div>
 
     <!-- Password -->
     <div class="flex flex-col gap-1">
       <p-floatlabel variant="on" class="child-input-luxury">
-        <p-password
+        <input
+          pInputPassword
           id="password"
-          formControlName="password"
-          [toggleMask]="true"
-          [feedback]="false"
-          fluid
+          class="w-full"
+          autocomplete="new-password"
+          [formField]="registerForm.password"
         />
         <label for="password">{{ t('authPage.passwordLabel') }}</label>
       </p-floatlabel>
-      <app-field-errors for="password" [label]="t('authPage.passwordLabel')" />
+      <app-field-error [field]="registerForm.password" [label]="t('authPage.passwordLabel')" />
     </div>
 
     <!-- Confirm Password -->
     <div class="flex flex-col gap-1">
       <p-floatlabel variant="on" class="child-input-luxury">
-        <p-password
+        <input
+          pInputPassword
           id="confirmPassword"
-          formControlName="confirmPassword"
-          [toggleMask]="true"
-          [feedback]="false"
-          fluid
+          class="w-full"
+          autocomplete="new-password"
+          [formField]="registerForm.confirmPassword"
         />
         <label for="confirmPassword">{{ t('authPage.confirmPasswordLabel') }}</label>
       </p-floatlabel>
-      <app-field-errors
-        for="confirmPassword"
-        [label]="t('authPage.confirmPasswordLabel')"
-        [formErrorKeys]="['passwordMismatch']"
-      />
+      <app-field-error [field]="registerForm.confirmPassword" [label]="t('authPage.confirmPasswordLabel')" />
     </div>
 
     <!-- Preferred Currency -->
     <div class="flex flex-col gap-1">
-      <label for="preferredCurrency" class="text-sm font-medium text-surface-600">{{
+      <span id="preferredCurrencyLabel" class="text-sm font-medium text-muted-color">{{
         t('authPage.preferredCurrencyLabel')
-      }}</label>
+      }}</span>
       <p-selectbutton
-        inputId="preferredCurrency"
-        formControlName="preferredCurrency"
+        ariaLabelledBy="preferredCurrencyLabel"
         [options]="currencyOptions"
         optionLabel="label"
         optionValue="value"
         [allowEmpty]="false"
         size="small"
+        [formField]="registerForm.preferredCurrency"
       />
     </div>
 
-    <!-- API Validation Errors -->
-    @if (errorStore.hasErrors()) {
-      <div class="mt-2">
-        @for (error of errorStore.validationErrors(); track error) {
-          <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
-            {{ error }}
-          </p-message>
-        }
-      </div>
-    }
+    <!-- Registration failure that belongs to no single field -->
+    <app-field-error [field]="registerForm" />
 
     <!-- Bot check (Cloudflare Turnstile) — submit stays disabled until it resolves a token -->
     <app-turnstile (resolved)="turnstileToken.set($event)" />
 
     <!-- Submit Button -->
-    <p-button
+    <button
+      pButton
       type="submit"
-      [label]="t('authPage.registerButton')"
-      [loading]="loading()"
-      styleClass="w-full"
-      icon="pi pi-user-plus"
-      [disabled]="loading() || !turnstileToken()"
-    />
+      class="w-full"
+      [disabled]="registerForm().submitting() || !turnstileToken()"
+    >
+      <i
+        class="pi"
+        [class]="registerForm().submitting() ? 'pi-spinner pi-spin' : 'pi-user-plus'"
+      ></i>
+      {{ t('authPage.registerButton') }}
+    </button>
 
     <!-- Divider -->
     <div class="flex items-center gap-4 my-1">
-      <div class="flex-1 h-px bg-surface-100"></div>
-      <span class="text-surface-400 text-xs tracking-widest uppercase font-medium">{{
+      <div class="flex-1 h-px bg-emphasis"></div>
+      <span class="text-muted-color text-xs tracking-widest uppercase font-medium">{{
         t('authPage.or')
       }}</span>
-      <div class="flex-1 h-px bg-surface-100"></div>
+      <div class="flex-1 h-px bg-emphasis"></div>
     </div>
 
     <!-- Login Link -->
     <div class="text-center">
-      <span class="text-surface-500 font-medium">{{ t('authPage.hasAccount') }} </span>
+      <span class="text-muted-color font-medium">{{ t('authPage.hasAccount') }} </span>
       <a
         routerLink="/login"
-        class="text-primary-600 font-semibold hover:text-primary-700 hover:underline"
+        class="text-accent-primary font-semibold hover:text-accent-primary hover:underline"
         >{{ t('authPage.loginLink') }}</a
       >
     </div>

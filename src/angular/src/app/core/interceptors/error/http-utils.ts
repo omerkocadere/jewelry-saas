@@ -1,11 +1,21 @@
 import { HttpErrorResponse, HttpRequest, HttpResponse } from '@angular/common/http';
-import { ProblemDetails } from '@core/api/api-client';
+import type { HttpValidationProblemDetails } from '@core/api/models';
+
+/**
+ * Any API failure body, whatever the status — the generated type, unmodified.
+ *
+ * Every member on it is optional, which is what lets one alias cover all three cases this
+ * interceptor sees without knowing which it got: a validator failure with `errors`, a domain error
+ * with only `code`/`detail`, and a response carrying no body at all. `errors` earned its `?` from
+ * `DescribeProblemExtensions` (`Api/Extensions/OpenApiExtensions.cs`) — most 400s never carry one.
+ */
+export type ApiProblem = HttpValidationProblemDetails;
 
 /**
  * Safely parses a Blob or JSON body.
- * Returns Partial<ProblemDetails> to handle incomplete error responses.
+ * Returns a partial because an error response may carry no body at all.
  */
-export async function parseErrorBody(error: HttpErrorResponse): Promise<Partial<ProblemDetails>> {
+export async function parseErrorBody(error: HttpErrorResponse): Promise<ApiProblem> {
   const body = error.error;
 
   if (body instanceof Blob) {
@@ -39,17 +49,17 @@ export const DevLogger = {
   },
 
   /**
-   * For a request that set `SUPPRESS_ERROR_TOAST`: the caller handles the failure itself, so the
-   * response is an expected branch rather than a fault — the startup session probe's 401 ("no cookie
-   * yet") is the canonical case. Still logged, because it is real traffic worth seeing, but not as
-   * an error: a console full of red for the ordinary logged-out first paint trains everyone to
-   * ignore the red.
+   * For a request that set `SUPPRESS_ERRORS` to `'all'`: the caller handles the failure itself, so
+   * the response is an expected branch rather than a fault — the startup session probe's 401 ("no
+   * cookie yet") is the canonical case. Still logged, because it is real traffic worth seeing, but
+   * not as an error: a console full of red for the ordinary logged-out first paint trains everyone
+   * to ignore the red.
    */
-  logHandled: (id: string, body: Partial<ProblemDetails>) => {
+  logHandled: (id: string, body: ApiProblem) => {
     console.debug(`↩️ [${id}] Handled by caller:`, body);
   },
 
-  logError: (id: string, body: Partial<ProblemDetails>) => {
+  logError: (id: string, body: ApiProblem) => {
     console.error(`❌ [${id}] Error Parsed:`, body);
   },
 

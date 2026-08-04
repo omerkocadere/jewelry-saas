@@ -35,9 +35,6 @@
     }
   </div>
 
-  <!-- The small size resolves to an icon-only width of 1.75rem — 28px, well under the touch minimum,
-       and on mobile this badge lives in the topbar. `touch-target` buys the missing 16px as an
-       invisible hit area inside the chip's own padding. -->
   <button
     pButton
     iconOnly
@@ -45,7 +42,6 @@
     severity="warn"
     variant="text"
     rounded
-    class="touch-target"
     [attr.aria-label]="t('app.exitImpersonationAria')"
     [pTooltip]="t('app.exitImpersonationTooltip')"
     [tooltipPosition]="tooltipPosition()"

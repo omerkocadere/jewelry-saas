@@ -18,7 +18,7 @@
       -->
       <a routerLink="/home" class="shrink-0 cursor-pointer">
         <img
-          ngSrc="favicon/favicon-96x96.png"
+          ngSrc="favicon/favicon-96.png"
           width="96"
           height="96"
           priority
@@ -34,9 +34,7 @@
         <div class="h-full border-l border-surface"></div>
         <!-- Wrapper keeps badge visible outside pRipple's overflow:hidden boundary -->
         <div class="absolute left-1/2 -translate-x-1/2">
-          <!-- `touch`: the expander is transparent and sits inside the topbar's own padding, so
-               nothing shifts — see NavToggle for why the phone needs it and the desktop doesn't. -->
-          <app-nav-toggle touch [open]="drawerVisible()" (toggled)="toggleSidebar()" />
+          <app-nav-toggle [open]="drawerVisible()" (toggled)="toggleSidebar()" />
           <!-- Pending-approval signal: a dot is enough here; the full count is announced on the
                in-drawer menu item, so this purely visual duplicate stays out of the a11y tree.
                The ring is what separates it from the toggle's own border underneath. -->
@@ -95,7 +93,8 @@
         <a routerLink="/home" class="cursor-pointer" (click)="closeMobileDrawer()">
           <img
             ngSrc="brand/ks-logo-brand-v2.png"
-            fill
+            width="600"
+            height="100"
             disableOptimizedSrcset
             alt="KuyumSmart"
             class="h-8 w-auto"
@@ -174,7 +173,7 @@
         />
         <!-- aria-hidden: the wordmark above already names the link, and both are the same brand. -->
         <img
-          ngSrc="favicon/favicon-96x96.png"
+          ngSrc="favicon/favicon-96.png"
           width="96"
           height="96"
           priority

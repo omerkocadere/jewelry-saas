@@ -27,7 +27,7 @@ public static class CustomResults
         if (result.Error.ValidationErrors is not null)
         {
             return Results.ValidationProblem(
-                errors: result.Error.ValidationErrors.ToDictionary(kv => kv.Key, kv => kv.Value),
+                errors: result.Error.ValidationErrors.ToDictionary(kv => ToJsonPath(kv.Key), kv => kv.Value),
                 extensions: BuildExtensions(result)
             );
         }
@@ -77,4 +77,16 @@ public static class CustomResults
         };
 
     private static Dictionary<string, object?> BuildExtensions(Result result) => new() { ["code"] = result.Error.Code };
+
+    /// <summary>
+    /// A validator names properties in C# (<c>Images[0].File</c>); the client knows them by their JSON
+    /// path (<c>images[0].file</c>). Renamed per segment, which a serializer-wide
+    /// <c>DictionaryKeyPolicy</c> cannot do — it lowercases only the first character of the whole key,
+    /// and would rewrite every other dictionary the API returns.
+    /// </summary>
+    private static string ToJsonPath(string propertyName) =>
+        string.Join('.', propertyName.Split('.').Select(CamelCase));
+
+    private static string CamelCase(string segment) =>
+        segment.Length == 0 || char.IsLower(segment[0]) ? segment : char.ToLowerInvariant(segment[0]) + segment[1..];
 }

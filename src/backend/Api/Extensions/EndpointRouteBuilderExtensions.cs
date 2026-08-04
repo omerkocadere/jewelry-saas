@@ -8,7 +8,7 @@ namespace KuyumSmart.Api.Extensions;
 /// <see cref="IEndpointGroup.Map"/>. Each method wraps the standard ASP.NET Core
 /// <c>Map{Verb}</c> call and automatically derives the endpoint name from the handler's
 /// method name, which becomes the OpenAPI <c>operationId</c> and is used for typed
-/// client generation (e.g. <c>nswag</c>).
+/// client generation (Orval).
 /// <para>
 /// <c>pattern</c> is optional for GET and POST (collection-level operations that typically
 /// have no route parameter) but required for PUT, PATCH, and DELETE (resource-level

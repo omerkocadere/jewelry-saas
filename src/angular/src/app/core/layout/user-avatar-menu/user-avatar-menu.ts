@@ -1,5 +1,5 @@
 import { booleanAttribute, Component, computed, input } from '@angular/core';
-import { UserProfileDto } from '@core/api/api-client';
+import type { UserProfileDto } from '@core/api/models';
 import { ThemeSwitcher } from './theme-switcher/theme-switcher';
 import { MenuItem } from 'primeng/api';
 import { Avatar } from 'primeng/avatar';

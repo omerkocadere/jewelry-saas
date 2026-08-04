@@ -1,61 +1,86 @@
-<div class="min-h-dvh flex flex-col lg:flex-row bg-surface-50 font-sans">
+<div class="min-h-dvh flex flex-col lg:flex-row bg-page font-sans">
   <!-- ================================================ -->
   <!-- LEFT PANEL — desktop only                        -->
   <!-- ================================================ -->
-  <div class="hidden lg:flex lg:w-[42%] flex-col p-12 relative overflow-hidden bg-[#05060e]">
+  <!--
+    Deliberately dark in both colour schemes: it is a photographic hero, not app chrome. So it uses
+    fixed tones (slate-950 + white text) rather than the semantic vocabulary — nothing here should
+    flip with the theme.
+  -->
+  <div class="hidden lg:flex lg:w-[42%] flex-col p-12 relative overflow-hidden bg-slate-950">
     <!-- Background Image -->
     <div class="absolute inset-0 z-0">
-      <img src="assets/home.webp" alt="Home" class="w-full h-full object-cover opacity-50" />
+      <img
+        ngSrc="assets/home.webp"
+        fill
+        priority
+        disableOptimizedSrcset
+        alt="Home"
+        class="object-cover opacity-50"
+      />
       <div
-        class="absolute inset-0 bg-linear-to-b from-[#05060e] via-[#05060e]/10 to-[#05060e]/10"
+        class="absolute inset-0 bg-linear-to-b from-slate-950 via-slate-950/10 to-slate-950/10"
       ></div>
     </div>
 
-    <!-- Smooth ambient gradient -->
+    <!-- Ambient gold glow. Tints of the brand token — radial-gradient can't take a utility class,
+         so the token is mixed inline rather than hard-coding the colour. -->
     <div
       class="absolute inset-0 pointer-events-none z-0"
       style="
         background:
           radial-gradient(
             ellipse 85% 55% at 50% 95%,
-            rgba(242, 183, 73, 0.22) 0%,
-            rgba(242, 183, 73, 0.08) 45%,
+            color-mix(in srgb, var(--p-primary-400) 22%, transparent) 0%,
+            color-mix(in srgb, var(--p-primary-400) 8%, transparent) 45%,
             transparent 68%
           ),
-          radial-gradient(ellipse 65% 40% at 12% 8%, rgba(242, 183, 73, 0.13) 0%, transparent 55%),
-          radial-gradient(ellipse 50% 35% at 90% 30%, rgba(140, 89, 10, 0.18) 0%, transparent 50%);
+          radial-gradient(
+            ellipse 65% 40% at 12% 8%,
+            color-mix(in srgb, var(--p-primary-400) 13%, transparent) 0%,
+            transparent 55%
+          ),
+          radial-gradient(
+            ellipse 50% 35% at 90% 30%,
+            color-mix(in srgb, var(--p-primary-800) 18%, transparent) 0%,
+            transparent 50%
+          );
       "
     ></div>
 
     <div class="relative z-10 flex flex-col flex-1">
-      <img
-        src="brand/ks-logo-brand.png"
-        alt="KuyumSmart"
-        class="h-7 w-auto self-start brightness-0 invert opacity-80"
-      />
+      <a href="https://kuyumsmart.com.tr" target="_blank" rel="noopener noreferrer" class="w-fit">
+        <img
+          ngSrc="brand/ks-logo-brand-v2.png"
+          width="600"
+          height="100"
+          priority
+          disableOptimizedSrcset
+          alt="KuyumSmart"
+          class="h-7 w-auto self-start brightness-0 invert opacity-80"
+        />
+      </a>
 
       <div class="flex-1 flex flex-col justify-center max-w-xs">
-        <h2 class="text-xl font-semibold text-surface-0 mb-2 tracking-tight leading-snug">
+        <h2 class="text-xl font-semibold text-white mb-2 tracking-tight leading-snug">
           {{ t('authPage.panelHeadline') }}
         </h2>
-        <p class="text-surface-400 text-sm leading-relaxed mb-8">
+        <p class="text-white/70 text-sm leading-relaxed mb-8">
           {{ t('authPage.panelSubtitle') }}
         </p>
         <div class="flex flex-col gap-3">
           @for (feature of panelFeatures; track feature) {
             <div class="flex items-center gap-3">
               <span class="w-1 h-1 rounded-full bg-primary-500/50 shrink-0"></span>
-              <span class="text-surface-300 text-sm">{{ t(feature) }}</span>
+              <span class="text-white/80 text-sm">{{ t(feature) }}</span>
             </div>
           }
         </div>
       </div>
 
-      <div
-        class="w-full flex justify-between items-center tracking-widest uppercase text-surface-100"
-      >
-        <span>© 2026 KuyumSmart</span>
-        <span>Noktacode</span>
+      <div class="w-full flex justify-between items-center tracking-widest uppercase text-white/60">
+        <a href="https://kuyumsmart.com.tr" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">© 2026 KuyumSmart</a>
+        <a href="https://noktacode.com" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">Noktacode</a>
       </div>
     </div>
   </div>
@@ -63,14 +88,10 @@
   <!-- =============================== -->
   <!-- RIGHT FORM PANEL                -->
   <!-- =============================== -->
-  <div
-    class="flex-1 min-h-dvh flex items-center justify-center p-2 sm:p-4 lg:p-8 bg-surface-50 lg:bg-surface-50/50"
-  >
+  <div class="flex-1 min-h-dvh flex items-center justify-center p-2 sm:p-4 lg:p-8 bg-page">
     <div class="w-full max-w-[90%] sm:max-w-md lg:max-w-lg">
       <!-- Card Container -->
-      <div
-        class="bg-surface-0 rounded-3xl shadow-xl border border-surface-200 relative overflow-hidden"
-      >
+      <div class="bg-content rounded-3xl shadow-xl border border-surface relative overflow-hidden">
         <app-decorative-line />
 
         <!-- Content -->
@@ -78,17 +99,17 @@
           <!-- Icon & Title Section -->
           <div class="mb-3 lg:mb-5 text-center">
             <div
-              class="w-12 h-12 lg:w-14 lg:h-14 bg-surface-50 border border-surface-200 rounded-2xl mx-auto mb-2 lg:mb-3 flex items-center justify-center shadow-xs"
+              class="w-12 h-12 lg:w-14 lg:h-14 bg-emphasis border border-surface rounded-2xl mx-auto mb-2 lg:mb-3 flex items-center justify-center shadow-xs"
             >
               <i class="pi pi-{{ icon() }} text-2xl lg:text-3xl text-primary-600"></i>
             </div>
             <h1
-              class="text-xl lg:text-2xl font-semibold text-surface-900 tracking-tight leading-tight mb-1"
+              class="text-xl lg:text-2xl font-semibold text-color tracking-tight leading-tight mb-1"
             >
               {{ title() }}
             </h1>
             @if (subtitle()) {
-              <p class="text-surface-500 text-xs lg:text-sm">{{ subtitle() }}</p>
+              <p class="text-muted-color text-xs lg:text-sm">{{ subtitle() }}</p>
             }
           </div>
 
@@ -96,14 +117,17 @@
           <ng-content />
 
           <!-- Language Selector -->
-          <div class="flex justify-center gap-1.5 mt-4 pt-3 border-t border-surface-100">
+          <div class="flex justify-center gap-1.5 mt-4 pt-3 border-t border-surface">
             @for (lang of languageOptions; track lang.value) {
-              <p-button
-                [severity]="currentLang() === lang.value ? 'primary' : 'secondary'"
-                [variant]="currentLang() === lang.value ? undefined : 'text'"
-                [rounded]="true"
+              @let isActive = currentLang() === lang.value;
+              <button
+                pButton
+                [severity]="isActive ? 'primary' : 'secondary'"
+                [variant]="isActive ? undefined : 'text'"
+                rounded
                 size="small"
-                (onClick)="switchLanguage(lang.value)"
+                [attr.aria-pressed]="isActive"
+                (click)="switchLanguage(lang.value)"
               >
                 <div class="flex items-center gap-1.5 text-xs font-medium">
                   <img
@@ -117,7 +141,7 @@
                   />
                   <span>{{ lang.label }}</span>
                 </div>
-              </p-button>
+              </button>
             }
           </div>
         </div>

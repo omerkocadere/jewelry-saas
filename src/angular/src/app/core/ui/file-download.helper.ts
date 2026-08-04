@@ -9,8 +9,8 @@ import { inject, Service } from '@angular/core';
  * revoke timings and DOM access. Keeping it here makes the behavior consistent and SSR-safe (the DOM
  * is reached through the {@link DOCUMENT} token rather than the global `document`).
  *
- * Single responsibility: given a `Blob` and a file name, save it. Fetching the blob (HttpClient, the
- * NSwag `FileResponse`, etc.), loading state, and post-download UX stay with the caller.
+ * Single responsibility: given a `Blob` and a file name, save it. Fetching the blob, loading state,
+ * and post-download UX stay with the caller.
  *
  * The method is named `saveAs` (not `download`) because by this point the bytes are already in memory —
  * the network download is done, we're only writing them to disk. It also matches the de-facto

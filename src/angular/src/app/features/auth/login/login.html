@@ -3,75 +3,63 @@
   [title]="t('authPage.loginTitle')"
   [subtitle]="t('authPage.loginSubtitle')"
 >
-  <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-2 lg:gap-3">
+  <form [formRoot]="loginForm" class="flex flex-col gap-2 lg:gap-3">
     <!-- Email -->
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on" class="child-input-luxury">
         <input
           pInputText
           id="email"
-          formControlName="email"
           type="email"
           fluid
           autocomplete="email"
+          [formField]="loginForm.email"
         />
         <label for="email">{{ t('authPage.emailLabel') }}</label>
       </p-floatlabel>
-      <app-field-errors for="email" [label]="t('authPage.emailLabel')" />
+      <app-field-error [field]="loginForm.email" [label]="t('authPage.emailLabel')" />
     </div>
 
     <!-- Password -->
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on" class="child-input-luxury">
-        <p-password
+        <input
+          pInputPassword
           id="password"
-          formControlName="password"
-          [toggleMask]="true"
-          [feedback]="false"
-          fluid
+          class="w-full"
+          autocomplete="current-password"
+          [formField]="loginForm.password"
         />
         <label for="password">{{ t('authPage.passwordLabel') }}</label>
       </p-floatlabel>
-      <app-field-errors for="password" [label]="t('authPage.passwordLabel')" />
+      <app-field-error [field]="loginForm.password" [label]="t('authPage.passwordLabel')" />
     </div>
 
-    <!-- API Validation Errors -->
-    @if (errorStore.hasErrors()) {
-      <div class="mt-2">
-        @for (error of errorStore.validationErrors(); track error) {
-          <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
-            {{ error }}
-          </p-message>
-        }
-      </div>
-    }
+    <!-- Rejected sign-in — belongs to the form, not to either credential -->
+    <app-field-error [field]="loginForm" />
 
     <!-- Submit Button -->
-    <p-button
-      type="submit"
-      [label]="t('authPage.loginTitle')"
-      [loading]="loading()"
-      styleClass="w-full"
-      icon="pi pi-sign-in"
-      [disabled]="loading()"
-    />
+    <button pButton type="submit" class="w-full" [disabled]="loginForm().submitting()">
+      <i class="pi" [class]="loginForm().submitting() ? 'pi-spinner pi-spin' : 'pi-sign-in'"></i>
+      {{ t('authPage.loginTitle') }}
+    </button>
 
     <!-- Register link — hidden while self-registration is closed (sales-led onboarding) -->
     @if (registrationEnabled) {
       <!-- Divider -->
       <div class="flex items-center gap-4">
-        <div class="flex-1 h-px bg-surface-100"></div>
-        <span class="text-surface-400 text-xs tracking-widest uppercase font-medium">{{
+        <div class="flex-1 h-px bg-emphasis"></div>
+        <span class="text-muted-color text-xs tracking-widest uppercase font-medium">{{
           t('authPage.or')
         }}</span>
-        <div class="flex-1 h-px bg-surface-100"></div>
+        <div class="flex-1 h-px bg-emphasis"></div>
       </div>
 
       <div class="text-center">
-        <span class="text-surface-500 text-sm font-medium">{{ t('authPage.noAccount') }} </span>
+        <span class="text-muted-color text-sm font-medium">{{ t('authPage.noAccount') }} </span>
         <a
           routerLink="/register"
-          class="text-primary-600 font-semibold hover:text-primary-700 hover:underline"
+          class="text-accent-primary font-semibold hover:text-accent-primary hover:underline"
           >{{ t('authPage.createAccount') }}</a
         >
       </div>

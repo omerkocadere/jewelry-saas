@@ -57,10 +57,10 @@ public sealed class TransferRequests : IEndpointGroup
 
         group
             .MapGet(ExportTransferRequest, "{id:int}/export")
-            // TResponse=Stream makes .NET 10 emit an OpenAPI `type: string, format: binary` response schema,
-            // which NSwag turns into an Observable<FileResponse> (real Blob) the frontend can save directly.
-            // A plain .Produces<byte[]>(...) is interpreted as a base64 JSON string, yielding a broken
-            // Observable<string> client method. Mirror of the AiStudio DownloadAsset endpoint.
+            // TResponse=Stream makes .NET 10 emit an OpenAPI `type: string, format: binary` response schema.
+            // A plain .Produces<byte[]>(...) is interpreted as a base64 JSON string, so the generated client
+            // hands the caller text instead of a file. Mirror of the AiStudio DownloadAsset endpoint.
+            // One content type is what keeps the generated method typed as a blob — see Products export.
             .Produces<Stream>(StatusCodes.Status200OK, ApplicationXlsx)
             .ProducesProblem(StatusCodes.Status404NotFound);
     }

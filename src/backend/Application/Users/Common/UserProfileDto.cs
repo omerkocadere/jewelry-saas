@@ -43,7 +43,7 @@ public sealed record UserProfileDto
 
     /// <summary>
     /// Modules enabled by the tenant's plan, decomposed from the <see cref="TenantModules"/> flags into
-    /// individual values (a flags combination has no clean NSwag representation). Sourced from the same
+    /// individual values (a flags combination has no clean representation in a generated client). Sourced from the same
     /// cached snapshot <c>ModuleGateBehaviour</c> enforces against, so the frontend menu can never
     /// disagree with the backend gate. Empty for SuperAdmin (no tenant) and tenants without a plan.
     /// </summary>

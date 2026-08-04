@@ -12,7 +12,7 @@
     pButton
     iconOnly
     size="large"
-    [rounded]="true"
+    rounded
     severity="secondary"
     variant="text"
     [attr.aria-label]="t('notification.title')"
@@ -64,13 +64,15 @@
          dialog's two sections announce as one labelled block and one unlabelled one. -->
     <h3 class="font-semibold text-sm">{{ t('notification.title') }}</h3>
     @if (rows().length > 0) {
-      <div class="flex items-center">
+      <!-- Gap, not bigger buttons: 28px already clears the 24px floor, and the pair used to sit
+           flush, which put a permanent delete right against a harmless one. -->
+      <div class="flex items-center gap-2">
         @if (notificationManager.unreadCount() > 0) {
           <button
             pButton
             iconOnly
             size="small"
-            [rounded]="true"
+            rounded
             variant="text"
             severity="secondary"
             [attr.aria-label]="t('notification.markAllRead')"
@@ -85,7 +87,7 @@
           pButton
           iconOnly
           size="small"
-          [rounded]="true"
+          rounded
           variant="text"
           severity="danger"
           [attr.aria-label]="t('notification.clearAll')"

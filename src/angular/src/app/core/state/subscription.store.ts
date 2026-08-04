@@ -1,5 +1,5 @@
 import { computed, signal, Service } from '@angular/core';
-import { AccessLevel, SubscriptionStatus } from '@core/api/api-client';
+import type { AccessLevel, SubscriptionStatus } from '@core/api/models';
 
 /** The full set of subscription facts the backend sends, moved around as one value. */
 interface SubscriptionState {

@@ -1,37 +1,38 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import {
+import type {
   CategoryDto,
+  DisplayCurrency,
   PricingMode,
-  ProductsClient,
-  SettingsClient,
   StoreDto,
-  StoresClient,
-  TenantCategorySettingsClient,
+  TenantSettingsDto,
   UserProfileDto,
   UserSearchDto,
-  UsersClient,
-  type DisplayCurrency,
-} from '@core/api/api-client';
+} from '@core/api/models';
+import { ProductsService } from '@core/api/products/products.service';
+import { SettingsService } from '@core/api/settings/settings.service';
+import { StoresService } from '@core/api/stores/stores.service';
+import { TenantCategorySettingsService } from '@core/api/tenant-category-settings/tenant-category-settings.service';
+import { UsersService } from '@core/api/users/users.service';
 import { SessionStore } from '@core/state/session.store';
 import { TranslocoService } from '@jsverse/transloco';
-import { map, of } from 'rxjs';
+import { map } from 'rxjs';
 
 /**
  * Centralized service for managing reference/lookup data.
- * Uses rxResource (Angular v21) for reactive data loading.
+ * Uses rxResource for reactive data loading.
  *
  * **Reactive Loading**: Data loads automatically when user authenticates.
  * **Built-in Caching**: rxResource caches values until params change.
  * **Usage**: Read computed signals directly - check loading state if needed.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class LookupData {
-  private readonly productsClient = inject(ProductsClient);
-  private readonly storesClient = inject(StoresClient);
-  private readonly settingsClient = inject(SettingsClient);
-  private readonly tenantCategorySettingsClient = inject(TenantCategorySettingsClient);
-  private readonly usersClient = inject(UsersClient);
+  private readonly productsClient = inject(ProductsService);
+  private readonly storesClient = inject(StoresService);
+  private readonly settingsClient = inject(SettingsService);
+  private readonly tenantCategorySettingsClient = inject(TenantCategorySettingsService);
+  private readonly usersClient = inject(UsersService);
   private readonly sessionStore = inject(SessionStore);
   private readonly translocoService = inject(TranslocoService);
 
@@ -43,131 +44,100 @@ export class LookupData {
   // Refresh trigger for manual reloads
   private readonly refreshTrigger = signal(0);
 
-  // rxResource for categories - reloads when authenticated or language changes (server-side localization).
-  // userId is included so all resources automatically refetch when impersonation starts or ends
-  // (isAuthenticated stays true during impersonation, so it alone is not a sufficient trigger).
+  /**
+   * The id, not `user()`. `setUser` writes a fresh profile object on every `getProfile`, so reading
+   * the profile in `params` would reload all five lookups on each one — after saving your own name,
+   * and in every other tab on a cross-tab broadcast. A `computed` holding a number does not.
+   */
+  readonly #userId = computed(() => this.sessionStore.user()?.id);
+
+  /**
+   * Params shared by every lookup below. `userId` is here so they all refetch when impersonation
+   * starts or ends — `isAuthenticated()` stays true across that switch. Each gate stays at its own
+   * call site, because only `undefined` params leave a resource idle.
+   */
+  #shared() {
+    return { userId: this.#userId(), refresh: this.refreshTrigger() };
+  }
+
+  // Categories are localized server-side, so they also reload when the language changes.
   private readonly categoriesResource = rxResource({
-    params: () => ({
-      isAuth: this.sessionStore.isAuthenticated(),
-      userId: this.sessionStore.user()?.id,
-      refresh: this.refreshTrigger(),
-      lang: this.activeLang(),
-    }),
-    stream: ({ params }) => {
-      if (!params.isAuth) {
-        return of([]);
-      }
-      return this.productsClient.getCategories();
-    },
+    params: () =>
+      this.sessionStore.isAuthenticated()
+        ? { ...this.#shared(), lang: this.activeLang() }
+        : undefined,
+    stream: () => this.productsClient.getCategories(),
   });
 
-  // rxResource for stores - loads when authenticated.
-  // userId causes a refetch when impersonation changes identity, ensuring the new
-  // tenant-scoped store list replaces the previous one immediately.
   private readonly storesResource = rxResource({
-    params: () => ({
-      isAuth: this.sessionStore.isAuthenticated(),
-      userId: this.sessionStore.user()?.id,
-      refresh: this.refreshTrigger(),
-    }),
-    stream: ({ params }) => {
-      if (!params.isAuth) {
-        return of([]);
-      }
-      return this.storesClient.getStores();
-    },
+    params: () => (this.sessionStore.isAuthenticated() ? this.#shared() : undefined),
+    stream: () => this.storesClient.getStores(),
   });
 
-  // rxResource for tenant settings (currency, label defaults) - loads when authenticated
+  // Tenant settings: currency, label defaults.
   private readonly tenantSettingsResource = rxResource({
-    params: () => ({
-      isAuth: this.sessionStore.isAuthenticated(),
-      userId: this.sessionStore.user()?.id,
-      refresh: this.refreshTrigger(),
-    }),
-    stream: ({ params }) => {
-      if (!params.isAuth) {
-        return of(null);
-      }
-      return this.settingsClient.getSettings();
-    },
+    params: () => (this.sessionStore.isAuthenticated() ? this.#shared() : undefined),
+    stream: () => this.settingsClient.getSettings(),
   });
 
-  // rxResource for users - loads when authenticated.
   // Only roles with store-management capability preload tenant users.
   // SuperAdmin uses on-demand search/autocomplete instead of eager prefetch.
   private readonly usersResource = rxResource({
-    params: () => ({
-      isAuth: this.sessionStore.isAuthenticated(),
-      userId: this.sessionStore.user()?.id,
-      canManageStore: this.sessionStore.canManageStore(),
-      refresh: this.refreshTrigger(),
-    }),
-    stream: ({ params }) => {
-      if (!params.isAuth) {
-        return of<UserSearchDto[]>([]);
-      }
-
-      if (params.canManageStore) {
-        return this.usersClient
-          .getUsersByTenant(0)
-          .pipe(
-            map((users: UserProfileDto[]) =>
-              users.map((u) => ({ id: u.id, fullName: u.fullName })),
-            ),
-          );
-      }
-
-      return of<UserSearchDto[]>([]);
-    },
+    params: () =>
+      this.sessionStore.isAuthenticated() && this.sessionStore.canManageStore()
+        ? this.#shared()
+        : undefined,
+    stream: () =>
+      this.usersClient
+        .getUsersByTenant(0)
+        .pipe(
+          map((users: UserProfileDto[]): UserSearchDto[] =>
+            users.map((u) => ({ id: u.id, fullName: u.fullName })),
+          ),
+        ),
   });
 
-  // rxResource for tenant category settings - loads when authenticated AND user is admin
-  // Backend requires TenantAdminOrSuperAdmin policy.
+  // Backend requires the TenantAdminOrSuperAdmin policy, so non-admins never ask.
   private readonly tenantCategorySettingsResource = rxResource({
-    params: () => ({
-      isAdmin: this.sessionStore.isAnyAdmin(),
-      userId: this.sessionStore.user()?.id,
-      refresh: this.refreshTrigger(),
-    }),
-    stream: ({ params }) => {
-      if (!params.isAdmin) {
-        return of([]);
-      }
-      return this.tenantCategorySettingsClient.getTenantCategorySettings();
-    },
+    params: () => (this.sessionStore.isAnyAdmin() ? this.#shared() : undefined),
+    stream: () => this.tenantCategorySettingsClient.getTenantCategorySettings(),
   });
 
-  // Public readonly computed signals (Angular best practice)
-  readonly preferredCurrency = computed<DisplayCurrency>(
-    () => this.tenantSettingsResource.value()?.preferredCurrency ?? 'TRY',
-  );
-  readonly allowPublicProducts = computed<boolean>(
-    () => this.tenantSettingsResource.value()?.allowPublicProducts ?? true,
-  );
+  // `hasValue()` guard on every read: `value()` throws on an errored resource. It is also a type
+  // predicate, which is why each one names its resource directly instead of going through a shared
+  // helper — passing the resource as an argument loses the narrowing and needs a cast.
 
+  /** The tenant's settings row — currency, public-product toggle, label defaults. */
+  readonly tenantSettings = computed(() =>
+    this.tenantSettingsResource.hasValue() ? this.tenantSettingsResource.value() : null,
+  );
   readonly categories = computed(() =>
     this.categoriesResource.hasValue() ? this.categoriesResource.value() : [],
   );
-  readonly categoriesLoading = computed(() => this.categoriesResource.isLoading());
-
   readonly stores = computed(() =>
     this.storesResource.hasValue() ? this.storesResource.value() : [],
   );
-  readonly storesLoading = computed(() => this.storesResource.isLoading());
-
   readonly users = computed(() =>
     this.usersResource.hasValue() ? this.usersResource.value() : [],
   );
-  readonly usersLoading = computed(() => this.usersResource.isLoading());
-
   readonly tenantCategorySettings = computed(() =>
     this.tenantCategorySettingsResource.hasValue()
       ? this.tenantCategorySettingsResource.value()
       : [],
   );
-  readonly tenantCategorySettingsLoading = computed(() =>
-    this.tenantCategorySettingsResource.isLoading(),
+
+  // `isLoading` is already a signal — aliased, not re-wrapped in a computed.
+  readonly tenantSettingsLoading = this.tenantSettingsResource.isLoading;
+  readonly categoriesLoading = this.categoriesResource.isLoading;
+  readonly storesLoading = this.storesResource.isLoading;
+  readonly usersLoading = this.usersResource.isLoading;
+  readonly tenantCategorySettingsLoading = this.tenantCategorySettingsResource.isLoading;
+
+  readonly preferredCurrency = computed<DisplayCurrency>(
+    () => this.tenantSettings()?.preferredCurrency ?? 'TRY',
+  );
+  readonly allowPublicProducts = computed<boolean>(
+    () => this.tenantSettings()?.allowPublicProducts ?? true,
   );
 
   /**
@@ -176,6 +146,16 @@ export class LookupData {
    */
   refresh(): void {
     this.refreshTrigger.update((v) => v + 1);
+  }
+
+  /**
+   * Apply a partial settings save to the cached row, so callers that write one field do not have
+   * to refetch the whole lookup set.
+   */
+  patchTenantSettings(patch: Partial<TenantSettingsDto>): void {
+    if (this.tenantSettingsResource.hasValue()) {
+      this.tenantSettingsResource.value.update((s) => ({ ...s, ...patch }));
+    }
   }
 
   /**

@@ -28,6 +28,12 @@ interpolated) in `{Entity}Errors.cs`, coded `{Entity}.{Feature}.{ErrorType}`. **
 is always English** — it is the `ILocalizer` fallback; the user-facing strings live in
 `AppTranslations.*.json` keyed by `Error.Code`, with `{0}` args substituted by `ILocalizer`.
 
+**Validator failures need nothing at the endpoint.** `ValidationBehaviour` turns them into
+`Error.FieldValidation`, grouping every failed rule for a property into one array — keyed by the C#
+property name, as the validator wrote it. `CustomResults` renames those to JSON paths
+(`Images[0].File` → `images[0].file`) on the way out, so the rename happens once, at the boundary,
+and the Application layer keeps no opinion about how the client spells things.
+
 **`Error.Conflict` vs `Error.PaymentRequired`** — both say "the request is fine but can't proceed,"
 for different reasons. `Conflict` (409) is a state conflict: already exists, already processed,
 current state incompatible (`AiStudioErrors.AlreadyUpscaled` — a 4K master can't be upscaled twice).
@@ -92,7 +98,7 @@ Configuration lives in `src/backend/Api/.env` — see `.claude/CLAUDE.md`.
 Endpoint groups implement `IEndpointGroup` (`Api/Common/IEndpointGroup.cs`); the class name becomes
 the URL prefix (`Products` → `/api/Products`), overridable via `static virtual string? RoutePrefix`
 for nested paths. `MapEndpoints()` auto-discovers them. Use **named static methods, not lambdas** —
-lambdas produce unusable OpenAPI operation names, which breaks the generated NSwag client.
+lambdas produce unusable OpenAPI operation names, which breaks the generated client.
 
 **Authorization** — named constants from `SecurityExtensions`, never inline role strings:
 

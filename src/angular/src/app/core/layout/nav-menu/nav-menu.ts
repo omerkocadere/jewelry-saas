@@ -65,9 +65,9 @@ export class NavMenu {
 
   /**
    * Row padding, and the one place the two shells' ergonomics differ. The drawer is driven by
-   * thumbs, so its rows keep the 12px pad that puts them over the ~44px touch-target floor; the
-   * desktop rail is driven by a pointer, where 8px of *vertical* pad is comfortable and buys
-   * roughly two more items of visible menu before the rail has to scroll.
+   * thumbs, so its rows keep the 12px pad that makes them comfortably tappable; the desktop rail is
+   * driven by a pointer, where 8px of *vertical* pad is comfortable and buys roughly two more items
+   * of visible menu before the rail has to scroll.
    *
    * The horizontal 12px is not a taste call — it is part of what centres the icon in the collapsed
    * rail, so the icon can hold its position instead of sliding as the rail animates. The full

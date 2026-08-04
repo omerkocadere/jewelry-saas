@@ -1,6 +1,6 @@
 import { inject, Service } from '@angular/core';
 import { Router } from '@angular/router';
-import { ImpersonationClient } from '@core/api/api-client';
+import { ImpersonationService } from '@core/api/impersonation/impersonation.service';
 import { SessionStore } from '@core/state';
 import { Observable, map, switchMap, tap } from 'rxjs';
 import { AuthManager } from './auth-manager';
@@ -22,7 +22,7 @@ import { AuthManager } from './auth-manager';
  */
 @Service()
 export class ImpersonationManager {
-  private readonly apiClient = inject(ImpersonationClient);
+  private readonly apiClient = inject(ImpersonationService);
   private readonly auth = inject(AuthManager);
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
@@ -40,7 +40,7 @@ export class ImpersonationManager {
       switchMap(() => this.auth.fetchCurrentUserProfile()),
       tap(() => {
         this.auth.broadcastSessionUpdate();
-        this.router.navigate(['/']);
+        void this.router.navigate(['/']);
       }),
       map(() => void 0),
     );
@@ -58,7 +58,7 @@ export class ImpersonationManager {
       .subscribe({
         next: () => {
           this.auth.broadcastSessionUpdate();
-          this.router.navigate(['/platform/tenants']);
+          void this.router.navigate(['/platform/tenants']);
         },
         error: () => {
           this.auth.logout();

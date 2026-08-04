@@ -47,6 +47,7 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 builder.Services.AddExceptionHandling();
 builder.Services.AddOpenTelemetryObservability(builder.Configuration, builder.Environment, serviceInstanceId);
 builder.Services.AddSecurity();
+builder.Services.AddJsonDefaults();
 builder.Services.AddOpenApiWithSecurity();
 builder.Services.AddCorsPolicy(builder.Environment, builder.Configuration);
 builder.Services.AddHealthCheckServices();

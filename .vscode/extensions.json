@@ -1,0 +1,8 @@
+{
+  // Without these two installed, the per-language formatter settings in settings.json do nothing.
+  "recommendations": [
+    "esbenp.prettier-vscode",
+    "csharpier.csharpier-vscode",
+    "angular.ng-template"
+  ]
+}
