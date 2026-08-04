@@ -239,6 +239,6 @@ A previous version of this file blamed the `xml` substring in the xlsx mime. Tha
 | -------- | ---------------------------------------------------------------------------------------- | ----------- |
 | Aşama A  | `core/` + `shared/` on Orval; `apiBaseUrlInterceptor`; `npm run api`                     | done        |
 | Aşama B  | `features/` — the 9 `TableState` components and `tenant-settings` are done; 41 files still on `api-client.ts` | in progress |
-| Aşama C  | NSwag's infrastructure removed: `nswag.json`, `NSWAG-SETUP.md`, the dotnet-tools manifest, `npm run nswag`, `NSWAG-CLIENT.md`, and the two OpenAPI transformers written only for it (`InlineBinaryFormProperties`, `PruneNullFromEnumSchemas`) | done |
+| Aşama C  | NSwag's infrastructure removed: `nswag.json`, `NSWAG-SETUP.md`, the dotnet-tools manifest, `npm run nswag`, `NSWAG-CLIENT.md`, and the OpenAPI transformers that only existed to work around it | done |
 | Aşama C+ | Delete `api-client.ts` itself with its last call sites; drop the `API_BASE_URL` provider; set `clean: true` | pending |
 | Single read idiom | `retrievalClient` → `httpClient` (19 unused `.resource.ts` deleted); the 12 reads that faked "don't fetch" with `of([])`/`EMPTY` moved to `params → undefined` | done |
