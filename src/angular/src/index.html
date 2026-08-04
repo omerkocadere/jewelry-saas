@@ -6,24 +6,31 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Kuyumcu Mağaza Yönetim Sistemi" />
-    <meta name="theme-color" content="#af8c6d" />
+    <!-- Kept in sync with the page background by ThemeManager, so the mobile browser chrome
+         matches the active colour scheme. -->
+    <meta name="theme-color" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="KuyumSmart" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="favicon/favicon.svg" />
     <link rel="icon" type="image/x-icon" href="favicon/favicon.ico" />
-    <link rel="icon" type="image/png" sizes="96x96" href="favicon/favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="favicon/favicon-96.png" />
     <link rel="apple-touch-icon" href="favicon/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Image CDN, same host in dev and prod. No `crossorigin`: the images load through plain
+         `<img src>`, which is a non-CORS request and would not reuse an anonymous connection.
+         Static rather than appended by a provider at bootstrap — a preconnect only pays off if it
+         runs during HTML parse, alongside the bundle download. Also satisfies NgOptimizedImage's
+         preconnect check, which otherwise warns for every `priority` image. -->
+    <link rel="preconnect" href="https://d3imt6smofqsnj.cloudfront.net" />
     <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body class="bg-surface-50 font-sans text-surface-900 antialiased min-h-screen">
+  <body class="bg-page text-color antialiased min-h-screen">
     <app-root></app-root>
   </body>
 </html>

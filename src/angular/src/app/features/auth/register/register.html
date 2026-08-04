@@ -6,8 +6,14 @@
   <form [formRoot]="registerForm" class="flex flex-col gap-3">
     <!-- Brand Name (Tenant Name) -->
     <div class="flex flex-col gap-1">
-      <p-floatlabel variant="on" class="child-input-luxury">
-        <input pInputText id="tenantName" fluid [formField]="registerForm.tenantName" />
+      <p-floatlabel variant="on">
+        <input
+          pSize="large"
+          pInputText
+          id="tenantName"
+          fluid
+          [formField]="registerForm.tenantName"
+        />
         <label for="tenantName">{{ t('authPage.brandName') }}</label>
       </p-floatlabel>
       <app-field-error [field]="registerForm.tenantName" [label]="t('authPage.brandName')" />
@@ -15,8 +21,9 @@
 
     <!-- Store Name -->
     <div class="flex flex-col gap-1">
-      <p-floatlabel variant="on" class="child-input-luxury">
+      <p-floatlabel variant="on">
         <input
+          pSize="large"
           pInputText
           id="storeName"
           fluid
@@ -30,8 +37,9 @@
 
     <!-- Email -->
     <div class="flex flex-col gap-1">
-      <p-floatlabel variant="on" class="child-input-luxury">
+      <p-floatlabel variant="on">
         <input
+          pSize="large"
           pInputText
           id="email"
           type="email"
@@ -46,11 +54,12 @@
 
     <!-- Password -->
     <div class="flex flex-col gap-1">
-      <p-floatlabel variant="on" class="child-input-luxury">
+      <p-floatlabel variant="on">
         <input
+          pSize="large"
           pInputPassword
           id="password"
-          class="w-full"
+          fluid
           autocomplete="new-password"
           [formField]="registerForm.password"
         />
@@ -61,17 +70,21 @@
 
     <!-- Confirm Password -->
     <div class="flex flex-col gap-1">
-      <p-floatlabel variant="on" class="child-input-luxury">
+      <p-floatlabel variant="on">
         <input
+          pSize="large"
           pInputPassword
           id="confirmPassword"
-          class="w-full"
+          fluid
           autocomplete="new-password"
           [formField]="registerForm.confirmPassword"
         />
         <label for="confirmPassword">{{ t('authPage.confirmPasswordLabel') }}</label>
       </p-floatlabel>
-      <app-field-error [field]="registerForm.confirmPassword" [label]="t('authPage.confirmPasswordLabel')" />
+      <app-field-error
+        [field]="registerForm.confirmPassword"
+        [label]="t('authPage.confirmPasswordLabel')"
+      />
     </div>
 
     <!-- Preferred Currency -->
@@ -110,14 +123,11 @@
       {{ t('authPage.registerButton') }}
     </button>
 
-    <!-- Divider -->
-    <div class="flex items-center gap-4 my-1">
-      <div class="flex-1 h-px bg-emphasis"></div>
+    <p-divider align="center">
       <span class="text-muted-color text-xs tracking-widest uppercase font-medium">{{
         t('authPage.or')
       }}</span>
-      <div class="flex-1 h-px bg-emphasis"></div>
-    </div>
+    </p-divider>
 
     <!-- Login Link -->
     <div class="text-center">

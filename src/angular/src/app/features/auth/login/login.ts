@@ -6,6 +6,7 @@ import { AuthManager } from '@core/auth';
 import { injectT } from '@core/i18n';
 import { FieldError } from '@shared/forms';
 import { ButtonDirective } from 'primeng/button';
+import { Divider } from 'primeng/divider';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputPassword } from 'primeng/inputpassword';
 import { InputText } from 'primeng/inputtext';
@@ -17,6 +18,7 @@ import { AuthCard } from '../auth-card/auth-card';
   imports: [
     RouterLink,
     ButtonDirective,
+    Divider,
     FloatLabel,
     InputText,
     InputPassword,

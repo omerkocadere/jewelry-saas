@@ -1,9 +1,4 @@
-<!--
-  Text colour is set here and inherited, never on the items themselves. `routerLinkActive` adds
-  `text-accent-primary` to the same element as the item's own classes, and both are plain one-class
-  utilities — so whichever Tailwind emits later wins, and `.text-color` happens to come last. Putting
-  the base colour on the container leaves the active class as the only colour rule on the item.
--->
+<!-- Base text colour sits here and is inherited; a row only ever carries its own state classes. -->
 <nav class="text-color" [class]="navLayout()" [attr.aria-label]="t('nav.mainNavigationAria')">
   <!-- A real list, not a stack of bare anchors: screen readers announce the item count and let the
        user jump entry to entry. Tailwind's preflight already strips the marker and padding. -->
@@ -32,8 +27,8 @@
             pRipple
             (click)="itemToggled.emit(item)"
             [attr.aria-expanded]="isPanelOpen(item)"
-            class="flex items-center justify-between gap-3 rounded-lg hover:bg-emphasis w-full text-left cursor-pointer transition-colors"
-            [class]="rowPadding()"
+            class="flex items-center justify-between gap-3 rounded-lg w-full text-left cursor-pointer"
+            [class]="rowPadding() + ' ' + rowState(false)"
             [pTooltip]="item.label"
             [tooltipDisabled]="!collapsed()"
             tooltipPosition="right"
@@ -64,12 +59,13 @@
                 <li>
                   <a
                     pRipple
+                    #childActive="routerLinkActive"
                     [routerLink]="child.routerLink"
-                    [routerLinkActive]="routerLinkActiveClass"
+                    routerLinkActive
                     ariaCurrentWhenActive="page"
                     (click)="navigated.emit()"
-                    class="flex items-center gap-3 rounded-lg hover:bg-emphasis transition-colors max-w-full"
-                    [class]="childRowPadding()"
+                    class="flex items-center gap-3 rounded-lg max-w-full"
+                    [class]="childRowPadding() + ' ' + rowState(childActive.isActive)"
                   >
                     <i class="text-base shrink-0" [class]="child.icon" aria-hidden="true"></i>
                     <span class="text-sm truncate" [class.font-medium]="isDrawer()">
@@ -114,12 +110,13 @@
         } @else {
           <a
             pRipple
+            #itemActive="routerLinkActive"
             [routerLink]="item.routerLink"
-            [routerLinkActive]="routerLinkActiveClass"
+            routerLinkActive
             ariaCurrentWhenActive="page"
             (click)="navigated.emit()"
-            class="flex items-center gap-3 rounded-lg hover:bg-emphasis transition-colors max-w-full"
-            [class]="rowPadding()"
+            class="flex items-center gap-3 rounded-lg max-w-full"
+            [class]="rowPadding() + ' ' + rowState(itemActive.isActive)"
             [pTooltip]="item.label"
             [tooltipDisabled]="!collapsed()"
             tooltipPosition="right"

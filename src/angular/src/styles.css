@@ -1,90 +1,87 @@
-/* You can add global styles to this file, and also import other style files */
+/* Global stylesheet. Colour belongs in the theme preset (`core/theme/kuyum-preset.ts`), not here —
+ * see `docs/DESIGN-SYSTEM.md` for the vocabulary this file exposes. */
 
 @import 'tailwindcss';
 @import 'tailwindcss-primeui';
 @import 'primeicons/primeicons.css';
 
 /*
- * Enable class-based dark mode: Tailwind v4 `dark:` variants activate whenever
- * a `.dark` class is present on any ancestor element — including <html>.
- * Note: PrimeNG is configured with `darkModeSelector: 'none'` (PrimeNG tokens
- * do not follow this selector); only Tailwind utility classes are toggled.
+ * Class-based dark mode, aligned with PrimeNG's `darkModeSelector: '.dark'`. ThemeManager puts the
+ * class on <html>; PrimeNG turns it into `color-scheme: dark`, which is what every theme token's
+ * native `light-dark()` reads. So this one class drives Tailwind's `dark:` variant, PrimeNG's
+ * tokens, and native form controls together.
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Tailwind 4 Custom Theme Configuration */
+/*
+ * The two scheme-aware colours `tailwindcss-primeui` doesn't expose. It already gives us
+ * `text-color`, `text-muted-color`, `border-surface`, `bg-emphasis`, `bg-highlight` and
+ * `rounded-border` — but nothing for a panel background, and PrimeNG has no page-background token
+ * at all (hence `app.page` in the preset).
+ *
+ * `inline` is required: these resolve to `var()`s that change at runtime, and a plain `@theme` would
+ * snapshot the variable name instead of following it.
+ */
+@theme inline {
+  --color-page: var(--p-app-page-background);
+  --color-content: var(--p-content-background);
+
+  /* Accents. One name per intent instead of a `-700 dark:-400` pair at every call site — see the
+   * `app.accent` block in `kuyum-preset.ts` for why the stops differ per scheme. */
+  --color-accent-primary: var(--p-app-accent-primary);
+  --color-accent-error: var(--p-app-accent-error);
+  --color-accent-warn: var(--p-app-accent-warn);
+  --color-accent-info: var(--p-app-accent-info);
+  --color-accent-success: var(--p-app-accent-success);
+  --color-accent-help: var(--p-app-accent-help);
+}
+
 @theme {
-  /* Custom width values for extra-large layouts */
-  --container-9xl: 110rem; /* 1260px at base 14px */
+  /* Page container ceiling, 1536px. Tailwind's scale ends at `7xl` 80rem and climbs 8rem a step, so
+   * this is simply where `9xl` falls. It replaces a 110rem that measured 1540px only while the root
+   * was 14px — that root is 16px now, and a layout boundary should not move with typography. */
+  --container-9xl: 96rem;
 
-  /* Premium Typography */
   --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'Playfair Display', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
 
-  /* Custom Premium Colors */
-  --color-stone-900: #1e1e24;
-
-  /* WhatsApp brand green — third-party brand mark, deliberate exception to the
-   * design-token palette (same rationale as DecorativeLine's gradient stops). */
+  /* WhatsApp's own brand green, and the one colour that is deliberately not scheme-aware: a brand
+   * mark has to stay recognisable in both schemes. Not an `accent-*` name because it identifies
+   * someone else's product rather than carrying an intent of ours. */
   --color-whatsapp: #25d366;
   --color-whatsapp-hover: #20bd5a;
 }
 
-/* Use Tailwind's base layer to set global typography defaults */
 @layer base {
-  html {
-    /* Mobile: 16px for better readability on small screens */
-    font-size: 1rem; /* 16px */
-  }
-
-  /* Desktop: 14px for more content density */
-  @media (min-width: 768px) {
-    html {
-      font-size: 0.875rem; /* 14px */
-    }
-  }
-
+  /*
+   * The 14px sits on <body>, not on the root. PrimeNG v22 sizes every component in `rem` against
+   * 16px, so shrinking the root would scale the whole component library down with the text —
+   * smaller hit areas, thinner borders. Here, only unclassed text inherits it.
+   */
   body {
-    line-height: normal;
-    font-family: var(--font-sans);
-    color: var(--color-stone-900);
+    font-size: 0.875rem;
   }
 }
-
-/* ============================================================ */
-/* Luxury design utilities                                       */
-/* ============================================================ */
-@layer utilities {
-  /* Brand-tinted text selection — uses primary-200 from KuyumPreset */
-  ::selection {
-    background-color: var(--p-primary-200);
-    color: inherit;
-  }
-
-  /* Luxury form input style — applied to PrimeNG inputs in auth forms */
-  .child-input-luxury .p-inputtext,
-  .child-input-luxury input {
-    @apply px-4 py-3.5 rounded-xl border-surface-200 hover:border-primary-300 focus:border-primary-500 transition-all shadow-none bg-surface-50/50 focus:bg-surface-0 font-medium placeholder:font-normal;
-  }
-}
-
-/* ============================================================ */
-/* Third-party bug fixes & intentional overrides                */
-/* (unlayered — always wins over @layer rules)                  */
-/* ============================================================ */
 
 /*
- * Restore body scroll-lock after a nested PrimeNG Dialog closes inside the
- * full-screen product-detail Drawer.
- *
- * Root cause: PrimeNG Dialog.onContainerDestroy() unconditionally removes the
- * `p-overflow-hidden` class from <body> as a safety-net, even when a
- * scroll-blocking Drawer is still open.  This rule re-asserts `overflow:hidden`
- * for the exact lifetime of this specific Drawer (identified by its
- * `product-detail-drawer` styleClass + PrimeNG's own `p-drawer-open` state
- * class).  Any other Drawer in the app that does NOT carry this styleClass is
- * unaffected.
+ * The "there is something waiting for you" dot: pending transfers on a nav item, unread events on
+ * the bell, an unread row inside it, either of those on the mobile menu toggle. Shape only — each
+ * caller brings its own colour (the bell's follows the subscription severity) and its own anchoring.
  */
-body:has(.product-detail-drawer.p-drawer-open) {
-  overflow: hidden;
+@utility alert-dot {
+  width: calc(var(--spacing) * 2);
+  height: calc(var(--spacing) * 2);
+  border-radius: calc(infinity* 1px);
+  pointer-events: none;
 }
+
+@layer utilities {
+  /* Selection reuses PrimeNG's highlight pair, so it follows the colour scheme like everything else. */
+  ::selection {
+    background-color: var(--p-highlight-background);
+    color: var(--p-highlight-color);
+  }
+}
+
+/* No third-party overrides live here any more. The drawer scroll-lock bug that used to need one is
+ * fixed at its source by `DrawerScrollBlocker` (`core/ui`), which registers a Drawer in the count
+ * PrimeNG's Dialog consults before releasing the lock. */

@@ -5,6 +5,7 @@
  */
 
 export * from './confirm-dialog.helper';
+export * from './drawer-scroll-blocker.directive';
 export * from './file-download.helper';
 export * from './global-dialog.helper';
 export * from './infinite-scroll.directive';

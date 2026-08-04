@@ -17,6 +17,7 @@ import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
 import { Turnstile } from '@shared/components/turnstile/turnstile';
 import { FieldError, matches, submitToApi } from '@shared/forms';
 import { ButtonDirective } from 'primeng/button';
+import { Divider } from 'primeng/divider';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputPassword } from 'primeng/inputpassword';
 import { InputText } from 'primeng/inputtext';
@@ -28,6 +29,7 @@ import { AuthCard } from '../auth-card/auth-card';
   imports: [
     RouterLink,
     ButtonDirective,
+    Divider,
     FloatLabel,
     InputText,
     InputPassword,
@@ -100,9 +102,7 @@ export class Register {
             turnstileToken: this.turnstileToken() ?? undefined,
           };
 
-          const failure = await submitToApi(field, (o) =>
-            this.apiClient.registerUser(command, o),
-          );
+          const failure = await submitToApi(field, (o) => this.apiClient.registerUser(command, o));
 
           if (failure) {
             // Turnstile tokens are single-use — refresh the widget so the retry gets a fresh one.

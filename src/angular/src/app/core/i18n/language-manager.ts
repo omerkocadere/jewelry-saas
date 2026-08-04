@@ -5,11 +5,37 @@ import { TranslocoService } from '@jsverse/transloco';
 import type { Locale } from 'date-fns';
 import { de, enUS, tr } from 'date-fns/locale';
 import { PrimeNG } from 'primeng/config';
-import { map, Observable, tap } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { getPrimeNGTranslation } from './primeng-locale';
 
 /** BCP 47 locale tag — serves as both the UI language identifier and Angular locale. */
 export type SupportedLang = 'tr-TR' | 'en-US' | 'de-DE';
+
+/** Where an unrecognised tag lands, and what Transloco takes as its default and fallback. */
+export const DEFAULT_LANG: SupportedLang = 'en-US';
+
+interface LanguageOption {
+  readonly label: string;
+  readonly value: SupportedLang;
+  /** Names the asset under `assets/flags/`. */
+  readonly flagCode: string;
+}
+
+/**
+ * The supported languages, in picker display order — and the only list of them. The picker rows,
+ * `normalize()` and Transloco's `availableLangs` all read it, so a fourth language is one row here
+ * plus the two `Record<SupportedLang, …>` tables the compiler then forces you to fill.
+ *
+ * Labels stay in their own language and are never translated: a reader looking for "Deutsch" cannot
+ * find it under "Almanca".
+ */
+// Not `readonly LanguageOption[]`: PrimeNG types `options` as `any[]`, and TypeScript refuses a
+// readonly array there. The fields are readonly, so the rows themselves still cannot be edited.
+export const LANGUAGE_OPTIONS: LanguageOption[] = [
+  { label: 'Türkçe', value: 'tr-TR', flagCode: 'tr' },
+  { label: 'English', value: 'en-US', flagCode: 'us' },
+  { label: 'Deutsch', value: 'de-DE', flagCode: 'de' },
+];
 
 const DATE_FNS_LOCALES: Record<SupportedLang, Locale> = {
   'tr-TR': tr,
@@ -28,46 +54,40 @@ const LANG_STORAGE_KEY = 'ks_lang';
 @Service()
 export class LanguageManager {
   private readonly transloco = inject(TranslocoService);
-  // Use the DOCUMENT token instead of the global `document` to stay SSR-safe.
+  // The DOCUMENT token rather than the global `document`, to stay SSR-safe.
   private readonly document = inject(DOCUMENT);
   private readonly primeNG = inject(PrimeNG);
-  // Declared before `#currentLang`: field initializers run top-down, and getInitialLang() reads it.
+  // Declared before `currentLang`: field initializers run top-down, and getInitialLang() reads it.
   private readonly storage = injectLocalStorage();
 
-  readonly #currentLang = signal<SupportedLang>(this.getInitialLang());
+  /**
+   * The active locale tag. Constant for the page's lifetime — setLanguage() reloads rather than
+   * writing it — but a signal because LOCALE_ID, the pipes and the picker all read it as one.
+   */
+  readonly currentLang = signal<SupportedLang>(this.getInitialLang()).asReadonly();
+
+  readonly currentDateFnsLocale = computed<Locale>(() => DATE_FNS_LOCALES[this.currentLang()]);
 
   /**
-   * Active BCP 47 locale tag as a readonly signal, e.g. 'tr-TR'.
-   * Used directly for LOCALE_ID, Transloco, PrimeNG, and Accept-Language header.
+   * Loads the initial translation file, then applies the locale everywhere that caches it.
+   * Awaited by provideAppInitializer, so none of it races the first render.
    */
-  readonly currentLang = this.#currentLang.asReadonly();
-
-  /** date-fns Locale object derived from the active language. */
-  readonly currentDateFnsLocale = computed<Locale>(() => DATE_FNS_LOCALES[this.#currentLang()]);
-
-  /**
-   * Load translations for the initial language.
-   * Return value is an Observable so Angular APP_INITIALIZER can await it,
-   * guaranteeing translations are available before the first render.
-   */
-  init(): Observable<void> {
-    const lang = this.#currentLang();
-    return this.transloco.load(lang).pipe(
-      // Apply all locale side-effects after the translation file has loaded.
-      tap(() => this.applyLang(lang)),
-      // Project to void: the caller (provideAppInitializer) only needs completion, not the value.
-      map(() => void 0),
-    );
+  async init(): Promise<void> {
+    const lang = this.currentLang();
+    // `defaultValue` because an empty completion must not abort bootstrap: bare `firstValueFrom`
+    // rejects with EmptyError and Angular turns that into a blank page. `lastValueFrom` is not the
+    // way out — it throws the same error on the same input.
+    await firstValueFrom(this.transloco.load(lang), { defaultValue: undefined });
+    this.transloco.setActiveLang(lang);
+    this.primeNG.setTranslation(getPrimeNGTranslation(lang));
+    this.document.documentElement.lang = lang.slice(0, 2);
   }
 
-  /**
-   * Called after a successful profile fetch to sync the language
-   * preference stored in the backend.
-   */
+  /** Adopts the language stored on the backend profile. Reloads the page when it differs. */
   syncFromProfile(preferredLang: string | null | undefined): void {
     if (!preferredLang) return;
     const lang = this.normalize(preferredLang);
-    if (lang !== this.#currentLang()) {
+    if (lang !== this.currentLang()) {
       this.setLanguage(lang);
     }
   }
@@ -83,37 +103,18 @@ export class LanguageManager {
     this.document.defaultView?.location.reload();
   }
 
-  /**
-   * Applies all locale-related side effects for the given language.
-   * Called from init() on first load — setLanguage() triggers a reload instead.
-   *
-   * - Tells Transloco which language is active → injectT() re-renders.
-   * - Updates PrimeNG components (DatePicker, Paginator, etc.).
-   * - Updates <html lang="..."> for accessibility and SEO.
-   */
-  private applyLang(lang: SupportedLang): void {
-    this.transloco.setActiveLang(lang);
-    this.primeNG.setTranslation(getPrimeNGTranslation(lang));
-    this.document.documentElement.lang = lang.slice(0, 2);
-  }
-
   private getInitialLang(): SupportedLang {
     const stored = this.storage.get(LANG_STORAGE_KEY);
     if (stored) return this.normalize(stored);
 
-    // Use document.defaultView instead of the global `navigator` to stay platform-safe.
-    // navigator.language is typed as `string` in TypeScript's DOM lib — never undefined, so the
-    // optional chaining belongs at the window level, not on `.language`.
-    const browser = this.document.defaultView?.navigator.language;
-    return this.normalize(browser);
+    // The `?.` belongs on defaultView, not on `.language`: TypeScript's DOM lib types
+    // navigator.language as `string`, so it is the window that may be missing, never the tag.
+    return this.normalize(this.document.defaultView?.navigator.language);
   }
 
-  /** Maps any language tag (short or BCP47, backend or browser) to a SupportedLang. */
+  /** Maps any language tag (short or BCP 47, backend or browser) to a SupportedLang. */
   private normalize(raw: string | null | undefined): SupportedLang {
-    if (!raw) return 'en-US';
-    const code = raw.slice(0, 2).toLowerCase();
-    if (code === 'tr') return 'tr-TR';
-    if (code === 'de') return 'de-DE';
-    return 'en-US';
+    const code = raw?.slice(0, 2).toLowerCase();
+    return LANGUAGE_OPTIONS.find((o) => o.value.slice(0, 2) === code)?.value ?? DEFAULT_LANG;
   }
 }

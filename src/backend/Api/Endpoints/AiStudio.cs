@@ -95,9 +95,8 @@ public sealed class AiStudio : IEndpointGroup
         group
             .MapGet(DownloadAsset, "assets/{id:int}/download")
             // TResponse=Stream emits a binary response schema, so the generated client keeps the bytes
-            // instead of parsing them as text — mirror of the IFormFile→binary handling on the upload side.
-            // Pinned to `retrievalClient: 'httpClient'` in orval.config.ts: a download is a one-shot
-            // command, not a reactive read.
+            // instead of parsing them as text. One content type only: declaring a second sends Orval
+            // down its Accept-header branch, which never reads the binary schema and hands back a string.
             .Produces<Stream>(StatusCodes.Status200OK, contentType: "image/webp")
             .ProducesProblem(StatusCodes.Status404NotFound);
 

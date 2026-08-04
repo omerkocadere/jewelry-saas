@@ -8,12 +8,7 @@
           <!-- First Name -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
-              <input
-                pInputText
-                id="firstName"
-                class="w-full"
-                [formField]="profileForm.firstName"
-              />
+              <input pInputText id="firstName" class="w-full" [formField]="profileForm.firstName" />
               <label for="firstName">{{ t('profilePage.firstName') }}</label>
             </p-floatlabel>
             <app-field-error [field]="profileForm.firstName" [label]="t('profilePage.firstName')" />
@@ -22,12 +17,7 @@
           <!-- Last Name -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
-              <input
-                pInputText
-                id="lastName"
-                class="w-full"
-                [formField]="profileForm.lastName"
-              />
+              <input pInputText id="lastName" class="w-full" [formField]="profileForm.lastName" />
               <label for="lastName">{{ t('profilePage.lastName') }}</label>
             </p-floatlabel>
             <app-field-error [field]="profileForm.lastName" [label]="t('profilePage.lastName')" />
@@ -97,7 +87,10 @@
               />
               <label for="oldPassword">{{ t('profilePage.currentPassword') }}</label>
             </p-floatlabel>
-            <app-field-error [field]="passwordResetForm.oldPassword" [label]="t('profilePage.currentPassword')" />
+            <app-field-error
+              [field]="passwordResetForm.oldPassword"
+              [label]="t('profilePage.currentPassword')"
+            />
           </div>
 
           <!-- New Password -->
@@ -112,7 +105,10 @@
               />
               <label for="password">{{ t('profilePage.newPassword') }}</label>
             </p-floatlabel>
-            <app-field-error [field]="passwordResetForm.password" [label]="t('profilePage.newPassword')" />
+            <app-field-error
+              [field]="passwordResetForm.password"
+              [label]="t('profilePage.newPassword')"
+            />
           </div>
 
           <!-- Confirm Password -->
@@ -127,7 +123,10 @@
               />
               <label for="confirmPassword">{{ t('profilePage.confirmPassword') }}</label>
             </p-floatlabel>
-            <app-field-error [field]="passwordResetForm.confirmPassword" [label]="t('profilePage.confirmPassword')" />
+            <app-field-error
+              [field]="passwordResetForm.confirmPassword"
+              [label]="t('profilePage.confirmPassword')"
+            />
           </div>
         </div>
 
@@ -152,38 +151,9 @@
       <p-message severity="secondary" size="small" variant="simple">{{
         t('profilePage.languageHint')
       }}</p-message>
-      <div class="flex flex-wrap gap-3">
-        @for (option of languageOptions; track option.value) {
-          @let isActive = currentLang() === option.value;
-          <button
-            pButton
-            [severity]="isActive ? 'primary' : 'secondary'"
-            [variant]="isActive ? undefined : 'outlined'"
-            [disabled]="pendingLang() !== null"
-            [attr.aria-pressed]="isActive"
-            (click)="onLanguageChange(option.value)"
-            size="small"
-            class="rounded-xl font-medium transition-all"
-          >
-            <div class="flex items-center gap-2">
-              @if (pendingLang() === option.value) {
-                <i class="pi pi-spinner pi-spin w-5"></i>
-              } @else {
-                <img
-                  [src]="'assets/flags/' + option.flagCode + '.png'"
-                  [srcset]="'assets/flags/' + option.flagCode + '@2x.png 2x'"
-                  width="20"
-                  height="15"
-                  alt=""
-                  aria-hidden="true"
-                  class="rounded-sm"
-                />
-              }
-              <span>{{ option.label }}</span>
-            </div>
-          </button>
-        }
-      </div>
+      <!-- The save is a round trip, so the control only follows LanguageManager once the server has
+           accepted it; `pending` disables it meanwhile and marks which segment is in flight. -->
+      <app-language-select [pending]="pendingLang()" (langChange)="onLanguageChange($event)" />
     </div>
   </p-card>
 </div>

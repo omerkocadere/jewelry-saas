@@ -6,6 +6,11 @@ const angular = require("angular-eslint");
 
 module.exports = defineConfig([
   {
+    // Generated from the backend's OpenAPI document and rewritten wholesale on every contract
+    // change. Style rules have nothing to enforce in code nobody edits.
+    ignores: ["src/app/core/api/**"],
+  },
+  {
     files: ["**/*.ts"],
     extends: [
       eslint.configs.recommended,

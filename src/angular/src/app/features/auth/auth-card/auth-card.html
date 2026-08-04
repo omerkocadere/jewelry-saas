@@ -78,9 +78,23 @@
         </div>
       </div>
 
+      <!-- `py-1` is the target size, not decoration: the bare text box is 18px, under the 24px
+           WCAG 2.2 AA floor. The padding is invisible here and the row has the room. -->
       <div class="w-full flex justify-between items-center tracking-widest uppercase text-white/60">
-        <a href="https://kuyumsmart.com.tr" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">© 2026 KuyumSmart</a>
-        <a href="https://noktacode.com" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">Noktacode</a>
+        <a
+          href="https://kuyumsmart.com.tr"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="py-1 hover:text-white transition-colors"
+          >© 2026 KuyumSmart</a
+        >
+        <a
+          href="https://noktacode.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="py-1 hover:text-white transition-colors"
+          >Noktacode</a
+        >
       </div>
     </div>
   </div>
@@ -116,33 +130,8 @@
           <!-- Form Content -->
           <ng-content />
 
-          <!-- Language Selector -->
-          <div class="flex justify-center gap-1.5 mt-4 pt-3 border-t border-surface">
-            @for (lang of languageOptions; track lang.value) {
-              @let isActive = currentLang() === lang.value;
-              <button
-                pButton
-                [severity]="isActive ? 'primary' : 'secondary'"
-                [variant]="isActive ? undefined : 'text'"
-                rounded
-                size="small"
-                [attr.aria-pressed]="isActive"
-                (click)="switchLanguage(lang.value)"
-              >
-                <div class="flex items-center gap-1.5 text-xs font-medium">
-                  <img
-                    [src]="'assets/flags/' + lang.flagCode + '.png'"
-                    [srcset]="'assets/flags/' + lang.flagCode + '@2x.png 2x'"
-                    width="16"
-                    height="12"
-                    alt=""
-                    aria-hidden="true"
-                    class="rounded-sm"
-                  />
-                  <span>{{ lang.label }}</span>
-                </div>
-              </button>
-            }
+          <div class="flex justify-center mt-4 pt-3 border-t border-surface">
+            <app-language-select (langChange)="switchLanguage($event)" />
           </div>
         </div>
       </div>
