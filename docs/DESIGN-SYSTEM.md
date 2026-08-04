@@ -56,8 +56,7 @@ Most come from the `tailwindcss-primeui` plugin; `bg-page` and `bg-content` are 
 expose, bridged in `styles.css` via `@theme inline`.
 
 `bg-emphasis` and `bg-highlight` are **pairs** — each sets a background *and* the text colour going on
-it, so a `text-*` beside one has to out-specify it. `bg-highlight` is rarely yours anyway: selection
-lives inside a PrimeNG component that already paints it.
+it, so a `text-*` beside one has to out-specify it.
 
 **Give an element one state class, never two competing ones.** A base `hover:bg-*` plus an active
 class that must beat it is a coin toss — equal specificity, so the winner is whatever Tailwind
