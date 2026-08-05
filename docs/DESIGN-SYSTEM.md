@@ -66,9 +66,9 @@ Brand gold and the five alert states, from the preset's `app.accent` block: `acc
 
 They exist because **a number in the name means a fixed tone**: `amber-800` on `bg-emphasis` is
 6.47:1 light but 2.10:1 dark, and `amber-400` is the reverse. The stops are picked once per scheme in
-`kuyum-preset.ts`, `shared/types/alert-severity.ts` or `shared/types/palette.ts` — never in a feature
-template. Same reason gold buttons carry near-black labels (`amber-950` as `primary.contrastColor`):
-white on gold is 2.15:1. Don't "fix" it.
+`kuyum-preset.ts` and `shared/constants/alert-severity.constants.ts` — never in a feature template.
+Same reason gold buttons carry near-black labels (`amber-950` as `primary.contrastColor`): white on
+gold is 2.15:1. Don't "fix" it.
 
 `surface-0 … surface-950` is a fixed palette, not a theme — `surface-0` is `#ffffff` in *both*
 schemes. Use a number only for a surface that must **not** follow the theme, and comment it.
