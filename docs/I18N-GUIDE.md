@@ -1,6 +1,6 @@
 # Internationalization (i18n) Guide — TR / EN / DE
 
-> **Last Updated**: 2026-04-01  
+> **Last Updated**: 2026-08-04  
 > **Languages**: Turkish (`tr-TR`), English (`en-US`), German (`de-DE`)  
 > **Fallback Language**: English (`en-US`)
 
@@ -20,7 +20,7 @@
    - [API Error Responses (CustomResults)](#37-api-error-responses-customresults)
 4. [Frontend Localization](#4-frontend-localization)
    - [Transloco Configuration](#41-transloco-configuration)
-   - [LanguageService](#42-languageservice)
+   - [LanguageManager](#42-languagemanager)
    - [The `injectT()` Pattern](#43-the-injectt-pattern)
    - [Accept-Language Interceptor](#44-accept-language-interceptor)
    - [PrimeNG Locale](#45-primeng-locale)
@@ -36,7 +36,6 @@
    - [Translate a New Component](#65-translate-a-new-component)
 7. [Design Decisions & Constraints](#7-design-decisions--constraints)
 8. [File Reference](#8-file-reference)
-9. [Future Considerations](#9-future-considerations)
 
 ---
 
@@ -53,7 +52,7 @@ The backend uses [`My.Extensions.Localization.Json`](https://github.com/hishamco
 
 **Scope**: UI text and system messages only. Database content (product names, store names, user-entered data) is **not** translated — see [Design Decisions](#7-design-decisions--constraints).
 
-**Special case**: Product categories are localized server-side via `ILocalizer` in `GetCategoriesQuery`. The cache key includes the current culture so each language gets its own cached copy. The frontend `LookupDataService` reloads categories when Transloco's active language changes.
+**Special case**: Product categories are localized server-side via `ILocalizer` in `GetCategoriesQuery`. The cache key includes the current culture so each language gets its own cached copy. The frontend `LookupData` reloads categories when Transloco's active language changes.
 
 ---
 
@@ -302,16 +301,16 @@ static async Task<IResult> GetProduct(int id, IMediator mediator)
 
 ### 4.1 Transloco Configuration
 
-**Package**: `@jsverse/transloco` v8.2.1
+**Package**: `@jsverse/transloco` v8
 
 Configured in `app.config.ts`:
 
 ```typescript
 provideTransloco({
   config: {
-    availableLangs: ["tr-TR", "en-US", "de-DE"],
-    defaultLang: "en-US",
-    fallbackLang: "en-US",
+    availableLangs: LANGUAGE_OPTIONS.map((o) => o.value),
+    defaultLang: DEFAULT_LANG,
+    fallbackLang: DEFAULT_LANG,
     reRenderOnLangChange: true,
     prodMode: !isDevMode(),
     missingHandler: { useFallbackTranslation: false },
@@ -323,7 +322,7 @@ provideTransloco({
 `TranslocoHttpLoader` loads static JSON files from `/assets/i18n/{lang}.json`:
 
 ```typescript
-@Injectable({ providedIn: "root" })
+@Service()
 export class TranslocoHttpLoader implements TranslocoLoader {
   private readonly http = inject(HttpClient);
 
@@ -335,48 +334,33 @@ export class TranslocoHttpLoader implements TranslocoLoader {
 
 **Locale identifiers**: The project uses **BCP 47** tags throughout the active codebase — `tr-TR`, `en-US`, `de-DE` — not short codes. This aligns with Angular's `LOCALE_ID`, the backend's `LanguageCodes`, and the `Accept-Language` header.
 
-> **Note**: `core/constants/language-codes.ts` exports ISO 639-1 short codes (`tr`, `en`, `de`). This file is a legacy artifact — it is not imported by any active code. The canonical language types are `SupportedLang` in `LanguageService` (BCP 47).
+### 4.2 LanguageManager
 
-### 4.2 LanguageService
-
-**File**: `core/i18n/language.service.ts`
-
-Central service managing the active UI language as a **signal**:
+**File**: `core/i18n/language-manager.ts`
 
 ```typescript
-export type SupportedLang = "tr-TR" | "en-US" | "de-DE";
+export type SupportedLang = 'tr-TR' | 'en-US' | 'de-DE';
 
-@Injectable({ providedIn: "root" })
-export class LanguageService {
-  readonly currentLang: Signal<SupportedLang>; // readonly signal
+@Service()
+export class LanguageManager {
+  readonly currentLang: Signal<SupportedLang>;
+  readonly currentDateFnsLocale: Signal<Locale>;
 
-  init(): Observable<void>; // Called via provideAppInitializer
-  setLanguage(lang: SupportedLang): void; // Persists + page reload
+  async init(): Promise<void>;
+  setLanguage(lang: SupportedLang): void;
   syncFromProfile(preferredLang: string | null | undefined): void;
 }
 ```
 
-**Key behaviors**:
+| Method              | What it does                                                                                              |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| `init()`            | Loads the detected language's file, sets Transloco's active lang, pushes the PrimeNG translation and sets `<html lang>`. Awaited by `provideAppInitializer`, so nothing renders untranslated. |
+| `setLanguage()`     | Saves to `localStorage` (`ks_lang`) and **reloads the page** — required for `LOCALE_ID` to update.         |
+| `syncFromProfile()` | Called after login; if the backend `preferredLanguage` differs from the active one, calls `setLanguage()`.  |
 
-| Method              | What it does                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `init()`            | Loads translation file for the detected language. Returns `Observable<void>` so Angular waits before first render. |
-| `setLanguage()`     | Saves to `localStorage` (`ks_lang`) and **reloads the page** (required for `LOCALE_ID` to update).                 |
-| `syncFromProfile()` | Called after login. If the user's backend `preferredLanguage` differs from current, triggers `setLanguage()`.      |
-
-**Language detection order** (on first load):
-
-1. `localStorage` key `ks_lang`
-2. `navigator.language` (browser language)
-3. Fallback to `en-US`
-
-Browser language normalization: first two characters → `tr` = `tr-TR`, `de` = `de-DE`, anything else = `en-US`.
-
-**Side effects of `applyLang()`**:
-
-- Sets Transloco active language → `injectT()` re-renders
-- Updates PrimeNG translations via `PrimeNG.setTranslation()`
-- Sets `<html lang="xx">` for accessibility/SEO
+**Detection order** (first load): `localStorage` (`ks_lang`) → `navigator.language` → `en-US`.
+Normalization takes the first two characters, so `tr` → `tr-TR`, `de` → `de-DE`, anything else falls
+back.
 
 ### 4.3 The `injectT()` Pattern
 
@@ -443,7 +427,7 @@ Every HTTP request carries the user's language:
 
 ```typescript
 export const languageInterceptor: HttpInterceptorFn = (req, next) => {
-  const lang = inject(LanguageService).currentLang();
+  const lang = inject(LanguageManager).currentLang();
   return next(req.clone({ setHeaders: { "Accept-Language": lang } }));
 };
 ```
@@ -471,7 +455,7 @@ Exports `getPrimeNGTranslation(lang: SupportedLang): Translation` with locale-sp
 - File upload: progress labels, file units
 - First day of week: Monday (TR/DE), Sunday (EN)
 
-Applied by `LanguageService.applyLang()` → `primeNG.setTranslation(...)`.
+Applied by `LanguageManager.init()` → `primeNG.setTranslation(...)`.
 
 ### 4.6 Angular Locale & Formatting Pipes
 
@@ -486,10 +470,10 @@ registerLocaleData(localeDe, "de-DE");
 `LOCALE_ID` is provided dynamically:
 
 ```typescript
-{ provide: LOCALE_ID, useFactory: () => inject(LanguageService).currentLang() }
+{ provide: LOCALE_ID, useFactory: () => inject(LanguageManager).currentLang() }
 ```
 
-Since `LOCALE_ID` is evaluated **once at bootstrap**, `LanguageService.setLanguage()` triggers a page reload to pick up the new locale. This ensures Angular's built-in pipes (`DatePipe`, `CurrencyPipe`, `DecimalPipe`) use the correct locale.
+Since `LOCALE_ID` is evaluated **once at bootstrap**, `LanguageManager.setLanguage()` triggers a page reload to pick up the new locale. This ensures Angular's built-in pipes (`DatePipe`, `CurrencyPipe`, `DecimalPipe`) use the correct locale.
 
 ### 4.7 Route Titles (TranslocoTitleStrategy)
 
@@ -618,7 +602,7 @@ Result: browser tab shows `"Giriş | KuyumSmart"` (TR), `"Login | KuyumSmart"` (
            ▼
 ┌──────────────────────────────┐
 │  provideAppInitializer #3:   │
-│  AuthService.initialize()    │
+│  AuthManager.initialize()    │
 │  Cookie valid?               │
 │  ├─ YES → Fetch profile      │
 │  │  syncFromProfile(pref)    │
@@ -643,10 +627,12 @@ Result: browser tab shows `"Giriş | KuyumSmart"` (TR), `"Login | KuyumSmart"` (
 └──────────────────────────────┘
 ```
 
-**Language selector** is available on:
+**Language selector** — `<app-language-select>` (`core/i18n/language-select/`) in both places. It
+reports the choice; applying it stays with the caller:
 
-- **Auth card** (login/register pages) — flag buttons at the bottom
-- **Profile page** — dropdown (persists preference to backend via `ApplicationUser.PreferredLanguage`)
+- **Auth card** (login/register) — switches immediately
+- **Profile page** — saves to the backend first (`ApplicationUser.PreferredLanguage`), passing
+  `[pending]` so the group disables and spins that segment meanwhile
 
 ---
 
@@ -723,13 +709,17 @@ Add `PropertyName.Name`, `PropertyName.Amount`, and `Validation.Amount.MustBePos
 1. **Backend**: Create `Api/Resources/Localization/AppTranslations.{culture}.json` with all keys translated.
 2. **Backend**: Add the new locale to `LanguageCodes.cs` and the `supported` array in `Program.cs`.
 3. **Frontend**: Create `src/angular/public/assets/i18n/{locale}.json` with all keys translated.
-4. **Frontend**: Add the locale to `availableLangs` in `app.config.ts`.
-5. **Frontend**: Add locale data: `import locale from '@angular/common/locales/{xx}'; registerLocaleData(locale, '{xx-XX}');`
-6. **Frontend**: Add PrimeNG translations in `primeng-locale.ts`.
-7. **Frontend**: Update `LanguageService.normalize()` to map the new language code.
-8. **Frontend**: Add the language option to both language selectors:
-   - `auth-card.ts` (login/register pages)
-   - `user-profile.ts` (profile page — persists to backend via `PreferredLanguage`)
+4. **Frontend**: Add one row to `LANGUAGE_OPTIONS` (`language-manager.ts`) and drop
+   `assets/flags/{flagCode}.png` + `{flagCode}@2x.png`.
+5. **Frontend**: Extend `SupportedLang`, and add the date-fns locale to `DATE_FNS_LOCALES`.
+6. **Frontend**: Register the Angular locale data in `app.config.ts`
+   (`registerLocaleData(locale, '{xx-XX}')`).
+7. **Frontend**: Add the PrimeNG translation in `primeng-locale.ts`.
+
+All seven are required. What you *don't* touch is the UI: `availableLangs`, `normalize()` and both
+language pickers all read `LANGUAGE_OPTIONS`, so step 4 reaches every one of them. Skipping step 6 in
+particular fails loudly and late — `formatNumber` throws `Missing locale data` on the first weight or
+price the new language renders.
 
 ### 6.5 Translate a New Component
 
@@ -776,11 +766,11 @@ Tenants choose a `DisplayCurrency` (`TRY`, `USD`, or `EUR`) stored via `Tenant.P
 | EUR price | `1.234,56 €` | `€1,234.56` | `1.234,56 €` |
 | Weight    | `3,75 gr`    | `3.75 g`    | `3,75 g`     |
 
-Angular's `LOCALE_ID` (set at bootstrap via `LanguageService.currentLang()`) drives built-in pipe formatting. PrimeNG `InputNumber` needs an explicit `[locale]` binding — v22 made it a signal input, so it cannot be defaulted from a directive; every `p-inputnumber` binds the component's `LOCALE_ID`.
+Angular's `LOCALE_ID` (set at bootstrap via `LanguageManager.currentLang()`) drives built-in pipe formatting. PrimeNG `InputNumber` needs an explicit `[locale]` binding — v22 made it a signal input, so it cannot be defaulted from a directive; every `p-inputnumber` binds the component's `LOCALE_ID`.
 
 ### Language Switch Requires Page Reload
 
-`LOCALE_ID` is a DI token evaluated once at bootstrap. Angular's built-in pipes freeze with the initial value. `LanguageService.setLanguage()` persists to `localStorage` and reloads the page so the new `LOCALE_ID` is picked up correctly.
+`LOCALE_ID` is a DI token evaluated once at bootstrap. Angular's built-in pipes freeze with the initial value. `LanguageManager.setLanguage()` persists to `localStorage` and reloads the page so the new `LOCALE_ID` is picked up correctly.
 
 ### User Language Preference
 
@@ -816,76 +806,20 @@ Backend API errors arrive **already localized** in the user's language (via `Acc
 | File                                            | Purpose                                                           |
 | ----------------------------------------------- | ----------------------------------------------------------------- |
 | `core/i18n/inject-t.ts`                         | `injectT()` factory + `TranslateFn` type                          |
-| `core/i18n/language.service.ts`                 | Language management (signal, localStorage, reload)                |
+| `core/i18n/language-manager.ts`                 | Language management (signal, localStorage, reload)                |
 | `core/i18n/language.interceptor.ts`             | `Accept-Language` HTTP interceptor                                |
 | `core/i18n/primeng-locale.ts`                   | PrimeNG `Translation` objects per language                        |
 | `core/i18n/transloco-http.loader.ts`            | Transloco JSON file loader                                        |
 | `core/i18n/transloco-title.strategy.ts`         | Route title translation strategy                                  |
 | `core/i18n/index.ts`                            | Barrel exports                                                    |
-| `core/constants/language-codes.ts`              | ISO 639-1 short codes (legacy — currently unused, see note below) |
-| `core/ui/error.store.ts`                        | Parses localized ProblemDetails for UI display                    |
 | `public/assets/i18n/{tr-TR\|en-US\|de-DE}.json` | Frontend translation files                                        |
 | `app.config.ts`                                 | Transloco provider, `LOCALE_ID`, locale registration              |
-| `core/services/toast.helper.ts`                 | Toast with translated summaries                                   |
-| `core/services/confirm-dialog.helper.ts`        | Confirmation dialogs with translated messages                     |
+| `core/ui/toast.helper.ts`                       | Toast with translated summaries                                   |
+| `core/ui/confirm-dialog.helper.ts`              | Confirmation dialogs with translated messages                     |
 | `core/layout/menu-items.ts`                     | Navigation items accepting `TranslateFn`                          |
 
 ### App Initializer Order (from `app.config.ts`)
 
-1. `LanguageService.init()` — Load translations first (prevents FOUC)
-2. `ThemeService` — Apply theme
-3. `AuthService.initialize()` — Restore session, sync language from profile
-
----
-
-## 9. Future Considerations
-
-### Pluralization Support
-
-Currently deferred. If needed, install `@jsverse/transloco-messageformat`:
-
-```bash
-npm install @jsverse/transloco-messageformat messageformat
-```
-
-```json
-{
-  "products.count": "{count, plural, =0 {No products} one {1 product} other {{count} products}}"
-}
-```
-
-This adds ICU MessageFormat support for complex plural rules.
-
-### RTL Language Support
-
-Adding an RTL language (Arabic, Hebrew) would require:
-
-- CSS `direction: rtl` based on active language
-- PrimeNG RTL configuration
-- Tailwind RTL plugin (`tailwindcss-rtl` or logical properties)
-- Testing all layouts for bidirectional correctness
-
-### Lazy-Loaded Translation Scopes
-
-For large applications, Transloco supports [scoped translations](https://jsverse.github.io/transloco/docs/scope-configuration) loaded per-route. Currently, all translations are in one file per language (~200+ keys). If this grows significantly, splitting into feature scopes (e.g., `admin.json`, `products.json`) could reduce initial bundle size.
-
-### Server-Side User Language Preference in API Responses
-
-`ApplicationUser.PreferredLanguage` is currently used for frontend sync only. A future enhancement could use it server-side: if the `Accept-Language` header is absent or generic, the API could fall back to the user's stored preference for authenticated requests.
-
-### Translation Management Tooling
-
-As the translation file count grows, consider adopting a translation management system (Crowdin, Lokalise, Phrase) for:
-
-- Professional translator workflows
-- Translation memory and consistency
-- Missing key detection
-- Machine-assisted translations with human review
-
-### Hard-Coded Error Fallback Strings
-
-`ApiErrorHandlerService` (the frontend error interceptor) contains a few hard-coded fallback strings for edge cases (generic validation error heading, 403 message, network error). These should be migrated to Transloco keys for full localization coverage.
-
-### Legacy `language-codes.ts` Cleanup
-
-`core/constants/language-codes.ts` exports ISO 639-1 short codes (`tr`, `en`, `de`) and is re-exported from the barrel `index.ts`, but is not imported by any active code. It should be either deleted or updated to use BCP 47 tags consistent with the rest of the codebase.
+1. `LanguageManager.init()` — Load translations first (prevents FOUC)
+2. `ThemeManager` — Apply the stored theme before any render
+3. `AuthManager.initialize()` — Restore session, sync language from profile

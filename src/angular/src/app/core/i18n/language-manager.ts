@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, inject, signal, Service } from '@angular/core';
 import { injectLocalStorage } from '@core/utils/local-storage';
+import type { FlagOption } from '@shared/types';
 import { TranslocoService } from '@jsverse/transloco';
 import type { Locale } from 'date-fns';
 import { de, enUS, tr } from 'date-fns/locale';
@@ -14,13 +15,6 @@ export type SupportedLang = 'tr-TR' | 'en-US' | 'de-DE';
 /** Where an unrecognised tag lands, and what Transloco takes as its default and fallback. */
 export const DEFAULT_LANG: SupportedLang = 'en-US';
 
-interface LanguageOption {
-  readonly label: string;
-  readonly value: SupportedLang;
-  /** Names the asset under `assets/flags/`. */
-  readonly flagCode: string;
-}
-
 /**
  * The supported languages, in picker display order — and the only list of them. The picker rows,
  * `normalize()` and Transloco's `availableLangs` all read it, so a fourth language is one row here
@@ -29,9 +23,10 @@ interface LanguageOption {
  * Labels stay in their own language and are never translated: a reader looking for "Deutsch" cannot
  * find it under "Almanca".
  */
-// Not `readonly LanguageOption[]`: PrimeNG types `options` as `any[]`, and TypeScript refuses a
-// readonly array there. The fields are readonly, so the rows themselves still cannot be edited.
-export const LANGUAGE_OPTIONS: LanguageOption[] = [
+// Not `readonly FlagOption<…>[]`: PrimeNG types `options` as `any[]`, and TypeScript refuses a
+// readonly array there. `LabeledOption`'s fields are readonly, so the rows themselves still cannot
+// be edited — only the array's own length could be, and nothing holds a reference long enough to.
+export const LANGUAGE_OPTIONS: FlagOption<SupportedLang>[] = [
   { label: 'Türkçe', value: 'tr-TR', flagCode: 'tr' },
   { label: 'English', value: 'en-US', flagCode: 'us' },
   { label: 'Deutsch', value: 'de-DE', flagCode: 'de' },

@@ -468,20 +468,6 @@ The handler explicitly clears opposing-mode fields on every update — the clien
 
 ---
 
-## Future Considerations
-
-- **Platinum / other metals**: The `MetalType` enum currently supports Gold and Silver. Adding new metals (e.g. Platinum) requires a new enum value, a new exchange rate pair, and updates to the price-sort expression tree's ternary chain.
-
-- **Multi-currency FixedCost display**: Currently, FixedCost products are converted to the tenant's display currency at query time. A future enhancement could show the original cost currency alongside the converted price.
-
-- **Historical price tracking**: Prices are calculated live from current rates. There is no price history or snapshotting. A future feature could log price snapshots at key events (sale, status change) for audit and analytics.
-
-- **Bulk pricing mode migration**: If a tenant needs to convert many GramBased products to FixedCost (or vice versa), there is no bulk operation. A batch command could be useful for stores transitioning their pricing strategy.
-
-- **Weight unit support**: Currently only grams are supported. Adding troy ounces or other units would require a unit field and conversion in the pricing formula.
-
-- **Tax / VAT integration**: The pricing formula produces a pre-tax selling price. Tax calculation could be added as a post-enrichment step if regulatory requirements demand it.
-
 ---
 
 _Last verified against codebase: April 2026_

@@ -18,7 +18,7 @@ import { AuthManager } from './auth-manager';
  * State management:
  * - No sessionStorage or client-side state duplication.
  * - isImpersonating and user metadata are derived from SessionStore (single source of truth).
- * - On page refresh, AuthService.initialize() → fetchCurrentUserProfile() restores everything.
+ * - On page refresh, AuthManager.initialize() → fetchCurrentUserProfile() restores everything.
  */
 @Service()
 export class ImpersonationManager {

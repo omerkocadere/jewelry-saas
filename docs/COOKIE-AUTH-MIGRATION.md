@@ -145,7 +145,7 @@ ImpersonatorId  // null if not impersonating
 │  ⑤ switchMap → GET /api/Users/profile                                │
 │     Browser automatically sends the cookie                           │
 │  ⑥ Response: UserProfileDto → SessionStore.setUser()                 │
-│  ⑦ LanguageService.syncFromProfile()                                 │
+│  ⑦ LanguageManager.syncFromProfile()                                 │
 │  ⑧ crossTab.broadcast({ type: 'LOGIN' })                            │
 │  ⑨ Router navigates to returnUrl or /home                            │
 └──────────────────────────────────────────────────────────────────────┘
@@ -489,7 +489,7 @@ Store-scoped checks take an argument, so they are methods rather than signals:
 | Status | Handler                | Notes                                                                                                       |
 | ------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
 | 401    | Auth interceptor       | Error interceptor sees 401 first (does nothing, re-throws), auth interceptor catches it and triggers logout |
-| 400    | ErrorStore + toast     | FluentValidation errors from `ValidationBehaviour`                                                          |
+| 400    | ApiErrorHandler toast     | FluentValidation errors from `ValidationBehaviour`                                                          |
 | 402    | Redirect to `/payment` | Subscription inactive — no toast, SubscriptionStore handles banner                                          |
 | 403    | Toast                  | If suspended write attempt: "operations disabled"; else "access denied"                                     |
 | 404    | Toast                  | Dynamic detail from error body                                                                              |
@@ -660,48 +660,33 @@ src/angular/src/app/
 
 ---
 
-## Future Considerations
+## Data Protection
 
-### Data Protection Key Persistence ⚠️
+The auth cookie is encrypted and signed with the Data Protection key ring. Nothing configures it —
+there is no `AddDataProtection()` call anywhere — and that is fine on both targets: under IIS (prod)
+the framework persists the key ring to an HKLM registry key ACLed to the app pool's worker account,
+DPAPI-encrypted; on Azure App Service (the CI test site) to `%HOME%\ASP.NET\DataProtection-Keys`.
+This is *not* the "keys held in memory, everyone logged out on restart" case — that only applies when
+none of the framework's storage conditions match.
 
-No explicit Data Protection key-persistence configuration exists — key storage depends on the hosting environment defaults. On many Linux/Docker hosts without auto-discovery, this effectively means **in-memory storage**: every deploy or server restart invalidates all cookies, forcing all users to re-login.
+**Do not add `PersistKeysTo*` casually.** Specifying an explicit key repository is what makes the
+framework deregister automatic key encryption at rest, so it would need an explicit
+`ProtectKeysWith*` alongside it.
 
-**Recommended actions for production**:
-
-- **Docker/Linux**: `PersistKeysToFileSystem` + volume mount
-- **Azure App Service**: `PersistKeysToAzureBlobStorage` + `ProtectKeysWithAzureKeyVault`
-- **Minimum viable**: `PersistKeysToFileSystem` with a persistent directory
+**The key ring is bound to the content root path**, because the application name is left at its
+default. That is invisible until the path moves. Before a deploy to a versioned release folder, a
+blue/green swap, or an IIS physical-path change, add:
 
 ```csharp
-services.AddDataProtection()
-    .SetApplicationName("KuyumSmart")
-    .PersistKeysToFileSystem(new DirectoryInfo("/keys"))
-    .SetDefaultKeyLifetime(TimeSpan.FromDays(90));
+services.AddDataProtection().SetApplicationName("KuyumSmart");
 ```
 
-### Origin/Referer Validation Middleware
+Without it, that deploy silently invalidates every cookie and logs out every user, with no error
+anywhere. Adding it is also a one-off logout of its own (it changes the discriminator the live
+cookies were written under), so it belongs in the same planned deploy — not before one.
 
-Optional defense-in-depth: validate that `Origin` header on mutating requests matches the allowed domain. Not required for MVP — `SameSite=Lax` + CORS is sufficient.
-
-### Email Confirmation
-
-`RequireConfirmedEmail` is currently `false`. When SMTP is configured, enable it and add the email verification flow.
-
-### Absolute Session Timeout
-
-Current sliding expiration has no absolute timeout — a user who is active every few days can keep a session alive indefinitely. For higher-security environments, add an absolute timeout (e.g., 30 days) after which re-authentication is required regardless of activity. Not needed for B2B store management (the current threat model).
-
-### Mobile App Support
-
-Bearer scheme is already registered by `MapIdentityApi`. A mobile client can call `/api/Users/identity/login` without `?useCookies=true` and receive a Bearer token. No backend changes required.
-
-### Logout — Known Non-Critical Gaps
-
-From the April 2026 logout mechanism review (verdict: prod-ready, keep as-is):
-
-1. **No self-service "sign out everywhere"** — changing password achieves the same effect indirectly (SecurityStamp rotation). Would be implemented by bumping `SessionVersion`.
-2. **No admin "force logout this user" button** — `POST /api/users/{id}/reset-password` implicitly covers this by rotating SecurityStamp.
-3. **No login/logout audit log** — future work for SOC2/GDPR compliance (`LoginAudit` table).
+Separately: DPAPI keys are machine-bound. A second node or a move to another server needs an external
+key ring (Azure Blob, Key Vault, Redis) regardless of the application name.
 
 ---
 

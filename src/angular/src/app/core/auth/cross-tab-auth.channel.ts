@@ -16,7 +16,7 @@ export interface CrossTabAuthMessage {
  * Cross-Tab Authentication Channel — BroadcastChannel transport
  *
  * Pure transport layer: broadcasts and receives auth events across browser tabs.
- * AuthService subscribes to messages$ and orchestrates the actual state changes.
+ * AuthManager subscribes to messages$ and orchestrates the actual state changes.
  *
  * SSR safe: BroadcastChannel is a browser-only API.
  * On the server (SSR) the global BroadcastChannel class does not exist,

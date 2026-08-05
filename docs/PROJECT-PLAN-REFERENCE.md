@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: August 3, 2026
+**Last Updated**: August 4, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [API-CLIENT.md](API-CLIENT.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
 
@@ -26,7 +26,6 @@
 16. [Impersonation](#impersonation)
 17. [Caching Strategy](#caching-strategy)
 18. [Build & Run](#build--run)
-19. [Future Considerations](#future-considerations)
 20. [AI Studio](#ai-studio)
 
 ---
@@ -485,7 +484,7 @@ In-process pub/sub bus for QR inventory scan SSE streams, swappable with Redis P
 
 Background sweep (every 10 min) that auto-cancels QR scan sessions idle longer than 1 hour.
 
-### NotificationService (Singleton)
+### NotificationEventBus (Singleton)
 
 In-process per-user SSE channel bus for real-time notification delivery. See [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md) and [SSE-SCALING.md](SSE-SCALING.md).
 
@@ -579,7 +578,7 @@ Per-tenant computed subscription status cache. Invalidated on VIP flag or subscr
 src/angular/src/app/
 ├── core/
 │   ├── api/            → generated API client (DO NOT edit manually) — one folder per tag:
-│   │                     {tag}.service.ts (HttpClient) + {tag}.resource.ts (httpResource) + models/
+│   │                     {tag}.service.ts (HttpClient, all verbs) + models/
 │   ├── auth/           → AuthManager, ImpersonationManager, guards, cross-tab channel
 │   ├── interceptors/   → apiBaseUrl, credentials, language, auth, subscriptionStatus, error (in that order)
 │   ├── state/          → SessionStore, SubscriptionStore, NavigationStore, TransferAlertsStore
@@ -590,8 +589,9 @@ src/angular/src/app/
 │   ├── services/       → NotificationManager (SSE push)
 │   ├── hardware/       → Barcode scanner, Zebra printing
 │   ├── media/          → CameraManager, camera scanner
-│   ├── constants/      → API endpoints, app roles, error codes, language codes
-│   ├── utils/          → form.utils (controlSignal, rawValueSignal), local-storage, media-query signal, navigation reset
+│   ├── constants/      → API endpoints, app roles, error codes
+│   ├── utils/          → form.utils (controlSignal, rawValueSignal), local-storage, media-query signal,
+│   │                     navigation reset, modal history, view transition
 │   └── data/           → LookupData (categories, karats, stores)
 ├── features/
 │   ├── products/       → ProductList, ProductFormDialog, ProductDetail, ProductTrash, ProductMoveDialog, MarkAsSoldDialog, Kiosk
@@ -606,12 +606,14 @@ src/angular/src/app/
 │   ├── landing/        → Public marketing page
 │   └── home/           → Dashboard/home
 └── shared/
-    ├── ui/             → PageHeader, DialogHeader, FilterPanel, StatCard, SummaryCard, ChartCard, AlertDialog, ImagePreview
-    ├── components/     → FieldErrors, ExchangeRateBar, EntityAutocomplete (+ tenant/user), Turnstile, ExpandPanel
+    ├── ui/             → PageHeader, DialogHeader, FilterPanel, StatCard, SummaryCard, ChartCard,
+    │                     AlertBody, AlertDialog, FlagSelect, ImagePreview
+    ├── components/     → FieldErrors, DecorativeLine, ExchangeRateBar, EntityAutocomplete (+ tenant/user),
+    │                     Turnstile, ExpandPanel, WhatsappButton
     ├── forms/          → submitToApi (Signal Forms → API errors), validators, field-error helpers
     ├── pipes/          → AppCurrencyPipe, GramPipe (locale-aware gram formatting), RelativeTimePipe
-    ├── utils/          → DateRangeBinding, image compression, SSE utils, phone/url helpers
-    ├── types/          → Shared unions (alert severity, palette)
+    ├── utils/          → DateRangeBinding, image compression, SSE utils, relative-time, phone/url helpers
+    ├── types/          → LabeledOption/FlagOption, AlertSeverity + appearance table, PaletteColor
     ├── constants/      → Currency and demo constants
     └── validators/     → Custom form validators
 ```
@@ -624,7 +626,7 @@ src/angular/src/app/
 | Signal-based reactivity | `signal()`, `computed()`, `linkedSignal()`, `debounced()`                                  |
 | Functional DI           | `inject()` over constructor injection                                                      |
 | Template separation     | `templateUrl: './component.html'`                                                          |
-| Reactive reads          | Generated `get*Resource()` (`httpResource`); `rxResource` where the request must be skippable |
+| Reactive reads          | `rxResource({ params, stream })` over the generated service method; `params` → `undefined` fetches nothing |
 | Commands (writes)       | Generated service method + `await lastValueFrom(...)` — `resource` is read-only            |
 | Lazy tables             | `TableState<TDto>` provided per component (never hand-rolled paging/sorting/debounce)       |
 | Translation             | `injectT()` → `t('key')` in templates                                                      |
@@ -660,20 +662,23 @@ src/angular/src/app/
   /inventory/qr-scan/:id   → QrScan (live scanning with SSE push)
   /transfers               → TransferList [transferRoleGuard — TenantAdmin or StockOfficer]
 
-  [adminGuard] /admin/...
-    /users                    → UserManagement
-    /subscription             → SubscriptionReports
-    /tenant-category-settings → TenantCategorySettings
+  [adminGuard] /admin/...            (empty path redirects to reports)
+    /stores                   → StoreList
     /reports                  → Reports
+    /tenant-category-settings → TenantCategorySettings
+    /subscription             → SubscriptionView
+    /users                    → UserManagement
     /settings                 → TenantSettings
 
-  [superAdminGuard] /platform/...
-    /tenants           → TenantManagement
-    /users             → PlatformUserManagement
-    /cache             → CacheManagement
-    /shortcodes        → ShortcodeUtility
-    /dashboard         → Dashboard
+  [superAdminGuard] /platform/...    (empty path redirects to dashboard)
+    /dashboard            → Dashboard
+    /tenants              → TenantManagement
+    /shortcode-utility    → ShortCodeUtility
+    /cache                → CacheManagement
+    /users                → PlatformUserManagement
+    /subscription-plans   → SubscriptionPlans
     /ai-studio-directions → AiStudioDirections (creative direction catalog: thumbnails + activation)
+    /ai-studio-stats      → AiStudioStats
 ```
 
 ### State Management
@@ -689,9 +694,9 @@ src/angular/src/app/
 ### API Integration
 
 Backend OpenAPI spec is the source of truth. **Orval** generates one folder per endpoint tag —
-`{tag}.service.ts` (`HttpClient`, all verbs) and `{tag}.resource.ts` (`httpResource`, GET only) —
-plus one `models/` file per DTO, enum and `*Params` type. Params are a single PascalCase object;
-annotate it with its `Get*Params` type so a renamed backend field becomes a compile error.
+`{tag}.service.ts` (`HttpClient`, all verbs) — plus one `models/` file per DTO, enum and `*Params`
+type. Params are a single PascalCase object; annotate it with its `Get*Params` type so a renamed
+backend field becomes a compile error. No `httpResource` wrappers are emitted.
 
 ```powershell
 # Terminal 1 — keep running
@@ -717,13 +722,17 @@ Two pricing modes: `GramBased` (metal weight × fineness × rate × margin) and 
 
 ## Image Management (S3)
 
-> Full reference — pipeline, frontend compression, size variants, CloudFront CDN, S3 key pattern, orphan handling, configuration: [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
+Upload pipeline: magic-byte validation → AutoOrient → metadata strip → four WebP variants
+(`ProductImageVariant`) → parallel S3 upload, served through CloudFront. The decode/encode core in
+`Infrastructure/Services/Images/` is shared by `ProductImageService` and AI Studio's
+`AiStudioAssetService`, so there is one source standard, not two. The frontend pre-compresses before
+upload and renders through `NgOptimizedImage`, binding one fixed variant per surface.
 
-Upload pipeline: magic byte validation → AutoOrient → metadata strip → 4 WebP variants (`ProductImageVariant`: small/medium Q80 tiles, large + source Q90) → parallel S3 upload. The decode/validate/encode core lives in `Infrastructure/Services/Images/` (`ImageDecoder`, `WebpEncoding`, `ImageErrors`) and is shared by both `ProductImageService` and AI Studio's `AiStudioAssetService` — one Q90 / 2048px source standard (`WebpEncoding.SourceMaxDimension`), no duplicated logic. Frontend pre-compresses to WebP Q90/2048px via the shared `compressImageToWebp` helper (used by product upload **and** AI Studio) before upload (~75–85% bandwidth reduction). Key pattern: `{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp`. Orphan handling is **accept + observe**: a failed S3 delete only leaves cost-only orphans (no integrity risk) and is not actively reclaimed — it is counted once at the storage choke point (`S3ObjectStorage.DeleteManyAsync`) via the `StorageDeletionsFailed` OpenTelemetry counter for monitoring/alerting. Cleanup deletes (`IProductImageService.DeleteProductImagesAsync`, `IAiStudioAssetService.DeleteJobAssetsAsync`) are best-effort/fire-and-forget.
+Failed S3 deletes are **accepted, not reclaimed** — they cost storage but risk no integrity, and are
+counted at the choke point via the `StorageDeletionsFailed` counter for alerting.
 
-**Frontend rendering** uses `NgOptimizedImage` — Small (160px) thumbnails, Medium (640px) grid cards and zoom preview, Large (1600px) detail main image — each surface binding one fixed variant (no responsive `srcset`; the backend already ships only the variant each surface needs). The app-wide `IMAGE_LOADER` is a pass-through (CDN has no on-the-fly resizing), above-the-fold images are marked `priority` for LCP, and a CDN preconnect is a static `<link>` in `index.html`. See [IMAGE-MANAGEMENT.md §8](IMAGE-MANAGEMENT.md#8-frontend-rendering-ngoptimizedimage).
-
----
+> Pipeline detail, variant sizes and quality, the S3 key pattern, CloudFront signing, orphan
+> handling, frontend rendering and configuration: [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
 
 ## Label Generation
 
@@ -881,54 +890,27 @@ HTTPS Redirection → CORS → Static Files → Authentication → Rate Limiter 
 
 ---
 
-## Future Considerations
-
-### Image & Storage
-
-- **BlurHash Placeholders**: Progressive loading UX during image fetch
-- **Automatic Trash Cleanup**: Background job to auto-delete products past 30-day retention
-
-### Labels & Printing
-
-- **Label Designer**: Visual ZPL template builder for tenants
-- **DYMO Direct Printer Integration**: DPL protocol support (Zebra/ZPL already implemented)
-
-### Product Features
-
-- **Bulk Import/Export**: CSV/Excel product import with validation
-- **Product History Timeline**: Audit log showing all state transitions
-- **AI-Enhanced Images**: ✅ Delivered as **AI Studio** — see [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md)
-- **Social Media Publishing**: Facebook, Instagram, X integration for product marketing
-
-### Platform
-
-- **Demo Data Generation**: Automated trial tenant setup with sample products
-- **Tenant Logo Upload**: S3-based tenant branding
-- **User Profile Photos**: S3-based profile images
-- **Email Service**: SMTP integration for email confirmation, password reset, notifications
-- **Impersonation Audit Log**: Persistent `ImpersonationLog` table for compliance (SOC 2, GDPR)
-- **CloudWatch/Application Insights**: Enhanced observability for S3 operations and rate provider health
-
----
-
 ## AI Studio
 
-AI Studio turns a single product photo into creative-direction-driven premium variations, sold via a prepaid credit wallet. It is a self-contained subsystem with its own full reference.
+Turns a single product photo into creative-direction-driven premium variations, sold through a
+prepaid credit wallet. Self-contained subsystem.
 
-> **Full reference (entities, lifecycle, credit math, creative direction catalog, library/export, fal.ai provider, Hangfire orchestration, config): [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md).**
+**Access needs both axes**: the `TenantModules.AiStudio` plan flag (enforced by `IRequiresModule` +
+`ModuleGateBehaviour`, see Application Layer above) *and* a positive credit balance. Module missing →
+403; no credit → 402.
 
-**Access model (two axes):** the `TenantModules.AiStudio` plan flag gates visibility/access — enforced automatically on every job-creation command via the `IRequiresModule` marker + `ModuleGateBehaviour` pipeline behavior (see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md)); a prepaid **credit balance** (decimal: 1.0 credit per standard variation, 1.5 per premium 2K variation, 1.0 per Print/4K upscale) gates generation. Both are required. Failure responses are distinct: module not enabled → 403 `Forbidden`; insufficient credit → 402 `PaymentRequired`; a state conflict like re-upscaling an existing 4K master → 409 `Conflict`.
+**Domain** (`Domain/AiStudio/`): `CreditPackage`, `CreditLot`, `CreditTransaction`, `AiStudioJob`,
+`AiStudioAsset`, `CreativeDirection` — all tenant-scoped except the package catalog.
 
-**Domain (new entities, all under `Domain/AiStudio/`):** `CreditPackage` (catalog), `CreditLot` (`ITenantEntity`, balance source, rowversion, FIFO by expiry), `CreditTransaction` (`ITenantEntity`, immutable ledger), `AiStudioJob` (`ITenantEntity`, forward-only lifecycle), `AiStudioAsset` (`ITenantEntity`, rendered variation with per-variation provenance), `CreativeDirection` (`Domain/AiStudio/Studio/Directions/`, the creative direction catalog: 10 jeweler-facing concrete-presentation directions plus a hidden `auto` row and 3 retired/inactive rows kept for provenance — a loose "world" the composer reinterprets on every generation, not a frozen scene; carries a `SurfaceMode` (`Grounded` / `Seamless` / `ConceptLed`) — the one physical fact the free-text direction sentence cannot state reliably enough to build a prompt on, so the composer picks its contact-shadow/reflection clause from it rather than from the planner's prose; mechanics in Creative layer below).
+**Endpoint groups**: `/api/ai-studio` (jobs, assets, library, link-to-product — `CanManageStore`),
+`/api/ai-studio/credits` (balance, ledger, packages), `/api/ai-studio/directions` (catalog; CRUD is
+SuperAdmin).
 
-**Domain enums (AI Studio):** `AngleFreedom` (`SourceClose` / `Subtle`) sits in `Domain/AiStudio/Studio/AngleFreedom.cs` beside its `AngleBudget` policy — the same pairing as `AiStudioChannel` / `AiStudioChannels` — and is persisted per asset as `AiStudioAsset.Angle` (int; never reorder). `SurfaceMode` sits beside `CreativeDirection` in `Directions/`.
+**Orchestration**: Hangfire (SQL-backed), dashboard at `/hangfire` (SuperAdmin).
+**Provider**: `IAiImageProvider` seam — stub by default, fal.ai in production.
+**Frontend**: `features/ai-studio/`, plus the credit wallet under `features/admin/subscription/` and
+the direction catalog under `features/platform/`.
 
-**Creative layer (render):** a **creative-direction** model (`CreativeDirection`: 10 jeweler-facing concrete-presentation directions plus a hidden `auto` row — each a loose "world" the composer reinterprets on every generation, carrying only a direction sentence + avoid list, with no prop/palette/light pools) feeds a single-brain **deterministic** composer (`ISceneComposer` → `DirectionComposer`, pure, no LLM) backed by the evidence-tagged `JewelryIdentityRules` knowledge base — a vendor-aligned, short prompt (identity lock EARLY + one-sentence closing guard, both language-agnostic; the user-direction is only whitespace-normalized). Set-level diversity comes from `ICreativeSetPlanner` — a vision LLM (Claude Haiku 4.5 default, OpenAI gpt-5-mini config-switchable) that plans all of a job's variations from the source image in one call as structured `CreativeScenePlan`s, and in the same call detects the product's `JewelryType` (ring/necklace/earring/bracelet/set + `Unknown` fallback — category-derived on the product path, vision-detected on the upload path; **no manual type picker**) and `MetalColour` (yellow/white/rose gold/two-tone/other + `Unknown`), the latter feeding a positive metal-colour lock into the render `system_prompt`. A **channel** axis (`AiStudioChannel` → aspect ratio, quality `AiImageTier`, credit cost via the `AiStudioChannels` single source of truth) is fully independent of the look. Each `AiStudioAsset` records provenance (`ModelId`/`Seed`/`ComposedPrompt`/`RecipeJson` (a `RenderRecipe`: direction + `CreativeScenePlan` + angle freedom + the user's free-text direction)/`CreativeDirectionKey`/`Channel`/`Tier`/`JewelryType`) that powers favorites and **recipe-reuse** ("generate in the style of this image" — a saved `RenderRecipe` re-applied to a new product). One universal create flow (direction gallery + always-visible free text); partial success delivers the winners and auto-refunds only the failed variations. Result cards also expose a paid, identity-locked **regenerate** menu (similar / bolder / simpler / different-angle — each a canned iterate-edit) plus a **"product changed"** analytics-only signal (`AiStudioAssetEventType.ProductChanged` via `assets/{id}/product-changed` — no free re-render). Full mechanics: [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) §5.
-
-**API endpoint groups:** `/api/ai-studio` (jobs, `jobs/from-product` (product-path render: the source is an existing `ProductImage`'s stored `_source.webp` copied server-side — no client re-upload; `JewelryType` auto-fills from the product category via `JewelryTypeResolver`), `jobs/edit` (iterate-edit: one finished asset + ONE instruction → a single edited variation; channel/type/cost inherited from the source asset; `AiStudioJob.Kind=Edit` + `SourceAssetId` + `EditInstruction`, background removal skipped, the asset's stored image referenced in place — no S3 copy), `jobs/upscale` (Print/4K: the SAME image pixel-upscaled to a print-grade master via the configured pixel-upscale model — never regenerated; flat 1 credit (`AiStudioChannels.UpscaleCreditCost`); `Kind=Upscale` reuses the edit columns; upscaling an upscale → 409 `AlreadyUpscaled`), channels, `assets/{id}` (single-asset summary: signed URL + channel — refresh-proof edit mode), library, download, delete, favorite, link (optional `replaceProductImageId` = replace flow: the new image takes over the chosen gallery slot, old row removed in the same SaveChanges, old S3 objects cleaned post-commit) — `CanManageStorePolicy` = TenantAdmin + StockOfficer), `/api/ai-studio/credits` (packages CRUD = SuperAdmin, purchase = SuperAdmin, balance = CanManageStoreOrSuperAdmin (everyone who can render sees the wallet), ledger = TenantAdminOrSuperAdmin), `/api/ai-studio/directions` (list = any auth; CRUD + thumbnail upload/remove = SuperAdmin — thumbnails are stored under versioned S3 keys and owned exclusively by the upload/remove endpoints, never passed as raw keys in Create/Update).
-
-**Orchestration:** Hangfire (SQL-backed) — the create handler enqueues via `IAiStudioJobQueue`; `AiStudioJobRunner` composes the render plan + executes; `CreditExpirySweeper` runs daily as a recurring job. Dashboard at `/hangfire` (SuperAdmin only).
-
-**Provider:** `IAiImageProvider` seam — `StubAiImageProvider` (default) or `FalAiImageProvider` (per-tier config-driven edit model, default `fal-ai/nano-banana-2/edit`, + BiRefNet v2 background removal (kept but **default OFF** — `SkipBackgroundRemoval` defaults to `true`, direct-edit), + a configurable pixel upscaler for Print/4K — `UpscaleModelId` (default `fal-ai/seedvr/upscale/image`) / `UpscaleTargetLongEdge` config, factor computed from the actual source size), selected by `AiStudio:Provider` config.
-
-**Frontend:** `features/ai-studio/` (universal create flow in a **gallery-first layout** — the competitor-standard pattern: a top strip for the input & output shape (source photo · channel/format picker · variation count — **no product-type picker**, type is always resolved server-side), the big cover-tile **direction gallery as the center stage** (`direction-picker` — a flat grid of creative directions with description tooltips), and a sticky bottom action bar (always-visible free text · cost + generate); while a job lives the center stage swaps to channel-aspect skeleton cards, then plain numbered ("Variation N") result cards; a "?" header button opens the help drawer (`ai-studio-guide`: how-it-works, source-photo shooting tips, creative directions, credits); partial-success notice; **product mode** via `?productId=` — the product detail's ✨ button opens the page with a gallery source picker, one-click "add to product" on each finished variation, and a replace picker when the 5-image gallery is full; **edit mode** via `?editFrom=` — "Düzenle" on library tiles and result cards collapses the panel to a single instruction box (channel/aspect/cost inherited from the source asset; composes with product mode); **Print/4K** — a "4K" action on library tiles (in-place job + polling + "4K" badge on masters; `IsUpscale` flag) and on result-card hovers, both behind a 1-credit confirm dialog; library with favorites + "generate in this style" + "Düzenle") + `features/admin/subscription/credit-wallet/` (balance card, ledger, manual purchase) + `features/platform/ai-studio-directions/` (SuperAdmin creative direction catalog management: thumbnail upload/replace/remove, direction activation).
+> **Everything else — lifecycle, credit math, the composer and creative-direction model, channels,
+> library/export, provider config, DB schema — is in [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md).**
+> Model ids and config keys live there only; they change too often to mirror here.
