@@ -293,30 +293,3 @@ Backend tarafta QuestPDF + ZPL altyapısı mevcut.
 
 Kuyumculardaki Bluetooth barkod okuyucuların büyük çoğunluğu **HID profili** kullanır — kendini Bluetooth klavye olarak tanıtır. Taranan barkod doğrudan input alanına yazılır. Özel API gerekmez, tüm browser'larda çalışır.
 
----
-
-## Future Considerations
-
-### Maskable İkonlar
-
-Şu anda tüm ikonlar `"purpose": "any"` olarak tanımlı. Android'in adaptif ikon sistemi (daire, kare, teardrop kırpma) için ek `"purpose": "maskable"` ikonlar eklenebilir. Maskable ikonlarda içerik **safe zone** (%80 merkez alan) içinde tutulmalıdır. Ayrı ikon dosyaları oluşturmak gerekir — aynı ikonu hem `any` hem `maskable` olarak kullanmak önerilmez, çünkü `maskable` ikonlar %10 padding ile kırpılır.
-
-### Narrow Screenshot
-
-Manifest'te yalnızca `"form_factor": "wide"` screenshot var. Telefon kullanıcıları için `"form_factor": "narrow"` (dikey/portrait) bir screenshot eklenebilir — Chrome kurulum dialog'unda mobil önizleme olarak gösterilir.
-
-### `theme-color` Tutarlılığı
-
-`index.html` meta tag'i (`#af8c6d`), manifest'teki `theme_color` (`#e2ba6b`) ve KuyumPreset brand rengi (`#F2B749`) üç farklı değere sahip. Tutarlılık için hepsi aynı renge hizalanabilir.
-
-### `lang` Uyumsuzluğu
-
-`<html lang="en">` İngilizce olarak tanımlı, ancak `manifest.webmanifest`'teki `lang` Türkçe (`"tr"`). Bu uyumsuzluk ekran okuyucuları (screen reader) yanlış telaffuz motoruna yönlendirebilir ve SEO sinyallerini karıştırabilir. `index.html`'deki `lang` değeri uygulamanın varsayılan diline göre ayarlanmalıdır.
-
-### `site.webmanifest` Temizliği
-
-`favicon/site.webmanifest` dosyası realfavicongenerator'dan kalan artıktır ve uygulama tarafından referans edilmez. Temizlik amacıyla silinebilir.
-
-### Push Notifications
-
-İleride kampanya/fiyat bildirimleri için Service Worker + Push API kullanılabilir. Bu durumda `ng add @angular/pwa` ile gelen `provideServiceWorker()` altyapısı değerlendirilebilir — ancak yalnızca push için, asset caching için değil.

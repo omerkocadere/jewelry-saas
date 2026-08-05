@@ -1,6 +1,5 @@
 import { formatNumber } from '@angular/common';
-import { inject, Pipe, PipeTransform } from '@angular/core';
-import { LanguageManager } from '@core/i18n';
+import { inject, LOCALE_ID, Pipe, PipeTransform } from '@angular/core';
 
 /**
  * Metal weights render at exactly two decimals app-wide. Exported because a few callers need the
@@ -20,13 +19,15 @@ export function formatGrams(value: number, locale: string): string {
  */
 @Pipe({ name: 'gram' })
 export class GramPipe implements PipeTransform {
-  private readonly locale = inject(LanguageManager).currentLang;
+  // `LOCALE_ID`, not `LanguageManager`: app.config provides the token *from* that signal, so they
+  // are the same string, and this is the token 11 other files already read.
+  private readonly locale = inject(LOCALE_ID);
 
-  // Accepts string in addition to number because some NSwag-generated clients may
-  // surface backend decimal fields as strings depending on serialiser configuration.
-  transform(value: string | number | null | undefined): string {
-    if (value == null) return '';
-    const num = typeof value === 'string' ? Number(value) : value;
-    return Number.isNaN(num) ? '' : formatGrams(num, this.locale());
+  // Guarded on *finite*, not just NaN: these values come from arithmetic (a total over a count that
+  // can be zero), and `formatNumber` renders every non-finite number as "∞" — an empty cell is the
+  // honest answer for a weight that isn't one.
+  transform(value: number | null | undefined): string {
+    if (value == null || !Number.isFinite(value)) return '';
+    return formatGrams(value, this.locale);
   }
 }

@@ -2,10 +2,10 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import type { NotificationDto } from '@core/api/models';
-import { injectT } from '@core/i18n';
+import { injectT, LanguageManager } from '@core/i18n';
 import { NotificationManager } from '@core/services/notification-manager';
 import { SubscriptionStore } from '@core/state';
-import { RelativeTimePipe } from '@shared/pipes/relative-time.pipe';
+import { formatRelativeTime, injectMinuteTick } from '@shared/utils/relative-time';
 import { SubscriptionAlert } from '../subscription-alert';
 // The declarables, not their NgModules: the bell renders inside AppShell, so whatever the modules
 // re-export would ride along in the eager bundle unused. Same reasoning as SubscriptionBanner.
@@ -23,10 +23,11 @@ interface TransferNotificationPayload {
   actorName?: string;
 }
 
-/** A notification paired with its decoded payload, so the template never parses anything. */
+/** A notification paired with its decoded payload and label, so the template never computes. */
 interface NotificationRow {
   notification: NotificationDto;
   payload: TransferNotificationPayload;
+  relativeTime: string;
 }
 
 /** Decodes one row's JSON payload; an empty object for malformed/legacy rows. */
@@ -42,7 +43,7 @@ function parsePayload(notification: NotificationDto): TransferNotificationPayloa
  *  into one icon/popover. The subscription section renders above the transfer list. */
 @Component({
   selector: 'app-notification-bell',
-  imports: [ButtonDirective, Popover, Tooltip, DatePipe, RelativeTimePipe, Message],
+  imports: [ButtonDirective, Popover, Tooltip, DatePipe, Message],
   templateUrl: './notification-bell.html',
 })
 export class NotificationBell {
@@ -56,18 +57,29 @@ export class NotificationBell {
 
   private readonly popover = viewChild.required<Popover>('op');
 
+  private readonly language = inject(LanguageManager);
+  /** "3 minutes ago" has to keep counting while the popover sits open — see `injectMinuteTick`. */
+  private readonly tick = injectMinuteTick();
+
   /**
-   * The feed, with every payload decoded once per list change.
+   * The feed, with every payload decoded and every label built once per list change.
    *
    * The template used to call the parser from an `@let`, which re-ran `JSON.parse` for every row on
    * every change-detection pass of the open popover — for a string that only changes when the SSE
    * stream pushes a new notification.
+   *
+   * The elapsed-time label was a pure pipe, which froze: its input is a fixed timestamp, so Angular
+   * never re-ran it and a row rendered at T+0 still read "less than a minute ago" ten minutes later.
    */
-  protected readonly rows = computed<NotificationRow[]>(() =>
-    this.notificationManager
-      .notifications()
-      .map((notification) => ({ notification, payload: parsePayload(notification) })),
-  );
+  protected readonly rows = computed<NotificationRow[]>(() => {
+    this.tick();
+    const locale = this.language.currentDateFnsLocale();
+    return this.notificationManager.notifications().map((notification) => ({
+      notification,
+      payload: parsePayload(notification),
+      relativeTime: formatRelativeTime(notification.created, locale),
+    }));
+  });
 
   /**
    * The subscription section renders whenever there is a warning — for every role, not only the one

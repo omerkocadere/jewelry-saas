@@ -110,7 +110,7 @@ mesaj geldi
   │    └─ handleRemoteSessionChange()
   │         ├─ fetchCurrentUserProfile()
   │         │    ├─ SessionStore.setUser() (roller profilden türetilir)
-  │         │    ├─ LanguageService.syncFromProfile()
+  │         │    ├─ LanguageManager.syncFromProfile()
   │         │    └─ SuperAdmin ise → SubscriptionStore güncelle
   │         ├─ hata → catchError → EMPTY (sessiz fail, logout yok)
   │         └─ /login veya /register sayfasındaysa → /home redirect
@@ -139,7 +139,7 @@ Bu metot login, cross-tab sync ve app init tarafından ortak kullanılır. Yapt�
 
 1. Backend'den `getProfile()` çağrısı
 2. `SessionStore.setUser()` günceller — roller, `storeId` ve `enabledModules` profilden türetildiği için tek yazma yeterlidir
-3. `LanguageService.syncFromProfile()` ile dil tercihini senkronize eder
+3. `LanguageManager.syncFromProfile()` ile dil tercihini senkronize eder
 4. SuperAdmin ise `SubscriptionStore.updateSubscriptionState('Active', 'Full', null)` — SuperAdmin'in tenant'ı olmadığı için backend subscription header göndermez; bu satır default `PaymentOnly` state'inin üzerine yazar
 
 ---
@@ -197,7 +197,7 @@ SuperAdmin'in bir tenant kullanıcısının oturumunu devralması. Cookie + clai
 | `ImpersonationService.impersonate()`       | `SESSION_UPDATED` | `fetchCurrentUserProfile()` tamamlandıktan sonra (`tap`)          |
 | `ImpersonationService.exitImpersonation()` | `SESSION_UPDATED` | `fetchCurrentUserProfile()` tamamlandıktan sonra (subscribe next) |
 
-> **`onLanguageChange()` broadcast yapmaz.** `LanguageService.setLanguage()` yeni dili `localStorage`'a yazar ve ardından `location.reload()` ile **yalnızca mevcut tab'ı** yeniden yükler. Diğer tab'lar dil değişikliğini **anında görmez** — ancak bir sonraki sayfa yenileme veya yeni tab açılışında `localStorage`'dan güncel dili okurlar. Broadcast yapılmama sebebi: `location.reload()` zaten mevcut tab'ı güncelliyor ve broadcast diğer tab'larda gereksiz cascade tetikleyebilirdi.
+> **`onLanguageChange()` broadcast yapmaz.** `LanguageManager.setLanguage()` yeni dili `localStorage`'a yazar ve ardından `location.reload()` ile **yalnızca mevcut tab'ı** yeniden yükler. Diğer tab'lar dil değişikliğini **anında görmez** — ancak bir sonraki sayfa yenileme veya yeni tab açılışında `localStorage`'dan güncel dili okurlar. Broadcast yapılmama sebebi: `location.reload()` zaten mevcut tab'ı güncelliyor ve broadcast diğer tab'larda gereksiz cascade tetikleyebilirdi.
 
 > `UserProfile` bileşeni (`features/user-profile/`) `core/auth/` dışındadır ancak `AuthService.broadcastSessionUpdate()` aracılığıyla bu mekanizmaya katılır.
 
@@ -230,15 +230,3 @@ SuperAdmin'in bir tenant kullanıcısının oturumunu devralması. Cookie + clai
 | 8   | Hızlı ardışık login/logout                   | `#loggingOut` guard — tutarlı final state                   |
 | 9   | SSR veya BroadcastChannel desteği yok        | Graceful degradation — hiçbir şey kırılmaz                  |
 | 10  | 401 login sayfasında (kötü credentials)      | Logout tetiklenmez, hata login formuna propagate edilir     |
-
----
-
-## Future Considerations
-
-- **Service Worker entegrasyonu:** Proje şu anda manifest-only PWA olarak yapılandırılmış, Service Worker kullanılmıyor. Gelecekte Service Worker eklenirse cookie yönetimiyle etkileşimi test edilmeli. `BroadcastChannel` Service Worker context'inde de çalışır — mevcut yapı yalnızca tab'lar arası iletişim için tasarlanmıştır.
-
-- **Tab-specific state:** Şu anda tüm tab'lar aynı oturumu senkronize ediyor. Gelecekte tab-specific tercihler (farklı tab'da farklı sayfa filtresi vb.) gerekirse, mesaj yapısına `tabId` eklenebilir.
-
-- **Visibility API optimizasyonu:** Arka plan tab'ları `SESSION_UPDATED` aldığında hemen `fetchCurrentUserProfile()` yapıyor. `document.visibilityState === 'hidden'` olan tab'lar için bu çağrı tab ön plana gelene kadar ertelenebilir — gereksiz network trafiğini azaltır.
-
-- **Multi-account desteği:** Farklı tarayıcı profilleri yerine aynı profilde birden fazla hesap desteklenirse, mesaj yapısına `userId` eklenmesi ve tab'ların yalnızca kendi oturumlarını sync etmesi gerekir.

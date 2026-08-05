@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { ErrorCodes, isCredentialEndpoint } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { GlobalDialogHelper, ToastHelper } from '@core/ui';
-import { AlertSeverity } from '@shared/types';
+import type { AlertSeverity } from '@shared/constants/alert-severity.constants';
 import type { ErrorSuppression } from '../http-context';
 import type { ApiProblem } from './http-utils';
 

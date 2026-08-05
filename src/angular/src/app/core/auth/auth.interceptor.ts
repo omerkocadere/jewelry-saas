@@ -19,6 +19,11 @@ import { AuthManager } from './auth-manager';
 // on every request `isApiRequest` handles would just repeat the same result. In production it is
 // `''`, which resolves against `safeParseUrl`'s default base to the page's own origin: the backend
 // serves the app, so API requests are relative.
+//
+// Requires a browser. `safeParseUrl` needs `location` for that default base, and without it this is
+// `null` — which makes `isApiRequest` answer `false` for *every* request, silently disabling the
+// 401→logout path rather than erroring. No SSR/prerender target is configured (angular.json has no
+// server builder), so it cannot happen today; adding one means giving this an explicit origin first.
 const apiOrigin = safeParseUrl(environment.apiUrl);
 
 /**

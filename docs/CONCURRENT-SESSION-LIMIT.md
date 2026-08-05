@@ -305,7 +305,7 @@ Sessions issued before `SessionVersion` was deployed do not carry the `"sv"` cla
 
 ### Logout
 
-`SessionVersion` is **not incremented on logout.** Logout only deletes the current device's cookie. If the user is logged in on another device, that session is not affected. "Sign out everywhere" is a future feature (see §Future Extensions).
+`SessionVersion` is **not incremented on logout.** Logout only deletes the current device's cookie. If the user is logged in on another device, that session is not affected. There is no "sign out everywhere" — changing the password is the indirect route, since it rotates the SecurityStamp.
 
 ---
 
@@ -325,16 +325,3 @@ Sessions issued before `SessionVersion` was deployed do not carry the `"sv"` cla
 | `src/angular/src/app/core/auth/auth-manager.ts`                                | Uses the generated `UsersService` for login                      |
 | `src/backend/Infrastructure/Data/Migrations/`                                  | `AddSessionVersionToApplicationUser`                             |
 | 6 × localization files                                                     | `Auth.Login.SessionTakenOver` / `auth.sessionTakenOver`          |
-
----
-
-## Future Extensions
-
-The current implementation is intentionally minimal (one active session per user, no admin visibility). The same infrastructure supports:
-
-1. **N > 1 concurrent sessions per user** — replace `SessionVersion` with a `UserSession` table (UserId, SessionId, DeviceLabel, CreatedAt). Add plan-level `MaxConcurrentSessionsPerUser` config.
-2. **"Active sessions" admin panel** — fed from the `UserSession` table; one-click force-logout per device.
-3. **"Sign out from all devices" self-service** — user triggers `SessionVersion += 1` from their own profile page.
-4. **Login audit log** — `LoginAudit` table (userId, IP, User-Agent, timestamp). Required for SOC2/GDPR compliance.
-5. **Kiosk account exemption** — `ApplicationUser.IsKioskAccount = true` flag; `SessionVersionStampValidator` skips the check for these accounts.
-6. **Per-tenant session policy** — `Tenant.MaxConcurrentSessionsPerUser` config for tenants that need multi-device flexibility.

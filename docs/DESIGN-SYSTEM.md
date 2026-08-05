@@ -1,42 +1,34 @@
 # KuyumSmart Design System
 
-Data-dense, but it should feel like a high-end atelier rather than a back-office CRUD app:
+Data-dense, but it should feel like a high-end atelier, not a back-office CRUD app:
 
 1. **A PrimeNG component before anything hand-built.**
-2. **Gold is earned.** Primary actions, brand marks, active states. Never decoration.
-3. **Depth comes from shadow, never from a colored background.**
-4. **White space is the luxury.** Tables already carry the density; let everything else breathe.
+2. **Gold is earned** — primary actions, brand marks, active states. Never decoration.
+3. **Depth comes from shadow**, never from a coloured background.
+4. **White space is the luxury.** Tables carry the density; let everything else breathe.
 
 ---
 
 ## PrimeNG first
 
-**Every piece of UI starts as a PrimeNG component**; hand-built markup is the fallback. A component
-we don't write is one we don't maintain — colours, radius, spacing, focus ring, keyboard handling
-and dark mode all track upstream for free.
+**Every piece of UI starts as a PrimeNG component.** One we don't write is one we don't maintain —
+colours, radius, focus ring, keyboard handling and dark mode track upstream for free. Search
+`#primeng` first (105 components; assume one exists until the search says otherwise). **Cosmetic
+differences never justify rejecting one** — radius and padding *are* the design language.
 
-Search `#primeng` before writing markup — it carries 105 components, so assume one exists until the
-search says otherwise. **Cosmetic differences never justify rejecting one**: radius, padding and
-border-vs-shadow are the component's design language, and matching it is the point.
+**`pt` is the escape hatch, not the exit.** Classes passed through it merge with PrimeNG's own —
+`[pt]="{ body: { class: 'min-h-0 flex-1' } }"` beside a plain `class` on the host.
 
-**`pt` is the escape hatch, not the exit.** Classes passed through it merge with PrimeNG's own:
-
-```html
-<p-card class="lg:h-full lg:min-h-0"
-        [pt]="{ body: { class: 'min-h-0 flex-1' }, content: { class: 'flex min-h-0 flex-1 flex-col' } }">
-```
-
-**Hand-build only when the component genuinely doesn't fit, and comment why.** Two cases qualify: no
-component exists for the job (page chrome, translucent surfaces, tiles needing `hover:` states), or
-`pt` would undo everything the component contributes.
+**Hand-build only when the component genuinely doesn't fit, and comment why** — either nothing exists
+for the job (page chrome, translucent surfaces), or `pt` would undo everything it contributes.
 
 ---
 
 ## Colour
 
-Fifteen names cover the app. Every one resolves to a token carrying `light-dark()`, so they follow
-the colour scheme on their own: **`dark:` never appears in a template.** Needing it means you reached
-for the wrong name.
+Fifteen names cover the app, each a token carrying `light-dark()` — so they follow the colour scheme
+themselves and **`dark:` never appears in a template**. Needing it means you reached for the wrong
+name.
 
 ### Tier 1 — nine semantic names
 
@@ -52,16 +44,15 @@ for the wrong name.
 | Brand action                 | `bg-primary` + `text-primary-contrast` |
 | Corner radius                | `rounded-border`                       |
 
-Most come from the `tailwindcss-primeui` plugin; `bg-page` and `bg-content` are the two it doesn't
-expose, bridged in `styles.css` via `@theme inline`.
+Most come from `tailwindcss-primeui`; `bg-page` and `bg-content` are bridged in `styles.css` via
+`@theme inline`.
 
-`bg-emphasis` and `bg-highlight` are **pairs** — each sets a background *and* the text colour going on
-it, so a `text-*` beside one has to out-specify it.
+`bg-emphasis` and `bg-highlight` are **pairs** — each sets a background *and* the text colour on it,
+so a `text-*` beside one has to out-specify it.
 
-**Give an element one state class, never two competing ones.** A base `hover:bg-*` plus an active
-class that must beat it is a coin toss — equal specificity, so the winner is whatever Tailwind
-emitted last (`hover:bg-yellow-100` silently loses to `hover:bg-emphasis`). Pick the whole set by
-state instead, the way `NAV_ROW_IDLE`/`NAV_ROW_ACTIVE` do.
+**One state class per element, never two competing.** A base `hover:bg-*` plus an active class that
+must beat it is a coin toss — equal specificity, so the winner is whatever Tailwind emitted last.
+Pick the whole set by state, the way `NAV_ROW_IDLE` / `NAV_ROW_ACTIVE` do.
 
 ### Tier 2 — six accent names
 
@@ -69,30 +60,18 @@ Brand gold and the five alert states, from the preset's `app.accent` block: `acc
 `accent-error`, `accent-warn`, `accent-info`, `accent-success`, `accent-help`.
 
 ```html
-<i class="pi pi-exclamation-circle text-accent-warn"></i>
-
 <!-- a tinted panel: surface, border and text all from the one accent -->
 <div class="bg-accent-warn/10 border border-accent-warn/30 text-accent-warn">…</div>
 ```
 
-They exist because **a number in the name means a fixed tone** — `amber-800` on `bg-emphasis` is
+They exist because **a number in the name means a fixed tone**: `amber-800` on `bg-emphasis` is
 6.47:1 light but 2.10:1 dark, and `amber-400` is the reverse. The stops are picked once per scheme in
-`kuyum-preset.ts`.
+`kuyum-preset.ts` and `shared/constants/alert-severity.constants.ts` — never in a feature template.
+Same reason gold buttons carry near-black labels (`amber-950` as `primary.contrastColor`): white on
+gold is 2.15:1. Don't "fix" it.
 
-**So a numbered stop in a feature template is the smell.** It belongs in `kuyum-preset.ts`,
-`shared/types/alert-severity.ts` or `shared/types/palette.ts` — or, on a component with a `severity`
-prop, in the prop.
-
-### Both tiers
-
-- **No raw hex, `rgb()` or `rgba()` in `src/`.** PrimeNG's primitive palettes and Tailwind's defaults
-  are the same colours (`{amber.500}` ≡ `amber-500` ≡ `#f59e0b`). For a tint, mix the token:
-  `color-mix(in srgb, var(--p-primary-400) 22%, transparent)`.
-- **`surface-0 … surface-950` is banned in templates.** A fixed palette, not a theme: `surface-0` is
-  `#ffffff` in *both* schemes and the rest is `light-dark({slate.N}, {zinc.N})` — same lightness
-  either way. Use a number only for a surface that must **not** follow the theme, and comment it.
-- **Gold buttons carry near-black labels** (`amber-950`, set as `primary.contrastColor`). White on
-  gold is 2.15:1 light and 1.67:1 dark. Don't "fix" it to white.
+`surface-0 … surface-950` is a fixed palette, not a theme — `surface-0` is `#ffffff` in *both*
+schemes. Use a number only for a surface that must **not** follow the theme, and comment it.
 
 ---
 
@@ -105,30 +84,23 @@ cells `text-sm`, captions `text-xs`.
 root, so moving it rescales the whole library, hit areas and border widths included; the 14px sits on
 `body`, reaching unclassed text only.
 
-Dense screens use the component's own `size="small"`; one roomy element drops a stop on Tailwind's
-scale. **Never rescale globally** — not the root, not `--spacing`.
+Dense screens use the component's own `size="small"`. **Never rescale globally** — not the root, not
+`--spacing`.
 
 ---
 
 ## Components
 
-**Buttons are the `pButton` directive on a native `<button>`.** Icon and label are content, not
-inputs. A busy button is `[disabled]` with its icon swapped for `pi pi-spin pi-spinner`.
+**Buttons are the `pButton` directive on a native `<button>`**, with the icon and label as *content*,
+not inputs: `<button pButton severity="danger"><i class="pi pi-trash"></i>{{ t('common.delete') }}</button>`.
+A busy button is `[disabled]` with its icon swapped for `pi pi-spin pi-spinner`.
 
-```html
-<button pButton severity="danger" (click)="remove()">
-  <i class="pi pi-trash"></i>
-  {{ t('common.delete') }}
-</button>
-```
-
-**Alert and confirm dialogs use `<app-alert-body>`** for the accent line, icon, title and message.
-
-**Overlays append to the body globally** (`overlayAppendTo` in `providePrimeNG`) — don't repeat
-`appendTo="body"`.
-
-**`alert-dot`** (named utility in `styles.css`) is the "something is waiting for you" dot on an icon.
-Size and shape only — pair it with an `accent-*` background and your own positioning.
+- **`<app-alert-body>`** — the accent line, icon, title and message of alert and confirm dialogs.
+- **`<app-flag-select>`** — any picker whose options carry a flag (language, display currency). Bind
+  `value` to `pending ?? theSavedValue`, never the saved value alone; its class doc says why.
+- **`alert-dot`** (named utility in `styles.css`) — the "something is waiting for you" dot. Size and
+  shape only; pair it with an `accent-*` background and your own positioning.
+- **Overlays append to the body globally** (`overlayAppendTo`) — don't repeat `appendTo="body"`.
 
 ### Error & empty states
 
@@ -136,9 +108,8 @@ A fixed standard — never invent an alternative.
 
 **Error:** `<p-message severity="error" class="w-full">{{ t('page.loadError') }}</p-message>`
 
-**Empty:**
-
 ```html
+<!-- Empty -->
 <div class="flex flex-col items-center justify-center py-12 gap-3">
   <i class="pi pi-inbox text-5xl text-muted-color"></i>
   <p class="text-muted-color font-medium text-sm">{{ t('page.empty') }}</p>
@@ -163,21 +134,22 @@ A fixed standard — never invent an alternative.
 Motion is restrained: 200–300ms for layout, 400ms+ only for deliberate moments like modals. Colour
 alone never carries meaning — pair it with text or an icon.
 
-Touch targets are **24×24 px** (WCAG 2.2 AA); PrimeNG's `small` icon button is 28px, so dense UI needs
-nothing special. Never an invisible hit-area expander — its overlap fires the wrong button. Crowding
-is the real defect: add gap when a row is tight, and give a destructive action extra room.
+Touch targets are **24×24 px** (WCAG 2.2 AA); PrimeNG's `small` icon button is 28px, so dense UI
+needs nothing special. Never an invisible hit-area expander — its overlap fires the wrong button.
+Crowding is the real defect: add gap when a row is tight, and give a destructive action extra room.
 
 ---
 
 ## Dark mode
 
-**On, app-wide**, off one class: `ThemeManager` puts `.dark` on `<html>` → PrimeNG's
-`darkModeSelector` turns that into `color-scheme: dark` → every token is a native `light-dark()` that
-reads it. Components, all fifteen names, and the browser's own form controls flip together.
+**On, app-wide**, off one class: `ThemeManager` puts `.dark` on `<html>`, PrimeNG's
+`darkModeSelector` turns that into `color-scheme: dark`, and every token is a native `light-dark()`
+that reads it — components, all fifteen names and native form controls flip together.
 
 The preference is `light | dark | system` in `localStorage` (`ks-theme`), defaulting to `system` and
 tracking OS changes live. The control sits in the user menu; the kiosk carries its own, being outside
 the app shell.
 
-**Deliberate exceptions**, each commented where it appears: the auth hero panel, the landing CTA band,
-and the dark scrims over AI Studio imagery.
+**No exceptions:** `dark:` appears in no template. For a tint that must follow the scheme, take a
+token at an opacity — `text-(--p-text-color)/10`, `bg-accent-warn/10` — never a
+`black/10 dark:white/10` pair.

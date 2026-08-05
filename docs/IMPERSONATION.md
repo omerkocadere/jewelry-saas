@@ -27,7 +27,6 @@ SuperAdmin users can temporarily assume any tenant user's identity to see the ap
   - [Cross-Tab Synchronization](#cross-tab-synchronization)
 - [Security Model](#security-model)
 - [API Reference](#api-reference)
-- [Future Considerations](#future-considerations)
 
 ---
 
@@ -492,7 +491,7 @@ During impersonation, all Application query handlers automatically scope to the 
 
 ### Audit
 
-There is currently no structured audit log. The `ImpersonateUserCommand` and `ExitImpersonationCommand` handlers are automatically logged by `LoggingBehaviour` (Application pipeline). See [Future Considerations](#future-considerations) for planned audit improvements.
+There is currently no structured audit log. The `ImpersonateUserCommand` and `ExitImpersonationCommand` handlers are automatically logged by `LoggingBehaviour` (Application pipeline).
 
 ---
 
@@ -522,27 +521,3 @@ There is currently no structured audit log. The `ImpersonateUserCommand` and `Ex
 | ---- | ------------------------------------------------- |
 | 400  | No `impersonator_id` claim in the current session |
 | 404  | Original SuperAdmin not found (edge case)         |
-
----
-
-## Future Considerations
-
-### Structured Audit Log
-
-Persist impersonation events for compliance and traceability:
-
-- `ImpersonationAuditLog` entity with `ImpersonatorId`, `TargetUserId`, `TargetTenantId`, `StartedAt`, `EndedAt`, `IpAddress`
-- Queryable audit history UI in the SuperAdmin platform panel
-- Configurable retention policy (e.g., 90 days, 1 year)
-
-### Impersonation Duration Limit
-
-Consider enforcing a maximum impersonation session duration (e.g., 1 hour) to prevent forgotten sessions. Could be implemented via a claim with an expiry timestamp checked by middleware, or a background job that invalidates stale impersonation cookies.
-
-### Read-Only Impersonation Mode
-
-A "view-only" mode where the SuperAdmin can see the user's experience but cannot perform mutations (create, update, delete). Would prevent accidental data changes during support sessions. Could use a claim flag checked in a global action filter or middleware.
-
-### Cleanup of Unused Domain Errors
-
-`ImpersonationErrors.UserDeleted` and `ImpersonationErrors.TokenGenerationFailed` are defined but never triggered by current handlers. They can be removed in a future cleanup pass, or kept as domain safety nets if future flows are expected to use them.
