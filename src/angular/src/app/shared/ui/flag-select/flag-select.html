@@ -1,0 +1,28 @@
+<p-selectbutton
+  size="small"
+  [options]="options()"
+  optionLabel="label"
+  optionValue="value"
+  [allowEmpty]="false"
+  [disabled]="pending() !== null"
+  [attr.aria-label]="label()"
+  [ngModel]="value()"
+  (ngModelChange)="valueChange.emit($event)"
+>
+  <ng-template #item let-option>
+    @if (pending() === option.value) {
+      <i class="pi pi-spinner pi-spin"></i>
+    } @else {
+      <img
+        [src]="'assets/flags/' + option.flagCode + '.png'"
+        [srcset]="'assets/flags/' + option.flagCode + '@2x.png 2x'"
+        width="16"
+        height="12"
+        alt=""
+        aria-hidden="true"
+        class="rounded-sm"
+      />
+    }
+    <span class="text-xs font-medium">{{ option.label }}</span>
+  </ng-template>
+</p-selectbutton>

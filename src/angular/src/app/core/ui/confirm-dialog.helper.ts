@@ -3,7 +3,7 @@ import { LanguageManager, injectT } from '@core/i18n';
 import { Observable, finalize, take } from 'rxjs';
 import { ToastHelper } from './toast.helper';
 import { ButtonSeverity } from 'primeng/types/button';
-import type { AlertSeverity } from '@shared/constants/alert-severity.constants';
+import type { AlertSeverity } from '@core/constants';
 
 interface ConfirmationConfig {
   // Required: dialog display

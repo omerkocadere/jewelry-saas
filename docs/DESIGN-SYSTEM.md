@@ -66,7 +66,7 @@ Brand gold and the five alert states, from the preset's `app.accent` block: `acc
 
 They exist because **a number in the name means a fixed tone**: `amber-800` on `bg-emphasis` is
 6.47:1 light but 2.10:1 dark, and `amber-400` is the reverse. The stops are picked once per scheme in
-`kuyum-preset.ts` and `shared/constants/alert-severity.constants.ts` — never in a feature template.
+`kuyum-preset.ts` and `core/constants/alert-severity.constants.ts` — never in a feature template.
 Same reason gold buttons carry near-black labels (`amber-950` as `primary.contrastColor`): white on
 gold is 2.15:1. Don't "fix" it.
 
@@ -101,6 +101,20 @@ A busy button is `[disabled]` with its icon swapped for `pi pi-spin pi-spinner`.
 - **`alert-dot`** (named utility in `styles.css`) — the "something is waiting for you" dot. Size and
   shape only; pair it with an `accent-*` background and your own positioning.
 - **Overlays append to the body globally** (`overlayAppendTo`) — don't repeat `appendTo="body"`.
+- **Dialogs size themselves with `styleClass="w-full max-w-lg"`**, not `[style]="{ width: '500px' }"`
+  — a fixed pixel width is wider than a phone. Nine dialogs still carry one; convert on touch.
+
+**No dialog ever reaches the edge of the screen.** `.p-dialog-mask` carries `padding-inline: 1rem`
+in `styles.css`, so every dialog keeps a 16px gutter no matter what width it asks for. This is not
+cosmetic: a modal that fills a phone reads as a *new page*, and the reflex on a new page is Back —
+which does not close a dialog, it leaves the screen and takes whatever was typed with it. Only the
+product detail modal wires `injectModalHistorySync` (`core/utils/modal-history.utils.ts`); for the
+other 22, Back is a one-way exit.
+
+The gutter is on the mask rather than a `max-width` on the dialog on purpose. A global `max-width`
+has to outrank each dialog's own `max-w-*` to apply at all, and then it *replaces* that value
+instead of capping it — measured: a `max-w-lg` dialog grew from 512px to 736px at a 768px viewport.
+Padding the flex container leaves every dialog's own sizing intact and just gives it less room.
 
 ### Error & empty states
 

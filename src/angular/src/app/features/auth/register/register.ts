@@ -1,21 +1,13 @@
 import { Component, inject, signal, viewChild } from '@angular/core';
-import {
-  email,
-  form,
-  FormField,
-  FormRoot,
-  maxLength,
-  minLength,
-  required,
-} from '@angular/forms/signals';
+import { apply, email, form, maxLength, schema } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import type { DisplayCurrency, RegisterUserCommand } from '@core/api/models';
 import { UsersService } from '@core/api/users/users.service';
 import { AuthManager } from '@core/auth';
 import { injectT } from '@core/i18n';
 import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
-import { Turnstile } from '@shared/components/turnstile/turnstile';
-import { FieldError, matches, submitToApi } from '@shared/forms';
+import { Turnstile } from './turnstile/turnstile';
+import { SIGNAL_FORM, matches, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { ButtonDirective } from 'primeng/button';
 import { Divider } from 'primeng/divider';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -23,6 +15,18 @@ import { InputPassword } from 'primeng/inputpassword';
 import { InputText } from 'primeng/inputtext';
 import { SelectButton } from 'primeng/selectbutton';
 import { AuthCard } from '../auth-card/auth-card';
+
+/**
+ * Registration creates a tenant and its first store, and `RegisterUserCommandValidator` names both
+ * the same way — `NotEmpty().MaximumLength(200)` — so the rule is written once.
+ *
+ * No minimum length: the server accepts a one-character name, and a floor the backend never asks
+ * for is the UI rejecting valid input on its own authority.
+ */
+const ORGANISATION_NAME = schema<string>((path) => {
+  requiredWhenTouched(path);
+  maxLength(path, 200);
+});
 
 @Component({
   selector: 'app-register',
@@ -36,9 +40,7 @@ import { AuthCard } from '../auth-card/auth-card';
     AuthCard,
     SelectButton,
     Turnstile,
-    FormField,
-    FormRoot,
-    FieldError,
+    SIGNAL_FORM,
   ],
   templateUrl: './register.html',
 })
@@ -66,25 +68,23 @@ export class Register {
   protected readonly registerForm = form(
     this.signup,
     (path) => {
-      required(path.tenantName);
-      minLength(path.tenantName, 2);
-      maxLength(path.tenantName, 200);
+      apply(path.tenantName, ORGANISATION_NAME);
+      apply(path.storeName, ORGANISATION_NAME);
 
-      required(path.storeName);
-      minLength(path.storeName, 2);
-      maxLength(path.storeName, 200);
-
-      required(path.email);
+      requiredWhenTouched(path.email);
       email(path.email);
       maxLength(path.email, 256);
 
-      required(path.password);
-      minLength(path.password, 6);
+      newPassword(path.password);
 
-      required(path.confirmPassword);
+      // No length rule on the confirmation — it is correct exactly when it equals the password, and
+      // a second "too short" message under it would just double up on the one above.
+      requiredWhenTouched(path.confirmPassword);
       matches(path.confirmPassword, path.password, 'passwordMismatch');
 
-      required(path.preferredCurrency);
+      // No rule on the currency. It is seeded to TRY and its `p-selectbutton` is `[allowEmpty]="false"`,
+      // which makes clicking the selected option a no-op (`SelectButton.onOptionSelect` returns early),
+      // so the field cannot be emptied and a `required` here could never fire.
     },
     {
       submission: {

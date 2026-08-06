@@ -11,7 +11,7 @@ import { isCredentialEndpoint } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { environment } from '@environments/environment';
-import { safeParseUrl } from '@shared/utils/url.utils';
+import { safeParseUrl } from '@core/utils/url.utils';
 import { EMPTY, Observable, catchError, throwError } from 'rxjs';
 import { AuthManager } from './auth-manager';
 

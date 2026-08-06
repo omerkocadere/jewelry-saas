@@ -589,9 +589,10 @@ src/angular/src/app/
 │   ├── services/       → NotificationManager (SSE push)
 │   ├── hardware/       → Barcode scanner, Zebra printing
 │   ├── media/          → CameraManager, camera scanner
-│   ├── constants/      → API endpoints, app roles, error codes
+│   ├── constants/      → API endpoints, app roles, error codes, alert severities + appearance table,
+│   │                     role display table (label key + tag severity, precedence order)
 │   ├── utils/          → form.utils (controlSignal, rawValueSignal), local-storage, media-query signal,
-│   │                     navigation reset, modal history, view transition
+│   │                     navigation reset, modal history, view transition, url, SSE, relative-time
 │   └── data/           → LookupData (categories, karats, stores)
 ├── features/
 │   ├── products/       → ProductList, ProductFormDialog, ProductDetail, ProductTrash, ProductMoveDialog, MarkAsSoldDialog, Kiosk
@@ -607,16 +608,20 @@ src/angular/src/app/
 │   └── home/           → Dashboard/home
 └── shared/
     ├── ui/             → PageHeader, DialogHeader, FilterPanel, StatCard, SummaryCard, ChartCard,
-    │                     AlertBody, AlertDialog, FlagSelect, ImagePreview
-    ├── components/     → FieldErrors, DecorativeLine, ExchangeRateBar, EntityAutocomplete (+ tenant/user),
-    │                     Turnstile, ExpandPanel, WhatsappButton
-    ├── forms/          → submitToApi (Signal Forms → API errors), validators, field-error helpers
-    ├── pipes/          → AppCurrencyPipe, GramPipe (locale-aware gram formatting), RelativeTimePipe
-    ├── utils/          → DateRangeBinding, image compression, SSE utils, relative-time, phone/url helpers
-    ├── types/          → LabeledOption/FlagOption, AlertSeverity + appearance table, PaletteColor
-    ├── constants/      → Currency and demo constants
-    └── validators/     → Custom form validators
+    │                     AlertDialog, FlagSelect, ImagePreview, DecorativeLine, WhatsappButton
+    │                     — the one folder for reusable components, barrel at index.ts
+    ├── forms/          → SIGNAL_FORM bundle, submitToApi (Signal Forms → API errors), validators,
+    │                     ValidationMessage; the reactive-* pair serves the screens still on FormGroup
+    ├── pipes/          → AppCurrencyPipe, GramPipe (locale-aware gram formatting)
+    ├── utils/          → DateRangeBinding, image compression, phone helpers
+    ├── types/          → LabeledOption/FlagOption, PaletteColor
+    └── constants/      → Currency constants
 ```
+
+> **What is *not* here.** A component with a single consuming feature lives in that feature, not in
+> `shared/` — `ExchangeRateBar` and `ExpandPanel` under `product-list/`, `Turnstile` under
+> `register/`, the three autocompletes under `features/products/`. `.claude/rules/frontend.md` carries
+> the rule and why the old second components folder was removed.
 
 ### Key Patterns
 

@@ -68,7 +68,7 @@ invert it instead of stacking another override.
 | Width  | Why this one                                                             |
 | ------ | ------------------------------------------------------------------------ |
 | 360px  | phone — the unprefixed base: truncation, touch, no sideways scroll       |
-| 768px  | tablet — `sm:`/`md:` on, `lg:` off, still the mobile shell (<1024px)     |
+| 768px  | tablet — `sm:`/`md:` on, `lg:` off, and just past `isMobile()`'s 767px  |
 | 1280px | laptop — sidebar expanded, the densest real layout                       |
 | 1920px | wide — where fixed `max-w-*` leaves dead space and grids stop filling    |
 
@@ -100,7 +100,7 @@ What actually breaks:
 - **Crowding, not smallness.** Icon buttons sitting flush against each other are the real touch
   defect — most of all when one of them destroys something. Add gap.
 
-`NavigationStore.isMobile()` is the app's own line at <1024px (Tailwind `lg`), for what a class can't
+`NavigationStore.isMobile()` is the app's own line at <768px (`MOBILE_QUERY`), for what a class can't
 express — a different component, not a different width. Prefer the class.
 
 ## 4. Simplify

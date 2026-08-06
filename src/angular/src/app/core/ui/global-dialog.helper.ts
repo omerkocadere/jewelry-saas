@@ -1,5 +1,5 @@
 import { signal, Service } from '@angular/core';
-import type { AlertSeverity } from '@shared/constants/alert-severity.constants';
+import type { AlertSeverity } from '@core/constants';
 
 @Service()
 export class GlobalDialogHelper {

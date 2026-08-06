@@ -1,130 +1,107 @@
 import {
   Component,
   computed,
-  DestroyRef,
   inject,
   input,
+  linkedSignal,
+  LOCALE_ID,
   model,
   output,
-  signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
+import { form, min } from '@angular/forms/signals';
+import type {
   CategoryDto,
   PricingMode,
-  TenantCategorySettingsClient,
   UpdateTenantCategorySettingCommand,
-} from '@core/api/api-client';
+} from '@core/api/models';
+import { TenantCategorySettingsService } from '@core/api/tenant-category-settings/tenant-category-settings.service';
 import { injectT } from '@core/i18n';
+import { getPricingModeOptions } from '@features/products/product-list/product-helpers';
 import { ToastHelper } from '@core/ui';
-import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
+import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { DialogHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { FloatLabelModule } from 'primeng/floatlabel';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { MessageModule } from 'primeng/message';
-import { SelectModule } from 'primeng/select';
-import { combineLatest, finalize } from 'rxjs';
+import { ButtonDirective } from 'primeng/button';
+import { Dialog } from 'primeng/dialog';
+import { InputNumber } from 'primeng/inputnumber';
+import { Message } from 'primeng/message';
+import { Select } from 'primeng/select';
 
 @Component({
   selector: 'app-category-margin-edit-dialog',
-  imports: [
-    ReactiveFormsModule,
-    DialogModule,
-    ButtonModule,
-    InputNumberModule,
-    InputNumberLocaleDirective,
-    MessageModule,
-    FloatLabelModule,
-    SelectModule,
-    DialogHeader,
-  ],
+  imports: [Dialog, ButtonDirective, InputNumber, Message, Select, DialogHeader, SIGNAL_FORM],
   templateUrl: './category-margin-edit-dialog.html',
 })
 export class CategoryMarginEditDialog {
-  private readonly fb = inject(FormBuilder);
-  private readonly api = inject(TenantCategorySettingsClient);
-  private readonly messageHelper = inject(ToastHelper);
-  private readonly destroyRef = inject(DestroyRef);
+  /** Feeds p-inputnumber so number parsing follows the app locale, not the browser's. */
+  protected readonly locale = inject(LOCALE_ID);
+
+  private readonly api = inject(TenantCategorySettingsService);
+  private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
-  visible = model.required<boolean>();
-  category = input<CategoryDto | null>(null);
-  initialMargin = input.required<number>();
-  initialPricingMode = input<PricingMode>('GramBased');
-  loading = signal(false);
-  saved = output<void>();
+  readonly visible = model.required<boolean>();
+  readonly category = input.required<CategoryDto>();
+  /** The tenant's override for this category, or 0 where it has never set one — `CategoryDto`
+   *  carries no margin of its own, so there is no inherited value to fall back to. */
+  readonly initialMargin = input.required<number>();
+  readonly initialPricingMode = input<PricingMode>('GramBased');
+  readonly saved = output<void>();
 
-  readonly pricingModeOptions = computed<{ label: string; value: PricingMode }[]>(() => [
-    { label: this.t('productForm.pricingModeGramBased'), value: 'GramBased' },
-    { label: this.t('productForm.pricingModeFixedCost'), value: 'FixedCost' },
-  ]);
+  protected readonly pricingModeOptions = computed(() => getPricingModeOptions(this.t));
 
-  // ============ FORM ============
-  editForm = this.fb.group({
-    profitMargin: [null as number | null, [Validators.required, Validators.min(0)]],
-    defaultPricingMode: ['GramBased' as PricingMode, [Validators.required]],
+  /**
+   * Seeded from the row every time the dialog opens, and again if the row's values change under it.
+   *
+   * `linkedSignal` and not an `effect` that patches the form: Angular asks outright to *"avoid
+   * using effects for propagation of state changes"*. The inputs read here are dependencies just
+   * like `source`, because a `linkedSignal`'s `computation` runs inside the reactive context.
+   */
+  private readonly setting = linkedSignal({
+    source: this.visible,
+    computation: () => ({
+      profitMargin: this.initialMargin() as number | null,
+      defaultPricingMode: this.initialPricingMode(),
+    }),
   });
 
-  // ============ LIFECYCLE ============
-  constructor() {
-    // Sync form when EITHER visibility OR margin/mode changes
-    combineLatest([
-      toObservable(this.visible),
-      toObservable(this.initialMargin),
-      toObservable(this.initialPricingMode),
-    ])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([visible, margin, pricingMode]) => {
-        if (visible) {
-          this.editForm.patchValue(
-            { profitMargin: margin, defaultPricingMode: pricingMode },
-            { emitEvent: false },
+  protected readonly editForm = form(
+    this.setting,
+    (path) => {
+      // Mirrors `UpdateTenantCategorySettingCommandValidator`: `GreaterThanOrEqualTo(0)`. No ceiling
+      // there, so none here — a margin above 100% is a real, if unusual, thing to charge.
+      requiredWhenTouched(path.profitMargin);
+      min(path.profitMargin, 0);
+
+      // No rule on the pricing mode: it is seeded from the row and `p-select` has no clear button
+      // here, so it cannot be emptied and a `required` could never fire.
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const category = this.category();
+          const { profitMargin, defaultPricingMode } = this.setting();
+
+          const command: UpdateTenantCategorySettingCommand = {
+            categoryId: category.id,
+            // Non-null by validation — `submit()` touches the tree before it reads validity.
+            profitMargin: profitMargin!,
+            defaultPricingMode,
+          };
+
+          const failure = await submitToApi(field, (o) =>
+            this.api.updateTenantCategorySetting(command, o),
           );
-        }
-      });
-  }
+          if (failure) return failure;
 
-  // ============ ACTIONS ============
-  onSave() {
-    if (this.editForm.invalid) {
-      this.editForm.markAllAsTouched();
-      return;
-    }
-
-    const category = this.category();
-    if (!category) return;
-
-    this.loading.set(true);
-
-    const command: UpdateTenantCategorySettingCommand = {
-      categoryId: category.id,
-      profitMargin: this.editForm.value.profitMargin!,
-      defaultPricingMode: this.editForm.value.defaultPricingMode!,
-    };
-
-    this.api
-      .updateTenantCategorySetting(command)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: () => {
-          this.messageHelper.success(
+          this.toast.success(
             this.t('categorySettings.editSuccessMessage', { name: category.name }),
             this.t('categorySettings.editSuccessTitle'),
           );
           this.visible.set(false);
           this.saved.emit();
+          return undefined;
         },
-        error: () => {
-          this.messageHelper.error(this.t('categorySettings.editError'));
-        },
-      });
-  }
-
-  onCancel() {
-    this.visible.set(false);
-    this.editForm.reset();
-  }
+      },
+    },
+  );
 }

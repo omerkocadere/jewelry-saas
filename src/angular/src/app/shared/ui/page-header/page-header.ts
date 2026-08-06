@@ -1,13 +1,13 @@
-import { CommonModule } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, contentChild, input, TemplateRef } from '@angular/core';
 
 @Component({
   selector: 'app-page-header',
-  imports: [CommonModule],
+  imports: [NgTemplateOutlet],
   templateUrl: './page-header.html',
 })
 export class PageHeader {
-  title = input.required<string>();
-  subtitle = input<string>();
-  actionsTemplate = contentChild<TemplateRef<unknown>>('actions');
+  readonly title = input.required<string>();
+  readonly subtitle = input<string>();
+  readonly actionsTemplate = contentChild<TemplateRef<unknown>>('actions');
 }

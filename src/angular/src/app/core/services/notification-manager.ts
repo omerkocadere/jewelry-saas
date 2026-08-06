@@ -3,7 +3,7 @@ import type { NotificationDto, NotificationSseEvent } from '@core/api/models';
 import { NotificationsService } from '@core/api/notifications/notifications.service';
 import { SessionStore } from '@core/state';
 import { environment } from '@environments/environment';
-import { parseSseData } from '@shared/utils/sse.utils';
+import { parseSseData } from '@core/utils/sse.utils';
 import { Subject } from 'rxjs';
 
 /** Wait this long before the first reconnect attempt if the SSE connection drops. */

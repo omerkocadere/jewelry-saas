@@ -133,9 +133,11 @@ dotnet ef database update  --project src/backend/Infrastructure --startup-projec
 **Config & API keys** → `src/backend/Api/.env` (git-ignored, loaded by DotNetEnv at startup). Nested
 keys use `__`, e.g. `ConnectionStrings__ProdConnection`.
 
-**Browser-test login** → read `KUYUMSMART_TEST_EMAIL` / `KUYUMSMART_TEST_PASSWORD` from the env
-(`.claude/settings.local.json`, git-ignored) when a test needs a session — don't ask, never commit
-the values. Single-tenant account; isolation tests need a second one.
+**Browser-test login** → read the credentials from the env (`.claude/settings.local.json`,
+git-ignored) when a test needs a session — don't ask, never commit the values.
+`KUYUMSMART_TEST_EMAIL` / `_PASSWORD` is a TenantAdmin on one tenant;
+`KUYUMSMART_SUPERADMIN_EMAIL` / `_PASSWORD` reaches the `/platform` screens and impersonation.
+Tenant-isolation tests still need a second *tenant* account — a SuperAdmin does not stand in for one.
 
 **Prod** → `app.kuyumsmart.com.tr`, self-hosted Windows server behind **IIS** (in-process, so
 ASP.NET Core serves `wwwroot`), **Cloudflare DNS-only** — nothing proxies in front. The Azure Web

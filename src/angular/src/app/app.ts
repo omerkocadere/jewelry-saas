@@ -2,11 +2,7 @@ import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, GlobalDialogHelper } from '@core/ui';
-// Deep import, not the `@shared/ui` barrel. This is the root component, so whatever the barrel drags
-// in lands in the *initial* bundle. Measured: routing a single import through the barrel took main
-// from 254 kB to 374 kB raw (42.8 → 62.3 kB transfer) — the re-exported cards and panels pull PrimeNG
-// table/chart machinery that nothing on the first paint uses. Lazy features can use the barrel.
-import { AlertDialog } from '@shared/ui/alert-dialog/alert-dialog';
+import { AlertDialog } from '@shared/ui';
 import { AutoFocus } from 'primeng/autofocus';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';

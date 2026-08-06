@@ -1,18 +1,10 @@
 import { Component, inject, linkedSignal, signal } from '@angular/core';
-import {
-  email,
-  form,
-  FormField,
-  FormRoot,
-  maxLength,
-  minLength,
-  required,
-} from '@angular/forms/signals';
+import { email, form, maxLength } from '@angular/forms/signals';
 import { AuthManager } from '@core/auth';
 import { LanguageManager, LanguageSelect, SupportedLang, injectT } from '@core/i18n';
 import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
-import { FieldError, matches, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, matches, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { PageHeader } from '@shared/ui';
 import { phoneDigits } from '@shared/utils/phone';
 import { ButtonDirective } from 'primeng/button';
@@ -42,9 +34,7 @@ import { UsersService } from '@core/api/users/users.service';
     Message,
     PageHeader,
     LanguageSelect,
-    FormField,
-    FormRoot,
-    FieldError,
+    SIGNAL_FORM,
   ],
   templateUrl: './user-profile.html',
 })
@@ -74,16 +64,17 @@ export class UserProfile {
 
   protected readonly profileForm = form(
     this.profile,
+    // Bounds mirror `UpdateUserProfileCommandValidator`. The phone carries no rule of its own: the
+    // field is masked to `(999) 999-9999`, so its value cannot exceed 14 characters and the ten
+    // digits `phoneDigits` recovers are already inside the server's limit of 15.
     (path) => {
-      required(path.firstName);
+      requiredWhenTouched(path.firstName);
       maxLength(path.firstName, 50);
 
-      required(path.lastName);
+      requiredWhenTouched(path.lastName);
       maxLength(path.lastName, 50);
 
-      maxLength(path.phoneNumber, 50);
-
-      required(path.email);
+      requiredWhenTouched(path.email);
       email(path.email);
       maxLength(path.email, 50);
     },
@@ -120,13 +111,14 @@ export class UserProfile {
   protected readonly passwordResetForm = form(
     this.passwordChange,
     (path) => {
-      required(path.oldPassword);
-      minLength(path.oldPassword, 6);
+      // `required` only on the current password — it is being matched, not authored. A length rule
+      // here would lock anyone whose password predates the six-character policy out of the very
+      // screen that would let them fix it, and tell a shoulder-surfer what that policy is.
+      requiredWhenTouched(path.oldPassword);
 
-      required(path.password);
-      minLength(path.password, 6);
+      newPassword(path.password);
 
-      required(path.confirmPassword);
+      requiredWhenTouched(path.confirmPassword);
       matches(path.confirmPassword, path.password, 'passwordMismatch');
     },
     {

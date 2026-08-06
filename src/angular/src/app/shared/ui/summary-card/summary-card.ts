@@ -1,7 +1,8 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { GRAM_DIGITS_INFO } from '@shared/pipes/gram.pipe';
-import { TAILWIND_COLORS, TailwindColor } from '@shared/types';
+import { PaletteColor } from '@shared/types';
+import { StatCard } from '../stat-card/stat-card';
 
 /** `DecimalPipe` digitsInfo per kind — precision lives here so callers declare intent, not encoding. */
 const VALUE_FORMATS = { count: '1.0-0', weight: GRAM_DIGITS_INFO } as const;
@@ -17,30 +18,20 @@ export interface SummaryCardData {
     label: string;
   };
   icon: string;
-  iconColor: TailwindColor;
+  iconColor: PaletteColor;
 }
 
-/**
- * Reusable summary card component for dashboard statistics
- * Displays a metric with an icon, value, and optional secondary line
- */
+/** The dashboard metric tile: a number with its icon, over {@link StatCard}'s accent-tinted shell. */
 @Component({
   selector: 'app-summary-card',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, StatCard],
   templateUrl: './summary-card.html',
 })
 export class SummaryCard {
-  data = input.required<SummaryCardData>();
+  readonly data = input.required<SummaryCardData>();
 
-  readonly colors = computed(() => TAILWIND_COLORS[this.data().iconColor]);
-
-  readonly valueFormat = computed(() => VALUE_FORMATS[this.data().valueKind ?? 'count']);
+  protected readonly valueFormat = computed(() => VALUE_FORMATS[this.data().valueKind ?? 'count']);
 
   /** Badges carry a count regardless of what the card's own value measures. */
   protected readonly badgeFormat = VALUE_FORMATS.count;
-
-  readonly iconClasses = computed(
-    () =>
-      `w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ml-2 self-center ${this.colors().icon}`,
-  );
 }

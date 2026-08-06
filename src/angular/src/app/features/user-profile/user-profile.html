@@ -8,7 +8,7 @@
           <!-- First Name -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
-              <input pInputText id="firstName" class="w-full" [formField]="profileForm.firstName" />
+              <input pInputText id="firstName" fluid [formField]="profileForm.firstName" />
               <label for="firstName">{{ t('profilePage.firstName') }}</label>
             </p-floatlabel>
             <app-field-error [field]="profileForm.firstName" [label]="t('profilePage.firstName')" />
@@ -17,7 +17,7 @@
           <!-- Last Name -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
-              <input pInputText id="lastName" class="w-full" [formField]="profileForm.lastName" />
+              <input pInputText id="lastName" fluid [formField]="profileForm.lastName" />
               <label for="lastName">{{ t('profilePage.lastName') }}</label>
             </p-floatlabel>
             <app-field-error [field]="profileForm.lastName" [label]="t('profilePage.lastName')" />
@@ -30,7 +30,7 @@
                 pInputText
                 id="email"
                 type="email"
-                class="w-full"
+                fluid
                 [formField]="profileForm.email"
               />
               <label for="email">{{ t('profilePage.email') }}</label>
@@ -45,7 +45,7 @@
                 pInputText
                 id="phoneNumber"
                 pInputMask="(999) 999-9999"
-                class="w-full"
+                fluid
                 [formField]="profileForm.phoneNumber"
               />
               <label for="phoneNumber">{{ t('profilePage.phone') }}</label>
@@ -81,7 +81,7 @@
               <input
                 pInputPassword
                 id="oldPassword"
-                class="w-full"
+                fluid
                 autocomplete="current-password"
                 [formField]="passwordResetForm.oldPassword"
               />
@@ -99,7 +99,7 @@
               <input
                 pInputPassword
                 id="password"
-                class="w-full"
+                fluid
                 autocomplete="new-password"
                 [formField]="passwordResetForm.password"
               />
@@ -117,7 +117,7 @@
               <input
                 pInputPassword
                 id="confirmPassword"
-                class="w-full"
+                fluid
                 autocomplete="new-password"
                 [formField]="passwordResetForm.confirmPassword"
               />

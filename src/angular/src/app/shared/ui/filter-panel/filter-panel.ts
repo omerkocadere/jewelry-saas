@@ -4,16 +4,18 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
 import { FileDownloadHelper, TableState, ToastHelper } from '@core/ui';
-import { BadgeModule } from 'primeng/badge';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { PanelModule } from 'primeng/panel';
-import { TooltipModule } from 'primeng/tooltip';
+import { Badge } from 'primeng/badge';
+import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { Panel } from 'primeng/panel';
+import { Tooltip } from 'primeng/tooltip';
 import { Observable } from 'rxjs';
 
+// The declarables, not their NgModules: eight screens render this panel, and anything the modules
+// re-export would ride along in each of their chunks unused.
 @Component({
   selector: 'app-filter-panel',
-  imports: [BadgeModule, PanelModule, ButtonModule, CardModule, TooltipModule, DecimalPipe],
+  imports: [Badge, Panel, ButtonDirective, Card, Tooltip, DecimalPipe],
   templateUrl: './filter-panel.html',
 })
 export class FilterPanel {
@@ -23,7 +25,15 @@ export class FilterPanel {
 
   protected readonly tableState = inject(TableState);
   protected readonly t = injectT();
-  /** Reused viewport signal (`max-width: 1023px`) — collapses action labels to icon-only on mobile. */
+  /**
+   * Collapses these three actions to icon-only below 768px. A signal rather than a Tailwind class
+   * because `iconOnly` is a PrimeNG input that resizes the button, which no class can reproduce.
+   *
+   * 768 here and `lg:` (1024) on the product-list toolbar look inconsistent and are not: each row
+   * collapses where its own content stops fitting. Measured at 768/900/1023 — this panel's three
+   * `small` buttons keep their labels with zero overflow, while the toolbar's four full-size ones
+   * overflowed by 27px. Moving either to the other's breakpoint makes that one worse.
+   */
   protected readonly isMobile = inject(NavigationStore).isMobile;
   protected readonly collapsed = signal(true);
   protected readonly hasActiveFilters = computed(() => this.tableState.activeFilterCount() > 0);
@@ -39,7 +49,9 @@ export class FilterPanel {
 
   protected onReloadClick(e: Event): void {
     e.stopPropagation();
-    this.tableState.reload();
+    // refresh(), not reload(): the button says "refresh" and keeps the filters, so it should keep
+    // the page too. reload() jumps back to page one.
+    this.tableState.refresh();
   }
 
   protected onClearClick(e: Event): void {

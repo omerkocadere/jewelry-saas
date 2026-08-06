@@ -5,134 +5,155 @@
     [draggable]="false"
     [resizable]="false"
     [closable]="false"
+    styleClass="w-full max-w-5xl"
   >
-    <ng-template pTemplate="header">
+    <ng-template #header>
       <app-dialog-header
         [title]="t('users.title')"
         [subtitle]="t('users.subtitle')"
         icon="pi-user"
       />
     </ng-template>
-    <ng-container *ngTemplateOutlet="productContent" />
-    <ng-template pTemplate="footer">
-      <p-button
-        [label]="t('common.close')"
-        severity="secondary"
-        (onClick)="visible.set(false)"
-      ></p-button>
+    <ng-container [ngTemplateOutlet]="userList" />
+    <ng-template #footer>
+      <button pButton severity="secondary" (click)="visible.set(false)">
+        {{ t('common.close') }}
+      </button>
     </ng-template>
   </p-dialog>
 } @else {
   <div class="max-w-9xl mx-auto flex flex-col gap-4">
     <app-page-header [title]="t('users.title')" [subtitle]="t('users.subtitle')">
       <ng-template #actions>
-        <p-button
-          [label]="t('users.newUser')"
-          icon="pi pi-plus"
-          (onClick)="openCreateDialog()"
-          tooltipPosition="bottom"
-        />
+        <button pButton (click)="openCreateDialog()">
+          <i class="pi pi-plus"></i>
+          {{ t('users.newUser') }}
+        </button>
       </ng-template>
     </app-page-header>
     <p-card>
-      <ng-container *ngTemplateOutlet="productContent" />
+      <ng-container [ngTemplateOutlet]="userList" />
     </p-card>
   </div>
 }
 
-<!-- Main content (always rendered) -->
-<ng-template #productContent>
-  <p-table [value]="enrichedUsers()" [loading]="loading()" [rowHover]="true" size="small">
+<!-- Shared by both shells above -->
+<ng-template #userList>
+  <!-- Seven columns never fit a phone, and no wrapper is needed for that: PrimeNG's own
+       `.p-datatable-table-container` is the scroll box. Measured at 360px — the container scrolls
+       (292 visible of 645), the page does not. -->
+  <p-table
+    [value]="rows()"
+    [loading]="loading()"
+    [rowHover]="true"
+    size="small"
+    showGridlines
+    stripedRows
+  >
     <ng-template #header>
       <tr>
         <th pSortableColumn="firstName" scope="col">
-          {{ t('users.columnFirstName') }} <p-sortIcon field="firstName" />
+          {{ t('users.columnFirstName') }} <p-sorticon field="firstName" />
         </th>
         <th pSortableColumn="lastName" scope="col">
-          {{ t('users.columnLastName') }} <p-sortIcon field="lastName" />
+          {{ t('users.columnLastName') }} <p-sorticon field="lastName" />
         </th>
         <th scope="col">{{ t('users.columnEmail') }}</th>
         <th scope="col">{{ t('users.columnPhone') }}</th>
         <th scope="col">{{ t('users.columnRole') }}</th>
         <th scope="col">{{ t('users.columnStore') }}</th>
-        <th scope="col" style="width: 10rem" class="text-center">{{ t('common.actions') }}</th>
+        <th scope="col" class="text-center">{{ t('common.actions') }}</th>
       </tr>
     </ng-template>
+
     <ng-template #body let-user>
       <tr>
         <td>{{ user.firstName }}</td>
         <td>{{ user.lastName }}</td>
         <td>{{ user.email }}</td>
-        <td>{{ (user.phoneNumber | mask: '(000) 000-0000') || '-' }}</td>
+        <td>{{ (user.phoneNumber | mask: '(000) 000-0000') || '—' }}</td>
         <td>
           <p-tag [value]="user.roleLabel" [severity]="user.roleSeverity" />
         </td>
         <td>{{ user.storeName ?? '—' }}</td>
         <td>
-          <div class="flex gap-2">
-            <!-- Login As button (SuperAdmin only) -->
+          <div class="flex justify-center gap-2">
             @if (sessionStore.isSuperAdmin()) {
-              <p-button
-                icon="pi pi-sign-in"
+              <button
+                pButton
+                iconOnly
                 size="small"
-                [text]="true"
-                [raised]="true"
+                text
+                raised
                 severity="success"
-                (onClick)="loginAs(user)"
-                pTooltip="{{ t('users.loginAs') }}"
-              />
+                (click)="loginAs(user)"
+                [attr.aria-label]="t('users.loginAs')"
+              >
+                <i class="pi pi-sign-in"></i>
+              </button>
             }
-            <p-button
-              icon="pi pi-pencil"
+            <button
+              pButton
+              iconOnly
               size="small"
-              [text]="true"
-              [raised]="true"
+              text
+              rounded
               severity="info"
-              (onClick)="openEditDialog(user)"
-              pTooltip="{{ t('users.editTooltip') }}"
-            />
-            <p-button
-              icon="pi pi-key"
+              (click)="openEditDialog(user)"
+              [attr.aria-label]="t('users.editTooltip')"
+            >
+              <i class="pi pi-pencil"></i>
+            </button>
+            <button
+              pButton
+              iconOnly
               size="small"
-              [text]="true"
-              [raised]="true"
+              text
+              rounded
               severity="warn"
-              (onClick)="openResetPasswordDialog(user)"
-              pTooltip="{{ t('users.resetPasswordTooltip') }}"
-            />
-            <p-button
-              icon="pi pi-trash"
+              (click)="openResetPasswordDialog(user)"
+              [attr.aria-label]="t('users.resetPasswordTooltip')"
+            >
+              <i class="pi pi-key"></i>
+            </button>
+            <button
+              pButton
+              iconOnly
               size="small"
-              [text]="true"
-              [raised]="true"
+              text
+              rounded
               severity="danger"
-              (onClick)="deleteUser(user)"
-              pTooltip="{{ t('users.deleteTooltip') }}"
-            />
+              (click)="deleteUser(user)"
+              [attr.aria-label]="t('users.deleteTooltip')"
+            >
+              <i class="pi pi-trash"></i>
+            </button>
           </div>
         </td>
       </tr>
     </ng-template>
+
     <ng-template #emptymessage>
       <tr>
-        <td colspan="7" class="text-center py-8 text-gray-500">{{ t('users.emptyMessage') }}</td>
+        <td colspan="7" class="text-center py-8 text-muted-color">
+          {{ t('users.emptyMessage') }}
+        </td>
       </tr>
     </ng-template>
   </p-table>
 </ng-template>
-<!-- User Form Dialog -->
+
 <app-user-form-dialog
   [(visible)]="formDialogVisible"
   [user]="selectedUser()"
-  [usage]="usage() ?? null"
-  (saved)="usersResource.reload(); usageResource.reload()"
+  [usage]="usage()"
+  (saved)="reload()"
 />
 
-<!-- Reset Password Dialog -->
-@if (selectedUser()) {
+@if (selectedUser(); as user) {
   <app-reset-password-dialog
     [(visible)]="resetPasswordDialogVisible"
-    [user]="selectedUser()!"
-    (saved)="usersResource.reload()"
+    [user]="user"
+    (saved)="reload()"
   />
 }

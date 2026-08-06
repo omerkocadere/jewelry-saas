@@ -6,7 +6,7 @@ import { AuthManager, ImpersonationManager } from '@core/auth';
 import { injectT } from '@core/i18n';
 import { NavigationStore, SessionStore, SubscriptionStore, TransferAlertsStore } from '@core/state';
 import { injectViewTransition } from '@core/utils/view-transition';
-import { WhatsappButton } from '@shared/components/whatsapp-button/whatsapp-button';
+import { WhatsappButton } from '@shared/ui';
 import type { MenuItem } from 'primeng/api';
 // The declarable, not `DrawerModule`: this is the eagerly-bundled shell, so anything the module
 // re-exports would ship with it unused. Same reasoning as its child components.

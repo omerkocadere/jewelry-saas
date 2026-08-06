@@ -2,10 +2,10 @@ import { ChangeDetectorRef, Component, effect, inject, input } from '@angular/co
 import { AbstractControl, ControlContainer, ValidationErrors } from '@angular/forms';
 import { MessageModule } from 'primeng/message';
 import { merge } from 'rxjs';
-import { ValidationMessage } from './validation-message';
+import { ReactiveValidationMessage } from './reactive-validation-message';
 
 @Component({
-  selector: 'app-field-errors',
+  selector: 'app-reactive-field-errors',
   imports: [MessageModule],
   template: `
     @if (errorMessage; as message) {
@@ -20,8 +20,8 @@ import { ValidationMessage } from './validation-message';
     }
   `,
 })
-export class FieldErrors {
-  private readonly messages = inject(ValidationMessage);
+export class ReactiveFieldErrors {
+  private readonly messages = inject(ReactiveValidationMessage);
   private readonly container = inject(ControlContainer, { optional: true });
   private readonly changeDetector = inject(ChangeDetectorRef);
 

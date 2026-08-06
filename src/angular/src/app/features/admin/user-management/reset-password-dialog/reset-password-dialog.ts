@@ -1,78 +1,71 @@
-import { Component, computed, inject, input, model, output, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ResetUserPasswordCommand, UserProfileDto, UsersClient } from '@core/api/api-client';
+import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
+import { form } from '@angular/forms/signals';
+import type { ResetUserPasswordCommand, UserProfileDto } from '@core/api/models';
+import { UsersService } from '@core/api/users/users.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { matchValidator } from '@shared/validators';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { FloatLabelModule } from 'primeng/floatlabel';
-import { InputTextModule } from 'primeng/inputtext';
-import { Password } from 'primeng/password';
-import { finalize } from 'rxjs';
+import { SIGNAL_FORM, matches, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { ButtonDirective } from 'primeng/button';
+import { Dialog } from 'primeng/dialog';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputPassword } from 'primeng/inputpassword';
 
 @Component({
   selector: 'app-reset-password-dialog',
-  imports: [
-    ReactiveFormsModule,
-    DialogModule,
-    ButtonModule,
-    InputTextModule,
-    FloatLabelModule,
-    FieldErrors,
-    Password,
-  ],
+  imports: [Dialog, ButtonDirective, FloatLabel, InputPassword, SIGNAL_FORM],
   templateUrl: './reset-password-dialog.html',
 })
 export class ResetPasswordDialog {
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly api = inject(UsersClient);
-  private readonly messageHelper = inject(ToastHelper);
+  private readonly api = inject(UsersService);
+  private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
-  visible = model.required<boolean>();
-  user = input.required<UserProfileDto>();
-  saved = output<void>();
+  readonly visible = model.required<boolean>();
+  readonly user = input.required<UserProfileDto>();
+  readonly saved = output<void>();
 
-  readonly loading = signal(false);
-  readonly userName = computed(() => {
-    const userData = this.user();
-    return `${userData.firstName} ${userData.lastName}`;
+  protected readonly userName = computed(() => `${this.user().firstName} ${this.user().lastName}`);
+
+  /**
+   * Cleared every time the dialog opens — the component stays mounted between users, so without
+   * this the next admin to open it would find the previous attempt still typed in.
+   */
+  private readonly reset = linkedSignal({
+    source: this.visible,
+    computation: () => ({ password: '', confirmPassword: '' }),
   });
 
-  readonly resetPasswordForm = this.fb.group(
-    {
-      password: ['', [Validators.required, Validators.minLength(6)]],
-      confirmPassword: ['', Validators.required],
+  protected readonly resetForm = form(
+    this.reset,
+    (path) => {
+      // Mirrors `ResetUserPasswordCommandValidator`: `NotEmpty().MinimumLength(6)`.
+      newPassword(path.password);
+
+      // No length rule on the confirmation — it is correct exactly when it equals the password, and
+      // a second "too short" message under it would just double up on the one above.
+      requiredWhenTouched(path.confirmPassword);
+      matches(path.confirmPassword, path.password, 'passwordMismatch');
     },
-    { validators: matchValidator('password', 'confirmPassword', 'passwordMismatch') },
-  );
+    {
+      submission: {
+        action: async (field) => {
+          const userId = this.user().id.toString();
+          const command: ResetUserPasswordCommand = {
+            userId,
+            newPassword: this.reset().password,
+          };
 
-  onSubmit(): void {
-    if (this.resetPasswordForm.invalid) {
-      this.resetPasswordForm.markAllAsTouched();
-      return;
-    }
+          const failure = await submitToApi(field, (o) =>
+            this.api.resetUserPassword(userId, command, o),
+          );
+          if (failure) return failure;
 
-    this.loading.set(true);
-
-    const formValue = this.resetPasswordForm.value;
-    const userId = this.user().id.toString();
-    const command: ResetUserPasswordCommand = {
-      userId: userId,
-      newPassword: formValue.password!,
-    };
-
-    this.api
-      .resetUserPassword(userId, command)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: () => {
-          this.messageHelper.success(this.t('users.resetPasswordSuccess'));
-          this.saved.emit(); // Emit event to parent to refresh user list
+          this.toast.success(this.t('users.resetPasswordSuccess'));
           this.visible.set(false);
+          this.saved.emit();
+          return undefined;
         },
-      });
-  }
+      },
+    },
+  );
 }

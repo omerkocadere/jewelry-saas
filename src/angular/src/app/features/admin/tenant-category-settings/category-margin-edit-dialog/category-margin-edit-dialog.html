@@ -1,79 +1,85 @@
 <p-dialog
   [(visible)]="visible"
   [modal]="true"
-  [style]="{ width: '500px' }"
+  styleClass="w-full max-w-lg"
   [draggable]="false"
   [resizable]="false"
   [closable]="false"
-  [dismissableMask]="true"
-  (onHide)="onCancel()"
+  [dismissableMask]="!editForm().submitting()"
 >
-  <ng-template pTemplate="header">
+  <ng-template #header>
     <app-dialog-header
       icon="pi-percentage"
       [title]="t('categorySettings.editTitle')"
-      [subtitle]="category()?.name"
+      [subtitle]="category().name"
     />
   </ng-template>
 
-  <form [formGroup]="editForm" (ngSubmit)="onSave()">
-    <div class="flex flex-col gap-4">
-      <div class="flex flex-col gap-2">
-        <label for="profitMargin" class="text-surface-900">
-          {{ t('categorySettings.editLabel') }}
-        </label>
-        <p-inputNumber
-          id="profitMargin"
-          formControlName="profitMargin"
-          [min]="0"
-          [minFractionDigits]="2"
-          [maxFractionDigits]="2"
-          suffix="%"
-          placeholder="0.00"
-          [showButtons]="true"
-          [step]="0.5"
-          inputStyleClass="w-full"
-        />
-      </div>
-
-      <div class="flex flex-col gap-2">
-        <label for="defaultPricingMode" class="text-surface-900">
-          {{ t('categorySettings.defaultPricingMode') }}
-        </label>
-        <p-select
-          inputId="defaultPricingMode"
-          formControlName="defaultPricingMode"
-          [options]="pricingModeOptions()"
-          optionLabel="label"
-          optionValue="value"
-          class="w-full"
-        />
-      </div>
+  <form id="categoryMarginForm" [formRoot]="editForm" class="flex flex-col gap-4">
+    <div class="flex flex-col gap-2">
+      <label for="profitMargin" class="text-color">{{ t('categorySettings.editLabel') }}</label>
+      <p-inputnumber
+        inputId="profitMargin"
+        [minFractionDigits]="2"
+        [maxFractionDigits]="2"
+        suffix="%"
+        placeholder="0.00"
+        [showButtons]="true"
+        buttonLayout="horizontal"
+        [step]="0.5"
+        fluid
+        [locale]="locale"
+        [formField]="editForm.profitMargin"
+      />
+      <app-field-error [field]="editForm.profitMargin" [label]="t('categorySettings.editLabel')" />
     </div>
 
-    <p-message severity="warn" icon="pi pi-exclamation-triangle" class="mt-4">
-      <div class="text-sm">
-        {{ t('categorySettings.editWarning') }}
-      </div>
+    <div class="flex flex-col gap-2">
+      <!-- A span rather than a label, because p-select puts its combobox role on a span and an HTML
+           label binds only to labelable elements. ariaLabelledBy is the association that actually
+           reaches a screen reader here. -->
+      <span id="defaultPricingModeLabel" class="text-color">
+        {{ t('categorySettings.defaultPricingMode') }}
+      </span>
+      <p-select
+        ariaLabelledBy="defaultPricingModeLabel"
+        [options]="pricingModeOptions()"
+        optionLabel="label"
+        optionValue="value"
+        fluid
+        [formField]="editForm.defaultPricingMode"
+      />
+      <app-field-error
+        [field]="editForm.defaultPricingMode"
+        [label]="t('categorySettings.defaultPricingMode')"
+      />
+    </div>
+
+    <p-message severity="warn" icon="pi pi-exclamation-triangle">
+      <div class="text-sm">{{ t('categorySettings.editWarning') }}</div>
     </p-message>
+
+    <!-- A rejected save that belongs to no single field -->
+    <app-field-error [field]="editForm" />
   </form>
 
-  <ng-template pTemplate="footer">
+  <ng-template #footer>
     <div class="flex justify-end gap-2">
-      <p-button
-        [label]="t('common.cancel')"
+      <button
+        pButton
+        type="button"
         [outlined]="true"
         severity="secondary"
-        (onClick)="onCancel()"
-        [disabled]="loading()"
-      />
-      <p-button
-        [label]="t('common.save')"
-        icon="pi pi-check"
-        (onClick)="onSave()"
-        [loading]="loading()"
-        [disabled]="editForm.invalid"
-      />
+        (click)="visible.set(false)"
+        [disabled]="editForm().submitting()"
+      >
+        {{ t('common.cancel') }}
+      </button>
+      <!-- Projected outside the <form>, so `form=` associates it. -->
+      <button pButton type="submit" form="categoryMarginForm" [disabled]="editForm().submitting()">
+        <i class="pi" [class]="editForm().submitting() ? 'pi-spinner pi-spin' : 'pi-check'"></i>
+        {{ t('common.save') }}
+      </button>
     </div>
   </ng-template>
 </p-dialog>

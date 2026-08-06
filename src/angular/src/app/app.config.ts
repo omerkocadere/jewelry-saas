@@ -17,7 +17,6 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import {
-  PreloadAllModules,
   provideRouter,
   TitleStrategy,
   withComponentInputBinding,
@@ -26,7 +25,7 @@ import {
   withViewTransitions,
 } from '@angular/router';
 import { API_BASE_URL } from '@core/api/api-client';
-import { authInterceptor, AuthManager } from '@core/auth';
+import { authInterceptor, AuthManager, PreloadWhenAuthenticated } from '@core/auth';
 import {
   DEFAULT_LANG,
   LANGUAGE_OPTIONS,
@@ -67,7 +66,7 @@ export const appConfig: ApplicationConfig = {
       withRouterConfig({
         paramsInheritanceStrategy: 'always',
       }),
-      withPreloading(PreloadAllModules),
+      withPreloading(PreloadWhenAuthenticated),
       withViewTransitions(),
     ),
     // Route title translation: route titles are translation keys (e.g. 'home'),

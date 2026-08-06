@@ -5,7 +5,7 @@ import type { NotificationDto } from '@core/api/models';
 import { injectT, LanguageManager } from '@core/i18n';
 import { NotificationManager } from '@core/services/notification-manager';
 import { SubscriptionStore } from '@core/state';
-import { formatRelativeTime, injectMinuteTick } from '@shared/utils/relative-time';
+import { formatRelativeTime, injectMinuteTick } from '@core/utils/relative-time';
 import { SubscriptionAlert } from '../subscription-alert';
 // The declarables, not their NgModules: the bell renders inside AppShell, so whatever the modules
 // re-export would ride along in the eager bundle unused. Same reasoning as SubscriptionBanner.

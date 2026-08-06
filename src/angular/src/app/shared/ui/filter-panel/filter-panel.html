@@ -11,7 +11,7 @@
   >
     <ng-template #header>
       <span class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-        <i class="pi pi-filter text-surface-500"></i>
+        <i class="pi pi-filter text-muted-color"></i>
         <span class="font-semibold">{{ t('common.filters') }}</span>
         @if (tableState.activeFilterCount(); as count) {
           <p-badge [value]="count" />
@@ -20,12 +20,12 @@
              the first load — including when the result is legitimately empty, where a status-based gate
              would briefly hide the zero-count label on every table interaction. -->
         @if (tableState.hasValue()) {
-          <span class="text-surface-500 whitespace-nowrap">
+          <span class="text-muted-color whitespace-nowrap">
             {{ tableState.totalCount() | number }} {{ t('common.records') }}
           </span>
         }
         @if (tableState.shortCriteriaWarning()) {
-          <span class="flex items-center gap-1 text-sm font-medium text-amber-700 ml-2">
+          <span class="flex items-center gap-1 text-sm font-medium text-accent-primary ml-2">
             <i class="pi pi-exclamation-triangle"></i>
             {{ t('common.filterMinLength', { min: tableState.minLengthValue() }) }}
           </span>
@@ -33,44 +33,60 @@
       </span>
     </ng-template>
     <ng-template #icons>
+      @let mobile = isMobile();
+      @let active = hasActiveFilters();
+
+      <!-- No tooltip: it only rendered on mobile, where `tooltipEvent: hover` never fires.
+           `iconOnly` on mobile too - without it the lone icon keeps labelled padding and
+           measures 23.6 px tall, under the 24 px WCAG floor. -->
       @if (exportFn()) {
-        <p-button
-          icon="pi pi-download"
-          [label]="isMobile() ? undefined : t('common.exportExcel')"
+        <button
+          pButton
           severity="secondary"
           [text]="true"
           size="small"
-          [loading]="exporting()"
-          [ariaLabel]="t('common.exportExcel')"
-          [pTooltip]="isMobile() ? t('common.exportExcel') : undefined"
-          tooltipPosition="bottom"
-          (onClick)="onExportClick($event)"
-        />
+          [iconOnly]="mobile"
+          [disabled]="exporting()"
+          [attr.aria-busy]="exporting()"
+          [attr.aria-label]="t('common.exportExcel')"
+          (click)="onExportClick($event)"
+        >
+          <i class="pi" [class]="exporting() ? 'pi-spinner pi-spin' : 'pi-download'"></i>
+          @if (!mobile) {
+            {{ t('common.exportExcel') }}
+          }
+        </button>
       }
 
-      <p-button
-        icon="pi pi-filter-slash"
-        [label]="isMobile() ? undefined : t('common.clearFilters')"
-        [severity]="hasActiveFilters() ? 'danger' : 'secondary'"
-        [text]="!hasActiveFilters()"
-        [outlined]="hasActiveFilters()"
+      <button
+        pButton
+        [severity]="active ? 'danger' : 'secondary'"
+        [text]="!active"
+        [outlined]="active"
         size="small"
-        [ariaLabel]="t('common.clearFilters')"
-        [pTooltip]="isMobile() ? t('common.clearFilters') : undefined"
-        tooltipPosition="bottom"
-        (onClick)="onClearClick($event)"
-      />
+        [iconOnly]="mobile"
+        [attr.aria-label]="t('common.clearFilters')"
+        (click)="onClearClick($event)"
+      >
+        <i class="pi pi-filter-slash"></i>
+        @if (!mobile) {
+          {{ t('common.clearFilters') }}
+        }
+      </button>
 
       <!-- Reload button: re-fetches data without resetting filters -->
-      <p-button
-        icon="pi pi-refresh"
+      <button
+        pButton
+        iconOnly
         severity="secondary"
         [text]="true"
-        [ariaLabel]="t('common.refresh')"
+        [attr.aria-label]="t('common.refresh')"
         [pTooltip]="t('common.refresh')"
         tooltipPosition="bottom"
-        (onClick)="onReloadClick($event)"
-      />
+        (click)="onReloadClick($event)"
+      >
+        <i class="pi pi-refresh"></i>
+      </button>
     </ng-template>
     <ng-content />
   </p-panel>

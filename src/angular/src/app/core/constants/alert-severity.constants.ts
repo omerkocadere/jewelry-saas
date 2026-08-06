@@ -15,8 +15,12 @@ interface AlertAppearance {
   readonly icon: string;
   /**
    * Gradient stops for the accent line, written as whole static class strings so Tailwind's scanner
-   * finds them — it cannot resolve `from-${x}-600`. Decorative only, so contrast doesn't apply; the
-   * stops mirror the ramp behind each `accent-*` token so the line and the icon read as one colour.
+   * finds them — it cannot resolve `from-${x}`. Decorative only, so contrast does not apply.
+   *
+   * Built from the same `accent-*` token as `color`, lightened in the middle by opacity rather than
+   * by a numbered palette stop: `.claude/rules/frontend.md` allows a token at an opacity and forbids
+   * a raw palette class, and a hardcoded `red-400` would have to be re-tuned by hand every time the
+   * ramp behind the token moves. Line and icon now cannot drift apart — they are one colour.
    */
   readonly gradient: string;
 }
@@ -34,35 +38,34 @@ const APPEARANCE: Record<AlertSeverity | 'default', AlertAppearance> = {
   error: {
     color: 'text-accent-error',
     icon: 'pi pi-times-circle',
-    gradient: 'from-red-600 via-red-400 to-red-600',
+    gradient: 'from-accent-error via-accent-error/60 to-accent-error',
   },
-  // Orange, not yellow: `accent-warn` is `light-dark({orange.600}, {orange.400})`, and the line sits
-  // directly above the icon that token colours.
   warn: {
     color: 'text-accent-warn',
     icon: 'pi pi-exclamation-circle',
-    gradient: 'from-orange-600 via-orange-400 to-orange-600',
+    gradient: 'from-accent-warn via-accent-warn/60 to-accent-warn',
   },
   info: {
     color: 'text-accent-info',
     icon: 'pi pi-info-circle',
-    gradient: 'from-blue-600 via-blue-400 to-blue-600',
+    gradient: 'from-accent-info via-accent-info/60 to-accent-info',
   },
   success: {
     color: 'text-accent-success',
     icon: 'pi pi-check-circle',
-    gradient: 'from-green-600 via-green-400 to-green-600',
+    gradient: 'from-accent-success via-accent-success/60 to-accent-success',
   },
   help: {
     color: 'text-accent-help',
     icon: 'pi pi-question-circle',
-    gradient: 'from-purple-600 via-purple-400 to-purple-600',
+    gradient: 'from-accent-help via-accent-help/60 to-accent-help',
   },
-  // Brand gold — this row is "no severity", not a muted warning, so amber/yellow is deliberate.
+  // Brand gold — this row is "no severity", not a muted warning, so `accent-primary` is deliberate.
+  // Its icon stays muted; only the line carries the brand colour.
   default: {
     color: 'text-muted-color',
     icon: 'pi pi-circle',
-    gradient: 'from-amber-600 via-yellow-400 to-amber-600',
+    gradient: 'from-accent-primary via-accent-primary/60 to-accent-primary',
   },
 };
 

@@ -14,10 +14,12 @@ public sealed record TenantCategorySettingDto
     public int CategoryId { get; init; }
 
     /// <summary>
-    /// The tenant-specific profit margin override for this category.
-    /// If null, the category's default profit margin should be used.
+    /// The tenant's profit margin for this category. Always present: a row only exists once the
+    /// tenant has set one, and <see cref="Domain.TenantCategorySettings.TenantCategorySetting.ProfitMargin"/>
+    /// is a non-nullable decimal. Categories carry no margin of their own, so a missing row means
+    /// "no override", not "inherit a default" — the absence is the whole signal.
     /// </summary>
-    public decimal? ProfitMargin { get; init; }
+    public decimal ProfitMargin { get; init; }
 
     /// <summary>
     /// The default pricing mode for products in this category.

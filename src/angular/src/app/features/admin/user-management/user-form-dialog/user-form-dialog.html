@@ -3,13 +3,14 @@
   [modal]="true"
   [closable]="false"
   [draggable]="false"
-  [style]="{ width: '500px' }"
+  [resizable]="false"
+  styleClass="w-full max-w-lg"
 >
-  <ng-template pTemplate="header">
+  <ng-template #header>
     <app-dialog-header [editMode]="isEditMode()" [title]="dialogTitle()" />
   </ng-template>
 
-  <!-- Usage Indicator (Create mode only) -->
+  <!-- Create mode only: how many of the plan's seats are already taken -->
   @if (!isEditMode() && usage(); as usageData) {
     <div class="mb-4">
       <app-usage-indicator
@@ -21,109 +22,127 @@
     </div>
   }
 
-  <form [formGroup]="userForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
-    <!-- Email -->
+  <form id="userForm" [formRoot]="userForm" class="flex flex-col gap-4 mt-2">
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
-        <input pInputText id="email" type="email" formControlName="email" class="w-full" />
+        <input pInputText id="email" type="email" fluid [formField]="userForm.email" />
         <label for="email">{{ t('users.formEmail') }}</label>
       </p-floatlabel>
-      <app-field-errors for="email" [label]="t('users.formEmail')" />
+      <app-field-error [field]="userForm.email" [label]="t('users.formEmail')" />
     </div>
 
-    <!-- First Name -->
-    <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on">
-        <input pInputText id="firstName" formControlName="firstName" class="w-full" />
-        <label for="firstName">{{ t('users.formFirstName') }}</label>
-      </p-floatlabel>
-      <app-field-errors for="firstName" [label]="t('users.formFirstName')" />
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="firstName" fluid [formField]="userForm.firstName" />
+          <label for="firstName">{{ t('users.formFirstName') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="userForm.firstName" [label]="t('users.formFirstName')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="lastName" fluid [formField]="userForm.lastName" />
+          <label for="lastName">{{ t('users.formLastName') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="userForm.lastName" [label]="t('users.formLastName')" />
+      </div>
     </div>
 
-    <!-- Last Name -->
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
-        <input pInputText id="lastName" formControlName="lastName" class="w-full" />
-        <label for="lastName">{{ t('users.formLastName') }}</label>
-      </p-floatlabel>
-      <app-field-errors for="lastName" [label]="t('users.formLastName')" />
-    </div>
-
-    <!-- Phone -->
-    <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on">
-        <p-inputmask
+        <input
+          pInputText
           id="phoneNumber"
-          formControlName="phoneNumber"
-          mask="(999) 999-9999"
-          [unmask]="true"
-          [autoClear]="true"
+          pInputMask="(999) 999-9999"
           fluid
+          [formField]="userForm.phoneNumber"
         />
         <label for="phoneNumber">{{ t('users.formPhone') }}</label>
       </p-floatlabel>
-      <app-field-errors for="phoneNumber" [label]="t('users.formPhone')" />
+      <app-field-error [field]="userForm.phoneNumber" [label]="t('users.formPhone')" />
     </div>
 
-    <!-- Role -->
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
+        <!-- `ariaLabelledBy` is what actually names this control. `inputId` lands on a span
+             carrying the combobox role, and an HTML `for` binds only to labelable elements, so it
+             is inert here — kept because it is PrimeNG's documented float-label pattern and the
+             a11y lint requires a label to declare an association. FloatLabel itself needs neither:
+             it matches `label` by element and sets pointer-events to none. -->
         <p-select
-          id="role"
-          formControlName="role"
+          inputId="role"
+          ariaLabelledBy="roleLabel"
           [options]="roleOptions()"
           optionLabel="label"
           optionValue="value"
-          class="w-full"
-          appendTo="body"
+          fluid
+          [formField]="userForm.role"
         />
-        <label for="role">{{ t('users.formRole') }}</label>
+        <label id="roleLabel" for="role">{{ t('users.formRole') }}</label>
       </p-floatlabel>
-      <app-field-errors for="role" [label]="t('users.formRole')" />
+      <app-field-error [field]="userForm.role" [label]="t('users.formRole')" />
     </div>
 
-    <!-- Store (only for store-scoped roles: StoreStaff / StockOfficer) -->
-    @if (isStoreScoped()) {
+    <!-- Shown exactly when it is required: `hidden()` is the schema's own store-scoped rule. -->
+    @if (!userForm.storeId().hidden()) {
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-select
-            id="storeId"
-            formControlName="storeId"
-            [options]="lookupData.stores()"
+            inputId="storeId"
+            ariaLabelledBy="storeIdLabel"
+            [options]="lookup.stores()"
             optionLabel="name"
             optionValue="id"
-            [loading]="lookupData.storesLoading()"
-            class="w-full"
-            appendTo="body"
+            [loading]="lookup.storesLoading()"
+            fluid
+            [formField]="userForm.storeId"
           />
-          <label for="storeId">{{ t('users.formStore') }}</label>
+          <label id="storeIdLabel" for="storeId">{{ t('users.formStore') }}</label>
         </p-floatlabel>
-        <app-field-errors for="storeId" [label]="t('users.formStore')" />
+        <app-field-error [field]="userForm.storeId" [label]="t('users.formStore')" />
       </div>
     }
 
-    @if (visible() && !isEditMode() && submitEnabled()) {
+    @if (!isEditMode() && !seatLimitReached()) {
       <p-message icon="pi pi-info-circle">
-        <span [innerHTML]="t('users.formTempPassword')"></span>
+        <span [innerHTML]="t('users.formTempPassword', { password: starterPassword() })"></span>
       </p-message>
     }
+
+    <!-- A rejected save that belongs to no single field -->
+    <app-field-error [field]="userForm" />
   </form>
 
   <ng-template #footer>
-    <div class="flex gap-2 justify-end">
-      <p-button
-        [label]="t('common.cancel')"
+    <div class="flex justify-end gap-2">
+      <!-- Never disabled. `closable` is false and there is no dismissable mask, so this is the only
+           way out of the dialog: greying it out while a save is in flight means a request that hangs
+           traps the user with their typed data and nothing but a page reload. -->
+      <button
+        pButton
+        type="button"
         severity="secondary"
-        (onClick)="visible.set(false)"
         [outlined]="true"
-      />
-      <p-button
+        (click)="visible.set(false)"
+      >
+        {{ t('common.cancel') }}
+      </button>
+      <!-- Projected outside the <form>, so `form=` associates it. -->
+      <button
+        pButton
         type="submit"
-        [label]="isEditMode() ? t('users.formUpdate') : t('users.formCreate')"
-        [loading]="loading()"
-        [disabled]="saveDisabled()"
-        (onClick)="onSubmit()"
-      />
+        form="userForm"
+        [disabled]="userForm().submitting() || seatLimitReached()"
+      >
+        <i
+          class="pi"
+          [class]="
+            userForm().submitting() ? 'pi-spinner pi-spin' : isEditMode() ? 'pi-check' : 'pi-plus'
+          "
+        ></i>
+        {{ isEditMode() ? t('users.formUpdate') : t('users.formCreate') }}
+      </button>
     </div>
   </ng-template>
 </p-dialog>

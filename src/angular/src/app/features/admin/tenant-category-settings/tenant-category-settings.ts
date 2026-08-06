@@ -1,90 +1,80 @@
-import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { CategoryDto, PricingMode, TenantCategorySettingsClient } from '@core/api/api-client';
+import type { CategoryDto, PricingMode } from '@core/api/models';
+import { TenantCategorySettingsService } from '@core/api/tenant-category-settings/tenant-category-settings.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/ui';
-import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 import { PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
-import { TooltipModule } from 'primeng/tooltip';
+import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { SortableColumn, SortIcon, Table } from 'primeng/table';
+import { Tag, TagSeverity } from 'primeng/tag';
 import { CategoryMarginEditDialog } from './category-margin-edit-dialog/category-margin-edit-dialog';
 
 interface CategorySettingRow {
   category: CategoryDto;
   effectiveMargin: number;
+  /** Carried on the row so opening the dialog does not have to look the setting up a second time. */
+  pricingMode: PricingMode;
   hasOverride: boolean;
-  tagSeverity: PrimeNGTagSeverity;
+  /** Undefined means "no tag styling" — the default (primary) look. */
+  tagSeverity: TagSeverity | undefined;
 }
 
 @Component({
   selector: 'app-tenant-category-settings',
   imports: [
-    CommonModule,
-    TableModule,
-    ButtonModule,
-    TooltipModule,
-    TagModule,
+    Table,
+    SortableColumn,
+    SortIcon,
+    ButtonDirective,
+    Tag,
+    Card,
     PageHeader,
     CategoryMarginEditDialog,
-    CardModule,
   ],
   templateUrl: './tenant-category-settings.html',
 })
 export class TenantCategorySettings {
-  private readonly api = inject(TenantCategorySettingsClient);
+  private readonly api = inject(TenantCategorySettingsService);
   private readonly lookup = inject(LookupData);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
 
-  showDialog = signal(false);
-  editingCategory = signal<CategoryDto | null>(null);
-  editingMargin = signal<number>(0);
-  editingPricingMode = signal<PricingMode>('GramBased');
+  /**
+   * The row the edit dialog is open on, or null when it is closed — one signal rather than four
+   * that have to be kept in step. The dialog is mounted only while this is set, so it is built
+   * fresh on every open and there is nothing to reset on close.
+   */
+  protected readonly editingRow = signal<CategorySettingRow | null>(null);
 
-  // Combined data for table display
-  categoryRows = computed<CategorySettingRow[]>(() => {
-    const cats = this.lookup.categories();
-    const settings = this.lookup.tenantCategorySettings();
+  /** One row per category, with its tenant override folded in where there is one. */
+  protected readonly categoryRows = computed<CategorySettingRow[]>(() => {
+    const overrides = new Map(
+      this.lookup.tenantCategorySettings().map((setting) => [setting.categoryId, setting]),
+    );
 
-    return cats.map((category) => {
-      const setting = settings.find((s) => s.categoryId === category.id);
-      const effectiveMargin = setting?.profitMargin ?? 0;
-      const hasOverride = setting !== undefined;
+    return this.lookup.categories().map((category) => {
+      const override = overrides.get(category.id);
 
       return {
         category,
-        effectiveMargin,
-        hasOverride,
-        tagSeverity: hasOverride ? undefined : 'secondary', // primary (default) if override, secondary if not
+        // `?? 0` covers the missing row only — a category the tenant has never set. The margin
+        // itself is non-nullable now that the DTO says so.
+        effectiveMargin: override?.profitMargin ?? 0,
+        pricingMode: override?.defaultPricingMode ?? 'GramBased',
+        hasOverride: override !== undefined,
+        // Primary (the default look) marks an override; secondary is the inherited value.
+        tagSeverity: override ? undefined : 'secondary',
       };
     });
   });
 
-  // ============ ACTIONS ============
-
-  reloadData() {
+  protected reloadData(): void {
     this.lookup.refresh();
   }
 
-  openEditDialog(row: CategorySettingRow) {
-    this.editingCategory.set(row.category);
-    this.editingMargin.set(row.effectiveMargin);
-    const setting = this.lookup
-      .tenantCategorySettings()
-      .find((s) => s.categoryId === row.category.id);
-    this.editingPricingMode.set(setting?.defaultPricingMode ?? 'GramBased');
-    this.showDialog.set(true);
-  }
-
-  onDialogSaved() {
-    this.reloadData();
-  }
-
-  removeOverride(row: CategorySettingRow) {
+  protected removeOverride(row: CategorySettingRow): void {
     this.confirmationHelper.confirmRemove(
       () => this.api.removeTenantCategorySetting(row.category.id),
       {

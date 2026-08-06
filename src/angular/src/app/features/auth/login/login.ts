@@ -1,16 +1,16 @@
 import { HttpStatusCode } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { email, form, FormField, FormRoot, required } from '@angular/forms/signals';
+import { email, form } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthManager } from '@core/auth';
 import { injectT } from '@core/i18n';
-import { FieldError } from '@shared/forms';
+import { SIGNAL_FORM, requiredWhenTouched } from '@shared/forms';
 import { ButtonDirective } from 'primeng/button';
 import { Divider } from 'primeng/divider';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputPassword } from 'primeng/inputpassword';
 import { InputText } from 'primeng/inputtext';
-import { environment } from '../../../../environments/environment';
+import { environment } from '@environments/environment';
 import { AuthCard } from '../auth-card/auth-card';
 
 @Component({
@@ -23,9 +23,7 @@ import { AuthCard } from '../auth-card/auth-card';
     InputText,
     InputPassword,
     AuthCard,
-    FormField,
-    FormRoot,
-    FieldError,
+    SIGNAL_FORM,
   ],
   templateUrl: './login.html',
 })
@@ -43,9 +41,12 @@ export class Login {
   protected readonly loginForm = form(
     this.credentials,
     (path) => {
-      required(path.email);
+      requiredWhenTouched(path.email);
       email(path.email);
-      required(path.password);
+
+      // `required` only. A sign-in password is matched, not authored, so a length rule here would
+      // reject a valid old password and advertise the current policy to anyone probing the form.
+      requiredWhenTouched(path.password);
     },
     {
       submission: {

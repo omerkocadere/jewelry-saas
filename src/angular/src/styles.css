@@ -82,6 +82,25 @@
   }
 }
 
-/* No third-party overrides live here any more. The drawer scroll-lock bug that used to need one is
+/*
+ * No dialog ever reaches the edges of the screen.
+ *
+ * A modal that fills a phone reads as a new page, and the reflex on a new page is Back — which does
+ * not close a dialog, it leaves the screen and takes whatever was typed with it. Only the product
+ * detail modal wires `injectModalHistorySync` (`core/utils/modal-history.utils.ts`); for the other
+ * 22 dialogs Back is a one-way exit. The gutter is what says "this sits on top of the page".
+ *
+ * The gutter goes on the *mask*, not on the dialog. A `max-width` here would have to outrank the
+ * `max-w-lg` each dialog sets, and then it replaces that value instead of capping it — measured: a
+ * `max-w-lg` dialog grew from 512px to 736px at a 768px viewport. Padding the flex container leaves
+ * every dialog's own width and `max-w-*` untouched and simply gives them less room to resolve
+ * against, which is what "keep a margin" actually means. It also rescues the dialogs still on a
+ * fixed pixel width (450–560px), which do not fit a 360px screen at all.
+ */
+.p-dialog-mask {
+  padding-inline: 1rem;
+}
+
+/* Nothing else overrides a third party here. The drawer scroll-lock bug that used to need one is
  * fixed at its source by `DrawerScrollBlocker` (`core/ui`), which registers a Drawer in the count
  * PrimeNG's Dialog consults before releasing the lock. */

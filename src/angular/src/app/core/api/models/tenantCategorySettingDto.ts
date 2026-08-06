@@ -9,7 +9,6 @@ import type { PricingMode } from './pricingMode';
 
 export interface TenantCategorySettingDto {
   categoryId: number;
-  /** @nullable */
-  profitMargin?: number | null;
+  profitMargin: number;
   defaultPricingMode: PricingMode;
 }

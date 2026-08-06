@@ -1,193 +1,163 @@
-import { CommonModule } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, model, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { SubscriptionsClient, UserProfileDto, UsersClient } from '@core/api/api-client';
+import { rxResource } from '@angular/core/rxjs-interop';
+import type { UserProfileDto } from '@core/api/models';
+import { SubscriptionsService } from '@core/api/subscriptions/subscriptions.service';
+import { UsersService } from '@core/api/users/users.service';
 import { ImpersonationManager } from '@core/auth';
-import { AppRoles } from '@core/constants';
+import { roleDisplayOf } from '@core/constants';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
-import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
-import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
+import { ConfirmDialogHelper } from '@core/ui';
 import { DialogHeader, PageHeader } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { DialogModule } from 'primeng/dialog';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
-import { TooltipModule } from 'primeng/tooltip';
-import { filter, of } from 'rxjs';
+import { Dialog } from 'primeng/dialog';
+import { SortableColumn, SortIcon, Table } from 'primeng/table';
+import { Tag, TagSeverity } from 'primeng/tag';
 import { ResetPasswordDialog } from './reset-password-dialog/reset-password-dialog';
 import { UserFormDialog } from './user-form-dialog/user-form-dialog';
 
+/** A user with the display values the table needs folded in. */
+interface UserRow extends UserProfileDto {
+  roleLabel: string;
+  roleSeverity: TagSeverity;
+  storeName: string | null;
+}
+
 /**
- * User management component - displays user list with CRUD operations
- * Can be used standalone as page or wrapped in p-dialog for modal mode
- * Pattern: Similar to product-detail (isModal input controls behavior)
+ * The tenant's user list with its create / edit / reset-password / delete actions.
  *
- * Features:
- * - Create, Edit, Delete, Reset Password for users
- * - Usage limit tracking
- * - Role-based display
+ * Renders as a page under `/admin`, and as a dialog from the platform tenant list — where a
+ * SuperAdmin passes the tenant to look at through `tenantId`.
  */
 @Component({
   selector: 'app-user-management',
   imports: [
-    CommonModule,
-    TableModule,
-    ButtonModule,
-    TagModule,
-    DialogModule,
-    TooltipModule,
+    NgTemplateOutlet,
+    Table,
+    SortableColumn,
+    SortIcon,
+    ButtonDirective,
+    Tag,
+    Dialog,
+    Card,
     NgxMaskPipe,
     PageHeader,
+    DialogHeader,
     UserFormDialog,
     ResetPasswordDialog,
-    Card,
-    DialogHeader,
   ],
   templateUrl: './user-management.html',
-  styleUrls: ['./user-management.css'],
 })
 export class UserManagement {
-  private readonly apiClient = inject(UsersClient);
-  private readonly subscriptionsClient = inject(SubscriptionsClient);
-  private readonly confirmationHelper = inject(ConfirmDialogHelper);
-  private readonly messageHelper = inject(ToastHelper);
-  private readonly impersonationService = inject(ImpersonationManager);
-  private readonly lookupData = inject(LookupData);
-  readonly sessionStore = inject(SessionStore);
+  private readonly api = inject(UsersService);
+  private readonly subscriptions = inject(SubscriptionsService);
+  private readonly confirmation = inject(ConfirmDialogHelper);
+  private readonly impersonation = inject(ImpersonationManager);
+  private readonly lookup = inject(LookupData);
+  protected readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
 
-  // Inputs
-  tenantId = input<number | undefined>(undefined); // Required for modal mode, auto-derived for page mode
-  isModal = input<boolean>(false);
-  visible = model<boolean>(false);
+  /** Which tenant to list. Dialog mode passes it; page mode reads the caller's own. */
+  readonly tenantId = input<number>();
+  readonly isModal = input(false);
+  readonly visible = model(false);
 
-  // Dialog state
-  formDialogVisible = signal(false);
-  resetPasswordDialogVisible = signal(false);
-  selectedUser = signal<UserProfileDto | null>(null);
+  protected readonly formDialogVisible = signal(false);
+  protected readonly resetPasswordDialogVisible = signal(false);
+  protected readonly selectedUser = signal<UserProfileDto | null>(null);
 
-  // Users resource
-  protected readonly usersResource = rxResource({
-    params: () => [this.tenantId()],
-    stream: () => {
-      const tenantId = this.tenantId();
-
-      // Don't fetch if tenantId is undefined (modal not opened yet or no tenant selected)
-      if (this.sessionStore.isSuperAdmin() && tenantId == undefined) {
-        return of([]);
-      }
-
-      // Use tenantId (or 0 for current user's tenant)
-      return this.apiClient.getUsersByTenant(tenantId ?? 0);
-    },
+  /**
+   * `undefined` is the only thing that keeps a resource idle — a SuperAdmin who has not picked a
+   * tenant yet has nothing to ask for. Everyone else reads their own tenant, which the endpoint
+   * spells `0`. The role check belongs here rather than in `stream`, which runs untracked.
+   */
+  readonly #scope = computed(() => {
+    const tenantId = this.tenantId();
+    if (this.sessionStore.isSuperAdmin() && tenantId === undefined) return undefined;
+    return tenantId ?? 0;
   });
 
-  readonly users = computed(() =>
-    this.usersResource.hasValue() ? this.usersResource.value() : [],
+  /**
+   * True when `LookupData` already holds exactly this list. It preloads the caller's own tenant —
+   * the one the endpoint spells `0` — for every store-managing role, so page mode was issuing a
+   * second, byte-identical GET on open. Dialog mode asks for someone else's tenant, which nothing
+   * has cached, and a SuperAdmin never triggers the preload in the first place.
+   */
+  readonly #useLookup = computed(() => this.#scope() === 0 && this.sessionStore.canManageStore());
+
+  readonly #users = rxResource({
+    params: () => (this.#useLookup() ? undefined : this.#scope()),
+    stream: ({ params }) => this.api.getUsersByTenant(params),
+  });
+
+  readonly #usage = rxResource({
+    params: this.#scope,
+    stream: ({ params }) => this.subscriptions.getUsage(params),
+  });
+
+  protected readonly loading = computed(() =>
+    this.#useLookup() ? this.lookup.usersLoading() : this.#users.isLoading(),
   );
 
-  readonly loading = computed(() => this.usersResource.isLoading());
+  protected readonly usage = computed(() => (this.#usage.hasValue() ? this.#usage.value() : null));
 
-  // Enrich users with role display data
-  readonly enrichedUsers = computed(() =>
-    this.users().map((user) => ({
-      ...user,
-      roleLabel: this.getRoleLabel(user.roles),
-      roleSeverity: this.getRoleSeverity(user.roles),
-      storeName: user.storeId
-        ? (this.lookupData.getStoreById(user.storeId)?.name ?? '—')
-        : null,
-    })),
+  readonly #userList = computed<UserProfileDto[]>(() => {
+    if (this.#useLookup()) return this.lookup.users();
+    return this.#users.hasValue() ? this.#users.value() : [];
+  });
+
+  protected readonly rows = computed<UserRow[]>(() =>
+    this.#userList().map((user) => {
+      const display = roleDisplayOf(user.roles);
+      const store = user.storeId ? this.lookup.getStoreById(user.storeId) : undefined;
+
+      return {
+        ...user,
+        roleLabel: this.t(display.labelKey),
+        roleSeverity: display.severity,
+        storeName: store?.name ?? null,
+      };
+    }),
   );
 
-  // Usage resource
-  protected readonly usageResource = rxResource({
-    params: () => [this.tenantId()],
-    stream: () => {
-      const tenantId = this.tenantId();
-
-      // Don't fetch if tenantId is undefined (modal not opened yet or no tenant selected)
-      if (this.sessionStore.isSuperAdmin() && tenantId == undefined) {
-        return of(null);
-      }
-
-      // Use tenantId (or 0 for current user's tenant)
-      return this.subscriptionsClient.getUsage(tenantId ?? 0);
-    },
-  });
-
-  readonly usage = computed(() => {
-    return this.usageResource.hasValue() ? this.usageResource.value() : undefined;
-  });
-
-  constructor() {
-    // Reset selected user when dialog closes so re-opening the same user
-    // triggers a new signal emission (null → user) bypassing distinctUntilChanged.
-    toObservable(this.formDialogVisible)
-      .pipe(filter((v) => !v), takeUntilDestroyed())
-      .subscribe(() => this.selectedUser.set(null));
+  protected reload(): void {
+    // Refreshing the lookup rather than a local copy also un-stales every user dropdown elsewhere.
+    if (this.#useLookup()) this.lookup.refreshUsers();
+    else this.#users.reload();
+    this.#usage.reload();
   }
 
-  openCreateDialog() {
+  protected openCreateDialog(): void {
     this.selectedUser.set(null);
     this.formDialogVisible.set(true);
   }
 
-  openEditDialog(user: UserProfileDto) {
+  protected openEditDialog(user: UserProfileDto): void {
     this.selectedUser.set(user);
     this.formDialogVisible.set(true);
   }
 
-  openResetPasswordDialog(user: UserProfileDto) {
+  protected openResetPasswordDialog(user: UserProfileDto): void {
     this.selectedUser.set(user);
     this.resetPasswordDialogVisible.set(true);
   }
 
-  deleteUser(user: UserProfileDto) {
-    this.confirmationHelper.confirmDelete(() => this.apiClient.deleteUser(user.id.toString()), {
-      message: this.t('users.confirmDelete', { name: `${user.firstName} ${user.lastName}` }),
-      onSuccess: () => {
-        this.usersResource.reload();
-        this.usageResource.reload();
-      },
+  protected deleteUser(user: UserProfileDto): void {
+    this.confirmation.confirmDelete(() => this.api.deleteUser(String(user.id)), {
+      message: this.t('users.confirmDelete', { name: user.fullName }),
+      onSuccess: () => this.reload(),
     });
-  }
-
-  getRoleSeverity(roles: string[]): PrimeNGTagSeverity {
-    if (roles.includes(AppRoles.TenantAdmin)) return 'warn';
-    if (roles.includes(AppRoles.StockOfficer)) return 'success';
-    if (roles.includes(AppRoles.StoreStaff)) return 'info';
-    return 'secondary';
-  }
-
-  getRoleLabel(roles: string[]): string {
-    if (roles.includes(AppRoles.TenantAdmin)) return this.t('users.roleAdmin');
-    if (roles.includes(AppRoles.StockOfficer)) return this.t('users.roleStockOfficer');
-    if (roles.includes(AppRoles.StoreStaff)) return this.t('users.roleStoreStaff');
-    return this.t('users.roleUnknown');
   }
 
   /**
-   * Login as the specified user (SuperAdmin only)
-   * Closes the modal and navigates to home as the impersonated user
+   * Take over the session as this user (SuperAdmin only). `ImpersonationManager` does the cookie
+   * swap, the profile refetch, the navigation and the toast; only the dialog is ours to close.
    */
-  loginAs(user: UserProfileDto) {
-    this.impersonationService.impersonate(user.id).subscribe({
-      next: () => {
-        // Close the dialog if in modal mode
-        this.visible.set(false);
-        this.messageHelper.success(
-          this.t('users.loginAsSuccess', { name: `${user.firstName} ${user.lastName}` }),
-        );
-      },
-      error: (err) => {
-        console.error('Impersonation failed:', err);
-        this.messageHelper.error(this.t('users.loginAsFailed'));
-      },
-    });
+  protected async loginAs(user: UserProfileDto): Promise<void> {
+    if (await this.impersonation.impersonate(user)) this.visible.set(false);
   }
 }

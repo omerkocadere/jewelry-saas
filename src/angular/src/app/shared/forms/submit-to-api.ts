@@ -60,9 +60,14 @@ export async function submitToApi<T>(
     // One error per message. The backend already translated them, so `message` is shown as it
     // arrived. An error with no `fieldTree` goes to the form root, which is why every form here
     // ends with `<app-field-error [field]="form" />` — without it those messages are invisible.
-    return Object.entries(fieldErrors).flatMap(([path, messages]) =>
-      messages.map((message) => ({ kind: 'server', message, fieldTree: fieldAt(form, path) })),
+    const messages = Object.entries(fieldErrors).flatMap(([path, texts]) =>
+      texts.map((message) => ({ kind: 'server', message, fieldTree: fieldAt(form, path) })),
     );
+
+    // A 400 carrying `errors: {}` would otherwise yield an empty array, which callers see as truthy
+    // and return early on — so the submit stops with nothing shown at all: no message, no toast, no
+    // dialog closing, just a button that appears to do nothing. Fall back to the neutral line.
+    return messages.length > 0 ? messages : { kind: 'requestFailed' };
   }
 }
 

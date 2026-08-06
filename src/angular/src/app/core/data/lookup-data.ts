@@ -7,7 +7,6 @@ import type {
   StoreDto,
   TenantSettingsDto,
   UserProfileDto,
-  UserSearchDto,
 } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { SettingsService } from '@core/api/settings/settings.service';
@@ -16,7 +15,6 @@ import { TenantCategorySettingsService } from '@core/api/tenant-category-setting
 import { UsersService } from '@core/api/users/users.service';
 import { SessionStore } from '@core/state/session.store';
 import { TranslocoService } from '@jsverse/transloco';
-import { map } from 'rxjs';
 
 /**
  * Centralized service for managing reference/lookup data.
@@ -87,14 +85,7 @@ export class LookupData {
       this.sessionStore.isAuthenticated() && this.sessionStore.canManageStore()
         ? this.#shared()
         : undefined,
-    stream: () =>
-      this.usersClient
-        .getUsersByTenant(0)
-        .pipe(
-          map((users: UserProfileDto[]): UserSearchDto[] =>
-            users.map((u) => ({ id: u.id, fullName: u.fullName })),
-          ),
-        ),
+    stream: () => this.usersClient.getUsersByTenant(0),
   });
 
   // Backend requires the TenantAdminOrSuperAdmin policy, so non-admins never ask.
@@ -117,7 +108,13 @@ export class LookupData {
   readonly stores = computed(() =>
     this.storesResource.hasValue() ? this.storesResource.value() : [],
   );
-  readonly users = computed(() =>
+  /**
+   * The tenant's users, whole. This used to be narrowed to `{ id, fullName }` here, which bought
+   * nothing — the endpoint sends the full profile either way — and cost the user-management screen
+   * a second identical GET for the rest of each row. Every dropdown reading it still only binds
+   * `id` and `fullName`.
+   */
+  readonly users = computed<UserProfileDto[]>(() =>
     this.usersResource.hasValue() ? this.usersResource.value() : [],
   );
   readonly tenantCategorySettings = computed(() =>
@@ -146,6 +143,14 @@ export class LookupData {
    */
   refresh(): void {
     this.refreshTrigger.update((v) => v + 1);
+  }
+
+  /**
+   * Reload the user list alone, after a screen creates, edits or deletes one. `refresh()` would
+   * refetch all five lookups for a change that touched exactly this one.
+   */
+  refreshUsers(): void {
+    this.usersResource.reload();
   }
 
   /**

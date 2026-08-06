@@ -1,29 +1,29 @@
-<div
-  class="h-full rounded-xl shadow-sm border p-3 sm:p-4 xl:p-3 hover:shadow-md transition-shadow"
-  [class]="colors().card"
->
+@let card = data();
+
+<app-stat-card [color]="card.iconColor">
   <div class="flex items-start justify-between h-full">
     <div class="min-w-0 flex-1">
-      <p class="text-xs sm:text-sm font-medium mb-1" [class]="colors().title">{{ data().title }}</p>
-      <p class="text-2xl sm:text-3xl font-bold tabular-nums" [class]="colors().value">
-        {{ data().value | number: valueFormat() }}
+      <p class="text-xs sm:text-sm font-medium mb-1 text-muted-color">{{ card.title }}</p>
+      <p class="text-2xl sm:text-3xl font-bold tabular-nums text-color">
+        {{ card.value | number: valueFormat() }}
       </p>
-      @if (data().badge) {
-        <p class="text-xs sm:text-sm mt-2 flex items-center gap-1">
-          <i class="pi pi-arrow-up text-xs" [class]="colors().secondary"></i>
-          <span class="font-semibold tabular-nums" [class]="colors().secondary">{{
-            data().badge!.value | number: badgeFormat
-          }}</span>
-          <span [class]="colors().secondary">{{ data().badge!.label }}</span>
+      @if (card.badge; as badge) {
+        <p class="text-xs sm:text-sm mt-2 flex items-center gap-1 text-muted-color">
+          <i class="pi pi-arrow-up text-xs"></i>
+          <span class="font-semibold tabular-nums">{{ badge.value | number: badgeFormat }}</span>
+          <span>{{ badge.label }}</span>
         </p>
-      } @else if (data().subtitle) {
-        <p class="text-xs sm:text-base mt-2 font-bold" [class]="colors().secondary">
-          {{ data().subtitle }}
+      } @else if (card.subtitle) {
+        <p class="text-xs sm:text-base mt-2 font-bold text-muted-color">
+          {{ card.subtitle }}
         </p>
       }
     </div>
-    <div [class]="iconClasses()">
-      <i [class]="'pi ' + data().icon + ' text-lg sm:text-xl'"></i>
+    <!-- --accent is set by app-stat-card and cascades, so the icon carries no colour logic. -->
+    <div
+      class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ml-2 self-center bg-(--accent)/15 text-(--accent)"
+    >
+      <i [class]="'pi ' + card.icon + ' text-lg sm:text-xl'"></i>
     </div>
   </div>
-</div>
+</app-stat-card>

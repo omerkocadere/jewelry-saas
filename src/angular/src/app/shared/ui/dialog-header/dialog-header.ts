@@ -1,24 +1,21 @@
 import { Component, computed, input } from '@angular/core';
 
+/** Left-aligned header for form dialogs. `AlertDialog` is the centred one, for the global alerts. */
 @Component({
   selector: 'app-dialog-header',
-  imports: [],
   templateUrl: './dialog-header.html',
 })
 export class DialogHeader {
-  // Required
-  title = input.required<string>();
+  readonly title = input.required<string>();
+  readonly subtitle = input<string>();
 
-  // Optional - Auto icon logic
-  editMode = input<boolean>(false);
-  icon = input<string>(); // Override için
+  /** Picks the icon when none is given: a pencil for edit, a plus for create. */
+  readonly editMode = input(false);
 
-  // Optional - Subtitle for extra context
-  subtitle = input<string>();
+  /** Overrides what `editMode` would pick. */
+  readonly icon = input<string>();
 
-  // Optional - Icon styling
-  iconClass = input<string>('text-primary-500');
-
-  // Computed: Auto icon based on editMode, overridable
-  readonly finalIcon = computed(() => this.icon() || (this.editMode() ? 'pi-pencil' : 'pi-plus'));
+  protected readonly finalIcon = computed(
+    () => this.icon() ?? (this.editMode() ? 'pi-pencil' : 'pi-plus'),
+  );
 }

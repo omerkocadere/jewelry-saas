@@ -1,4 +1,4 @@
-import { safeParseUrl } from '@shared/utils/url.utils';
+import { safeParseUrl } from '@core/utils/url.utils';
 
 /**
  * Endpoints a logged-out visitor calls to obtain a session.

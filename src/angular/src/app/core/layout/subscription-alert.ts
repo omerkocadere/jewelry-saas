@@ -1,7 +1,7 @@
 import { computed, inject, Service } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { SessionStore, SubscriptionStore } from '@core/state';
-import { alertAppearance, type AlertSeverity } from '@shared/constants/alert-severity.constants';
+import { alertAppearance, type AlertSeverity } from '@core/constants';
 import type { ButtonSeverity } from 'primeng/types/button';
 import type { MessageSeverity } from 'primeng/types/message';
 
@@ -29,7 +29,7 @@ export interface SubscriptionAlertLook {
  * One row of the table in {@link SubscriptionAlert.look}.
  *
  * The icon defaults to the design system's glyph for that severity
- * (`shared/constants/alert-severity.constants`)
+ * (`core/constants/alert-severity.constants`)
  * rather than being spelled out per status, so a subscription warning and a dialog of the same
  * severity cannot draw two different icons. They already did: Overdue drew `pi-exclamation-triangle`
  * where every other `warn` surface in the app draws `pi-exclamation-circle`.
