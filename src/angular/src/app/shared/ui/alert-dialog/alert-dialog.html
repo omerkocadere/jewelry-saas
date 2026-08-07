@@ -1,36 +1,20 @@
 <!--
-  Two-way, not `[visible]`: PrimeNG declares `visible` as a `model()` and writes false to it on
-  Escape and on the close button. A one-way binding never sees that, so the caller would still
-  believe the dialog is open and its next show() would set an already-true signal — no change, no
-  re-render, dialog never reopens.
+  A layout, not a second dialog: `AppDialog` owns the modal behaviour — modal, never draggable or
+  resizable, Back, the Escape guard, `busy` — and `headerless` hands this component the whole
+  panel so the icon, title and message can sit centred where a header bar would have been.
 
-  `pt.root` is what gives the panel its accessible name. Dialog always emits `aria-labelledby`, but
-  the element carrying that id only renders inside `@if (showHeader())` — so with the header hidden
-  it pointed at nothing and left the modal unnamed. Nulling it through `pt` drops the dead reference.
-  There is no `ariaLabel` input to use instead.
-
-  Width is mobile-first — `w-[90vw]` is the phone, `max-w-md` the ceiling. A `min-w-*` would be a
-  hard floor the panel cannot go under: anything at or above the viewport width clips against the
-  fixed mask, which has nowhere to scroll.
+  Width is mobile-first: `w-full` is the phone, `max-w-md` the ceiling. A `min-w-*` would be a hard
+  floor the panel cannot go under — anything at or above the viewport width clips against the fixed
+  mask, which has nowhere to scroll.
 -->
-<p-dialog
-  [(visible)]="visible"
-  [modal]="true"
-  [draggable]="false"
-  [resizable]="false"
-  [blockScroll]="true"
-  [closable]="dismissable()"
-  [closeOnEscape]="dismissable()"
-  [showHeader]="false"
-  styleClass="w-[90vw] max-w-md overflow-hidden"
-  contentStyleClass="p-0"
-  [pt]="{ root: { 'aria-labelledby': null, 'aria-label': header() } }"
->
+<app-dialog headerless [(visible)]="visible" [title]="header()" [busy]="busy()" width="max-w-md">
   <div class="relative">
     <app-decorative-line [color]="severity()" />
 
     <div class="flex flex-col items-center p-8">
-      <div class="w-16 h-16 bg-emphasis rounded-2xl mb-6 flex items-center justify-center shadow-sm">
+      <div
+        class="w-16 h-16 bg-emphasis rounded-2xl mb-6 flex items-center justify-center shadow-sm"
+      >
         <i class="text-3xl" [class]="iconClass()"></i>
       </div>
 
@@ -45,13 +29,13 @@
 
   <!--
     The caller's footer is forwarded as a TemplateRef, not projected with <ng-content>. PrimeNG only
-    instantiates this slot while the dialog is open, and an <ng-content> inside a template that is
-    destroyed and re-created on every open/close is exactly the case where projection gets fragile.
-    An outlet re-renders the caller's template cleanly each time.
+    instantiates its footer slot while the dialog is open, and an <ng-content> inside a template that
+    is destroyed and re-created on every open/close is exactly the case where projection gets
+    fragile. An outlet re-renders the caller's template cleanly each time.
   -->
-  <ng-template #footer>
+  <ng-template #dialogFooter>
     @if (footerTemplate(); as callerFooter) {
       <ng-container [ngTemplateOutlet]="callerFooter" />
     }
   </ng-template>
-</p-dialog>
+</app-dialog>

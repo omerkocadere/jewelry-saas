@@ -16,22 +16,11 @@
   </ng-template>
 </app-alert-dialog>
 
-<!--
-  2. Toast messages (driven by ToastHelper)
-
-  Every key of `breakpoints` is a max-width media query and its value the style block for that query —
-  so declarations belong *inside* the '640px' entry. `bottom` sat next to it as a sibling, which
-  PrimeNG emitted as `@media screen and (max-width: bottom)` and the browser discarded.
--->
-<p-toast
-  position="bottom-right"
-  [breakpoints]="{
-    '640px': {
-      width: '70%',
-      bottom: '0px',
-    },
-  }"
-/>
+<!-- 2. Toast messages (driven by ToastHelper). Placement is PrimeNG's own — `top-right`, with the
+     library's own responsive rules. A `bottom-right` position plus a `breakpoints` override that set
+     `bottom: 0` under 640px used to live here, and that is what pinned the toast flush against the
+     bottom edge of a phone screen. -->
+<p-toast />
 
 <!-- 3. Confirm dialog (driven by ConfirmDialogHelper).
 
@@ -42,13 +31,13 @@
 @if (confirmDialogHelper.config(); as config) {
   <app-alert-dialog
     [(visible)]="confirmDialogHelper.visible"
-    [dismissable]="false"
+    [busy]="confirmDialogHelper.loading()"
     [severity]="config.severity"
     [header]="config.header"
     [message]="config.message"
     [icon]="config.icon"
   >
-      <!-- Type-to-Confirm Input -->
+    <!-- Type-to-Confirm Input -->
     @if (config.confirmPhrase) {
       <div class="mt-6 w-full text-left">
         <!-- A real <label for>, not a <p>: the phrase prompt is the field's only description, so

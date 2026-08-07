@@ -1,12 +1,17 @@
-import { format } from 'date-fns';
 import { FormControl } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { isCompleteRange } from './date-range';
 
 /**
  * Wraps a PrimeNG datepicker (selectionMode="range") so the bound FormControl
  * is updated only when the range is complete. Without this, every first-date
  * click would push a partial [Date, null] into the form and trigger the filter
  * pipeline.
+ *
+ * **Reactive-forms only, and on its way out.** A Signal Forms screen binds `[formField]` straight to
+ * the datepicker and drops incomplete ranges in its `criteria` computed instead — see
+ * `completeRangeOnly` in `./date-range`, and `transfer-list` for the shape. This class goes with the
+ * last `FormGroup` filter screen (`product-list`, `products-trash`).
  *
  * Must be constructed from an injection context (e.g. a component field initializer, as in every
  * current usage) — the FormControl subscription is torn down via `takeUntilDestroyed()` so it
@@ -38,16 +43,14 @@ export class DateRangeBinding {
   }
 
   onSelect(): void {
-    const r = this.model;
-    if (Array.isArray(r) && r.length === 2 && r[1] != null) {
-      this.control.setValue(r);
+    if (isCompleteRange(this.model)) {
+      this.control.setValue(this.model);
     }
   }
 
   onClose(): void {
-    const r = this.model;
-    const isPartial = Array.isArray(r) && (r.length < 2 || r[1] == null);
-    if (isPartial) {
+    // Half-picked and abandoned — put the displayed range back to what the form still holds.
+    if (this.model !== null && !isCompleteRange(this.model)) {
       this.model = this.control.value;
     }
   }
@@ -55,15 +58,5 @@ export class DateRangeBinding {
   onClear(): void {
     this.model = null;
     this.control.setValue(null);
-  }
-
-  /** Returns formatted { after, before } strings when the range is complete, otherwise undefined. */
-  static formatPair(
-    range: Date[] | null | undefined,
-  ): { after: string; before: string } | undefined {
-    if (Array.isArray(range) && range.length === 2 && range[1] != null) {
-      return { after: format(range[0], 'yyyy-MM-dd'), before: format(range[1], 'yyyy-MM-dd') };
-    }
-    return undefined;
   }
 }

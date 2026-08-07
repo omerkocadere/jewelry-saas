@@ -1,0 +1,76 @@
+<!--
+  Two-way, not `[visible]`: PrimeNG declares `visible` as a `model()` and writes false to it from the
+  close button and from Escape. A one-way binding never sees that write, so the caller would still
+  believe the dialog is open and its next open would set an already-true signal — no change, no
+  re-render, dialog never reopens.
+
+  `dismissableMask` is deliberately absent. The backdrop is the easiest thing on the screen to hit by
+  accident, and half these dialogs hold typed input; the X, Back and Cancel are all deliberate clicks.
+  Escape is the one accidental one, hence `dismissable` gating it alone — see `dialog.ts`.
+  `blockScroll` is absent because `modal` already implies it (`scrollBlockerActive` in
+  primeng-dialog.mjs is `modal() || blockScroll()`).
+-->
+<p-dialog
+  [appEscapeGuard]="escapable()"
+  [(visible)]="visible"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="closable()"
+  [closeOnEscape]="escapable()"
+  [showHeader]="!headerless()"
+  [styleClass]="panelClass()"
+  [contentStyleClass]="headerless() ? 'p-0' : ''"
+  [pt]="passThrough()"
+  [focusOnShow]="autofocus()"
+  (onShow)="opened.emit()"
+  (onHide)="closed.emit()"
+>
+  <ng-template #header>
+    <app-dialog-header
+      [title]="title()"
+      [subtitle]="subtitle()"
+      [icon]="icon()"
+      [editMode]="editMode()"
+    />
+  </ng-template>
+
+  <ng-content />
+
+  <ng-template #footer>
+    @if (footerTemplate(); as callerFooter) {
+      <ng-container [ngTemplateOutlet]="callerFooter" />
+    } @else if (submitFor(); as formId) {
+      <div class="flex justify-end gap-2">
+        <!--
+          Disabled while busy, like the other three exits. Leaving mid-write is what produces a
+          duplicate: the user cannot tell whether the create landed, so they fill the form in again.
+          Closing would not even cancel it — commands run through lastValueFrom with no
+          takeUntilDestroyed, so the request outlives the dialog either way.
+
+          type button, because this sits inside no form and must not submit one.
+        -->
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="busy()"
+          (click)="visible.set(false)"
+        >
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          pButton
+          type="submit"
+          [attr.form]="formId"
+          [severity]="submitSeverity()"
+          [disabled]="busy() || submitDisabled()"
+        >
+          <i [class]="submitIconClass()"></i>
+          {{ submitLabel() }}
+        </button>
+      </div>
+    }
+  </ng-template>
+</p-dialog>

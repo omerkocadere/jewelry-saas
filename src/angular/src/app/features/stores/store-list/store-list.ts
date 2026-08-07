@@ -1,69 +1,51 @@
-import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
-import { StoreDto, StoresClient } from '@core/api/api-client';
+import type { StoreDto } from '@core/api/models';
+import { StoresService } from '@core/api/stores/stores.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
-import { TooltipModule } from 'primeng/tooltip';
 import { StoreFormDialog } from '../store-form-dialog/store-form-dialog';
 
 @Component({
   selector: 'app-store-list',
-  imports: [
-    CommonModule,
-    TableModule,
-    ButtonModule,
-    TagModule,
-    TooltipModule,
-    CardModule,
-    ConfirmDialogModule,
-    PageHeader,
-    StoreFormDialog,
-  ],
+  imports: [TableModule, ButtonDirective, Card, PageHeader, StoreFormDialog],
   templateUrl: './store-list.html',
 })
 export class StoreList {
-  private readonly api = inject(StoresClient);
-  readonly confirmationHelper = inject(ConfirmDialogHelper);
-  private readonly lookupService = inject(LookupData);
-  readonly sessionStore = inject(SessionStore);
+  private readonly api = inject(StoresService);
+  private readonly confirmationHelper = inject(ConfirmDialogHelper);
+  private readonly lookup = inject(LookupData);
   protected readonly t = injectT();
 
-  // Dialog state
-  readonly dialogVisible = signal(false);
-  readonly selectedStore = signal<StoreDto | null>(null);
+  protected readonly dialogVisible = signal(false);
+  protected readonly selectedStore = signal<StoreDto | null>(null);
 
-  // Use cached stores from lookup service
-  readonly stores = this.lookupService.stores;
-  readonly loading = this.lookupService.storesLoading;
+  // One owner for the store list — the same cached rows every other screen reads.
+  protected readonly stores = this.lookup.stores;
+  protected readonly loading = this.lookup.storesLoading;
 
-  openCreateDialog(): void {
+  protected openCreateDialog(): void {
     this.selectedStore.set(null);
     this.dialogVisible.set(true);
   }
 
-  openEditDialog(store: StoreDto): void {
+  protected openEditDialog(store: StoreDto): void {
     this.selectedStore.set(store);
     this.dialogVisible.set(true);
   }
 
-  confirmDelete(store: StoreDto): void {
+  protected confirmDelete(store: StoreDto): void {
     this.confirmationHelper.confirmDelete(() => this.api.deleteStore(store.id), {
       message: this.t('storeList.confirmDelete', { name: store.name }),
-      onSuccess: () => {
-        this.lookupService.refresh();
-      },
+      onSuccess: () => this.lookup.refreshStores(),
     });
   }
 
-  onDialogSaved(): void {
-    this.lookupService.refresh();
+  protected onDialogSaved(): void {
+    this.lookup.refreshStores();
   }
 }

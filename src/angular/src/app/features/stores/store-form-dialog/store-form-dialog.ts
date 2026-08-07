@@ -1,144 +1,86 @@
-import { CommonModule } from '@angular/common';
-import {
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  input,
-  model,
-  output,
-  signal,
-} from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  CreateStoreCommand,
-  StoreDto,
-  StoresClient,
-  UpdateStoreCommand,
-} from '@core/api/api-client';
+import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
+import { form, maxLength } from '@angular/forms/signals';
+import type { CreateStoreCommand, StoreDto, UpdateStoreCommand } from '@core/api/models';
+import { StoresService } from '@core/api/stores/stores.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { DialogHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
-import { FloatLabelModule } from 'primeng/floatlabel';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-import { distinctUntilChanged, finalize } from 'rxjs';
+import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { AppDialog } from '@shared/ui';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputText } from 'primeng/inputtext';
+import { Textarea } from 'primeng/textarea';
 
 @Component({
   selector: 'app-store-form-dialog',
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    DialogModule,
-    DialogHeader,
-    ButtonModule,
-    FloatLabelModule,
-    InputTextModule,
-    TextareaModule,
-    CheckboxModule,
-    FieldErrors,
-  ],
+  imports: [AppDialog, FloatLabel, InputText, Textarea, SIGNAL_FORM],
   templateUrl: './store-form-dialog.html',
 })
 export class StoreFormDialog {
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly api = inject(StoresClient);
-  private readonly messageHelper = inject(ToastHelper);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly api = inject(StoresService);
+  private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
-  // Inputs/Outputs
-  visible = model.required<boolean>();
-  store = input<StoreDto | null>(null);
-  saved = output<void>();
+  readonly visible = model.required<boolean>();
+  /** The row being edited, or `null` to create one. */
+  readonly store = input<StoreDto | null>(null);
+  readonly saved = output<void>();
 
-  // State
-  readonly loading = signal(false);
-
-  // Computed
-  readonly isEditMode = computed(() => this.store() !== null);
-  readonly dialogTitle = computed(() =>
+  protected readonly isEditMode = computed(() => this.store() !== null);
+  protected readonly dialogTitle = computed(() =>
     this.isEditMode() ? this.t('storeForm.editTitle') : this.t('storeForm.createTitle'),
   );
 
-  readonly saveDisabled = computed(() => this.loading());
-
-  // Form
-  readonly storeForm = this.fb.group({
-    name: ['', [Validators.required, Validators.maxLength(200)]],
-    description: ['', [Validators.maxLength(1000)]],
+  /**
+   * Seeded from the row every time the dialog opens, and again if the row changes under it.
+   *
+   * `linkedSignal` and not the `toObservable(store).subscribe(…)` that used to sit in the
+   * constructor: that pushed into the form from outside the reactive graph, needed a `DestroyRef`
+   * to tear down, and left `touched` behind on close — which `ResetOnDialogClose` now handles.
+   */
+  private readonly draft = linkedSignal({
+    source: this.visible,
+    computation: () => ({
+      name: this.store()?.name ?? '',
+      description: this.store()?.description ?? '',
+    }),
   });
 
-  constructor() {
-    // Sync store data to form (signal → form)
-    toObservable(this.store)
-      .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
-      .subscribe((store) => {
-        if (store) {
-          this.populateForm(store);
-        } else {
-          this.resetForm();
-        }
-      });
-  }
+  protected readonly storeForm = form(
+    this.draft,
+    (path) => {
+      // Mirrors Create/UpdateStoreCommandValidator: NotEmpty + MaximumLength(200) on the name,
+      // MaximumLength(1000) on the description, which is optional there and here.
+      requiredWhenTouched(path.name);
+      maxLength(path.name, 200);
+      maxLength(path.description, 1000);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const { name, description } = this.draft();
+          const existing = this.store();
+          // An emptied textarea clears the column rather than storing "".
+          const payload = { name, description: description || null };
 
-  private populateForm(store: StoreDto): void {
-    this.storeForm.patchValue({
-      name: store.name,
-      description: store.description ?? '',
-    });
-  }
+          const failure = await submitToApi(field, (o) =>
+            existing
+              ? this.api.updateStore(
+                  existing.id,
+                  { id: existing.id, ...payload } satisfies UpdateStoreCommand,
+                  o,
+                )
+              : this.api.createStore(payload satisfies CreateStoreCommand, o),
+          );
+          if (failure) return failure;
 
-  private resetForm(): void {
-    this.storeForm.reset();
-  }
-
-  onSubmit(): void {
-    if (this.storeForm.invalid) {
-      this.storeForm.markAllAsTouched();
-      return;
-    }
-
-    this.loading.set(true);
-    const formValue = this.storeForm.getRawValue();
-
-    const successMessage = this.isEditMode()
-      ? this.t('storeForm.updateSuccess')
-      : this.t('storeForm.createSuccess');
-
-    const handleSuccess = () => {
-      this.messageHelper.success(successMessage);
-      this.visible.set(false);
-      this.saved.emit();
-    };
-
-    if (this.isEditMode()) {
-      const storeId = this.store()!.id;
-      const command: UpdateStoreCommand = {
-        id: storeId,
-        name: formValue.name,
-        description: formValue.description || null,
-      };
-
-      this.api
-        .updateStore(storeId, command)
-        .pipe(finalize(() => this.loading.set(false)))
-        .subscribe({ next: handleSuccess });
-    } else {
-      const command: CreateStoreCommand = {
-        name: formValue.name,
-        description: formValue.description || null,
-      };
-
-      this.api
-        .createStore(command)
-        .pipe(finalize(() => this.loading.set(false)))
-        .subscribe({ next: handleSuccess });
-    }
-  }
+          this.toast.success(
+            this.t(existing ? 'storeForm.updateSuccess' : 'storeForm.createSuccess'),
+          );
+          this.visible.set(false);
+          this.saved.emit();
+          return undefined;
+        },
+      },
+    },
+  );
 }

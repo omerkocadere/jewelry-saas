@@ -1,6 +1,6 @@
 import { HttpStatusCode } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { email, form } from '@angular/forms/signals';
+import { email, form, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthManager } from '@core/auth';
 import { injectT } from '@core/i18n';
@@ -43,6 +43,10 @@ export class Login {
     (path) => {
       requiredWhenTouched(path.email);
       email(path.email);
+      // `LoginCommandValidator`'s ceiling. In the schema and not as a template `maxlength`, which
+      // Angular rejects outright on a `[formField]` element (NG8022) — the directive writes that
+      // property itself, from this rule.
+      maxLength(path.email, 256);
 
       // `required` only. A sign-in password is matched, not authored, so a length rule here would
       // reject a valid old password and advertise the current policy to anyone probing the form.

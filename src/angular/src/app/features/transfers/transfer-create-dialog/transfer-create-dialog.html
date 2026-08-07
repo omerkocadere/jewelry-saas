@@ -1,0 +1,260 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('transferRequest.createTitle')"
+  icon="pi-arrow-right-arrow-left"
+  [busy]="inProgress()"
+  [autofocus]="false"
+  width="max-w-xl"
+>
+  <div class="flex flex-col gap-4 pt-1">
+    <!-- ─── Tab Switcher (PrimeNG Tabs) ─── -->
+    <p-tabs [(value)]="scanMode">
+      <p-tablist>
+        <p-tab value="hid" [disabled]="inProgress()">
+          <i class="pi pi-qrcode text-xs mr-1.5"></i>
+          {{ t('productMove.tabScanner') }}
+        </p-tab>
+        <p-tab value="code" [disabled]="inProgress()">
+          <i class="pi pi-keyboard text-xs mr-1.5"></i>
+          {{ t('productMove.tabCode') }}
+        </p-tab>
+      </p-tablist>
+      <p-tabpanels [pt]="{ root: { class: 'pb-0' } }">
+        <!-- ─── HID / Camera Tab ─── -->
+        <p-tabpanel value="hid">
+          <div class="flex flex-col gap-3 pt-1">
+            <div class="flex justify-end">
+              <!-- Icon-only, so `aria-label` is the whole accessible name. -->
+              <button
+                pButton
+                type="button"
+                iconOnly
+                [severity]="scanner.camera.active() ? 'success' : 'secondary'"
+                [outlined]="!scanner.camera.active()"
+                [attr.aria-label]="
+                  t(scanner.camera.active() ? 'productMove.cameraStop' : 'productMove.cameraStart')
+                "
+                [disabled]="inProgress()"
+                (click)="scanner.camera.toggle()"
+              >
+                <i [class]="scanner.camera.active() ? 'pi pi-video' : 'pi pi-camera'"></i>
+              </button>
+            </div>
+
+            <!-- Camera Preview -->
+            @if (scanner.camera.active()) {
+              <!-- A numbered surface on purpose: this is letterboxing behind a camera feed, so it
+                   must stay dark in both schemes rather than follow the theme. -->
+              <div class="relative max-h-45 overflow-hidden rounded-lg bg-surface-950">
+                @if (scanner.camera.stream(); as stream) {
+                  <video
+                    #cameraVideo
+                    autoplay
+                    playsinline
+                    muted
+                    [srcObject]="stream"
+                    (loadedmetadata)="scanner.camera.attach(cameraVideo)"
+                    (canplay)="scanner.camera.attach(cameraVideo)"
+                    class="max-h-45 w-full object-cover"
+                  ></video>
+                }
+                <!-- Corner brackets -->
+                <div
+                  class="absolute top-2 left-2 w-6 h-6 border-t-2 border-l-2 border-accent-primary rounded-tl-sm"
+                ></div>
+                <div
+                  class="absolute top-2 right-2 w-6 h-6 border-t-2 border-r-2 border-accent-primary rounded-tr-sm"
+                ></div>
+                <div
+                  class="absolute bottom-2 left-2 w-6 h-6 border-b-2 border-l-2 border-accent-primary rounded-bl-sm"
+                ></div>
+                <div
+                  class="absolute bottom-2 right-2 w-6 h-6 border-b-2 border-r-2 border-accent-primary rounded-br-sm"
+                ></div>
+              </div>
+            }
+
+            <!-- Camera error -->
+            @if (scanner.camera.error(); as camErr) {
+              <p class="text-sm text-accent-error flex items-center gap-1">
+                <i class="pi pi-exclamation-circle"></i>
+                {{ t(camErr) }}
+              </p>
+            }
+          </div>
+        </p-tabpanel>
+
+        <!-- ─── Code Entry Tab ─── -->
+        <p-tabpanel value="code" [pt]="{ root: { class: 'p-0' } }">
+          <div class="flex flex-col gap-1 pt-1">
+            <div class="relative">
+              <!-- The `Product.Code` bounds, which is what this tab searches: it submits as
+                   `ProductCode`, never as a ShortCode or a barcode. The floor is enforced in
+                   `Scanner.submit` — a `minlength` here would not stop typing. -->
+              <input
+                #scanInput
+                type="text"
+                pInputText
+                fluid
+                [maxlength]="maxCodeLength"
+                class="pr-8"
+                [ngModel]="scanCode()"
+                (ngModelChange)="scanCode.set($event)"
+                (keydown)="onScanKeydown($event)"
+                [placeholder]="t('productMove.codeScanPlaceholder')"
+                [attr.aria-label]="t('productMove.codeScanLabel')"
+                [disabled]="scanner.busy() || inProgress()"
+                autocomplete="off"
+              />
+              @if (scanner.busy()) {
+                <i
+                  class="pi pi-spin pi-spinner absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-color text-sm"
+                ></i>
+              }
+            </div>
+          </div>
+        </p-tabpanel>
+      </p-tabpanels>
+    </p-tabs>
+
+    <!-- ─── Product List ─── -->
+    @if (products().length > 0) {
+      <div>
+        <!-- Source store info -->
+        <p class="text-sm text-muted-color mb-1">
+          {{ t('productMove.sourceStore') }}:
+          <span class="font-medium">{{ sourceStoreName() }}</span>
+          &nbsp;·&nbsp;
+          {{ t('productMove.productCount', { count: products().length }) }}
+        </p>
+
+        <p-table [value]="products()" size="small" [scrollable]="true" scrollHeight="200px">
+          <ng-template #header>
+            <tr>
+              <th scope="col" class="w-10"></th>
+              <th scope="col">{{ t('transferRequest.productCode') }}</th>
+              <th scope="col">{{ t('transferRequest.productName') }}</th>
+              <th scope="col" class="w-12"></th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-item>
+            <tr>
+              <td>
+                @if (item.thumbnailUrl) {
+                  <!-- The old [pt] capped the preview at 400px; Gallery's viewer fits the
+                       viewport and adds zoom, so the cap is no longer needed. -->
+                  <app-image-preview
+                    [src]="item.thumbnailUrl"
+                    [previewSrc]="item.previewUrl ?? item.thumbnailUrl"
+                    [alt]="item.code"
+                    imageClass="w-7 h-7 object-cover rounded"
+                  />
+                } @else {
+                  <div
+                    class="w-7 h-7 bg-emphasis border border-surface rounded flex items-center justify-center"
+                  >
+                    <i class="pi pi-image text-muted-color text-xs"></i>
+                  </div>
+                }
+              </td>
+              <td class="font-mono font-semibold">{{ item.code }}</td>
+              <td>{{ item.productName ?? '—' }}</td>
+              <td>
+                <button
+                  pButton
+                  type="button"
+                  iconOnly
+                  severity="danger"
+                  [text]="true"
+                  size="small"
+                  [rounded]="true"
+                  [attr.aria-label]="t('productMove.removeProduct')"
+                  [disabled]="inProgress()"
+                  (click)="removeProduct(item.id)"
+                >
+                  <i class="pi pi-times"></i>
+                </button>
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+    } @else {
+      <!-- Empty state — hint changes based on active tab -->
+      <div class="flex flex-col items-center gap-1 py-4 text-muted-color">
+        <i [class]="scanMode() === 'hid' ? 'pi pi-qrcode text-3xl' : 'pi pi-keyboard text-3xl'"></i>
+        <p class="text-sm">
+          {{ t(scanMode() === 'hid' ? 'productMove.emptyHint' : 'productMove.emptyHintCode') }}
+        </p>
+      </div>
+    }
+
+    <!-- ─── Target Store ─── -->
+    <div class="flex flex-col gap-1 mt-2">
+      <!-- A span rather than a label: p-select puts its combobox role on a span, and an HTML label
+           binds only to labelable elements, so `for` would point at nothing. `ariaLabelledBy` is
+           the association that actually reaches a screen reader. -->
+      <span id="targetStoreLabel" class="text-sm font-medium text-color">
+        {{ t('productList.targetStore') }}
+      </span>
+      <p-select
+        ariaLabelledBy="targetStoreLabel"
+        [options]="availableStores()"
+        optionLabel="name"
+        optionValue="id"
+        [placeholder]="t('productList.selectStore')"
+        [(ngModel)]="targetStoreId"
+        fluid
+        [disabled]="inProgress()"
+      />
+    </div>
+
+    <!-- ─── Description ─── -->
+    <div class="flex flex-col gap-1">
+      <label for="descriptionInput" class="text-sm font-medium text-color">
+        {{ t('transferRequest.descriptionLabel') }}
+      </label>
+      <!-- 500 matches `CreateTransferRequestCommandValidator`. Without it the form let you write
+           past the server's limit and only found out on submit, as a 400. -->
+      <textarea
+        id="descriptionInput"
+        pTextarea
+        [rows]="2"
+        fluid
+        maxlength="500"
+        [autoResize]="true"
+        [(ngModel)]="description"
+        [placeholder]="t('transferRequest.descriptionPlaceholder')"
+        [disabled]="inProgress()"
+      ></textarea>
+    </div>
+  </div>
+
+  <ng-template #dialogFooter>
+    <div class="flex gap-2 justify-end">
+      <!-- Locked while submitting, the same rule AppDialog's own footer keeps. -->
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [text]="true"
+        [disabled]="inProgress()"
+        (click)="visible.set(false)"
+      >
+        {{ t('common.cancel') }}
+      </button>
+      <button
+        pButton
+        type="button"
+        [disabled]="products().length === 0 || !targetStoreId() || inProgress()"
+        (click)="submit()"
+      >
+        <i
+          class="pi"
+          [class]="inProgress() ? 'pi-spinner pi-spin' : 'pi-arrow-right-arrow-left'"
+        ></i>
+        {{ t('transferRequest.createTitle') }}
+      </button>
+    </div>
+  </ng-template>
+</app-dialog>

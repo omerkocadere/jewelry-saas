@@ -1,0 +1,144 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { providePrimeNG } from 'primeng/config';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { AppDialog } from './dialog';
+
+/**
+ * Two things the compiler cannot see: that the house rules actually reach PrimeNG, and that both
+ * content slots survive a close/reopen — PrimeNG destroys and re-creates them on every cycle, and a
+ * dialog that reopens with no footer is unrecoverable for the user.
+ */
+@Component({
+  imports: [AppDialog],
+  template: `
+    <app-dialog [(visible)]="open" title="Edit store" [busy]="busy()" width="max-w-2xl">
+      <p data-testid="body">projected body</p>
+      <ng-template #dialogFooter>
+        <button data-testid="save" type="button">Save</button>
+      </ng-template>
+    </app-dialog>
+  `,
+})
+class HostComponent {
+  readonly open = signal(false);
+  readonly busy = signal(false);
+}
+
+/** The standard footer, which only appears when the caller supplies no `#dialogFooter`. */
+@Component({
+  imports: [AppDialog],
+  template: `
+    <app-dialog
+      [(visible)]="open"
+      title="Edit store"
+      [busy]="busy()"
+      submitFor="theForm"
+      submitLabel="Save"
+    >
+      <form id="theForm"><input /></form>
+    </app-dialog>
+  `,
+})
+class FormHostComponent {
+  readonly open = signal(true);
+  readonly busy = signal(false);
+}
+
+describe('AppDialog', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let host: HostComponent;
+
+  const query = (testId: string): Element | null =>
+    document.body.querySelector(`[data-testid="${testId}"]`);
+  const panel = (): Element | null => document.body.querySelector('[role="dialog"]');
+
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  const setOpen = async (open: boolean): Promise<void> => {
+    host.open.set(open);
+    await settle();
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [providePrimeNG({}), provideTranslocoTesting({ common: { cancel: 'Cancel' } })],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(HostComponent);
+    host = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('renders the title, the body and the caller footer', async () => {
+    await setOpen(true);
+
+    expect(panel()?.textContent).toContain('Edit store');
+    expect(query('body')?.textContent).toContain('projected body');
+    expect(query('save')?.textContent).toContain('Save');
+  });
+
+  it('applies the width over w-full and never drags or resizes', async () => {
+    await setOpen(true);
+
+    expect(panel()?.classList.contains('w-full')).toBe(true);
+    expect(panel()?.classList.contains('max-w-2xl')).toBe(true);
+    // PrimeNG marks a resizable dialog with a handle and a draggable one via its header grip.
+    expect(document.body.querySelector('.p-dialog-resizable')).toBeNull();
+    expect(document.body.querySelector('.p-dialog-draggable')).toBeNull();
+  });
+
+  it('takes the close button away while busy', async () => {
+    await setOpen(true);
+    expect(panel()?.querySelector('[data-pc-group-section="headericon"]')).not.toBeNull();
+
+    host.busy.set(true);
+    await settle();
+
+    expect(panel()?.querySelector('[data-pc-group-section="headericon"]')).toBeNull();
+  });
+
+  /**
+   * `busy` means every exit, not some of them. A create closed before its response lands tells the
+   * user nothing about whether it worked, and the obvious next move is to fill the form in again —
+   * two products. Safe to lock because `REQUEST_TIMEOUT_MS` guarantees the operation ends.
+   */
+  it('locks both footer buttons while busy and spins the submit', async () => {
+    const formFixture = TestBed.createComponent(FormHostComponent);
+    formFixture.detectChanges();
+    await formFixture.whenStable();
+    formFixture.detectChanges();
+
+    const footerButtons = (): HTMLButtonElement[] => [
+      ...document.body.querySelectorAll<HTMLButtonElement>('.p-dialog-footer button'),
+    ];
+    expect(footerButtons()).toHaveLength(2);
+
+    formFixture.componentInstance.busy.set(true);
+    formFixture.detectChanges();
+    await formFixture.whenStable();
+    formFixture.detectChanges();
+
+    const [cancel, submit] = footerButtons();
+    expect(cancel.disabled).toBe(true);
+    expect(submit.disabled).toBe(true);
+    expect(submit.querySelector('i')?.className).toContain('pi-spin');
+  });
+
+  it('brings both slots back after a close/reopen cycle', async () => {
+    await setOpen(true);
+    await setOpen(false);
+    expect(query('save')).toBeNull();
+
+    await setOpen(true);
+
+    expect(query('body')?.textContent).toContain('projected body');
+    expect(query('save')?.textContent).toContain('Save');
+  });
+});

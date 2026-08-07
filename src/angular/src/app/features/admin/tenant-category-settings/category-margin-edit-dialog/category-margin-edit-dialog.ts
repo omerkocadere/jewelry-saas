@@ -19,16 +19,14 @@ import { injectT } from '@core/i18n';
 import { getPricingModeOptions } from '@features/products/product-list/product-helpers';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
-import { DialogHeader } from '@shared/ui';
-import { ButtonDirective } from 'primeng/button';
-import { Dialog } from 'primeng/dialog';
+import { AppDialog } from '@shared/ui';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 
 @Component({
   selector: 'app-category-margin-edit-dialog',
-  imports: [Dialog, ButtonDirective, InputNumber, Message, Select, DialogHeader, SIGNAL_FORM],
+  imports: [AppDialog, InputNumber, Message, Select, SIGNAL_FORM],
   templateUrl: './category-margin-edit-dialog.html',
 })
 export class CategoryMarginEditDialog {

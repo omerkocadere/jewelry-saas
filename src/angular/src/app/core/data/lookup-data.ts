@@ -153,6 +153,11 @@ export class LookupData {
     this.usersResource.reload();
   }
 
+  /** The same, for the store list — see {@link refreshUsers}. */
+  refreshStores(): void {
+    this.storesResource.reload();
+  }
+
   /**
    * Apply a partial settings save to the cached row, so callers that write one field do not have
    * to refetch the whole lookup set.

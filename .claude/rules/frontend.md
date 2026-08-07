@@ -45,8 +45,14 @@ contract change: move the call site to Orval instead.**
 **Reads vs commands — one shape each, no exceptions.**
 
 - **Read** → `rxResource({ params, stream })`, where `stream` calls the generated service method.
-- **Command** → `await lastValueFrom(service.method(...))`. `resource` is read-only by documentation
-  and aborts in-flight requests when its context is destroyed, which would truncate a write.
+- **Command** → `await lastValueFrom(service.method(...))`. Angular's own words: *"Avoid using
+  `httpResource` for mutations like `POST` or `PUT`. Instead, prefer directly using the underlying
+  `HttpClient` APIs."* The reason bites here — a resource aborts its in-flight load when its
+  injection context is destroyed (`_resource-chunk.mjs`: `DestroyRef.onDestroy(() => this.destroy())`
+  → `abortInProgressLoad()`), so a dialog closing mid-save would cancel the write with the server
+  state unknown. `lastValueFrom` and not `subscribe` because a Signal Forms submit action is typed
+  `=> Promise<TreeValidationResult>`; keeping commands outside forms the same shape keeps one
+  try/catch idiom.
 - **"Fetch nothing yet"** → return `undefined` from `params`, and only that. `null` is a valid param
   value and the request goes out. Never fake it inside `stream`: `of([])` reports `resolved` for data
   never fetched, `EMPTY` errors outright. `params` is also the only reactive place — `stream` runs

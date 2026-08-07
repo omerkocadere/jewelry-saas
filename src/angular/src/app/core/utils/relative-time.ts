@@ -18,10 +18,7 @@ import { interval, map } from 'rxjs';
  * signal seeded with 0 is not a change and the *first* minute's refresh is dropped silently.
  */
 export function injectMinuteTick(): Signal<number> {
-  return toSignal(
-    interval(60_000).pipe(map((n) => n + 1)),
-    { initialValue: 0 },
-  );
+  return toSignal(interval(60_000).pipe(map((n) => n + 1)), { initialValue: 0 });
 }
 
 /**

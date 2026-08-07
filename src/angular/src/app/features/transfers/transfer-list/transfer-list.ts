@@ -1,103 +1,138 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { form } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
-import {
-  TransferRequestDetailDto,
-  TransferRequestsClient,
+import type {
+  GetTransferRequestsParams,
   TransferRequestStatus,
   TransferRequestSummaryDto,
-} from '@core/api/api-client';
+} from '@core/api/models';
+import { TransferRequestsService } from '@core/api/transfer-requests/transfer-requests.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
-import { DateRangeBinding } from '@core/utils/date-range-binding';
-import { ProductMoveDialog } from '@features/products/product-list/product-move-dialog/product-move-dialog';
+import { SIGNAL_FORM } from '@shared/forms';
 import { GramPipe } from '@shared/pipes/gram.pipe';
 import { FilterPanel, PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { DatePickerModule } from 'primeng/datepicker';
-import { MultiSelectModule } from 'primeng/multiselect';
-import { SelectModule } from 'primeng/select';
+import { DatePicker } from 'primeng/datepicker';
+import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { Tag, TagModule } from 'primeng/tag';
-import { TooltipModule } from 'primeng/tooltip';
-import { finalize } from 'rxjs';
+import { Tag } from 'primeng/tag';
+import { TagSeverity } from 'primeng/types/tag';
+import { TransferCreateDialog } from '../transfer-create-dialog/transfer-create-dialog';
 import { TransferDetailDialog } from '../transfer-detail-dialog/transfer-detail-dialog';
+
+interface TransferFilters {
+  status: TransferRequestStatus | null;
+  sourceStoreId: number | null;
+  targetStoreId: number | null;
+  createdAtRange: DateRange;
+  requestedByUserIds: number[] | null;
+  reviewedByUserIds: number[] | null;
+}
+
+const noFilters = (): TransferFilters => ({
+  status: null,
+  sourceStoreId: null,
+  targetStoreId: null,
+  createdAtRange: null,
+  requestedByUserIds: null,
+  reviewedByUserIds: null,
+});
+
+/**
+ * Every status, and the tag colour each one gets. One table so the filter dropdown and the column
+ * cannot list different statuses — they were two hand-written lists before, and a fifth status added
+ * on the backend would have appeared in neither.
+ */
+const STATUS_SEVERITY: Record<TransferRequestStatus, TagSeverity> = {
+  Pending: 'warn',
+  Approved: 'success',
+  Rejected: 'danger',
+  Cancelled: 'danger',
+};
 
 @Component({
   selector: 'app-transfer-list',
   imports: [
     DatePipe,
     GramPipe,
-    ReactiveFormsModule,
-    FormsModule,
     TableModule,
-    ButtonModule,
-    TagModule,
-    SelectModule,
-    DatePickerModule,
-    TooltipModule,
+    ButtonDirective,
+    Tag,
+    Select,
+    DatePicker,
     Card,
     PageHeader,
     FilterPanel,
     TableStateDirective,
     TransferDetailDialog,
-    ProductMoveDialog,
-    MultiSelectModule,
+    TransferCreateDialog,
+    SIGNAL_FORM,
   ],
   providers: [TableState],
   templateUrl: './transfer-list.html',
 })
 export class TransferList {
-  private readonly client = inject(TransferRequestsClient);
+  private readonly client = inject(TransferRequestsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  readonly sessionStore = inject(SessionStore);
-  readonly lookupService = inject(LookupData);
-  readonly table = inject(TableState<TransferRequestSummaryDto>);
+  protected readonly sessionStore = inject(SessionStore);
+  protected readonly lookup = inject(LookupData);
+  protected readonly table = inject(TableState<TransferRequestSummaryDto>);
   protected readonly t = injectT();
 
-  readonly filterForm = new FormGroup({
-    status: new FormControl<TransferRequestStatus | null>(null),
-    sourceStoreId: new FormControl<number | null>(null),
-    targetStoreId: new FormControl<number | null>(null),
-    createdAtRange: new FormControl<Date[] | null>(null),
-    requestedByUserIds: new FormControl<number[] | null>(null),
-    reviewedByUserIds: new FormControl<number[] | null>(null),
+  private readonly filters = signal<TransferFilters>(noFilters());
+  /** No schema: a filter cannot be invalid, so the form is here purely for `[formField]`. */
+  protected readonly filterForm = form(this.filters);
+
+  /**
+   * What the table filters by. Identical to the model except that a half-picked date range reads as
+   * unset — `p-datepicker` emits `[start, null]` after the first click, and without this the badge
+   * count and the page reset would both fire on a range the user is still choosing.
+   */
+  private readonly criteria = computed<TransferFilters>(() => {
+    const f = this.filters();
+    return { ...f, createdAtRange: completeRangeOnly(f.createdAtRange) };
   });
 
-  readonly createdAtRange = new DateRangeBinding(this.filterForm.controls.createdAtRange);
-
-  readonly statusOptions = computed<{ label: string; value: TransferRequestStatus }[]>(() => [
-    { label: this.t('transferRequest.status.Pending'), value: 'Pending' },
-    { label: this.t('transferRequest.status.Approved'), value: 'Approved' },
-    { label: this.t('transferRequest.status.Rejected'), value: 'Rejected' },
-    { label: this.t('transferRequest.status.Cancelled'), value: 'Cancelled' },
-  ]);
+  protected readonly statusOptions = computed(() =>
+    Object.keys(STATUS_SEVERITY).map((value) => ({
+      value: value as TransferRequestStatus,
+      label: this.statusLabel(value as TransferRequestStatus),
+    })),
+  );
 
   // ── Dialog state ─────────────────────────────────────────────────
-  readonly detailVisible = signal(false);
-  readonly selectedDetail = signal<TransferRequestDetailDto | null>(null);
-  readonly detailLoadingId = signal<number | null>(null);
-  readonly showCreateTransferDialog = signal(false);
+  /** Which row the detail dialog shows; the dialog fetches it itself. */
+  protected readonly detailVisible = signal(false);
+  protected readonly detailId = signal<number | null>(null);
+
+  protected readonly showCreateTransferDialog = signal(false);
 
   constructor() {
-    this.table.withFilter(this.filterForm).connectSource((f, args) => {
-      const created = DateRangeBinding.formatPair(f.createdAtRange);
-      return this.client.getTransferRequests(
-        f.status ?? undefined,
-        f.sourceStoreId ?? undefined,
-        f.targetStoreId ?? undefined,
-        created?.after,
-        created?.before,
-        f.requestedByUserIds ?? undefined,
-        f.reviewedByUserIds ?? undefined,
-        ...args,
-      );
+    this.table.connectSource({
+      criteria: this.criteria,
+      clear: () => this.filters.set(noFilters()),
+      params: (f, page): GetTransferRequestsParams => {
+        const created = formatRange(f.createdAtRange);
+        return {
+          ...page,
+          Status: f.status,
+          SourceStoreId: f.sourceStoreId,
+          TargetStoreId: f.targetStoreId,
+          CreatedAfter: created?.after,
+          CreatedBefore: created?.before,
+          RequestedByUserIds: f.requestedByUserIds,
+          ReviewedByUserIds: f.reviewedByUserIds,
+        };
+      },
+      fetch: (params) => this.client.getTransferRequests(params),
     });
 
     // Deep-link from the notification bell: /transfers?detail=<id> opens that request's dialog.
@@ -115,35 +150,26 @@ export class TransferList {
     });
   }
 
-  openDetail(id: number): void {
-    this.detailLoadingId.set(id);
-    this.client.getTransferRequestDetail(id).pipe(
-      finalize(() => this.detailLoadingId.set(null)),
-    ).subscribe({
-      next: (detail) => {
-        this.selectedDetail.set(detail);
-        this.detailVisible.set(true);
-      },
-    });
+  protected openDetail(id: number): void {
+    this.detailId.set(id);
+    this.detailVisible.set(true);
   }
 
-  onReviewed(): void {
+  protected onReviewed(): void {
     // Approve/reject/cancel returns 204 (no reviewer data), so refetch the current
     // page to show the fresh status and reviewer columns from the server.
     this.table.refresh();
   }
 
-  onTransferCreated(): void {
+  protected onTransferCreated(): void {
     this.table.reload();
   }
 
-  getStatusSeverity(status: TransferRequestStatus): Tag['severity'] {
-    if (status === 'Approved') return 'success';
-    if (status === 'Rejected' || status === 'Cancelled') return 'danger';
-    return 'warn';
+  protected statusSeverity(status: TransferRequestStatus): TagSeverity {
+    return STATUS_SEVERITY[status];
   }
 
-  getStatusLabel(status: TransferRequestStatus): string {
+  protected statusLabel(status: TransferRequestStatus): string {
     return this.t(`transferRequest.status.${status}`);
   }
 }

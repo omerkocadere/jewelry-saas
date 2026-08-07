@@ -1,57 +1,36 @@
-<p-dialog
+<app-dialog
   [(visible)]="visible"
-  [modal]="true"
-  [closable]="false"
-  [draggable]="false"
-  [style]="{ width: '500px' }"
-  (onHide)="storeForm.reset()"
+  [title]="dialogTitle()"
+  [editMode]="isEditMode()"
+  [busy]="storeForm().submitting()"
+  submitFor="storeForm"
+  [submitLabel]="isEditMode() ? t('storeForm.update') : t('storeForm.create')"
 >
-  <ng-template pTemplate="header">
-    <app-dialog-header [editMode]="isEditMode()" [title]="dialogTitle()" />
-  </ng-template>
-
-  <form [formGroup]="storeForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
-    <!-- Name -->
+  <form id="storeForm" [formRoot]="storeForm" class="flex flex-col gap-4 mt-2">
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
-        <input pInputText id="name" formControlName="name" class="w-full" />
-        <label for="name">{{ t('storeForm.name') }}</label>
+        <input pInputText id="storeName" fluid [formField]="storeForm.name" />
+        <label for="storeName">{{ t('storeForm.name') }}</label>
       </p-floatlabel>
-      <app-field-errors for="name" [label]="t('storeForm.name')" />
+      <app-field-error [field]="storeForm.name" [label]="t('storeForm.name')" />
     </div>
 
-    <!-- Description -->
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
         <textarea
           pTextarea
-          id="description"
-          formControlName="description"
+          id="storeDescription"
           rows="3"
-          class="w-full"
+          fluid
           [autoResize]="true"
+          [formField]="storeForm.description"
         ></textarea>
-        <label for="description">{{ t('storeForm.description') }}</label>
+        <label for="storeDescription">{{ t('storeForm.description') }}</label>
       </p-floatlabel>
-      <app-field-errors for="description" [label]="t('storeForm.description')" />
+      <app-field-error [field]="storeForm.description" [label]="t('storeForm.description')" />
     </div>
-  </form>
 
-  <ng-template pTemplate="footer">
-    <div class="flex gap-2 justify-end">
-      <p-button
-        [label]="t('common.cancel')"
-        severity="secondary"
-        (onClick)="visible.set(false)"
-        [outlined]="true"
-      />
-      <p-button
-        type="submit"
-        [label]="isEditMode() ? t('storeForm.update') : t('storeForm.create')"
-        [loading]="loading()"
-        [disabled]="saveDisabled()"
-        (onClick)="onSubmit()"
-      />
-    </div>
-  </ng-template>
-</p-dialog>
+    <!-- A rejected save that belongs to no single field -->
+    <app-field-error [field]="storeForm" />
+  </form>
+</app-dialog>

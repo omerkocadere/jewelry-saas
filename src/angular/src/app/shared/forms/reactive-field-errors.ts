@@ -9,12 +9,7 @@ import { ReactiveValidationMessage } from './reactive-validation-message';
   imports: [MessageModule],
   template: `
     @if (errorMessage; as message) {
-      <p-message
-        [attr.id]="for() + '-error'"
-        severity="error"
-        size="small"
-        variant="simple"
-      >
+      <p-message [attr.id]="for() + '-error'" severity="error" size="small" variant="simple">
         {{ message }}
       </p-message>
     }

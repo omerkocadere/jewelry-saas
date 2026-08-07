@@ -1,30 +1,30 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('storeList.title')" [subtitle]="t('storeList.subtitle')">
     <ng-template #actions>
-      <p-button
-        [label]="t('storeList.newStore')"
-        icon="pi pi-plus"
-        (onClick)="openCreateDialog()"
-      />
+      <button pButton type="button" (click)="openCreateDialog()">
+        <i class="pi pi-plus"></i>
+        {{ t('storeList.newStore') }}
+      </button>
     </ng-template>
   </app-page-header>
 
   <p-card>
-    <!-- Stores Table -->
     <p-table
       [value]="stores()"
       [loading]="loading()"
       [paginator]="false"
       size="small"
       [rowHover]="true"
+      stripedRows
+      showGridlines
     >
       <ng-template #header>
         <tr>
-          <th id="store-name" pSortableColumn="name">
+          <th scope="col" pSortableColumn="name">
             {{ t('storeList.columnName') }}
-            <p-sortIcon field="name" />
+            <p-sorticon field="name" />
           </th>
-          <th id="store-actions" scope="col" style="width: 120px">{{ t('common.actions') }}</th>
+          <th scope="col" class="w-32">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>
 
@@ -34,32 +34,40 @@
             <div class="flex flex-col">
               <span class="font-medium">{{ store.name }}</span>
               @if (store.description) {
-                <span class="text-sm text-surface-500">{{ store.description }}</span>
+                <span class="text-sm text-muted-color">{{ store.description }}</span>
               }
             </div>
           </td>
           <td>
             <div class="flex gap-2">
-              <p-button
-                icon="pi pi-pencil"
+              <!-- Icon-only, so `aria-label` is the whole accessible name — nothing else on these
+                   buttons carries one. -->
+              <button
+                pButton
+                type="button"
+                iconOnly
                 [text]="true"
                 [raised]="true"
                 size="small"
-                severity="secondary"
-                [pTooltip]="t('storeList.editTooltip')"
-                tooltipPosition="top"
-                (onClick)="openEditDialog(store)"
-              />
-              <p-button
-                icon="pi pi-trash"
+                severity="info"
+                [attr.aria-label]="t('common.edit')"
+                (click)="openEditDialog(store)"
+              >
+                <i class="pi pi-pencil"></i>
+              </button>
+              <button
+                pButton
+                type="button"
+                iconOnly
                 [text]="true"
                 [raised]="true"
                 size="small"
                 severity="danger"
-                [pTooltip]="t('storeList.deleteTooltip')"
-                tooltipPosition="top"
-                (onClick)="confirmDelete(store)"
-              />
+                [attr.aria-label]="t('common.delete')"
+                (click)="confirmDelete(store)"
+              >
+                <i class="pi pi-trash"></i>
+              </button>
             </div>
           </td>
         </tr>
@@ -67,15 +75,13 @@
 
       <ng-template #emptymessage>
         <tr>
-          <td colspan="2" class="text-center py-8 text-surface-500">
+          <td colspan="2" class="text-center py-8 text-muted-color">
             <i class="pi pi-inbox text-4xl mb-2"></i>
             <p>{{ t('storeList.emptyTitle') }}</p>
-            <p-button
-              [label]="t('storeList.emptyAction')"
-              icon="pi pi-plus"
-              [text]="true"
-              (onClick)="openCreateDialog()"
-            />
+            <button pButton type="button" [text]="true" (click)="openCreateDialog()">
+              <i class="pi pi-plus"></i>
+              {{ t('storeList.emptyAction') }}
+            </button>
           </td>
         </tr>
       </ng-template>
@@ -83,7 +89,6 @@
   </p-card>
 </div>
 
-<!-- Store Form Dialog -->
 <app-store-form-dialog
   [(visible)]="dialogVisible"
   [store]="selectedStore()"

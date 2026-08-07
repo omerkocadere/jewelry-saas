@@ -7,7 +7,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
     public void Configure(EntityTypeBuilder<Product> builder)
     {
-        builder.Property(p => p.Code).HasMaxLength(20);
+        builder.Property(p => p.Code).HasMaxLength(ProductCodeRules.MaxLength);
 
         // PricingMode: defaults to GramBased for all existing rows
         builder.Property(p => p.PricingMode).HasDefaultValue(PricingMode.GramBased);

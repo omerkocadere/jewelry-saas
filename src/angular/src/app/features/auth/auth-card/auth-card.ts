@@ -1,7 +1,7 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, inject, input } from '@angular/core';
-import { injectT, LanguageManager, LanguageSelect, SupportedLang } from '@core/i18n';
-import { DecorativeLine, WhatsappButton } from '@shared/ui';
+import { injectT, LanguageManager, SupportedLang } from '@core/i18n';
+import { DecorativeLine, LanguageSelect, WhatsappButton } from '@shared/ui';
 
 /**
  * Reusable authentication card component with decorative styling.

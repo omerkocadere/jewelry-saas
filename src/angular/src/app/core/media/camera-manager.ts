@@ -9,7 +9,8 @@ import { computed, inject, signal, Service } from '@angular/core';
  *
  * Usage:
  *   Inject directly for photo capture (product images, etc.)
- *   Inject via CameraScannerService for barcode scanning.
+ *   For barcode scanning, go through `injectScanner` (`@core/scanning`) rather than starting the
+ *   camera here — it owns the detection loop and the reader alongside it.
  */
 @Service()
 export class CameraManager {

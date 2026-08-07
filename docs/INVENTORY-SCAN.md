@@ -441,14 +441,16 @@ top of the page:
 
 - SSE stream opened via `EventSource(/api/inventorystocks/qr/{id}/events, { withCredentials: true })`.
   Browser auto-reconnects on disconnect. Stream closed on component destroy (`ngOnDestroy`).
-- **Hardware QR scanner**: intercepted via `BarcodeScanner.scans$({ intercept: true })` — sends
-  `codeType = ShortCode` (scanner produces the full product URL; frontend extracts the path
-  segment as the `code` value).
-- **Camera scan**: user taps camera button; result forwarded as `codeType = ShortCode`.
-- **Manual entry**: "Manuel Giriş" button opens a `p-dialog`, pausing the scanner
-  (`BarcodeScanner.pause()`) to prevent keystroke interception. User types the physical label's
-  `ProductCode`; submits with Enter or "Onayla". Sends `codeType = ProductCode`. Dialog close
-  resumes the scanner (`BarcodeScanner.resume()`).
+- **Scanning** — one `injectScanner({ intercept: true, … })` (`@core/scanning`) covers both the
+  hardware reader and the camera; the screen never sees which produced a code. Sends
+  `codeType = ShortCode` (a QR label carries the full product URL, and the scanner extracts the
+  path segment). Its `enabled` is `!stopped() && !manualEntryVisible()`, which is the whole of the
+  pause handling — closed sessions and the manual-entry dialog both take the reader off the screen
+  with no imperative pause/resume.
+- **Manual entry**: "Manuel Giriş" opens a `p-dialog` where the user types the physical label's
+  `ProductCode`; submits with Enter or "Onayla". It goes through `scanner.submit()` like everything
+  else, which queues it behind any scan still in flight and reports the code as `'typed'` — that is
+  what selects `codeType = ProductCode` instead of the reader's `ShortCode`.
 - Shows progress bar (`ScannedUniqueProducts / TotalProducts`) with a **scope tag** beside the
   progress label (`liveData()?.categoryName` or the "All Store" label) — `TotalProducts` comes from `QrScanLiveDto.TotalProducts` in the SSE `initial-state` event (`liveData()?.totalProducts`), **not** from `stockAtCount` on the REST DTO (which is always `0` for QR scans). For a category-scoped scan `TotalProducts` is only that category's active product count. The `progressPercent` computed and the progress label template both fall back to `r.stockAtCount` only for closed/historical scans when no SSE connection is active. Live participants
   panel, and a recent-items feed (prepended from `scan-item` SSE events).

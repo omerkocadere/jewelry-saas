@@ -9,3 +9,4 @@ export * from './credentials.interceptor';
 export * from './error/error.interceptor';
 export * from './http-context';
 export * from './subscription-status.interceptor';
+export * from './timeout.interceptor';

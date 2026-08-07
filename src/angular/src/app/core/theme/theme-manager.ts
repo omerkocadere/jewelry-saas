@@ -1,4 +1,12 @@
-import { afterNextRender, computed, DOCUMENT, effect, inject, Service, signal } from '@angular/core';
+import {
+  afterNextRender,
+  computed,
+  DOCUMENT,
+  effect,
+  inject,
+  Service,
+  signal,
+} from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { injectLocalStorage } from '@core/utils/local-storage';
 import { mediaQuerySignal } from '@core/utils/media-query.signal';

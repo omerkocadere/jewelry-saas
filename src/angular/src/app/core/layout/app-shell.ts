@@ -6,6 +6,7 @@ import { AuthManager, ImpersonationManager } from '@core/auth';
 import { injectT } from '@core/i18n';
 import { NavigationStore, SessionStore, SubscriptionStore, TransferAlertsStore } from '@core/state';
 import { injectViewTransition } from '@core/utils/view-transition';
+import { injectModalHistory } from '@core/ui';
 import { WhatsappButton } from '@shared/ui';
 import type { MenuItem } from 'primeng/api';
 // The declarable, not `DrawerModule`: this is the eagerly-bundled shell, so anything the module
@@ -204,10 +205,12 @@ export class AppShell {
    *
    * Must stay below `currentUrl` — a field initializer only sees fields already initialized.
    */
-  protected readonly drawerVisible = linkedSignal<{ mobile: boolean; url: string }, boolean>({
-    source: () => ({ mobile: this.isMobile(), url: this.currentUrl() }),
-    computation: () => false,
-  });
+  protected readonly drawerVisible = injectModalHistory(
+    linkedSignal<{ mobile: boolean; url: string }, boolean>({
+      source: () => ({ mobile: this.isMobile(), url: this.currentUrl() }),
+      computation: () => false,
+    }),
+  );
 
   /**
    * The one expanded parent nav item, by NavMenuItem.key — null when all are collapsed.

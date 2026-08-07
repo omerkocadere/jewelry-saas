@@ -2,88 +2,94 @@
   <app-page-header [title]="t('transferRequest.title')" [subtitle]="t('transferRequest.subtitle')">
     @if (sessionStore.canManageStore()) {
       <ng-template #actions>
-        <p-button
-          icon="pi pi-qrcode"
-          [label]="t('productMove.scanTransfer')"
+        <button
+          pButton
+          type="button"
           severity="success"
-          (onClick)="showCreateTransferDialog.set(true)"
-        />
+          (click)="showCreateTransferDialog.set(true)"
+        >
+          <i class="pi pi-qrcode"></i>
+          {{ t('productMove.scanTransfer') }}
+        </button>
       </ng-template>
     }
   </app-page-header>
 
   <app-filter-panel>
-    <form [formGroup]="filterForm">
-      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-6">
+    <!-- Each control names itself with `ariaLabel`: a placeholder disappears once a value is picked,
+         so it is not an accessible name, and these filters have no visible label to point at. -->
+    <form [formRoot]="filterForm">
+      <!-- Six across only at `xl`. `md:grid-cols-6` fired on the *viewport* while the expanded
+           sidebar takes ~250px off the container, so at 768px these six were 71px wide each and
+           every placeholder was truncated to nothing. Measured: 2 cols → 215px, 6 cols at xl → 156px. -->
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <p-select
-          formControlName="status"
+          [formField]="filterForm.status"
           [options]="statusOptions()"
           optionLabel="label"
           optionValue="value"
+          [ariaLabel]="t('transferRequest.statusFilter')"
           [placeholder]="t('transferRequest.statusFilter')"
           [showClear]="true"
-          appendTo="body"
-          class="w-full"
+          fluid
         />
 
         <p-select
-          formControlName="sourceStoreId"
-          [options]="lookupService.stores()"
+          [formField]="filterForm.sourceStoreId"
+          [options]="lookup.stores()"
           optionLabel="name"
           optionValue="id"
+          [ariaLabel]="t('transferRequest.sourceStoreFilter')"
           [placeholder]="t('transferRequest.sourceStoreFilter')"
           [showClear]="true"
-          appendTo="body"
-          class="w-full"
+          fluid
         />
 
         <p-select
-          formControlName="targetStoreId"
-          [options]="lookupService.stores()"
+          [formField]="filterForm.targetStoreId"
+          [options]="lookup.stores()"
           optionLabel="name"
           optionValue="id"
+          [ariaLabel]="t('transferRequest.targetStoreFilter')"
           [placeholder]="t('transferRequest.targetStoreFilter')"
           [showClear]="true"
-          appendTo="body"
-          class="w-full"
+          fluid
         />
 
         <p-datepicker
-          [(ngModel)]="createdAtRange.model"
-          [ngModelOptions]="{ standalone: true }"
+          [formField]="filterForm.createdAtRange"
           selectionMode="range"
+          [ariaLabel]="t('transferRequest.createdAtFilter')"
           [placeholder]="t('transferRequest.createdAtFilter')"
           [showClear]="true"
           [showButtonBar]="true"
-          appendTo="body"
-          class="w-full"
-          (onSelect)="createdAtRange.onSelect()"
-          (onClose)="createdAtRange.onClose()"
-          (onClear)="createdAtRange.onClear()"
+          fluid
         />
 
-        <p-multiSelect
-          formControlName="requestedByUserIds"
-          [options]="lookupService.users()"
+        <p-select
+          [multiple]="true"
+          [formField]="filterForm.requestedByUserIds"
+          [options]="lookup.users()"
           optionLabel="fullName"
           optionValue="id"
+          [ariaLabel]="t('transferRequest.requestedBy')"
           [placeholder]="t('transferRequest.requestedBy')"
           [filter]="true"
           [showClear]="true"
-          appendTo="body"
-          class="w-full"
+          fluid
         />
 
-        <p-multiSelect
-          formControlName="reviewedByUserIds"
-          [options]="lookupService.users()"
+        <p-select
+          [multiple]="true"
+          [formField]="filterForm.reviewedByUserIds"
+          [options]="lookup.users()"
           optionLabel="fullName"
           optionValue="id"
+          [ariaLabel]="t('transferRequest.reviewedBy')"
           [placeholder]="t('transferRequest.reviewedBy')"
           [filter]="true"
           [showClear]="true"
-          appendTo="body"
-          class="w-full"
+          fluid
         />
       </div>
     </form>
@@ -95,21 +101,23 @@
       [value]="table.items()"
       [lazy]="true"
       [paginator]="true"
-      [rows]="table.pageSize()"
+      [(rows)]="table.pageSize"
+      [(first)]="table.first"
       [rowsPerPageOptions]="[10, 25, 50]"
       [showCurrentPageReport]="true"
       [currentPageReportTemplate]="t('common.pageReport')"
       [totalRecords]="table.totalCount()"
-      [first]="table.first()"
       [loading]="table.status() === 'loading'"
       [rowHover]="true"
-      (onLazyLoad)="table.onLazyLoad($event)"
+      (onSort)="table.onSort($event)"
       size="small"
+      showGridlines
+      stripedRows
     >
       <ng-template #header>
         <tr>
           <th scope="col" pSortableColumn="created">
-            {{ t('transferRequest.createdAt') }} <p-sortIcon field="created" />
+            {{ t('transferRequest.createdAt') }} <p-sorticon field="created" />
           </th>
           <th scope="col">{{ t('transferRequest.sourceStore') }}</th>
           <th scope="col">{{ t('transferRequest.targetStore') }}</th>
@@ -118,44 +126,45 @@
           <th scope="col">{{ t('transferRequest.status') }}</th>
           <th scope="col">{{ t('transferRequest.requestedBy') }}</th>
           <th scope="col">{{ t('transferRequest.reviewedBy') }}</th>
-          <th scope="col" style="width: 5rem" class="text-center">{{ t('common.actions') }}</th>
+          <th scope="col" class="w-20 text-center">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>
       <ng-template #body let-row>
         <tr>
           <td>
             <div>{{ row.created | date: 'shortDate' }}</div>
-            <div class="text-sm text-surface-400">{{ row.created | date: 'shortTime' }}</div>
+            <div class="text-sm text-muted-color">{{ row.created | date: 'shortTime' }}</div>
           </td>
           <td>{{ row.sourceStoreName }}</td>
           <td>{{ row.targetStoreName }}</td>
           <td class="text-right tabular-nums">{{ row.totalGrossWeight | gram }}</td>
           <td class="text-center">{{ row.itemsCount }}</td>
           <td>
-            <p-tag
-              [value]="getStatusLabel(row.status)"
-              [severity]="getStatusSeverity(row.status)"
-            />
+            <p-tag [value]="statusLabel(row.status)" [severity]="statusSeverity(row.status)" />
           </td>
           <td>{{ row.requestedByFullName || '—' }}</td>
           <td>{{ row.reviewedByFullName || '—' }}</td>
           <td class="text-center">
-            <p-button
-              icon="pi pi-eye"
+            <!-- Icon-only, so `aria-label` is the whole accessible name. -->
+            <button
+              pButton
+              type="button"
+              iconOnly
               size="small"
               [text]="true"
               [raised]="true"
               severity="info"
-              [pTooltip]="t('common.viewDetails')"
-              [loading]="detailLoadingId() === row.id"
-              (onClick)="openDetail(row.id)"
-            />
+              [attr.aria-label]="t('common.viewDetails')"
+              (click)="openDetail(row.id)"
+            >
+              <i class="pi pi-eye"></i>
+            </button>
           </td>
         </tr>
       </ng-template>
       <ng-template #emptymessage>
         <tr>
-          <td colspan="9" class="text-center py-8 text-surface-500">
+          <td colspan="9" class="text-center py-8 text-muted-color">
             {{ t('transferRequest.empty') }}
           </td>
         </tr>
@@ -166,8 +175,11 @@
 
 <app-transfer-detail-dialog
   [(visible)]="detailVisible"
-  [detail]="selectedDetail()"
+  [transferId]="detailId()"
   (reviewed)="onReviewed()"
 />
 
-<app-product-move-dialog [(visible)]="showCreateTransferDialog" (moved)="onTransferCreated()" />
+<app-transfer-create-dialog
+  [(visible)]="showCreateTransferDialog"
+  (created)="onTransferCreated()"
+/>

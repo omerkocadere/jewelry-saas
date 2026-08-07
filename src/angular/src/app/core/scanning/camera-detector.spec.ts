@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
+import { CameraManager } from '@core/media';
 import type { DetectedBarcode } from 'barcode-detector/ponyfill';
-import { CameraManager } from './camera-manager';
-import { CameraScanner } from './camera-scanner';
+import { CameraDetector } from './camera-detector';
 
 const { detectMock } = vi.hoisted(() => ({ detectMock: vi.fn() }));
 
 // The real BarcodeDetector lazily fetches a ZXing WASM binary from a CDN — never let a test
-// anywhere near that. Replacing the whole module keeps scan()'s detection loop under test
-// without touching the real (polyfilled) barcode decoder at all.
+// anywhere near that. Replacing the whole module keeps the detection loop under test without
+// touching the real (polyfilled) decoder at all.
 vi.mock('barcode-detector/ponyfill', () => ({
   BarcodeDetector: class {
     detect = detectMock;
@@ -22,13 +22,13 @@ function fakeVideo(readyState: number = HTMLMediaElement.HAVE_ENOUGH_DATA): HTML
   return { readyState } as HTMLVideoElement;
 }
 
-describe('CameraScanner.scan()', () => {
-  let scanner: CameraScanner;
+describe('CameraDetector.detect$()', () => {
+  let detector: CameraDetector;
 
   beforeEach(() => {
     detectMock.mockReset();
-    TestBed.configureTestingModule({ providers: [CameraScanner, CameraManager] });
-    scanner = TestBed.inject(CameraScanner);
+    TestBed.configureTestingModule({ providers: [CameraDetector, CameraManager] });
+    detector = TestBed.inject(CameraDetector);
     vi.useFakeTimers();
   });
 
@@ -39,7 +39,7 @@ describe('CameraScanner.scan()', () => {
   it('emits a decoded barcode value', async () => {
     detectMock.mockResolvedValue([barcode('ABC123')]);
     const values: string[] = [];
-    const sub = scanner.scan(fakeVideo()).subscribe((v) => values.push(v));
+    const sub = detector.detect$(fakeVideo()).subscribe((v) => values.push(v));
 
     await vi.advanceTimersByTimeAsync(200);
 
@@ -47,30 +47,25 @@ describe('CameraScanner.scan()', () => {
     sub.unsubscribe();
   });
 
+  it('keeps emitting a value still in frame, leaving repeat suppression to Scanner', async () => {
+    detectMock.mockResolvedValue([barcode('ABC123')]);
+    const values: string[] = [];
+    const sub = detector.detect$(fakeVideo()).subscribe((v) => values.push(v));
+
+    await vi.advanceTimersByTimeAsync(600); // three ticks
+
+    expect(values).toEqual(['ABC123', 'ABC123', 'ABC123']);
+    sub.unsubscribe();
+  });
+
   it('skips ticks while the video has not buffered enough data', async () => {
     detectMock.mockResolvedValue([barcode('ABC123')]);
     const notReady = fakeVideo(HTMLMediaElement.HAVE_CURRENT_DATA);
-    const sub = scanner.scan(notReady).subscribe();
+    const sub = detector.detect$(notReady).subscribe();
 
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(detectMock).not.toHaveBeenCalled();
-    sub.unsubscribe();
-  });
-
-  it('suppresses duplicate emissions of the same value within the 2s cooldown', async () => {
-    detectMock.mockResolvedValue([barcode('ABC123')]);
-    const values: string[] = [];
-    const sub = scanner.scan(fakeVideo()).subscribe((v) => values.push(v));
-
-    await vi.advanceTimersByTimeAsync(200); // tick 1 — emits
-    await vi.advanceTimersByTimeAsync(200); // tick 2 — still within cooldown
-    await vi.advanceTimersByTimeAsync(200); // tick 3 — still within cooldown
-    expect(values).toEqual(['ABC123']);
-
-    await vi.advanceTimersByTimeAsync(2000); // past the cooldown window
-    expect(values).toEqual(['ABC123', 'ABC123']);
-
     sub.unsubscribe();
   });
 
@@ -82,7 +77,7 @@ describe('CameraScanner.scan()', () => {
           resolveDetect = resolve;
         }),
     );
-    const sub = scanner.scan(fakeVideo()).subscribe();
+    const sub = detector.detect$(fakeVideo()).subscribe();
 
     await vi.advanceTimersByTimeAsync(200); // tick 1 starts a detect() call that never resolves
     await vi.advanceTimersByTimeAsync(600); // several more ticks pass while it's still pending
@@ -98,24 +93,24 @@ describe('CameraScanner.scan()', () => {
   it('tolerates transient detection failures without erroring the stream', async () => {
     detectMock.mockRejectedValue(new Error('transient'));
     let errored = false;
-    const sub = scanner.scan(fakeVideo()).subscribe({ error: () => (errored = true) });
+    const sub = detector.detect$(fakeVideo()).subscribe({ error: () => (errored = true) });
 
     await vi.advanceTimersByTimeAsync(200 * 5); // below the 10-failure threshold
 
     expect(errored).toBe(false);
-    expect(scanner.error()).toBeNull();
+    expect(detector.error()).toBeNull();
     sub.unsubscribe();
   });
 
   it('errors the stream and sets a detection error after 10 consecutive failures', async () => {
     detectMock.mockRejectedValue(new Error('detector down'));
     let errored = false;
-    const sub = scanner.scan(fakeVideo()).subscribe({ error: () => (errored = true) });
+    const sub = detector.detect$(fakeVideo()).subscribe({ error: () => (errored = true) });
 
     await vi.advanceTimersByTimeAsync(200 * 10);
 
     expect(errored).toBe(true);
-    expect(scanner.error()).toBe('camera.error');
+    expect(detector.error()).toBe('camera.error');
     sub.unsubscribe();
   });
 
@@ -130,7 +125,7 @@ describe('CameraScanner.scan()', () => {
       return Promise.reject(new Error('transient'));
     });
     let errored = false;
-    const sub = scanner.scan(fakeVideo()).subscribe({ error: () => (errored = true) });
+    const sub = detector.detect$(fakeVideo()).subscribe({ error: () => (errored = true) });
 
     await vi.advanceTimersByTimeAsync(200 * 19);
 
@@ -140,7 +135,7 @@ describe('CameraScanner.scan()', () => {
 
   it('stops calling detect() once unsubscribed', async () => {
     detectMock.mockResolvedValue([]);
-    const sub = scanner.scan(fakeVideo()).subscribe();
+    const sub = detector.detect$(fakeVideo()).subscribe();
 
     await vi.advanceTimersByTimeAsync(200);
     const callsBeforeUnsubscribe = detectMock.mock.calls.length;

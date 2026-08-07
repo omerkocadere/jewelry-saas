@@ -11,10 +11,9 @@ public sealed class UpdateProductCommandValidator : ProductCommandValidatorBase<
 
         RuleFor(x => x.Id).GreaterThan(0).WithName(localizer["PropertyName.Id"]);
 
-        When(
-            x => !x.RegenerateCode,
-            () => RuleFor(x => x.Code).NotEmpty().MaximumLength(20).WithName(localizer["PropertyName.Code"])
-        );
+        // Unlike create, an update cannot leave the code blank unless it is being regenerated —
+        // which `ProductCode`'s own NotEmpty covers.
+        When(x => !x.RegenerateCode, () => RuleFor(x => x.Code).ProductCode(localizer));
 
         var imageValidator = new ProductImageFileValidator(options, localizer);
 

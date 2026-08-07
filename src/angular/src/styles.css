@@ -85,10 +85,8 @@
 /*
  * No dialog ever reaches the edges of the screen.
  *
- * A modal that fills a phone reads as a new page, and the reflex on a new page is Back — which does
- * not close a dialog, it leaves the screen and takes whatever was typed with it. Only the product
- * detail modal wires `injectModalHistorySync` (`core/utils/modal-history.utils.ts`); for the other
- * 22 dialogs Back is a one-way exit. The gutter is what says "this sits on top of the page".
+ * A modal that fills a phone reads as a new page, and the gutter is what says "this sits on top of
+ * the page" instead.
  *
  * The gutter goes on the *mask*, not on the dialog. A `max-width` here would have to outrank the
  * `max-w-lg` each dialog sets, and then it replaces that value instead of capping it — measured: a

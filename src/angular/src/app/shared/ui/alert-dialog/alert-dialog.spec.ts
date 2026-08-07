@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { providePrimeNG } from 'primeng/config';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AlertDialog } from './alert-dialog';
@@ -46,7 +47,7 @@ describe('AlertDialog', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [providePrimeNG({})],
+      providers: [providePrimeNG({}), provideTranslocoTesting({ common: { cancel: 'Cancel' } })],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HostComponent);

@@ -1,20 +1,12 @@
-<p-dialog
+<app-dialog
   [(visible)]="visible"
-  [modal]="true"
-  styleClass="w-full max-w-lg"
-  [draggable]="false"
-  [resizable]="false"
-  [closable]="false"
-  [dismissableMask]="!editForm().submitting()"
+  icon="pi-percentage"
+  [title]="t('categorySettings.editTitle')"
+  [subtitle]="category().name"
+  [busy]="editForm().submitting()"
+  submitFor="categoryMarginForm"
+  [submitLabel]="t('common.save')"
 >
-  <ng-template #header>
-    <app-dialog-header
-      icon="pi-percentage"
-      [title]="t('categorySettings.editTitle')"
-      [subtitle]="category().name"
-    />
-  </ng-template>
-
   <form id="categoryMarginForm" [formRoot]="editForm" class="flex flex-col gap-4">
     <div class="flex flex-col gap-2">
       <label for="profitMargin" class="text-color">{{ t('categorySettings.editLabel') }}</label>
@@ -62,24 +54,4 @@
     <!-- A rejected save that belongs to no single field -->
     <app-field-error [field]="editForm" />
   </form>
-
-  <ng-template #footer>
-    <div class="flex justify-end gap-2">
-      <button
-        pButton
-        type="button"
-        [outlined]="true"
-        severity="secondary"
-        (click)="visible.set(false)"
-        [disabled]="editForm().submitting()"
-      >
-        {{ t('common.cancel') }}
-      </button>
-      <!-- Projected outside the <form>, so `form=` associates it. -->
-      <button pButton type="submit" form="categoryMarginForm" [disabled]="editForm().submitting()">
-        <i class="pi" [class]="editForm().submitting() ? 'pi-spinner pi-spin' : 'pi-check'"></i>
-        {{ t('common.save') }}
-      </button>
-    </div>
-  </ng-template>
-</p-dialog>
+</app-dialog>

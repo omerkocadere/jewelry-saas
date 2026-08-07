@@ -11,10 +11,7 @@ public sealed class CreateProductCommandValidator : ProductCommandValidatorBase<
 
         // Code is optional — auto-generated as {CategoryCode}-{sequence:D5} when blank.
         // [FromForm] sends "" for empty text fields, so we guard with IsNullOrWhiteSpace.
-        When(
-            x => !string.IsNullOrWhiteSpace(x.Code),
-            () => RuleFor(x => x.Code).MaximumLength(20).WithName(localizer["PropertyName.Code"])
-        );
+        When(x => !string.IsNullOrWhiteSpace(x.Code), () => RuleFor(x => x.Code).ProductCode(localizer));
 
         var imageValidator = new ProductImageFileValidator(options, localizer);
 

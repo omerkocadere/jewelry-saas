@@ -1,11 +1,11 @@
 import { Component, inject, linkedSignal, signal } from '@angular/core';
 import { email, form, maxLength } from '@angular/forms/signals';
 import { AuthManager } from '@core/auth';
-import { LanguageManager, LanguageSelect, SupportedLang, injectT } from '@core/i18n';
+import { LanguageManager, SupportedLang, injectT } from '@core/i18n';
 import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, matches, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
-import { PageHeader } from '@shared/ui';
+import { LanguageSelect, PageHeader } from '@shared/ui';
 import { phoneDigits } from '@shared/utils/phone';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';

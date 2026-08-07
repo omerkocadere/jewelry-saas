@@ -39,6 +39,7 @@ import {
   credentialsInterceptor,
   errorInterceptor,
   subscriptionStatusInterceptor,
+  timeoutInterceptor,
 } from '@core/interceptors';
 import { NotificationManager } from '@core/services/notification-manager';
 import { KuyumPreset, ThemeManager } from '@core/theme';
@@ -84,6 +85,9 @@ export const appConfig: ApplicationConfig = {
         authInterceptor, // 4. 401 → logout (skipped during init)
         subscriptionStatusInterceptor, // 5. Subscription check
         errorInterceptor, // 6. Error handling
+        // 7. Innermost on purpose: a stalled request has to fail *inside* the error interceptor for
+        // it to be reported like any other failure.
+        timeoutInterceptor,
       ]),
       withNoXsrfProtection(), // XSRF disabled: SameSite=Lax + JSON-only = sufficient CSRF protection
     ),

@@ -80,7 +80,7 @@ function normalizeForCompare(value: unknown): unknown {
   return value;
 }
 
-const deepEqual = <T,>(a: T, b: T): boolean =>
+const deepEqual = <T>(a: T, b: T): boolean =>
   JSON.stringify(normalizeForCompare(a)) === JSON.stringify(normalizeForCompare(b));
 
 /**

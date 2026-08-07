@@ -14,7 +14,7 @@ Data-dense, but it should feel like a high-end atelier, not a back-office CRUD a
 **Every piece of UI starts as a PrimeNG component.** One we don't write is one we don't maintain —
 colours, radius, focus ring, keyboard handling and dark mode track upstream for free. Search
 `#primeng` first (105 components; assume one exists until the search says otherwise). **Cosmetic
-differences never justify rejecting one** — radius and padding *are* the design language.
+differences never justify rejecting one** — radius and padding _are_ the design language.
 
 **`pt` is the escape hatch, not the exit.** Classes passed through it merge with PrimeNG's own —
 `[pt]="{ body: { class: 'min-h-0 flex-1' } }"` beside a plain `class` on the host.
@@ -47,7 +47,7 @@ name.
 Most come from `tailwindcss-primeui`; `bg-page` and `bg-content` are bridged in `styles.css` via
 `@theme inline`.
 
-`bg-emphasis` and `bg-highlight` are **pairs** — each sets a background *and* the text colour on it,
+`bg-emphasis` and `bg-highlight` are **pairs** — each sets a background _and_ the text colour on it,
 so a `text-*` beside one has to out-specify it.
 
 **One state class per element, never two competing.** A base `hover:bg-*` plus an active class that
@@ -61,7 +61,9 @@ Brand gold and the five alert states, from the preset's `app.accent` block: `acc
 
 ```html
 <!-- a tinted panel: surface, border and text all from the one accent -->
-<div class="bg-accent-warn/10 border border-accent-warn/30 text-accent-warn">…</div>
+<div class="bg-accent-warn/10 border border-accent-warn/30 text-accent-warn">
+  …
+</div>
 ```
 
 They exist because **a number in the name means a fixed tone**: `amber-800` on `bg-emphasis` is
@@ -70,7 +72,7 @@ They exist because **a number in the name means a fixed tone**: `amber-800` on `
 Same reason gold buttons carry near-black labels (`amber-950` as `primary.contrastColor`): white on
 gold is 2.15:1. Don't "fix" it.
 
-`surface-0 … surface-950` is a fixed palette, not a theme — `surface-0` is `#ffffff` in *both*
+`surface-0 … surface-950` is a fixed palette, not a theme — `surface-0` is `#ffffff` in _both_
 schemes. Use a number only for a surface that must **not** follow the theme, and comment it.
 
 ---
@@ -91,9 +93,17 @@ Dense screens use the component's own `size="small"`. **Never rescale globally**
 
 ## Components
 
-**Buttons are the `pButton` directive on a native `<button>`**, with the icon and label as *content*,
+**Buttons are the `pButton` directive on a native `<button>`**, with the icon and label as _content_,
 not inputs: `<button pButton severity="danger"><i class="pi pi-trash"></i>{{ t('common.delete') }}</button>`.
 A busy button is `[disabled]` with its icon swapped for `pi pi-spin pi-spinner`.
+
+**Never `[loading]`.** On the directive it is deprecated — _"Manage loading state with native
+`disabled` and a child spinner; this input will be removed"_ — and it only adds the classes
+`p-button-loading p-disabled`. `p-disabled` is `pointer-events: none`, which stops the mouse and
+nothing else: the button keeps `disabled === false`, so it stays focusable, carries no
+`aria-disabled`, and **Enter or Space still fires it**. Measured in the app: a focused
+`p-disabled` button took two clicks from one Enter and one Space. It had grown to 23 call sites,
+seven of which had no `[disabled]` at all and were double-submittable from the keyboard.
 
 - **`<app-alert-body>`** — the accent line, icon, title and message of alert and confirm dialogs.
 - **`<app-flag-select>`** — any picker whose options carry a flag (language, display currency). Bind
@@ -101,18 +111,82 @@ A busy button is `[disabled]` with its icon swapped for `pi pi-spin pi-spinner`.
 - **`alert-dot`** (named utility in `styles.css`) — the "something is waiting for you" dot. Size and
   shape only; pair it with an `accent-*` background and your own positioning.
 - **Overlays append to the body globally** (`overlayAppendTo`) — don't repeat `appendTo="body"`.
-- **Dialogs size themselves with `styleClass="w-full max-w-lg"`**, not `[style]="{ width: '500px' }"`
-  — a fixed pixel width is wider than a phone. Nine dialogs still carry one; convert on touch.
+
+### Dialogs
+
+**`<app-dialog>` is the only place `p-dialog` appears.** `<app-alert-dialog>` — the centred panel the
+global message and confirm dialogs are made of — is a _layout_ on top of it, not a second dialog: it
+passes `headerless` and owns the panel's inside, while everything about being a dialog stays in one
+file. A `<p-dialog>` anywhere else is a bug, and it is how the last drift happened: PrimeNG defaults
+`draggable` and `resizable` to **true** and `modal` to **false**, so a raw dialog has to opt out of
+three things before it behaves, nothing errors when one is forgotten, and 5 of 23 dialogs had ended
+up draggable and 11 resizable, none of them on purpose.
+
+`AppDialog` fixes those, wires Back, and guards Escape. What a caller still chooses:
+
+| Input                                                                          | Meaning                                                                                      |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `title` · `subtitle` · `icon` · `editMode`                                     | the header — always `DialogHeader`, never PrimeNG's plain title bar                          |
+| `width`                                                                        | a Tailwind `max-w-*` token, over the `w-full` the wrapper always applies                     |
+| `busy`                                                                         | an operation is in flight — locks all four exits (X, Escape, Back, Cancel) until it finishes |
+| `autofocus`                                                                    | `false` only where a keystroke is not typing (the transfer dialog reads a scanner)           |
+| `submitFor` + `submitLabel` (`submitIcon`, `submitSeverity`, `submitDisabled`) | renders the standard Cancel + Submit footer for a form dialog                                |
+
+**A form dialog does not write a footer.** Give `submitFor` the `<form>`'s `id` and `AppDialog`
+renders the pair: Cancel, and a `type="submit"` button that `form=` associates back across PrimeNG's
+content/footer boundary. The submit disables while `busy` and its icon swaps to a spinner — the
+idiom that had been copied out sixteen times, already drifting (`[outlined]` vs
+`variant="outlined"`, the wrapper `div` present in five of six).
+
+`form=` is also what makes **Enter submit**. Five of the hand-written footers put the button
+outside the `<form>` with `(click)="onSubmit()"` and no association, and a form with several fields
+and no submit button inside it has no default button at all — measured: 0 submit events from Enter
+in that shape, 1 in this one. Typing the last field and pressing Enter simply did nothing.
+
+**Every dialog closes four ways, and `busy` locks all four.** The X, Escape, Back and the footer's
+Cancel — idle they all work, in flight none of them do. There is no "this one cannot be dismissed"
+input: ten of twenty-one dialogs used to set one with no rule saying which, and it bought nothing,
+since the backdrop closes nothing anyway. It only removed the X and Escape, two deliberate gestures,
+while Cancel stayed — and combined with `busy` it left no exit at all.
+
+Locking all four is what stops a **duplicate**. A create closed before its response lands tells the
+user nothing about whether it worked, and the obvious next move is to fill the form in again. Closing
+would not even cancel the write: commands are `lastValueFrom` on `HttpClient` with no
+`takeUntilDestroyed`, so the request outlives the dialog either way. (The lock narrows the window; it
+does not close it — a page refresh mid-request still duplicates. Only server-side idempotency would.)
+
+**The lock is safe only because every request ends.** `REQUEST_TIMEOUT_MS` (120s of silence, reset by
+each emission so uploads reporting progress are never cut off) fails a stalled request as a status-0
+`HttpErrorResponse`, which reports like any other failure. Verified end to end by choking the network
+mid-save: X gone and both buttons locked, Escape and Back refused, then at the ceiling the error
+surfaced and the dialog unlocked itself.
+
+**That ceiling is measured, and the first attempt at it was wrong.** 30s was picked by convention,
+which put it *underneath* a routine save: creating a product with the maximum five images (4.6 MB
+each) takes **25–28s over loopback**, and every second of it is silent — the body has already
+arrived, so upload progress cannot reset the clock while the server writes to S3. Neither IIS nor
+Kestrel caps handler time (*"ASP.NET Core servers don't do this by default"*), and browsers ship no
+default either, so this interceptor is the only timeout in the whole system. Re-measure before
+changing the number.
+
+**`busy` means in flight, and nothing else.** A validity or quota guard belongs in `submitDisabled`,
+which reaches only the submit. Sharing one flag is what trapped the product form: its
+`isFormDisabled` folded the plan's product-limit check in with saving and disabled **both** buttons,
+so a tenant at its limit opened "New Product" with no way out but a page reload. Reproduced by
+pinning the usage response to `productCount === productLimit`, and confirmed fixed.
+
+Anything that is not that shape — a lone Close, a checkbox beside it, an action that is not a form
+submit — supplies `<ng-template #dialogFooter>` instead. Not `#footer`, which a `p-table` in the body
+would claim first.
+
+**Width is a `max-w-*` token, never a pixel width** — a fixed pixel width is wider than a phone.
+`w-full` under it is what makes the panel fill a 360px screen and stop growing at the cap.
 
 **No dialog ever reaches the edge of the screen.** `.p-dialog-mask` carries `padding-inline: 1rem`
-in `styles.css`, so every dialog keeps a 16px gutter no matter what width it asks for. This is not
-cosmetic: a modal that fills a phone reads as a *new page*, and the reflex on a new page is Back —
-which does not close a dialog, it leaves the screen and takes whatever was typed with it. Only the
-product detail modal wires `injectModalHistorySync` (`core/utils/modal-history.utils.ts`); for the
-other 22, Back is a one-way exit.
+in `styles.css`, so every dialog keeps a 16px gutter no matter what width it asks for.
 
 The gutter is on the mask rather than a `max-width` on the dialog on purpose. A global `max-width`
-has to outrank each dialog's own `max-w-*` to apply at all, and then it *replaces* that value
+has to outrank each dialog's own `max-w-*` to apply at all, and then it _replaces_ that value
 instead of capping it — measured: a `max-w-lg` dialog grew from 512px to 736px at a 768px viewport.
 Padding the flex container leaves every dialog's own sizing intact and just gives it less room.
 
@@ -134,16 +208,17 @@ A fixed standard — never invent an alternative.
 
 ## Never do
 
-| ❌                                              | ✅                                       |
-| ----------------------------------------------- | ---------------------------------------- |
-| A hand-built div where a PrimeNG component fits | the component                            |
-| `bg-white`, `bg-slate-50`, `text-slate-800`     | a Tier 1 name                            |
-| `bg-surface-0`, `text-surface-500`              | `bg-content`, `text-muted-color`         |
-| `dark:` anywhere                                | the name alone — both tiers already flip |
-| `text-amber-700`, `bg-orange-50` in a template  | an `accent-*` name                       |
-| `#hex` / `rgba()` in a template or component    | a built-in palette or `color-mix()`      |
-| Raw palette colours on a button                 | the `severity` prop                      |
-| A destructive action fired without confirmation | `severity="danger"` behind a confirm     |
+| ❌                                              | ✅                                         |
+| ----------------------------------------------- | ------------------------------------------ |
+| A hand-built div where a PrimeNG component fits | the component                              |
+| `bg-white`, `bg-slate-50`, `text-slate-800`     | a Tier 1 name                              |
+| `bg-surface-0`, `text-surface-500`              | `bg-content`, `text-muted-color`           |
+| `dark:` anywhere                                | the name alone — both tiers already flip   |
+| `text-amber-700`, `bg-orange-50` in a template  | an `accent-*` name                         |
+| `#hex` / `rgba()` in a template or component    | a built-in palette or `color-mix()`        |
+| Raw palette colours on a button                 | the `severity` prop                        |
+| A destructive action fired without confirmation | `severity="danger"` behind a confirm       |
+| `[loading]` on a `pButton`                      | `[disabled]` + a `pi-spin pi-spinner` icon |
 
 Motion is restrained: 200–300ms for layout, 400ms+ only for deliberate moments like modals. Colour
 alone never carries meaning — pair it with text or an icon.

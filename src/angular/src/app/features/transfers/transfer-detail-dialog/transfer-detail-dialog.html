@@ -1,48 +1,46 @@
-<p-dialog
+<app-dialog
   [(visible)]="visible"
-  [header]="t('transferRequest.detailTitle')"
-  [modal]="true"
-  styleClass="w-full max-w-2xl"
-  [draggable]="false"
-  [closable]="!inProgress()"
-  [closeOnEscape]="!inProgress()"
+  [title]="t('transferRequest.detailTitle')"
+  icon="pi-arrow-right-arrow-left"
+  [busy]="inProgress()"
+  width="max-w-2xl"
 >
   @if (detail(); as d) {
     <div class="flex flex-col gap-4">
-      <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+      <div class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
         <div>
-          <span class="text-surface-500">{{ t('transferRequest.sourceStore') }}:</span>
+          <span class="text-muted-color">{{ t('transferRequest.sourceStore') }}:</span>
           {{ d.sourceStoreName }}
         </div>
         <div>
-          <span class="text-surface-500">{{ t('transferRequest.targetStore') }}:</span>
+          <span class="text-muted-color">{{ t('transferRequest.targetStore') }}:</span>
           {{ d.targetStoreName }}
         </div>
         <div>
-          <span class="text-surface-500">{{ t('transferRequest.requestedBy') }}:</span>
+          <span class="text-muted-color">{{ t('transferRequest.requestedBy') }}:</span>
           {{ d.requestedByFullName || '—' }}
         </div>
         <div>
-          <span class="text-surface-500">{{ t('transferRequest.reviewedBy') }}:</span>
+          <span class="text-muted-color">{{ t('transferRequest.reviewedBy') }}:</span>
           {{ d.reviewedByFullName || '—' }}
         </div>
         <div>
-          <span class="text-surface-500">{{ t('transferRequest.createdAt') }}:</span>
+          <span class="text-muted-color">{{ t('transferRequest.createdAt') }}:</span>
           {{ d.created | date: 'short' }}
         </div>
         <div>
-          <span class="text-surface-500">{{ t('transferRequest.reviewedAt') }}:</span>
+          <span class="text-muted-color">{{ t('transferRequest.reviewedAt') }}:</span>
           {{ d.reviewedAt ? (d.reviewedAt | date: 'short') : '—' }}
         </div>
         @if (d.description) {
-          <div class="col-span-2">
-            <span class="text-surface-500">{{ t('transferRequest.descriptionLabel') }}:</span>
+          <div class="sm:col-span-2">
+            <span class="text-muted-color">{{ t('transferRequest.descriptionLabel') }}:</span>
             {{ d.description }}
           </div>
         }
         @if (d.reviewNote) {
-          <div class="col-span-2">
-            <span class="text-surface-500">{{ t('transferRequest.reviewNote') }}:</span>
+          <div class="sm:col-span-2">
+            <span class="text-muted-color">{{ t('transferRequest.reviewNote') }}:</span>
             {{ d.reviewNote }}
           </div>
         }
@@ -51,36 +49,38 @@
       <!-- Summary stats (total count + total gross weight) on their own row, with the Excel export
            button aligned right on the same line. -->
       <div
-        class="flex flex-wrap items-center justify-between gap-3 border-t border-surface-200 pt-3 text-sm"
+        class="flex flex-wrap items-center justify-between gap-3 border-t border-surface pt-3 text-sm"
       >
         <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
           <div>
-            <span class="text-surface-500">{{ t('transferRequest.totalProductCount') }}:</span>
+            <span class="text-muted-color">{{ t('transferRequest.totalProductCount') }}:</span>
             {{ d.itemsCount }}
           </div>
           <div>
-            <span class="text-surface-500 tabular-nums"
-              >{{ t('transferRequest.totalGrossWeight') }}:</span
-            >
-            {{ totalGrossWeight() | gram }}
+            <span class="text-muted-color">{{ t('transferRequest.totalGrossWeight') }}:</span>
+            <span class="tabular-nums">{{ totalGrossWeight() | gram }}</span>
           </div>
         </div>
-        <p-button
-          icon="pi pi-file-excel"
-          [label]="t('transferRequest.exportExcel')"
+        <button
+          pButton
+          type="button"
           severity="secondary"
           size="small"
           [outlined]="true"
-          [loading]="exporting()"
-          [disabled]="d.items.length === 0"
-          (onClick)="exportExcel()"
-        />
+          [disabled]="exporting() || d.items.length === 0"
+          (click)="exportExcel()"
+        >
+          <i class="pi" [class]="exporting() ? 'pi-spinner pi-spin' : 'pi-file-excel'"></i>
+          {{ t('transferRequest.exportExcel') }}
+        </button>
       </div>
 
+      <!-- PrimeNG's own `.p-datatable-table-container` is already `overflow-x: auto`, so these four
+           columns scroll inside the dialog on a phone without a wrapper of ours. Measured at 360px. -->
       <p-table [value]="d.items" size="small">
         <ng-template #header>
           <tr>
-            <th scope="col" style="width: 3rem"></th>
+            <th scope="col" class="w-12"></th>
             <th scope="col">{{ t('transferRequest.productCode') }}</th>
             <th scope="col">{{ t('transferRequest.productName') }}</th>
             <th scope="col" class="text-right">{{ t('transferRequest.grossWeight') }}</th>
@@ -90,9 +90,9 @@
           <!-- Row opens the product detail drawer instead of navigating away from the dialog -->
           <tr
             class="cursor-pointer"
+            tabindex="0"
             (click)="selectedProductId.set(item.productId)"
             (keydown.enter)="selectedProductId.set(item.productId)"
-            tabindex="0"
           >
             <td
               (click)="$event.stopPropagation()"
@@ -100,18 +100,17 @@
               (keydown.space)="$event.stopPropagation()"
             >
               @if (item.thumbnailUrl) {
-                <p-image
+                <app-image-preview
                   [src]="item.thumbnailUrl"
-                  [previewImageSrc]="item.previewUrl ?? item.thumbnailUrl"
-                  [preview]="true"
-                  appendTo="body"
+                  [previewSrc]="item.previewUrl ?? item.thumbnailUrl"
+                  [alt]="item.productCode"
                   imageClass="w-8 h-8 object-cover rounded"
                 />
               } @else {
                 <div
-                  class="w-8 h-8 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
+                  class="w-8 h-8 bg-emphasis border border-surface rounded flex items-center justify-center"
                 >
-                  <i class="pi pi-image text-surface-400 text-xs"></i>
+                  <i class="pi pi-image text-muted-color text-xs"></i>
                 </div>
               }
             </td>
@@ -137,46 +136,67 @@
             (ngModelChange)="reviewNote.set($event)"
             [placeholder]="t('transferRequest.reviewNotePlaceholder')"
             [maxlength]="500"
-            class="w-full"
+            fluid
           ></textarea>
         </div>
       }
     </div>
-  }
-
-  <!-- Review action buttons live in the dialog footer so they stay pinned below the content. -->
-  @if (canReview() || canCancel()) {
-    <ng-template #footer>
-      <div class="flex gap-2 justify-end">
-        @if (canCancel()) {
-          <!-- Cancel button for the requester while the request is still Pending -->
-          <p-button
-            [label]="t('transferRequest.cancel')"
-            severity="secondary"
-            [outlined]="true"
-            [loading]="inProgress()"
-            (onClick)="cancel()"
-          />
-        }
-        @if (canReview()) {
-          <p-button
-            [label]="t('transferRequest.reject')"
-            severity="danger"
-            [outlined]="true"
-            [loading]="inProgress()"
-            (onClick)="reject()"
-          />
-          <p-button
-            [label]="t('transferRequest.approve')"
-            severity="success"
-            [loading]="inProgress()"
-            (onClick)="approve()"
-          />
+  } @else if (failed()) {
+    <p-message severity="error" class="w-full">{{ t('transferRequest.detailLoadError') }}</p-message>
+  } @else {
+    <!-- Still on its way. Shaped like the content it replaces — info grid, then the item table — so
+         nothing resizes under the user when it lands. -->
+    <div class="flex flex-col gap-4">
+      <div class="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+        @for (row of [1, 2, 3, 4]; track row) {
+          <p-skeleton height="1.25rem" />
         }
       </div>
-    </ng-template>
+      <p-skeleton height="10rem" />
+    </div>
   }
-</p-dialog>
+
+  <!-- Actions only. Dismissal is the X, Escape and Back, as in every dialog. `canCancel` and
+       `canReview` both read `detail()`, so there is nothing to show until it lands. -->
+  <ng-template #dialogFooter>
+    <div class="flex gap-2 justify-end">
+      @if (canCancel()) {
+        <!-- Cancel button for the requester while the request is still Pending -->
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="inProgress()"
+          (click)="cancel()"
+        >
+          {{ t('transferRequest.cancel') }}
+        </button>
+      }
+      @if (canReview()) {
+        <button
+          pButton
+          type="button"
+          severity="danger"
+          [outlined]="true"
+          [disabled]="inProgress()"
+          (click)="reject()"
+        >
+          {{ t('transferRequest.reject') }}
+        </button>
+        <button
+          pButton
+          type="button"
+          severity="success"
+          [disabled]="inProgress()"
+          (click)="approve()"
+        >
+          {{ t('transferRequest.approve') }}
+        </button>
+      }
+    </div>
+  </ng-template>
+</app-dialog>
 
 <!-- Product detail drawer — visible when selectedProductId is non-null -->
 <app-product-detail

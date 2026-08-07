@@ -1,5 +1,4 @@
 import { Component, input, signal } from '@angular/core';
-import { Download } from '@primeicons/angular/download';
 import { Refresh } from '@primeicons/angular/refresh';
 import { Replay } from '@primeicons/angular/replay';
 import { SearchMinus } from '@primeicons/angular/search-minus';
@@ -10,16 +9,24 @@ import { GalleryModule } from 'primeng/gallery';
 /**
  * Thumbnail that opens its full-size image in a fullscreen viewer.
  *
- * Replaces `p-image`, which v22 deprecated in favour of Gallery. Gallery is a compound API — roughly
- * thirty lines of markup per instance — so the pattern lives here once rather than at each of the
- * call sites that used to be a single `<p-image>` tag.
+ * Replaces `p-image`, which v22 deprecated in favour of Gallery (`primeng-image.mjs`:
+ * `@deprecated Use Gallery component instead`). Gallery is a compound API — PrimeNG's own
+ * single-image demo is forty lines of markup — so the assembly lives here once rather than at each
+ * of the seven call sites that used to be a single `<p-image>` tag.
  *
- * Gallery brings zoom, rotate and download, which `p-image`'s preview did not have; useful for
- * inspecting jewellery photos.
+ * Gallery brings zoom and rotate, which `p-image`'s preview did not have; useful for inspecting
+ * jewellery photos.
+ *
+ * **No `pGalleryDownload` button.** Gallery downloads by setting `download` on an anchor
+ * (`primeng-gallery.mjs`), and browsers ignore that attribute cross-origin — our images are served
+ * from CloudFront, so the anchor's `target="_blank"` took over and it merely opened a tab. Fetching
+ * the bytes to save them ourselves fails too: CloudFront sends no CORS headers, so `fetch` throws.
+ * A working download needs a same-origin backend endpoint that streams the object with
+ * `Content-Disposition: attachment`, the way the Excel exports already do.
  */
 @Component({
   selector: 'app-image-preview',
-  imports: [GalleryModule, Replay, Refresh, SearchPlus, SearchMinus, Download, Times],
+  imports: [GalleryModule, Replay, Refresh, SearchPlus, SearchMinus, Times],
   template: `
     <button
       type="button"
@@ -39,7 +46,6 @@ import { GalleryModule } from 'primeng/gallery';
           <button pGalleryRotateRight><svg data-p-icon="refresh"></svg></button>
           <button pGalleryZoomIn><svg data-p-icon="search-plus"></svg></button>
           <button pGalleryZoomOut><svg data-p-icon="search-minus"></svg></button>
-          <button pGalleryDownload><svg data-p-icon="download"></svg></button>
           <button class="p-gallery-action" (click)="open.set(false)">
             <svg data-p-icon="times"></svg>
           </button>

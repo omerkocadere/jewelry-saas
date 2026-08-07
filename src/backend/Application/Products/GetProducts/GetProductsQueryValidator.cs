@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Products.Common;
+
 namespace KuyumSmart.Application.Products.GetProducts;
 
 public class GetProductsQueryValidator : AbstractValidator<GetProductsQuery>
@@ -16,14 +18,11 @@ public class GetProductsQueryValidator : AbstractValidator<GetProductsQuery>
             .WithMessage(localizer.Format("Validation.PageSize.Range", 1, 100))
             .WithName(localizer["PropertyName.PageSize"]);
 
+        // One `When` for the chain: FluentValidation applies a condition to every validator defined
+        // before it unless told otherwise.
         RuleFor(x => x.ProductCode)
-            .MinimumLength(2)
-            .WithMessage(localizer.Format("Validation.Code.MinLength", 2))
-            .When(x => !string.IsNullOrWhiteSpace(x.ProductCode))
-            .MaximumLength(20)
-            .WithMessage(localizer.Format("Validation.Code.MaxLength", 20))
-            .When(x => !string.IsNullOrWhiteSpace(x.ProductCode))
-            .WithName(localizer["PropertyName.Code"]);
+            .ProductCodeFilter(localizer)
+            .When(x => !string.IsNullOrWhiteSpace(x.ProductCode));
 
         RuleFor(x => x.ProductName)
             .MaximumLength(200)
