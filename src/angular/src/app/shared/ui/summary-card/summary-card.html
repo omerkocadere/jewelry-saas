@@ -1,29 +1,28 @@
 @let card = data();
 
-<app-stat-card [color]="card.iconColor">
+<app-stat-card #sc="statCard" [color]="card.iconColor">
   <div class="flex items-start justify-between h-full">
     <div class="min-w-0 flex-1">
-      <p class="text-xs sm:text-sm font-medium mb-1 text-muted-color">{{ card.title }}</p>
-      <p class="text-2xl sm:text-3xl font-bold tabular-nums text-color">
+      <p class="text-xs sm:text-sm font-medium mb-1">{{ card.title }}</p>
+      <p class="text-2xl sm:text-3xl font-bold tabular-nums">
         {{ card.value | number: valueFormat() }}
       </p>
       @if (card.badge; as badge) {
-        <p class="text-xs sm:text-sm mt-2 flex items-center gap-1 text-muted-color">
+        <p class="text-xs sm:text-sm mt-2 flex items-center gap-1">
           <i class="pi pi-arrow-up text-xs"></i>
           <span class="font-semibold tabular-nums">{{ badge.value | number: badgeFormat }}</span>
           <span>{{ badge.label }}</span>
         </p>
       } @else if (card.subtitle) {
-        <p class="text-xs sm:text-base mt-2 font-bold text-muted-color">
+        <p class="text-xs sm:text-base mt-2 font-bold">
           {{ card.subtitle }}
         </p>
       }
     </div>
-    <!-- --accent is set by app-stat-card and cascades, so the icon carries no colour logic. -->
-    <div
-      class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ml-2 self-center bg-(--accent)/15 text-(--accent)"
-    >
-      <i [class]="'pi ' + card.icon + ' text-lg sm:text-xl'"></i>
-    </div>
+    <app-stat-icon
+      [icon]="card.icon"
+      [classes]="sc.classes()"
+      class="w-9 h-9 sm:w-10 sm:h-10 ml-2 self-center"
+    />
   </div>
 </app-stat-card>

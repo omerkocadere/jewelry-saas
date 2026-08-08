@@ -1,40 +1,46 @@
 import { Component, computed, input } from '@angular/core';
-import { PaletteColor } from '@shared/types';
+import { STAT_ACCENT_CLASSES, StatAccent } from './stat-accent';
 
 /**
  * Accent-tinted shell for dashboard metric cards.
  *
  * Exists because `summary-card` and `inventory-summary-card` opened with a byte-identical wrapper.
- * It owns two things: the chrome, and the `--accent` custom property.
  *
- * `--accent` cascades, so anything projected inside can reach the same ramp — `text-(--accent)` for
- * an icon, `bg-(--accent)/15` for its container — without repeating the colour logic or needing a
- * `dark:` variant. Opacity tints of an accent read correctly on a light or a dark page alike.
+ * Colour comes straight from `kuyum-preset.ts`'s `accent-*`/`category-*` tokens — nothing is
+ * computed, mixed, or read off PrimeNG's raw palette here. `color` just picks one of the app's
+ * existing named tokens, and `STAT_ACCENT_CLASSES` maps it to plain, static Tailwind classes.
+ * Every colour this card can show was already designed and made scheme-aware once, in the preset.
  *
  * Not `p-card`: these are deliberately tinted, whereas `p-card` paints `content.background`. Plain
  * panels should use `p-card` instead of this.
+ *
+ * No hover state of its own — most stat cards are plain, non-interactive tiles (every dashboard
+ * and reports usage), so a hover affordance baked in here would tell the user they're clickable
+ * when they're not. The one consumer that actually is clickable (`inventory-scan-report`'s
+ * category switcher) puts its own hover/focus feedback on the `<button>` that wraps the card.
+ *
+ * The root carries `classes().text` too, not just `surface`/`edge` — `color` is CSS-inherited, so
+ * every projected element reads it for free without repeating the binding.
+ *
+ * `exportAs: 'statCard'` so projected content can still read `classes()` off a template reference
+ * (`<app-stat-card #card="statCard">` ... `[class]="card.classes().edge"`) for the few things that
+ * don't inherit — a divider's `border-color`, or `app-stat-icon`'s own badge fill — instead of every
+ * consumer re-importing `STAT_ACCENT_CLASSES` and recomputing the same lookup.
  */
 @Component({
   selector: 'app-stat-card',
+  exportAs: 'statCard',
   template: `
     <div
-      [style.--accent]="accent()"
-      class="h-full flex flex-col rounded-border border border-(--accent)/25 bg-(--accent)/8 p-3 sm:p-4 xl:p-3 shadow-sm hover:shadow-md transition-shadow"
+      class="h-full flex flex-col rounded-border border p-3 sm:p-4 xl:p-3 shadow-sm"
+      [class]="classes().surface + ' ' + classes().edge + ' ' + classes().text"
     >
       <ng-content />
     </div>
   `,
 })
 export class StatCard {
-  readonly color = input.required<PaletteColor>();
+  readonly color = input.required<StatAccent>();
 
-  /**
-   * The palette's 500 stop, as the CSS variable PrimeNG emits for it.
-   *
-   * A variable rather than class strings because a card needs a background tint, a border and an
-   * icon colour from the same ramp: spelling those out per palette means 22 × N hand-written strings
-   * to keep in sync, doubled again for dark mode. One `--accent` plus opacity modifiers covers every
-   * palette in both colour schemes, since a tint of an accent reads correctly on any background.
-   */
-  protected readonly accent = computed(() => `var(--p-${this.color()}-500)`);
+  readonly classes = computed(() => STAT_ACCENT_CLASSES[this.color()]);
 }

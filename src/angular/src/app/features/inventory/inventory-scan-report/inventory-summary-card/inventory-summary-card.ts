@@ -3,14 +3,13 @@ import { Component, computed, inject, input } from '@angular/core';
 import type { InventoryScanProductType, Karat, MetalType } from '@core/api/models';
 import { injectT, LanguageManager } from '@core/i18n';
 import { GramPipe } from '@shared/pipes/gram.pipe';
-import { PaletteColor } from '@shared/types';
-import { StatCard } from '@shared/ui';
+import { StatAccent, StatCard, StatIcon } from '@shared/ui';
 import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
 
 export interface InventorySummaryCardData {
   title: string;
   icon: string;
-  iconColor: PaletteColor;
+  iconColor: StatAccent;
   category?: InventoryScanProductType;
   count?: number;
   grossWeight?: number;
@@ -54,7 +53,7 @@ interface BreakdownItem {
 
 @Component({
   selector: 'app-inventory-summary-card',
-  imports: [DecimalPipe, GramPipe, StatCard],
+  imports: [DecimalPipe, GramPipe, StatCard, StatIcon],
   templateUrl: './inventory-summary-card.html',
 })
 export class InventorySummaryCard {

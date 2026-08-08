@@ -38,8 +38,8 @@ backend contract change (`npm run api`, backend listening); never ask the user t
 service from `@core/api/{tag}/{tag}.service` and types from `@core/api/models`; every operation takes
 one params object — `getProducts({ PageNumber: 1, PageSize: 20 })`.
 
-Orval is the **only** client — the retired NSwag `api-client.ts` and its last 20 call sites are gone,
-so `core/api/` is generated end to end and `clean: true` wipes it on every run. Nothing there
+Orval is the **only** client — the retired NSwag `api-client.ts` and every call site that used it are
+gone, so `core/api/` is generated end to end and `clean: true` wipes it on every run. Nothing there
 survives a regeneration, including a file you add by hand.
 
 **Reads vs commands — one shape each, no exceptions.**

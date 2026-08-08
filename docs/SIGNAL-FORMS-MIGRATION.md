@@ -240,27 +240,11 @@ veri olur ve doğru şekil görünür. Şimdi soyutlamak kalan 20 bileşeni tahm
 
 ---
 
-## Kalan İş
+## Desenler
 
-**Geçmiş olanlar (17):** `login` · `register` · `user-profile` (2 form) ·
-`mark-as-sold-dialog` · `category-margin-edit-dialog` · `reset-password-dialog` ·
-`user-form-dialog` · `shared/forms/*` · `inventory-scan-list` · `inventory-scan-report` ·
-`qr-scan-start` · `products-trash` · `product-list` · `product-form-dialog`
-
-**Kalan 10 bileşen:**
-
-```
-features/admin/subscription/subscription-view/credit-wallet/credit-wallet.ts
-features/admin/subscription/subscription-view/subscription-view.ts
-features/ai-studio/library/ai-studio-library.ts
-features/platform/shortcode-utility/shortcode-utility.ts
-features/platform/subscription-plans/subscription-plans.ts
-features/platform/tenants/create-tenant-dialog/create-tenant-dialog.ts
-features/platform/tenants/tenant-form-dialog/tenant-form-dialog.ts
-features/platform/tenants/tenants.ts
-features/platform/users/platform-user-management.ts
-features/platform/users/super-admin-form-dialog/super-admin-form-dialog.ts
-```
+Otuz üç bileşenin hepsi geçti; kalan iş yok. Yeni bir form yazarken referans al: sayfa formu için
+`login` · `register` · `user-profile`, filtre formu için `inventory-scan-list`, karmaşık dialog için
+`product-form-dialog`. Aşağıdakiler o üç desenin özeti.
 
 **Filtre formu deseni — `inventory-scan-list` referans**
 
@@ -307,18 +291,13 @@ bir `linkedSignal`, hem form modelini hem görsel şeridini besliyor. Görsel ş
 imperatif `loadExistingImages()` değil, `[existingImages]` input'u + çocukta `linkedSignal` — o
 sayede bu dosyada `effect()` kalmadı.
 
-**Geçiş bitince silinecek:** `shared/forms/reactive-field-errors.ts` +
-`shared/forms/reactive-validation-message.ts` (4 kullanıcı kaldı, hepsi `platform/`) ·
-`form.utils.ts`'ten `controlSignal` + `rawValueSignal` (3 kullanıcı: `ai-studio-library`,
-`tenants`, `platform-user-management`).
+**Silinenler.** ~~`shared/forms/reactive-field-errors.ts`~~ · ~~`shared/forms/reactive-validation-message.ts`~~ ·
+~~`form.utils.ts`'ten `controlSignal` + `rawValueSignal`~~ · ~~`date-range-binding.ts`~~. Hiçbiri bir
+`legacy/` klasöründe bekletilmedi: karantina klasörü ölmesi gerekeni yaşatır, son kullanıcı geçtiği
+gün dosya gider.
 
-~~`date-range-binding.ts`~~ **silindi** — `product-list` son kullanıcısıydı, o geçince öksüz kaldı.
-
-> Bu ikisi bir `legacy/` klasöründe **değil**, `shared/forms/` içinde düz duruyor. Karantina klasörü
-> ölmesi gerekeni yaşatır; adın kendisi hangi API'ye hizmet ettiğini söylesin yeter. `Reactive` öneki
-> aynı zamanda `ReactiveFieldErrors` ile Signal Forms'un `FieldError`'ını tek harf farkla
-> karıştırılmaktan kurtarıyor.
-**`isFilterValueActive` KALIR** — `TableState` rozet sayımında kullanıyor.
+**`isFilterValueActive` KALIR** — `TableState` rozet sayımında kullanıyor, `form.utils.ts`'te tek
+kalan şey o.
 
 ~~`shared/validators/match-validator.ts`~~ **silindi** — `reset-password-dialog` son kullanıcısıydı,
 geçince öksüz kaldı. Bir yardımcı bu şekilde ölü düşerse geçiş sonuna bırakma, o an sil.

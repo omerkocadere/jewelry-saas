@@ -12,6 +12,8 @@ export { ImagePreview } from './image-preview/image-preview';
 export { LanguageSelect } from './language-select/language-select';
 export { PageHeader } from './page-header/page-header';
 export { StatCard } from './stat-card/stat-card';
+export { StatIcon } from './stat-card/stat-icon';
+export type { StatAccent } from './stat-card/stat-accent';
 export { SummaryCard } from './summary-card/summary-card';
 export type { SummaryCardData } from './summary-card/summary-card';
 export { WhatsappButton } from './whatsapp-button/whatsapp-button';

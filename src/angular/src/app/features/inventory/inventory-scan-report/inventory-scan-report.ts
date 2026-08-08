@@ -263,7 +263,7 @@ export class InventoryScanReport {
       {
         title: this.t('inventory.report.totalActive'),
         icon: 'pi-box',
-        iconColor: 'sky',
+        iconColor: 'info',
         count: r.stockAtCount,
         grossWeight: r.stockGrossWeightTotal || undefined,
         ...bucket(
@@ -274,7 +274,7 @@ export class InventoryScanReport {
       {
         title: this.t('inventory.report.found'),
         icon: 'pi-check-circle',
-        iconColor: 'emerald',
+        iconColor: 'success',
         category: 'Found',
         count: r.foundCount,
         grossWeight: r.foundGrossWeightTotal || undefined,
@@ -286,7 +286,7 @@ export class InventoryScanReport {
       {
         title: this.t('inventory.report.missing'),
         icon: 'pi-times-circle',
-        iconColor: 'red',
+        iconColor: 'error',
         category: 'Missing',
         count: r.missingCount,
         grossWeight: r.missingGrossWeightTotal || undefined,
@@ -298,7 +298,7 @@ export class InventoryScanReport {
       {
         title: this.t('inventory.report.surplus'),
         icon: 'pi-question-circle',
-        iconColor: 'orange',
+        iconColor: 'warn',
         category: 'Surplus',
         count: r.surplusCount,
         grossWeight: r.surplusGrossWeightTotal || undefined,
@@ -310,7 +310,7 @@ export class InventoryScanReport {
       {
         title: this.t('inventory.report.stateChanged'),
         icon: 'pi-arrow-right-arrow-left',
-        iconColor: 'slate',
+        iconColor: 'neutral',
         category: 'StateChanged',
         count: r.stateChangedCount,
         grossWeight: r.stateChangedGrossWeightTotal || undefined,
@@ -322,7 +322,7 @@ export class InventoryScanReport {
       {
         title: this.t('inventory.report.matchPercent'),
         icon: 'pi-percentage',
-        iconColor: 'violet',
+        iconColor: 'help',
         matchPercentage: r.matchPercentage,
         matchFoundCount: r.foundCount,
         matchTotalCount: r.stockAtCount,

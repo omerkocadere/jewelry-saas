@@ -5,20 +5,20 @@ import Aura from '@primeuix/themes/aura';
  * The KuyumSmart theme.
  *
  * Deliberately tiny. Aura defines every token as `light-dark(lightValue, darkValue)`, so anything we
- * don't override is already correct in both colour schemes. An override is a token that stops
- * tracking upstream, so each one below has to earn its place by fixing something measurably wrong.
+ * don't override is already correct in both colour schemes. Built-in palettes only — no raw hex
+ * lives here or anywhere else in the app; the hex in the comments below is just a read-out of what
+ * each palette reference currently resolves to, for a quick visual reference.
  *
- * **Built-in palettes only — no raw hex lives here or anywhere else in the app.** PrimeNG's 22
- * primitive palettes carry the same values as Tailwind's defaults, so `{amber.500}` and Tailwind's
- * `amber-500` are the same colour. One palette, two syntaxes.
+ * KuyumSmart teması. Bilinçli olarak küçük tutuldu. Aura zaten her token'ı
+ * light-dark(açıkDeğer, koyuDeğer) olarak tanımlıyor, yani üzerine yazmadığımız her şey her iki
+ * şemada da zaten doğru. Sadece hazır paletler kullanılıyor — ne burada ne de uygulamanın başka
+ * bir yerinde ham hex renk yok; aşağıdaki yorumlardaki hex kodları sadece her palet referansının
+ * şu an neye karşılık geldiğini gösteren hızlı bir görsel referans.
  */
 export const KuyumPreset = definePreset(Aura, {
   semantic: {
-    /**
-     * Gold is the brand; `amber` is the built-in that carries it (Aura's own default is `emerald`).
-     * Mapping the whole ramp rather than a single stop keeps `primary.color`, `hoverColor` and
-     * `activeColor` tracking Aura's scheme-aware defaults instead of freezing them here.
-     */
+    // Brand ramp — amber carries gold (Aura's own default is emerald).
+    // Marka rengi rampası — altını amber taşıyor (Aura'nın varsayılanı emerald'dı).
     primary: {
       50: '{amber.50}',
       100: '{amber.100}',
@@ -32,157 +32,220 @@ export const KuyumPreset = definePreset(Aura, {
       900: '{amber.900}',
       950: '{amber.950}',
 
-      /**
-       * The one override we can't avoid. Aura ships `light-dark(#ffffff, {surface.900})`, and white
-       * on gold is unreadable in *both* schemes — measured 2.15:1 on `amber.500` (light) and 1.67:1
-       * on `amber.400` (dark), against a 4.5:1 bar.
-       *
-       * `amber.950` clears it in both without needing a `light-dark()` split: 6.97:1 and 8.97:1.
-       * So gold buttons carry near-black labels. That is intentional — don't "fix" it to white.
-       */
+      // Text on gold buttons — white fails contrast in both schemes (2.15:1 light / 1.67:1 dark).
+      // #451a03 clears AA in both (6.97:1 / 8.97:1). Don't "fix" this back to white.
+      // Altın butonların üzerindeki yazı rengi — beyaz her iki şemada da kontrastı geçemiyor
+      // (2.15:1 açık / 1.67:1 koyu). #451a03 ikisinde de AA'yı geçiyor (6.97:1 / 8.97:1).
+      // Bunu tekrar beyaza "düzeltme".
       contrastColor: '{amber.950}',
     },
   },
 
-  /**
-   * App-level tokens PrimeNG has no opinion on. Each reaches Tailwind as a utility through the
-   * `@theme inline` bridge in `styles.css`, and each is `light-dark()` so it follows the scheme the
-   * same way every built-in token does.
-   */
+  // App-level tokens PrimeNG has no opinion on, reaching Tailwind via the `@theme inline` bridge in
+  // styles.css. Each is `light-dark()` so it follows the scheme like every built-in token does.
+  //
+  // PrimeNG'in fikri olmayan uygulama seviyesi token'lar, styles.css'teki `@theme inline` köprüsü
+  // üzerinden Tailwind'e ulaşıyor. Her biri `light-dark()`, yani her hazır token gibi şemayı takip
+  // ediyor.
   extend: {
     app: {
-      /** The surface behind panels. PrimeNG has `content.background` but nothing for the page. */
+      // Surface behind panels — PrimeNG has content.background but nothing for the page itself.
+      // Panellerin arkasındaki zemin — PrimeNG'de content.background var ama sayfanın kendisi
+      // için bir şey yok.
       page: {
         background: 'light-dark({surface.50}, {surface.950})',
       },
 
-      /**
-       * Accent colours for text, icons and tints — the brand and the five alert states.
-       *
-       * These exist because a numbered palette stop is a *fixed tone*: `primary.700` reads well on a
-       * light surface and disappears on a dark one (6.47:1 vs 2.10:1 on `content.hoverBackground`),
-       * while `primary.400` does the reverse. Writing the pair inline as `text-primary-700
-       * dark:text-primary-400` works, but then every call site names two stops and the app carries a
-       * second mechanism for something `light-dark()` already solves. One token per intent instead:
-       * the stops are chosen once, here, and `text-accent-warn` is the only thing a template says.
-       *
-       * `-600`/`-700` light and `-400` dark; every pair clears AA on both page and panel surfaces.
-       */
+      // Text/icon accent colours — one token per intent instead of naming two palette stops
+      // (`text-primary-700 dark:text-primary-400`) at every call site.
+      //
+      // Yazı/ikon vurgu renkleri — her kullanım yerinde iki palet tonu yazmak yerine
+      // (`text-primary-700 dark:text-primary-400`), niyet başına tek bir token.
       accent: {
+        // brand — #b45309 light / #fbbf24 dark
+        // marka — açık modda #b45309 / koyu modda #fbbf24
         primary: 'light-dark({primary.700}, {primary.400})',
+        // error state — #dc2626 light / #f87171 dark
+        // hata durumu — açık modda #dc2626 / koyu modda #f87171
         error: 'light-dark({red.600}, {red.400})',
+        // warning state — #ea580c light / #fb923c dark
+        // uyarı durumu — açık modda #ea580c / koyu modda #fb923c
         warn: 'light-dark({orange.600}, {orange.400})',
+        // info state — #2563eb light / #60a5fa dark
+        // bilgi durumu — açık modda #2563eb / koyu modda #60a5fa
         info: 'light-dark({blue.600}, {blue.400})',
+        // success state — #16a34a light / #4ade80 dark
+        // başarı durumu — açık modda #16a34a / koyu modda #4ade80
         success: 'light-dark({green.600}, {green.400})',
+        // help / secondary — #9333ea light / #c084fc dark
+        // yardım / ikincil — açık modda #9333ea / koyu modda #c084fc
         help: 'light-dark({purple.600}, {purple.400})',
       },
 
-      /**
-       * The tinted-panel background that goes behind an `accent-*` text/icon (a table row's state,
-       * a dashboard alert, a badge) — never a bare opacity suffix at the call site (`bg-accent-warn/10`).
-       * That leaves the percentage to whoever writes the next call site, and light and dark need
-       * different math to read the same weight, not one flat number: verified against PrimeNG's own
-       * Message component, which does exactly this split — light mode takes the palette's already-pale
-       * `.50` stop at near-full opacity (never actually translucent), dark mode mixes the `.400` stop
-       * down to 16%. `accentSurface` is that pair, precomputed once per colour instead of guessed at
-       * each of the app's 20-odd tinted panels.
-       */
+      // Tinted card background behind an `accent-*` text/icon. Same split PrimeNG's own Message
+      // component uses: light takes the palette's pale `.50` stop near-opaque, dark mixes `.400`
+      // down to 16%.
+      //
+      // Bir `accent-*` yazı/ikonun arkasındaki tonlu kart arka planı. PrimeNG'in kendi Message
+      // bileşeninin kullandığı aynı ayrım: açık modda paletin soluk `.50` tonu neredeyse opak,
+      // koyu modda `.400` tonu %16'ya kadar karıştırılıyor.
       accentSurface: {
+        // brand card bg — #fffbeb @95% light / #fbbf24 @16% dark
+        // marka kartı arka planı — açık modda #fffbeb %95 / koyu modda #fbbf24 %16
         primary:
           'light-dark(color-mix(in srgb, {primary.50}, transparent 5%), color-mix(in srgb, {primary.400}, transparent 84%))',
+        // error card bg — #fef2f2 @95% light / #f87171 @16% dark
+        // hata kartı arka planı — açık modda #fef2f2 %95 / koyu modda #f87171 %16
         error:
           'light-dark(color-mix(in srgb, {red.50}, transparent 5%), color-mix(in srgb, {red.400}, transparent 84%))',
-        /**
-         * Yellow, not orange. PrimeNG's own severity system isn't one hue per state — Button, Tag
-         * and Badge all render `warn` in orange (`aura-compat/button`: `background:
-         * light-dark({orange.500}, {orange.400})`), but Message — the tinted-*panel* reference this
-         * whole family is modeled on — renders `warn` in yellow (`aura-compat/message`: `background:
-         * light-dark(color-mix(in srgb,{yellow.50}, transparent 5%), color-mix(in srgb,
-         * {yellow.500}, transparent 84%))`). Orange at 16% over a near-black dark panel
-         * (`{surface.900}`) composites to a muddy coffee-brown (#3c2c20) — there's too little light
-         * left in the mix for the hue to read as a warning colour at all. Yellow at the same 16%
-         * still lands dark (16%-over-near-black always will), but reads as a warm olive/mustard
-         * instead of brown (#3a3118) — the same distinction PrimeNG draws between a solid warn chip
-         * and a warn banner. `accent.warn` stays orange: every standalone use (icons, dots, table
-         * cells) matches Button/Tag/Badge, and orange text still clears AA on this bg (5.68:1 dark,
-         * measured against `{orange.400}`).
-         */
+        // Yellow, not orange — orange at 16% over a dark panel composites to a muddy brown, yellow
+        // reads as mustard instead. `accent.warn` above stays orange (matches Button/Tag/Badge).
+        //
+        // Turuncu değil sarı — turuncu, koyu bir panelin üzerinde %16 oranında karışınca kirli
+        // bir kahverengiye dönüşüyor, sarı ise hardal tonuna dönüşüyor. Yukarıdaki `accent.warn`
+        // turuncu kalıyor (Button/Tag/Badge ile eşleşsin diye).
+        //
+        // warning card bg — #fefce8 @95% light / #facc15 @16% dark
+        // uyarı kartı arka planı — açık modda #fefce8 %95 / koyu modda #facc15 %16
         warn: 'light-dark(color-mix(in srgb, {yellow.50}, transparent 5%), color-mix(in srgb, {yellow.400}, transparent 84%))',
+        // info card bg — #eff6ff @95% light / #60a5fa @16% dark
+        // bilgi kartı arka planı — açık modda #eff6ff %95 / koyu modda #60a5fa %16
         info: 'light-dark(color-mix(in srgb, {blue.50}, transparent 5%), color-mix(in srgb, {blue.400}, transparent 84%))',
+        // success card bg — #f0fdf4 @95% light / #4ade80 @16% dark
+        // başarı kartı arka planı — açık modda #f0fdf4 %95 / koyu modda #4ade80 %16
         success:
           'light-dark(color-mix(in srgb, {green.50}, transparent 5%), color-mix(in srgb, {green.400}, transparent 84%))',
+        // help card bg — #faf5ff @95% light / #c084fc @16% dark
+        // yardım kartı arka planı — açık modda #faf5ff %95 / koyu modda #c084fc %16
         help: 'light-dark(color-mix(in srgb, {purple.50}, transparent 5%), color-mix(in srgb, {purple.400}, transparent 84%))',
       },
 
-      /**
-       * The border that pairs with `accentSurface` — a distinct stop (not a fraction of the same
-       * background) so it reads as an edge instead of blending into the tint, same two-stop split
-       * PrimeNG's Message uses for its own border.
-       */
+      // Border that pairs with accentSurface — a distinct stop, not a fraction of the same
+      // background, so it reads as an edge instead of blending into the tint.
+      //
+      // accentSurface ile eşleşen kenarlık — aynı arka planın bir kesri değil, ayrı bir ton;
+      // böylece tonun içine karışmak yerine bir kenar gibi okunuyor.
       accentSurfaceEdge: {
+        // brand card border — #fde68a light / #b45309 @36% dark
+        // marka kartı kenarlığı — açık modda #fde68a / koyu modda #b45309 %36
         primary: 'light-dark({primary.200}, color-mix(in srgb, {primary.700}, transparent 64%))',
+        // error card border — #fecaca light / #b91c1c @36% dark
+        // hata kartı kenarlığı — açık modda #fecaca / koyu modda #b91c1c %36
         error: 'light-dark({red.200}, color-mix(in srgb, {red.700}, transparent 64%))',
-        /** Follows `accentSurface.warn` to yellow — an edge has to stay in its own surface's hue. */
+        // warning card border (yellow) — #fef08a light / #a16207 @36% dark
+        // uyarı kartı kenarlığı (sarı) — açık modda #fef08a / koyu modda #a16207 %36
         warn: 'light-dark({yellow.200}, color-mix(in srgb, {yellow.700}, transparent 64%))',
+        // info card border — #bfdbfe light / #1d4ed8 @36% dark
+        // bilgi kartı kenarlığı — açık modda #bfdbfe / koyu modda #1d4ed8 %36
         info: 'light-dark({blue.200}, color-mix(in srgb, {blue.700}, transparent 64%))',
+        // success card border — #bbf7d0 light / #15803d @36% dark
+        // başarı kartı kenarlığı — açık modda #bbf7d0 / koyu modda #15803d %36
         success: 'light-dark({green.200}, color-mix(in srgb, {green.700}, transparent 64%))',
+        // help card border — #e9d5ff light / #a21caf @36% dark
+        // yardım kartı kenarlığı — açık modda #e9d5ff / koyu modda #a21caf %36
         help: 'light-dark({purple.200}, color-mix(in srgb, {purple.700}, transparent 64%))',
       },
 
-      /**
-       * Categorical colours — six more hues for things that need to look *different from each
-       * other* (category chips, store tags) but carry no success/warn/error meaning. Kept out of
-       * `accent` on purpose: mixing "this state is bad" red with "this is just category #3" red
-       * would make every alert in the app suspect. Stops picked the same way as `accent` — each
-       * verified at 4.5:1 (WCAG AA) against both `bg-page` and `bg-content` in light, and against
-       * both in dark at `.400`; `indigo`/`pink`/`fuchsia`/`teal`/`cyan`/`lime` needed `.700` in
-       * light (`.600` fell short on at least one surface — e.g. pink.600 is 4.39:1 on `bg-page`,
-       * under the 4.5 bar), `indigo.600` was the one exception that already cleared both.
-       */
+      // Six decorative hues for things that need to look different from each other (category
+      // chips, store tags) but carry no success/warn/error meaning — kept out of `accent` so a
+      // decorative red can't be mistaken for an alert.
+      //
+      // Birbirinden farklı görünmesi gereken ama başarı/uyarı/hata anlamı taşımayan şeyler için
+      // (kategori etiketleri, mağaza etiketleri) altı dekoratif ton — dekoratif bir kırmızı bir
+      // uyarıyla karışmasın diye `accent`'ın dışında tutuldu.
       category: {
+        // category #1 — #0f766e light / #2dd4bf dark
+        // kategori #1 — açık modda #0f766e / koyu modda #2dd4bf
         teal: 'light-dark({teal.700}, {teal.400})',
+        // category #2 — #0e7490 light / #22d3ee dark
+        // kategori #2 — açık modda #0e7490 / koyu modda #22d3ee
         cyan: 'light-dark({cyan.700}, {cyan.400})',
+        // category #3 — #4f46e5 light / #818cf8 dark
+        // kategori #3 — açık modda #4f46e5 / koyu modda #818cf8
         indigo: 'light-dark({indigo.600}, {indigo.400})',
+        // category #4 — #be185d light / #f472b6 dark
+        // kategori #4 — açık modda #be185d / koyu modda #f472b6
         pink: 'light-dark({pink.700}, {pink.400})',
+        // category #5 — #a21caf light / #e879f9 dark
+        // kategori #5 — açık modda #a21caf / koyu modda #e879f9
         fuchsia: 'light-dark({fuchsia.700}, {fuchsia.400})',
+        // category #6 — #4d7c0f light / #a3e635 dark
+        // kategori #6 — açık modda #4d7c0f / koyu modda #a3e635
         lime: 'light-dark({lime.700}, {lime.400})',
       },
 
-      /** Same tinted-panel pair as `accentSurface`/`accentSurfaceEdge`, for the `category` colours. */
+      // Same tinted-panel pair as accentSurface, for the category colours.
+      // Kategori renkleri için accentSurface ile aynı tonlu panel çifti.
       categorySurface: {
+        // teal card bg — #f0fdfa @95% light / #2dd4bf @16% dark
+        // teal kartı arka planı — açık modda #f0fdfa %95 / koyu modda #2dd4bf %16
         teal: 'light-dark(color-mix(in srgb, {teal.50}, transparent 5%), color-mix(in srgb, {teal.400}, transparent 84%))',
+        // cyan card bg — #ecfeff @95% light / #22d3ee @16% dark
+        // cyan kartı arka planı — açık modda #ecfeff %95 / koyu modda #22d3ee %16
         cyan: 'light-dark(color-mix(in srgb, {cyan.50}, transparent 5%), color-mix(in srgb, {cyan.400}, transparent 84%))',
+        // indigo card bg — #eef2ff @95% light / #818cf8 @16% dark
+        // indigo kartı arka planı — açık modda #eef2ff %95 / koyu modda #818cf8 %16
         indigo:
           'light-dark(color-mix(in srgb, {indigo.50}, transparent 5%), color-mix(in srgb, {indigo.400}, transparent 84%))',
+        // pink card bg — #fdf2f8 @95% light / #f472b6 @16% dark
+        // pembe kartı arka planı — açık modda #fdf2f8 %95 / koyu modda #f472b6 %16
         pink: 'light-dark(color-mix(in srgb, {pink.50}, transparent 5%), color-mix(in srgb, {pink.400}, transparent 84%))',
+        // fuchsia card bg — #fdf4ff @95% light / #e879f9 @16% dark
+        // fuşya kartı arka planı — açık modda #fdf4ff %95 / koyu modda #e879f9 %16
         fuchsia:
           'light-dark(color-mix(in srgb, {fuchsia.50}, transparent 5%), color-mix(in srgb, {fuchsia.400}, transparent 84%))',
+        // lime card bg — #f7fee7 @95% light / #a3e635 @16% dark
+        // lime kartı arka planı — açık modda #f7fee7 %95 / koyu modda #a3e635 %16
         lime: 'light-dark(color-mix(in srgb, {lime.50}, transparent 5%), color-mix(in srgb, {lime.400}, transparent 84%))',
       },
 
+      // Border that pairs with categorySurface.
+      // categorySurface ile eşleşen kenarlık.
       categorySurfaceEdge: {
+        // teal card border — #99f6e4 light / #0f766e @36% dark
+        // teal kartı kenarlığı — açık modda #99f6e4 / koyu modda #0f766e %36
         teal: 'light-dark({teal.200}, color-mix(in srgb, {teal.700}, transparent 64%))',
+        // cyan card border — #a5f3fc light / #0e7490 @36% dark
+        // cyan kartı kenarlığı — açık modda #a5f3fc / koyu modda #0e7490 %36
         cyan: 'light-dark({cyan.200}, color-mix(in srgb, {cyan.700}, transparent 64%))',
+        // indigo card border — #c7d2fe light / #4f46e5 @36% dark
+        // indigo kartı kenarlığı — açık modda #c7d2fe / koyu modda #4f46e5 %36
         indigo: 'light-dark({indigo.200}, color-mix(in srgb, {indigo.700}, transparent 64%))',
+        // pink card border — #fbcfe8 light / #be185d @36% dark
+        // pembe kartı kenarlığı — açık modda #fbcfe8 / koyu modda #be185d %36
         pink: 'light-dark({pink.200}, color-mix(in srgb, {pink.700}, transparent 64%))',
+        // fuchsia card border — #f5d0fe light / #a21caf @36% dark
+        // fuşya kartı kenarlığı — açık modda #f5d0fe / koyu modda #a21caf %36
         fuchsia: 'light-dark({fuchsia.200}, color-mix(in srgb, {fuchsia.700}, transparent 64%))',
+        // lime card border — #d9f99d light / #4d7c0f @36% dark
+        // lime kartı kenarlığı — açık modda #d9f99d / koyu modda #4d7c0f %36
         lime: 'light-dark({lime.200}, color-mix(in srgb, {lime.700}, transparent 64%))',
       },
 
-      /**
-       * A solid, full-strength background for a graphic marker that carries its own white label —
-       * the "SOLD" / "RESERVED" stamp on a product photo. Deliberately **not** `light-dark()`: like
-       * `--color-whatsapp`, a stamp is a fixed graphic, not a themed surface, so it must not shift
-       * tone between schemes. The stop is chosen for white text specifically — `red.600` (the
-       * `accent.error` stop) is only 4.83:1 with white, and `orange.600` (`accent.warn`) fails
-       * outright at 3.56:1; `.700` clears white AA on both with real margin (6.47:1 / 5.18:1).
-       */
+      // Solid background for a graphic marker with its own white label (a "SOLD" stamp on a product
+      // photo) — deliberately not light-dark(), a stamp shouldn't shift tone between schemes.
+      //
+      // Kendi beyaz yazısı olan grafik bir işaretin (ürün fotoğrafındaki "SATILDI" damgası gibi)
+      // düz arka planı — bilinçli olarak light-dark() değil, bir damganın şemaya göre tonu
+      // değişmemeli.
       stamp: {
+        // red stamp — #b91c1c, fixed
+        // kırmızı damga — #b91c1c, sabit
         error: '{red.700}',
+        // orange stamp — #c2410c, fixed
+        // turuncu damga — #c2410c, sabit
         warn: '{orange.700}',
-        /** `green.600` is only 3.30:1 with white — `.700` is the first stop that clears AA (5.02:1). */
+        // green stamp — #15803d, fixed (green.600 is only 3.30:1 with white)
+        // yeşil damga — #15803d, sabit (green.600 beyazla sadece 3.30:1, yetmiyor)
         success: '{green.700}',
-        /** The "TRASHED" stamp — neutral, so it borrows the fixed surface ramp rather than a hue. */
+        // Neutral "TRASHED" stamp. Borrows PrimeNG's own surface ramp, which is the one primitive
+        // palette that isn't scheme-fixed — so unlike the three above this shifts very slightly.
+        //
+        // Nötr "SİLİNDİ" damgası. PrimeNG'in kendi surface rampasını kullanıyor; bu, şemaya göre
+        // sabit olmayan tek ilkel palet — yani yukarıdaki üçünün aksine bu hafifçe değişiyor.
+        //
+        // #334155 light / #3f3f46 dark
+        // açık modda #334155 / koyu modda #3f3f46
         secondary: '{surface.700}',
       },
     },
