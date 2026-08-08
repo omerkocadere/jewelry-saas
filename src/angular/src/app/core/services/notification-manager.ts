@@ -2,8 +2,7 @@ import { computed, effect, inject, Service, signal } from '@angular/core';
 import type { NotificationDto, NotificationSseEvent } from '@core/api/models';
 import { NotificationsService } from '@core/api/notifications/notifications.service';
 import { SessionStore } from '@core/state';
-import { environment } from '@environments/environment';
-import { parseSseData } from '@core/utils/sse.utils';
+import { openSseStream, parseSseData } from '@core/utils/sse.utils';
 import { Subject } from 'rxjs';
 
 /** Wait this long before the first reconnect attempt if the SSE connection drops. */
@@ -55,12 +54,7 @@ export class NotificationManager {
   private connect(): void {
     if (this.eventSource) return;
 
-    // EventSource is a native browser API: it never passes through HttpClient, so neither the
-    // generated client nor the interceptors apply. This is one of the few places a route and its
-    // origin are composed by hand.
-    this.eventSource = new EventSource(`${environment.apiUrl}/api/Notifications/stream`, {
-      withCredentials: true,
-    });
+    this.eventSource = openSseStream('/api/Notifications/stream');
 
     // 'open' fires exactly once per successful (re)connect — the real signal that the backoff
     // should reset, rather than waiting for the first message to arrive.

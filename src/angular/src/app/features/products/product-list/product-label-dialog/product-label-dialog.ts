@@ -1,22 +1,31 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, input, model, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import {
-  API_BASE_URL,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  LOCALE_ID,
+  model,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import type {
   GenerateProductLabelsPdfCommand,
   GenerateProductLabelsZplCommand,
   LabelSheetSize,
   LabelType,
-  ProductsClient,
-  SettingsClient,
-} from '@core/api/api-client';
+} from '@core/api/models';
+import { ProductsService } from '@core/api/products/products.service';
+import { SettingsService } from '@core/api/settings/settings.service';
+import { LookupData } from '@core/data/lookup-data';
 import { ZebraPrint } from '@core/hardware';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { FileDownloadHelper, ToastHelper } from '@core/ui';
+import { AppDialog } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
@@ -25,23 +34,19 @@ import { filter } from 'rxjs';
 @Component({
   selector: 'app-product-label-dialog',
   templateUrl: './product-label-dialog.html',
-  imports: [
-    FormsModule,
-    DialogModule,
-    ButtonModule,
-    SelectModule,
-    InputNumberModule,
-    MessageModule,
-  ],
+  imports: [AppDialog, FormsModule, ButtonModule, SelectModule, InputNumberModule, MessageModule],
 })
 export class ProductLabelDialog {
+  /** Feeds p-inputnumber so number parsing follows the app locale, not the browser's. */
+  protected readonly locale = inject(LOCALE_ID);
+
   readonly visible = model<boolean>(false);
   readonly productIds = input.required<number[]>();
 
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(API_BASE_URL);
-  private readonly productsClient = inject(ProductsClient);
-  private readonly settingsClient = inject(SettingsClient);
+  private readonly productsClient = inject(ProductsService);
+  private readonly settingsClient = inject(SettingsService);
+  private readonly lookupData = inject(LookupData);
   private readonly toastHelper = inject(ToastHelper);
   private readonly fileDownload = inject(FileDownloadHelper);
   private readonly destroyRef = inject(DestroyRef);
@@ -57,13 +62,10 @@ export class ProductLabelDialog {
 
   readonly isRfidMode = computed(() => this.selectedLabelType() === 'Rfid');
 
-  private readonly labelDefaultsResource = rxResource({
-    stream: () => this.settingsClient.getSettings(),
-  });
-  readonly labelDefaultsLoading = computed(() => this.labelDefaultsResource.isLoading());
-  readonly labelDefaults = computed(() =>
-    this.labelDefaultsResource.hasValue() ? this.labelDefaultsResource.value() : null,
-  );
+  // Label defaults live on the tenant settings row, which LookupData already loads once per
+  // session — this used to fetch the same `/api/Settings` a second time on every products page.
+  readonly labelDefaultsLoading = this.lookupData.tenantSettingsLoading;
+  readonly labelDefaults = this.lookupData.tenantSettings;
 
   readonly labelTypeOptions = computed<{ label: string; value: LabelType }[]>(() => [
     { label: this.t('labels.typeFlag'), value: 'Flag' },
@@ -106,17 +108,14 @@ export class ProductLabelDialog {
       sheetSize: this.selectedSheetSize(),
     };
 
-    // Generated client returns a FileResponse (real Blob) now that the endpoint declares a binary
-    // response schema; the auth cookie rides along via the global credentials interceptor.
+    // The generated method declares `responseType: 'blob'`, so what arrives is a real `Blob`;
+    // the auth cookie rides along via the global credentials interceptor.
     this.productsClient
       .generateLabels(body)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (file) => {
-          this.fileDownload.saveAs(
-            file.data,
-            `etiketler-${new Date().toISOString().slice(0, 10)}.pdf`,
-          );
+        next: (blob) => {
+          this.fileDownload.saveAs(blob, `etiketler-${new Date().toISOString().slice(0, 10)}.pdf`);
           this.actionInProgress.set(false);
           this.visible.set(false);
         },
@@ -134,8 +133,12 @@ export class ProductLabelDialog {
       printCount: this.printCount(),
     };
 
+    // Raw HttpClient, not the generated `generateZplLabels`: Orval only special-cases
+    // `responseType: 'blob'` for binary schemas, so its version of this call would try to
+    // JSON-parse the raw ZPL text body and fail. `apiBaseUrlInterceptor` still prepends the
+    // origin in dev, same as every generated call — no manual base URL needed.
     this.http
-      .post(`${this.baseUrl}/api/Products/labels/zpl`, command, {
+      .post(`/api/Products/labels/zpl`, command, {
         responseType: 'text',
         headers: { 'Content-Type': 'application/json', Accept: 'application/zpl' },
       })
@@ -161,7 +164,7 @@ export class ProductLabelDialog {
   }
 
   saveAsDefault(): void {
-    if (this.savingDefaults() || this.labelDefaultsResource.isLoading()) return;
+    if (this.savingDefaults() || this.labelDefaultsLoading()) return;
     this.savingDefaults.set(true);
     const savedType = this.selectedLabelType();
     const savedSize = this.selectedSheetSize();
@@ -171,13 +174,10 @@ export class ProductLabelDialog {
       .subscribe({
         next: () => {
           this.toastHelper.success(this.t('labels.defaultsSaved'));
-          if (this.labelDefaultsResource.hasValue()) {
-            this.labelDefaultsResource.value.update((s) => ({
-              ...s,
-              defaultLabelType: savedType,
-              defaultLabelSheetSize: savedSize,
-            }));
-          }
+          this.lookupData.patchTenantSettings({
+            defaultLabelType: savedType,
+            defaultLabelSheetSize: savedSize,
+          });
           this.savingDefaults.set(false);
         },
         error: () => this.savingDefaults.set(false),

@@ -2,11 +2,11 @@ import { Component, input, output } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { ButtonModule } from 'primeng/button';
 import { OverlayBadgeModule } from 'primeng/overlaybadge';
-import { TooltipModule } from 'primeng/tooltip';
+import { Tooltip } from 'primeng/tooltip';
 
 @Component({
   selector: 'app-product-image-card',
-  imports: [ButtonModule, OverlayBadgeModule, TooltipModule],
+  imports: [ButtonModule, OverlayBadgeModule, Tooltip],
   templateUrl: './product-image-card.html',
 })
 export class ProductImageCard {

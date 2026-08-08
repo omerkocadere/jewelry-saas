@@ -1,15 +1,16 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
-import { Karat, MetalType, InventoryScanProductType } from '@core/api/api-client';
+import type { InventoryScanProductType, Karat, MetalType } from '@core/api/models';
 import { injectT, LanguageManager } from '@core/i18n';
 import { GramPipe } from '@shared/pipes/gram.pipe';
-import { TAILWIND_COLORS, TailwindColor } from '@shared/types';
-import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
+import { PaletteColor } from '@shared/types';
+import { StatCard } from '@shared/ui';
+import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
 
 export interface InventorySummaryCardData {
   title: string;
   icon: string;
-  iconColor: TailwindColor;
+  iconColor: PaletteColor;
   category?: InventoryScanProductType;
   count?: number;
   grossWeight?: number;
@@ -53,7 +54,7 @@ interface BreakdownItem {
 
 @Component({
   selector: 'app-inventory-summary-card',
-  imports: [DecimalPipe, GramPipe],
+  imports: [DecimalPipe, GramPipe, StatCard],
   templateUrl: './inventory-summary-card.html',
 })
 export class InventorySummaryCard {
@@ -62,11 +63,7 @@ export class InventorySummaryCard {
 
   data = input.required<InventorySummaryCardData>();
 
-  readonly colors = computed(() => TAILWIND_COLORS[this.data().iconColor]);
-
   readonly isMatchCard = computed(() => this.data().matchPercentage !== undefined);
-
-  readonly separatorClass = computed(() => `border-t ${this.colors().border}`);
 
   // A row is shown when it has activity — or, on the Match% card, when it carries a percentage.
   private readonly isVisible = (e: { count: number; matchPercentage?: number }): boolean =>

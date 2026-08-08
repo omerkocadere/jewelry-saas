@@ -38,9 +38,9 @@ backend contract change (`npm run api`, backend listening); never ask the user t
 service from `@core/api/{tag}/{tag}.service` and types from `@core/api/models`; every operation takes
 one params object — `getProducts({ PageNumber: 1, PageSize: 20 })`.
 
-`api-client.ts` in the same folder is the **retired NSwag output** — frozen, no longer regenerable,
-deleted with its last call sites. **Never write new code against it, and never patch it for a
-contract change: move the call site to Orval instead.**
+Orval is the **only** client — the retired NSwag `api-client.ts` and its last 20 call sites are gone,
+so `core/api/` is generated end to end and `clean: true` wipes it on every run. Nothing there
+survives a regeneration, including a file you add by hand.
 
 **Reads vs commands — one shape each, no exceptions.**
 
@@ -70,15 +70,21 @@ One call wires it up. Annotate the `params` return type; that is what type-check
 the generated contract:
 
 ```ts
-private readonly criteria = rawValueSignal(this.filterForm);   // @core/utils/form.utils
+// The Signal Forms model *is* the criteria — `connectSource` takes a plain Signal, no bridge.
+private static defaults() { return { categoryId: null as number | null }; }
+private readonly criteria = signal(ProductList.defaults());
+protected readonly filterForm = form(this.criteria);           // a filter form has no validators
 
 this.table.connectSource({
   criteria: this.criteria,
-  clear: () => this.filterForm.reset(),
+  clear: () => this.criteria.set(ProductList.defaults()),
   params: (f, page): GetProductsParams => ({ ...page, CategoryId: f.categoryId }),
   fetch: (params) => this.products.getProducts(params),
 });
 ```
+
+`defaults()` is a **factory, not a constant** — `clear` hands its result straight to the model, so a
+shared object would let one screen's cleared arrays alias the next one's.
 
 `params` runs in a reactive computed, so a route id or view-mode signal read there needs no manual
 `reload()`. Return `undefined` to fetch nothing.
@@ -86,18 +92,24 @@ this.table.connectSource({
 `clear` backs the "clear filters" button — the state reads `criteria` and cannot reset it itself. Put
 the filters back to their **defaults**, not to empty.
 
-> **These filter forms are still reactive `FormGroup`s — but nothing is blocking them.** An earlier
-> note here claimed PrimeNG had to ship Signal Forms support first. That was wrong twice over: 22.0.1
-> never existed, and no PrimeNG support is needed. Angular's own `FormField` directive carries a CVA
+> **Every form in the app is on Signal Forms — 33 components, no `FormGroup` left anywhere.** The
+> reactive-forms helpers went with the last screen: `controlSignal`, `rawValueSignal`,
+> `ReactiveFieldErrors` and `LegacyValidationMessage` are deleted, and `@angular/forms` survives only
+> as `FormsModule` for the handful of `[(ngModel)]`-free template bindings.
+> No PrimeNG support was ever needed — Angular's own `FormField` directive carries a CVA
 > bridge (`cvaControlCreate` + `ɵselectValueAccessor`), so `[formField]` drives any PrimeNG control
 > through the `ControlValueAccessor` it already implements. The real content of
 > [primefaces/discussions#4648](https://github.com/orgs/primefaces/discussions/4648) was a *type*
 > collision on shared input names (`pattern`, `min`, `max`), fixed in 22.0.0.
 >
-> So these screens are simply un-migrated, not blocked, and `criteria` being a plain `Signal` keeps
-> the switch to one line per screen. **Read `docs/SIGNAL-FORMS-MIGRATION.md` before converting one**
-> — it carries the settled decisions with their evidence, what is left, and the one abstraction
-> question still open. `login`, `register` and `user-profile` are the reference pages.
+> **Read `docs/SIGNAL-FORMS-MIGRATION.md` before converting one** — it carries the settled decisions
+> with their evidence, the filter-form pattern, and the one abstraction question still open.
+> `login`, `register` and `user-profile` are the reference pages; `inventory-scan-list` is the
+> reference *filter* form and `product-form-dialog` the reference complex dialog.
+>
+> One trap worth knowing before you start: `[formField]` writes `maxlength`, `min` and `max` onto the
+> element itself, so leaving those in the template is a compile error (**NG8022**). The `maxLength()`
+> / `min()` / `max()` schema rules are what set the native caps.
 
 Template: `first` and `rows` are PrimeNG `model()` inputs, so bind them two-way and let PrimeNG
 write paging back. Sort is one-way, so it comes back through `(onSort)`. Do not bind `onLazyLoad`,

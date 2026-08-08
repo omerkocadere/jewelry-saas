@@ -1,82 +1,109 @@
 import { DecimalPipe } from '@angular/common';
-import { HttpClient, HttpEvent, HttpEventType } from '@angular/common/http';
+import { HttpClient, HttpEvent } from '@angular/common/http';
 import {
   Component,
   computed,
-  DestroyRef,
   inject,
   input,
+  linkedSignal,
+  LOCALE_ID,
   model,
   output,
-  signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl,
-  FormBuilder,
-  FormControl,
-  FormsModule,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
-import {
-  API_BASE_URL,
+  disabled,
+  form,
+  hidden,
+  max,
+  maxLength,
+  min,
+  minLength,
+  pattern,
+  validate,
+} from '@angular/forms/signals';
+import type {
   CategoryMeasurementType,
   DisplayCurrency,
   Karat,
   MetalType,
   PricingMode,
+  ProductDto,
   ProductImageDto,
-  ProductsClient,
   ProductState,
   UsageInfoDto,
-} from '@core/api/api-client';
+} from '@core/api/models';
+import { ProductsService } from '@core/api/products/products.service';
+import {
+  MAX_MONEY_AMOUNT,
+  PRODUCT_CODE_MAX_LENGTH,
+  PRODUCT_CODE_MIN_LENGTH,
+} from '@core/constants';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
-import { controlSignal } from '@core/utils/form.utils';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
-import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
-import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
+import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { GramPipe } from '@shared/pipes/gram.pipe';
-import { DialogHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
-import { FloatLabelModule } from 'primeng/floatlabel';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
-import { ProgressBarModule } from 'primeng/progressbar';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { SelectModule } from 'primeng/select';
-import { SelectButtonModule } from 'primeng/selectbutton';
-import { TextareaModule } from 'primeng/textarea';
-import { filter, finalize, Observable, of } from 'rxjs';
+import { AppDialog } from '@shared/ui';
 import {
   deriveCostFromWorkmanship,
   deriveWorkmanshipFromCost,
   fromMilyem,
   getKaratFinenessMark,
+  getMetalTypeOptions,
+  getPricingModeOptions,
   getProductStateOptions,
   KARAT_OPTIONS,
   toMilyem,
-} from '../product-list/product-helpers';
+} from '@shared/utils/product-helpers';
+import { Card } from 'primeng/card';
+import { Checkbox } from 'primeng/checkbox';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputNumber } from 'primeng/inputnumber';
+import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
+import { ProgressBar } from 'primeng/progressbar';
+import { ProgressSpinner } from 'primeng/progressspinner';
+import { Select } from 'primeng/select';
+import { SelectButton } from 'primeng/selectbutton';
+import { Textarea } from 'primeng/textarea';
+import { Observable, tap } from 'rxjs';
 import { ProductImageUpload } from './product-image-upload/product-image-upload';
 import { UploadProgressTracker } from './upload-progress-tracker';
 
-function netWeightExceedsGrossWeightValidator(control: AbstractControl): ValidationErrors | null {
-  const mode = control.get('pricingMode')?.value as PricingMode | null;
-  if (mode !== 'GramBased') return null;
-  const gross = control.get('grossWeight')?.value as number | null;
-  const net = control.get('netWeight')?.value as number | null;
-  if (gross == null || net == null) return null;
-  return net > gross ? { netWeightExceedsGrossWeight: true } : null;
+/**
+ * What the form edits. `cost` is the one member the server never sees: it is the workmanship read on
+ * the other scale (`workmanship + fineness(purity)`), and it lives in the model because a
+ * `p-inputnumber` is driven through a value accessor and so needs a field to bind to.
+ */
+interface ProductFormModel {
+  code: string;
+  regenerateCode: boolean;
+  customBarcode: string;
+  pricingMode: PricingMode;
+  metalType: MetalType;
+  purity: Karat | null;
+  grossWeight: number | null;
+  netWeight: number | null;
+  workmanship: number | null;
+  cost: number | null;
+  fixedCost: number | null;
+  fixedCostCurrency: DisplayCurrency | null;
+  categoryId: number | null;
+  storeId: number | null;
+  profitMargin: number | null;
+  productName: string;
+  description: string;
+  state: ProductState;
+  soldPrice: number | null;
+  soldCurrencyCode: DisplayCurrency | null;
+  isPublic: boolean;
+  measurementValue: number | null;
 }
 
 // Image order format constants (must match backend)
@@ -85,8 +112,8 @@ const IMAGE_ORDER_FORMAT = {
   NEW_PREFIX: 'new:',
 } as const;
 
-// HttpClient is used directly for multipart/form-data uploads — the NSwag-generated
-// ProductsClient does not support [FromForm] + file upload request bodies.
+// HttpClient is used directly for multipart/form-data uploads — the generated client cannot express
+// a [FromForm] body whose file lives inside the bound command record.
 const PRODUCT_API = {
   CREATE: '/api/products',
   UPDATE: (id: number) => `/api/products/${id}`,
@@ -95,79 +122,92 @@ const PRODUCT_API = {
 @Component({
   selector: 'app-product-form-dialog',
   imports: [
+    AppDialog,
     DecimalPipe,
     GramPipe,
-    ReactiveFormsModule,
-    FormsModule,
-    ButtonModule,
-    CardModule,
-    FloatLabelModule,
-    InputTextModule,
-    InputNumberModule,
-    InputNumberLocaleDirective,
-    ProgressBarModule,
-    ProgressSpinnerModule,
-    SelectModule,
-    SelectButtonModule,
-    TextareaModule,
-    CheckboxModule,
-    FieldErrors,
-    DialogModule,
-    DialogHeader,
+    SIGNAL_FORM,
+    Card,
+    Checkbox,
+    FloatLabel,
+    InputNumber,
+    InputText,
+    Message,
+    ProgressBar,
+    ProgressSpinner,
+    Select,
+    SelectButton,
+    Textarea,
     ProductImageUpload,
     UsageIndicator,
-    Message,
   ],
   templateUrl: './product-form-dialog.html',
   styleUrl: './product-form-dialog.css',
   providers: [UploadProgressTracker],
 })
 export class ProductFormDialog {
-  imageUpload = viewChild<ProductImageUpload>('imageUpload');
-  visible = model.required<boolean>();
-  productId = input<number | null>(null);
-  productUsage = input<UsageInfoDto | undefined>(undefined);
-  saved = output<void>();
+  /** Feeds p-inputnumber so number parsing follows the app locale, not the browser's. */
+  protected readonly locale = inject(LOCALE_ID);
 
-  private readonly fb = inject(FormBuilder);
-  private readonly api = inject(ProductsClient);
+  private readonly imageUpload = viewChild<ProductImageUpload>('imageUpload');
+  readonly visible = model.required<boolean>();
+  readonly productId = input<number | null>(null);
+  readonly productUsage = input<UsageInfoDto | undefined>(undefined);
+  readonly saved = output<void>();
+
+  private readonly api = inject(ProductsService);
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(API_BASE_URL);
-  private readonly messageHelper = inject(ToastHelper);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastHelper);
+  private readonly sessionStore = inject(SessionStore);
   protected readonly lookup = inject(LookupData);
   protected readonly t = injectT();
-  protected readonly sessionStore = inject(SessionStore);
   protected readonly upload = inject(UploadProgressTracker);
 
-  readonly isEditMode = computed(() => !!this.productId());
-  readonly dialogTitle = computed(() =>
+  protected readonly isEditMode = computed(() => !!this.productId());
+  protected readonly dialogTitle = computed(() =>
     this.isEditMode() ? this.t('productForm.editTitle') : this.t('productForm.createTitle'),
   );
 
-  isSaving = signal(false);
-
   // ── Upload Phase Text ─────────────────────────────────────────────────
   // The tracker owns upload state; only the localized phase label lives here (i18n stays in the view).
-  readonly uploadPhaseText = computed(() => {
+  protected readonly uploadPhaseText = computed(() => {
     if (this.upload.processing()) return this.t('productForm.processingImages');
     if (this.upload.progress() > 0) return this.t('productForm.uploading');
     return '';
   });
 
   // ── Product Resource ──────────────────────────────────────────────────
+  // Create mode has no id and so nothing to fetch: `undefined` params keep the resource idle,
+  // rather than resolving it to a null the server was never asked for. Closed counts as nothing to
+  // fetch for the same reason, which is also what makes reopening the same product a real parameter
+  // change and so a fresh read, with no `reload()` to remember.
   private readonly productResource = rxResource({
-    params: () => ({ id: this.productId() }),
-    stream: ({ params }) => (params.id ? this.api.getProductById(params.id) : of(null)),
+    params: () => (this.visible() ? (this.productId() ?? undefined) : undefined),
+    stream: ({ params }) => this.api.getProductById(params),
   });
 
-  readonly isLoadingProduct = computed(() => this.productResource.isLoading());
-  readonly productData = computed(() =>
+  protected readonly isLoadingProduct = this.productResource.isLoading;
+  private readonly productData = computed<ProductDto | null>(() =>
     this.productResource.hasValue() ? this.productResource.value() : null,
   );
 
+  /**
+   * The product the dialog is editing, held steady through the close animation. `p-dialog` keeps its
+   * content mounted while it animates out, and closing makes the resource idle — so anything seeded
+   * straight from {@link productData} would visibly empty the panel on the way out. The next *open*
+   * refetches and reseeds. Both the form model and the image strip hang off this, so the guard is
+   * written once.
+   */
+  private readonly editing = linkedSignal<ProductDto | null, ProductDto | null>({
+    source: this.productData,
+    computation: (product, previous) => (!this.visible() && previous ? previous.value : product),
+  });
+
+  protected readonly editingImages = computed<readonly ProductImageDto[]>(
+    () => this.editing()?.images ?? [],
+  );
+
   // ── Submit Guard ──────────────────────────────────────────────────────
-  readonly submitEnabled = computed(() => {
+  protected readonly submitEnabled = computed(() => {
     if (this.isEditMode()) return true;
     const usageData = this.productUsage();
     if (!usageData) return true;
@@ -176,85 +216,106 @@ export class ProductFormDialog {
     return usageData.productCount < limit;
   });
 
-  readonly isFormDisabled = computed(
-    () =>
-      this.isLoadingProduct() || this.isSaving() || this.upload.active() || !this.submitEnabled(),
-  );
+  // ── Model ─────────────────────────────────────────────────────────────
 
-  // ── Form ──────────────────────────────────────────────────────────────
-  readonly productForm = this.fb.group(
-    {
-      code: [null as string | null, [Validators.maxLength(20), Validators.pattern(/\S/)]],
-      customBarcode: [null as string | null, [Validators.maxLength(50)]],
-      pricingMode: ['GramBased' as PricingMode, [Validators.required]],
-      metalType: ['Gold' as MetalType, [Validators.required]],
-      purity: [null as Karat | null, [Validators.required]],
-      grossWeight: [
-        null as number | null,
-        [Validators.required, Validators.min(0.001), Validators.max(99999)],
-      ],
-      netWeight: [
-        null as number | null,
-        [Validators.required, Validators.min(0.001), Validators.max(99999)],
-      ],
-      workmanship: [
-        null as number | null,
-        [Validators.required, Validators.min(0), Validators.max(999)],
-      ],
-      fixedCost: [null as number | null, [Validators.min(0.001), Validators.max(9999999.99)]],
-      fixedCostCurrency: [null as DisplayCurrency | null],
-      categoryId: [null as number | null, [Validators.required, Validators.min(1)]],
-      storeId: [null as number | null, [Validators.required, Validators.min(1)]],
-      profitMargin: [
-        null as number | null,
-        [Validators.required, Validators.min(0), Validators.max(10000)],
-      ],
-      productName: [null as string | null, [Validators.maxLength(200)]],
-      description: [null as string | null, [Validators.maxLength(500)]],
-      state: ['Draft' as ProductState, [Validators.required]],
-      soldPrice: [null as number | null, [Validators.max(9999999.99)]],
-      soldCurrencyCode: [null as DisplayCurrency | null],
-      isPublic: [false],
-      measurementValue: [null as number | null, [Validators.max(999.99)]],
-    },
-    { validators: netWeightExceedsGrossWeightValidator },
-  );
-
-  readonly purityOptions = computed(() =>
-    KARAT_OPTIONS.filter((k) => k.metalType === this.selectedMetalType()),
-  );
-
-  readonly metalTypeOptions = computed(() => [
-    { label: this.t('productForm.metalTypeGold'), value: 'Gold' },
-    { label: this.t('productForm.metalTypeSilver'), value: 'Silver' },
-  ]);
-
-  readonly stateOptions = computed(() => getProductStateOptions(this.t));
-
-  /** Fixed currencies available for FixedCost pricing mode. */
-  protected readonly currencyOptions = CURRENCY_OPTIONS;
-
-  readonly pricingModeOptions = computed(() => [
-    { label: this.t('productForm.pricingModeGramBased'), value: 'GramBased' },
-    { label: this.t('productForm.pricingModeFixedCost'), value: 'FixedCost' },
-  ]);
-
-  readonly selectedPricingMode = controlSignal(this.productForm.controls.pricingMode);
-  readonly selectedMetalType = controlSignal(this.productForm.controls.metalType);
-  readonly selectedState = controlSignal(this.productForm.controls.state);
-  readonly isSold = computed(() => this.selectedState() === 'Sold');
-
-  // ── Measurement ───────────────────────────────────────────────────────
-  readonly selectedCategoryMeasurementType = computed<CategoryMeasurementType>(() => {
-    const id = this.categoryId();
-    const cat = this.lookup.categories().find((c) => c.id === id);
-    return cat?.measurementType ?? 'None';
+  /** Where a new product lands: a stock officer's own store, or the tenant's only one. */
+  private readonly defaultStoreId = computed(() => {
+    if (this.sessionStore.isStockOfficer()) return this.sessionStore.storeId();
+    const stores = this.lookup.stores();
+    return stores.length === 1 ? stores[0].id : null;
   });
 
-  readonly showMeasurement = computed(() => this.selectedCategoryMeasurementType() !== 'None');
+  /**
+   * Blank in create mode, the loaded product in edit mode, and re-seeded from scratch every time the
+   * dialog opens — the component stays mounted between products, so without that the next one
+   * opened would still be showing the previous one's values.
+   *
+   * `visible()` is in the **source**, not just read inside the computation. In create mode `editing`
+   * is `null` for the whole life of the dialog, so a source of `editing` alone never changes and the
+   * model was never re-seeded: create a product, reopen "New product", and all 22 fields still held
+   * the one just saved. (`ResetOnDialogClose` does not cover this — `FieldTree.reset()` clears
+   * `touched`/`dirty`, never values.)
+   *
+   * Closing is guarded the same way {@link editing} is: `p-dialog` keeps its content mounted through
+   * the close animation, so re-seeding on the way out would blank the panel on screen.
+   *
+   * `linkedSignal` and not an `effect` that patches the form: Angular asks outright to *"avoid using
+   * effects for propagation of state changes"*.
+   */
+  private readonly draft = linkedSignal<
+    { product: ProductDto | null; open: boolean },
+    ProductFormModel
+  >({
+    source: () => ({ product: this.editing(), open: this.visible() }),
+    computation: ({ product, open }, previous) => {
+      if (!open && previous) return previous.value;
+      // Defaults for *this* opening, snapshotted. A `linkedSignal` computation tracks everything it
+      // reads, and both of these come off async lookups — left tracked, `stores()` landing (a cold
+      // session, or `LookupData.refresh()` on an impersonation switch) re-runs this mid-edit and
+      // rebuilds all 22 fields, wiping what the user had typed. Reopening picks up the newer value.
+      const defaults = untracked(() => ({
+        storeId: this.defaultStoreId(),
+        currency: this.lookup.preferredCurrency(),
+      }));
+      const workmanship = toMilyem(product?.workmanship);
+      const purity = product?.purity ?? null;
+      return {
+        code: product?.code ?? '',
+        regenerateCode: false,
+        customBarcode: product?.customBarcode ?? '',
+        pricingMode: product?.pricingMode ?? 'GramBased',
+        metalType: product?.metalType ?? 'Gold',
+        purity,
+        grossWeight: product?.grossWeight ?? null,
+        netWeight: product?.netWeight ?? null,
+        workmanship,
+        cost: deriveCostFromWorkmanship(workmanship, purity),
+        fixedCost: product?.fixedCost ?? null,
+        fixedCostCurrency: product?.fixedCostCurrency ?? defaults.currency,
+        categoryId: product?.categoryId ?? null,
+        storeId: product?.storeId ?? defaults.storeId,
+        profitMargin: product?.profitMargin ?? null,
+        productName: product?.productName ?? '',
+        description: product?.description ?? '',
+        state: product?.state ?? 'Draft',
+        soldPrice: product?.soldPrice ?? null,
+        soldCurrencyCode: product?.soldCurrencyCode ?? null,
+        isPublic: product?.isPublic ?? false,
+        measurementValue: product?.measurementValue ?? null,
+      };
+    },
+  });
 
-  readonly measurementLabel = computed(() => {
-    switch (this.selectedCategoryMeasurementType()) {
+  // ── Category-derived state ────────────────────────────────────────────
+
+  /**
+   * Narrow the model to the one field first. `draft()` is the whole form value, so it changes on
+   * every keystroke in any of the 22 fields — reading it directly here re-ran the category scan,
+   * and `purityOptions` below rebuilt its array, on each of them.
+   */
+  private readonly selectedCategoryId = computed(() => this.draft().categoryId);
+
+  private readonly selectedCategory = computed(() => {
+    const id = this.selectedCategoryId();
+    return this.lookup.categories().find((c) => c.id === id);
+  });
+
+  private readonly measurementType = computed<CategoryMeasurementType>(
+    () => this.selectedCategory()?.measurementType ?? 'None',
+  );
+
+  private readonly showMeasurement = computed(() => this.measurementType() !== 'None');
+
+  private readonly categoryMeasurementMin = computed(
+    () => this.selectedCategory()?.measurementMin ?? 0,
+  );
+
+  private readonly categoryMeasurementMax = computed(
+    () => this.selectedCategory()?.measurementMax ?? 999,
+  );
+
+  protected readonly measurementLabel = computed(() => {
+    switch (this.measurementType()) {
       case 'Size':
         return this.t('productForm.measurementSize');
       case 'Length':
@@ -268,508 +329,328 @@ export class ProductFormDialog {
     }
   });
 
-  readonly categoryMeasurementMin = computed(() => {
-    const id = this.categoryId();
-    return this.lookup.categories().find((c) => c.id === id)?.measurementMin ?? 0;
+  /** An existing product has been moved to another category, so its code no longer fits it. */
+  private readonly categoryCodeChanged = computed(() => {
+    const original = this.productData()?.categoryId ?? null;
+    return original !== null && this.selectedCategoryId() !== original;
   });
 
-  readonly categoryMeasurementMax = computed(() => {
-    const id = this.categoryId();
-    return this.lookup.categories().find((c) => c.id === id)?.measurementMax ?? 999;
-  });
+  // ── Form ──────────────────────────────────────────────────────────────
 
-  // ── Form Control Signals ──────────────────────────────────────────────
-  private readonly purity = controlSignal(this.productForm.controls.purity);
-  private readonly workmanship = controlSignal(this.productForm.controls.workmanship);
-  private readonly netWeightValue = controlSignal(this.productForm.controls.netWeight);
-  private readonly grossWeightValue = controlSignal(this.productForm.controls.grossWeight);
-  private readonly categoryId = controlSignal(this.productForm.controls.categoryId);
-  private readonly profitMarginValue = controlSignal(this.productForm.controls.profitMargin);
+  protected readonly productForm = form(
+    this.draft,
+    (path) => {
+      // Edit mode reads the product only once the dialog is already open, so the whole tree is
+      // locked until it lands — `disabledReasons` walks up from the root, so one rule covers all.
+      disabled(path, { when: () => this.isLoadingProduct() });
 
-  // ── Category Code Regeneration State (edit mode) ──────────────────────
-  private readonly originalCategoryId = signal<number | null>(null);
-  private readonly originalMeasurementValue = signal<number | null>(null);
-  readonly categoryCodeChanged = signal(false);
-  readonly shouldRegenerateCode = signal(false);
-  private readonly fixedCostValue = controlSignal(this.productForm.controls.fixedCost);
-  private readonly fixedCostCurrencyValue = controlSignal(
-    this.productForm.controls.fixedCostCurrency,
+      // Blank is allowed and means "generate one" — `\S` only rejects an all-whitespace code, and
+      // every other built-in returns early on an empty value. Bounds mirror `ProductCodeRules`.
+      minLength(path.code, PRODUCT_CODE_MIN_LENGTH);
+      maxLength(path.code, PRODUCT_CODE_MAX_LENGTH);
+      pattern(path.code, /\S/);
+      disabled(path.code, { when: ({ valueOf }) => valueOf(path.regenerateCode) });
+
+      maxLength(path.customBarcode, 50);
+
+      // Offered only once the category has moved under an existing product. `onCategoryChange`
+      // clears it on every change, so it can never still be set while hidden.
+      hidden(path.regenerateCode, { when: () => !this.categoryCodeChanged() });
+
+      requiredWhenTouched(path.categoryId);
+      min(path.categoryId, 1);
+
+      requiredWhenTouched(path.storeId);
+      min(path.storeId, 1);
+      // A stock officer's products never leave their own store; the handler rejects it server-side.
+      disabled(path.storeId, { when: () => this.sessionStore.isStockOfficer() });
+
+      requiredWhenTouched(path.profitMargin);
+      min(path.profitMargin, 0);
+      max(path.profitMargin, 10000);
+
+      // Gram-based pricing. `hidden` rather than a second condition on every rule: a hidden field is
+      // skipped by validation outright (`shouldSkipValidation` is
+      // `hidden() || disabled() || readonly() || isOrphaned()`), and the template reads the same
+      // flag — so one rule decides both whether a row shows and whether it has to be filled.
+      // One predicate for all six, because a copy that drifts leaves a field required while
+      // invisible, with nothing on screen to fix. Not a loop: the six paths have different value
+      // types, so an array of them widens to a union `hidden()` will not accept.
+      const notGramBased = (ctx: { valueOf: (p: typeof path.pricingMode) => PricingMode }) =>
+        ctx.valueOf(path.pricingMode) !== 'GramBased';
+      hidden(path.metalType, { when: notGramBased });
+      hidden(path.purity, { when: notGramBased });
+      hidden(path.grossWeight, { when: notGramBased });
+      hidden(path.netWeight, { when: notGramBased });
+      hidden(path.workmanship, { when: notGramBased });
+      hidden(path.cost, { when: notGramBased });
+
+      requiredWhenTouched(path.purity);
+
+      requiredWhenTouched(path.grossWeight);
+      min(path.grossWeight, 0.001);
+      max(path.grossWeight, 99999);
+
+      requiredWhenTouched(path.netWeight);
+      min(path.netWeight, 0.001);
+      max(path.netWeight, 99999);
+      // On the net weight because that is the box to correct — the server's own
+      // `LessThanOrEqualTo(GrossWeight)` rule reports it under the same name.
+      validate(path.netWeight, ({ value, valueOf }) => {
+        const gross = valueOf(path.grossWeight);
+        const net = value();
+        return gross !== null && net !== null && net > gross
+          ? { kind: 'netWeightExceedsGrossWeight' }
+          : undefined;
+      });
+
+      requiredWhenTouched(path.workmanship);
+      min(path.workmanship, 0);
+      max(path.workmanship, 999);
+
+      // Fixed-cost pricing — the other half of the same switch.
+      const notFixedCost = (ctx: { valueOf: (p: typeof path.pricingMode) => PricingMode }) =>
+        ctx.valueOf(path.pricingMode) !== 'FixedCost';
+      hidden(path.fixedCost, { when: notFixedCost });
+      hidden(path.fixedCostCurrency, { when: notFixedCost });
+
+      requiredWhenTouched(path.fixedCost);
+      min(path.fixedCost, 0.001);
+      max(path.fixedCost, MAX_MONEY_AMOUNT);
+      requiredWhenTouched(path.fixedCostCurrency);
+
+      maxLength(path.productName, 200);
+      maxLength(path.description, 500);
+
+      hidden(path.soldPrice, { when: ({ valueOf }) => valueOf(path.state) !== 'Sold' });
+      hidden(path.soldCurrencyCode, { when: ({ valueOf }) => valueOf(path.state) !== 'Sold' });
+
+      requiredWhenTouched(path.soldPrice);
+      min(path.soldPrice, 0.01);
+      max(path.soldPrice, MAX_MONEY_AMOUNT);
+      requiredWhenTouched(path.soldCurrencyCode);
+
+      // The bounds belong to the category, so they are read per evaluation rather than baked in.
+      hidden(path.measurementValue, { when: () => !this.showMeasurement() });
+      requiredWhenTouched(path.measurementValue);
+      min(path.measurementValue, () => this.categoryMeasurementMin());
+      max(path.measurementValue, () => this.categoryMeasurementMax());
+
+      // No rule on `pricingMode`, `metalType`, `state` or `isPublic`: each is seeded and bound to a
+      // control with no clear button, so it cannot be emptied and a `required` could never fire.
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const isUpdate = this.isEditMode();
+          const formData = this.buildFormData(isUpdate);
+          const files = this.imageUpload()?.getSelectedFiles() ?? [];
+
+          if (isUpdate) {
+            this.buildImageOrder(this.imageUpload()?.images() ?? [], files, formData);
+            files.forEach((file) => formData.append('NewImages', file));
+          } else {
+            files.forEach((file) => formData.append('Images', file));
+          }
+          if (files.length > 0) this.upload.begin();
+
+          const failure = await submitToApi(field, ({ context }) => {
+            // NOTE: reportProgress is deprecated in Angular v22 in favor of reportUploadProgress /
+            // reportDownloadProgress, but the released v22 package does NOT yet implement those
+            // options in the XHR backend — it only checks req.reportProgress. Keep reportProgress
+            // until Angular ships the full implementation.
+            const request$: Observable<HttpEvent<number | null>> = isUpdate
+              ? this.http.put<null>(PRODUCT_API.UPDATE(this.productId()!), formData, {
+                  context,
+                  reportProgress: true,
+                  observe: 'events',
+                })
+              : this.http.post<number>(PRODUCT_API.CREATE, formData, {
+                  context,
+                  reportProgress: true,
+                  observe: 'events',
+                });
+
+            // `submitToApi` keeps only the final response; the events on the way there are what
+            // drive the progress bar.
+            return request$.pipe(tap((event) => this.upload.handle(event)));
+          });
+
+          if (failure) {
+            this.upload.reset();
+            return failure;
+          }
+
+          this.toast.success(
+            isUpdate ? this.t('productForm.updateSuccess') : this.t('productForm.createSuccess'),
+          );
+          this.visible.set(false);
+          this.saved.emit();
+          return undefined;
+        },
+      },
+    },
   );
-  // ── Computed: Formula & Pricing State ────────────────────────────────
-  private readonly defaultStoreId = computed(() => {
-    const stores = this.lookup.stores();
-    return stores.length === 1 ? stores[0].id : null;
-  });
 
-  // Returns fineness in milyem (e.g. 750 for 18K) — UI display scale only.
-  readonly karatFineness = computed(() => {
-    const purity = this.purity();
+  /**
+   * An operation is in flight — both footer buttons wait for it, and the icon becomes a spinner.
+   *
+   * Deliberately excludes {@link submitEnabled}: that one is the plan's product limit, and it must
+   * only stop the *submit*. It used to disable Cancel too, and with `dismissable="false"` taking the
+   * X and Escape away and `AppDialog` gating Back on the same flag, a tenant at its limit opened
+   * this dialog with no way out but a page reload.
+   */
+  protected readonly busy = computed(
+    () => this.isLoadingProduct() || this.productForm().submitting() || this.upload.active(),
+  );
+
+  // ── Options & display ─────────────────────────────────────────────────
+
+  protected readonly selectedMetalType = computed(() => this.draft().metalType);
+
+  protected readonly purityOptions = computed(() =>
+    KARAT_OPTIONS.filter((k) => k.metalType === this.selectedMetalType()),
+  );
+  protected readonly metalTypeOptions = computed(() => getMetalTypeOptions(this.t));
+  protected readonly stateOptions = computed(() => getProductStateOptions(this.t));
+  protected readonly pricingModeOptions = computed(() => getPricingModeOptions(this.t));
+  /** Fixed currencies available for FixedCost pricing mode. */
+  protected readonly currencyOptions = CURRENCY_OPTIONS;
+
+  protected readonly selectedPricingMode = computed(() => this.draft().pricingMode);
+
+  private readonly selectedPurity = computed(() => this.draft().purity);
+
+  /** Fineness in milyem (e.g. 750 for 18K) — UI display scale only. */
+  protected readonly karatFineness = computed(() => {
+    const purity = this.selectedPurity();
     return purity ? getKaratFinenessMark(purity) : null;
   });
 
-  // Cost = Workmanship + Fineness in milyem — never submitted to backend, drives costControl only.
-  private readonly computedCost = computed(() =>
-    deriveCostFromWorkmanship(this.workmanship(), this.purity()),
-  );
+  protected readonly formulaDisplay = computed(() => {
+    const { netWeight, workmanship, purity, profitMargin } = this.draft();
+    return { netWeight, workmanship, fineness: this.karatFineness(), karat: purity, profitMargin };
+  });
 
-  readonly formulaDisplay = computed(() => ({
-    netWeight: this.netWeightValue(),
-    workmanship: this.workmanship(),
-    fineness: this.karatFineness(),
-    karat: this.purity(),
-    profitMargin: this.profitMarginValue(),
-  }));
-
-  readonly fixedCostFormulaDisplay = computed(() => ({
-    fixedCost: this.fixedCostValue(),
-    currency: this.fixedCostCurrencyValue(),
-    profitMargin: this.profitMarginValue(),
-  }));
-
-  // UI-only display field bidirectionally linked with workmanship — never submitted to backend.
-  readonly costControl = new FormControl<number | null>(null);
-  private isCostFocused = false; // suppresses sync from computedCost while user is actively typing
-
-  constructor() {
-    this.setupPricingModeValidation();
-    this.setupStateValidation();
-    this.setupMeasurementValidation();
-    this.setupCostWorkmanshipSync();
-    this.setupAutoFillEffects();
-    this.setupFormStateEffects();
-  }
-
-  // ── Private: Reactive Setup ───────────────────────────────────────────
-
-  private setupPricingModeValidation(): void {
-    this.productForm.controls.pricingMode.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((mode) => {
-        const ctrl = this.productForm.controls;
-        if (mode === 'FixedCost') {
-          ctrl.purity.clearValidators();
-          ctrl.grossWeight.clearValidators();
-          ctrl.netWeight.clearValidators();
-          ctrl.workmanship.clearValidators();
-          ctrl.fixedCost.setValidators([
-            Validators.required,
-            Validators.min(0.001),
-            Validators.max(9999999.99),
-          ]);
-          ctrl.fixedCostCurrency.setValidators([Validators.required]);
-          // Clear metal-rate field values so they are not sent to the backend
-          ctrl.purity.setValue(null);
-          ctrl.grossWeight.setValue(null);
-          ctrl.netWeight.setValue(null);
-          ctrl.netWeight.markAsPristine(); // allows gross→net auto-fill to resume if user switches back
-          ctrl.workmanship.setValue(null);
-          this.costControl.setValue(null, { emitEvent: false });
-          // Pre-select tenant currency in create mode only; edit mode uses patchFormFromProduct
-          if (!this.isEditMode() && !ctrl.fixedCostCurrency.value) {
-            ctrl.fixedCostCurrency.setValue(this.lookup.preferredCurrency());
-          }
-        } else {
-          ctrl.purity.setValidators([Validators.required]);
-          ctrl.grossWeight.setValidators([
-            Validators.required,
-            Validators.min(0.001),
-            Validators.max(99999),
-          ]);
-          ctrl.netWeight.setValidators([
-            Validators.required,
-            Validators.min(0.001),
-            Validators.max(99999),
-          ]);
-          ctrl.workmanship.setValidators([
-            Validators.required,
-            Validators.min(0),
-            Validators.max(999),
-          ]);
-          ctrl.fixedCost.clearValidators();
-          ctrl.fixedCost.setValue(null);
-          ctrl.fixedCostCurrency.clearValidators();
-          ctrl.fixedCostCurrency.setValue(null);
-        }
-        [
-          ctrl.purity,
-          ctrl.grossWeight,
-          ctrl.netWeight,
-          ctrl.workmanship,
-          ctrl.fixedCost,
-          ctrl.fixedCostCurrency,
-        ].forEach((c) => c.updateValueAndValidity());
-      });
-  }
-
-  private setupStateValidation(): void {
-    this.productForm.controls.state.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((state) => {
-        const ctrl = this.productForm.controls;
-        if (state === 'Sold') {
-          ctrl.soldPrice.setValidators([
-            Validators.required,
-            Validators.min(0.01),
-            Validators.max(9999999.99),
-          ]);
-          ctrl.soldCurrencyCode.setValidators([Validators.required]);
-        } else {
-          ctrl.soldPrice.clearValidators();
-          ctrl.soldPrice.setValue(null);
-          ctrl.soldCurrencyCode.clearValidators();
-          ctrl.soldCurrencyCode.setValue(null);
-        }
-        ctrl.soldPrice.updateValueAndValidity();
-        ctrl.soldCurrencyCode.updateValueAndValidity();
-      });
-  }
-
-  private setupMeasurementValidation(): void {
-    // Re-evaluate whenever the selected category (and thus its measurement type / bounds) changes.
-    // selectedCategoryMeasurementType is computed from both categoryId and lookup.categories(),
-    // so it handles async category load correctly.
-    toObservable(this.selectedCategoryMeasurementType)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        const ctrl = this.productForm.controls.measurementValue;
-        if (this.showMeasurement()) {
-          ctrl.enable();
-          ctrl.setValidators([
-            Validators.required,
-            Validators.min(this.categoryMeasurementMin()),
-            Validators.max(this.categoryMeasurementMax()),
-          ]);
-        } else {
-          ctrl.disable();
-          ctrl.clearValidators();
-        }
-        ctrl.updateValueAndValidity({ emitEvent: false });
-      });
-  }
-
-  private setupCostWorkmanshipSync(): void {
-    // Forward: workmanship + purity → costControl (suppressed while user is actively typing).
-    toObservable(this.computedCost)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((cost) => {
-        if (this.isCostFocused) return;
-        const current = this.costControl.value;
-        if (cost === null && current !== null) return;
-        if (current !== null && cost !== null && +current.toFixed(3) === cost) return;
-        this.costControl.setValue(cost, { emitEvent: false });
-      });
-
-    // Reverse: costControl → workmanship (user typed cost, back-derive workmanship).
-    this.costControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((cost) => {
-      const purity = this.purity();
-      if (cost == null || purity == null) return;
-      this.productForm.controls.workmanship.setValue(deriveWorkmanshipFromCost(cost, purity));
-    });
-
-    // Purity selected after cost was already typed: back-derive workmanship on first purity pick.
-    toObservable(this.karatFineness)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((fineness) => {
-        if (fineness === null) return;
-        const cost = this.costControl.value;
-        if (cost === null || this.productForm.controls.workmanship.value !== null) return;
-        const effectiveCost = Math.max(fineness, cost);
-        this.productForm.controls.workmanship.setValue(
-          deriveWorkmanshipFromCost(effectiveCost, this.purity()!),
-        );
-        if (effectiveCost !== cost) this.costControl.setValue(effectiveCost, { emitEvent: false });
-      });
-  }
-
-  private setupAutoFillEffects(): void {
-    this.productForm.controls.metalType.valueChanges
-      .pipe(
-        filter((m): m is MetalType => m !== null),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((metal) => this.ensurePurityCompatibility(metal));
-
-    // Mirror gross → net while net is pristine (patchFormFromProduct marks net dirty, making this a no-op in edit mode).
-    toObservable(this.grossWeightValue)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((gw) => {
-        if (gw !== null && !this.productForm.controls.netWeight.dirty) {
-          this.productForm.controls.netWeight.setValue(gw);
-        }
-      });
-
-    toObservable(this.defaultStoreId)
-      .pipe(
-        filter((id) => id !== null),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((id) => {
-        if (!this.productForm.controls.storeId.value) {
-          this.productForm.controls.storeId.setValue(id);
-        }
-      });
-
-    // Category change: auto-generate code and pre-fill defaults (create mode only — edit preserves stored values).
-    // In edit mode: detect category change and show the code regeneration prompt.
-    toObservable(this.categoryId)
-      .pipe(
-        filter((id) => id != null),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((categoryId) => {
-        if (this.isEditMode()) {
-          const origCatId = this.originalCategoryId();
-          if (origCatId !== null && categoryId !== origCatId) {
-            this.categoryCodeChanged.set(true);
-            this.shouldRegenerateCode.set(false);
-            // Reset measurement value only when the category actually changes.
-            this.productForm.controls.measurementValue.setValue(null);
-          } else if (origCatId !== null && categoryId === origCatId) {
-            // User reverted to original category — clear both flags and restore original measurement.
-            this.categoryCodeChanged.set(false);
-            this.shouldRegenerateCode.set(false);
-            this.productForm.controls.measurementValue.setValue(this.originalMeasurementValue());
-          }
-          return;
-        }
-        this.productForm.controls.profitMargin.setValue(
-          this.lookup.getTenantCategoryMargin(categoryId) ?? 0,
-        );
-        this.productForm.controls.pricingMode.setValue(
-          this.lookup.getTenantCategoryDefaultPricingMode(categoryId),
-        );
-      });
-  }
-
-  private ensurePurityCompatibility(metal: MetalType): void {
-    if (this.selectedPricingMode() !== 'GramBased') return;
-    const purity = this.productForm.controls.purity.value;
-    const isCompatible =
-      purity && KARAT_OPTIONS.some((k) => k.value === purity && k.metalType === metal);
-    if (!isCompatible) {
-      this.productForm.controls.purity.setValue(metal === 'Gold' ? '14K' : '925');
-    }
-  }
-
-  private setupFormStateEffects(): void {
-    // Disable while loading in edit mode (costControl is standalone so it needs separate handling).
-    toObservable(this.isLoadingProduct)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((isLoading) => {
-        if (!this.isEditMode()) return;
-        if (isLoading) {
-          this.productForm.disable();
-          this.costControl.disable();
-        } else {
-          this.productForm.enable();
-          this.costControl.enable();
-        }
-      });
-
-    // Patch form on data arrival — visible() guard ensures viewChild and form are in the open state.
-    toObservable(this.productData)
-      .pipe(
-        filter((product) => product != null),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((product) => {
-        if (this.visible()) this.patchFormFromProduct(product);
-      });
-
-    toObservable(this.visible)
-      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        if (!this.isEditMode()) {
-          if (this.sessionStore.isStockOfficer()) {
-            this.productForm.controls.storeId.setValue(this.sessionStore.storeId());
-            this.productForm.controls.storeId.disable();
-          } else {
-            this.productForm.controls.storeId.enable();
-            const defaultId = this.defaultStoreId();
-            if (defaultId && !this.productForm.controls.storeId.value) {
-              this.productForm.controls.storeId.setValue(defaultId);
-            }
-          }
-          return;
-        }
-        // Edit mode: StockOfficer cannot change the store.
-        if (this.sessionStore.isStockOfficer()) {
-          this.productForm.controls.storeId.disable();
-        }
-        if (!this.productResource.isLoading()) {
-          this.productResource.reload();
-        }
-      });
-
-    // Disable code input when user opts to regenerate (edit mode only).
-    toObservable(this.shouldRegenerateCode)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((regenerate) => {
-        const ctrl = this.productForm.controls.code;
-        if (regenerate) {
-          ctrl.disable();
-        } else {
-          ctrl.enable();
-        }
-      });
-  }
-
-  // ── Form Initialization & Reset ───────────────────────────────────────
-
-  private patchFormFromProduct(product: NonNullable<ReturnType<typeof this.productData>>): void {
-    // Set before patchValue so the categoryId observable fires with origCatId already set,
-    // preventing a false positive on the category-changed prompt.
-    this.originalCategoryId.set(product.categoryId);
-    this.originalMeasurementValue.set(product.measurementValue ?? null);
-    this.imageUpload()?.loadExistingImages(product.images ?? []);
-    // Patch pricingMode first so the validator configuration runs before the remaining fields are patched.
-    this.productForm.controls.pricingMode.setValue(product.pricingMode ?? 'GramBased', {
-      emitEvent: true,
-    });
-    this.productForm.patchValue(
-      {
-        code: product.code,
-        customBarcode: product.customBarcode ?? null,
-        metalType: product.metalType ?? 'Gold',
-        purity: product.purity ?? null,
-        grossWeight: product.grossWeight ?? null,
-        netWeight: product.netWeight ?? null,
-        workmanship: toMilyem(product.workmanship),
-        fixedCost: product.fixedCost ?? null,
-        fixedCostCurrency:
-          product.pricingMode !== 'FixedCost' && product.fixedCostCurrency == null
-            ? this.lookup.preferredCurrency()
-            : product.fixedCostCurrency,
-        categoryId: product.categoryId,
-        storeId: product.storeId,
-        profitMargin: product.profitMargin ?? null,
-        productName: product.productName ?? null,
-        description: product.description ?? null,
-        state: product.state,
-        soldPrice: product.soldPrice ?? null,
-        soldCurrencyCode: product.soldCurrencyCode ?? null,
-        isPublic: product.isPublic,
-        measurementValue: product.measurementValue ?? null,
-      },
-      { emitEvent: true },
-    );
-    // Mark dirty so that gross→net auto-sync ignores this value on subsequent gross changes.
-    this.productForm.controls.netWeight.markAsDirty();
-    // StockOfficer cannot reassign a product to a different store.
-    if (this.sessionStore.isStockOfficer()) {
-      this.productForm.controls.storeId.disable();
-    }
-  }
-
-  onCostFocus(): void {
-    this.isCostFocused = true;
-  }
-
-  onCostBlur(): void {
-    this.isCostFocused = false;
-    // Snap to exact computed value so the user sees the clamped result (e.g. cost below fineness snaps up).
-    const computedValue = this.computedCost();
-    if (computedValue !== null) {
-      this.costControl.setValue(computedValue, { emitEvent: false });
-    }
-  }
-
-  resetForm(): void {
-    this.imageUpload()?.reset();
-    this.isSaving.set(false);
-    this.upload.reset();
-    this.productForm.controls.storeId.enable({ emitEvent: false });
-    this.productForm.reset({
-      state: 'Draft' as ProductState,
-      pricingMode: 'GramBased' as PricingMode,
-      metalType: 'Gold' as MetalType,
-      isPublic: false,
-      fixedCostCurrency: null,
-      productName: null,
-      description: null,
-      measurementValue: null,
-    });
-    this.costControl.setValue(null, { emitEvent: false });
-    this.originalCategoryId.set(null);
-    this.originalMeasurementValue.set(null);
-    this.categoryCodeChanged.set(false);
-    this.shouldRegenerateCode.set(false);
-  }
-
-  onDialogHide(): void {
-    this.resetForm();
-  }
+  protected readonly fixedCostFormulaDisplay = computed(() => {
+    const { fixedCost, fixedCostCurrency, profitMargin } = this.draft();
+    return { fixedCost, currency: fixedCostCurrency, profitMargin };
+  });
 
   // ── User Actions ──────────────────────────────────────────────────────
 
-  onSubmit(): void {
-    if (this.productForm.invalid) {
-      this.productForm.markAllAsTouched();
+  /**
+   * The category decides the measurement scale, the code prefix and — for a new product — the
+   * tenant's defaults for margin and pricing mode. Written from the change event rather than
+   * derived, because each of those is a starting point the user may then overrule.
+   */
+  protected onCategoryChange(categoryId: number | null): void {
+    const product = this.productData();
+    this.draft.update((m) => {
+      const next: ProductFormModel = {
+        ...m,
+        // A different category means a different scale; going back restores what was stored.
+        measurementValue:
+          categoryId === (product?.categoryId ?? null) ? (product?.measurementValue ?? null) : null,
+        regenerateCode: false,
+      };
+      if (this.isEditMode() || categoryId === null) return next;
+      return {
+        ...next,
+        profitMargin: this.lookup.getTenantCategoryMargin(categoryId) ?? 0,
+        pricingMode: this.lookup.getTenantCategoryDefaultPricingMode(categoryId),
+      };
+    });
+  }
+
+  /** Gold karats and silver finenesses are separate lists, so switching metals can strand one. */
+  protected onMetalTypeChange(metalType: MetalType): void {
+    const purity = this.draft().purity;
+    if (purity && KARAT_OPTIONS.some((k) => k.value === purity && k.metalType === metalType))
       return;
-    }
-    this.isSaving.set(true);
-    this.saveProduct(this.isEditMode());
+    this.applyPurity(metalType === 'Gold' ? '14K' : '925');
+  }
+
+  protected onPurityChange(purity: Karat | null): void {
+    if (purity !== null) this.applyPurity(purity);
+  }
+
+  /**
+   * Cost and workmanship are one number on two scales, so each box writes the other as it is typed.
+   * Plain event handlers and not an `effect` that mirrors them: a user edit is not a state change to
+   * propagate, and two writable fields chasing each other through effects is the loop Angular warns
+   * about — the old form needed a focus flag to break it.
+   */
+  protected onWorkmanshipInput(workmanship: number | null): void {
+    this.draft.update((m) => ({
+      ...m,
+      workmanship,
+      cost: deriveCostFromWorkmanship(workmanship, m.purity),
+    }));
+  }
+
+  protected onCostInput(cost: number | null): void {
+    this.draft.update((m) =>
+      cost === null || m.purity === null
+        ? { ...m, cost }
+        : { ...m, cost, workmanship: deriveWorkmanshipFromCost(cost, m.purity) },
+    );
+  }
+
+  /** Snaps to the exact derived cost, so a value below the fineness floor visibly comes back up. */
+  protected onCostBlur(): void {
+    this.draft.update((m) => {
+      const snapped = deriveCostFromWorkmanship(m.workmanship, m.purity);
+      return snapped === null ? m : { ...m, cost: snapped };
+    });
+  }
+
+  /** A new product's net weight follows the gross one until the user types their own. */
+  protected onGrossWeightInput(grossWeight: number | null): void {
+    if (this.isEditMode() || this.productForm.netWeight().dirty()) return;
+    this.draft.update((m) => ({ ...m, netWeight: grossWeight }));
+  }
+
+  /** The dialog owns the picked images and the upload bar; the form model re-seeds itself. */
+  protected onDialogHide(): void {
+    this.imageUpload()?.reset();
+    this.upload.reset();
+  }
+
+  /**
+   * A purity picked after a cost was already typed is what turns that cost into a workmanship;
+   * otherwise the workmanship stands and the cost follows it onto the new fineness.
+   */
+  private applyPurity(purity: Karat): void {
+    this.draft.update((m) => {
+      if (m.workmanship === null && m.cost !== null) {
+        const cost = Math.max(getKaratFinenessMark(purity), m.cost);
+        return { ...m, purity, cost, workmanship: deriveWorkmanshipFromCost(cost, purity) };
+      }
+      return { ...m, purity, cost: deriveCostFromWorkmanship(m.workmanship, purity) };
+    });
   }
 
   // ── Save Operations ───────────────────────────────────────────────────
 
-  private saveProduct(isUpdate: boolean): void {
-    const formData = this.buildFormData(isUpdate);
-    const files = this.imageUpload()?.getSelectedFiles() ?? [];
-
-    if (isUpdate) {
-      const allImages = this.imageUpload()?.images() ?? [];
-      this.buildImageOrder(allImages, files, formData);
-      files.forEach((file: File) => formData.append('NewImages', file));
-    } else {
-      files.forEach((file: File) => formData.append('Images', file));
-    }
-    if (files.length > 0) this.upload.begin();
-
-    // NOTE: reportProgress is deprecated in Angular v22 in favor of reportUploadProgress /
-    // reportDownloadProgress, but the released v22 package does NOT yet implement those options in
-    // the XHR backend — it only checks req.reportProgress. Keep reportProgress until Angular ships
-    // the full implementation.
-    const request$: Observable<HttpEvent<number | null>> = isUpdate
-      ? this.http.put<null>(`${this.baseUrl}${PRODUCT_API.UPDATE(this.productId()!)}`, formData, {
-          reportProgress: true,
-          observe: 'events',
-        })
-      : this.http.post<number>(`${this.baseUrl}${PRODUCT_API.CREATE}`, formData, {
-          reportProgress: true,
-          observe: 'events',
-        });
-
-    request$
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isSaving.set(false)),
-      )
-      .subscribe({
-        next: (event) => {
-          this.upload.handle(event);
-          if (event.type === HttpEventType.Response) this.handleSaveSuccess(isUpdate);
-        },
-        error: () => this.upload.reset(),
-      });
-  }
-
   private buildFormData(isUpdate: boolean): FormData {
-    const f = this.productForm.getRawValue();
+    const f = this.draft();
     const fd = new FormData();
+    // An absent key binds as null and an empty one as ""; the commands want null, so a blank
+    // optional field is left out rather than sent as an empty string.
     const append = (key: string, value: string | number | boolean | null | undefined) => {
-      if (value != null) fd.append(key, String(value));
+      if (value !== null && value !== undefined && value !== '') fd.append(key, String(value));
     };
 
     if (isUpdate) append('id', this.productId());
-    if (isUpdate && this.shouldRegenerateCode()) {
+    if (isUpdate && f.regenerateCode) {
       fd.append('regenerateCode', 'true');
       // Code field intentionally omitted — backend generates a new sequential code for the updated category.
     } else {
       append('code', f.code);
     }
     append('customBarcode', f.customBarcode);
-    append('pricingMode', f.pricingMode ?? 'GramBased');
+    append('pricingMode', f.pricingMode);
     append('metalType', f.metalType);
 
     if (f.pricingMode === 'GramBased') {
@@ -794,20 +675,12 @@ export class ProductFormDialog {
       append('soldPrice', f.soldPrice);
       append('soldCurrencyCode', f.soldCurrencyCode);
     }
-    append('isPublic', f.isPublic ?? false);
+    append('isPublic', f.isPublic);
     if (this.showMeasurement()) {
       append('measurementValue', f.measurementValue);
     }
 
     return fd;
-  }
-
-  private handleSaveSuccess(isUpdate: boolean): void {
-    this.messageHelper.success(
-      isUpdate ? this.t('productForm.updateSuccess') : this.t('productForm.createSuccess'),
-    );
-    this.visible.set(false);
-    this.saved.emit();
   }
 
   private buildImageOrder(

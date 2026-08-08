@@ -1,0 +1,18 @@
+<p-autocomplete
+  [ngModel]="selected()"
+  (ngModelChange)="onSelectionChange($event)"
+  (onBlur)="touch.emit()"
+  (completeMethod)="search($event)"
+  [suggestions]="suggestions()"
+  [optionLabel]="optionLabel()"
+  [forceSelection]="true"
+  [showClear]="true"
+  [minQueryLength]="1"
+  [delay]="300"
+  [disabled]="disabled()"
+  [placeholder]="placeholder()"
+  [ariaLabel]="placeholder()"
+  fluid
+>
+  <ng-template #item let-item>{{ item[optionLabel()] }}</ng-template>
+</p-autocomplete>

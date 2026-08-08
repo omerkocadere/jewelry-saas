@@ -21,10 +21,9 @@ export default defineConfig({
       target: './src/app/core/api/api.ts',
       schemas: './src/app/core/api/models',
       client: 'angular',
-      // `clean` wipes the whole target folder, and the retired `api-client.ts` still lives there
-      // while its last call sites are being moved over. Turn it on the day that file goes, so
-      // stale generated files can't linger.
-      clean: false,
+      // Everything under the target folder is generated now that the retired `api-client.ts` is
+      // gone, so wiping it each run is what keeps a renamed tag from leaving a stale service behind.
+      clean: true,
       formatter: 'prettier',
       override: {
         angular: {

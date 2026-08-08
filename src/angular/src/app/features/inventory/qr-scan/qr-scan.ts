@@ -2,45 +2,42 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   inject,
   input,
   numberAttribute,
   OnInit,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import {
-  API_BASE_URL,
-  InventoryStocksClient,
+import { InventoryStocksService } from '@core/api/inventory-stocks/inventory-stocks.service';
+import type {
   InventoryStockStatus,
   ParticipantSummaryDto,
   QrScanCodeType,
   QrScanItemDto,
   QrScanLiveDto,
-} from '@core/api/api-client';
-import { CoreContext } from '@core/context/core.context';
-import { BarcodeScanner } from '@core/hardware';
-import { injectT } from '@core/i18n';
-import { CameraScanner } from '@core/media';
-import { getKaratLabel } from '@features/products/product-list/product-helpers';
-import { PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+} from '@core/api/models';
+import { injectT, LanguageManager } from '@core/i18n';
+import { injectScanner } from '@core/scanning';
+import { SessionStore } from '@core/state';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { PRODUCT_CODE_MAX_LENGTH, PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
+import { AppDialog, PageHeader } from '@shared/ui';
+import { getKaratLabel } from '@shared/utils/product-helpers';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { ChipModule } from 'primeng/chip';
-import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
-import { ProgressBarModule } from 'primeng/progressbar';
-import { Tag, TagModule } from 'primeng/tag';
-import { TooltipModule } from 'primeng/tooltip';
-import { finalize, interval, Subscription } from 'rxjs';
-import {
-  applyParticipantJoined,
-  applyQrScanItem,
-  formatRelativeTime,
-} from '../inventory-sse.utils';
+import { Chip } from 'primeng/chip';
+import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
+import { ProgressBar } from 'primeng/progressbar';
+import { Tag } from 'primeng/tag';
+import { TagSeverity } from 'primeng/types/tag';
+
+import { lastValueFrom } from 'rxjs';
+import { parseSseData } from '@core/utils/sse.utils';
+import { formatRelativeTime, injectMinuteTick } from '@core/utils/relative-time';
+import { applyParticipantJoined, applyQrScanItem, openQrScanStream } from '../inventory-sse.utils';
 
 type WithRelativeTime<T> = T & { relativeTime: string };
 type FeedItemView = WithRelativeTime<QrScanItemDto> & { scannedByLabel: string };
@@ -49,43 +46,40 @@ type ParticipantView = WithRelativeTime<ParticipantSummaryDto>;
 @Component({
   selector: 'app-qr-scan',
   imports: [
+    AppDialog,
     PageHeader,
-    ButtonModule,
+    ButtonDirective,
     Card,
-    ChipModule,
-    DialogModule,
-    InputTextModule,
-    MessageModule,
-    ProgressBarModule,
-    TagModule,
-    TooltipModule,
+    Chip,
+    InputText,
+    Message,
+    ProgressBar,
+    Tag,
   ],
   templateUrl: './qr-scan.html',
 })
 export class QrScan implements OnInit {
   protected readonly scanId = input.required({ transform: numberAttribute });
-  private readonly api = inject(InventoryStocksClient);
-  private readonly apiBaseUrl = inject(API_BASE_URL);
+  private readonly api = inject(InventoryStocksService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly barcodeScanner = inject(BarcodeScanner);
-  protected readonly cameraScanner = inject(CameraScanner);
-  protected readonly core = inject(CoreContext);
+  protected readonly session = inject(SessionStore);
+  protected readonly confirm = inject(ConfirmDialogHelper);
+  private readonly toast = inject(ToastHelper);
+  private readonly language = inject(LanguageManager);
   protected readonly t = injectT();
   protected readonly karatLabel = getKaratLabel;
+  /** For the manual-entry input's `maxlength` — the same cap the server puts on `Product.Code`. */
+  protected readonly maxCodeLength = PRODUCT_CODE_MAX_LENGTH;
 
   private eventSource: EventSource | null = null;
-  private cameraSub: Subscription | undefined;
-  private toggling = false;
 
   protected readonly liveData = signal<QrScanLiveDto | null>(null);
   protected readonly items = signal<QrScanItemDto[]>([]);
 
-  // Fires every 60 s to refresh relative time strings (e.g. "1 minute ago").
-  // Using a computed signal ensures the value is memoized within a single CD
-  // cycle, preventing NG0100 from method calls returning different values in
-  // Angular's two-pass verification check.
-  private readonly tick = toSignal(interval(60_000), { initialValue: 0 });
+  // Keeps "1 minute ago" counting while the feed sits open — shared with the notification bell so
+  // the two elapsed-time surfaces cannot drift apart. See `injectMinuteTick`.
+  private readonly tick = injectMinuteTick();
 
   protected readonly feedItems = computed<FeedItemView[]>(() => {
     this.tick();
@@ -104,8 +98,6 @@ export class QrScan implements OnInit {
     }));
   });
 
-  protected readonly registering = signal(false);
-  protected readonly cameraOpen = signal(false);
   protected readonly manualEntryVisible = signal(false);
   protected readonly manualCode = signal('');
 
@@ -113,6 +105,23 @@ export class QrScan implements OnInit {
   protected readonly stopped = computed(() => {
     const s = this.liveData()?.status;
     return s === 'Closed' || s === 'Canceled';
+  });
+
+  /**
+   * The reader is live for as long as the session can take items: not once it is closed or
+   * cancelled, and not while the manual-entry dialog has the keyboard.
+   */
+  protected readonly scanner = injectScanner({
+    intercept: true,
+    enabled: computed(() => !this.stopped() && !this.manualEntryVisible()),
+    handle: (code, source) => {
+      // The camera lives in a modal here, one code per opening — its feed covers the live one
+      // behind it. A no-op when the code came from the reader instead.
+      this.scanner.camera.stop();
+      // A reader reads the QR label, which carries the ShortCode. Manual entry is someone reading
+      // the printed product code off the tag — a different lookup on the backend.
+      return this.register(code, source === 'typed' ? 'ProductCode' : 'ShortCode');
+    },
   });
 
   protected readonly pageTitle = computed(() => {
@@ -129,12 +138,10 @@ export class QrScan implements OnInit {
 
   protected readonly canManage = computed(() => {
     const data = this.liveData();
-    return (
-      !!data && (this.core.session.isAnyAdmin() || data.createdBy === this.core.session.user()?.id)
-    );
+    return !!data && (this.session.isAnyAdmin() || data.createdBy === this.session.user()?.id);
   });
 
-  protected readonly statusSeverity = computed<NonNullable<Tag['severity']>>(() => {
+  protected readonly statusSeverity = computed<TagSeverity>(() => {
     switch (this.liveData()?.status) {
       case 'Open':
         return 'success';
@@ -148,18 +155,8 @@ export class QrScan implements OnInit {
   });
 
   constructor() {
-    // Pause the barcode scanner while manual entry dialog is open.
-    effect((onCleanup) => {
-      if (this.manualEntryVisible()) {
-        this.barcodeScanner.pause();
-        onCleanup(() => this.barcodeScanner.resume());
-      }
-    });
-
     this.destroyRef.onDestroy(() => {
       this.eventSource?.close();
-      this.cameraSub?.unsubscribe();
-      this.cameraScanner.stop();
       this.closeManualEntry();
     });
   }
@@ -177,87 +174,51 @@ export class QrScan implements OnInit {
     this.api.joinQrScan(scanId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
 
     this.connectSse(scanId);
-
-    this.barcodeScanner
-      .scans$({ intercept: true })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((code) => {
-        if (!this.stopped()) this.submitCode(code, 'ShortCode');
-      });
   }
 
   // ─── SSE ──────────────────────────────────────────────────────────────────
 
   private connectSse(scanId: number): void {
-    const es = new EventSource(`${this.apiBaseUrl}/api/InventoryStocks/qr/${scanId}/events`, {
-      withCredentials: true,
-    });
-
-    es.addEventListener('initial-state', (e: MessageEvent) => {
-      try {
-        const data = JSON.parse(e.data) as QrScanLiveDto;
+    const es = openQrScanStream(scanId, {
+      initialState: (data) => {
         this.liveData.set(data);
         this.items.set((data.recentItems ?? []).map((i) => ({ ...i })));
-      } catch {
-        // malformed SSE data — ignore
-      }
-    });
-
-    es.addEventListener('scan-item', (e: MessageEvent) => {
-      try {
-        const item = JSON.parse(e.data) as QrScanItemDto;
+      },
+      scanItem: (item) => {
         this.items.update((list) => [item, ...list].slice(0, 30));
         this.liveData.update((d) => applyQrScanItem(d, item));
-      } catch {
-        // malformed SSE data — ignore
-      }
-    });
-
-    es.addEventListener('participant-joined', (e: MessageEvent) => {
-      try {
-        const participant = JSON.parse(e.data) as ParticipantSummaryDto;
-        this.liveData.update((d) => applyParticipantJoined(d, participant));
-      } catch {
-        // malformed SSE data — ignore
-      }
+      },
+      participantJoined: (p) => this.liveData.update((d) => applyParticipantJoined(d, p)),
     });
 
     es.addEventListener('status-changed', (e: MessageEvent) => {
-      try {
-        const { status } = JSON.parse(e.data) as { status: InventoryStockStatus };
-        // Update liveData so `stopped` computed and `statusSeverity` both react.
-        this.liveData.update((d) => (d ? { ...d, status } : d));
-        es.close();
-        this.eventSource = null;
-        // SSE event reaches all connected clients (actor + watchers). Navigate everyone.
-        if (status === 'Closed') {
-          void this.router.navigate(['/inventory', scanId]);
-        } else if (status === 'Canceled') {
-          void this.router.navigate(['/inventory']);
-        }
-      } catch {
-        // malformed SSE data — ignore
+      const parsed = parseSseData<{ status: InventoryStockStatus }>(e);
+      if (!parsed) return;
+
+      // Update liveData so `stopped` computed and `statusSeverity` both react.
+      const { status } = parsed;
+      this.liveData.update((d) => (d ? { ...d, status } : d));
+      es.close();
+      this.eventSource = null;
+      // SSE event reaches all connected clients (actor + watchers). Navigate everyone.
+      if (status === 'Closed') {
+        void this.router.navigate(['/inventory', scanId]);
+      } else if (status === 'Canceled') {
+        void this.router.navigate(['/inventory']);
       }
     });
-
-    es.onerror = () => {
-      // EventSource auto-reconnects on transient errors — no manual action needed.
-    };
 
     this.eventSource = es;
   }
 
   // ─── Scanner submit ────────────────────────────────────────────────────────
 
-  private submitCode(code: string, codeType: QrScanCodeType): void {
-    const trimmed = code.trim();
-    if (!trimmed || this.registering()) return;
-    this.registering.set(true);
-
-    this.api
-      .registerQrScanItem(this.scanId(), { code: trimmed, codeType })
-      .pipe(finalize(() => this.registering.set(false)))
-      .subscribe();
+  /**
+   * Returned, not fire-and-forget: `injectScanner` queues on this promise, so a second item swept
+   * a moment later waits its turn instead of being dropped while the first is still registering.
+   */
+  private register(code: string, codeType: QrScanCodeType): Promise<void> {
+    return lastValueFrom(this.api.registerQrScanItem(this.scanId(), { code, codeType }));
   }
 
   // ─── Manual entry dialog ──────────────────────────────────────────────────
@@ -268,60 +229,34 @@ export class QrScan implements OnInit {
   }
 
   protected closeManualEntry(): void {
-    if (!this.manualEntryVisible()) return; // guard against double-call from (onHide)
     this.manualEntryVisible.set(false);
     this.manualCode.set('');
   }
 
   protected submitManualEntry(): void {
     const code = this.manualCode().trim();
-    this.closeManualEntry();
-    if (code) this.submitCode(code, 'ProductCode');
-  }
+    if (!code) return;
 
-  // ─── Camera ───────────────────────────────────────────────────────────────
-
-  protected async toggleCamera(): Promise<void> {
-    if (this.toggling) return;
-    this.toggling = true;
-    try {
-      if (this.cameraOpen()) {
-        this.closeCamera();
-        return;
-      }
-      const ok = await this.cameraScanner.open();
-      if (!ok) return;
-      this.cameraOpen.set(true);
-    } finally {
-      this.toggling = false;
+    // Through the scanner like everything else — it queues this behind any scan still in flight,
+    // tells the handler it was typed so the lookup goes to `ProductCode`, and owns the floor. A
+    // refusal keeps the dialog open with the text intact, so the correction is one keystroke.
+    if (!this.scanner.submit(code)) {
+      this.toast.warn(
+        this.t('validation.minLength', {
+          field: this.t('inventory.scan.qr.manualEntryLabel'),
+          minLength: PRODUCT_CODE_MIN_LENGTH,
+        }),
+      );
+      return;
     }
-  }
 
-  protected onCameraVideoReady(video: HTMLVideoElement): void {
-    if (this.cameraSub) return;
-    this.cameraSub = this.cameraScanner
-      .scanBarcodes$(video)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (code) => {
-          this.closeCamera();
-          this.submitCode(code, 'ShortCode');
-        },
-        error: () => this.closeCamera(),
-      });
-  }
-
-  protected closeCamera(): void {
-    this.cameraSub?.unsubscribe();
-    this.cameraSub = undefined;
-    this.cameraScanner.stop();
-    this.cameraOpen.set(false);
+    this.closeManualEntry();
   }
 
   // ─── Actions ──────────────────────────────────────────────────────────────
 
   protected onFinalize(): void {
-    this.core.confirm.confirmAction(() => this.api.finalizeQrScan(this.scanId()), {
+    this.confirm.confirmAction(() => this.api.finalizeQrScan(this.scanId()), {
       header: this.t('inventory.scan.qr.confirmFinalizeTitle'),
       message: this.t('inventory.scan.qr.confirmFinalizeBody'),
       severity: 'success',
@@ -334,7 +269,7 @@ export class QrScan implements OnInit {
   }
 
   protected onCancel(): void {
-    this.core.confirm.confirmAction(() => this.api.cancelQrScan(this.scanId()), {
+    this.confirm.confirmAction(() => this.api.cancelQrScan(this.scanId()), {
       header: this.t('inventory.scan.qr.confirmCancelTitle'),
       message: this.t('inventory.scan.qr.confirmCancelBody'),
       severity: 'error',
@@ -353,16 +288,16 @@ export class QrScan implements OnInit {
   // ─── Helpers ──────────────────────────────────────────────────────────────
 
   protected isMe(participant: ParticipantSummaryDto): boolean {
-    return participant.userId === this.core.session.user()?.id;
+    return participant.userId === this.session.user()?.id;
   }
 
   private computeRelative(iso: string | null | undefined): string {
-    return formatRelativeTime(iso, this.core.language.currentDateFnsLocale());
+    return formatRelativeTime(iso, this.language.currentDateFnsLocale());
   }
 
   private computeScannedByLabel(item: QrScanItemDto): string {
     if (!item.scannedByUserName) return '—';
-    const me = this.core.session.user();
+    const me = this.session.user();
     if (me && item.scannedByUserName === (me.fullName ?? me.email ?? '')) {
       return this.t('inventory.scan.qr.youLabel');
     }

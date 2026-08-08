@@ -12,8 +12,7 @@ export const productRoutes: Routes = [
   },
   {
     path: 'trash',
-    loadComponent: () =>
-      import('./product-trash/products-trash').then((m) => m.ProductTrash),
+    loadComponent: () => import('./product-trash/products-trash').then((m) => m.ProductTrash),
     title: 'productTrash',
   },
 ];

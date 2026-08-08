@@ -1,5 +1,5 @@
 import { HttpEvent, HttpEventType } from '@angular/common/http';
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, signal, Service } from '@angular/core';
 
 /** Lifecycle phase of a tracked upload. Components map this to localized text. */
 export type UploadPhase = 'idle' | 'uploading' | 'processing';
@@ -23,7 +23,7 @@ const PROCESSING_TICK_MS = 1000;
  * simulated 90→99 crawl while the server processes the response, snapping to 100 on completion.
  * Domain-agnostic and component-scoped — provide it in the component so each upload owns its state.
  */
-@Injectable()
+@Service({ autoProvided: false })
 export class UploadProgressTracker {
   private readonly state = signal<UploadState>(IDLE_STATE);
   private processingTimer: ReturnType<typeof setInterval> | null = null;

@@ -1,10 +1,10 @@
-<p-overlayBadge
+<p-overlaybadge
   [value]="index() === 0 ? t('productImages.mainBadge') : (index() + 1).toString()"
   [severity]="index() === 0 ? 'success' : 'secondary'"
   class="w-28 block"
 >
   <div
-    class="border rounded-lg p-2 flex flex-col items-center gap-2 cursor-move hover:border-primary-500 transition-colors overflow-hidden"
+    class="border rounded-lg p-2 flex flex-col items-center gap-2 cursor-move hover:border-accent-primary transition-colors overflow-hidden"
   >
     <img
       [src]="imageUrl()"
@@ -16,17 +16,23 @@
       displayName()
     }}</span>
     @if (fileSize() !== undefined) {
-      <span class="text-xs text-surface-500">{{ formatFileSize(fileSize()!) }}</span>
+      <span class="text-xs text-muted-color">{{ formatFileSize(fileSize()!) }}</span>
     }
-    <p-button
-      icon="pi pi-times"
+    <!-- type button: `pButton` is a directive with no `type` input, so this would default to
+         submit — and the card sits inside the product form, where removing an image would save it. -->
+    <button
+      pButton
+      type="button"
+      iconOnly
       [rounded]="true"
       [text]="true"
       severity="danger"
       size="small"
-      (onClick)="remove.emit()"
+      (click)="remove.emit()"
       [pTooltip]="t('productImages.deleteTooltip')"
-      [ariaLabel]="t('productImages.deleteTooltip')"
-    />
+      [attr.aria-label]="t('productImages.deleteTooltip')"
+    >
+      <i class="pi pi-times"></i>
+    </button>
   </div>
-</p-overlayBadge>
+</p-overlaybadge>

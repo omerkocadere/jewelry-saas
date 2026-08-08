@@ -1,88 +1,66 @@
-import { CommonModule } from '@angular/common';
-import { Component, computed, inject, linkedSignal, OnInit, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import {
-  FormBuilder,
-  FormControl,
-  FormsModule,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { form, maxLength } from '@angular/forms/signals';
 import { Router } from '@angular/router';
-import {
+import type {
   BulkPermanentDeleteProductsCommand,
   DeletedProductDto,
   EmptyTrashCommand,
-  ProductsClient,
-  UserProfileDto,
-  UsersClient,
-} from '@core/api/api-client';
+  GetDeletedProductsParams,
+} from '@core/api/models';
+import { ProductsService } from '@core/api/products/products.service';
+import { PRODUCT_CODE_MAX_LENGTH } from '@core/constants';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
-import { ConfirmDialogHelper, TableState, ToastHelper } from '@core/ui';
-import { controlSignal } from '@core/utils/form.utils';
-import { TableStateDirective } from '@core/ui/table-state.directive';
-import { DateRangeBinding } from '@core/utils/date-range-binding';
+import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
-import { TenantAutocomplete } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
-import { UserAutocomplete } from '@shared/components/user-autocomplete/user-autocomplete';
-import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
+import { SIGNAL_FORM } from '@shared/forms';
 import { FilterPanel, PageHeader } from '@shared/ui';
+import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
+import { TenantAutocomplete } from '../tenant-autocomplete/tenant-autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DatePickerModule } from 'primeng/datepicker';
-import { DrawerModule } from 'primeng/drawer';
-import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
-import { ToastModule } from 'primeng/toast';
-import { TooltipModule } from 'primeng/tooltip';
-import { of } from 'rxjs';
+import { TagModule, TagSeverity } from 'primeng/tag';
+import { Tooltip } from 'primeng/tooltip';
+import { injectTenantUsers } from '../user-filter/tenant-users';
+import { UserFilter } from '../user-filter/user-filter';
 
 @Component({
   selector: 'app-products-trash',
   imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    FormsModule,
+    SIGNAL_FORM,
     TableModule,
     ButtonModule,
     TagModule,
     DatePickerModule,
-    MultiSelectModule,
     SelectModule,
     InputTextModule,
     IconFieldModule,
     InputIconModule,
-    ConfirmDialogModule,
-    ToastModule,
-    FloatLabelModule,
     CardModule,
     MessageModule,
     FilterPanel,
     PageHeader,
     TableStateDirective,
-    TooltipModule,
+    Tooltip,
     TenantAutocomplete,
-    UserAutocomplete,
-    DrawerModule,
+    UserFilter,
     ProductDetail,
+    DatePipe,
   ],
   providers: [TableState],
   templateUrl: './product-trash.html',
 })
-export class ProductTrash implements OnInit {
-  private readonly fb = inject(FormBuilder);
-  private readonly api = inject(ProductsClient);
-  private readonly usersClient = inject(UsersClient);
+export class ProductTrash {
+  private readonly api = inject(ProductsService);
   private readonly messageHelper = inject(ToastHelper);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly router = inject(Router);
@@ -91,40 +69,47 @@ export class ProductTrash implements OnInit {
   readonly trashTable = inject(TableState<DeletedProductDto>);
   protected readonly t = injectT();
 
-  readonly filterForm = this.fb.group({
-    productCode: [null as string | null, Validators.maxLength(20)],
-    storeId: [null as number | null],
-    tenantId: [null as number | null],
-    createdAtRange: new FormControl<Date[] | null>(null),
-    lastModifiedAtRange: new FormControl<Date[] | null>(null),
-    createdByUserIds: new FormControl<number[] | null>(null),
-    lastModifiedByUserIds: new FormControl<number[] | null>(null),
+  // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
+  // would let one screen's cleared arrays alias the next one's.
+  private static defaults() {
+    return {
+      productCode: '',
+      storeId: null as number | null,
+      tenantId: null as number | null,
+      createdAtRange: null as DateRange,
+      lastModifiedAtRange: null as DateRange,
+      createdByUserIds: [] as number[],
+      lastModifiedByUserIds: [] as number[],
+    };
+  }
+
+  private readonly filters = signal(ProductTrash.defaults());
+  /**
+   * The one rule a filter needs: `[formField]` rejects a `maxlength` attribute (NG8022), and this
+   * rule is what writes the native cap onto the input — a code search box can never usefully hold
+   * more than a code.
+   */
+  protected readonly filterForm = form(this.filters, (path) => {
+    maxLength(path.productCode, PRODUCT_CODE_MAX_LENGTH);
   });
 
-  // Date range pickers — commit to form only when range is complete.
-  readonly createdAt = new DateRangeBinding(this.filterForm.controls.createdAtRange);
-  readonly lastModifiedAt = new DateRangeBinding(this.filterForm.controls.lastModifiedAtRange);
-
-  private readonly selectedTenantId = controlSignal(this.filterForm.controls.tenantId);
-
-  private readonly tenantUsersResource = rxResource<UserProfileDto[], number | null>({
-    params: () => {
-      if (this.sessionStore.isTenantAdmin()) return 0;
-      return this.selectedTenantId();
-    },
-    stream: ({ params: tenantId }) => {
-      if (tenantId === null) return of([]);
-      return this.usersClient.getUsersByTenant(tenantId);
-    },
+  /**
+   * What the table filters by. Identical to the model except that a half-picked date range reads as
+   * unset — `p-datepicker` emits `[start, null]` after the first click, and without this the badge
+   * count and the page reset would both fire on a range the user is still choosing.
+   */
+  private readonly criteria = computed(() => {
+    const f = this.filters();
+    return {
+      ...f,
+      createdAtRange: completeRangeOnly(f.createdAtRange),
+      lastModifiedAtRange: completeRangeOnly(f.lastModifiedAtRange),
+    };
   });
 
-  readonly tenantUsers = computed<UserProfileDto[]>(() =>
-    this.tenantUsersResource.hasValue() ? (this.tenantUsersResource.value() ?? []) : [],
-  );
+  private readonly selectedTenantId = computed(() => this.filters().tenantId);
 
-  readonly showUserMultiSelect = computed(
-    () => this.sessionStore.isTenantAdmin() || this.selectedTenantId() !== null,
-  );
+  protected readonly tenantUsers = injectTenantUsers(this.selectedTenantId);
 
   readonly displayItems = computed(() =>
     this.trashTable.items().map((p) => ({
@@ -154,26 +139,29 @@ export class ProductTrash implements OnInit {
     computation: () => [],
   });
 
-  ngOnInit(): void {
-    this.trashTable
-      .withFilter(this.filterForm, { searchFieldName: 'productCode' })
-      .connectSource((f, args) => {
-        const created = DateRangeBinding.formatPair(f.createdAtRange);
-        const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
+  constructor() {
+    this.trashTable.connectSource({
+      criteria: this.criteria,
+      clear: () => this.filters.set(ProductTrash.defaults()),
+      params: (f, page): GetDeletedProductsParams => {
+        const created = formatRange(f.createdAtRange);
+        const lastModified = formatRange(f.lastModifiedAtRange);
 
-        return this.api.getDeletedProducts(
-          f.productCode ?? undefined,
-          f.storeId ?? undefined,
-          f.tenantId ?? undefined,
-          created?.after,
-          created?.before,
-          f.createdByUserIds ?? undefined,
-          lm?.after,
-          lm?.before,
-          f.lastModifiedByUserIds ?? undefined,
-          ...args,
-        );
-      });
+        return {
+          ...page,
+          ProductCode: f.productCode,
+          StoreId: f.storeId,
+          TenantId: f.tenantId,
+          CreatedAfter: created?.after,
+          CreatedBefore: created?.before,
+          CreatedByUserIds: f.createdByUserIds,
+          LastModifiedAfter: lastModified?.after,
+          LastModifiedBefore: lastModified?.before,
+          LastModifiedByUserIds: f.lastModifiedByUserIds,
+        };
+      },
+      fetch: (params) => this.api.getDeletedProducts(params),
+    });
   }
 
   openDetail(product: DeletedProductDto): void {
@@ -230,9 +218,10 @@ export class ProductTrash implements OnInit {
   }
 
   emptyTrash(): void {
+    const { storeId, tenantId } = this.filters();
     const command: EmptyTrashCommand = {
-      storeId: this.filterForm.value.storeId ?? undefined,
-      tenantId: this.filterForm.value.tenantId ?? undefined,
+      storeId: storeId ?? undefined,
+      tenantId: tenantId ?? undefined,
     };
 
     this.confirmationHelper.confirmDelete(() => this.api.emptyTrash(command), {
@@ -243,30 +232,9 @@ export class ProductTrash implements OnInit {
     });
   }
 
-  // ── User autocomplete bindings (SuperAdmin: single-user select when no tenant chosen) ───
-  private readonly createdByUserIdsValue = toSignal(
-    this.filterForm.controls.createdByUserIds.valueChanges,
-    { initialValue: this.filterForm.controls.createdByUserIds.value },
-  );
+  // Same model field as the multiselect, so a picked user survives switching between the two widgets.
 
-  readonly createdByAutocompleteValue = computed(() => this.createdByUserIdsValue()?.[0] ?? null);
-  onCreatedByAutocompleteChange(userId: number | null): void {
-    this.filterForm.controls.createdByUserIds.setValue(userId ? [userId] : null);
-  }
-
-  private readonly lastModifiedByUserIdsValue = toSignal(
-    this.filterForm.controls.lastModifiedByUserIds.valueChanges,
-    { initialValue: this.filterForm.controls.lastModifiedByUserIds.value },
-  );
-
-  readonly lastModifiedByAutocompleteValue = computed(
-    () => this.lastModifiedByUserIdsValue()?.[0] ?? null,
-  );
-  onLastModifiedByAutocompleteChange(userId: number | null): void {
-    this.filterForm.controls.lastModifiedByUserIds.setValue(userId ? [userId] : null);
-  }
-
-  private getRemainingDaysSeverity(remainingDays: number): PrimeNGTagSeverity {
+  private getRemainingDaysSeverity(remainingDays: number): TagSeverity {
     if (remainingDays > 15) return 'success';
     if (remainingDays > 7) return 'warn';
     return 'danger';

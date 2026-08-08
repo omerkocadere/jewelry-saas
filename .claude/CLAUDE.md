@@ -69,10 +69,9 @@ with what the source says, then act. On major decisions, weigh pros/cons and off
 - **Never trust a client-supplied tenant ID.** Always read `ICurrentUser.TenantId` from auth claims.
   It is **null for SuperAdmin** — null-check before use (`TenantId!.Value` only where `ITenantScoped`
   guarantees it). Backend FluentValidation is authoritative; never trust frontend validation alone.
-- **Never hand-edit anything under `src/angular/src/app/core/api/`** — Orval generates it.
-  Regenerate it yourself after any backend contract change; never ask the user to. (`api-client.ts`
-  in that folder is the retired NSwag output: frozen, no longer regenerable, and deleted with its
-  last call sites.)
+- **Never hand-edit anything under `src/angular/src/app/core/api/`** — Orval generates it, and it now
+  runs with `clean: true`, so anything you add there is wiped on the next run. Regenerate it yourself
+  after any backend contract change; never ask the user to.
 
 ---
 

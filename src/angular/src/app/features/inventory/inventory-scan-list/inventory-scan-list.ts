@@ -1,41 +1,39 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, OnInit } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { Component, computed, inject, signal } from '@angular/core';
+import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import {
+import { InventoryStocksService } from '@core/api/inventory-stocks/inventory-stocks.service';
+import type {
+  GetInventoryStockListParams,
   InventoryScanType,
   InventoryStockReportDto,
-  InventoryStocksClient,
   InventoryStockStatus,
-  UserProfileDto,
-  UsersClient,
-} from '@core/api/api-client';
+  UserSearchDto,
+} from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
-import { getKaratLabel } from '@features/products/product-list/product-helpers';
 import { TableState, TableStateDirective } from '@core/ui';
+import { SIGNAL_FORM } from '@shared/forms';
 import { LabeledOption } from '@shared/types';
 import { FilterPanel, PageHeader } from '@shared/ui';
+import { getKaratLabel } from '@shared/utils/product-helpers';
 import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
 import { MessageModule } from 'primeng/message';
-import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { TooltipModule } from 'primeng/tooltip';
-import { of } from 'rxjs';
+import { Tooltip } from 'primeng/tooltip';
 
 @Component({
   selector: 'app-inventory-scan-list',
   imports: [
     DatePipe,
     DecimalPipe,
-    ReactiveFormsModule,
+    SIGNAL_FORM,
     RouterLink,
     PageHeader,
     FilterPanel,
@@ -43,34 +41,55 @@ import { of } from 'rxjs';
     Card,
     DatePickerModule,
     MessageModule,
-    MultiSelectModule,
     SelectModule,
     TableModule,
     TableStateDirective,
     TagModule,
-    TooltipModule,
+    Tooltip,
   ],
   providers: [TableState],
   templateUrl: './inventory-scan-list.html',
 })
-export class InventoryScanList implements OnInit {
-  private readonly api = inject(InventoryStocksClient);
-  private readonly usersClient = inject(UsersClient);
+export class InventoryScanList {
+  private readonly api = inject(InventoryStocksService);
   protected readonly lookupData = inject(LookupData);
   protected readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
   protected readonly karatLabel = getKaratLabel;
-  private readonly fb = inject(FormBuilder);
   readonly inventoryTable = inject(TableState<InventoryStockReportDto>);
 
-  readonly filterForm = this.fb.group({
-    storeId: [null as number | null],
-    // No default — page opens with ALL scans, no date prefilter.
-    dateOn: [null as Date | null],
-    scanTypes: [[] as InventoryScanType[]],
-    statuses: [[] as InventoryStockStatus[]],
-    scannedByUserIds: [[] as number[]],
-  });
+  // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
+  // would let one screen's cleared arrays alias the next one's.
+  private static defaults() {
+    return {
+      storeId: null as number | null,
+      // No default — page opens with ALL scans, no date prefilter.
+      dateOn: null as Date | null,
+      scanTypes: [] as InventoryScanType[],
+      statuses: [] as InventoryStockStatus[],
+      scannedByUserIds: [] as number[],
+    };
+  }
+
+  /** The model *is* the criteria — `connectSource` takes a plain Signal, so no bridge is needed. */
+  private readonly criteria = signal(InventoryScanList.defaults());
+  protected readonly filterForm = form(this.criteria);
+
+  constructor() {
+    this.inventoryTable.connectSource({
+      criteria: this.criteria,
+      clear: () => this.criteria.set(InventoryScanList.defaults()),
+      params: (f, page): GetInventoryStockListParams => ({
+        ...page,
+        StoreId: f.storeId,
+        DateOn: f.dateOn ? format(f.dateOn, 'yyyy-MM-dd') : undefined,
+        ScanTypes: f.scanTypes?.length ? f.scanTypes : undefined,
+        Statuses: f.statuses?.length ? f.statuses : undefined,
+        ScannedByUserIds: f.scannedByUserIds?.length ? f.scannedByUserIds : undefined,
+      }),
+      fetch: (params) => this.api.getInventoryStockList(params),
+    });
+  }
 
   // Static option lists — labels resolved reactively via t().
   readonly scanTypeOptions = computed<LabeledOption<InventoryScanType>[]>(() => [
@@ -84,21 +103,16 @@ export class InventoryScanList implements OnInit {
     { label: this.t('inventory.scan.status.canceled'), value: 'Canceled' },
   ]);
 
-  // Tenant users for the "Scanned By" multiselect.
-  // SuperAdmin without tenant context: empty list (acceptable trade-off — no autocomplete here).
-  private readonly tenantUsersResource = rxResource<UserProfileDto[], boolean>({
-    params: () => this.sessionStore.isTenantAdmin(),
-    stream: ({ params: isTenantAdmin }) => {
-      if (!isTenantAdmin) return of([] as UserProfileDto[]);
-      return this.usersClient.getUsersByTenant(0);
-    },
-  });
-
-  readonly tenantUsers = computed<UserProfileDto[]>(() =>
-    this.tenantUsersResource.hasValue()
-      ? (this.tenantUsersResource.value() ?? []).sort((a, b) =>
-          a.fullName.localeCompare(b.fullName),
-        )
+  // Tenant users for the "Scanned By" multiselect. LookupData already prefetches the same
+  // `getUsersByTenant(0)` list, so this reads it instead of issuing a second identical request.
+  //
+  // The gate must be the *same* predicate LookupData preloads on — `canManageStore()`, not
+  // `isTenantAdmin()`. A StockOfficer passes the first and fails the second, so narrowing it here
+  // emptied a multiselect whose data was already sitting in memory. A SuperAdmin has no tenant
+  // context on this screen, so the list stays empty for them (no autocomplete fallback here).
+  readonly tenantUsers = computed<UserSearchDto[]>(() =>
+    this.sessionStore.canManageStore()
+      ? [...this.lookupData.users()].sort((a, b) => a.fullName.localeCompare(b.fullName))
       : [],
   );
 
@@ -110,25 +124,11 @@ export class InventoryScanList implements OnInit {
       borderClass: this.resolveFirstCellClass(scan),
       matchSeverity: this.getMatchSeverity(scan.matchPercentage),
       statusLabel: this.resolveStatusLabel(scan.status),
+      statusSeverity: this.getStatusSeverity(scan.status),
       canceledTooltip: this.resolveCanceledTooltip(scan),
     })),
   );
 
-  ngOnInit(): void {
-    this.inventoryTable
-      .withFilter(this.filterForm)
-      .connectSource((f, args) =>
-        this.api.getInventoryStockList(
-          f.storeId,
-          f.dateOn ? format(f.dateOn, 'yyyy-MM-dd') : undefined,
-          f.scanTypes && f.scanTypes.length > 0 ? f.scanTypes : undefined,
-          f.statuses && f.statuses.length > 0 ? f.statuses : undefined,
-          f.scannedByUserIds && f.scannedByUserIds.length > 0 ? f.scannedByUserIds : undefined,
-          ...args,
-        ),
-      );
-  }
-  
   private isPerfectMatch(scan: InventoryStockReportDto): boolean {
     return (
       scan.stockAtCount > 0 && scan.stockAtCount === scan.foundCount && scan.surplusCount === 0
@@ -136,18 +136,18 @@ export class InventoryScanList implements OnInit {
   }
 
   private resolveRowClass(scan: InventoryStockReportDto): string {
-    if (scan.status === 'Canceled') return 'bg-surface-100 text-surface-500 opacity-75';
-    if (this.isPerfectMatch(scan)) return 'bg-green-50';
-    if (scan.missingCount > 0) return 'bg-red-50';
-    if (scan.surplusCount > 0) return 'bg-yellow-50';
+    if (scan.status === 'Canceled') return 'bg-emphasis text-muted-color opacity-75';
+    if (this.isPerfectMatch(scan)) return 'bg-accent-success-surface';
+    if (scan.missingCount > 0) return 'bg-accent-error-surface';
+    if (scan.surplusCount > 0) return 'bg-accent-warn-surface';
     return '';
   }
 
   private resolveFirstCellClass(scan: InventoryStockReportDto): string {
-    if (scan.status === 'Canceled') return 'border-l-4 border-l-surface-400';
-    if (this.isPerfectMatch(scan)) return 'border-l-4 border-l-green-500';
-    if (scan.missingCount > 0) return 'border-l-4 border-l-red-500';
-    if (scan.surplusCount > 0) return 'border-l-4 border-l-yellow-500';
+    if (scan.status === 'Canceled') return 'border-l-4 border-l-muted';
+    if (this.isPerfectMatch(scan)) return 'border-l-4 border-l-accent-success-surface-edge';
+    if (scan.missingCount > 0) return 'border-l-4 border-l-accent-error-surface-edge';
+    if (scan.surplusCount > 0) return 'border-l-4 border-l-accent-warn-surface-edge';
     return '';
   }
 
@@ -172,7 +172,7 @@ export class InventoryScanList implements OnInit {
     }
   }
 
-  protected statusSeverity(
+  private getStatusSeverity(
     status: InventoryStockStatus | null | undefined,
   ): 'success' | 'secondary' | 'danger' | 'info' {
     switch (status) {

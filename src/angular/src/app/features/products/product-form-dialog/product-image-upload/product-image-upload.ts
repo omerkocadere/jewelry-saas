@@ -5,26 +5,21 @@ import {
   DestroyRef,
   inject,
   input,
-  output,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
-import { ProductImageDto } from '@core/api/api-client';
+import type { ProductImageDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import {
   compressImageToWebp,
   IMAGE_MAX_COUNT,
   validateImageFile,
-} from '@core/utils/image-compression';
+} from '@shared/utils/image-compression';
 import { FileSelectEvent, FileUpload, FileUploadModule } from 'primeng/fileupload';
 import { MessageModule } from 'primeng/message';
 import { ProductImageCard } from './product-image-card/product-image-card';
-
-export interface ImageChangeEvent {
-  selectedFiles: File[];
-  existingImages: ProductImageDto[];
-}
 
 @Component({
   selector: 'app-product-image-upload',
@@ -39,10 +34,19 @@ export class ProductImageUpload {
 
   readonly isEditMode = input<boolean>(false);
   readonly loading = input<boolean>(false);
-  readonly imagesChange = output<ImageChangeEvent>();
+  /** The saved images of the product being edited; empty in create mode. */
+  readonly existingImages = input<readonly ProductImageDto[]>([]);
   protected readonly t = injectT();
 
-  readonly images = signal<(ProductImageDto | File)[]>([]);
+  /**
+   * Seeded from {@link existingImages} and writable from there on — the user adds, removes and
+   * reorders. A new product arriving reseeds it, which is why this is a `linkedSignal` and not an
+   * `effect` writing a plain signal.
+   */
+  readonly images = linkedSignal<readonly ProductImageDto[], (ProductImageDto | File)[]>({
+    source: this.existingImages,
+    computation: (existing) => [...existing].sort((a, b) => a.displayOrder - b.displayOrder),
+  });
   // True while browser-image-compression is running; blocks adding more files and drives a spinner in the template.
   readonly compressing = signal(false);
   readonly canAddMoreImages = computed(
@@ -51,11 +55,6 @@ export class ProductImageUpload {
 
   constructor() {
     this.destroyRef.onDestroy(() => this.cleanup());
-  }
-
-  loadExistingImages(existingImages: ProductImageDto[]): void {
-    this.images.set([...existingImages].sort((a, b) => a.displayOrder - b.displayOrder));
-    this.emitChange();
   }
 
   reset(): void {
@@ -130,7 +129,6 @@ export class ProductImageUpload {
     // reset — while the compression was awaiting are never re-introduced from a stale pre-await snapshot.
     this.images.update((latest) => [...latest, ...compressedFiles]);
     upload.files = this.getSelectedFiles();
-    this.emitChange();
   }
 
   removeImage(item: ProductImageDto | File): void {
@@ -144,25 +142,12 @@ export class ProductImageUpload {
 
     this.images.set(this.images().filter((img) => img !== item));
     this.fileUpload().files = this.getSelectedFiles();
-    this.emitChange();
   }
 
   onAllImagesReorder(event: CdkDragDrop<(ProductImageDto | File)[]>): void {
     const reordered = [...this.images()];
     moveItemInArray(reordered, event.previousIndex, event.currentIndex);
     this.images.set(reordered);
-    this.emitChange();
-  }
-
-  private emitChange(): void {
-    // Single pass to partition the mixed array — avoids two separate filter iterations per emit.
-    const selectedFiles: File[] = [];
-    const existingImages: ProductImageDto[] = [];
-    for (const img of this.images()) {
-      if (img instanceof File) selectedFiles.push(img);
-      else existingImages.push(img);
-    }
-    this.imagesChange.emit({ selectedFiles, existingImages });
   }
 
   private cleanup(): void {

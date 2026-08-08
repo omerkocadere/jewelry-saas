@@ -1,79 +1,70 @@
 import { DatePipe } from '@angular/common';
-import {
-  Component,
-  computed,
-  DestroyRef,
-  effect,
-  inject,
-  Injector,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  FormBuilder,
-  FormControl,
-  FormsModule,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { Component, computed, inject, LOCALE_ID, signal, viewChild } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { disabled, form, max, maxLength, min } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import {
+import type {
+  ExportProductsParams,
+  GetProductsParams,
   MetalType,
   PricingMode,
-  ProductsClient,
   ProductState,
   ProductSummaryDto,
-  SubscriptionsClient,
-  UsageInfoDto,
-  UserSearchDto,
-  UsersClient,
-} from '@core/api/api-client';
+} from '@core/api/models';
+import { ProductsService } from '@core/api/products/products.service';
+import { SubscriptionsService } from '@core/api/subscriptions/subscriptions.service';
 import { LookupData } from '@core/data/lookup-data';
-import { BarcodeScanner } from '@core/hardware';
 import { injectT } from '@core/i18n';
+import { injectScanner } from '@core/scanning';
 import { SessionStore } from '@core/state';
-import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
-import { controlSignal } from '@core/utils/form.utils';
-import { DateRangeBinding } from '@core/utils/date-range-binding';
-import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
+import {
+  ConfirmDialogHelper,
+  Criteria,
+  InfiniteScroll,
+  TableState,
+  TableStateDirective,
+  stripEmpty,
+} from '@core/ui';
+import { injectLocalStorage } from '@core/utils/local-storage';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ProductLabelDialog } from '@features/products/product-list/product-label-dialog/product-label-dialog';
-import { ProductMoveDialog } from '@features/products/product-list/product-move-dialog/product-move-dialog';
-import { ExchangeRateBar } from '@shared/components/exchange-rate-bar/exchange-rate-bar';
-import { ExpandPanel } from '@shared/components/expand-panel/expand-panel';
-import { TenantAutocomplete } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
-import { UserAutocomplete } from '@shared/components/user-autocomplete/user-autocomplete';
+import { TransferCreateDialog } from '@features/transfers/transfer-create-dialog/transfer-create-dialog';
+import { ExchangeRateBar } from './exchange-rate-bar/exchange-rate-bar';
+import { ExpandPanel } from './expand-panel/expand-panel';
+import { TenantAutocomplete } from '../tenant-autocomplete/tenant-autocomplete';
+import { MAX_MONEY_AMOUNT, PRODUCT_CODE_MAX_LENGTH } from '@core/constants';
+import { SIGNAL_FORM } from '@shared/forms';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { GramPipe } from '@shared/pipes/gram.pipe';
-import { FilterPanel, PageHeader } from '@shared/ui';
+import { FilterPanel, ImagePreview, PageHeader } from '@shared/ui';
+import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
+import {
+  getMetalTypeOptions,
+  getPricingModeOptions,
+  getProductStateLabel,
+  getProductStateOptions,
+  getProductStateSeverity,
+} from '@shared/utils/product-helpers';
 import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
 import { ButtonGroup } from 'primeng/buttongroup';
 import { CardModule } from 'primeng/card';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
-import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
-import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { ImageModule } from 'primeng/image';
 import { ToolbarModule } from 'primeng/toolbar';
-import { TooltipModule } from 'primeng/tooltip';
-import { EMPTY, Observable, map, of } from 'rxjs';
+import { Tooltip } from 'primeng/tooltip';
+import { Observable } from 'rxjs';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
-import {
-  getProductStateLabel,
-  getProductStateOptions,
-  getProductStateSeverity,
-} from './product-helpers';
+import { injectTenantUsers } from '../user-filter/tenant-users';
+import { UserFilter } from '../user-filter/user-filter';
 
 const COLUMN_STORAGE_KEY = 'ks-product-cols';
 const DEFAULT_COLUMN_KEYS: string[] = [
@@ -95,13 +86,46 @@ const DEFAULT_COLUMN_KEYS: string[] = [
 ];
 const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: ' €' };
 
+/**
+ * A factory, not a constant: `clear` hands the result straight to the model, so a shared object
+ * would let one screen's cleared arrays alias the next one's. `storeId` is a parameter rather than
+ * a `SessionStore` read so the filter shape stays a plain, nameable type — a store-scoped role
+ * (StoreStaff / StockOfficer) starts, and clears back to, its own store.
+ */
+function defaultFilters(storeId: number | null) {
+  return {
+    productCode: '',
+    productName: '',
+    categoryId: null as number | null,
+    state: null as ProductState | null,
+    isPublic: null as boolean | null,
+    storeId,
+    tenantId: null as number | null,
+    pricingMode: null as PricingMode | null,
+    metalType: null as MetalType | null,
+    soldByUserIds: [] as number[],
+    soldAtRange: null as DateRange,
+    soldPriceMin: null as number | null,
+    soldPriceMax: null as number | null,
+    measurementValue: null as number | null,
+    createdAtRange: null as DateRange,
+    lastModifiedAtRange: null as DateRange,
+    createdByUserIds: [] as number[],
+    lastModifiedByUserIds: [] as number[],
+  };
+}
+
+/** Filter values as `TableState` hands them over — `null` already replaced by `undefined`. */
+type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
+
 @Component({
   selector: 'app-products-list',
   imports: [
     AppCurrencyPipe,
     GramPipe,
     DatePipe,
-    ReactiveFormsModule,
+    SIGNAL_FORM,
+    // Still needed outside the filter form: the column-visibility p-select binds `[ngModel]`.
     FormsModule,
     RouterLink,
     TableModule,
@@ -109,15 +133,11 @@ const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: '
     ButtonGroup,
     TagModule,
     DatePickerModule,
-    MultiSelectModule,
     SelectModule,
     InputTextModule,
     InputNumberModule,
     IconFieldModule,
     InputIconModule,
-    ConfirmDialogModule,
-    DialogModule,
-    FloatLabelModule,
     CardModule,
     ExchangeRateBar,
     ExpandPanel,
@@ -125,62 +145,76 @@ const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: '
     ProductFormDialog,
     ProductDetail,
     ProductLabelDialog,
-    ProductMoveDialog,
+    TransferCreateDialog,
     TableStateDirective,
     InfiniteScroll,
     FilterPanel,
-    TooltipModule,
-    ImageModule,
+    Tooltip,
+    ImagePreview,
     SkeletonModule,
     ToolbarModule,
     TenantAutocomplete,
-    UserAutocomplete,
+    UserFilter,
   ],
   providers: [TableState],
   templateUrl: './product-list.html',
 })
 export class ProductList {
+  /** Feeds p-inputnumber so number parsing follows the app locale, not the browser's. */
+  protected readonly locale = inject(LOCALE_ID);
+
   // ── Dependencies ─────────────────────────────────────────────
-  private readonly fb = inject(FormBuilder);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly injector = inject(Injector);
-  private readonly productsClient = inject(ProductsClient);
-  private readonly subscriptionsClient = inject(SubscriptionsClient);
-  private readonly usersClient = inject(UsersClient);
+  private readonly productsClient = inject(ProductsService);
+  private readonly subscriptionsClient = inject(SubscriptionsService);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
+  // Declared before `selectedColumnKeys`, whose initializer reads it via loadColumnKeys().
+  private readonly storage = injectLocalStorage();
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupData);
   readonly productsTable = inject(TableState<ProductSummaryDto>);
   protected readonly t = injectT();
 
-  readonly filterForm = this.fb.group({
-    productCode: [null, [Validators.maxLength(20)]],
-    productName: [null as string | null, [Validators.maxLength(200)]],
-    categoryId: [null as number | null],
-    state: [null as ProductState | null],
-    isPublic: [null as boolean | null],
-    storeId: [null as number | null],
-    tenantId: [null as number | null],
-    pricingMode: [null as PricingMode | null],
-    metalType: [null as MetalType | null],
-    soldByUserIds: new FormControl<number[] | null>(null),
-    soldAtRange: new FormControl<Date[] | null>(null),
-    soldPriceMin: [null as number | null, [Validators.max(9999999.99)]],
-    soldPriceMax: [null as number | null, [Validators.max(9999999.99)]],
-    measurementValue: [null as number | null, [Validators.max(999.99)]],
-    createdAtRange: new FormControl<Date[] | null>(null),
-    lastModifiedAtRange: new FormControl<Date[] | null>(null),
-    createdByUserIds: new FormControl<number[] | null>(null),
-    lastModifiedByUserIds: new FormControl<number[] | null>(null),
+  private readonly filters = signal(defaultFilters(this.sessionStore.storeId()));
+
+  /**
+   * The `maxLength`/`max` rules are also what write the native caps onto the widgets: `[formField]`
+   * rejects a `maxlength`, `min` or `max` binding of its own (NG8022), so the schema is the only
+   * place those can be stated.
+   */
+  protected readonly filterForm = form(this.filters, (path) => {
+    maxLength(path.productCode, PRODUCT_CODE_MAX_LENGTH);
+    maxLength(path.productName, 200);
+    min(path.soldPriceMin, 0);
+    max(path.soldPriceMin, MAX_MONEY_AMOUNT);
+    min(path.soldPriceMax, 0);
+    max(path.soldPriceMax, MAX_MONEY_AMOUNT);
+    min(path.measurementValue, 0);
+    max(path.measurementValue, 999.99);
+    disabled(path.metalType, { when: ({ valueOf }) => valueOf(path.pricingMode) !== 'GramBased' });
   });
 
-  // ── Date range pickers ────────────────────────────────────────
-  readonly soldAtRange = new DateRangeBinding(this.filterForm.controls.soldAtRange);
-  readonly createdAtRange = new DateRangeBinding(this.filterForm.controls.createdAtRange);
-  readonly lastModifiedAtRange = new DateRangeBinding(this.filterForm.controls.lastModifiedAtRange);
+  /**
+   * What the table filters by — the model, minus the two things that must not reach the query.
+   *
+   * `metalType` only means anything for GramBased pricing, and `disabled()` is a UI flag that never
+   * clears a value, so it is dropped here rather than nulled in the model; switching back to
+   * GramBased then restores the user's pick. A half-picked date range reads as unset because
+   * `p-datepicker` emits `[start, null]` after the first click, and neither the query, the active
+   * filter badge nor the page reset should move on a range the user is still choosing.
+   */
+  private readonly criteria = computed(() => {
+    const f = this.filters();
+    return {
+      ...f,
+      metalType: f.pricingMode === 'GramBased' ? f.metalType : null,
+      soldAtRange: completeRangeOnly(f.soldAtRange),
+      createdAtRange: completeRangeOnly(f.createdAtRange),
+      lastModifiedAtRange: completeRangeOnly(f.lastModifiedAtRange),
+    };
+  });
 
   // Narrows the store dropdown to stores belonging to the selected tenant (SuperAdmin only).
-  private readonly selectedTenantId = controlSignal(this.filterForm.controls.tenantId);
+  protected readonly selectedTenantId = computed(() => this.filters().tenantId);
   readonly filteredStores = computed(() => {
     const stores = this.lookupService.stores();
     const tenantId = this.selectedTenantId();
@@ -188,32 +222,7 @@ export class ProductList {
     return stores.filter((s) => s.tenantId === tenantId);
   });
 
-  // SuperAdmin: fetches users for the selected tenant on demand.
-  // Non-SuperAdmin: this resource stays idle; lookupService.users() is used instead.
-  private readonly tenantUsersResource = rxResource<UserSearchDto[], number | null>({
-    params: () => (this.sessionStore.isSuperAdmin() ? this.selectedTenantId() : null),
-    stream: ({ params: tenantId }) => {
-      if (tenantId === null) return of<UserSearchDto[]>([]);
-      return this.usersClient
-        .getUsersByTenant(tenantId)
-        .pipe(map((users) => users.map((u) => ({ id: u.id, fullName: u.fullName }))));
-    },
-  });
-
-  readonly tenantUsers = computed<UserSearchDto[]>(() => {
-    if (!this.sessionStore.isSuperAdmin()) {
-      return this.lookupService.users();
-    }
-    return this.tenantUsersResource.hasValue() ? (this.tenantUsersResource.value() ?? []) : [];
-  });
-
-  // Show multi-select when the user list is known up front:
-  //   • Non-SuperAdmin always has it (from lookupService).
-  //   • SuperAdmin only gets it after selecting a tenant (fetched dynamically).
-  //   SuperAdmin without a tenant sees user-autocomplete for global search.
-  readonly showUserMultiSelect = computed(
-    () => !this.sessionStore.isSuperAdmin() || this.selectedTenantId() !== null,
-  );
+  protected readonly tenantUsers = injectTenantUsers(this.selectedTenantId);
 
   // ── Table & selection ────────────────────────────────────────
   // ID-based selection: survives filter/page changes because the set of selected IDs
@@ -226,8 +235,8 @@ export class ProductList {
   // True when selected products come from more than one store.
   // Used as a UX guard on the move dialog — mixing source stores in a single move can be confusing,
   // even though the backend technically supports it for TenantAdmin.
-  readonly hasMixedStores = computed(() =>
-    new Set(this.selectedProducts().map((p) => p.storeId)).size > 1,
+  readonly hasMixedStores = computed(
+    () => new Set(this.selectedProducts().map((p) => p.storeId)).size > 1,
   );
 
   // True when StockOfficer has selected at least one product not belonging to their assigned store.
@@ -239,12 +248,28 @@ export class ProductList {
     return this.selectedProducts().some((p) => p.storeId !== storeId);
   });
 
+  // Why the bulk actions are blocked, or '' when they are not. The header and the table toolbar
+  // offer the same two buttons, so the rule is written here once instead of as four ternaries whose
+  // branches have to be kept in step with the `[disabled]` expression beside them.
+  readonly labelBlockedReason = computed(() =>
+    this.hasUnauthorizedStoreProducts() ? this.t('labels.ownStoreOnly') : '',
+  );
+
+  readonly moveBlockedReason = computed(() => {
+    if (this.hasUnauthorizedStoreProducts()) return this.t('labels.ownStoreOnly');
+    return this.hasMixedStores() ? this.t('productList.moveToStoreMixedStores') : '';
+  });
+
   // Decorates a raw DTO with derived UI-only fields (translated state label/severity).
   // Shared by both table (page-at-a-time) and grid (accumulated, infinite-scroll) views.
+  // The action labels are built here rather than in the template: `t()` is a dictionary lookup, not
+  // a constant, and in the grid the row count grows without bound as infinite scroll accumulates.
   private readonly decorate = (p: ProductSummaryDto) => ({
     ...p,
     stateLabel: getProductStateLabel(this.t, p.state),
     stateSeverity: getProductStateSeverity(p.state),
+    editLabel: `${this.t('common.edit')} ${p.code}`,
+    deleteLabel: `${this.t('common.delete')} ${p.code}`,
   });
 
   readonly displayItems = computed(() => this.productsTable.items().map(this.decorate));
@@ -260,42 +285,46 @@ export class ProductList {
   readonly exportFileName = (): string =>
     `${this.t('export.filePrefix.products')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`;
 
-  // Reuses the same NSwag-generated client and filter-arg shape as the grid's connectSource, so the
-  // export can never silently diverge from what's on screen. `exportProducts` returns a FileResponse;
-  // FilterPanel wants the raw Blob.
-  readonly exportFn = (): Observable<Blob> => {
-    const f = this.filterForm.getRawValue();
-    const sold = DateRangeBinding.formatPair(f.soldAtRange);
-    const created = DateRangeBinding.formatPair(f.createdAtRange);
-    const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
+  /**
+   * Excel export of exactly what the filters currently select — same {@link productFilters},
+   * so the file cannot drift from the screen.
+   */
+  readonly exportFn = (): Observable<Blob> =>
+    this.productsClient.exportProducts({
+      ...this.productFilters(stripEmpty(this.criteria())),
+      Format: 'Excel',
+    });
 
-    return this.productsClient
-      .exportProducts(
-        f.productCode ?? undefined,
-        f.productName ?? undefined,
-        f.categoryId ?? undefined,
-        f.state ?? undefined,
-        f.isPublic ?? undefined,
-        f.storeId ?? undefined,
-        f.tenantId ?? undefined,
-        f.pricingMode ?? undefined,
-        f.metalType ?? undefined,
-        f.soldByUserIds ?? undefined,
-        sold?.after,
-        sold?.before,
-        f.soldPriceMin ?? undefined,
-        f.soldPriceMax ?? undefined,
-        f.measurementValue ?? undefined,
-        'Excel',
-        created?.after,
-        created?.before,
-        f.createdByUserIds ?? undefined,
-        lm?.after,
-        lm?.before,
-        f.lastModifiedByUserIds ?? undefined,
-      )
-      .pipe(map((response) => response.data));
-  };
+  /** Filter half of the product query, shared by the table and the export. */
+  private productFilters(f: ProductCriteria): Omit<ExportProductsParams, 'Format'> {
+    const sold = formatRange(f.soldAtRange);
+    const created = formatRange(f.createdAtRange);
+    const lastModified = formatRange(f.lastModifiedAtRange);
+
+    return {
+      ProductCode: f.productCode,
+      ProductName: f.productName,
+      CategoryId: f.categoryId,
+      State: f.state,
+      IsPublic: f.isPublic,
+      StoreId: f.storeId,
+      TenantId: f.tenantId,
+      PricingMode: f.pricingMode,
+      MetalType: f.metalType,
+      SoldByUserIds: f.soldByUserIds,
+      SoldAfter: sold?.after,
+      SoldBefore: sold?.before,
+      SoldPriceMin: f.soldPriceMin,
+      SoldPriceMax: f.soldPriceMax,
+      MeasurementValue: f.measurementValue,
+      CreatedAfter: created?.after,
+      CreatedBefore: created?.before,
+      CreatedByUserIds: f.createdByUserIds,
+      LastModifiedAfter: lastModified?.after,
+      LastModifiedBefore: lastModified?.before,
+      LastModifiedByUserIds: f.lastModifiedByUserIds,
+    };
+  }
 
   // ── Select options ────────────────────────────────────────────
   readonly stateOptions = computed(() => getProductStateOptions(this.t));
@@ -303,14 +332,8 @@ export class ProductList {
     { label: this.t('productList.public'), value: true },
     { label: this.t('productList.private'), value: false },
   ]);
-  readonly pricingModeOptions = computed<{ label: string; value: PricingMode }[]>(() => [
-    { label: this.t('productForm.pricingModeGramBased'), value: 'GramBased' },
-    { label: this.t('productForm.pricingModeFixedCost'), value: 'FixedCost' },
-  ]);
-  readonly metalTypeOptions = computed<{ label: string; value: MetalType }[]>(() => [
-    { label: this.t('productForm.metalTypeGold'), value: 'Gold' },
-    { label: this.t('productForm.metalTypeSilver'), value: 'Silver' },
-  ]);
+  readonly pricingModeOptions = computed(() => getPricingModeOptions(this.t));
+  readonly metalTypeOptions = computed(() => getMetalTypeOptions(this.t));
 
   // ── Layout helpers ────────────────────────────────────────────
   readonly viewMode = signal<'table' | 'grid'>('table');
@@ -331,14 +354,6 @@ export class ProductList {
 
   private readonly preferredCurrency = computed(() => this.lookupService.preferredCurrency());
   readonly soldPriceSuffix = computed(() => CURRENCY_SUFFIX[this.preferredCurrency() ?? ''] ?? '');
-
-  // With xl:grid-cols-5: non-SA has 12 inputs → col-span-3 (12+3=15=3×5); SA has 13 → col-span-2 (13+2=15=3×5).
-  // With md:grid-cols-4: non-SA 12 → 3 full rows → col-span-4; SA 13 → 1 leftover → col-span-3.
-  readonly actionsColSpanClass = computed(() =>
-    this.sessionStore.isSuperAdmin()
-      ? 'sm:col-span-2 md:col-span-4 xl:col-span-3'
-      : 'sm:col-span-2 md:col-span-4 xl:col-span-4',
-  );
 
   // ── Column visibility toggle ──────────────────────────────────
   readonly selectedColumnKeys = signal<string[]>(this.loadColumnKeys());
@@ -382,33 +397,38 @@ export class ProductList {
     return this.visibleColumnSet().has(key);
   }
 
+  /** Replaces MultiSelect's `showToggleAll`, which Select does not provide. */
+  selectAllColumns(): void {
+    this.onColumnSelectionChange(this.columnOptions().map((c) => c.key));
+  }
+
   onColumnSelectionChange(keys: string[]): void {
     this.selectedColumnKeys.set(keys);
-    try {
-      localStorage.setItem(COLUMN_STORAGE_KEY, JSON.stringify(keys));
-    } catch {
-      /* storage not available */
-    }
+    this.storage.set(COLUMN_STORAGE_KEY, JSON.stringify(keys));
   }
 
   private loadColumnKeys(): string[] {
+    const saved = this.storage.get(COLUMN_STORAGE_KEY);
+    if (!saved) return [...DEFAULT_COLUMN_KEYS];
+
+    // The stored value is user-editable and can outlive a column-set change, so a bad parse falls
+    // back rather than throwing. `storage` already absorbs storage-level failures; JSON is ours.
     try {
-      const saved = localStorage.getItem(COLUMN_STORAGE_KEY);
-      const parsed: unknown = saved ? JSON.parse(saved) : null;
+      const parsed: unknown = JSON.parse(saved);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed as string[];
     } catch {
-      /* ignore */
+      /* malformed JSON — fall through to the defaults */
     }
     return [...DEFAULT_COLUMN_KEYS];
   }
 
   // ── Subscription usage ────────────────────────────────────────
-  protected readonly usageResource = rxResource<UsageInfoDto, boolean>({
-    params: () => this.sessionStore.isTenantAdmin(),
-    stream: ({ params: isTenantAdmin }) => {
-      if (!isTenantAdmin) return EMPTY;
-      return this.subscriptionsClient.getUsage(0);
-    },
+  // Only a TenantAdmin has usage limits to show. This used to return EMPTY for everyone else,
+  // which rxResource turns into an error ("Resource completed before producing a value") — an
+  // idle resource is what "no data to fetch" actually means.
+  protected readonly usageResource = rxResource({
+    params: () => (this.sessionStore.isTenantAdmin() ? 0 : undefined),
+    stream: ({ params: tenantId }) => this.subscriptionsClient.getUsage(tenantId),
   });
   readonly productUsage = computed(() =>
     this.usageResource.hasValue() ? this.usageResource.value() : undefined,
@@ -419,131 +439,38 @@ export class ProductList {
   readonly selectedProductId = signal<number | null>(null);
   readonly showLabelDialog = signal(false);
   readonly showMoveDialog = signal(false);
+  // Plain signal: `ProductDetail` registers its own drawer with `ModalHistory` whenever
+  // `drawerMode` is on, and wrapping the opener's signal too pushed a second entry for the same
+  // drawer — Back had to be pressed twice here and once on the five other screens that open it.
   readonly detailDrawerVisible = signal(false);
   readonly selectedProductShortCode = signal<string | null>(null);
   private readonly productDetailComponent = viewChild(ProductDetail);
-  private readonly detailModalHistorySync: ModalHistorySync;
+
+  /**
+   * Scanning a code from the list opens that product.
+   *
+   * Only the two dialogs with text fields have to be named here. The transfer dialog scans for
+   * itself, and it registers with the reader after this list did — the last surface to register
+   * wins, so it takes the reader on open and hands it straight back on close, with nothing to
+   * declare on either side.
+   */
+  private readonly scanner = injectScanner({
+    enabled: computed(() => !this.dialogVisible() && !this.showLabelDialog()),
+    handle: (code) => this.openDetailByShortCode(code),
+  });
 
   // ── Lifecycle ─────────────────────────────────────────────────
   constructor() {
-    this.detailModalHistorySync = createModalHistorySync({
-      destroyRef: this.destroyRef,
-      injector: this.injector,
-      modalState: 'productDetail',
-      isVisible: this.detailDrawerVisible,
-      close: () => this.detailDrawerVisible.set(false),
-    });
-
-    const barcodeScanner = inject(BarcodeScanner);
-    barcodeScanner
-      .scans$()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((code) => {
-        // Move dialog subscribes to BarcodeScanner directly — don't also open product detail.
-        if (this.showMoveDialog()) return;
-        this.openDetailByShortCode(code);
-      });
-
-    // Pause the scanner for dialogs that have keyboard-input but should NOT handle scan events.
-    // The move dialog is excluded: it subscribes to BarcodeScanner itself for silent scanning.
-    effect((onCleanup) => {
-      if (this.dialogVisible() || this.showLabelDialog()) {
-        barcodeScanner.pause();
-        onCleanup(() => barcodeScanner.resume());
-      }
-    });
-
-    // MetalType is only meaningful for GramBased products.
-    // Disable the control to prevent user interaction when not applicable,
-    // and reset its value to null whenever the user moves away from GramBased.
-    // Note: TableState uses getRawValue() which includes disabled controls,
-    // but the null value is stripped by removeNulls() so no metalType filter reaches the API.
-    const metalCtrl = this.filterForm.controls.metalType;
-    if (this.filterForm.controls.pricingMode.value !== 'GramBased') {
-      metalCtrl.disable({ emitEvent: false });
-    }
-
-    // Each user filter has TWO controls for one value: the array control the API takes, plus a single-select
-    // autocomplete used only when the user list is unbounded (SuperAdmin with no tenant picked — see
-    // showUserMultiSelect). Pair them up once so the bridge and the tenant-change reset can never drift; they
-    // are two halves of one rule, and keeping them apart is how the reset previously had to re-state, in a
-    // comment, that emitEvent:false means the bridge won't fire.
-    const userFilters: [FormControl<number | null>, FormControl<number[] | null>][] = [
-      [this.createdByUserIdCtrl, this.filterForm.controls.createdByUserIds],
-      [this.lastModifiedByUserIdCtrl, this.filterForm.controls.lastModifiedByUserIds],
-      [this.soldByUserIdCtrl, this.filterForm.controls.soldByUserIds],
-    ];
-
-    for (const [single, many] of userFilters) {
-      single.valueChanges
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((id) => many.setValue(id ? [id] : null));
-    }
-
-    // Switching tenant invalidates every user/store selection. Both halves are cleared with emitEvent:false —
-    // silently, so this doesn't fire three separate refetches; TableState refetches once for the tenant change.
-    this.filterForm.controls.tenantId.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.filterForm.controls.storeId.setValue(null, { emitEvent: false });
-        for (const [single, many] of userFilters) {
-          single.setValue(null, { emitEvent: false });
-          many.setValue(null, { emitEvent: false });
-        }
-      });
-
-    this.filterForm.controls.pricingMode.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((mode) => {
-        if (mode === 'GramBased') {
-          metalCtrl.enable({ emitEvent: false });
-        } else {
-          metalCtrl.setValue(null, { emitEvent: false });
-          metalCtrl.disable({ emitEvent: false });
-        }
-      });
-
-    // Auto-init storeId filter for store-scoped roles (StoreStaff / StockOfficer)
-    const userStoreId = this.sessionStore.storeId();
-    if (userStoreId !== null) {
-      this.filterForm.controls.storeId.setValue(userStoreId, { emitEvent: false });
-    }
-
     // withSelection() tracks selection by product ID so checked rows survive
     // filter changes and page navigation — the ID set is preserved across reloads.
     // (Called explicitly below so intent is visible even though the default id selector
     // already keys on `.id`.)
     this.productsTable
-      .withFilter(this.filterForm)
-      .connectSource((f, args) => {
-        const sold = DateRangeBinding.formatPair(f.soldAtRange);
-        const created = DateRangeBinding.formatPair(f.createdAtRange);
-        const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
-
-        return this.productsClient.getProducts(
-          f.productCode,
-          f.productName,
-          f.categoryId,
-          f.state,
-          f.isPublic,
-          f.storeId,
-          f.tenantId,
-          f.pricingMode,
-          f.metalType,
-          f.soldByUserIds,
-          sold?.after,
-          sold?.before,
-          f.soldPriceMin,
-          f.soldPriceMax,
-          f.measurementValue,
-          created?.after,
-          created?.before,
-          f.createdByUserIds,
-          lm?.after,
-          lm?.before,
-          f.lastModifiedByUserIds,
-          ...args,
-        );
+      .connectSource({
+        criteria: this.criteria,
+        clear: () => this.filters.set(defaultFilters(this.sessionStore.storeId())),
+        params: (f, page): GetProductsParams => ({ ...page, ...this.productFilters(f) }),
+        fetch: (params) => this.productsClient.getProducts(params),
       })
       .withSelection();
   }
@@ -611,18 +538,25 @@ export class ProductList {
     if (!shortCode) return;
     const sameCode = this.selectedProductShortCode() === shortCode;
     this.selectedProductShortCode.set(shortCode);
-    if (!this.detailDrawerVisible()) {
-      this.detailDrawerVisible.set(true);
-      this.detailModalHistorySync.pushEntry();
-    }
+    this.detailDrawerVisible.set(true);
     if (sameCode) this.productDetailComponent()?.reloadProduct();
   }
 
-  // ── User autocomplete controls (SuperAdmin: single-user select when no tenant chosen) ───
-  // Separate FormControl<number|null> instances are needed because [formControl] is the only
-  // reliable way to connect a CVA inside a [formGroup] — ngModel doesn't register onChange
-  // properly in that context.
-  readonly createdByUserIdCtrl = new FormControl<number | null>(null);
-  readonly lastModifiedByUserIdCtrl = new FormControl<number | null>(null);
-  readonly soldByUserIdCtrl = new FormControl<number | null>(null);
+  /**
+   * Picking a tenant invalidates the store and every user filter — they name rows of the tenant
+   * being left. One model write, so one criteria change and one debounced refetch; the old
+   * `emitEvent: false` juggling existed only to keep four control writes from firing four.
+   */
+  protected onTenantChange(tenantId: number | null): void {
+    this.filters.update((f) => ({
+      ...f,
+      tenantId,
+      storeId: null,
+      createdByUserIds: [],
+      lastModifiedByUserIds: [],
+      soldByUserIds: [],
+    }));
+  }
+
+  // Same model field as the multiselect, so a picked user survives switching between the two widgets.
 }

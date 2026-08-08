@@ -2,42 +2,43 @@
   <app-page-header [title]="t('productTrash.title')" [subtitle]="t('productTrash.subtitle')">
     <ng-template #actions>
       @if (sessionStore.isAnyAdmin()) {
-        <p-button
-          icon="pi pi-trash"
-          [label]="t('productTrash.emptyTrash')"
-          severity="danger"
-          [outlined]="true"
-          (onClick)="emptyTrash()"
-        />
+        <button pButton severity="danger" [outlined]="true" (click)="emptyTrash()">
+          <i class="pi pi-trash"></i>
+          {{ t('productTrash.emptyTrash') }}
+        </button>
       }
-      <p-button [label]="t('common.back')" icon="pi pi-arrow-left" (onClick)="backToProducts()" />
+      <button pButton (click)="backToProducts()">
+        <i class="pi pi-arrow-left"></i>
+        {{ t('common.back') }}
+      </button>
     </ng-template>
   </app-page-header>
 
   <!-- Collapsible Filter Panel -->
   <app-filter-panel>
-    <form [formGroup]="filterForm">
+    <form [formRoot]="filterForm">
       <div
         class="grid grid-cols-1 gap-2 p-4"
         [class]="gridCount() === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4'"
       >
-        <label for="productTrashSearchCode" class="sr-only">{{ t('productTrash.searchPlaceholder') }}</label>
+        <label for="productTrashSearchCode" class="sr-only">{{
+          t('productTrash.searchPlaceholder')
+        }}</label>
         <p-iconfield iconPosition="left">
           <p-inputicon class="pi pi-search" />
           <input
             id="productTrashSearchCode"
             pInputText
             type="text"
-            formControlName="productCode"
+            [formField]="filterForm.productCode"
             [placeholder]="t('productTrash.searchPlaceholder')"
-            maxlength="20"
             class="w-full"
           />
         </p-iconfield>
 
         <!-- Store Filter -->
         <p-select
-          formControlName="storeId"
+          [formField]="filterForm.storeId"
           [options]="lookupService.stores()"
           optionLabel="name"
           optionValue="id"
@@ -48,84 +49,48 @@
 
         <!-- Tenant Filter (SuperAdmin only) -->
         @if (sessionStore.isSuperAdmin()) {
-          <app-tenant-autocomplete formControlName="tenantId" />
+          <app-tenant-autocomplete [formField]="filterForm.tenantId" />
         }
 
         <!-- Created At Range Filter -->
         <p-datepicker
-          [(ngModel)]="createdAt.model"
-          [ngModelOptions]="{ standalone: true }"
+          [formField]="filterForm.createdAtRange"
           selectionMode="range"
           dateFormat="dd.mm.yy"
           [placeholder]="t('productTrash.createdRangeFilter')"
           [showButtonBar]="true"
           [showClear]="true"
-          appendTo="body"
-          (onSelect)="createdAt.onSelect()"
-          (onClose)="createdAt.onClose()"
-          (onClear)="createdAt.onClear()"
           class="w-full"
         />
 
         <!-- Last Modified At Range Filter -->
         <p-datepicker
-          [(ngModel)]="lastModifiedAt.model"
-          [ngModelOptions]="{ standalone: true }"
+          [formField]="filterForm.lastModifiedAtRange"
           selectionMode="range"
           dateFormat="dd.mm.yy"
           [placeholder]="t('productTrash.lastModifiedRangeFilter')"
           [showButtonBar]="true"
           [showClear]="true"
-          appendTo="body"
-          (onSelect)="lastModifiedAt.onSelect()"
-          (onClose)="lastModifiedAt.onClose()"
-          (onClear)="lastModifiedAt.onClear()"
           class="w-full"
         />
 
-        <!-- Created By User Filter -->
-        @if (showUserMultiSelect()) {
-          <p-multiselect
-            formControlName="createdByUserIds"
-            [options]="tenantUsers()"
-            optionLabel="fullName"
-            optionValue="id"
-            [placeholder]="t('common.createdBy')"
-            [filter]="true"
-            [showClear]="true"
-            appendTo="body"
-            class="w-full"
-          />
-        } @else {
-          <app-user-autocomplete
-            [ngModel]="createdByAutocompleteValue()"
-            (ngModelChange)="onCreatedByAutocompleteChange($event)"
-            [placeholder]="t('common.createdBy')"
-            appendTo="body"
-            class="w-full"
-          />
-        }
+        <!-- Hidden outright for a role that can reach neither user-listing endpoint — see
+             `injectTenantUsers().available`. -->
+        @if (tenantUsers.available()) {
+          @let users = tenantUsers.users();
+          @let multi = tenantUsers.showMultiSelect();
 
-        <!-- Last Modified By User Filter -->
-        @if (showUserMultiSelect()) {
-          <p-multiselect
-            formControlName="lastModifiedByUserIds"
-            [options]="tenantUsers()"
-            optionLabel="fullName"
-            optionValue="id"
-            [placeholder]="t('productTrash.lastModifiedByFilter')"
-            [filter]="true"
-            [showClear]="true"
-            appendTo="body"
-            class="w-full"
+          <app-user-filter
+            [field]="filterForm.createdByUserIds"
+            [users]="users"
+            [showMultiSelect]="multi"
+            [placeholder]="t('common.createdBy')"
           />
-        } @else {
-          <app-user-autocomplete
-            [ngModel]="lastModifiedByAutocompleteValue()"
-            (ngModelChange)="onLastModifiedByAutocompleteChange($event)"
+          <app-user-filter
+            [field]="filterForm.lastModifiedByUserIds"
+            [users]="users"
+            [showMultiSelect]="multi"
             [placeholder]="t('productTrash.lastModifiedByFilter')"
-            appendTo="body"
-            class="w-full"
           />
         }
       </div>
@@ -134,27 +99,26 @@
 
   <!-- Selection Action Bar: appears when rows are checked (admin only) -->
   @if (sessionStore.isAnyAdmin() && selectedProducts().length > 0) {
-    <p-message severity="info" icon="pi pi-check-square" styleClass="w-full">
+    <p-message severity="info" icon="pi pi-check-square" class="w-full">
       <div class="flex items-center gap-10 w-full">
         <span class="text-sm font-medium">
           {{ t('productTrash.selectionBar', { count: selectedProducts().length }) }}
         </span>
         <div class="ml-auto flex gap-2">
-          <p-button
-            icon="pi pi-times"
-            [label]="t('productTrash.clearSelection')"
+          <button
+            pButton
             severity="secondary"
             size="small"
             [outlined]="true"
-            (onClick)="selectedProducts.set([])"
-          />
-          <p-button
-            icon="pi pi-trash"
-            [label]="t('productTrash.deleteSelected')"
-            severity="danger"
-            size="small"
-            (onClick)="bulkPermanentDelete()"
-          />
+            (click)="selectedProducts.set([])"
+          >
+            <i class="pi pi-times"></i>
+            {{ t('productTrash.clearSelection') }}
+          </button>
+          <button pButton severity="danger" size="small" (click)="bulkPermanentDelete()">
+            <i class="pi pi-trash"></i>
+            {{ t('productTrash.deleteSelected') }}
+          </button>
         </div>
       </div>
     </p-message>
@@ -168,11 +132,11 @@
       [(selection)]="selectedProducts"
       [lazy]="true"
       [paginator]="true"
-      [rows]="trashTable.pageSize()"
+      [(rows)]="trashTable.pageSize"
+      [(first)]="trashTable.first"
       [totalRecords]="trashTable.totalCount()"
-      [first]="trashTable.first()"
       [loading]="trashTable.status() === 'loading'"
-      (onLazyLoad)="trashTable.onLazyLoad($event)"
+      (onSort)="trashTable.onSort($event)"
       [rowsPerPageOptions]="[10, 25, 50]"
       [showCurrentPageReport]="true"
       [currentPageReportTemplate]="t('productTrash.pageReport')"
@@ -180,41 +144,41 @@
       dataKey="id"
       size="small"
     >
-      <ng-template pTemplate="header">
+      <ng-template #header>
         <tr>
           @if (sessionStore.isAnyAdmin()) {
             <th style="width: 3rem" scope="col">
-              <p-tableHeaderCheckbox />
+              <p-tableheadercheckbox />
             </th>
           }
           <th scope="col" style="width: 60px">{{ t('productTrash.columnImage') }}</th>
           <th pSortableColumn="code" scope="col">
-            {{ t('productTrash.columnCode') }} <p-sortIcon field="code"></p-sortIcon>
+            {{ t('productTrash.columnCode') }} <p-sort-icon field="code" />
           </th>
           <th scope="col">{{ t('productTrash.columnCategory') }}</th>
           @if (sessionStore.isAnyAdmin()) {
             <th scope="col">{{ t('productTrash.columnStore') }}</th>
           }
           <th pSortableColumn="trashedAt" scope="col">
-            {{ t('productTrash.columnDeletedAt') }} <p-sortIcon field="trashedAt"></p-sortIcon>
+            {{ t('productTrash.columnDeletedAt') }} <p-sort-icon field="trashedAt" />
           </th>
-          <th pSortableColumn="trashedAt" scope="col">
-            {{ t('productTrash.columnRemaining') }} <p-sortIcon field="trashedAt"></p-sortIcon>
-          </th>
+          <!-- Not sortable on its own: "remaining" is a pure function of trashedAt, and a second
+               header on the same field lights two arrows and emits two aria-sort values for one sort. -->
+          <th scope="col">{{ t('productTrash.columnRemaining') }}</th>
           <th pSortableColumn="created" scope="col">
-            {{ t('productTrash.columnCreated') }} <p-sortIcon field="created"></p-sortIcon>
+            {{ t('productTrash.columnCreated') }} <p-sort-icon field="created" />
           </th>
           <th scope="col">{{ t('productTrash.columnCreatedBy') }}</th>
           <th pSortableColumn="lastModified" scope="col">
             {{ t('productTrash.columnLastModified') }}
-            <p-sortIcon field="lastModified"></p-sortIcon>
+            <p-sort-icon field="lastModified" />
           </th>
           <th scope="col">{{ t('productTrash.columnLastModifiedBy') }}</th>
           <th class="text-center" scope="col">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>
 
-      <ng-template pTemplate="body" let-product>
+      <ng-template #body let-product>
         <tr
           class="cursor-pointer"
           (click)="openDetail(product)"
@@ -223,7 +187,7 @@
         >
           @if (sessionStore.isAnyAdmin()) {
             <td>
-              <p-tableCheckbox [value]="product" />
+              <p-tablecheckbox [value]="product" />
             </td>
           }
           <td>
@@ -234,8 +198,8 @@
                 class="w-12 h-12 object-cover rounded"
               />
             } @else {
-              <div class="w-12 h-12 bg-gray-200 rounded flex items-center justify-center">
-                <i class="pi pi-image text-gray-400"></i>
+              <div class="w-12 h-12 bg-emphasis rounded flex items-center justify-center">
+                <i class="pi pi-image text-muted-color"></i>
               </div>
             }
           </td>
@@ -254,7 +218,7 @@
           </td>
           <td class="whitespace-nowrap">
             <div>{{ product.created | date: 'shortDate' }}</div>
-            <div class="text-sm text-surface-400">{{ product.created | date: 'shortTime' }}</div>
+            <div class="text-sm text-muted-color">{{ product.created | date: 'shortTime' }}</div>
           </td>
           <td>
             @if (product.createdByFullName) {
@@ -266,7 +230,7 @@
           <td class="whitespace-nowrap">
             @if (product.lastModified) {
               <div>{{ product.lastModified | date: 'shortDate' }}</div>
-              <div class="text-sm text-surface-400">
+              <div class="text-sm text-muted-color">
                 {{ product.lastModified | date: 'shortTime' }}
               </div>
             } @else {
@@ -287,41 +251,49 @@
           >
             <div class="flex justify-center gap-2">
               @if (sessionStore.isAnyAdmin() && product.canRestore) {
-                <p-button
-                  icon="pi pi-replay"
+                <button
+                  pButton
+                  iconOnly
                   severity="success"
                   size="small"
                   [text]="true"
                   [raised]="true"
-                  (onClick)="restoreProduct(product)"
+                  (click)="restoreProduct(product)"
+                  [attr.aria-label]="t('productTrash.restoreTooltip')"
                   [pTooltip]="t('productTrash.restoreTooltip')"
                   tooltipPosition="top"
-                />
+                >
+                  <i class="pi pi-replay"></i>
+                </button>
               }
               @if (sessionStore.isAnyAdmin()) {
-                <p-button
-                  icon="pi pi-trash"
+                <button
+                  pButton
+                  iconOnly
                   severity="danger"
                   size="small"
                   [text]="true"
                   [raised]="true"
-                  (onClick)="permanentDeleteProduct(product)"
+                  (click)="permanentDeleteProduct(product)"
+                  [attr.aria-label]="t('productTrash.permanentDeleteTooltip')"
                   [pTooltip]="t('productTrash.permanentDeleteTooltip')"
                   tooltipPosition="top"
-                />
+                >
+                  <i class="pi pi-trash"></i>
+                </button>
               }
             </div>
           </td>
         </tr>
       </ng-template>
 
-      <ng-template pTemplate="emptymessage">
+      <ng-template #emptymessage>
         <tr>
           <td [attr.colspan]="tableColspan()">
             <div class="flex flex-col items-center justify-center py-12">
-              <i class="pi pi-trash mb-4 text-6xl text-surface-400"></i>
-              <p class="text-xl font-medium text-surface-600">{{ t('productTrash.emptyTitle') }}</p>
-              <p class="mt-2 text-surface-500">{{ t('productTrash.emptyMessage') }}</p>
+              <i class="pi pi-trash mb-4 text-6xl text-muted-color"></i>
+              <p class="text-xl font-medium text-muted-color">{{ t('productTrash.emptyTitle') }}</p>
+              <p class="mt-2 text-muted-color">{{ t('productTrash.emptyMessage') }}</p>
             </div>
           </td>
         </tr>

@@ -1,40 +1,39 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { form } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
-import {
-  API_BASE_URL,
+import { InventoryStocksService } from '@core/api/inventory-stocks/inventory-stocks.service';
+import { InventoryScanProductType } from '@core/api/models';
+import type {
   CategoryBreakdownDto,
+  GetInventoryScanProductsParams,
   InventoryProductDto,
-  InventoryScanProductType,
   InventoryStockReportDto,
-  InventoryStocksClient,
   MetalType,
-  ParticipantSummaryDto,
   ProductState,
   PurityBreakdownDto,
-  QrScanItemDto,
   QrScanLiveDto,
-} from '@core/api/api-client';
-import { CoreContext } from '@core/context/core.context';
+} from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { TableState, TableStateDirective } from '@core/ui';
+import { SessionStore } from '@core/state';
+import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
+import { SIGNAL_FORM } from '@shared/forms';
+import { GramPipe } from '@shared/pipes/gram.pipe';
+import { FilterPanel, PageHeader } from '@shared/ui';
 import {
   getKaratLabel,
+  getMetalTypeOptions,
   getProductStateLabel,
   getProductStateOptions,
   getProductStateSeverity,
-} from '@features/products/product-list/product-helpers';
-import { GramPipe } from '@shared/pipes/gram.pipe';
-import { FilterPanel, PageHeader } from '@shared/ui';
+} from '@shared/utils/product-helpers';
 import { AvatarModule } from 'primeng/avatar';
 import { AvatarGroupModule } from 'primeng/avatargroup';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { DrawerModule } from 'primeng/drawer';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { PopoverModule } from 'primeng/popover';
@@ -45,7 +44,7 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { throwError } from 'rxjs';
-import { applyParticipantJoined, applyQrScanItem } from '../inventory-sse.utils';
+import { applyParticipantJoined, applyQrScanItem, openQrScanStream } from '../inventory-sse.utils';
 import {
   CategoryBreakdownEntry,
   InventorySummaryCard,
@@ -71,11 +70,10 @@ type ScanBucket = PurityBreakdownDto | CategoryBreakdownDto;
     AvatarModule,
     AvatarGroupModule,
     ButtonModule,
-    DrawerModule,
     PopoverModule,
     InputTextModule,
     MessageModule,
-    ReactiveFormsModule,
+    SIGNAL_FORM,
     SelectModule,
     SkeletonModule,
     TableModule,
@@ -90,15 +88,14 @@ type ScanBucket = PurityBreakdownDto | CategoryBreakdownDto;
   templateUrl: './inventory-scan-report.html',
 })
 export class InventoryScanReport {
-  private readonly api = inject(InventoryStocksClient);
-  private readonly apiBaseUrl = inject(API_BASE_URL);
-  private readonly fb = inject(FormBuilder);
+  private readonly api = inject(InventoryStocksService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  protected readonly core = inject(CoreContext);
+  protected readonly session = inject(SessionStore);
+  private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly lookupData = inject(LookupData);
   protected readonly t = injectT();
-  readonly productsTable = inject<TableState<InventoryProductDto>>(TableState);
+  readonly productsTable = inject(TableState<InventoryProductDto>);
 
   private eventSource: EventSource | null = null;
 
@@ -121,7 +118,8 @@ export class InventoryScanReport {
   // Route param
   id = input.required<string>();
 
-  // Active scan result type (Found / Missing / Surplus) — set by card clicks
+  // Active scan result type (Found / Missing / Surplus) — set by card clicks and the tab strip
+  private static readonly SCAN_TYPES = Object.values(InventoryScanProductType);
   readonly activeScanType = signal<InventoryScanProductType>('Found');
 
   // Detail drawer state
@@ -132,14 +130,11 @@ export class InventoryScanReport {
   readonly canManage = computed(() => {
     const r = this.report();
     if (!r) return false;
-    return this.core.session.isTenantAdmin() || this.core.session.user()?.id === r.createdBy;
+    return this.session.isTenantAdmin() || this.session.user()?.id === r.createdBy;
   });
 
   // Metal type filter options (localized)
-  readonly metalTypeOptions = computed(() => [
-    { label: this.t('productForm.metalTypeGold'), value: 'Gold' satisfies MetalType },
-    { label: this.t('productForm.metalTypeSilver'), value: 'Silver' satisfies MetalType },
-  ]);
+  readonly metalTypeOptions = computed(() => getMetalTypeOptions(this.t));
 
   // Product-state filter options (only meaningful for Surplus rows)
   readonly stateOptions = computed(() => getProductStateOptions(this.t));
@@ -147,26 +142,41 @@ export class InventoryScanReport {
   // True when the active scan-result tab is 'Surplus' — toggles current store/state UI.
   readonly isSurplusView = computed(() => this.activeScanType() === 'Surplus');
 
-  // Filter form for TableState
-  readonly filterForm = this.fb.group({
-    categoryName: [null as string | null],
-    metalType: [null as MetalType | null],
-    storeId: [null as number | null],
-    state: [null as ProductState | null],
-  });
+  // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
+  // would let one screen's cleared values alias the next one's.
+  private static defaults() {
+    return {
+      // `''`, not `null`: a native text input reading a null model value parses its own text as a
+      // number and rejects anything else (`getNativeControlValue`).
+      categoryName: '',
+      metalType: null as MetalType | null,
+      storeId: null as number | null,
+      state: null as ProductState | null,
+    };
+  }
 
-  // Summary data loading
-  private readonly resource = rxResource<InventoryStockReportDto | null, { id: string }>({
-    params: () => ({ id: this.id() }),
-    stream: ({ params }) => {
-      const numId = Number(params.id);
-      if (Number.isNaN(numId)) return throwError(() => new Error('Invalid report ID'));
-      return this.api.getInventoryScanReport(numId);
-    },
+  /** The model *is* the criteria — `connectSource` takes a plain Signal, so no bridge is needed. */
+  private readonly criteria = signal(InventoryScanReport.defaults());
+  protected readonly filterForm = form(this.criteria);
+
+  /**
+   * The route param as a number. NaN when the URL segment is not an id at all — `/inventory/foo`
+   * matches the `:id` route, so this has to be checked before anything is requested.
+   */
+  private readonly scanId = computed(() => Number(this.id()));
+
+  // Summary data loading. A bad id surfaces as an error (the template shows it); it is a broken
+  // URL, not a "nothing to fetch yet" state.
+  private readonly resource = rxResource({
+    params: () => this.scanId(),
+    stream: ({ params: id }) =>
+      Number.isNaN(id)
+        ? throwError(() => new Error('Invalid report ID'))
+        : this.api.getInventoryScanReport(id),
   });
 
   readonly report = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));
-  readonly isLoading = computed(() => this.resource.isLoading());
+  readonly isLoading = this.resource.isLoading;
   readonly hasError = computed(() => this.resource.error() !== undefined);
 
   constructor() {
@@ -174,7 +184,7 @@ export class InventoryScanReport {
     effect(() => {
       const r = this.report();
       if (r?.status !== 'Open' || r?.scanType !== 'QrCode' || this.eventSource) return;
-      this.connectSse(Number(this.id()));
+      this.connectSse(this.scanId());
     });
 
     this.destroyRef.onDestroy(() => {
@@ -182,50 +192,42 @@ export class InventoryScanReport {
       this.eventSource = null;
     });
 
-    this.productsTable
-      .withFilter(this.filterForm, { searchFieldName: 'searchTerm' })
-      .connectSource((f, args) =>
-        this.api.getInventoryScanProducts(
-          Number(this.id()),
-          this.activeScanType(),
-          f.categoryName,
-          f.metalType,
-          this.isSurplusView() ? f.storeId : undefined,
-          this.isSurplusView() ? f.state : undefined,
-          ...args,
-        ),
-      );
+    this.productsTable.connectSource({
+      criteria: this.criteria,
+      // Only the filters reset; the active tab is navigation, not a filter.
+      clear: () => this.criteria.set(InventoryScanReport.defaults()),
+      // `id` and `activeScanType` are read here, so switching tab or deep-linking another scan
+      // refetches on its own — no manual reload.
+      params: (f, page): GetInventoryScanProductsParams | undefined => {
+        // A broken URL used to reach the wire as `/api/InventoryStocks/NaN/products`.
+        if (Number.isNaN(this.scanId())) return undefined;
+        return {
+          ...page,
+          ProductType: this.activeScanType(),
+          CategoryName: f.categoryName,
+          MetalType: f.metalType,
+          // Store and state only narrow the Surplus list; the other tabs ignore them.
+          StoreId: this.isSurplusView() ? f.storeId : undefined,
+          State: this.isSurplusView() ? f.state : undefined,
+        };
+      },
+      fetch: (params) => this.api.getInventoryScanProducts(this.scanId(), params),
+    });
   }
 
   private connectSse(scanId: number): void {
-    const es = new EventSource(`${this.apiBaseUrl}/api/InventoryStocks/qr/${scanId}/events`, {
-      withCredentials: true,
+    const es = openQrScanStream(scanId, {
+      initialState: (data) => this.liveData.set(data),
+      scanItem: (item) => this.liveData.update((d) => applyQrScanItem(d, item)),
+      participantJoined: (p) => this.liveData.update((d) => applyParticipantJoined(d, p)),
     });
 
-    es.addEventListener('initial-state', (e: MessageEvent) => {
-      const data = JSON.parse(e.data) as QrScanLiveDto;
-      this.liveData.set(data);
-    });
-
-    es.addEventListener('scan-item', (e: MessageEvent) => {
-      const item = JSON.parse(e.data) as QrScanItemDto;
-      this.liveData.update((d) => applyQrScanItem(d, item));
-    });
-
-    es.addEventListener('participant-joined', (e: MessageEvent) => {
-      const participant = JSON.parse(e.data) as ParticipantSummaryDto;
-      this.liveData.update((d) => applyParticipantJoined(d, participant));
-    });
-
+    // The scan finished elsewhere — drop the stream and re-read the now-final report.
     es.addEventListener('status-changed', () => {
       es.close();
       this.eventSource = null;
       this.resource.reload();
     });
-
-    es.onerror = () => {
-      // EventSource auto-reconnects on transient errors — no manual action needed.
-    };
 
     this.eventSource = es;
   }
@@ -326,31 +328,27 @@ export class InventoryScanReport {
         matchTotalCount: r.stockAtCount,
         breakdowns: bds
           .filter((bd) => bd.stockAtCount > 0)
-          .map(
-            (bd): PurityBreakdownEntry => ({
-              metalType: bd.metalType,
-              purity: bd.purity,
-              count: 0,
-              grossWeight: 0,
-              matchPercentage: Math.min(
-                100,
-                Math.round((bd.foundCount / bd.stockAtCount) * 1000) / 10,
-              ),
-            }),
-          ),
+          .map((bd): PurityBreakdownEntry => ({
+            metalType: bd.metalType,
+            purity: bd.purity,
+            count: 0,
+            grossWeight: 0,
+            matchPercentage: Math.min(
+              100,
+              Math.round((bd.foundCount / bd.stockAtCount) * 1000) / 10,
+            ),
+          })),
         categoryBreakdowns: cbds
           .filter((cb) => cb.stockAtCount > 0)
-          .map(
-            (cb): CategoryBreakdownEntry => ({
-              categoryName: cb.categoryName,
-              count: 0,
-              grossWeight: 0,
-              matchPercentage: Math.min(
-                100,
-                Math.round((cb.foundCount / cb.stockAtCount) * 1000) / 10,
-              ),
-            }),
-          ),
+          .map((cb): CategoryBreakdownEntry => ({
+            categoryName: cb.categoryName,
+            count: 0,
+            grossWeight: 0,
+            matchPercentage: Math.min(
+              100,
+              Math.round((cb.foundCount / cb.stockAtCount) * 1000) / 10,
+            ),
+          })),
       },
     ];
   });
@@ -380,14 +378,26 @@ export class InventoryScanReport {
     Math.max(0, this.participants().length - this.MAX_VISIBLE_AVATARS),
   );
 
+  /** `p-tabs` types its value `string | number | undefined`, so the tab click arrives untyped. Narrow
+   * it against the generated enum instead of asserting — a value that isn't a scan type is ignored
+   * rather than written into `activeScanType`, which `params` sends straight to the server. */
+  protected onTabChange(value: string | number | undefined): void {
+    const category = InventoryScanReport.SCAN_TYPES.find((t) => t === value);
+    if (category) this.selectCategory(category);
+  }
+
   selectCategory(category: InventoryScanProductType): void {
     this.activeScanType.set(category);
-    // Clear store/state filters when leaving the Surplus tab so they don't leak
-    // into Found/Missing queries on the next switch back.
+    // The tab is read inside `params`, so the refetch is automatic — but `first` is linked to the
+    // *filter* criteria, and a tab switch is not a filter change. Without this, leaving page 3 of
+    // Found for a five-row Missing list asks the server for page 3 of it and shows an empty table.
+    this.productsTable.first.set(0);
+    // Clear the Surplus-only filters on the way out so they don't come back when the user returns.
+    // The table still fetches once: the request this produces is unchanged, because those two
+    // fields are already dropped outside Surplus.
     if (category !== 'Surplus') {
-      this.filterForm.patchValue({ storeId: null, state: null }, { emitEvent: false });
+      this.criteria.update((c) => ({ ...c, storeId: null, state: null }));
     }
-    this.productsTable.reload();
   }
 
   openDetail(id: number): void {
@@ -400,8 +410,7 @@ export class InventoryScanReport {
   }
 
   onCancelScan(): void {
-    const numId = Number(this.id());
-    this.core.confirm.confirmAction(() => this.api.cancelQrScan(numId), {
+    this.confirm.confirmAction(() => this.api.cancelQrScan(this.scanId()), {
       header: this.t('inventory.scan.qr.confirmCancelTitle'),
       message: this.t('inventory.scan.qr.confirmCancelBody'),
       severity: 'error',

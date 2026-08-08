@@ -27,11 +27,6 @@ export class Home {
   private readonly subscriptionStore = inject(SubscriptionStore);
   protected readonly t = injectT();
 
-  readonly greeting = computed(() => {
-    const user = this.sessionStore.user();
-    return user?.firstName || user?.email?.split('@')[0] || this.t('home.userFallback');
-  });
-
   readonly quickActions = computed<QuickAction[]>(() => {
     // Flatten menu items (expand children, skip items without a route or the home link itself)
     const flat = getMenuItems(this.sessionStore, this.subscriptionStore, this.t)

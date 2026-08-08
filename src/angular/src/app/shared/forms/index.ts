@@ -14,10 +14,6 @@ export { FieldError } from './field-error';
 export { ResetOnDialogClose } from './reset-on-dialog-close';
 export { submitToApi } from './submit-to-api';
 
-// The reactive-forms counterpart to `FieldError`, for the screens still on `FormGroup`. Published
-// here for the same reason as everything else — seven features were reaching past the barrel by
-// file path, which is exactly what the barrel exists to stop. Goes when the last of them migrates.
-export { ReactiveFieldErrors } from './reactive-field-errors';
 export { matches, newPassword, requiredWhenTouched } from './validators';
 
 /**

@@ -1,15 +1,12 @@
-<div
-  class="h-full rounded-xl shadow-sm border p-3 sm:p-4 xl:p-3 hover:shadow-md transition-shadow flex flex-col"
-  [class]="colors().card"
->
+<app-stat-card [color]="data().iconColor">
   <!-- Header row: title + icon -->
   <div class="flex items-start justify-between mb-2">
-    <p class="text-xs sm:text-sm font-medium leading-snug" [class]="colors().title">
+    <p class="text-xs sm:text-sm font-medium leading-snug text-muted-color">
       {{ data().title }}
     </p>
+    <!-- --accent is set by app-stat-card and cascades, so the icon carries no colour logic. -->
     <div
-      class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ml-2 self-start"
-      [class]="colors().icon"
+      class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ml-2 self-start bg-(--accent)/15 text-(--accent)"
     >
       <i [class]="'pi ' + data().icon + ' text-lg sm:text-xl'"></i>
     </div>
@@ -18,11 +15,11 @@
   <!-- Main metric -->
   @if (isMatchCard()) {
     <div class="flex items-baseline justify-between gap-1 flex-wrap">
-      <span class="text-2xl sm:text-3xl font-bold" [class]="colors().value">
+      <span class="text-2xl sm:text-3xl font-bold text-color">
         {{ data().matchPercentage | number: '1.1-1' }}%
       </span>
       @if (data().matchFoundCount !== null && data().matchFoundCount !== undefined) {
-        <span class="font-medium shrink-0" [class]="colors().secondary">
+        <span class="font-medium shrink-0 text-muted-color">
           {{ data().matchFoundCount | number: '1.0-0' }}&nbsp;/&nbsp;{{
             data().matchTotalCount | number: '1.0-0'
           }}
@@ -31,11 +28,11 @@
     </div>
   } @else {
     <div class="flex items-baseline justify-between gap-1 flex-wrap">
-      <span class="text-2xl sm:text-3xl font-bold" [class]="colors().value">
+      <span class="text-2xl sm:text-3xl font-bold text-color">
         {{ data().count | number: '1.0-0' }}
       </span>
       @if (data().grossWeight) {
-        <span class="font-medium tabular-nums shrink-0" [class]="colors().secondary">
+        <span class="font-medium tabular-nums shrink-0 text-muted-color">
           {{ data().grossWeight | gram }} {{ t('common.gramUnit') }}
         </span>
       }
@@ -45,41 +42,42 @@
   <!-- Breakdown — purity + category rows share one grid so counts/weights align in the same
        columns. The grid renders even when empty, keeping the divider line on zero-value cards. -->
   <div
-    class="mt-2 pt-2 grid grid-cols-[1fr_auto_auto_auto] gap-x-0 gap-y-1 items-baseline"
-    [class]="separatorClass()"
+    class="mt-2 pt-2 grid grid-cols-[1fr_auto_auto_auto] gap-x-0 gap-y-1 items-baseline border-t border-(--accent)/25"
   >
     @for (item of breakdownItems(); track $index) {
       @if (item.kind === 'header') {
-        <p class="col-span-4 mt-1 text-xs font-semibold" [class]="colors().title">
+        <p class="col-span-4 mt-1 text-xs font-semibold text-muted-color">
           {{ item.label }}
         </p>
       } @else if (item.kind === 'divider') {
-        <div class="col-span-4 mt-1" [class]="separatorClass()"></div>
+        <div class="col-span-4 mt-1 border-t border-(--accent)/25"></div>
       } @else if (isMatchCard()) {
         <span
-          class="font-medium"
-          [class]="colors().secondary + (item.truncate ? ' truncate min-w-0' : '')"
+          class="font-medium text-muted-color"
+          [class.truncate]="item.truncate"
+          [class.min-w-0]="item.truncate"
           [title]="item.truncate ? (item.label ?? '') : null"
           >{{ item.label }}</span
         >
-        <span class="col-span-3 tabular-nums text-right font-semibold" [class]="colors().value"
+        <span class="col-span-3 tabular-nums text-right font-semibold text-color"
           >{{ item.matchPercentage | number: '1.1-1' }}%</span
         >
       } @else {
         <span
-          class="font-semibold"
-          [class]="colors().value + (item.truncate ? ' truncate min-w-0' : '')"
+          class="font-semibold text-color"
+          [class.truncate]="item.truncate"
+          [class.min-w-0]="item.truncate"
           [title]="item.truncate ? (item.label ?? '') : null"
           >{{ item.label }}</span
         >
-        <span class="pl-2 tabular-nums text-right font-medium" [class]="colors().secondary"
-          >{{ item.count | number: '1.0-0' }}</span
-        >
-        <span class="px-0.5 text-center opacity-40" [class]="colors().secondary">-</span>
-        <span class="tabular-nums text-right font-medium" [class]="colors().secondary"
+        <span class="pl-2 tabular-nums text-right font-medium text-muted-color">{{
+          item.count | number: '1.0-0'
+        }}</span>
+        <span class="px-0.5 text-center opacity-40 text-muted-color">-</span>
+        <span class="tabular-nums text-right font-medium text-muted-color"
           >{{ item.grossWeight | gram }} {{ t('common.gramUnit') }}</span
         >
       }
     }
   </div>
-</div>
+</app-stat-card>

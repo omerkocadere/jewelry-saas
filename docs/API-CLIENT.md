@@ -1,17 +1,15 @@
 # Generated API Client — Reference
 
-**Last Updated**: August 3, 2026
+**Last Updated**: August 8, 2026
 **Orval** 8.23.0 · **Angular** 22.1 · **TypeScript** 6.0 · **.NET** 10
 
 The frontend talks to the backend through a client generated from the running API's OpenAPI
 document. Nothing under `src/angular/src/app/core/api/` is hand-edited — it is overwritten on every
 regeneration.
 
-> **`api-client.ts` is frozen.** The old NSwag output is still on disk for the `features/` files not
-> yet moved, but the generator is gone — its config, its dotnet tool, its npm script and its docs were
-> all deleted, so that file can no longer be regenerated. It is deleted along with its last call
-> sites. **Write new code against Orval only, and never hand-patch `api-client.ts` to follow a
-> contract change — move the call site instead.**
+> **The NSwag migration is finished.** `api-client.ts` and every call site are gone, so
+> `core/api/` holds nothing but Orval output and `clean: true` may wipe it on each run. There is one
+> client, one shape, and no frozen file to work around.
 
 ---
 
@@ -51,7 +49,7 @@ export default defineConfig({
 | `mode`            | `tags-split` | One service per OpenAPI tag, one file each, so a lazy route only pulls in the operations it uses. The NSwag client was a single ~5900-line file every route had to load. |
 | `client`          | `angular`    | Emits `@Injectable({ providedIn: 'root' })` services around `HttpClient`; methods return `Observable`.                                                                   |
 | `retrievalClient` | `httpClient` | One shape per operation: a service method. The `httpResource` alternative is not emitted — see below.                                                                    |
-| `clean`           | `false`      | `clean` wipes the target folder, and the frozen `api-client.ts` still lives there. Turned on the day that file goes, so stale generated files can no longer linger.      |
+| `clean`           | `true`       | Wipes the target folder each run. Safe — and necessary — now that everything in it is generated: a renamed or dropped OpenAPI tag would otherwise leave its stale service behind.      |
 
 ### Why no generated `httpResource`
 
@@ -148,8 +146,8 @@ In production `apiUrl` is empty — the Angular build is served from the backend
 the interceptor is a no-op. In development it supplies the `localhost:5122` origin. It is scoped to
 `/api/` so Transloco's `assets/i18n/*.json` requests are left alone.
 
-`API_BASE_URL` is still provided in `app.config.ts` because the frozen `api-client.ts` injects it; it
-goes away with that file.
+The interceptor is the only base-URL mechanism left. `API_BASE_URL` was an NSwag injection token and
+went out of `app.config.ts` with `api-client.ts`.
 
 ---
 
@@ -238,7 +236,7 @@ A previous version of this file blamed the `xml` substring in the xlsx mime. Tha
 | Stage    | Scope                                                                                    | State       |
 | -------- | ---------------------------------------------------------------------------------------- | ----------- |
 | Aşama A  | `core/` + `shared/` on Orval; `apiBaseUrlInterceptor`; `npm run api`                     | done        |
-| Aşama B  | `features/` — the 9 `TableState` components and `tenant-settings` are done; 41 files still on `api-client.ts` | in progress |
+| Aşama B  | `features/` — all 20 remaining call sites moved over                                     | done        |
 | Aşama C  | NSwag's infrastructure removed: `nswag.json`, `NSWAG-SETUP.md`, the dotnet-tools manifest, `npm run nswag`, `NSWAG-CLIENT.md`, and the OpenAPI transformers that only existed to work around it | done |
-| Aşama C+ | Delete `api-client.ts` itself with its last call sites; drop the `API_BASE_URL` provider; set `clean: true` | pending |
+| Aşama C+ | `api-client.ts` (12,764 lines) deleted; `API_BASE_URL` provider dropped; `clean: true`   | done        |
 | Single read idiom | `retrievalClient` → `httpClient` (19 unused `.resource.ts` deleted); the 12 reads that faked "don't fetch" with `of([])`/`EMPTY` moved to `params → undefined` | done |

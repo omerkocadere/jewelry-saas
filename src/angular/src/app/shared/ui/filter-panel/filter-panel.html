@@ -1,24 +1,26 @@
 <p-card [pt]="{ root: { class: 'overflow-hidden' }, body: { class: '!p-0' } }">
+  <!-- `header` as an input, not a title inside #header: Panel derives the toggle button's
+       accessible name from it (`buttonAriaLabel = computed(() => this.header())`) and hangs the
+       content region's `aria-labelledby` off the id it renders. With only the template, both point
+       at nothing. The template still runs, right after the title, and carries the status chips. -->
   <p-panel
     [toggleable]="true"
     toggler="header"
+    [header]="t('common.filters')"
     [collapsed]="collapsed()"
     (collapsedChange)="collapsed.set($event!)"
     [pt]="{
       root: { class: 'border-0 shadow-none rounded-none' },
-      header: { class: 'cursor-pointer flex-wrap gap-y-2' },
+      header: { class: 'cursor-pointer flex-wrap gap-2' },
     }"
   >
     <ng-template #header>
       <span class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-        <i class="pi pi-filter text-muted-color"></i>
-        <span class="font-semibold">{{ t('common.filters') }}</span>
         @if (tableState.activeFilterCount(); as count) {
           <p-badge [value]="count" />
         }
-        <!-- Filtered result total. Gating on hasValue keeps it steady during reloads and hidden before
-             the first load — including when the result is legitimately empty, where a status-based gate
-             would briefly hide the zero-count label on every table interaction. -->
+        <!-- `hasValue`, not a status check: it holds the count steady through reloads, where a
+             status gate would blink the label off on every table interaction. -->
         @if (tableState.hasValue()) {
           <span class="text-muted-color whitespace-nowrap">
             {{ tableState.totalCount() | number }} {{ t('common.records') }}
@@ -43,8 +45,9 @@
         <button
           pButton
           severity="secondary"
-          [text]="true"
+          text
           size="small"
+          rounded
           [iconOnly]="mobile"
           [disabled]="exporting()"
           [attr.aria-busy]="exporting()"
@@ -60,10 +63,11 @@
 
       <button
         pButton
-        [severity]="active ? 'danger' : 'secondary'"
+        [severity]="active ? 'primary' : 'secondary'"
         [text]="!active"
         [outlined]="active"
         size="small"
+        rounded
         [iconOnly]="mobile"
         [attr.aria-label]="t('common.clearFilters')"
         (click)="onClearClick($event)"
@@ -74,12 +78,14 @@
         }
       </button>
 
-      <!-- Reload button: re-fetches data without resetting filters -->
+      <!-- Icon-only at every width, so the tooltip is its only visible label. -->
       <button
         pButton
         iconOnly
-        severity="secondary"
-        [text]="true"
+        severity="success"
+        text
+        rounded
+        size="small"
         [attr.aria-label]="t('common.refresh')"
         [pTooltip]="t('common.refresh')"
         tooltipPosition="bottom"

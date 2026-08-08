@@ -16,7 +16,7 @@
     @if (liveData(); as data) {
       <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between text-sm">
-          <span class="flex items-center gap-2 font-medium text-surface-700">
+          <span class="flex items-center gap-2 font-medium text-color">
             {{
               t('inventory.scan.qr.progressLabel', {
                 scanned: data.scannedUniqueProducts,
@@ -39,12 +39,12 @@
               />
             }
           </span>
-          <span class="text-surface-500">{{ progressPercent() }}%</span>
+          <span class="text-muted-color">{{ progressPercent() }}%</span>
         </div>
         <p-progressbar [value]="progressPercent()" [showValue]="false" />
       </div>
     } @else {
-      <div class="text-surface-500 text-sm">{{ t('common.loading') }}</div>
+      <div class="text-muted-color text-sm">{{ t('common.loading') }}</div>
     }
   </p-card>
 
@@ -62,40 +62,44 @@
               class="text-sm"
             />
           }
-          <p-button
+          <button
+            pButton
             type="button"
-            icon="pi pi-camera"
-            [label]="t('inventory.scan.qr.cameraButton')"
             severity="secondary"
             size="small"
             [outlined]="true"
             [disabled]="stopped()"
-            (onClick)="toggleCamera()"
-          />
-          <p-button
+            (click)="scanner.camera.toggle()"
+          >
+            <i class="pi pi-camera"></i>
+            {{ t('inventory.scan.qr.cameraButton') }}
+          </button>
+          <button
+            pButton
             type="button"
-            icon="pi pi-keyboard"
-            [label]="t('inventory.scan.qr.manualEntryButton')"
             severity="secondary"
             size="small"
             [outlined]="true"
             [disabled]="stopped()"
-            (onClick)="openManualEntry()"
-          />
+            (click)="openManualEntry()"
+          >
+            <i class="pi pi-keyboard"></i>
+            {{ t('inventory.scan.qr.manualEntryButton') }}
+          </button>
         </div>
       </p-card>
 
       <!-- Feed -->
       <p-card>
         <div class="flex flex-col gap-2">
-          <h2 class="text-sm font-semibold text-surface-700">
+          <h2 class="text-sm font-semibold text-color">
             {{ t('inventory.scan.qr.recentItemsTitle') }}
           </h2>
 
           @if (items().length === 0) {
             <div class="flex flex-col items-center justify-center py-12 gap-3">
-              <i class="pi pi-inbox text-5xl text-surface-300"></i>
-              <p class="text-surface-500 font-medium text-sm">
+              <i class="pi pi-inbox text-5xl text-muted-color"></i>
+              <p class="text-muted-color font-medium text-sm">
                 {{ t('inventory.scan.qr.emptyFeed') }}
               </p>
             </div>
@@ -108,20 +112,20 @@
                   [class.bg-yellow-50]="item.isDuplicate"
                   [class.border-sky-300]="!item.isDuplicate && item.isSurplus"
                   [class.bg-sky-50]="!item.isDuplicate && item.isSurplus"
-                  [class.border-surface-200]="!item.isDuplicate && !item.isSurplus"
+                  [class.border-surface]="!item.isDuplicate && !item.isSurplus"
                 >
                   <div
-                    class="w-12 h-12 rounded-md bg-surface-100 flex items-center justify-center shrink-0 overflow-hidden"
+                    class="w-12 h-12 rounded-md bg-emphasis flex items-center justify-center shrink-0 overflow-hidden"
                   >
                     @if (item.imageUrl) {
                       <img [src]="item.imageUrl" alt="" class="w-full h-full object-cover" />
                     } @else {
-                      <i class="pi pi-image text-surface-400"></i>
+                      <i class="pi pi-image text-muted-color"></i>
                     }
                   </div>
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2">
-                      <span class="font-mono font-bold text-surface-600">{{
+                      <span class="font-mono font-bold text-muted-color">{{
                         item.productCode
                       }}</span>
                       @if (item.isDuplicate) {
@@ -142,7 +146,7 @@
                         />
                       }
                     </div>
-                    <div class="text-sm text-surface-500 flex items-center gap-2">
+                    <div class="text-sm text-muted-color flex items-center gap-2">
                       <span>{{ item.scannedByLabel }}</span>
                       <span>·</span>
                       <span>{{ item.relativeTime }}</span>
@@ -159,7 +163,7 @@
     <!-- Right: participants + actions -->
     <div class="flex flex-col gap-4">
       <p-card>
-        <h2 class="text-sm font-semibold text-surface-700 mb-3">
+        <h2 class="text-sm font-semibold text-color mb-3">
           {{ t('inventory.scan.qr.participantsTitle') }}
         </h2>
         @if (participantsView().length) {
@@ -169,10 +173,10 @@
                 class="flex items-center justify-between gap-2 p-2 rounded-md border"
                 [class.border-primary-400]="isMe(p)"
                 [class.bg-primary-50]="isMe(p)"
-                [class.border-surface-200]="!isMe(p)"
+                [class.border-surface]="!isMe(p)"
               >
                 <div class="flex items-center gap-2 min-w-0">
-                  <i class="pi pi-user text-surface-500"></i>
+                  <i class="pi pi-user text-muted-color"></i>
                   <div class="flex flex-col min-w-0">
                     <span class="font-medium text truncate">
                       {{ p.displayName }}
@@ -183,7 +187,7 @@
                       }
                     </span>
                     @if (p.relativeTime) {
-                      <span class="text-sm text-surface-500">
+                      <span class="text-sm text-muted-color">
                         {{
                           t('inventory.scan.qr.lastScanLabel', {
                             time: p.relativeTime,
@@ -201,40 +205,40 @@
             }
           </div>
         } @else {
-          <div class="text-surface-500 text-sm">{{ t('inventory.scan.qr.noParticipants') }}</div>
+          <div class="text-muted-color text-sm">{{ t('inventory.scan.qr.noParticipants') }}</div>
         }
       </p-card>
 
       <p-card>
         <div class="flex flex-col gap-2">
           @if (canManage() && !stopped()) {
-            <p-button
+            <button pButton type="button" severity="success" [fluid]="true" (click)="onFinalize()">
+              <i class="pi pi-check"></i>
+              {{ t('inventory.scan.qr.finalizeButton') }}
+            </button>
+            <button
+              pButton
               type="button"
-              icon="pi pi-check"
-              [label]="t('inventory.scan.qr.finalizeButton')"
-              severity="success"
-              [fluid]="true"
-              (onClick)="onFinalize()"
-            />
-            <p-button
-              type="button"
-              icon="pi pi-times"
-              [label]="t('inventory.scan.qr.cancelButton')"
               severity="danger"
               [outlined]="true"
               [fluid]="true"
-              (onClick)="onCancel()"
-            />
+              (click)="onCancel()"
+            >
+              <i class="pi pi-times"></i>
+              {{ t('inventory.scan.qr.cancelButton') }}
+            </button>
           }
-          <p-button
+          <button
+            pButton
             type="button"
-            icon="pi pi-arrow-left"
-            [label]="t('inventory.scan.qr.backButton')"
             severity="secondary"
             [text]="true"
             [fluid]="true"
-            (onClick)="onBack()"
-          />
+            (click)="onBack()"
+          >
+            <i class="pi pi-arrow-left"></i>
+            {{ t('inventory.scan.qr.backButton') }}
+          </button>
         </div>
       </p-card>
     </div>
@@ -242,50 +246,49 @@
 </div>
 
 <!-- Camera modal -->
-<p-dialog
-  [(visible)]="cameraOpen"
-  [modal]="true"
-  [closable]="true"
-  [dismissableMask]="true"
-  [header]="t('inventory.scan.qr.cameraButton')"
-  [style]="{ width: '90vw', maxWidth: '500px' }"
-  (onHide)="closeCamera()"
+<app-dialog
+  [visible]="scanner.camera.active()"
+  (visibleChange)="scanner.camera.stop()"
+  [title]="t('inventory.scan.qr.cameraButton')"
+  icon="pi-camera"
 >
   <div class="flex flex-col items-center gap-3">
-    @if (cameraScanner.stream(); as stream) {
+    @if (scanner.camera.stream(); as stream) {
       <video
         #cameraVideo
         autoplay
         playsinline
         muted
         [srcObject]="stream"
-        (loadedmetadata)="onCameraVideoReady(cameraVideo)"
-        (canplay)="onCameraVideoReady(cameraVideo)"
+        (loadedmetadata)="scanner.camera.attach(cameraVideo)"
+        (canplay)="scanner.camera.attach(cameraVideo)"
         class="w-full rounded-md bg-black"
       ></video>
     }
-    @if (cameraScanner.error(); as error) {
-      <p-message severity="error" styleClass="w-full">{{ t(error) }}</p-message>
+    @if (scanner.camera.error(); as error) {
+      <p-message severity="error" class="w-full">{{ t(error) }}</p-message>
     }
   </div>
-</p-dialog>
+</app-dialog>
 
 <!-- Manual product code entry dialog -->
-<p-dialog
-  [header]="t('inventory.scan.qr.manualEntryTitle')"
-  [modal]="true"
+<app-dialog
+  [title]="t('inventory.scan.qr.manualEntryTitle')"
+  icon="pi-pencil"
   [(visible)]="manualEntryVisible"
-  [style]="{ width: '28rem' }"
-  (onHide)="closeManualEntry()"
+  width="max-w-md"
 >
   <div class="flex flex-col gap-1 pt-2">
-    <label for="qrManualProductCode" class="text-sm font-medium text-surface-700">
+    <label for="qrManualProductCode" class="text-sm font-medium text-color">
       {{ t('inventory.scan.qr.manualEntryLabel') }}
     </label>
+    <!-- `attr.maxlength`, not a property binding: this input carries no form directive, so there is
+         no `MaxLengthValidator` to bind to and `maxlength` is not a DOM property. -->
     <input
       pInputText
       #manualInput
       id="qrManualProductCode"
+      [attr.maxlength]="maxCodeLength"
       class="font-mono w-full"
       [placeholder]="t('inventory.scan.qr.manualEntryPlaceholder')"
       [value]="manualCode()"
@@ -294,20 +297,15 @@
     />
   </div>
 
-  <ng-template #footer>
+  <ng-template #dialogFooter>
     <div class="flex gap-2 justify-end">
-      <p-button
-        [label]="t('common.cancel')"
-        severity="secondary"
-        [outlined]="true"
-        (onClick)="closeManualEntry()"
-      />
-      <p-button
-        icon="pi pi-check"
-        [label]="t('common.submit')"
-        [disabled]="!manualCode().trim()"
-        (onClick)="submitManualEntry()"
-      />
+      <button pButton severity="secondary" [outlined]="true" (click)="closeManualEntry()">
+        {{ t('common.cancel') }}
+      </button>
+      <button pButton [disabled]="!manualCode().trim()" (click)="submitManualEntry()">
+        <i class="pi pi-check"></i>
+        {{ t('common.submit') }}
+      </button>
     </div>
   </ng-template>
-</p-dialog>
+</app-dialog>

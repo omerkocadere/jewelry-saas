@@ -1,71 +1,88 @@
 import { Component, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { form, maxLength } from '@angular/forms/signals';
 import { Router } from '@angular/router';
-import { InventoryStocksClient, Karat, StartQrScanCommand } from '@core/api/api-client';
+import { InventoryStocksService } from '@core/api/inventory-stocks/inventory-stocks.service';
+import type { Karat, StartQrScanCommand } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
-import { FieldErrors } from '@shared/components/field-errors/field-errors';
+import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { SelectModule } from 'primeng/select';
-import { TextareaModule } from 'primeng/textarea';
-import { finalize } from 'rxjs';
+import { Select } from 'primeng/select';
+import { Textarea } from 'primeng/textarea';
+import { tap } from 'rxjs';
 
 @Component({
   selector: 'app-qr-scan-start',
-  imports: [
-    ReactiveFormsModule,
-    PageHeader,
-    FieldErrors,
-    ButtonModule,
-    Card,
-    SelectModule,
-    TextareaModule,
-  ],
+  imports: [SIGNAL_FORM, PageHeader, ButtonDirective, Card, Select, Textarea],
   templateUrl: './qr-scan-start.html',
 })
 export class QrScanStart {
-  private readonly api = inject(InventoryStocksClient);
+  private readonly api = inject(InventoryStocksService);
   private readonly router = inject(Router);
-  private readonly fb = inject(NonNullableFormBuilder);
   protected readonly lookupData = inject(LookupData);
   protected readonly t = injectT();
-  protected readonly submitting = signal(false);
 
   // Gold karats only (silver out of scope). Static enum — no API call, unlike categories.
   protected readonly goldKaratOptions = KARAT_OPTIONS.filter((k) => k.metalType === 'Gold');
 
-  protected readonly form = this.fb.group({
-    storeId: [null as number | null, Validators.required],
+  private readonly scan = signal({
+    storeId: null as number | null,
     // Optional scopes: null = all. Category and karat are independent — both may be set (intersection).
-    categoryId: [null as number | null],
-    purity: [null as Karat | null],
-    notes: [null as string | null, Validators.maxLength(500)],
+    categoryId: null as number | null,
+    purity: null as Karat | null,
+    notes: '',
   });
 
-  protected onStart(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
+  protected readonly startForm = form(
+    this.scan,
+    (path) => {
+      requiredWhenTouched(path.storeId);
 
-    const command: StartQrScanCommand = {
-      storeId: this.form.value.storeId!,
-      categoryId: this.form.value.categoryId ?? undefined,
-      purity: this.form.value.purity ?? undefined,
-      notes: this.form.value.notes ?? undefined,
-    };
+      // The one rule in `StartQrScanCommandValidator` a dropdown cannot already satisfy — the other
+      // three are `GreaterThan(0)` on ids and a gold-only check the karat list enforces by omission.
+      maxLength(path.notes, 500);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const { storeId, categoryId, purity, notes } = this.scan();
 
-    this.submitting.set(true);
-    this.api
-      .startQrScan(command)
-      .pipe(finalize(() => this.submitting.set(false)))
-      .subscribe({
-        next: (scanId) => this.router.navigate(['/inventory/qr-scan', scanId]),
-      });
-  }
+          const command: StartQrScanCommand = {
+            // Non-null by validation — `submit()` touches the tree before it reads validity.
+            storeId: storeId!,
+            categoryId,
+            purity,
+            notes: notes || null,
+          };
+
+          // `submitToApi` drops the response body, and the body is the new session's id.
+          let scanId: number | undefined;
+
+          const failure = await submitToApi(field, (o) =>
+            this.api.startQrScan(command, o).pipe(
+              tap((id) => {
+                scanId = id;
+              }),
+            ),
+          );
+          if (failure) return failure;
+
+          // The session exists from here on, and a retry could only come back "this store already
+          // has an active scan". `FormRoot.onSubmit` calls `submit()` without a catch, so an
+          // escaping rejection would leave the user on a re-enabled form with no message at all.
+          try {
+            await this.router.navigate(['/inventory/qr-scan', scanId]);
+            return undefined;
+          } catch {
+            return { kind: 'server', message: this.t('inventory.scan.qr.genericError') };
+          }
+        },
+      },
+    },
+  );
 
   protected onCancel(): void {
     this.router.navigate(['/inventory']);

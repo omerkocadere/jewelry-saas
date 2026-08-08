@@ -1,4 +1,4 @@
-import { Karat } from '@core/api/api-client';
+import type { Karat } from '@core/api/models';
 import {
   KARAT_OPTIONS,
   deriveCostFromWorkmanship,

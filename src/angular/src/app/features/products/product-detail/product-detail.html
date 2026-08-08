@@ -1,30 +1,23 @@
-@let headerBtnDt =
-  {
-    'text.primary.hover.background': 'transparent',
-    'text.primary.active.background': 'transparent',
-  };
-
 @if (drawerMode()) {
   <!-- Drawer mode: PrimeNG renders its own X close button via #header + #content slots -->
   <p-drawer
+    appScrollBlocker
     [visible]="visible() !== false"
     (visibleChange)="visible.set($event)"
     (onHide)="onDrawerHide()"
     [fullScreen]="true"
     [blockScroll]="true"
     [closeOnEscape]="false"
-    styleClass="product-detail-drawer"
-    [pt]="{
+      [pt]="{
       root: { style: { borderRight: 'none', boxShadow: 'none' } },
-      header: { class: 'h-16 xl:h-12 bg-surface-0 dark:bg-surface-950 shrink-0 border-none' },
+      header: { class: 'h-16 xl:h-12 bg-content shrink-0 border-none' },
       title: { class: 'flex-1 flex' },
       content: {
-        class: 'p-0 flex flex-col min-h-0 overflow-hidden bg-surface-0 dark:bg-surface-950',
+        class: 'p-0 flex flex-col min-h-0 overflow-hidden bg-content',
       },
       pcCloseButton: {
         root: {
-          class:
-            'text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80',
+          class: 'text-muted-color hover:text-color',
           style:
             '--p-button-text-secondary-hover-background: transparent; --p-button-text-secondary-active-background: transparent',
         },
@@ -40,34 +33,38 @@
     <ng-container *ngTemplateOutlet="shellContent" />
   </div>
 
-  <app-whatsapp-button size="lg" floating />
+  <app-whatsapp-button floating />
 }
 
 <!-- Page-mode shell: wraps shared templates and adds the navigation close button -->
 <ng-template #shellContent>
-  <div class="flex flex-col h-full bg-surface-0 dark:bg-surface-950 overflow-hidden">
+  <div class="flex flex-col h-full bg-content overflow-hidden">
     <header class="flex items-center h-16 xl:h-12">
       <ng-container *ngTemplateOutlet="headerActions" />
       <!-- Close: page mode only — drawer uses PrimeNG's native X button -->
-      <p-button
-        icon="pi pi-times"
+      <button
+        pButton
+        iconOnly
         variant="text"
         size="large"
         [rounded]="true"
-        styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
-        [dt]="headerBtnDt"
-        (onClick)="close()"
-      />
+        class="text-muted-color hover:text-color"
+        [dt]="noHoverFill"
+        [attr.aria-label]="t('common.close')"
+        (click)="close()"
+      >
+        <i class="pi pi-times"></i>
+      </button>
     </header>
     <ng-container *ngTemplateOutlet="mainContent" />
   </div>
 </ng-template>
 
-<!-- Shared: brand logo + home / theme / edit action buttons (no close — added by each consumer) -->
+<!-- Shared: brand logo + home / edit action buttons (no close — added by each consumer) -->
 <ng-template #headerActions>
   <button
     type="button"
-    class="flex items-center gap-3 min-w-0 mr-auto cursor-pointer hover:opacity-80 transition-opacity duration-200"
+    class="flex items-center gap-3 min-w-0 mr-auto py-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
     (click)="goHome()"
   >
     <!-- Lucide Gem icon (pi-gem does not exist in PrimeIcons) -->
@@ -78,62 +75,65 @@
       stroke-width="2"
       stroke-linecap="round"
       stroke-linejoin="round"
-      class="size-5 text-primary-700 shrink-0"
+      class="size-5 text-accent-primary shrink-0"
       aria-hidden="true"
     >
       <path d="M6 3h12l4 6-10 12L2 9Z" />
       <path d="M11 3 8 9l4 12 4-12-3-6" />
       <path d="M2 9h20" />
     </svg>
-    <span class="text-primary-700 tracking-[0.25em] font-light uppercase leading-tight"
+    <span class="text-accent-primary tracking-[0.25em] font-light uppercase leading-tight"
       >KUYUMSMART</span
     >
   </button>
-  <div class="flex items-center gap-0 xl:gap-1">
-    <p-button
-      icon="pi pi-home"
+  <div class="flex items-center gap-1">
+    <button
+      pButton
+      iconOnly
       variant="text"
       size="large"
       [rounded]="true"
-      styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
-      [dt]="headerBtnDt"
-      [ariaLabel]="t('common.home')"
-      (onClick)="goHome()"
-    />
-    <p-button
-      [icon]="theme.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
-      variant="text"
-      size="large"
-      [rounded]="true"
-      styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
-      [dt]="headerBtnDt"
-      (onClick)="theme.toggle()"
-    />
+      class="text-muted-color hover:text-color"
+      [dt]="noHoverFill"
+      [attr.aria-label]="t('common.home')"
+      (click)="goHome()"
+    >
+      <i class="pi pi-home"></i>
+    </button>
     @if (showAdminFeatures()) {
       @if (images().length > 0) {
-        <!-- AI Studio product path: render from an existing gallery photo, one-click link back.
-        <p-button
-          icon="pi pi-sparkles"
+        <!-- AI Studio product path: render from an existing gallery photo, one-click link back. -->
+        <button
+          pButton
+          iconOnly
           variant="text"
           size="large"
           [rounded]="true"
-          styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
-          [dt]="headerBtnDt"
-          [ariaLabel]="t('productDetail.aiStudio')"
+          class="text-muted-color hover:text-color"
+          [dt]="noHoverFill"
+          [attr.aria-label]="t('productDetail.aiStudio')"
           [pTooltip]="t('productDetail.aiStudio')"
           tooltipPosition="bottom"
-          (onClick)="openAiStudio()"
-        /> -->
+          (click)="openAiStudio()"
+        >
+          <i class="pi pi-sparkles"></i>
+        </button>
       }
-      <p-button
-        icon="pi pi-pen-to-square"
+      <button
+        pButton
+        iconOnly
         variant="text"
         size="large"
         [rounded]="true"
-        styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
-        [dt]="headerBtnDt"
-        (onClick)="openEditDialog()"
-      />
+        class="text-muted-color hover:text-color"
+        [dt]="noHoverFill"
+        [attr.aria-label]="t('productDetail.editProduct')"
+        [pTooltip]="t('productDetail.editProduct')"
+        tooltipPosition="bottom"
+        (click)="openEditDialog()"
+      >
+        <i class="pi pi-pen-to-square"></i>
+      </button>
     }
   </div>
 </ng-template>
@@ -142,14 +142,14 @@
 <ng-template #mainContent>
   <!-- Tenant identity strip -->
   <div
-    class="shrink-0 h-8 flex items-center justify-center bg-radial-[ellipse_50%_100%_at_center] from-primary-400 from-0% via-primary-500 via-50% to-primary-700 to-100%"
+    class="shrink-0 h-8 flex items-center justify-center px-4 bg-radial-[ellipse_50%_100%_at_center] from-primary-400 from-0% via-primary-500 via-50% to-primary-700 to-100%"
   >
-    <span class="font-light text-2xl tracking-[0.2em] uppercase truncate leading-none">
+    <span class="min-w-0 font-light text-2xl tracking-[0.2em] uppercase truncate leading-none">
       {{ product()?.tenantName }}
     </span>
   </div>
   <!-- min-h-0 prevents flex children from overflowing their parent -->
-  <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden text-surface-900 dark:text-white">
+  <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden text-color">
     <div class="max-w-9xl mx-auto">
       <ng-container *ngTemplateOutlet="productContent" />
     </div>
@@ -165,46 +165,26 @@
         <div class="lg:w-1/2 flex items-center justify-center p-8 lg:p-10">
           <p-skeleton
             width="100%"
-            class="rounded-2xl bg-surface-200 dark:bg-white/5"
+            class="rounded-2xl bg-emphasis"
             height="clamp(280px, 55vh, 540px)"
           />
         </div>
         <div class="lg:w-1/2 flex flex-col gap-6 p-8 lg:py-14 lg:px-16">
-          <p-skeleton
-            width="60%"
-            height="2.5rem"
-            class="rounded-xl bg-surface-200 dark:bg-white/5"
-          />
+          <p-skeleton width="60%" height="2.5rem" class="rounded-xl bg-emphasis" />
           <div class="flex flex-col gap-3">
             @for (item of [1, 2, 3]; track item) {
-              <p-skeleton
-                width="100%"
-                height="1rem"
-                class="rounded-xl bg-surface-200 dark:bg-white/5"
-              />
+              <p-skeleton width="100%" height="1rem" class="rounded-xl bg-emphasis" />
             }
           </div>
           <div class="grid grid-cols-2 gap-x-8 gap-y-6 mt-4">
             @for (item of [1, 2, 3, 4, 5, 6]; track item) {
               <div class="flex flex-col gap-2">
-                <p-skeleton
-                  width="40%"
-                  height="0.7rem"
-                  class="rounded bg-surface-200 dark:bg-white/5"
-                />
-                <p-skeleton
-                  width="70%"
-                  height="1.25rem"
-                  class="rounded-lg bg-surface-200 dark:bg-white/5"
-                />
+                <p-skeleton width="40%" height="0.7rem" class="rounded bg-emphasis" />
+                <p-skeleton width="70%" height="1.25rem" class="rounded-lg bg-emphasis" />
               </div>
             }
           </div>
-          <p-skeleton
-            width="50%"
-            height="3.5rem"
-            class="rounded-2xl bg-surface-200 dark:bg-white/5 mt-4"
-          />
+          <p-skeleton width="50%" height="3.5rem" class="rounded-2xl bg-emphasis mt-4" />
         </div>
       </div>
     }
@@ -216,10 +196,10 @@
           <i class="pi pi-exclamation-triangle text-7xl text-primary"></i>
 
           <div>
-            <h2 class="text-2xl font-light text-surface-700 dark:text-white/80 mb-2">
+            <h2 class="text-2xl font-light text-color mb-2">
               {{ t('productDetail.notFound') }}
             </h2>
-            <p class="text-surface-500 dark:text-white/40 text-sm leading-relaxed">
+            <p class="text-muted-color text-sm leading-relaxed">
               {{ t('productDetail.notFoundMessage') }}
             </p>
           </div>
@@ -241,19 +221,17 @@
         <div class="flex flex-col items-center gap-6 text-center max-w-sm">
           <i class="pi pi-file-edit text-7xl text-primary"></i>
           <div>
-            <h2 class="text-2xl font-light text-surface-700 dark:text-white/80 mb-2">
+            <h2 class="text-2xl font-light text-color mb-2">
               {{ t('productDetail.draftStatus') }}
             </h2>
-            <p class="text-surface-500 dark:text-white/40 text-sm leading-relaxed">
+            <p class="text-muted-color text-sm leading-relaxed">
               {{ t('productDetail.draftMessage') }}
             </p>
           </div>
-          <p-button
-            [label]="t('productDetail.editProduct')"
-            icon="pi pi-pencil"
-            (onClick)="openEditDialog()"
-            size="large"
-          />
+          <button pButton (click)="openEditDialog()" size="large">
+            <i class="pi pi-pencil"></i>
+            {{ t('productDetail.editProduct') }}
+          </button>
         </div>
       </div>
     }
@@ -262,12 +240,12 @@
     @case ('draft-readonly') {
       <div class="min-h-[60vh] flex items-center justify-center p-8">
         <div class="flex flex-col items-center gap-6 text-center max-w-sm">
-          <i class="pi pi-lock text-7xl text-surface-400 dark:text-white/30"></i>
+          <i class="pi pi-lock text-7xl text-muted-color"></i>
           <div>
-            <h2 class="text-2xl font-light text-surface-700 dark:text-white/80 mb-2">
+            <h2 class="text-2xl font-light text-color mb-2">
               {{ t('productDetail.draftStatus') }}
             </h2>
-            <p class="text-surface-500 dark:text-white/40 text-sm leading-relaxed">
+            <p class="text-muted-color text-sm leading-relaxed">
               {{ t('productDetail.unpublished') }}
             </p>
           </div>
@@ -292,46 +270,51 @@
             class="relative lg:w-1/2 lg:sticky lg:top-0 lg:self-start flex flex-col items-center justify-center p-5 lg:p-7 xl:p-10"
           >
             @if (images().length > 0) {
-              <p-galleria
-                [value]="images()"
-                [numVisible]="galleriaNumVisible()"
-                [circular]="true"
-                [showItemNavigators]="images().length > 1"
-                [showThumbnails]="images().length > 1"
-                [showThumbnailNavigators]="false"
-                [responsiveOptions]="galleriaResponsiveOptions()"
-                class="w-full"
-                [pt]="galleriaPassThrough"
-              >
-                <ng-template #item let-image>
-                  <div
-                    class="relative w-full rounded-2xl overflow-hidden"
-                    style="height: clamp(280px, 65dvh, 740px)"
-                  >
-                    <img
-                      [ngSrc]="image.largeUrl"
-                      fill
-                      disableOptimizedSrcset
-                      [priority]="true"
-                      [alt]="p.code"
-                      class="object-contain"
-                    />
-                  </div>
-                </ng-template>
-                <ng-template #thumbnail let-image>
-                  <div
-                    class="rounded-lg overflow-hidden opacity-50 hover:opacity-100 transition-opacity duration-300"
-                  >
-                    <img [src]="image.smallUrl" [alt]="p.code" class="w-full h-14 object-cover" />
-                  </div>
-                </ng-template>
-              </p-galleria>
+              <!-- PrimeNG's Gallery "Thumbnails" example, unmodified apart from the data it binds. -->
+              <p-gallery class="h-150!">
+                <p-gallery-backdrop></p-gallery-backdrop>
+                <!-- The example leaves these unlabelled; PrimeNG's own accessibility notes for
+                     Gallery say to name them ("Use aria-label attributes on buttons to provide
+                     accessible names"), and they carry nothing but an icon. -->
+                <button pGalleryPrev [attr.aria-label]="t('common.previous')">
+                  <svg data-p-icon="chevron-left"></svg>
+                </button>
+                <button pGalleryNext [attr.aria-label]="t('common.next')">
+                  <svg data-p-icon="chevron-right"></svg>
+                </button>
+                <p-gallery-content>
+                  @for (image of images(); track image.largeUrl) {
+                    <p-gallery-item>
+                      <img [src]="image.largeUrl" [alt]="p.code" />
+                    </p-gallery-item>
+                  }
+                </p-gallery-content>
+                <p-gallery-footer>
+                  <p-gallery-thumbnail>
+                    <p-gallery-thumbnail-content>
+                      @for (image of images(); track image.largeUrl; let i = $index) {
+                        <p-gallery-thumbnail-item [index]="i">
+                          <!-- An empty text alternative, because the slide this selects already
+                               carries the product code and the thumbnail only repeats it. PrimeNG's
+                               example leaves the attribute off, which our a11y lint rejects. -->
+                          <img
+                            [attr.draggable]="false"
+                            [src]="image.smallUrl"
+                            alt=""
+                            class="h-full w-full object-cover"
+                          />
+                        </p-gallery-thumbnail-item>
+                      }
+                    </p-gallery-thumbnail-content>
+                  </p-gallery-thumbnail>
+                </p-gallery-footer>
+              </p-gallery>
             } @else {
               <div
-                class="w-full flex items-center justify-center bg-surface-100 dark:bg-surface-900 rounded-2xl border border-surface-100 dark:border-white/5"
+                class="w-full flex items-center justify-center bg-emphasis rounded-2xl border border-surface"
                 style="height: clamp(280px, 55vh, 540px)"
               >
-                <div class="flex flex-col items-center gap-3 text-surface-300 dark:text-white/20">
+                <div class="flex flex-col items-center gap-3 text-muted-color">
                   <i class="pi pi-image text-6xl"></i>
                   <span class="text-xs tracking-widest uppercase">{{
                     t('productDetail.noImage')
@@ -346,7 +329,7 @@
                 class="absolute inset-0 flex items-center justify-center pointer-events-none z-10 overflow-hidden"
               >
                 <div
-                  class="bg-red-600/90 text-white text-2xl lg:text-3xl font-bold tracking-[0.35em] uppercase px-8 py-3 -rotate-12 shadow-2xl rounded-sm select-none"
+                  class="bg-stamp-error text-white text-2xl lg:text-3xl font-bold tracking-[0.35em] uppercase px-8 py-3 -rotate-12 shadow-2xl rounded-sm select-none"
                 >
                   {{ t('productDetail.soldBadge') }}
                 </div>
@@ -359,7 +342,7 @@
                 class="absolute inset-0 flex items-center justify-center pointer-events-none z-10 overflow-hidden"
               >
                 <div
-                  class="bg-gray-700/90 text-white text-2xl lg:text-3xl font-bold tracking-[0.35em] uppercase px-8 py-3 -rotate-12 shadow-2xl rounded-sm select-none flex items-center gap-3"
+                  class="bg-stamp-secondary text-white text-2xl lg:text-3xl font-bold tracking-[0.35em] uppercase px-8 py-3 -rotate-12 shadow-2xl rounded-sm select-none flex items-center gap-3"
                 >
                   <i class="pi pi-trash"></i>
                   {{ t('productDetail.trashedBadge') }}
@@ -373,7 +356,7 @@
                 class="absolute inset-0 flex items-center justify-center pointer-events-none z-10 overflow-hidden"
               >
                 <div
-                  class="bg-amber-600/90 text-white text-2xl lg:text-3xl font-bold tracking-[0.35em] uppercase px-8 py-3 -rotate-12 shadow-2xl rounded-sm select-none flex items-center gap-3"
+                  class="bg-stamp-warn text-white text-2xl lg:text-3xl font-bold tracking-[0.35em] uppercase px-8 py-3 -rotate-12 shadow-2xl rounded-sm select-none flex items-center gap-3"
                 >
                   <i class="pi pi-inbox"></i>
                   {{ t('productDetail.archivedBadge') }}
@@ -388,9 +371,9 @@
               background: linear-gradient(
                 180deg,
                 transparent 0%,
-                #b8952a 20%,
-                #d4af37 50%,
-                #b8952a 80%,
+                color-mix(in srgb, var(--p-primary-600) 100%, transparent) 20%,
+                var(--p-primary-400) 50%,
+                color-mix(in srgb, var(--p-primary-600) 100%, transparent) 80%,
                 transparent 100%
               );
             "
@@ -401,12 +384,12 @@
             @if (p.productName) {
               <div>
                 <h1
-                  class="text-3xl xl:text-4xl font-light tracking-wider text-surface-900 dark:text-white leading-tight mb-2"
+                  class="text-3xl xl:text-4xl font-light tracking-wider text-color leading-tight mb-2"
                 >
                   {{ p.productName }}
                 </h1>
                 @if (p.description) {
-                  <p class="text-surface-600 dark:text-white/60 text-sm leading-relaxed mt-2">
+                  <p class="text-muted-color text-sm leading-relaxed mt-2">
                     {{ p.description }}
                   </p>
                 }
@@ -416,39 +399,39 @@
             <!-- Description (shown here only when productName is absent) -->
             @if (!p.productName && p.description) {
               <div>
-                <p class="text-surface-600 dark:text-white/60 text-sm leading-relaxed">
+                <p class="text-muted-color text-sm leading-relaxed">
                   {{ p.description }}
                 </p>
               </div>
             }
 
             <!-- Specs Grid -->
-            <div class="border-t border-surface-200 dark:border-white/10 pt-6">
+            <div class="border-t border-surface pt-6">
               <div class="grid grid-cols-2 gap-x-5 gap-y-3 xl:gap-x-8 xl:gap-y-6">
                 <!-- Store — always first -->
                 <div>
                   <span
-                    class="block text-[10px] text-primary-700 uppercase tracking-[0.25em] mb-1.5 font-medium"
+                    class="block text-[10px] text-accent-primary uppercase tracking-[0.25em] mb-1.5 font-medium"
                   >
                     {{ t('productDetail.store') }}
                   </span>
-                  <span class="text-surface-800 dark:text-white font-light tracking-widest">
+                  <span class="text-color font-light tracking-widest">
                     {{ p.storeName }}
                   </span>
                 </div>
                 @for (item of productDetails(); track item.label) {
                   <div>
                     <span
-                      class="block text-[10px] text-primary-700 uppercase tracking-[0.25em] mb-1.5 font-medium"
+                      class="block text-[10px] text-accent-primary uppercase tracking-[0.25em] mb-1.5 font-medium"
                     >
                       {{ item.label }}
                     </span>
-                    <span class="text-surface-800 dark:text-white font-light tracking-widest">
+                    <span class="text-color font-light tracking-widest">
                       @switch (item.type) {
                         @case ('currency') {
                           {{ item.value | appCurrency: item.currencyCode }}
                           @if (item.provider) {
-                            <span class="text-[9px] text-surface-400 dark:text-white/30 ml-1"
+                            <span class="text-[9px] text-muted-color ml-1"
                               >({{ item.provider }})</span
                             >
                           }
@@ -456,7 +439,9 @@
                         @case ('text') {
                           {{ item.value ?? '—' }}
                         }
-                        @default {
+                        <!-- Every variant is spelled out, so a new one renders nothing until it is
+                             given an arm — rather than silently arriving here as a weight. -->
+                        @case ('weight') {
                           {{ item.value | gram }} {{ t('common.gramUnit') }}
                         }
                       }
@@ -467,17 +452,15 @@
             </div>
 
             <!-- Price + Sell/Available Button — same row -->
-            <div
-              class="flex items-end justify-between gap-4 border-t border-surface-200 dark:border-white/10 pt-6"
-            >
+            <div class="flex items-end justify-between gap-4 border-t border-surface pt-6">
               <div class="flex-1">
                 <p
-                  class="text-[10px] text-surface-500 dark:text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
+                  class="text-[10px] text-muted-color uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
                 >
                   {{ t('productDetail.priceLabel') }}
                 </p>
                 <div
-                  class="text-4xl lg:text-5xl xl:text-6xl leading-none tracking-wider text-primary-600"
+                  class="text-4xl lg:text-5xl xl:text-6xl leading-none tracking-wider text-accent-primary"
                 >
                   {{ p.price | appCurrency: p.currencyCode }}
                 </div>
@@ -486,21 +469,20 @@
               <!-- Sell / Make Available actions — admin only -->
               @if (showMarkSoldFeatures() && (p.state === 'Active' || p.state === 'Sold')) {
                 @if (p.state === 'Active') {
-                  <p-button
-                    [label]="t('productDetail.markAsSold')"
-                    icon="pi pi-tag"
-                    severity="success"
-                    (onClick)="confirmMarkAsSold()"
-                    class="shrink-0"
-                  />
+                  <button pButton severity="success" (click)="confirmMarkAsSold()" class="shrink-0">
+                    <i class="pi pi-tag"></i>
+                    {{ t('productDetail.markAsSold') }}
+                  </button>
                 } @else {
-                  <p-button
-                    [label]="t('productDetail.markAsAvailable')"
-                    icon="pi pi-replay"
+                  <button
+                    pButton
                     severity="warn"
-                    (onClick)="confirmMarkAsAvailable()"
+                    (click)="confirmMarkAsAvailable()"
                     class="shrink-0"
-                  />
+                  >
+                    <i class="pi pi-replay"></i>
+                    {{ t('productDetail.markAsAvailable') }}
+                  </button>
                 }
               }
             </div>
@@ -508,41 +490,41 @@
             <!-- Sale Info Card — admin only, visible when product is Sold -->
             @if (showSaleInfo()) {
               <div
-                class="border border-amber-200 dark:border-amber-800/30 rounded-2xl p-4 bg-amber-50/50 dark:bg-amber-950/20"
+                class="border border-accent-primary-surface-edge rounded-2xl p-4 bg-accent-primary-surface"
               >
                 <p
-                  class="text-[10px] text-amber-700 dark:text-amber-400 uppercase tracking-[0.3em] font-medium mb-3"
+                  class="text-[10px] text-accent-primary uppercase tracking-[0.3em] font-medium mb-3"
                 >
                   {{ t('productDetail.saleInfo') }}
                 </p>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <span
-                      class="block text-[10px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                      class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
                     >
                       {{ t('productDetail.soldPrice') }}
                     </span>
-                    <span class="text-surface-800 dark:text-white font-light tracking-wider">
+                    <span class="text-color font-light tracking-wider">
                       {{ p.soldPrice | appCurrency: p.soldCurrencyCode }}
                     </span>
                   </div>
                   <div>
                     <span
-                      class="block text-[10px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                      class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
                     >
                       {{ t('productDetail.soldBy') }}
                     </span>
-                    <span class="text-surface-800 dark:text-white font-light tracking-wider">
+                    <span class="text-color font-light tracking-wider">
                       {{ p.soldByUserFullName ?? '—' }}
                     </span>
                   </div>
                   <div>
                     <span
-                      class="block text-[10px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                      class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
                     >
                       {{ t('productDetail.soldAt') }}
                     </span>
-                    <span class="text-surface-800 dark:text-white font-light tracking-wider">
+                    <span class="text-color font-light tracking-wider">
                       {{ p.soldAt ? (p.soldAt | date: 'short') : '—' }}
                     </span>
                   </div>

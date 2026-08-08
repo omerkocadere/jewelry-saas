@@ -76,6 +76,115 @@ export const KuyumPreset = definePreset(Aura, {
         success: 'light-dark({green.600}, {green.400})',
         help: 'light-dark({purple.600}, {purple.400})',
       },
+
+      /**
+       * The tinted-panel background that goes behind an `accent-*` text/icon (a table row's state,
+       * a dashboard alert, a badge) — never a bare opacity suffix at the call site (`bg-accent-warn/10`).
+       * That leaves the percentage to whoever writes the next call site, and light and dark need
+       * different math to read the same weight, not one flat number: verified against PrimeNG's own
+       * Message component, which does exactly this split — light mode takes the palette's already-pale
+       * `.50` stop at near-full opacity (never actually translucent), dark mode mixes the `.400` stop
+       * down to 16%. `accentSurface` is that pair, precomputed once per colour instead of guessed at
+       * each of the app's 20-odd tinted panels.
+       */
+      accentSurface: {
+        primary:
+          'light-dark(color-mix(in srgb, {primary.50}, transparent 5%), color-mix(in srgb, {primary.400}, transparent 84%))',
+        error:
+          'light-dark(color-mix(in srgb, {red.50}, transparent 5%), color-mix(in srgb, {red.400}, transparent 84%))',
+        /**
+         * Yellow, not orange. PrimeNG's own severity system isn't one hue per state — Button, Tag
+         * and Badge all render `warn` in orange (`aura-compat/button`: `background:
+         * light-dark({orange.500}, {orange.400})`), but Message — the tinted-*panel* reference this
+         * whole family is modeled on — renders `warn` in yellow (`aura-compat/message`: `background:
+         * light-dark(color-mix(in srgb,{yellow.50}, transparent 5%), color-mix(in srgb,
+         * {yellow.500}, transparent 84%))`). Orange at 16% over a near-black dark panel
+         * (`{surface.900}`) composites to a muddy coffee-brown (#3c2c20) — there's too little light
+         * left in the mix for the hue to read as a warning colour at all. Yellow at the same 16%
+         * still lands dark (16%-over-near-black always will), but reads as a warm olive/mustard
+         * instead of brown (#3a3118) — the same distinction PrimeNG draws between a solid warn chip
+         * and a warn banner. `accent.warn` stays orange: every standalone use (icons, dots, table
+         * cells) matches Button/Tag/Badge, and orange text still clears AA on this bg (5.68:1 dark,
+         * measured against `{orange.400}`).
+         */
+        warn: 'light-dark(color-mix(in srgb, {yellow.50}, transparent 5%), color-mix(in srgb, {yellow.400}, transparent 84%))',
+        info: 'light-dark(color-mix(in srgb, {blue.50}, transparent 5%), color-mix(in srgb, {blue.400}, transparent 84%))',
+        success:
+          'light-dark(color-mix(in srgb, {green.50}, transparent 5%), color-mix(in srgb, {green.400}, transparent 84%))',
+        help: 'light-dark(color-mix(in srgb, {purple.50}, transparent 5%), color-mix(in srgb, {purple.400}, transparent 84%))',
+      },
+
+      /**
+       * The border that pairs with `accentSurface` — a distinct stop (not a fraction of the same
+       * background) so it reads as an edge instead of blending into the tint, same two-stop split
+       * PrimeNG's Message uses for its own border.
+       */
+      accentSurfaceEdge: {
+        primary: 'light-dark({primary.200}, color-mix(in srgb, {primary.700}, transparent 64%))',
+        error: 'light-dark({red.200}, color-mix(in srgb, {red.700}, transparent 64%))',
+        /** Follows `accentSurface.warn` to yellow — an edge has to stay in its own surface's hue. */
+        warn: 'light-dark({yellow.200}, color-mix(in srgb, {yellow.700}, transparent 64%))',
+        info: 'light-dark({blue.200}, color-mix(in srgb, {blue.700}, transparent 64%))',
+        success: 'light-dark({green.200}, color-mix(in srgb, {green.700}, transparent 64%))',
+        help: 'light-dark({purple.200}, color-mix(in srgb, {purple.700}, transparent 64%))',
+      },
+
+      /**
+       * Categorical colours — six more hues for things that need to look *different from each
+       * other* (category chips, store tags) but carry no success/warn/error meaning. Kept out of
+       * `accent` on purpose: mixing "this state is bad" red with "this is just category #3" red
+       * would make every alert in the app suspect. Stops picked the same way as `accent` — each
+       * verified at 4.5:1 (WCAG AA) against both `bg-page` and `bg-content` in light, and against
+       * both in dark at `.400`; `indigo`/`pink`/`fuchsia`/`teal`/`cyan`/`lime` needed `.700` in
+       * light (`.600` fell short on at least one surface — e.g. pink.600 is 4.39:1 on `bg-page`,
+       * under the 4.5 bar), `indigo.600` was the one exception that already cleared both.
+       */
+      category: {
+        teal: 'light-dark({teal.700}, {teal.400})',
+        cyan: 'light-dark({cyan.700}, {cyan.400})',
+        indigo: 'light-dark({indigo.600}, {indigo.400})',
+        pink: 'light-dark({pink.700}, {pink.400})',
+        fuchsia: 'light-dark({fuchsia.700}, {fuchsia.400})',
+        lime: 'light-dark({lime.700}, {lime.400})',
+      },
+
+      /** Same tinted-panel pair as `accentSurface`/`accentSurfaceEdge`, for the `category` colours. */
+      categorySurface: {
+        teal: 'light-dark(color-mix(in srgb, {teal.50}, transparent 5%), color-mix(in srgb, {teal.400}, transparent 84%))',
+        cyan: 'light-dark(color-mix(in srgb, {cyan.50}, transparent 5%), color-mix(in srgb, {cyan.400}, transparent 84%))',
+        indigo:
+          'light-dark(color-mix(in srgb, {indigo.50}, transparent 5%), color-mix(in srgb, {indigo.400}, transparent 84%))',
+        pink: 'light-dark(color-mix(in srgb, {pink.50}, transparent 5%), color-mix(in srgb, {pink.400}, transparent 84%))',
+        fuchsia:
+          'light-dark(color-mix(in srgb, {fuchsia.50}, transparent 5%), color-mix(in srgb, {fuchsia.400}, transparent 84%))',
+        lime: 'light-dark(color-mix(in srgb, {lime.50}, transparent 5%), color-mix(in srgb, {lime.400}, transparent 84%))',
+      },
+
+      categorySurfaceEdge: {
+        teal: 'light-dark({teal.200}, color-mix(in srgb, {teal.700}, transparent 64%))',
+        cyan: 'light-dark({cyan.200}, color-mix(in srgb, {cyan.700}, transparent 64%))',
+        indigo: 'light-dark({indigo.200}, color-mix(in srgb, {indigo.700}, transparent 64%))',
+        pink: 'light-dark({pink.200}, color-mix(in srgb, {pink.700}, transparent 64%))',
+        fuchsia: 'light-dark({fuchsia.200}, color-mix(in srgb, {fuchsia.700}, transparent 64%))',
+        lime: 'light-dark({lime.200}, color-mix(in srgb, {lime.700}, transparent 64%))',
+      },
+
+      /**
+       * A solid, full-strength background for a graphic marker that carries its own white label —
+       * the "SOLD" / "RESERVED" stamp on a product photo. Deliberately **not** `light-dark()`: like
+       * `--color-whatsapp`, a stamp is a fixed graphic, not a themed surface, so it must not shift
+       * tone between schemes. The stop is chosen for white text specifically — `red.600` (the
+       * `accent.error` stop) is only 4.83:1 with white, and `orange.600` (`accent.warn`) fails
+       * outright at 3.56:1; `.700` clears white AA on both with real margin (6.47:1 / 5.18:1).
+       */
+      stamp: {
+        error: '{red.700}',
+        warn: '{orange.700}',
+        /** `green.600` is only 3.30:1 with white — `.700` is the first stop that clears AA (5.02:1). */
+        success: '{green.700}',
+        /** The "TRASHED" stamp — neutral, so it borrows the fixed surface ramp rather than a hue. */
+        secondary: '{surface.700}',
+      },
     },
   },
 });

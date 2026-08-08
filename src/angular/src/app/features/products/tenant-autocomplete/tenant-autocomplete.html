@@ -1,0 +1,8 @@
+<app-entity-autocomplete
+  [(value)]="value"
+  [disabled]="disabled()"
+  (touch)="touch.emit()"
+  [searchFn]="searchFn"
+  optionLabel="name"
+  [placeholder]="t('tenantAutocomplete.placeholder')"
+/>

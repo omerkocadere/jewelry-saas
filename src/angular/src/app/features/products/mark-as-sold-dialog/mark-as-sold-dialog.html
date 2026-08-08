@@ -1,81 +1,72 @@
-<p-dialog
+<app-dialog
   [visible]="visible()"
   (visibleChange)="visible.set($event)"
-  [header]="t('productDetail.markAsSoldDialog.title')"
-  [modal]="true"
-  [closable]="!saving()"
-  [draggable]="false"
-  [resizable]="false"
-  styleClass="w-full max-w-lg min-h-[320px]"
-  contentStyleClass="min-h-[120px]"
-  [closeOnEscape]="!saving()"
+  [title]="t('productDetail.markAsSoldDialog.title')"
+  icon="pi-shopping-cart"
+  [busy]="saleForm().submitting()"
+  submitFor="markAsSoldForm"
+  [submitLabel]="t('productDetail.markAsSoldDialog.confirm')"
+  submitIcon="pi-tag"
+  submitSeverity="success"
 >
-  <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-3 pt-2">
-    <div class="flex flex-row gap-4 items-end">
-      <div class="flex-1">
+  <!-- `min-h` on the form, not the panel: the currency toggle's options load a frame late and the
+       dialog would otherwise resize under the cursor. -->
+  <form id="markAsSoldForm" [formRoot]="saleForm" class="flex min-h-30 flex-col gap-3 pt-2">
+    <!-- Stacked on a phone: side by side, the three-option currency toggle refuses to shrink and
+         leaves the price — the field this dialog exists for — about a third of the row. -->
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+      <div class="flex min-w-0 flex-1 flex-col gap-2">
         <p-floatlabel variant="on">
           <p-inputnumber
-            id="salePrice"
-            formControlName="salePrice"
+            inputId="salePrice"
             mode="decimal"
             [maxFractionDigits]="2"
-            [min]="0.01"
             fluid
             size="large"
-            [invalid]="form.controls.salePrice.invalid && form.controls.salePrice.touched"
+            [locale]="locale"
+            [formField]="saleForm.salePrice"
           />
           <label for="salePrice">{{ t('productDetail.markAsSoldDialog.priceLabel') }}</label>
         </p-floatlabel>
+        <app-field-error
+          [field]="saleForm.salePrice"
+          [label]="t('productDetail.markAsSoldDialog.priceLabel')"
+        />
       </div>
 
-      <div class="flex flex-col gap-1 shrink-0">
-        <span id="sold-currency-label" class="text-xs text-surface-500">{{
+      <div class="flex shrink-0 flex-col gap-1">
+        <span id="sold-currency-label" class="text-xs text-muted-color">{{
           t('productDetail.markAsSoldDialog.currencyLabel')
         }}</span>
         <p-selectbutton
-          formControlName="currencyCode"
+          ariaLabelledBy="sold-currency-label"
           [options]="currencyOptions"
           optionLabel="label"
           optionValue="value"
+          [allowEmpty]="false"
           size="small"
+          [formField]="saleForm.currencyCode"
         />
       </div>
     </div>
 
     @if (defaultPrice() > 0) {
-      <p-button
-        [label]="t('productDetail.markAsSoldDialog.useDefaultPrice')"
+      <button
+        pButton
+        type="button"
         severity="secondary"
         [text]="true"
         size="small"
-        icon="pi pi-bolt"
-        (onClick)="fillDefaultPrice()"
-        [disabled]="saving()"
-        styleClass="self-start"
-      />
+        (click)="fillDefaultPrice()"
+        [disabled]="saleForm().submitting()"
+        class="self-start"
+      >
+        <i class="pi pi-bolt"></i>
+        {{ t('productDetail.markAsSoldDialog.useDefaultPrice') }}
+      </button>
     }
-  </form>
 
-  <ng-template #footer>
-    <p-button
-      [label]="t('productDetail.markAsSoldDialog.cancel')"
-      severity="secondary"
-      (onClick)="cancel()"
-      [disabled]="saving()"
-      variant="outlined"
-    />
-    <p-button
-      [label]="t('productDetail.markAsSoldDialog.issueInvoice')"
-      icon="pi pi-file-edit"
-      severity="info"
-      [disabled]="true"
-    />
-    <p-button
-      [label]="t('productDetail.markAsSoldDialog.confirm')"
-      icon="pi pi-tag"
-      severity="success"
-      [loading]="saving()"
-      (onClick)="submit()"
-    />
-  </ng-template>
-</p-dialog>
+    <!-- A rejected sale that belongs to no single field -->
+    <app-field-error [field]="saleForm" />
+  </form>
+</app-dialog>

@@ -1,0 +1,20 @@
+@if (showMultiSelect()) {
+  <p-select
+    [multiple]="true"
+    [formField]="field()"
+    [options]="users()"
+    optionLabel="fullName"
+    optionValue="id"
+    [placeholder]="placeholder()"
+    [filter]="true"
+    [showClear]="true"
+    class="w-full"
+  />
+} @else {
+  <app-user-autocomplete
+    [value]="singleId()"
+    (valueChange)="onSingleChange($event)"
+    [placeholder]="placeholder()"
+    class="w-full"
+  />
+}

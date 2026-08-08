@@ -135,12 +135,18 @@ type ErasedSource<TDto> = TableSource<TDto, unknown, Record<string, unknown>>;
  * ```ts
  * // providers: [TableState]
  * readonly table = inject(TableState<TenantDto>);
- * private readonly criteria = rawValueSignal(this.filterForm);
+ *
+ * // The Signal Forms model *is* the criteria — `connectSource` takes a plain Signal, no bridge.
+ * // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
+ * // would let one screen's cleared arrays alias the next one's.
+ * private static defaults() { return { searchTerm: null as string | null }; }
+ * private readonly criteria = signal(Tenants.defaults());
+ * protected readonly filterForm = form(this.criteria);   // a filter form has no validators
  *
  * constructor() {
  *   this.table.connectSource({
  *     criteria: this.criteria,
- *     clear: () => this.filterForm.reset(),
+ *     clear: () => this.criteria.set(Tenants.defaults()),
  *     params: (f, page): GetAllTenantsParams => ({ ...page, SearchTerm: f.searchTerm }),
  *     fetch: (params) => this.tenants.getAllTenants(params),
  *   });

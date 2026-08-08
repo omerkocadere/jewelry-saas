@@ -5,32 +5,38 @@
   />
 
   <p-card>
-    <form [formGroup]="form" (ngSubmit)="onStart()" class="flex flex-col gap-4">
+    <form [formRoot]="startForm" class="flex flex-col gap-4">
       <div class="flex flex-col gap-1">
-        <label for="storeId" class="text-sm font-medium text-surface-700">
+        <!-- A span, not a label: p-select puts its combobox role on a span, not a labelable
+             element, so `for` would bind to nothing. `ariaLabelledBy` is the association that
+             actually reaches a screen reader. -->
+        <span id="storeIdLabel" class="text-sm font-medium text-color">
           {{ t('inventory.scan.qr.startStoreLabel') }}
-        </label>
+        </span>
         <p-select
           inputId="storeId"
-          formControlName="storeId"
+          ariaLabelledBy="storeIdLabel"
           [options]="lookupData.stores()"
           optionLabel="name"
           optionValue="id"
           [placeholder]="t('inventory.scan.qr.startStorePlaceholder')"
           [filter]="true"
-          appendTo="body"
           class="w-full"
+          [formField]="startForm.storeId"
         />
-        <app-field-errors for="storeId" [label]="t('inventory.scan.qr.startStoreLabel')" />
+        <app-field-error
+          [field]="startForm.storeId"
+          [label]="t('inventory.scan.qr.startStoreLabel')"
+        />
       </div>
 
       <div class="flex flex-col gap-1">
-        <label for="categoryId" class="text-sm font-medium text-surface-700">
+        <span id="categoryIdLabel" class="text-sm font-medium text-color">
           {{ t('inventory.scan.qr.startCategoryLabel') }}
-        </label>
+        </span>
         <p-select
           inputId="categoryId"
-          formControlName="categoryId"
+          ariaLabelledBy="categoryIdLabel"
           [options]="lookupData.categories()"
           optionLabel="name"
           optionValue="id"
@@ -38,65 +44,74 @@
           [placeholder]="t('inventory.scan.qr.startCategoryPlaceholder')"
           [filter]="true"
           [showClear]="true"
-          appendTo="body"
           class="w-full"
+          [formField]="startForm.categoryId"
         />
         <!-- Empty selection (cleared) means "all products in the store". -->
-        <small class="text-surface-400">{{ t('inventory.scan.qr.startCategoryHint') }}</small>
+        <small class="text-muted-color">{{ t('inventory.scan.qr.startCategoryHint') }}</small>
+        <app-field-error
+          [field]="startForm.categoryId"
+          [label]="t('inventory.scan.qr.startCategoryLabel')"
+        />
       </div>
 
       <div class="flex flex-col gap-1">
-        <label for="purity" class="text-sm font-medium text-surface-700">
+        <span id="purityLabel" class="text-sm font-medium text-color">
           {{ t('inventory.scan.qr.startKaratLabel') }}
-        </label>
+        </span>
         <p-select
           inputId="purity"
-          formControlName="purity"
+          ariaLabelledBy="purityLabel"
           [options]="goldKaratOptions"
           optionLabel="label"
           optionValue="value"
           [placeholder]="t('inventory.scan.qr.startKaratPlaceholder')"
           [filter]="true"
           [showClear]="true"
-          appendTo="body"
           class="w-full"
+          [formField]="startForm.purity"
         />
         <!-- Empty selection (cleared) means "all karats". Independent of the category scope. -->
-        <small class="text-surface-400">{{ t('inventory.scan.qr.startKaratHint') }}</small>
+        <small class="text-muted-color">{{ t('inventory.scan.qr.startKaratHint') }}</small>
+        <app-field-error
+          [field]="startForm.purity"
+          [label]="t('inventory.scan.qr.startKaratLabel')"
+        />
       </div>
 
       <div class="flex flex-col gap-1">
-        <label for="notes" class="text-sm font-medium text-surface-700">
+        <label for="notes" class="text-sm font-medium text-color">
           {{ t('inventory.scan.qr.startNotesLabel') }}
         </label>
+        <!-- No `maxlength` attribute: `maxLength(path.notes, 500)` is `MAX_LENGTH` metadata, which
+             `[formField]` writes onto the native property itself. -->
         <textarea
           pTextarea
           id="notes"
-          formControlName="notes"
           [placeholder]="t('inventory.scan.qr.startNotesPlaceholder')"
           [autoResize]="true"
           rows="2"
           class="w-full resize-none"
+          [formField]="startForm.notes"
         ></textarea>
-        <app-field-errors for="notes" [label]="t('inventory.scan.qr.startNotesLabel')" />
+        <app-field-error
+          [field]="startForm.notes"
+          [label]="t('inventory.scan.qr.startNotesLabel')"
+        />
       </div>
 
+      <!-- A rejected start that belongs to no single field -->
+      <app-field-error [field]="startForm" />
+
       <div class="flex items-center justify-end gap-2 pt-2">
-        <p-button
-          type="button"
-          [label]="t('inventory.scan.qr.backButton')"
-          severity="secondary"
-          [outlined]="true"
-          icon="pi pi-arrow-left"
-          (onClick)="onCancel()"
-        />
-        <p-button
-          type="submit"
-          [label]="t('inventory.scan.qr.startButton')"
-          icon="pi pi-play"
-          [loading]="submitting()"
-          [disabled]="submitting()"
-        />
+        <button pButton type="button" severity="secondary" [outlined]="true" (click)="onCancel()">
+          <i class="pi pi-arrow-left"></i>
+          {{ t('inventory.scan.qr.backButton') }}
+        </button>
+        <button pButton type="submit" [disabled]="startForm().submitting()">
+          <i [class]="startForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-play'"></i>
+          {{ t('inventory.scan.qr.startButton') }}
+        </button>
       </div>
     </form>
   </p-card>

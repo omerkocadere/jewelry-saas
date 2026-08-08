@@ -1,6 +1,6 @@
-import { Karat, MetalType, ProductState } from '@core/api/api-client';
+import type { Karat, MetalType, PricingMode, ProductState } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
-import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
+import { TagSeverity } from 'primeng/types/tag';
 
 export interface KaratOption {
   label: string;
@@ -74,8 +74,13 @@ export function isValidWorkmanship(rate: number): boolean {
  * `cost = workmanship + finenessMark(purity)`. Returns `null` when either input is missing.
  * This is the forward half of the product form's cost↔workmanship relationship.
  */
-export function deriveCostFromWorkmanship(workmanship: number | null, purity: Karat | null): number | null {
-  return workmanship !== null && purity !== null ? workmanship + getKaratFinenessMark(purity) : null;
+export function deriveCostFromWorkmanship(
+  workmanship: number | null,
+  purity: Karat | null,
+): number | null {
+  return workmanship !== null && purity !== null
+    ? workmanship + getKaratFinenessMark(purity)
+    : null;
 }
 
 /**
@@ -100,7 +105,7 @@ export function fromMilyem(milyem: number | null | undefined): number | null {
   return milyem == null ? null : milyem / 1000;
 }
 
-const PRODUCT_STATE_SEVERITY: Record<ProductState, PrimeNGTagSeverity> = {
+const PRODUCT_STATE_SEVERITY: Record<ProductState, TagSeverity> = {
   Draft: 'info',
   Active: 'success',
   Archived: 'warn',
@@ -121,8 +126,34 @@ export function getProductStateLabel(t: TranslateFn, state: ProductState): strin
   return key ? t(key) : t('products.state.unknown');
 }
 
-export function getProductStateSeverity(state: ProductState): PrimeNGTagSeverity {
+export function getProductStateSeverity(state: ProductState): TagSeverity {
   return PRODUCT_STATE_SEVERITY[state] ?? 'info';
+}
+
+// The two remaining product enums, as `Record`s for the same reason as the state map above: a member
+// added to the generated union fails the build here instead of silently dropping out of a dropdown.
+const PRICING_MODE_KEY: Record<PricingMode, string> = {
+  GramBased: 'productForm.pricingModeGramBased',
+  FixedCost: 'productForm.pricingModeFixedCost',
+};
+
+const METAL_TYPE_KEY: Record<MetalType, string> = {
+  Gold: 'productForm.metalTypeGold',
+  Silver: 'productForm.metalTypeSilver',
+};
+
+export function getPricingModeOptions(t: TranslateFn): { label: string; value: PricingMode }[] {
+  return (Object.keys(PRICING_MODE_KEY) as PricingMode[]).map((value) => ({
+    label: t(PRICING_MODE_KEY[value]),
+    value,
+  }));
+}
+
+export function getMetalTypeOptions(t: TranslateFn): { label: string; value: MetalType }[] {
+  return (Object.keys(METAL_TYPE_KEY) as MetalType[]).map((value) => ({
+    label: t(METAL_TYPE_KEY[value]),
+    value,
+  }));
 }
 
 export function getProductStateOptions(t: TranslateFn): { label: string; value: ProductState }[] {

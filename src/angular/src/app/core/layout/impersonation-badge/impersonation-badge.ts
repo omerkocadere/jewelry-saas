@@ -28,11 +28,11 @@ import { Tooltip } from 'primeng/tooltip';
     // shadow, max-width — so the two mounts can't drift apart again.
     //
     // Surface, border and text all derive from one accent token. This was a numbered stop — a fixed
-    // tone — so it stayed a bright cream box in the middle of a dark screen. An opacity tint of
-    // `accent-warn` instead: it already holds the right stop per scheme, and a translucent wash of
-    // it reads as a warning over either surface without a second colour to keep in step.
+    // tone — so it stayed a bright cream box in the middle of a dark screen. `accent-warn-surface` /
+    // `accent-warn-surface-edge` instead: the tinted-panel pair already holds the right stop per
+    // scheme, so it reads as a warning over either surface without a second colour to keep in step.
     class:
-      'flex items-center gap-2 px-2.5 py-2 rounded-xl bg-accent-warn/10 border border-accent-warn/30 overflow-hidden',
+      'flex items-center gap-2 px-2.5 py-2 rounded-xl bg-accent-warn-surface border border-accent-warn-surface-edge overflow-hidden',
   },
 })
 export class ImpersonationBadge {

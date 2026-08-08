@@ -591,7 +591,7 @@ src/angular/src/app/
 │   ├── media/          → CameraManager, camera scanner
 │   ├── constants/      → API endpoints, app roles, error codes, alert severities + appearance table,
 │   │                     role display table (label key + tag severity, precedence order)
-│   ├── utils/          → form.utils (controlSignal, rawValueSignal), local-storage, media-query signal,
+│   ├── utils/          → form.utils (isFilterValueActive), local-storage, media-query signal,
 │   │                     navigation reset, modal history, view transition, url, SSE, relative-time
 │   └── data/           → LookupData (categories, karats, stores)
 ├── features/
@@ -611,9 +611,9 @@ src/angular/src/app/
     │                     AlertDialog, FlagSelect, ImagePreview, DecorativeLine, WhatsappButton
     │                     — the one folder for reusable components, barrel at index.ts
     ├── forms/          → SIGNAL_FORM bundle, submitToApi (Signal Forms → API errors), validators,
-    │                     ValidationMessage; the reactive-* pair serves the screens still on FormGroup
+    │                     ValidationMessage — every form is on Signal Forms; no FormGroup remains
     ├── pipes/          → AppCurrencyPipe, GramPipe (locale-aware gram formatting)
-    ├── utils/          → DateRangeBinding, image compression, phone helpers
+    ├── utils/          → date-range helpers, image compression, phone helpers
     ├── types/          → LabeledOption/FlagOption, PaletteColor
     └── constants/      → Currency constants
 ```
@@ -713,7 +713,7 @@ cd src/angular && npm run api
 
 > **Never edit anything under** `src/angular/src/app/core/api/` — it is regenerated.
 
-> For Orval configuration, generated shapes, base-URL handling, and the reads-vs-commands rule, see [API-CLIENT.md](API-CLIENT.md). The retired NSwag output (`api-client.ts`) is frozen in the same folder until its last call sites move over.
+> For Orval configuration, generated shapes, base-URL handling, and the reads-vs-commands rule, see [API-CLIENT.md](API-CLIENT.md). Orval is the only client — the retired NSwag output (`api-client.ts`) was deleted with its last call sites.
 
 ---
 

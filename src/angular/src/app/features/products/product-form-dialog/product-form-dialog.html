@@ -1,17 +1,15 @@
-<p-dialog
+<app-dialog
   [(visible)]="visible"
-  [modal]="true"
-  [breakpoints]="{ '960px': '75vw', '640px': '90vw' }"
-  [style]="{ width: '50vw' }"
-  [draggable]="false"
-  [resizable]="false"
-  [closable]="false"
-  (onHide)="onDialogHide()"
+  [title]="dialogTitle()"
+  [editMode]="isEditMode()"
+  [dismissable]="false"
+  [busy]="busy()"
+  [submitDisabled]="!submitEnabled()"
+  submitFor="productForm"
+  [submitLabel]="isEditMode() ? t('productForm.update') : t('productForm.create')"
+  width="max-w-4xl"
+  (closed)="onDialogHide()"
 >
-  <ng-template #header>
-    <app-dialog-header [editMode]="isEditMode()" [title]="dialogTitle()" />
-  </ng-template>
-
   <!-- Usage Indicator (Create mode only) -->
   @if (!isEditMode() && productUsage(); as usage) {
     <div class="mb-4">
@@ -27,30 +25,28 @@
   <!-- Upload Progress Indicator (Sticky at dialog top for mobile visibility) -->
   @if (upload.active()) {
     <div class="sticky top-0 z-10 -mx-5 mb-5">
-      <p-card class="bg-blue-50 border-0 border-b-2 border-blue-200 rounded-none">
+      <p-card class="bg-accent-info-surface border-0 border-b-2 border-accent-info-surface-edge rounded-none">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
             @if (upload.processing()) {
-              <p-progressSpinner
-                [style]="{ width: '24px', height: '24px' }"
-                strokeWidth="4"
-                animationDuration="1s"
-              />
+              <p-progressspinner class="w-6 h-6" strokeWidth="4" animationDuration="1s" />
             } @else {
-              <i class="pi pi-upload text-xl text-blue-600 animate-pulse"></i>
+              <i class="pi pi-upload text-xl text-accent-info animate-pulse"></i>
             }
             <div>
-              <p class="font-semibold text-blue-900 text-sm">{{ uploadPhaseText() }}</p>
+              <p class="font-semibold text-accent-info text-sm">{{ uploadPhaseText() }}</p>
               @if (!upload.processing() && upload.speed()) {
-                <p class="text-xs text-blue-600 font-mono">{{ upload.speed() }}</p>
+                <p class="text-xs text-accent-info font-mono">{{ upload.speed() }}</p>
               }
             </div>
           </div>
-          <span class="text-2xl font-bold text-blue-700 font-mono">{{ upload.progress() }}%</span>
+          <span class="text-2xl font-bold text-accent-info font-mono"
+            >{{ upload.progress() }}%</span
+          >
         </div>
 
-        <p-progressbar [value]="upload.progress()" [showValue]="true" [style]="{ height: '10px' }" />
-        <div class="flex items-center gap-2 mt-3 text-xs text-blue-700">
+        <p-progressbar class="h-2.5" [value]="upload.progress()" [showValue]="true" />
+        <div class="flex items-center gap-2 mt-3 text-xs text-accent-info">
           @if (upload.processing()) {
             <i class="pi pi-image"></i>
             <span>{{ t('productForm.uploadOptimizing') }}</span>
@@ -63,58 +59,59 @@
     </div>
   }
 
-  <form [formGroup]="productForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
+  <form id="productForm" [formRoot]="productForm" class="flex flex-col gap-4 mt-2">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <!-- Category -->
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-select
             inputId="categoryId"
-            formControlName="categoryId"
+            [ariaLabel]="t('productForm.category')"
             [options]="lookup.categories()"
             optionLabel="name"
             optionValue="id"
             [loading]="lookup.categoriesLoading()"
             class="w-full"
+            [formField]="productForm.categoryId"
+            (onChange)="onCategoryChange($event.value)"
           />
           <label for="categoryId">{{ t('productForm.category') }}</label>
         </p-floatlabel>
-        <app-field-errors for="categoryId" [label]="t('productForm.category')" />
+        <app-field-error [field]="productForm.categoryId" [label]="t('productForm.category')" />
       </div>
 
-      <!-- Measurement Value (category-specific) -->
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-inputnumber
-            inputId="measurementValue"
-            formControlName="measurementValue"
-            mode="decimal"
-            [minFractionDigits]="0"
-            [maxFractionDigits]="2"
-            [min]="categoryMeasurementMin()"
-            [max]="categoryMeasurementMax()"
-            [maxlength]="6"
-            [useGrouping]="false"
-            class="w-full"
-          />
-          <label for="measurementValue">{{ measurementLabel() }}</label>
-        </p-floatlabel>
-        <app-field-errors for="measurementValue" [label]="measurementLabel()" />
-      </div>
+      <!-- Measurement Value — shown exactly when the category defines one, which is also when the
+           schema requires it: `hidden()` decides both. -->
+      @if (!productForm.measurementValue().hidden()) {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-inputnumber
+              inputId="measurementValue"
+              mode="decimal"
+              [minFractionDigits]="0"
+              [maxFractionDigits]="2"
+              [useGrouping]="false"
+              class="w-full"
+              [locale]="locale"
+              [formField]="productForm.measurementValue"
+            />
+            <label for="measurementValue">{{ measurementLabel() }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="productForm.measurementValue" [label]="measurementLabel()" />
+        </div>
+      }
 
       <!-- Category Changed — Code Regeneration Prompt (edit mode only) -->
-      @if (isEditMode() && categoryCodeChanged()) {
+      @if (!productForm.regenerateCode().hidden()) {
         <div class="md:col-span-2 min-w-0">
-          <p-message severity="warn" styleClass="w-full">
+          <p-message severity="warn" class="w-full">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
               <span class="text-sm">{{ t('productForm.categoryChangedPrompt') }}</span>
               <div class="flex items-center gap-2 shrink-0">
                 <p-checkbox
                   inputId="regenerateCode"
                   [binary]="true"
-                  [ngModel]="shouldRegenerateCode()"
-                  [ngModelOptions]="{ standalone: true }"
-                  (onChange)="shouldRegenerateCode.set($event.checked)"
+                  [formField]="productForm.regenerateCode"
                 />
                 <label for="regenerateCode" class="text-sm font-medium cursor-pointer select-none">
                   {{ t('productForm.categoryChangedConfirm') }}
@@ -130,130 +127,124 @@
         <p-floatlabel variant="on">
           <p-select
             inputId="pricingMode"
-            formControlName="pricingMode"
+            [ariaLabel]="t('productForm.pricingMode')"
             [options]="pricingModeOptions()"
             optionLabel="label"
             optionValue="value"
             class="w-full"
+            [formField]="productForm.pricingMode"
           />
           <label for="pricingMode">{{ t('productForm.pricingMode') }}</label>
         </p-floatlabel>
-        <app-field-errors for="pricingMode" [label]="t('productForm.pricingMode')" />
+        <app-field-error [field]="productForm.pricingMode" [label]="t('productForm.pricingMode')" />
       </div>
+
       <!-- Metal Type (gram bazlı) -->
-      @if (selectedPricingMode() === 'GramBased') {
+      @if (!productForm.metalType().hidden()) {
         <div class="flex flex-col gap-2">
           <p-floatlabel variant="on">
             <p-select
               inputId="metalType"
-              formControlName="metalType"
+              [ariaLabel]="t('productForm.metalType')"
               [options]="metalTypeOptions()"
               optionLabel="label"
               optionValue="value"
               class="w-full"
+              [formField]="productForm.metalType"
+              (onChange)="onMetalTypeChange($event.value)"
             />
             <label for="metalType">{{ t('productForm.metalType') }}</label>
           </p-floatlabel>
-          <app-field-errors for="metalType" [label]="t('productForm.metalType')" />
+          <app-field-error [field]="productForm.metalType" [label]="t('productForm.metalType')" />
         </div>
       }
 
       <!-- Purity (gram bazlı) -->
-      @if (selectedPricingMode() === 'GramBased') {
+      @if (!productForm.purity().hidden()) {
         <div class="flex flex-col gap-2">
           <p-floatlabel variant="on">
             <p-select
               inputId="purity"
-              formControlName="purity"
+              [ariaLabel]="t('productForm.purity')"
               [options]="purityOptions()"
               optionLabel="label"
               optionValue="value"
               class="w-full"
+              [formField]="productForm.purity"
+              (onChange)="onPurityChange($event.value)"
             />
             <label for="purity">{{ t('productForm.purity') }}</label>
           </p-floatlabel>
-          <app-field-errors for="purity" [label]="t('productForm.purity')" />
+          <app-field-error [field]="productForm.purity" [label]="t('productForm.purity')" />
         </div>
       }
 
-      <!-- Gross Weight (gram bazlı) -->
-      @if (selectedPricingMode() === 'GramBased') {
+      <!-- Gross & Net Weight (gram bazlı) -->
+      @if (!productForm.grossWeight().hidden()) {
         <div class="flex flex-col gap-2">
           <p-floatlabel variant="on">
-            <p-inputNumber
+            <p-inputnumber
               inputId="grossWeight"
-              formControlName="grossWeight"
               [minFractionDigits]="0"
               [maxFractionDigits]="3"
-              [min]="0.001"
-              [max]="99999"
               [step]="0.001"
               class="w-full"
+              [locale]="locale"
+              [formField]="productForm.grossWeight"
+              (onInput)="onGrossWeightInput($event.value)"
             />
             <label for="grossWeight">{{ t('productForm.grossWeight') }}</label>
           </p-floatlabel>
-          <app-field-errors
-            for="grossWeight"
+          <app-field-error
+            [field]="productForm.grossWeight"
             [label]="t('productForm.grossWeight')"
-            [formErrorKeys]="['netWeightExceedsGrossWeight']"
-            [customMessages]="{
-              netWeightExceedsGrossWeight: t('validation.netWeightExceedsGrossWeight'),
-            }"
           />
         </div>
 
-        <!-- Net Weight (gram bazlı) -->
         <div class="flex flex-col gap-2">
           <p-floatlabel variant="on">
-            <p-inputNumber
+            <p-inputnumber
               inputId="netWeight"
-              formControlName="netWeight"
               [minFractionDigits]="0"
               [maxFractionDigits]="3"
-              [min]="0.001"
-              [max]="99999"
               [step]="0.001"
               class="w-full"
+              [locale]="locale"
+              [formField]="productForm.netWeight"
             />
             <label for="netWeight">{{ t('productForm.netWeight') }}</label>
           </p-floatlabel>
-          <app-field-errors
-            for="netWeight"
-            [label]="t('productForm.netWeight')"
-            [formErrorKeys]="['netWeightExceedsGrossWeight']"
-            [customMessages]="{
-              netWeightExceedsGrossWeight: t('validation.netWeightExceedsGrossWeight'),
-            }"
-          />
+          <app-field-error [field]="productForm.netWeight" [label]="t('productForm.netWeight')" />
         </div>
       }
 
       <!-- Cost ↔ Workmanship — linked inputs spanning both columns (gram bazlı) -->
-      @if (selectedPricingMode() === 'GramBased') {
+      @if (!productForm.workmanship().hidden()) {
         <div class="md:col-span-2 min-w-0">
           <div
-            class="rounded-xl border border-primary-200 bg-primary-50/40 p-4 flex flex-col gap-3"
+            class="rounded-xl border border-accent-primary-surface-edge bg-accent-primary-surface p-4 flex flex-col gap-3"
           >
             <!-- Two inputs with visual connector -->
             <div class="flex items-start gap-3">
               <!-- Cost input -->
               <div class="flex-1 min-w-0 flex flex-col gap-1.5">
-                <label for="costInput" class="text-xs font-semibold text-surface-600">
+                <label for="costInput" class="text-xs font-semibold text-muted-color">
                   {{ t('productForm.cost') }}
                 </label>
-                <p-inputNumber
+                <p-inputnumber
                   inputId="costInput"
-                  [formControl]="costControl"
                   [minFractionDigits]="0"
                   [maxFractionDigits]="0"
                   [step]="1"
                   class="w-full"
                   inputStyleClass="w-full"
-                  (onFocus)="onCostFocus()"
+                  [locale]="locale"
+                  [formField]="productForm.cost"
+                  (onInput)="onCostInput($event.value)"
                   (onBlur)="onCostBlur()"
                 />
                 @if (karatFineness() !== null) {
-                  <span class="text-xs text-surface-400 font-mono">
+                  <span class="text-xs text-muted-color font-mono">
                     = {{ t('productForm.formulaCostHint') }}
                   </span>
                 }
@@ -261,48 +252,55 @@
 
               <!-- Visual connector -->
               <div
-                class="shrink-0 flex flex-col items-center justify-center pt-5 gap-0.5 text-primary-400 select-none"
+                class="shrink-0 flex flex-col items-center justify-center pt-5 gap-0.5 text-accent-primary select-none"
               >
                 <i class="pi pi-arrow-right-arrow-left text-base"></i>
-                <span class="text-[10px] text-surface-400 whitespace-nowrap">{{
+                <span class="text-[10px] text-muted-color whitespace-nowrap">{{
                   t('productForm.linkedHint')
                 }}</span>
               </div>
 
               <!-- Workmanship fee input -->
               <div class="flex-1 min-w-0 flex flex-col gap-1.5">
-                <label for="workmanship" class="text-xs font-semibold text-surface-600">
+                <label for="workmanship" class="text-xs font-semibold text-muted-color">
                   {{ t('productForm.workmanship') }}
                 </label>
-                <p-inputNumber
+                <p-inputnumber
                   inputId="workmanship"
-                  formControlName="workmanship"
                   [minFractionDigits]="0"
                   [maxFractionDigits]="0"
-                  [min]="0"
-                  [max]="999"
                   [step]="1"
                   class="w-full"
                   inputStyleClass="w-full"
+                  [locale]="locale"
+                  [formField]="productForm.workmanship"
+                  (onInput)="onWorkmanshipInput($event.value)"
                 />
                 @if (karatFineness() !== null) {
-                  <span class="text-xs text-surface-400 font-mono">
+                  <span class="text-xs text-muted-color font-mono">
                     = {{ t('productForm.formulaWorkmanshipHint') }}
                   </span>
                 }
-                <app-field-errors for="workmanship" [label]="t('productForm.workmanship')" />
+                <app-field-error
+                  [field]="productForm.workmanship"
+                  [label]="t('productForm.workmanship')"
+                />
               </div>
             </div>
           </div>
         </div>
       }
 
-      <!-- Price Formula Visualization (gram bazlı) -->
+      <!-- Price Formula Visualization (gram bazlı).
+           Reads the mode directly, unlike the rows above it: those guard a *field*, so `hidden()`
+           is both their answer and the schema's, while this panel owns no field to ask. -->
       @if (selectedPricingMode() === 'GramBased') {
         <div class="md:col-span-2 min-w-0">
-          <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-4 flex flex-col gap-2">
+          <div
+            class="rounded-xl border border-accent-primary-surface-edge bg-accent-primary-surface p-4 flex flex-col gap-2"
+          >
             <div
-              class="flex items-center gap-2 text-xs font-semibold text-amber-700 uppercase tracking-wider"
+              class="flex items-center gap-2 text-xs font-semibold text-accent-primary uppercase tracking-wider"
             >
               <i class="pi pi-calculator" aria-hidden="true"></i>
               <span>{{ t('productForm.priceFormulaTitle') }}</span>
@@ -311,70 +309,70 @@
             <div class="flex flex-wrap items-end gap-x-2 gap-y-1.5 font-mono mt-1">
               <div class="flex flex-col items-center">
                 <span
-                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  class="text-[9px] text-muted-color uppercase tracking-wide whitespace-nowrap"
                   >{{ t('productForm.netWeight') }}</span
                 >
                 @if (fd.netWeight !== null && fd.netWeight > 0) {
-                  <span class="text-sm font-semibold text-surface-700 formula-value-appear"
+                  <span class="text-sm font-semibold text-color formula-value-appear"
                     >{{ fd.netWeight | gram }} {{ t('common.gramUnit') }}</span
                   >
                 } @else {
-                  <span class="text-sm text-surface-400">—</span>
+                  <span class="text-sm text-muted-color">—</span>
                 }
               </div>
-              <span class="text-sm font-bold text-surface-400">×</span>
-              <span class="text-sm text-surface-400">(</span>
+              <span class="text-sm font-bold text-muted-color">×</span>
+              <span class="text-sm text-muted-color">(</span>
               <div class="flex flex-col items-center">
                 <span
-                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  class="text-[9px] text-muted-color uppercase tracking-wide whitespace-nowrap"
                   >{{ t('productForm.formulaWorkmanshipTerm') }}</span
                 >
                 @if (fd.workmanship !== null) {
-                  <span class="text-sm font-semibold text-surface-700 formula-value-appear">{{
+                  <span class="text-sm font-semibold text-color formula-value-appear">{{
                     fd.workmanship | number: '1.0-0'
                   }}</span>
                 } @else {
-                  <span class="text-sm text-surface-400">—</span>
+                  <span class="text-sm text-muted-color">—</span>
                 }
               </div>
-              <span class="text-sm font-bold text-surface-400">+</span>
+              <span class="text-sm font-bold text-muted-color">+</span>
               <div class="flex flex-col items-center">
-                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">
+                <span class="text-[9px] text-muted-color uppercase tracking-wide whitespace-nowrap">
                   {{ t('productForm.formulaFinenessTerm') }}
                   @if (fd.karat) {
                     &nbsp;<span class="normal-case font-sans">({{ fd.karat }})</span>
                   }
                 </span>
                 @if (fd.fineness !== null) {
-                  <span class="text-sm font-semibold text-surface-700 formula-value-appear">{{
+                  <span class="text-sm font-semibold text-color formula-value-appear">{{
                     fd.fineness | number: '1.0-0'
                   }}</span>
                 } @else {
-                  <span class="text-sm text-surface-400">—</span>
+                  <span class="text-sm text-muted-color">—</span>
                 }
               </div>
-              <span class="text-sm text-surface-400">)</span>
-              <span class="text-sm font-bold text-surface-400">÷ 1000</span>
-              <span class="text-sm font-bold text-surface-400">×</span>
+              <span class="text-sm text-muted-color">)</span>
+              <span class="text-sm font-bold text-muted-color">÷ 1000</span>
+              <span class="text-sm font-bold text-muted-color">×</span>
               <div class="flex flex-col items-center">
                 <span
-                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  class="text-[9px] text-muted-color uppercase tracking-wide whitespace-nowrap"
                   >{{ t('productForm.goldRate') }}</span
                 >
-                <span class="text-sm text-surface-400 italic">—</span>
+                <span class="text-sm text-muted-color italic">—</span>
               </div>
-              <span class="text-sm font-bold text-surface-400">×</span>
+              <span class="text-sm font-bold text-muted-color">×</span>
               <div class="flex flex-col items-center">
                 <span
-                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  class="text-[9px] text-muted-color uppercase tracking-wide whitespace-nowrap"
                   >{{ t('productForm.formulaProfitTerm') }}</span
                 >
                 @if (fd.profitMargin !== null) {
-                  <span class="text-sm font-semibold text-surface-700 formula-value-appear"
+                  <span class="text-sm font-semibold text-color formula-value-appear"
                     >% {{ fd.profitMargin | number: '1.0-2' }}</span
                   >
                 } @else {
-                  <span class="text-sm text-surface-400 italic">—</span>
+                  <span class="text-sm text-muted-color italic">—</span>
                 }
               </div>
             </div>
@@ -383,52 +381,59 @@
       }
 
       <!-- Fixed Price + Currency (FixedCost mode only) -->
-      @if (selectedPricingMode() === 'FixedCost') {
+      @if (!productForm.fixedCost().hidden()) {
         <div class="md:col-span-2 min-w-0 flex flex-col gap-2">
-          <div class="flex gap-2 items-end">
+          <div class="flex flex-col sm:flex-row gap-2 sm:items-end">
             <!-- Currency selector -->
             <div class="shrink-0 flex flex-col gap-2">
-              <span id="currency-label" class="text-xs text-surface-500 font-medium">{{
+              <span id="fixedCostCurrencyLabel" class="text-xs text-muted-color font-medium">{{
                 t('productForm.fixedCostCurrency')
               }}</span>
               <p-selectbutton
-                formControlName="fixedCostCurrency"
+                ariaLabelledBy="fixedCostCurrencyLabel"
                 [options]="currencyOptions"
                 optionLabel="label"
                 optionValue="value"
                 size="small"
+                [formField]="productForm.fixedCostCurrency"
               />
-              <app-field-errors
-                for="fixedCostCurrency"
+              <app-field-error
+                [field]="productForm.fixedCostCurrency"
                 [label]="t('productForm.fixedCostCurrency')"
               />
             </div>
 
             <!-- Amount input -->
-            <div class="flex-1 flex flex-col gap-2">
+            <div class="flex-1 min-w-0 flex flex-col gap-2">
               <p-floatlabel variant="on">
-                <p-inputNumber
+                <p-inputnumber
                   inputId="fixedCost"
-                  formControlName="fixedCost"
                   [minFractionDigits]="2"
                   [maxFractionDigits]="2"
-                  [min]="0.001"
-                  [max]="9999999.99"
                   [step]="1"
                   class="w-full"
+                  [locale]="locale"
+                  [formField]="productForm.fixedCost"
                 />
                 <label for="fixedCost">{{ t('productForm.fixedCost') }}</label>
               </p-floatlabel>
-              <app-field-errors for="fixedCost" [label]="t('productForm.fixedCost')" />
+              <app-field-error
+                [field]="productForm.fixedCost"
+                [label]="t('productForm.fixedCost')"
+              />
             </div>
           </div>
         </div>
+      }
 
-        <!-- Price Formula Visualization (FixedCost) -->
+      <!-- Price Formula Visualization (FixedCost) -->
+      @if (selectedPricingMode() === 'FixedCost') {
         <div class="md:col-span-2 min-w-0">
-          <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-4 flex flex-col gap-2">
+          <div
+            class="rounded-xl border border-accent-primary-surface-edge bg-accent-primary-surface p-4 flex flex-col gap-2"
+          >
             <div
-              class="flex items-center gap-2 text-xs font-semibold text-amber-700 uppercase tracking-wider"
+              class="flex items-center gap-2 text-xs font-semibold text-accent-primary uppercase tracking-wider"
             >
               <i class="pi pi-calculator" aria-hidden="true"></i>
               <span>{{ t('productForm.priceFormulaTitle') }}</span>
@@ -438,35 +443,35 @@
               <!-- Fixed Cost amount -->
               <div class="flex flex-col items-center">
                 <span
-                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  class="text-[9px] text-muted-color uppercase tracking-wide whitespace-nowrap"
                   >{{ t('productForm.fixedCost') }}</span
                 >
                 @if (ffd.fixedCost !== null && ffd.fixedCost > 0) {
-                  <span class="text-sm font-semibold text-surface-700 formula-value-appear">
+                  <span class="text-sm font-semibold text-color formula-value-appear">
                     {{ ffd.fixedCost | number: '1.2-2' }}
                     @if (ffd.currency) {
-                      <span class="font-sans text-xs font-normal text-surface-500">
+                      <span class="font-sans text-xs font-normal text-muted-color">
                         {{ ffd.currency }}
                       </span>
                     }
                   </span>
                 } @else {
-                  <span class="text-sm text-surface-400">—</span>
+                  <span class="text-sm text-muted-color">—</span>
                 }
               </div>
-              <span class="text-sm font-bold text-surface-400">×</span>
+              <span class="text-sm font-bold text-muted-color">×</span>
               <!-- Profit Margin -->
               <div class="flex flex-col items-center">
                 <span
-                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  class="text-[9px] text-muted-color uppercase tracking-wide whitespace-nowrap"
                   >{{ t('productForm.formulaProfitTerm') }}</span
                 >
                 @if (ffd.profitMargin !== null) {
-                  <span class="text-sm font-semibold text-surface-700 formula-value-appear"
+                  <span class="text-sm font-semibold text-color formula-value-appear"
                     >% {{ ffd.profitMargin | number: '1.0-2' }}</span
                   >
                 } @else {
-                  <span class="text-sm text-surface-400 italic">—</span>
+                  <span class="text-sm text-muted-color italic">—</span>
                 }
               </div>
             </div>
@@ -479,36 +484,37 @@
         <p-floatlabel variant="on">
           <p-select
             inputId="storeId"
-            formControlName="storeId"
+            [ariaLabel]="t('productForm.store')"
             [options]="lookup.stores()"
             optionLabel="name"
             optionValue="id"
             class="w-full"
-            appendTo="body"
+            [formField]="productForm.storeId"
           />
           <label for="storeId">{{ t('productForm.store') }}</label>
         </p-floatlabel>
-        <app-field-errors for="storeId" [label]="t('productForm.store')" />
+        <app-field-error [field]="productForm.storeId" [label]="t('productForm.store')" />
       </div>
 
       <!-- Profit Margin -->
-
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
-          <p-inputNumber
+          <p-inputnumber
             inputId="profitMargin"
-            formControlName="profitMargin"
             [minFractionDigits]="0"
             [maxFractionDigits]="2"
-            [min]="0"
-            [max]="10000"
             [step]="1"
             prefix="%"
             class="w-full"
+            [locale]="locale"
+            [formField]="productForm.profitMargin"
           />
           <label for="profitMargin">{{ t('productForm.profitMargin') }}</label>
         </p-floatlabel>
-        <app-field-errors for="profitMargin" [label]="t('productForm.profitMargin')" />
+        <app-field-error
+          [field]="productForm.profitMargin"
+          [label]="t('productForm.profitMargin')"
+        />
       </div>
 
       <!-- State -->
@@ -516,78 +522,81 @@
         <p-floatlabel variant="on">
           <p-select
             inputId="state"
-            formControlName="state"
+            [ariaLabel]="t('productForm.status')"
             [options]="stateOptions()"
             optionLabel="label"
             optionValue="value"
             class="w-full"
-            appendTo="body"
+            [formField]="productForm.state"
           />
           <label for="state">{{ t('productForm.status') }}</label>
         </p-floatlabel>
-        <app-field-errors for="state" [label]="t('productForm.status')" />
+        <app-field-error [field]="productForm.state" [label]="t('productForm.status')" />
       </div>
 
       <!-- Sale Price & Currency (visible only when State = Sold) -->
-      @if (isSold()) {
+      @if (!productForm.soldPrice().hidden()) {
         <div class="md:col-span-2 min-w-0 flex flex-col gap-2">
-          <div class="flex gap-2 items-end">
+          <div class="flex flex-col sm:flex-row gap-2 sm:items-end">
             <!-- Currency selector -->
             <div class="shrink-0 flex flex-col gap-2">
-              <span class="text-xs text-surface-500 font-medium">{{
+              <span id="soldCurrencyLabel" class="text-xs text-muted-color font-medium">{{
                 t('productForm.soldCurrencyCode')
               }}</span>
               <p-selectbutton
-                formControlName="soldCurrencyCode"
+                ariaLabelledBy="soldCurrencyLabel"
                 [options]="currencyOptions"
                 optionLabel="label"
                 optionValue="value"
                 size="small"
+                [formField]="productForm.soldCurrencyCode"
               />
-              <app-field-errors
-                for="soldCurrencyCode"
+              <app-field-error
+                [field]="productForm.soldCurrencyCode"
                 [label]="t('productForm.soldCurrencyCode')"
               />
             </div>
 
             <!-- Sale Price input -->
-            <div class="flex-1 flex flex-col gap-2">
+            <div class="flex-1 min-w-0 flex flex-col gap-2">
               <p-floatlabel variant="on">
                 <p-inputnumber
                   inputId="soldPrice"
-                  formControlName="soldPrice"
                   mode="decimal"
                   [minFractionDigits]="0"
                   [maxFractionDigits]="2"
-                  [min]="0.01"
-                  [max]="9999999.99"
                   class="w-full"
-                  appInputNumberLocale
+                  [locale]="locale"
+                  [formField]="productForm.soldPrice"
                 />
                 <label for="soldPrice">{{ t('productForm.soldPrice') }}</label>
               </p-floatlabel>
-              <app-field-errors for="soldPrice" [label]="t('productForm.soldPrice')" />
+              <app-field-error
+                [field]="productForm.soldPrice"
+                [label]="t('productForm.soldPrice')"
+              />
             </div>
           </div>
         </div>
       }
 
+      <!-- Product Code — no `maxlength` attribute: `maxLength(path.code, …)` is `MAX_LENGTH`
+           metadata, which `[formField]` writes onto the native property itself. -->
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <input
             pInputText
             id="code"
-            formControlName="code"
             class="w-full font-mono"
-            maxlength="20"
             [placeholder]="t('productForm.codePlaceholder')"
+            [formField]="productForm.code"
           />
           <label for="code"
             >{{ t('productForm.code') }}
-            <span class="text-xs text-surface-400">({{ t('common.optional') }})</span></label
+            <span class="text-xs text-muted-color">({{ t('common.optional') }})</span></label
           >
         </p-floatlabel>
-        <app-field-errors for="code" [label]="t('productForm.code')" />
+        <app-field-error [field]="productForm.code" [label]="t('productForm.code')" />
       </div>
 
       <!-- Custom Barcode -->
@@ -596,45 +605,51 @@
           <input
             pInputText
             id="customBarcode"
-            formControlName="customBarcode"
             class="w-full font-mono"
-            maxlength="50"
             [placeholder]="t('productForm.customBarcodePlaceholder')"
+            [formField]="productForm.customBarcode"
           />
           <label for="customBarcode"
             >{{ t('productForm.customBarcode') }}
-            <span class="text-xs text-surface-400">({{ t('common.optional') }})</span></label
+            <span class="text-xs text-muted-color">({{ t('common.optional') }})</span></label
           >
         </p-floatlabel>
-        <app-field-errors for="customBarcode" [label]="t('productForm.customBarcode')" />
+        <app-field-error
+          [field]="productForm.customBarcode"
+          [label]="t('productForm.customBarcode')"
+        />
       </div>
 
       <!-- Is Public Checkbox -->
       <div class="flex items-center gap-2">
-        <p-checkbox inputId="isPublic" formControlName="isPublic" [binary]="true" />
+        <p-checkbox inputId="isPublic" [binary]="true" [formField]="productForm.isPublic" />
         <label for="isPublic" class="cursor-pointer">{{ t('productForm.isPublic') }}</label>
       </div>
     </div>
 
     <!-- Product Name -->
-    <p-floatlabel variant="on">
-      <input pInputText id="productName" formControlName="productName" class="w-full" maxlength="200" />
-      <label for="productName">{{ t('productForm.productName') }}</label>
-    </p-floatlabel>
-    <app-field-errors for="productName" [label]="t('productForm.productName')" />
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="productName" class="w-full" [formField]="productForm.productName" />
+        <label for="productName">{{ t('productForm.productName') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="productForm.productName" [label]="t('productForm.productName')" />
+    </div>
 
     <!-- Description -->
-    <p-floatlabel variant="on">
-      <textarea
-        pTextarea
-        id="description"
-        formControlName="description"
-        rows="2"
-        class="w-full"
-        maxlength="500"
-      ></textarea>
-      <label for="description">{{ t('productForm.description') }}</label>
-    </p-floatlabel>
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <textarea
+          pTextarea
+          id="description"
+          rows="2"
+          class="w-full"
+          [formField]="productForm.description"
+        ></textarea>
+        <label for="description">{{ t('productForm.description') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="productForm.description" [label]="t('productForm.description')" />
+    </div>
 
     @if (!isEditMode() && !submitEnabled() && productUsage(); as usageData) {
       <p-message icon="pi pi-minus-circle" severity="error">
@@ -649,29 +664,10 @@
       #imageUpload
       [isEditMode]="isEditMode()"
       [loading]="isLoadingProduct()"
+      [existingImages]="editingImages()"
     />
 
-    <!-- Action Buttons (Improved) -->
+    <!-- A rejected save that belongs to no single field -->
+    <app-field-error [field]="productForm" />
   </form>
-
-  <ng-template #footer>
-    <div class="mt-4">
-      <p-button
-        [label]="t('common.cancel')"
-        icon="pi pi-times"
-        severity="secondary"
-        [outlined]="true"
-        [disabled]="isFormDisabled()"
-        (onClick)="visible.set(false)"
-        class="me-2"
-      />
-      <p-button
-        [label]="isEditMode() ? t('productForm.update') : t('productForm.create')"
-        [icon]="upload.active() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
-        [loading]="isSaving()"
-        [disabled]="isFormDisabled()"
-        (onClick)="onSubmit()"
-      />
-    </div>
-  </ng-template>
-</p-dialog>
+</app-dialog>

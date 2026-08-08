@@ -1,0 +1,8 @@
+<app-entity-autocomplete
+  [(value)]="value"
+  [disabled]="disabled()"
+  (touch)="touch.emit()"
+  [searchFn]="searchFn"
+  optionLabel="fullName"
+  [placeholder]="placeholder() || t('userAutocomplete.placeholder')"
+/>

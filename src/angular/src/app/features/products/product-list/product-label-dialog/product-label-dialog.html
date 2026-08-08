@@ -1,42 +1,44 @@
-<p-dialog
+<app-dialog
   [(visible)]="visible"
-  [header]="t('labels.printLabels')"
-  [modal]="true"
-  [closable]="!actionInProgress()"
-  [closeOnEscape]="!actionInProgress()"
-  [style]="{ width: '400px' }"
-  (onHide)="onHide()"
+  [title]="t('labels.printLabels')"
+  icon="pi-tag"
+  [busy]="actionInProgress()"
+  width="max-w-md"
+  (closed)="onHide()"
 >
   <div class="flex flex-col gap-4 pt-2">
     <div class="flex flex-col gap-1">
-      <label id="labelTypeLabel" for="labelTypeSelect" class="text-sm font-medium text-surface-700">
+      <!-- A span, not a label: p-select puts its combobox role on a span, not a labelable
+           element, so `for` would bind to nothing. `ariaLabelledBy` is the association that
+           actually reaches a screen reader. -->
+      <span id="labelTypeLabel" class="text-sm font-medium text-color">
         {{ t('labels.labelType') }}
-      </label>
+      </span>
       <p-select
-        id="labelTypeSelect"
+        inputId="labelTypeSelect"
+        ariaLabelledBy="labelTypeLabel"
         [options]="labelTypeOptions()"
         optionLabel="label"
         optionValue="value"
         [(ngModel)]="selectedLabelType"
         class="w-full"
-        appendTo="body"
       />
     </div>
 
     @if (!isRfidMode()) {
       <div class="flex flex-col gap-1">
-        <label id="sheetSizeLabel" for="sheetSizeSelect" class="text-sm font-medium text-surface-700">
+        <span id="sheetSizeLabel" class="text-sm font-medium text-color">
           {{ t('labels.sheetSize') }}
-        </label>
+        </span>
         <p-select
-          id="sheetSizeSelect"
+          inputId="sheetSizeSelect"
+          ariaLabelledBy="sheetSizeLabel"
           [options]="sheetSizeOptions()"
           optionLabel="label"
           optionValue="value"
           [showClear]="false"
           [(ngModel)]="selectedSheetSize"
           class="w-full"
-          appendTo="body"
         />
       </div>
     } @else {
@@ -44,30 +46,30 @@
       @if (printerStatus === 'ready') {
         @if (zebraPrint.availablePrinters().length > 1) {
           <div class="flex flex-col gap-1">
-            <label for="printerSelect" class="text-sm font-medium text-surface-700">
+            <span id="printerSelectLabel" class="text-sm font-medium text-color">
               {{ t('labels.selectPrinter') }}
-            </label>
+            </span>
             <p-select
               inputId="printerSelect"
+              ariaLabelledBy="printerSelectLabel"
               [options]="zebraPrint.availablePrinters()"
               [(ngModel)]="zebraPrint.selectedPrinter"
               optionLabel="name"
               dataKey="uid"
-              appendTo="body"
               class="w-full"
             >
               <ng-template #selectedItem let-device>
                 <div class="flex items-center gap-2">
                   <i class="pi pi-print text-sm"></i>
                   <span>{{ device.name }}</span>
-                  <span class="ml-auto text-xs text-surface-400">{{ device.connection }}</span>
+                  <span class="ml-auto text-xs text-muted-color">{{ device.connection }}</span>
                 </div>
               </ng-template>
               <ng-template #item let-device>
                 <div class="flex items-center gap-2">
                   <i class="pi pi-print text-sm"></i>
                   <span>{{ device.name }}</span>
-                  <span class="ml-auto text-xs text-surface-400">{{ device.connection }}</span>
+                  <span class="ml-auto text-xs text-muted-color">{{ device.connection }}</span>
                 </div>
               </ng-template>
             </p-select>
@@ -84,7 +86,7 @@
     }
 
     <div class="flex items-center gap-2">
-      <label for="printCount" class="text-sm text-surface-600 shrink-0">
+      <label for="printCount" class="text-sm text-muted-color shrink-0">
         {{ t('labels.printCount') }}
       </label>
       <p-inputnumber
@@ -97,60 +99,73 @@
         decrementButtonIcon="pi pi-minus"
         incrementButtonIcon="pi pi-plus"
         inputStyleClass="w-14 text-center"
+        [locale]="locale"
       />
     </div>
 
-    <p class="text-xs text-surface-500">
+    <p class="text-xs text-muted-color">
       {{ t('labels.printHintSelected', { count: productIds().length }) }}
     </p>
   </div>
 
-  <ng-template #footer>
+  <ng-template #dialogFooter>
     <div class="flex w-full items-center justify-between">
       @if (sessionStore.isTenantAdmin()) {
-        <p-button
-          icon="pi pi-save"
-          [label]="t('labels.saveAsDefault')"
+        <button
+          pButton
           severity="secondary"
           [outlined]="true"
           size="small"
-          [loading]="savingDefaults()"
           [disabled]="savingDefaults() || actionInProgress() || labelDefaultsLoading()"
-          (onClick)="saveAsDefault()"
-        />
+          (click)="saveAsDefault()"
+        >
+          <i [class]="savingDefaults() ? 'pi pi-spin pi-spinner' : 'pi pi-save'"></i>
+          {{ t('labels.saveAsDefault') }}
+        </button>
       } @else {
         <span></span>
       }
       <div class="flex gap-2">
-        <p-button
-          [label]="t('common.cancel')"
+        <!-- Locked while printing, the same rule AppDialog's own footer keeps. -->
+        <button
+          pButton
           severity="secondary"
           [text]="true"
           [disabled]="actionInProgress() || savingDefaults()"
-          (onClick)="visible.set(false)"
-        />
+          (click)="visible.set(false)"
+        >
+          {{ t('common.cancel') }}
+        </button>
         @if (isRfidMode()) {
-          <p-button
-            icon="pi pi-print"
-            [label]="t('labels.sendToPrinter')"
-            [loading]="actionInProgress() || zebraPrint.status() === 'checking'"
+          <button
+            pButton
             [disabled]="
               actionInProgress() ||
               !productIds().length ||
               (zebraPrint.status() !== 'ready' && zebraPrint.status() !== 'checking')
             "
-            (onClick)="sendToPrinter()"
-          />
+            (click)="sendToPrinter()"
+          >
+            <i
+              [class]="
+                actionInProgress() || zebraPrint.status() === 'checking'
+                  ? 'pi pi-spin pi-spinner'
+                  : 'pi pi-print'
+              "
+            ></i>
+            {{ t('labels.sendToPrinter') }}
+          </button>
         } @else {
-          <p-button
-            icon="pi pi-download"
-            [label]="t('labels.downloadPdf')"
-            [loading]="actionInProgress()"
+          <button
+            pButton
             [disabled]="actionInProgress() || !productIds().length"
-            (onClick)="downloadPdf()"
-          />
+            (click)="downloadPdf()"
+          >
+            <i [class]="actionInProgress() ? 'pi pi-spin pi-spinner' : 'pi pi-download'"></i>
+            {{ t('labels.downloadPdf') }}
+          </button>
         }
       </div>
     </div>
   </ng-template>
-</p-dialog>
+</app-dialog>

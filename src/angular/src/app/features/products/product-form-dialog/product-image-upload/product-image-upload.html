@@ -1,9 +1,9 @@
 <!-- Product Image Upload Component -->
 <div class="col-span-full">
-  <label for="images" class="block text-sm font-medium text-surface-800 mb-3">
-    {{ t('productImages.title') }}
-  </label>
-  <p-fileUpload
+  <!-- A span, not a label: p-fileupload exposes no `inputId`, and its inner file input carries no
+       id, so a `for` here would point at nothing. `name="images"` is the multipart field, not a DOM id. -->
+  <span class="block text-sm font-medium text-color mb-3">{{ t('productImages.title') }}</span>
+  <p-fileupload
     #fileUpload
     mode="advanced"
     name="images"
@@ -17,25 +17,25 @@
     [auto]="false"
     (onSelect)="onFileSelect($event)"
   >
-    <ng-template #content let-files>
+    <ng-template #content>
       @if (loading() && isEditMode()) {
         <!-- Fixed height container to prevent layout shift -->
         <div class="relative min-h-44">
           <!-- Loading state for initial load -->
-          <div class="absolute inset-0 flex items-center justify-center bg-surface-50 rounded-lg">
+          <div class="absolute inset-0 flex items-center justify-center bg-page rounded-lg">
             <div class="text-center">
               <i class="pi pi-spin pi-spinner text-3xl text-primary mb-2"></i>
-              <p class="text-sm text-surface-600">{{ t('productImages.uploading') }}</p>
+              <p class="text-sm text-muted-color">{{ t('productImages.uploading') }}</p>
             </div>
           </div>
         </div>
       } @else if (compressing()) {
         <!-- Compression in progress -->
         <div class="relative min-h-44">
-          <div class="absolute inset-0 flex items-center justify-center bg-surface-50 rounded-lg">
+          <div class="absolute inset-0 flex items-center justify-center bg-page rounded-lg">
             <div class="text-center">
               <i class="pi pi-spin pi-spinner text-3xl text-primary mb-2"></i>
-              <p class="text-sm text-surface-600">{{ t('productImages.compressing') }}</p>
+              <p class="text-sm text-muted-color">{{ t('productImages.compressing') }}</p>
             </div>
           </div>
         </div>
@@ -69,7 +69,7 @@
 
               <div
                 *cdkDragPlaceholder
-                class="w-28 h-44 border-2 border-dashed border-primary-500 rounded-lg bg-primary-50"
+                class="w-28 h-44 border-2 border-dashed border-accent-primary rounded-lg bg-accent-primary-surface"
               ></div>
             </div>
           }
@@ -79,7 +79,7 @@
     <ng-template #empty>
       <div>{{ t('productImages.dragDrop') }}</div>
     </ng-template>
-  </p-fileUpload>
+  </p-fileupload>
 </div>
 <p-message severity="info" icon="pi pi-info-circle" class="mt-3">
   <div class="text-sm">

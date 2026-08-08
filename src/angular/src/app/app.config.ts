@@ -24,7 +24,6 @@ import {
   withRouterConfig,
   withViewTransitions,
 } from '@angular/router';
-import { API_BASE_URL } from '@core/api/api-client';
 import { authInterceptor, AuthManager, PreloadWhenAuthenticated } from '@core/auth';
 import {
   DEFAULT_LANG,
@@ -133,10 +132,6 @@ export const appConfig: ApplicationConfig = {
       },
       loader: TranslocoHttpLoader,
     }),
-    // Only the retired `api-client.ts` injects this; the Orval client uses relative `/api/...` URLs
-    // and `apiBaseUrlInterceptor`. Goes away with that file.
-    { provide: API_BASE_URL, useValue: environment.apiUrl },
-
     // Pass-through loader: the backend already returns the exact signed CloudFront URL to display, and
     // the CDN has no on-the-fly width resizing — so NgOptimizedImage must not rewrite the URL. Images
     // opt out of srcset generation via `disableOptimizedSrcset`; we pick the right variant server-side.

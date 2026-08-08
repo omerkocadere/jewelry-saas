@@ -59,13 +59,6 @@ Pick the whole set by state, the way `NAV_ROW_IDLE` / `NAV_ROW_ACTIVE` do.
 Brand gold and the five alert states, from the preset's `app.accent` block: `accent-primary`,
 `accent-error`, `accent-warn`, `accent-info`, `accent-success`, `accent-help`.
 
-```html
-<!-- a tinted panel: surface, border and text all from the one accent -->
-<div class="bg-accent-warn/10 border border-accent-warn/30 text-accent-warn">
-  …
-</div>
-```
-
 They exist because **a number in the name means a fixed tone**: `amber-800` on `bg-emphasis` is
 6.47:1 light but 2.10:1 dark, and `amber-400` is the reverse. The stops are picked once per scheme in
 `kuyum-preset.ts` and `core/constants/alert-severity.constants.ts` — never in a feature template.
@@ -74,6 +67,39 @@ gold is 2.15:1. Don't "fix" it.
 
 `surface-0 … surface-950` is a fixed palette, not a theme — `surface-0` is `#ffffff` in _both_
 schemes. Use a number only for a surface that must **not** follow the theme, and comment it.
+
+### Tinted panels — never a bare opacity suffix
+
+**A tinted panel (alert box, dashboard card, table-row state, a hand-rolled badge) is
+`bg-accent-{name}-surface` + `border-accent-{name}-surface-edge`, never `bg-accent-warn/10`.**
+
+```html
+<div class="bg-accent-warn-surface border border-accent-warn-surface-edge text-accent-warn">…</div>
+```
+
+`accentSurface` / `accentSurfaceEdge` in `kuyum-preset.ts` are the precomputed pair for each of the
+six accents — light and dark **do not use the same opacity**, so a single `/NN` picked at the call
+site is wrong by construction in at least one scheme. Verified against PrimeNG's own Message
+component, which does exactly this split: light mode takes the palette's already-pale `.50` stop at
+near-full opacity (never actually translucent), dark mode mixes the `.400` stop down to 16%. Twenty
+call sites had each guessed their own fraction (`/4`, `/5`, `/10`, `/15`, `/30`, `/40`) before this
+existed — that inconsistency, not opacity itself, was the bug.
+
+A graphic marker with its own white label (a "SOLD" stamp over a product photo) is a different need —
+solid, and the same in both schemes, like the WhatsApp brand mark. That's `bg-stamp-{name}` (`app.stamp`
+in the preset), not `accentSurface`: a stamp is not a themed surface.
+
+Six more hues with no severity meaning — for things that must look different from each other, not
+"good/bad" (category chips, store tags) — are `category-{name}` /
+`category-{name}-surface` / `category-{name}-surface-edge` (`teal`, `cyan`, `indigo`, `pink`,
+`fuchsia`, `lime`), kept out of `accent` on purpose: mixing "this state is bad" red with "this is
+just category #3" red would make every alert in the app suspect.
+
+Opacity at the call site is still fine where there is no fixed set of colours to precompute against —
+`stat-card.ts`'s `--accent` takes a **caller-chosen palette** (any of PrimeNG's ~22), so `bg-(--accent)/8`
+is the one documented, consistent rule for every colour that component can receive, not a per-site
+guess. That is the bar for a bare opacity suffix to survive review: one rule, applied everywhere the
+pattern repeats, not picked fresh per call site.
 
 ---
 
@@ -219,6 +245,7 @@ A fixed standard — never invent an alternative.
 | Raw palette colours on a button                 | the `severity` prop                        |
 | A destructive action fired without confirmation | `severity="danger"` behind a confirm       |
 | `[loading]` on a `pButton`                      | `[disabled]` + a `pi-spin pi-spinner` icon |
+| `bg-accent-warn/10` (a guessed fraction)        | `bg-accent-warn-surface`                   |
 
 Motion is restrained: 200–300ms for layout, 400ms+ only for deliberate moments like modals. Colour
 alone never carries meaning — pair it with text or an icon.
@@ -239,6 +266,6 @@ The preference is `light | dark | system` in `localStorage` (`ks-theme`), defaul
 tracking OS changes live. The control sits in the user menu; the kiosk carries its own, being outside
 the app shell.
 
-**No exceptions:** `dark:` appears in no template. For a tint that must follow the scheme, take a
-token at an opacity — `text-(--p-text-color)/10`, `bg-accent-warn/10` — never a
-`black/10 dark:white/10` pair.
+**No exceptions:** `dark:` appears in no template. For a one-off scheme-aware dimming (not a tinted
+panel — that's `accent-*-surface`, above), take a token at an opacity — `text-(--p-text-color)/10` —
+never a `black/10 dark:white/10` pair.

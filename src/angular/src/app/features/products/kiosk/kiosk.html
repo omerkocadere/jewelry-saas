@@ -1,112 +1,89 @@
 <!-- Full-screen kiosk container (no AppShell) -->
 <div
-  class="fixed inset-0 bg-surface-50 dark:bg-surface-950 flex flex-col overflow-hidden"
+  class="fixed inset-0 bg-page flex flex-col overflow-hidden"
   [class.kiosk-paused]="detailDrawerVisible()"
   style="
     background-image: radial-gradient(
       ellipse 70% 60% at 50% 55%,
-      rgba(184, 134, 11, 0.1) 0%,
+      color-mix(in srgb, var(--p-primary-700) 10%, transparent) 0%,
       transparent 65%
     );
   "
 >
   <!-- ─── Header ─── -->
   <header
-    class="flex items-center justify-between px-6 h-10 lg:h-10 xl:h-18 border-b border-surface-200 dark:border-white/10 shrink-0"
+    class="flex items-center justify-between px-6 h-10 lg:h-10 xl:h-18 border-b border-surface shrink-0"
   >
     <!-- Brand (click exits kiosk) -->
     <button
       type="button"
-      class="flex items-center gap-3 min-w-0 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+      class="flex items-center min-w-0 cursor-pointer hover:opacity-80 transition-opacity duration-200"
       (click)="exitKiosk()"
     >
-      <!-- Lucide Gem icon (pi-gem does not exist in PrimeIcons) -->
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        class="size-5 text-primary shrink-0"
-        aria-hidden="true"
-      >
-        <path d="M6 3h12l4 6-10 12L2 9Z" />
-        <path d="M11 3 8 9l4 12 4-12-3-6" />
-        <path d="M2 9h20" />
-      </svg>
-      <span class="text-primary tracking-[0.25em] font-light uppercase truncate"> KUYUMSMART </span>
+      <img
+        ngSrc="brand/ks-logo-brand-v2.png"
+        width="600"
+        height="100"
+        priority
+        disableOptimizedSrcset
+        alt="KuyumSmart"
+        class="h-6 lg:h-7 w-auto"
+      />
     </button>
 
     <!-- Right actions -->
     <div class="flex items-center gap-1">
       <!-- Camera toggle -->
-      <p-button
-        icon="pi pi-camera"
+      <button
+        pButton
+        iconOnly
         variant="text"
         size="large"
         [rounded]="true"
-        [styleClass]="
-          cameraMode()
-            ? 'text-primary'
-            : 'text-surface-500 dark:text-white/40 hover:text-surface-900! dark:hover:text-white/80!'
+        [class]="scanner.camera.active() ? 'text-primary' : 'text-muted-color hover:text-color!'"
+        [dt]="noHoverFill"
+        [attr.aria-label]="
+          t(scanner.camera.active() ? 'productMove.cameraStop' : 'productMove.cameraStart')
         "
-        [dt]="{
-          'text.primary.hover.background': 'transparent',
-          'text.primary.active.background': 'transparent',
-        }"
-        (onClick)="toggleCamera()"
-      />
-
-      <!-- Theme toggle: sun = switch to light, moon = switch to dark -->
-      <p-button
-        [icon]="theme.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
-        variant="text"
-        size="large"
-        [rounded]="true"
-        styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900! dark:hover:text-white/80!"
-        [dt]="{
-          'text.primary.hover.background': 'transparent',
-          'text.primary.active.background': 'transparent',
-        }"
-        (onClick)="theme.toggle()"
-      />
+        (click)="scanner.camera.toggle()"
+      >
+        <i class="pi pi-camera text-lg"></i>
+      </button>
 
       <!-- Exit kiosk -->
-      <p-button
-        icon="pi pi-times"
+      <button
+        pButton
         variant="text"
         size="large"
-        [label]="t('common.close')"
         [pt]="{ label: { class: 'tracking-widest uppercase hidden sm:block' } }"
-        styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900! dark:hover:text-white/80! pl-2"
-        [dt]="{
-          'text.primary.hover.background': 'transparent',
-          'text.primary.active.background': 'transparent',
-        }"
-        [ariaLabel]="t('common.close')"
-        (onClick)="exitKiosk()"
-      />
+        class="text-muted-color hover:text-color! pl-2"
+        [dt]="noHoverFill"
+        [attr.aria-label]="t('common.close')"
+        (click)="exitKiosk()"
+      >
+        <i class="pi pi-times text-xl"></i>
+        {{ t('common.close') }}
+      </button>
     </div>
   </header>
 
   <!-- ─── Idle Content ─── -->
   <div class="flex-1 flex flex-col items-center justify-center gap-8 lg:gap-12 min-h-0 p-6">
-    @if (cameraMode()) {
+    @if (scanner.camera.active()) {
       <!-- ─── Camera Preview ─── -->
       <div
         class="kiosk-scan-area relative w-56 h-56 lg:w-72 lg:h-72 xl:w-80 xl:h-80 overflow-hidden rounded-lg"
         [class.kiosk-scan-received]="isScanning()"
       >
-        @if (cameraScanner.stream(); as stream) {
+        @if (scanner.camera.stream(); as stream) {
           <video
             #cameraVideo
             autoplay
             playsinline
             muted
             [srcObject]="stream"
-            (loadedmetadata)="onVideoReady(cameraVideo)"
-            (canplay)="onVideoReady(cameraVideo)"
+            (loadedmetadata)="scanner.camera.attach(cameraVideo)"
+            (canplay)="scanner.camera.attach(cameraVideo)"
             class="w-full h-full object-cover"
           ></video>
         }
@@ -132,9 +109,9 @@
             background: linear-gradient(
               90deg,
               transparent 0%,
-              rgba(255, 193, 7, 0.55) 20%,
-              #ffc107 50%,
-              rgba(255, 193, 7, 0.55) 80%,
+              color-mix(in srgb, var(--p-primary-400) 55%, transparent) 20%,
+              var(--p-primary-400) 50%,
+              color-mix(in srgb, var(--p-primary-400) 55%, transparent) 80%,
               transparent 100%
             );
           "
@@ -166,7 +143,9 @@
 
         <!-- QR icon (subtle watermark behind beam) -->
         <div class="absolute inset-0 flex items-center justify-center">
-          <i class="pi pi-qrcode text-7xl lg:text-8xl text-black/10 dark:text-white/10"></i>
+          <!-- The body-text token at 10%, not `text-black/10 dark:text-white/10`: one name that
+               already flips with the scheme, so the watermark needs no `dark:` variant. -->
+          <i class="pi pi-qrcode text-7xl lg:text-8xl text-(--p-text-color)/10"></i>
         </div>
 
         <!-- Scanning beam: sweeps top → bottom → top -->
@@ -176,9 +155,9 @@
             background: linear-gradient(
               90deg,
               transparent 0%,
-              rgba(255, 193, 7, 0.55) 20%,
-              #ffc107 50%,
-              rgba(255, 193, 7, 0.55) 80%,
+              color-mix(in srgb, var(--p-primary-400) 55%, transparent) 20%,
+              var(--p-primary-400) 50%,
+              color-mix(in srgb, var(--p-primary-400) 55%, transparent) 80%,
               transparent 100%
             );
           "
@@ -188,21 +167,19 @@
 
     <!-- Instruction text -->
     <div class="text-center flex flex-col items-center gap-3">
-      <h1
-        class="text-surface-800 dark:text-white/80 text-xl lg:text-2xl xl:text-3xl font-light tracking-[0.2em] uppercase"
-      >
-        {{ cameraMode() ? t('kiosk.cameraScanPrompt') : t('kiosk.scanPrompt') }}
+      <h1 class="text-color text-xl lg:text-2xl xl:text-3xl font-light tracking-[0.2em] uppercase">
+        {{ scanner.camera.active() ? t('kiosk.cameraScanPrompt') : t('kiosk.scanPrompt') }}
       </h1>
       <p
-        class="text-surface-500 dark:text-white/40 text-xs lg:text-sm tracking-wider max-w-xs lg:max-w-sm leading-relaxed"
+        class="text-muted-color text-xs lg:text-sm tracking-wider max-w-xs lg:max-w-sm leading-relaxed"
       >
-        {{ cameraMode() ? t('kiosk.cameraScanSubtitle') : t('kiosk.scanSubtitle') }}
+        {{ scanner.camera.active() ? t('kiosk.cameraScanSubtitle') : t('kiosk.scanSubtitle') }}
       </p>
     </div>
 
     <!-- Camera error -->
-    @if (cameraScanner.error(); as error) {
-      <div class="flex items-center gap-2 text-red-500 dark:text-red-400 text-sm">
+    @if (scanner.camera.error(); as error) {
+      <div class="flex items-center gap-2 text-accent-error text-sm">
         <i class="pi pi-exclamation-circle"></i>
         <span>{{ t(error) }}</span>
       </div>
@@ -211,11 +188,9 @@
     <!-- Last scanned code badge (appears after first scan) -->
     @if (selectedProductShortCode()) {
       <div class="flex items-center gap-2 text-xs">
-        <span class="text-surface-400 dark:text-white/30 tracking-wider uppercase">{{
-          t('kiosk.lastScanned')
-        }}</span>
+        <span class="text-muted-color tracking-wider uppercase">{{ t('kiosk.lastScanned') }}</span>
         <code
-          class="text-primary-600/70 dark:text-primary-400/70 font-mono bg-surface-100 dark:bg-white/5 px-2 py-0.5 rounded border border-surface-200 dark:border-white/10"
+          class="text-accent-primary font-mono bg-emphasis px-2 py-0.5 rounded border border-surface"
         >
           {{ selectedProductShortCode() }}
         </code>
@@ -225,23 +200,21 @@
 
   <!-- ─── Footer status bar ─── -->
   <footer
-    class="flex items-center justify-between px-5 lg:px-8 h-10 border-t border-surface-200 dark:border-white/10 shrink-0"
+    class="flex items-center justify-between px-5 lg:px-8 h-10 border-t border-surface shrink-0"
   >
     <!-- Live / Ready indicator -->
     <div class="flex items-center gap-2">
       <div
-        class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"
+        class="w-1.5 h-1.5 rounded-full bg-accent-success shrink-0"
         [class.animate-pulse]="!detailDrawerVisible()"
       ></div>
-      <span class="text-surface-400 dark:text-white/30 text-xs tracking-[0.15em] uppercase">{{
+      <span class="text-muted-color text-xs tracking-[0.15em] uppercase">{{
         t('kiosk.ready')
       }}</span>
     </div>
 
     <!-- Kiosk mode label -->
-    <span
-      class="text-surface-300 dark:text-white/20 text-xs tracking-[0.15em] uppercase hidden sm:block"
-    >
+    <span class="text-muted-color text-xs tracking-[0.15em] uppercase hidden sm:block">
       {{ t('kiosk.modeLabel') }}
     </span>
   </footer>

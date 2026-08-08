@@ -6,46 +6,29 @@
   <app-page-header [title]="t('productList.title')" [subtitle]="t('productList.subtitle')">
     @if (sessionStore.canManageStore()) {
       <ng-template #actions>
-        <span
-          class="inline-flex"
-          [pTooltip]="hasUnauthorizedStoreProducts() ? t('labels.ownStoreOnly') : ''"
-          tooltipPosition="bottom"
-        >
-          <p-button
-            icon="pi pi-tag"
-            [label]="t('labels.printLabels')"
-            severity="secondary"
-            [disabled]="productsTable.selectedIds().size === 0 || hasUnauthorizedStoreProducts()"
-            (onClick)="showLabelDialog.set(true)"
-          />
-        </span>
         <!-- The move dialog is pre-seeded from the table selection, so the same
              mixed/unauthorized-store guard that disables "move to store" must apply here too. -->
-        <span
-          class="inline-flex"
-          [pTooltip]="
-            hasUnauthorizedStoreProducts()
-              ? t('labels.ownStoreOnly')
-              : hasMixedStores()
-                ? t('productList.moveToStoreMixedStores')
-                : ''
-          "
-          tooltipPosition="bottom"
-        >
-          <p-button
-            icon="pi pi-qrcode"
-            [label]="t('productMove.scanTransfer')"
+        <span class="inline-flex" [pTooltip]="moveBlockedReason()" tooltipPosition="bottom">
+          <button
+            pButton
             severity="secondary"
+            class="min-h-9 min-w-9"
             [disabled]="hasUnauthorizedStoreProducts() || hasMixedStores()"
-            (onClick)="showMoveDialog.set(true)"
-          />
+            (click)="showMoveDialog.set(true)"
+          >
+            <i class="pi pi-qrcode"></i>
+            <!-- Mobile-first: the icon is the base, `lg:` adds the label. A button label never
+                 wraps — measured, these buttons wrapped to 56px tall at 390px and still overflowed
+                 the row by 27px at 768px. `lg` is where every label finally fits beside the title. -->
+            <span class="hidden whitespace-nowrap lg:inline">{{
+              t('productMove.scanTransfer')
+            }}</span>
+          </button>
         </span>
-        <p-button
-          [label]="t('productList.newProduct')"
-          severity="success"
-          icon="pi pi-plus"
-          (onClick)="openCreateDialog()"
-        />
+        <button pButton severity="success" class="min-h-9 min-w-9" (click)="openCreateDialog()">
+          <i class="pi pi-plus"></i>
+          <span class="hidden whitespace-nowrap lg:inline">{{ t('productList.newProduct') }}</span>
+        </button>
       </ng-template>
     }
   </app-page-header>
@@ -55,61 +38,87 @@
     <app-exchange-rate-bar />
     <div class="flex items-center gap-2 ml-auto">
       @if (mode === 'table') {
-        <p-multiselect
+        <p-select
+          [multiple]="true"
           [ngModel]="selectedColumnKeys()"
           (ngModelChange)="onColumnSelectionChange($event)"
           [options]="columnOptions()"
           optionLabel="label"
           optionValue="key"
           [placeholder]="t('productList.columnToggle')"
-          [selectedItemsLabel]="t('productList.columnToggle')"
-          [maxSelectedLabels]="0"
-          [showToggleAll]="true"
+          [ariaLabel]="t('productList.columnToggle')"
           [filter]="true"
-          appendTo="body"
           [style]="{ 'min-width': '160px' }"
-        />
+        >
+          <!-- Select joins the selected labels; this control is a column picker, so it always shows
+               its own name instead (what maxSelectedLabels=0 did on the old MultiSelect). -->
+          <ng-template #selectedItem>{{ t('productList.columnToggle') }}</ng-template>
+          <!-- Select has no toggle-all, so the panel header carries it. -->
+          <ng-template #header>
+            <div class="flex justify-between gap-2 px-3 pt-2">
+              <button pButton size="small" [text]="true" (click)="selectAllColumns()">
+                {{ t('common.selectAll') }}
+              </button>
+              <button pButton size="small" [text]="true" (click)="onColumnSelectionChange([])">
+                {{ t('common.clearAll') }}
+              </button>
+            </div>
+          </ng-template>
+        </p-select>
       }
-      <p-button
-        icon="pi pi-trash"
-        [label]="t('productList.trash')"
+      <button
+        pButton
         severity="secondary"
         [text]="true"
+        class="min-h-9 min-w-9"
         routerLink="/products/trash"
-      />
+        [attr.aria-label]="t('productList.trash')"
+      >
+        <i class="pi pi-trash"></i>
+        <span class="hidden whitespace-nowrap lg:inline">{{ t('productList.trash') }}</span>
+      </button>
       <p-buttongroup>
-        <p-button
-          icon="pi pi-list"
+        <button
+          pButton
+          iconOnly
           [severity]="mode === 'table' ? 'primary' : 'secondary'"
           [pTooltip]="t('productList.viewTable')"
           tooltipPosition="top"
-          (onClick)="setView('table')"
-        />
-        <p-button
-          icon="pi pi-th-large"
+          [attr.aria-label]="t('productList.viewTable')"
+          [attr.aria-pressed]="mode === 'table'"
+          (click)="setView('table')"
+        >
+          <i class="pi pi-list"></i>
+        </button>
+        <button
+          pButton
+          iconOnly
           [severity]="mode === 'grid' ? 'primary' : 'secondary'"
           [pTooltip]="t('productList.viewGrid')"
           tooltipPosition="top"
-          (onClick)="setView('grid')"
-        />
+          [attr.aria-label]="t('productList.viewGrid')"
+          [attr.aria-pressed]="mode === 'grid'"
+          (click)="setView('grid')"
+        >
+          <i class="pi pi-th-large"></i>
+        </button>
       </p-buttongroup>
     </div>
   </div>
 
   <!-- Collapsible Filter Panel: closed by default, clear button always visible in header -->
   <app-filter-panel [exportFn]="exportFn" [exportFileName]="exportFileName">
-    <form [formGroup]="filterForm">
+    <form [formRoot]="filterForm">
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5">
         <p-iconfield iconPosition="left">
           <p-inputicon class="pi pi-search" />
           <input
             pInputText
             type="text"
-            formControlName="productCode"
+            [formField]="filterForm.productCode"
             [placeholder]="t('productList.searchPlaceholder')"
             [attr.aria-label]="t('productList.searchPlaceholder')"
             [title]="t('productList.searchPlaceholder')"
-            maxlength="20"
             class="w-full"
           />
         </p-iconfield>
@@ -119,230 +128,170 @@
           <input
             pInputText
             type="text"
-            formControlName="productName"
+            [formField]="filterForm.productName"
             [placeholder]="t('productList.productNameFilter')"
             [attr.aria-label]="t('productList.productNameFilter')"
             [title]="t('productList.productNameFilter')"
-            maxlength="200"
             class="w-full"
           />
         </p-iconfield>
 
         <!-- Secondary filters (auto-grid) -->
         <p-select
-          formControlName="categoryId"
+          [formField]="filterForm.categoryId"
           [options]="lookupService.categories()"
           optionLabel="name"
           optionValue="id"
           [placeholder]="t('productList.categoryFilter')"
           [showClear]="true"
-          appendTo="body"
           class="w-full"
         />
 
         <p-select
-          formControlName="state"
+          [formField]="filterForm.state"
           [options]="stateOptions()"
           optionLabel="label"
           optionValue="value"
           [placeholder]="t('productList.statusFilter')"
           [showClear]="true"
-          appendTo="body"
           class="w-full"
         />
 
         <p-select
-          formControlName="isPublic"
+          [formField]="filterForm.isPublic"
           [options]="publicOptions()"
           optionLabel="label"
           optionValue="value"
           [placeholder]="t('productList.visibilityFilter')"
           [showClear]="true"
-          appendTo="body"
           class="w-full"
         />
 
         <p-select
-          formControlName="storeId"
+          [formField]="filterForm.storeId"
           [options]="filteredStores()"
           optionLabel="name"
           optionValue="id"
           [placeholder]="t('productList.storeFilter')"
           [showClear]="true"
-          appendTo="body"
           class="w-full"
         />
 
         <p-select
-          formControlName="pricingMode"
+          [formField]="filterForm.pricingMode"
           [options]="pricingModeOptions()"
           optionLabel="label"
           optionValue="value"
           [placeholder]="t('productList.pricingModeFilter')"
           [showClear]="true"
-          appendTo="body"
           class="w-full"
         />
 
         <p-select
-          formControlName="metalType"
+          [formField]="filterForm.metalType"
           [options]="metalTypeOptions()"
           optionLabel="label"
           optionValue="value"
           [placeholder]="t('productList.metalTypeFilter')"
           [showClear]="true"
-          appendTo="body"
           class="w-full"
         />
 
-        <!-- SuperAdmin Tenant Filter (optional - affects grid) -->
+        <!-- SuperAdmin Tenant Filter. Not [formField]: switching tenant clears the store and the
+             three user filters in the same write, which needs the change event. -->
         @if (sessionStore.isSuperAdmin()) {
-          <app-tenant-autocomplete formControlName="tenantId" />
+          <app-tenant-autocomplete
+            [value]="selectedTenantId()"
+            (valueChange)="onTenantChange($event)"
+          />
         }
 
         <p-datepicker
-          [(ngModel)]="soldAtRange.model"
-          [ngModelOptions]="{ standalone: true }"
+          [formField]="filterForm.soldAtRange"
           selectionMode="range"
           dateFormat="dd.mm.yy"
           [placeholder]="t('productList.soldAtRangeFilter')"
           [showButtonBar]="true"
           [showClear]="true"
-          appendTo="body"
-          (onSelect)="soldAtRange.onSelect()"
-          (onClose)="soldAtRange.onClose()"
-          (onClear)="soldAtRange.onClear()"
           class="w-full"
         />
 
-        <!-- Sale Price Min / Max: normalized to tenant's preferred currency on the backend. -->
+        <!-- Sale Price Min / Max: normalized to tenant's preferred currency on the backend.
+             The min/max caps come from the schema — [formField] rejects them here. -->
         <p-inputnumber
-          formControlName="soldPriceMin"
+          [formField]="filterForm.soldPriceMin"
           [placeholder]="t('productList.soldPriceMinFilter')"
-          [min]="0"
-          [max]="9999999.99"
           [suffix]="soldPriceSuffix()"
           [showClear]="true"
           inputStyleClass="w-full"
+          [locale]="locale"
         />
 
         <p-inputnumber
-          formControlName="soldPriceMax"
+          [formField]="filterForm.soldPriceMax"
           [placeholder]="t('productList.soldPriceMaxFilter')"
-          [min]="0"
-          [max]="9999999.99"
           [suffix]="soldPriceSuffix()"
           [showClear]="true"
           inputStyleClass="w-full"
+          [locale]="locale"
         />
 
         <!-- Measurement Value Filter -->
         <p-inputnumber
-          formControlName="measurementValue"
+          [formField]="filterForm.measurementValue"
           [placeholder]="t('productList.measurementValueFilter')"
-          [min]="0"
-          [max]="999.99"
           [maxFractionDigits]="2"
           [useGrouping]="false"
           [showClear]="true"
           inputStyleClass="w-full"
+          [locale]="locale"
         />
 
         <!-- Created At Range Filter -->
         <p-datepicker
-          [(ngModel)]="createdAtRange.model"
-          [ngModelOptions]="{ standalone: true }"
+          [formField]="filterForm.createdAtRange"
           selectionMode="range"
           dateFormat="dd.mm.yy"
           [placeholder]="t('productList.createdRangeFilter')"
           [showButtonBar]="true"
           [showClear]="true"
-          appendTo="body"
-          (onSelect)="createdAtRange.onSelect()"
-          (onClose)="createdAtRange.onClose()"
-          (onClear)="createdAtRange.onClear()"
           class="w-full"
         />
 
         <!-- Last Modified At Range Filter -->
         <p-datepicker
-          [(ngModel)]="lastModifiedAtRange.model"
-          [ngModelOptions]="{ standalone: true }"
+          [formField]="filterForm.lastModifiedAtRange"
           selectionMode="range"
           dateFormat="dd.mm.yy"
           [placeholder]="t('productList.lastModifiedRangeFilter')"
           [showButtonBar]="true"
           [showClear]="true"
-          appendTo="body"
-          (onSelect)="lastModifiedAtRange.onSelect()"
-          (onClose)="lastModifiedAtRange.onClose()"
-          (onClear)="lastModifiedAtRange.onClear()"
           class="w-full"
         />
 
-        <!-- Created By User Filter -->
-        @if (showUserMultiSelect()) {
-          <p-multiselect
-            formControlName="createdByUserIds"
-            [options]="tenantUsers()"
-            optionLabel="fullName"
-            optionValue="id"
-            [placeholder]="t('common.createdBy')"
-            [filter]="true"
-            [showClear]="true"
-            appendTo="body"
-            class="w-full"
-          />
-        } @else {
-          <app-user-autocomplete
-            [formControl]="createdByUserIdCtrl"
-            [placeholder]="t('common.createdBy')"
-            appendTo="body"
-            class="w-full"
-          />
-        }
+        <!-- Hidden outright for a role that can reach neither user-listing endpoint — an empty
+             picker that can never resolve a name is worse than no filter. -->
+        @if (tenantUsers.available()) {
+          @let users = tenantUsers.users();
+          @let multi = tenantUsers.showMultiSelect();
 
-        <!-- Last Modified By User Filter -->
-        @if (showUserMultiSelect()) {
-          <p-multiselect
-            formControlName="lastModifiedByUserIds"
-            [options]="tenantUsers()"
-            optionLabel="fullName"
-            optionValue="id"
+          <app-user-filter
+            [field]="filterForm.createdByUserIds"
+            [users]="users"
+            [showMultiSelect]="multi"
+            [placeholder]="t('common.createdBy')"
+          />
+          <app-user-filter
+            [field]="filterForm.lastModifiedByUserIds"
+            [users]="users"
+            [showMultiSelect]="multi"
             [placeholder]="t('productList.lastModifiedByFilter')"
-            [filter]="true"
-            [showClear]="true"
-            appendTo="body"
-            class="w-full"
           />
-        } @else {
-          <app-user-autocomplete
-            [formControl]="lastModifiedByUserIdCtrl"
-            [placeholder]="t('productList.lastModifiedByFilter')"
-            appendTo="body"
-            class="w-full"
-          />
-        }
-
-        <!-- Sold By User Filter -->
-        @if (showUserMultiSelect()) {
-          <p-multiselect
-            formControlName="soldByUserIds"
-            [options]="tenantUsers()"
-            optionLabel="fullName"
-            optionValue="id"
+          <app-user-filter
+            [field]="filterForm.soldByUserIds"
+            [users]="users"
+            [showMultiSelect]="multi"
             [placeholder]="t('productList.soldByFilter')"
-            [filter]="true"
-            [showClear]="true"
-            appendTo="body"
-            class="w-full"
-          />
-        } @else {
-          <app-user-autocomplete
-            [formControl]="soldByUserIdCtrl"
-            [placeholder]="t('productList.soldByFilter')"
-            appendTo="body"
-            class="w-full"
           />
         }
       </div>
@@ -351,73 +300,63 @@
 
   <!-- Selection Action Bar — uses selectedIds().size so panel stays open across pages -->
   <app-expand-panel [open]="productsTable.selectedIds().size > 0" negateGap="1rem">
-    <p-toolbar class="bg-primary-50/50 border border-primary-200 rounded-lg">
+    <p-toolbar>
       <ng-template #start>
         <div class="flex items-center gap-3">
           <p-tag
+            class="py-1"
             severity="info"
             [value]="t('productList.selectionBar', { count: productsTable.selectedIds().size })"
             icon="pi pi-check-square"
           />
-          <p-button
-            icon="pi pi-times"
-            [label]="t('productList.clearSelection')"
-            severity="secondary"
+          <button
+            pButton
+            severity="contrast"
             size="small"
-            [text]="true"
-            (onClick)="productsTable.clearSelection()"
-          />
+            outlined
+            (click)="productsTable.clearSelection()"
+          >
+            <i class="pi pi-times"></i>
+            {{ t('productList.clearSelection') }}
+          </button>
         </div>
       </ng-template>
 
       <ng-template #end>
         <div class="flex items-center gap-2 flex-wrap">
           @if (sessionStore.canManageStore()) {
-            <span
-              class="inline-flex"
-              [pTooltip]="hasUnauthorizedStoreProducts() ? t('labels.ownStoreOnly') : ''"
-              tooltipPosition="top"
-            >
-              <p-button
-                icon="pi pi-tag"
-                [label]="t('labels.printLabels')"
+            <span class="inline-flex" [pTooltip]="labelBlockedReason()" tooltipPosition="top">
+              <button
+                pButton
                 severity="warn"
                 size="small"
-                [outlined]="true"
+                outlined
                 [disabled]="hasUnauthorizedStoreProducts()"
-                (onClick)="showLabelDialog.set(true)"
-              />
+                (click)="showLabelDialog.set(true)"
+              >
+                <i class="pi pi-tag"></i>
+                {{ t('labels.printLabels') }}
+              </button>
             </span>
-            <span
-              class="inline-flex"
-              [pTooltip]="
-                hasUnauthorizedStoreProducts()
-                  ? t('labels.ownStoreOnly')
-                  : hasMixedStores()
-                    ? t('productList.moveToStoreMixedStores')
-                    : ''
-              "
-              tooltipPosition="top"
-            >
-              <p-button
-                icon="pi pi-arrow-right-arrow-left"
-                [label]="t('productList.moveToStore')"
+            <span class="inline-flex" [pTooltip]="moveBlockedReason()" tooltipPosition="top">
+              <button
+                pButton
                 severity="info"
                 size="small"
-                [outlined]="true"
+                outlined
                 [disabled]="hasUnauthorizedStoreProducts() || hasMixedStores()"
-                (onClick)="showMoveDialog.set(true)"
-              />
+                (click)="showMoveDialog.set(true)"
+              >
+                <i class="pi pi-arrow-right-arrow-left"></i>
+                {{ t('productList.moveToStore') }}
+              </button>
             </span>
           }
           @if (sessionStore.isAnyAdmin()) {
-            <p-button
-              icon="pi pi-trash"
-              [label]="t('productList.bulkDelete')"
-              severity="danger"
-              size="small"
-              (onClick)="bulkDelete()"
-            />
+            <button pButton severity="danger" size="small" outlined (click)="bulkDelete()">
+              <i class="pi pi-trash"></i>
+              {{ t('productList.bulkDelete') }}
+            </button>
           }
         </div>
       </ng-template>
@@ -429,23 +368,21 @@
     <p-card>
       <div class="flex flex-col items-center justify-center py-16 text-center">
         <div
-          class="w-16 h-16 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center mb-4"
+          class="w-16 h-16 rounded-full bg-accent-primary-surface border border-accent-primary-surface-edge flex items-center justify-center mb-4"
         >
-          <i class="pi pi-shop text-3xl text-amber-400"></i>
+          <i class="pi pi-shop text-3xl text-accent-primary"></i>
         </div>
-        <h3 class="text-lg font-semibold text-surface-700 mb-1">
+        <h3 class="text-lg font-semibold text-color mb-1">
           {{ t('productList.noStoreTitle') }}
         </h3>
-        <p class="text-sm text-surface-500 mb-5">
+        <p class="text-sm text-muted-color mb-5">
           {{ t('productList.noStoreSubtitle') }}
         </p>
         @if (sessionStore.isTenantAdmin()) {
-          <p-button
-            routerLink="/admin/stores"
-            [label]="t('productList.goToStores')"
-            icon="pi pi-arrow-right"
-            iconPos="right"
-          />
+          <button pButton routerLink="/admin/stores">
+            {{ t('productList.goToStores') }}
+            <i class="pi pi-arrow-right"></i>
+          </button>
         }
       </div>
     </p-card>
@@ -461,54 +398,56 @@
         (selectionChange)="productsTable.setSelection($event)"
         [lazy]="true"
         [paginator]="true"
-        [rows]="productsTable.pageSize()"
+        [(rows)]="productsTable.pageSize"
+        [(first)]="productsTable.first"
         [totalRecords]="productsTable.totalCount()"
-        [first]="productsTable.first()"
         [loading]="productsTable.status() === 'loading'"
-        (onLazyLoad)="productsTable.onLazyLoad($event)"
+        (onSort)="productsTable.onSort($event)"
         [rowsPerPageOptions]="[10, 25, 50]"
         [showCurrentPageReport]="true"
         [currentPageReportTemplate]="t('productList.pageReport')"
         [rowHover]="true"
         dataKey="id"
         size="small"
+        showGridlines
+        stripedRows
       >
         <ng-template #header>
           <tr>
-            <th style="width: 3rem" scope="col">
-              <p-tableHeaderCheckbox />
+            <th style="width: 3rem" scope="col" class="text-center">
+              <p-tableheadercheckbox />
             </th>
             <th scope="col" style="width: 60px">{{ t('productList.columnImage') }}</th>
             <th pSortableColumn="code" scope="col">
               <div class="flex items-center gap-2">
                 {{ t('productList.columnCode') }}
-                <p-sortIcon field="code" />
+                <p-sort-icon field="code" />
               </div>
             </th>
             @if (isColVisible('productName')) {
               <th pSortableColumn="productName" scope="col">
                 <div class="flex items-center gap-2">
                   {{ t('productList.columnProductName') }}
-                  <p-sortIcon field="productName" />
+                  <p-sort-icon field="productName" />
                 </div>
               </th>
             }
             @if (isColVisible('purity')) {
-              <th pSortableColumn="purity" scope="col">
-                <div class="flex items-center gap-2">
+              <th pSortableColumn="purity" scope="col" class="text-center">
+                <div class="flex items-center justify-center gap-2">
                   {{ t('productList.columnPurity') }}
-                  <p-sortIcon field="purity" />
+                  <p-sort-icon field="purity" />
                 </div>
               </th>
             }
             @if (isColVisible('metalType')) {
-              <th scope="col">{{ t('productList.columnMetalType') }}</th>
+              <th scope="col" class="text-center">{{ t('productList.columnMetalType') }}</th>
             }
             @if (isColVisible('state')) {
-              <th pSortableColumn="state" scope="col">
-                <div class="flex items-center gap-2">
+              <th pSortableColumn="state" scope="col" class="text-center">
+                <div class="flex items-center justify-center gap-2">
                   {{ t('productList.columnStatus') }}
-                  <p-sortIcon field="state" />
+                  <p-sort-icon field="state" />
                 </div>
               </th>
             }
@@ -516,52 +455,52 @@
               <th pSortableColumn="isPublic" scope="col">
                 <div class="flex items-center gap-2 justify-center">
                   {{ t('productList.columnVisibility') }}
-                  <p-sortIcon field="isPublic" />
+                  <p-sort-icon field="isPublic" />
                 </div>
               </th>
             }
             @if (isColVisible('grossWeight')) {
-              <th pSortableColumn="grossWeight" scope="col">
-                <div class="flex items-center gap-2">
+              <th pSortableColumn="grossWeight" scope="col" class="text-right">
+                <div class="flex items-center justify-end gap-2">
                   {{ t('productList.columnWeight') }}
-                  <p-sortIcon field="grossWeight" />
+                  <p-sort-icon field="grossWeight" />
                 </div>
               </th>
             }
             @if (isColVisible('netWeight')) {
-              <th pSortableColumn="netWeight" scope="col">
-                <div class="flex items-center gap-2">
+              <th pSortableColumn="netWeight" scope="col" class="text-right">
+                <div class="flex items-center justify-end gap-2">
                   {{ t('productList.columnNetWeight') }}
-                  <p-sortIcon field="netWeight" />
+                  <p-sort-icon field="netWeight" />
                 </div>
               </th>
             }
             @if (isColVisible('measurementValue')) {
-              <th pSortableColumn="measurementValue" scope="col">
-                <div class="flex items-center gap-2">
+              <th pSortableColumn="measurementValue" scope="col" class="text-right">
+                <div class="flex items-center justify-end gap-2">
                   {{ t('productList.columnMeasurementValue') }}
-                  <p-sortIcon field="measurementValue" />
+                  <p-sort-icon field="measurementValue" />
                 </div>
               </th>
             }
             @if (isColVisible('fixedCost')) {
-              <th scope="col">
+              <th scope="col" class="text-right">
                 {{ t('productList.columnFixedCost') }}
               </th>
             }
             @if (isColVisible('profitMargin')) {
-              <th pSortableColumn="profitMargin" scope="col">
-                <div class="flex items-center gap-2">
+              <th pSortableColumn="profitMargin" scope="col" class="text-right">
+                <div class="flex items-center justify-end gap-2">
                   {{ t('productList.columnProfitMargin') }}
-                  <p-sortIcon field="profitMargin" />
+                  <p-sort-icon field="profitMargin" />
                 </div>
               </th>
             }
             @if (isColVisible('price')) {
-              <th pSortableColumn="price" scope="col">
-                <div class="flex items-center gap-2">
+              <th pSortableColumn="price" scope="col" class="text-right">
+                <div class="flex items-center justify-end gap-2">
                   {{ t('productList.columnPrice') }}
-                  <p-sortIcon field="price" />
+                  <p-sort-icon field="price" />
                 </div>
               </th>
             }
@@ -569,7 +508,7 @@
               <th pSortableColumn="categoryName" scope="col">
                 <div class="flex items-center gap-2">
                   {{ t('productList.columnCategory') }}
-                  <p-sortIcon field="categoryName" />
+                  <p-sort-icon field="categoryName" />
                 </div>
               </th>
             }
@@ -580,7 +519,7 @@
               <th pSortableColumn="tenantName" scope="col">
                 <div class="flex items-center gap-2">
                   {{ t('productList.columnTenant') }}
-                  <p-sortIcon field="tenantName" />
+                  <p-sort-icon field="tenantName" />
                 </div>
               </th>
             }
@@ -588,7 +527,7 @@
               <th pSortableColumn="soldAt" scope="col">
                 <div class="flex items-center gap-2">
                   {{ t('productList.columnSoldAt') }}
-                  <p-sortIcon field="soldAt" />
+                  <p-sort-icon field="soldAt" />
                 </div>
               </th>
             }
@@ -596,10 +535,10 @@
               <th scope="col">{{ t('productList.columnSoldBy') }}</th>
             }
             @if (isColVisible('soldPrice')) {
-              <th pSortableColumn="soldPrice" scope="col">
-                <div class="flex items-center gap-2">
+              <th pSortableColumn="soldPrice" scope="col" class="text-right">
+                <div class="flex items-center justify-end gap-2">
                   {{ t('productList.columnSoldPrice') }}
-                  <p-sortIcon field="soldPrice" />
+                  <p-sort-icon field="soldPrice" />
                 </div>
               </th>
             }
@@ -607,7 +546,7 @@
               <th pSortableColumn="created" scope="col">
                 <div class="flex items-center gap-2">
                   {{ t('productList.columnCreated') }}
-                  <p-sortIcon field="created" />
+                  <p-sort-icon field="created" />
                 </div>
               </th>
             }
@@ -618,7 +557,7 @@
               <th pSortableColumn="lastModified" scope="col">
                 <div class="flex items-center gap-2">
                   {{ t('productList.columnLastModified') }}
-                  <p-sortIcon field="lastModified" />
+                  <p-sort-icon field="lastModified" />
                 </div>
               </th>
             }
@@ -636,28 +575,32 @@
             tabindex="0"
             class="cursor-pointer"
           >
-            <td (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
-              <p-tableCheckbox [value]="product" />
+            <td
+              class="text-center"
+              (click)="$event.stopPropagation()"
+              (keydown.enter)="$event.stopPropagation()"
+            >
+              <p-tablecheckbox [value]="product" />
             </td>
             <td>
               @if (product.mainImage?.smallUrl) {
-                <p-image
+                <app-image-preview
                   [src]="product.mainImage!.smallUrl!"
-                  [previewImageSrc]="
+                  [previewSrc]="
                     product.mainImage!.largeUrl ??
                     product.mainImage!.mediumUrl ??
                     product.mainImage!.smallUrl!
                   "
-                  [preview]="true"
+                  [alt]="product.code"
                   imageClass="w-12 h-12 object-cover rounded"
                   (click)="$event.stopPropagation()"
                   (keydown)="$event.stopPropagation()"
                 />
               } @else {
                 <div
-                  class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
+                  class="w-12 h-12 bg-emphasis border border-surface rounded flex items-center justify-center"
                 >
-                  <i class="pi pi-image text-surface-400"></i>
+                  <i class="pi pi-image text-muted-color"></i>
                 </div>
               }
             </td>
@@ -666,7 +609,7 @@
               <td [class.min-w-40]="product.productName">{{ product.productName || '—' }}</td>
             }
             @if (isColVisible('purity')) {
-              <td>
+              <td class="text-center">
                 @if (product.pricingMode === 'FixedCost') {
                   <p-tag [value]="t('productForm.pricingModeFixedCost')" severity="warn" />
                 } @else {
@@ -675,7 +618,7 @@
               </td>
             }
             @if (isColVisible('metalType')) {
-              <td>
+              <td class="text-center">
                 @if (product.pricingMode === 'GramBased') {
                   @if (product.metalType === 'Gold') {
                     <p-tag [value]="t('productForm.metalTypeGold')" severity="warn" />
@@ -690,7 +633,7 @@
               </td>
             }
             @if (isColVisible('state')) {
-              <td>
+              <td class="text-center">
                 <p-tag [value]="product.stateLabel" [severity]="product.stateSeverity" />
               </td>
             }
@@ -699,26 +642,26 @@
                 <i
                   class="pi"
                   [class.pi-check]="product.isPublic"
-                  [class.text-green-500]="product.isPublic"
+                  [class.text-accent-success]="product.isPublic"
                   [class.pi-times]="!product.isPublic"
-                  [class.text-red-500]="!product.isPublic"
+                  [class.text-accent-error]="!product.isPublic"
                 ></i>
               </td>
             }
             @if (isColVisible('grossWeight')) {
-              <td>{{ product.grossWeight | gram }}</td>
+              <td class="text-right">{{ product.grossWeight | gram }}</td>
             }
             @if (isColVisible('netWeight')) {
-              <td>{{ product.netWeight | gram }}</td>
+              <td class="text-right">{{ product.netWeight | gram }}</td>
             }
             @if (isColVisible('measurementValue')) {
-              <td>{{ product.measurementValue ?? '—' }}</td>
+              <td class="text-right">{{ product.measurementValue ?? '—' }}</td>
             }
             @if (isColVisible('fixedCost')) {
-              <td>
+              <td class="text-right">
                 @if (product.fixedCost !== null && product.fixedCost !== undefined) {
                   <span class="whitespace-nowrap">{{
-                    product.fixedCost | appCurrency: $any(product.fixedCostCurrency)
+                    product.fixedCost | appCurrency: product.fixedCostCurrency
                   }}</span>
                 } @else {
                   <span>—</span>
@@ -726,10 +669,10 @@
               </td>
             }
             @if (isColVisible('profitMargin')) {
-              <td>{{ product.profitMargin }}%</td>
+              <td class="text-right">{{ product.profitMargin }}%</td>
             }
             @if (isColVisible('price')) {
-              <td>
+              <td class="text-right">
                 @if (product.price === 0) {
                   <span>{{ t('productList.priceError') }}</span>
                 } @else {
@@ -754,7 +697,7 @@
               <td class="whitespace-nowrap">
                 @if (product.soldAt) {
                   <div>{{ product.soldAt | date: 'shortDate' }}</div>
-                  <div class="text-sm text-surface-400">
+                  <div class="text-sm text-muted-color">
                     {{ product.soldAt | date: 'shortTime' }}
                   </div>
                 } @else {
@@ -766,7 +709,7 @@
               <td>{{ product.soldByUserFullName || '—' }}</td>
             }
             @if (isColVisible('soldPrice')) {
-              <td>
+              <td class="text-right">
                 @if (product.soldPrice) {
                   <span class="whitespace-nowrap">{{
                     product.soldPrice | appCurrency: product.soldCurrencyCode
@@ -779,7 +722,7 @@
             @if (isColVisible('created')) {
               <td class="whitespace-nowrap">
                 <div>{{ product.created | date: 'shortDate' }}</div>
-                <div class="text-sm text-surface-400">
+                <div class="text-sm text-muted-color">
                   {{ product.created | date: 'shortTime' }}
                 </div>
               </td>
@@ -797,7 +740,7 @@
               <td class="whitespace-nowrap">
                 @if (product.lastModified) {
                   <div>{{ product.lastModified | date: 'shortDate' }}</div>
-                  <div class="text-sm text-surface-400">
+                  <div class="text-sm text-muted-color">
                     {{ product.lastModified | date: 'shortTime' }}
                   </div>
                 } @else {
@@ -822,25 +765,33 @@
                     [pTooltip]="!canEditProduct(product) ? t('products.cannotEditOtherStore') : ''"
                     tooltipPosition="top"
                   >
-                    <p-button
-                      icon="pi pi-pencil"
-                      [text]="true"
-                      [raised]="true"
+                    <button
+                      pButton
+                      iconOnly
+                      raised
+                      text
                       size="small"
-                      severity="secondary"
+                      severity="info"
                       [disabled]="!canEditProduct(product)"
-                      (onClick)="openEditDialog(product.id); $event.stopPropagation()"
-                    />
+                      [attr.aria-label]="product.editLabel"
+                      (click)="openEditDialog(product.id); $event.stopPropagation()"
+                    >
+                      <i class="pi pi-pencil"></i>
+                    </button>
                   </span>
                   @if (sessionStore.isAnyAdmin()) {
-                    <p-button
-                      icon="pi pi-trash"
+                    <button
+                      pButton
+                      iconOnly
                       [text]="true"
                       [raised]="true"
                       size="small"
                       severity="danger"
-                      (onClick)="confirmDelete(product); $event.stopPropagation()"
-                    />
+                      [attr.aria-label]="product.deleteLabel"
+                      (click)="confirmDelete(product); $event.stopPropagation()"
+                    >
+                      <i class="pi pi-trash"></i>
+                    </button>
                   }
                 </div>
               }
@@ -852,8 +803,8 @@
           <tr>
             <td [attr.colspan]="tableColspan()" class="text-center">
               <div class="p-4">
-                <i class="pi pi-inbox text-4xl text-surface-400 mb-2"></i>
-                <p class="text-surface-600">{{ t('productList.emptyMessage') }}</p>
+                <i class="pi pi-inbox text-4xl text-muted-color mb-2"></i>
+                <p class="text-muted-color">{{ t('productList.emptyMessage') }}</p>
               </div>
             </td>
           </tr>
@@ -866,9 +817,7 @@
       @if (productsTable.status() === 'loading' && gridList.length === 0) {
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
           @for (_ of skeletonItems; track $index) {
-            <div
-              class="bg-surface-0 rounded-xl border border-surface-200 shadow-sm overflow-hidden p-2"
-            >
+            <div class="bg-content rounded-xl border border-surface shadow-sm overflow-hidden p-2">
               <p-skeleton height="12rem" class="rounded-xl mb-3" />
               <div class="flex flex-col gap-2 px-2">
                 <p-skeleton height="1.25rem" width="70%" />
@@ -882,21 +831,21 @@
         <p-card>
           <div class="flex flex-col items-center justify-center py-20 text-center">
             <div
-              class="w-16 h-16 rounded-full bg-surface-50 border border-surface-100 flex items-center justify-center mb-4"
+              class="w-16 h-16 rounded-full bg-page border border-surface flex items-center justify-center mb-4"
             >
-              <i class="pi pi-inbox text-3xl text-surface-400"></i>
+              <i class="pi pi-inbox text-3xl text-muted-color"></i>
             </div>
-            <h3 class="text-lg font-medium text-surface-700 mb-1">
+            <h3 class="text-lg font-medium text-color mb-1">
               {{ t('productList.emptyMessage') }}
             </h3>
-            <p class="text-sm text-surface-500">{{ t('productList.emptySubtitle') }}</p>
+            <p class="text-sm text-muted-color">{{ t('productList.emptySubtitle') }}</p>
           </div>
         </p-card>
       } @else {
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
           @for (product of gridList; track product.id) {
             <div
-              class="group relative flex flex-col bg-surface-0 rounded-xl border border-surface-200 shadow-sm hover:shadow-md hover:border-primary-300 transition-all duration-200 cursor-pointer overflow-hidden focus-within:ring-1 focus-within:ring-primary-500"
+              class="group relative flex flex-col bg-content rounded-xl border border-surface shadow-sm hover:shadow-md hover:border-accent-primary-surface-edge transition-all duration-200 cursor-pointer overflow-hidden focus-within:ring-1 focus-within:ring-primary-500"
             >
               <button
                 class="absolute inset-0 z-1 cursor-pointer opacity-0 border-none outline-none focus:outline-none"
@@ -906,7 +855,7 @@
 
               <!-- Product Image -->
               <div
-                class="aspect-square bg-surface-50 border border-surface-100 m-2 rounded-xl relative overflow-hidden shrink-0"
+                class="aspect-square bg-page border border-surface m-2 rounded-xl relative overflow-hidden shrink-0"
               >
                 @if (product.mainImage?.mediumUrl; as imgUrl) {
                   <!-- Grid card shows the Medium variant and opens the Large variant in a fullscreen
@@ -915,19 +864,17 @@
                        The image sits one stacking level above the full-card navigation overlay so clicking
                        it previews rather than navigating, while the rest of the card still opens the detail.
                        The preview mask is attached to the body to avoid being clipped by the card overflow. -->
-                  <p-image
+                  <app-image-preview
                     [src]="imgUrl"
-                    [previewImageSrc]="product.mainImage!.largeUrl ?? imgUrl"
-                    [preview]="true"
-                    [appendTo]="'body'"
+                    [previewSrc]="product.mainImage!.largeUrl ?? imgUrl"
                     loading="lazy"
                     [alt]="product.code"
-                    class="absolute inset-0 z-2"
+                    triggerClass="absolute inset-0 z-2"
                     imageClass="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
                   />
                 } @else {
                   <div
-                    class="w-full h-full flex flex-col items-center justify-center gap-2 text-surface-400"
+                    class="w-full h-full flex flex-col items-center justify-center gap-2 text-muted-color"
                   >
                     <i class="pi pi-image text-4xl opacity-50"></i>
                     <span class="text-xs font-medium">{{ t('productList.columnImage') }}</span>
@@ -945,14 +892,14 @@
                 </div>
                 <div class="absolute top-3 right-3 z-3 pointer-events-none">
                   <span
-                    class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-0/90 backdrop-blur-sm shadow-sm border border-surface-200 transition-colors"
+                    class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-content/90 backdrop-blur-sm shadow-sm border border-surface transition-colors"
                   >
                     <i
                       class="pi text-sm"
                       [class.pi-eye]="product.isPublic"
-                      [class.text-green-600]="product.isPublic"
+                      [class.text-accent-success]="product.isPublic"
                       [class.pi-eye-slash]="!product.isPublic"
-                      [class.text-surface-400]="!product.isPublic"
+                      [class.text-muted-color]="!product.isPublic"
                     ></i>
                   </span>
                 </div>
@@ -962,31 +909,33 @@
               <div class="flex flex-col gap-1 p-4 pt-2 flex-1 justify-between">
                 <div>
                   <div class="flex items-start justify-between">
-                    <h3 class="font-mono font-bold text-surface-800 truncate text-sm">
+                    <h3 class="min-w-0 truncate font-mono font-bold text-color text-sm">
                       {{ product.code }}
                     </h3>
                   </div>
-                  <div class="flex items-center gap-2 text-xs text-surface-500">
-                    <span class="truncate font-medium">{{ product.categoryName || '-' }}</span>
+                  <div class="flex items-center gap-2 text-xs text-muted-color">
+                    <span class="min-w-0 truncate font-medium">{{
+                      product.categoryName || '-'
+                    }}</span>
                     @if (product.pricingMode === 'FixedCost') {
-                      <span class="w-1 h-1 rounded-full bg-surface-300 shrink-0"></span>
+                      <span class="w-1 h-1 rounded-full bg-emphasis shrink-0"></span>
                       <p-tag
                         [value]="t('productForm.pricingModeFixedCost')"
                         severity="warn"
-                        styleClass="text-[10px] py-0 px-1"
+                        class="text-[10px] py-0 px-1"
                       />
                     } @else if (product.purity) {
-                      <span class="w-1 h-1 rounded-full bg-surface-300 shrink-0"></span>
+                      <span class="w-1 h-1 rounded-full bg-emphasis shrink-0"></span>
                       <span class="shrink-0">{{ product.purity }}</span>
                     }
                   </div>
                 </div>
 
                 <div class="flex items-end justify-between mt-auto">
-                  <div class="font-bold text-primary-800">
+                  <div class="font-bold text-accent-primary">
                     @if (product.price === 0) {
                       <span
-                        class="text-red-600 text-xs font-medium bg-red-50 border border-red-100 px-2 py-1 rounded"
+                        class="text-accent-error text-xs font-medium bg-accent-error-surface border border-accent-error-surface-edge px-2 py-1 rounded"
                         >{{ t('productList.priceError') }}</span
                       >
                     } @else {
@@ -998,10 +947,15 @@
                 </div>
               </div>
 
-              <!-- Hover Action Overlay (edit/delete for non-StoreStaff) -->
+              <!--
+                Action overlay (edit/delete for non-StoreStaff). Revealed on hover, but forced
+                visible where the pointer cannot hover: Tailwind v4 gates `hover:` behind
+                `@media (hover: hover)`, so on a touch screen `group-hover` never fires and the
+                base `opacity-0` would leave both actions unreachable.
+              -->
               @if (!sessionStore.isStoreStaff()) {
                 <div
-                  class="absolute bottom-4 right-4 flex gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200 z-10"
+                  class="absolute bottom-4 right-4 flex gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200 z-10"
                 >
                   <span
                     class="inline-flex"
@@ -1013,20 +967,32 @@
                     tooltipPosition="top"
                   >
                     <button
-                      class="w-8 h-8 flex items-center justify-center rounded-full shadow-sm bg-surface-0 hover:bg-surface-50 focus:bg-surface-50 focus:ring-2 focus:ring-primary-500 text-surface-700 transition-colors border border-surface-200 disabled:opacity-40 disabled:cursor-not-allowed"
+                      pButton
+                      iconOnly
+                      [rounded]="true"
+                      [raised]="true"
+                      size="small"
+                      severity="secondary"
                       [disabled]="!canEditProduct(product)"
-                      (click)="canEditProduct(product) && openEditDialog(product.id)"
+                      [attr.aria-label]="product.editLabel"
+                      (click)="openEditDialog(product.id)"
                     >
-                      <i class="pi pi-pencil text-sm"></i>
+                      <i class="pi pi-pencil"></i>
                     </button>
                   </span>
                   @if (sessionStore.isAnyAdmin()) {
                     <span class="inline-flex" [pTooltip]="t('common.delete')" tooltipPosition="top">
                       <button
-                        class="w-8 h-8 flex items-center justify-center rounded-full shadow-sm bg-surface-0 hover:bg-red-50 focus:bg-red-50 focus:ring-2 focus:ring-primary-500 text-red-600 transition-colors border border-surface-200"
+                        pButton
+                        iconOnly
+                        [rounded]="true"
+                        [raised]="true"
+                        size="small"
+                        severity="danger"
+                        [attr.aria-label]="product.deleteLabel"
                         (click)="confirmDelete(product)"
                       >
-                        <i class="pi pi-trash text-sm"></i>
+                        <i class="pi pi-trash"></i>
                       </button>
                     </span>
                   }
@@ -1048,22 +1014,24 @@
         }
         <div
           aria-live="polite"
-          class="flex items-center justify-center gap-2 py-4 text-sm text-surface-500"
+          class="flex items-center justify-center gap-2 py-4 text-sm text-muted-color"
         >
           @if (productsTable.status() === 'loading') {
             <i class="pi pi-spinner pi-spin"></i>
             <span>{{ t('productList.loadingMore') }}</span>
           } @else if (productsTable.loadMoreError()) {
             <!-- A scroll-triggered page failed; refresh() retries it and keeps loaded rows. -->
-            <span class="text-red-500">{{ t('productList.loadMoreError') }}</span>
-            <p-button
-              [label]="t('common.retry')"
-              icon="pi pi-refresh"
+            <span class="text-accent-error">{{ t('productList.loadMoreError') }}</span>
+            <button
+              pButton
               size="small"
               severity="secondary"
               [text]="true"
-              (onClick)="productsTable.refresh()"
-            />
+              (click)="productsTable.refresh()"
+            >
+              <i class="pi pi-refresh"></i>
+              {{ t('common.retry') }}
+            </button>
           } @else if (!productsTable.hasMore()) {
             <span>{{ t('productList.endOfResults') }}</span>
           }
@@ -1091,10 +1059,10 @@
   <!-- Store-management dialogs: label printing + move/transfer (move pre-seeded with selection). -->
   @if (sessionStore.canManageStore()) {
     <app-product-label-dialog [(visible)]="showLabelDialog" [productIds]="selectedProductIds()" />
-    <app-product-move-dialog
+    <app-transfer-create-dialog
       [(visible)]="showMoveDialog"
       [selectedProducts]="selectedProducts()"
-      (moved)="onProductsMoved()"
+      (created)="onProductsMoved()"
     />
   }
 </div>

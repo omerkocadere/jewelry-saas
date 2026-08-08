@@ -1,9 +1,7 @@
-import { DatePipe, Location, NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, Location, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
-  effect,
-  HostListener,
   inject,
   input,
   linkedSignal,
@@ -11,25 +9,27 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { DisplayCurrency, ProductDto, ProductsClient } from '@core/api/api-client';
-import { BarcodeScanner } from '@core/hardware';
+import type { DisplayCurrency, ProductDto } from '@core/api/models';
+import { ProductsService } from '@core/api/products/products.service';
 import { injectT } from '@core/i18n';
+import { injectScanner } from '@core/scanning';
 import { SessionStore } from '@core/state';
-import { ConfirmDialogHelper, ThemeManager } from '@core/ui';
+import { ConfirmDialogHelper, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
 import { MarkAsSoldDialog } from '@features/products/mark-as-sold-dialog/mark-as-sold-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
-import { getKaratFineness, getKaratLabel } from '@features/products/product-list/product-helpers';
-import { WhatsappButton } from '@shared/components/whatsapp-button/whatsapp-button';
+import { WhatsappButton } from '@shared/ui';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { GramPipe } from '@shared/pipes/gram.pipe';
+import { getKaratFineness, getKaratLabel } from '@shared/utils/product-helpers';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
-import { GalleriaModule } from 'primeng/galleria';
+import { ChevronLeft } from '@primeicons/angular/chevron-left';
+import { ChevronRight } from '@primeicons/angular/chevron-right';
+import { GalleryModule } from 'primeng/gallery';
 import { SkeletonModule } from 'primeng/skeleton';
-import { TooltipModule } from 'primeng/tooltip';
-import { EMPTY, filter } from 'rxjs';
+import { Tooltip } from 'primeng/tooltip';
 
 /**
  * Product view states for state machine pattern
@@ -41,18 +41,33 @@ import { EMPTY, filter } from 'rxjs';
  */
 type ProductViewState = 'loading' | 'error' | 'draft-editable' | 'draft-readonly' | 'active';
 
-interface DetailItem {
-  type: 'text' | 'currency' | 'weight' | 'pure-metal';
-  label: string;
-  value: string | number | null;
-  currencyCode?: DisplayCurrency;
-  provider?: string | null;
-}
+/**
+ * One row of the product detail list. `type` picks the renderer, so `value` narrows with it: the
+ * template's `@switch` is what proves to the compiler that `| gram` and `| appCurrency` are handed a
+ * number. A single `value: string | number` instead pushed that check into the pipes, which is why
+ * both of them used to accept a string they can never actually be given here.
+ *
+ * `'pure-metal'` was a fourth variant that never had its own branch — it rendered through the same
+ * default arm as `'weight'` from the day it was added, so it is one of these.
+ */
+type DetailItem =
+  | { type: 'text'; label: string; value: string | null }
+  | {
+      type: 'currency';
+      label: string;
+      value: number | null;
+      currencyCode?: DisplayCurrency;
+      provider?: string | null;
+    }
+  | { type: 'weight'; label: string; value: number | null };
 
 @Component({
   selector: 'app-product-detail',
   templateUrl: './product-detail.html',
   styleUrl: './product-detail.css',
+  host: {
+    '(document:keydown.escape)': 'onEscape()',
+  },
   imports: [
     NgTemplateOutlet,
     DatePipe,
@@ -61,11 +76,13 @@ interface DetailItem {
     SkeletonModule,
     ProductFormDialog,
     MarkAsSoldDialog,
-    GalleriaModule,
-    NgOptimizedImage,
+    GalleryModule,
+    ChevronLeft,
+    ChevronRight,
     ButtonModule,
     DrawerModule,
-    TooltipModule,
+    DrawerScrollBlocker,
+    Tooltip,
     WhatsappButton,
   ],
 })
@@ -88,16 +105,41 @@ export class ProductDetail {
   productSeed = input<ProductDto | null>(null);
   visible = model<boolean>(true);
   drawerMode = input<boolean>(false);
+
   productSaved = output<void>();
 
-  private readonly client = inject(ProductsClient);
+  constructor() {
+    // The drawer registers itself, so none of the six screens that open it has to. Only a modal in
+    // drawer mode: on `/product/:shortCode` this is the page itself, and pushing a history entry
+    // for it would make Back a no-op the first time it is pressed.
+    injectModalHistory(
+      computed(() => this.drawerMode() && this.visible() !== false),
+      () => {
+        // Always closes: the drawer reads, it does not write, so there is nothing in flight to wait
+        // for. `true` is what tells `ModalHistory` the Back press was spent.
+        this.visible.set(false);
+        return true;
+      },
+    );
+  }
+
+  private readonly client = inject(ProductsService);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
-  private readonly barcodeScanner = inject(BarcodeScanner);
   protected readonly t = injectT();
-  protected readonly theme = inject(ThemeManager);
+
+  /**
+   * The header buttons style their own hover, so PrimeNG's must not paint over it. A field and not
+   * a template `@let`: `@let` re-evaluates every change detection, and a fresh `dt` identity makes
+   * `ButtonDirective` regenerate its scoped theme CSS and clear the global style cache — four times
+   * a tick here, on a screen that re-renders on every kiosk scan.
+   */
+  protected readonly noHoverFill = {
+    'text.primary.hover.background': 'transparent',
+    'text.primary.active.background': 'transparent',
+  };
 
   /**
    * Writable copy of shortCode via linkedSignal — drives the API call.
@@ -115,59 +157,27 @@ export class ProductDetail {
   private readonly seed = linkedSignal(() => this.productSeed());
 
   /**
-   * Fetches product data. Re-fetches automatically when currentCode changes.
-   * Returns EMPTY (stays idle) when there is no code yet — previously throwError
-   * was used here, which put the resource into an error state before any scan.
+   * Fetches the product — by id when the parent supplies one, by scanned code otherwise.
+   * Re-fetches automatically when currentCode changes.
+   *
+   * Idle whenever there is nothing to ask for: a parent-supplied seed already backs the view, or no
+   * scan has produced a code yet. Both cases used to reach `stream` and return EMPTY, which completes
+   * without emitting — rxResource turns that into RuntimeError 991 ("Resource completed before
+   * producing a value"), so the resource sat in an *error* state, not the idle one it looked like.
    */
   private readonly productResource = rxResource({
-    // A parent-supplied seed backs the initial view; stay idle (no duplicate fetch) until a reload clears it.
-    params: () => (this.seed() ? undefined : { code: this.currentCode(), id: this.productId() }),
-    stream: ({ params }) => {
-      if (params.id) return this.client.getProductById(params.id);
-      if (params.code) return this.client.scanProduct(params.code);
-      return EMPTY;
+    // Annotated so the two branches stay a discriminated union; inferred, TypeScript widens them
+    // into one object with both keys optional and `'id' in params` no longer narrows.
+    params: (): { id: number } | { code: string } | undefined => {
+      if (this.seed()) return undefined;
+      const id = this.productId();
+      if (id) return { id };
+      const code = this.currentCode();
+      return code ? { code } : undefined;
     },
+    stream: ({ params }) =>
+      'id' in params ? this.client.getProductById(params.id) : this.client.scanProduct(params.code),
   });
-
-  constructor() {
-    // filter(() => !this.drawerMode()): in drawer mode the parent (product-list/kiosk)
-    // already subscribes to scans and updates shortCode. If this component also listened,
-    // it would cause duplicate API calls and compete with the parent for state ownership.
-    // In standalone mode (/product/:shortCode) there is no parent, so this component owns scanning.
-    this.barcodeScanner
-      .scans$()
-      .pipe(
-        filter(() => !this.drawerMode()),
-        takeUntilDestroyed(),
-      )
-      .subscribe((code) => {
-        if (this.currentCode() === code) {
-          // Same product rescanned — code didn't change so the resource won't
-          // auto-refetch. Force a reload to get updated exchange rates.
-          this.refetch();
-        } else {
-          // Different product scanned — update the code and the resource
-          // will automatically fetch the new product.
-          this.currentCode.set(code);
-        }
-      });
-
-    // Kiosk subscribes with intercept:true, calling preventDefault on every keystroke at capture
-    // phase — form inputs in the edit dialog would never receive characters. Pause the scanner
-    // while the dialog is open; resume on close (or on destroy if the component is torn down
-    // while the dialog is still open).
-    effect((onCleanup) => {
-      // Pause whenever ANY dialog that requires keyboard input is open.
-      // Both the create/edit dialog and the mark-as-sold dialog have text fields;
-      // in kiosk mode (intercept:true) every keystroke is captured at the document
-      // level and would never reach the form inputs unless the scanner is paused.
-      const shouldPause = this.createOrEditDialogVisible() || this.markAsSoldDialogVisible();
-      if (shouldPause) {
-        this.barcodeScanner.pause();
-        onCleanup(() => this.barcodeScanner.resume());
-      }
-    });
-  }
 
   // Exposed reactive state from resource. Prefer the parent-supplied seed (already fetched); the resource
   // backs the fetch paths (scan, id, or a post-edit reload once the seed is cleared).
@@ -182,6 +192,41 @@ export class ProductDetail {
   readonly createOrEditDialogVisible = signal(false);
   readonly editProductId = signal<number | null>(null);
   readonly markAsSoldDialogVisible = signal(false);
+
+  /** Either of this component's own dialogs is open, and both carry text fields. */
+  private readonly ownDialogOpen = computed(
+    () => this.createOrEditDialogVisible() || this.markAsSoldDialogVisible(),
+  );
+
+  /**
+   * This component owns the reader when it is the page (`/product/:shortCode`) — **and** whenever one
+   * of its own dialogs is open, even in drawer mode.
+   *
+   * In drawer mode the parent — product-list or the kiosk — is already scanning and feeds
+   * `shortCode` down; listening here as well would double every lookup and fight the parent for
+   * ownership of the code. But staying *disabled* while a dialog is open left the parent scanning:
+   * a tag passing the reader mid-edit re-pointed `selectedProductShortCode`, and the open
+   * Mark-as-Sold dialog — bound to `product()!.id` — followed it to a different product, so Confirm
+   * sold the wrong one. The kiosk's `intercept: true` also stayed active and swallowed the Space and
+   * Enter that operate the dialog's own buttons.
+   *
+   * Registering last is what fixes both: the hub gives the reader to the **last enabled target**, so
+   * claiming it here takes it off the parent for exactly as long as the dialog is up. `handle` then
+   * ignores the code — the point is to park the reader, not to act on it. `intercept` stays off, so
+   * the keyboard reaches the dialog. Enabling does not wake a camera: `camera.resume()` returns
+   * early unless the user had already switched one on.
+   */
+  private readonly scanner = injectScanner({
+    enabled: computed(() => this.ownDialogOpen() || !this.drawerMode()),
+    handle: (code) => {
+      // Reader parked: a dialog of ours owns the keyboard, and re-targeting it mid-edit is the bug.
+      if (this.ownDialogOpen()) return;
+      // Same product rescanned: the code did not change, so the resource will not refetch by
+      // itself. Force it, to pick up a moved exchange rate.
+      if (this.currentCode() === code) this.refetch();
+      else this.currentCode.set(code);
+    },
+  });
 
   // Product details computation
   readonly productDetails = computed<DetailItem[]>(() => {
@@ -211,7 +256,7 @@ export class ProductDetail {
       // Show pure gold content only to the product owner admin; do not expose raw material data to customers
       if (this.showAdminFeatures() && p.purity != null && p.netWeight != null) {
         details.push({
-          type: 'pure-metal',
+          type: 'weight',
           label:
             p.metalType === 'Gold'
               ? this.t('productDetail.fineGoldWeight')
@@ -237,7 +282,13 @@ export class ProductDetail {
             return this.t('productDetail.measurementValue');
         }
       })();
-      details.push({ type: 'text', label: measurementLabel, value: p.measurementValue });
+      // Stringified here rather than widening `text` to take a number: a ring size is shown as
+      // authored (14, 18.5), with no locale formatting, which is what interpolation already did.
+      details.push({
+        type: 'text',
+        label: measurementLabel,
+        value: p.measurementValue.toString(),
+      });
     }
 
     return details;
@@ -245,9 +296,8 @@ export class ProductDetail {
 
   // State Machine - Computed Signal (Reactive)
   readonly viewState = computed<ProductViewState>(() => {
-    // No code yet — show the loading skeleton/placeholder. productResource returns EMPTY
-    // (not throwError), so the resource itself stays in idle state; this guard prevents
-    // viewState from falling through to 'error' before a product code is available.
+    // Nothing to fetch yet — the resource is idle, so it reports neither loading nor error and
+    // would fall through to 'error' below on a null product. Show the skeleton instead.
     if (!this.currentCode() && !this.productId() && !this.seed()) return 'loading';
     // Only show skeleton on initial load — preserve existing product during background reload.
     if (this.loading() && !this.product()) return 'loading';
@@ -277,33 +327,15 @@ export class ProductDetail {
     () => this.product()?.state === 'Sold' && this.session.isAnyAdmin(),
   );
   readonly isDraft = computed(() => this.product()?.state === 'Draft');
-  readonly images = computed(() => this.product()?.images ?? []);
-
-  // Always equal to images count so PrimeNG never enables the scroll pager.
-  readonly galleriaNumVisible = computed(() => this.images().length);
-  readonly galleriaPassThrough = {
-    root: {
-      class: 'w-full rounded-2xl overflow-hidden border-none',
-    },
-    thumbnails: { class: 'bg-transparent' },
-    thumbnailContent: { class: 'bg-transparent pt-2' },
-    thumbnailItems: { class: 'flex justify-center w-full gap-10' },
-    thumbnailItem: { style: 'flex: none' },
-    prevButton: {
-      class:
-        'text-surface-500 dark:text-white/60 bg-transparent hover:bg-surface-200/50 dark:hover:bg-white/10 hover:text-surface-900 dark:hover:text-white transition-all',
-    },
-    nextButton: {
-      class:
-        'text-surface-500 dark:text-white/60 bg-transparent hover:bg-surface-200/50 dark:hover:bg-white/10 hover:text-surface-900 dark:hover:text-white transition-all',
-    },
-  };
-
-  // Responsive options also keep numVisible === images.length so scroll is never triggered.
-  readonly galleriaResponsiveOptions = computed(() => [
-    { breakpoint: '1024px', numVisible: this.images().length },
-    { breakpoint: '768px', numVisible: this.images().length },
-  ]);
+  /**
+   * Gallery slides. The DTO types every URL as optional, so entries without a full-size image are
+   * dropped here and the rest are narrowed — the old Galleria template took `any`, which hid this.
+   */
+  readonly images = computed(() =>
+    (this.product()?.images ?? [])
+      .filter((i) => i.largeUrl)
+      .map((i) => ({ largeUrl: i.largeUrl!, smallUrl: i.smallUrl ?? i.largeUrl! })),
+  );
 
   /**
    * Public method to reload product data
@@ -324,7 +356,6 @@ export class ProductDetail {
     this.navigateOnClose();
   }
 
-  @HostListener('document:keydown.escape')
   onEscape(): void {
     if (this.drawerMode() && !this.createOrEditDialogVisible() && !this.markAsSoldDialogVisible()) {
       this.navigateOnClose();

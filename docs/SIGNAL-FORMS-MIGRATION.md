@@ -4,15 +4,18 @@
 >
 > **Dosyalar:** `shared/forms/{validators,submit-to-api,field-error,validation-message}.ts`
 >
-> **Durum:** 10 bileşen Signal Forms · **19 bileşen hâlâ reactive `FormGroup`** · Son güncelleme: 2026-08-05
+> **Durum:** **Geçiş tamamlandı** — 33 bileşen Signal Forms, `FormGroup` sıfır · Son güncelleme: 2026-08-08
 
 ---
 
 ## Neden Bu Doküman Var
 
-Uygulamada iki form dünyası yan yana yaşıyor. Geçiş bileşen bileşen ilerliyor ve bu dosya üç şeyi
-tutuyor: **kapanmış kararlar** (tekrar tartışılmasın diye kanıtıyla), **kalan iş**, ve **henüz
-verilmemiş bir karar**.
+Geçiş bitti; bu dosya artık bir yol haritası değil, bir **karar kaydı**. Kapanmış kararları
+kanıtlarıyla tutuyor ki aynı sorular yeniden tartışılmasın — özellikle `requiredWhenTouched`
+kapısı ve `[formField]`'ın hangi native nitelikleri kendi yazdığı (NG8022).
+
+Silinen reactive-forms kalıntıları: `controlSignal`, `rawValueSignal` (`core/utils/form.utils.ts`
+artık yalnızca `isFilterValueActive` tutuyor), `ReactiveFieldErrors`, `LegacyValidationMessage`.
 
 ---
 
@@ -104,11 +107,10 @@ yeri sorunu geri getirir. Koruma bileşenin kendisinde durur — direktif tam ol
 (`el1 === el2`). Yani Angular projeksiyonu yeniden kurmuyor; açılış başına çalışan bir yaşam döngüsü
 kancası yok, direktifin dialoga bağlanması şart.
 
-### 4. Çağrı yerleri Orval'a taşınır
+### 4. Çağrı yerleri Orval'a taşındı
 
-Bir forma dokunuyorsan ve donmuş `core/api/api-client.ts` (emekli NSwag çıktısı) üzerinden gidiyorsa,
-o çağrıyı Orval servisine taşı. `frontend.md` bunu zaten yasaklıyor; geçiş bunu uygulamak için
-doğal an.
+Bu madde kapandı: emekli NSwag çıktısı `core/api/api-client.ts` son 20 çağrı yeriyle birlikte
+silindi. Artık taşınacak bir çağrı kalmadı — tek istemci Orval.
 
 ### 5. Deprecated `[loading]`
 
@@ -240,19 +242,17 @@ veri olur ve doğru şekil görünür. Şimdi soyutlamak kalan 20 bileşeni tahm
 
 ## Kalan İş
 
-**Geçmiş olanlar (11):** `login` · `register` · `user-profile` (2 form) ·
+**Geçmiş olanlar (17):** `login` · `register` · `user-profile` (2 form) ·
 `mark-as-sold-dialog` · `category-margin-edit-dialog` · `reset-password-dialog` ·
-`user-form-dialog` · `shared/forms/*`
+`user-form-dialog` · `shared/forms/*` · `inventory-scan-list` · `inventory-scan-report` ·
+`qr-scan-start` · `products-trash` · `product-list` · `product-form-dialog`
 
-**Kalan 18 bileşen:**
+**Kalan 10 bileşen:**
 
 ```
 features/admin/subscription/subscription-view/credit-wallet/credit-wallet.ts
 features/admin/subscription/subscription-view/subscription-view.ts
 features/ai-studio/library/ai-studio-library.ts
-features/inventory/inventory-scan-list/inventory-scan-list.ts
-features/inventory/inventory-scan-report/inventory-scan-report.ts
-features/inventory/qr-scan-start/qr-scan-start.ts
 features/platform/shortcode-utility/shortcode-utility.ts
 features/platform/subscription-plans/subscription-plans.ts
 features/platform/tenants/create-tenant-dialog/create-tenant-dialog.ts
@@ -260,28 +260,59 @@ features/platform/tenants/tenant-form-dialog/tenant-form-dialog.ts
 features/platform/tenants/tenants.ts
 features/platform/users/platform-user-management.ts
 features/platform/users/super-admin-form-dialog/super-admin-form-dialog.ts
-features/products/product-form-dialog/product-form-dialog.ts
-features/products/product-list/product-list.ts
-features/products/product-trash/products-trash.ts
-features/stores/store-form-dialog/store-form-dialog.ts
-features/transfers/transfer-list/transfer-list.ts
 ```
 
-**Sıra notları**
+**Filtre formu deseni — `inventory-scan-list` referans**
 
-- İki CVA autocomplete (`tenant-autocomplete`, `user-autocomplete`) `product-list` ve
-  `products-trash`'i bloke ediyor — filtre ekranlarından **önce** yeniden yazılmalı
-  (`FormValueControl` + `model()`, `forwardRef` gider).
-- `product-form-dialog` **en son**. 17 alan, çapraz doğrulayıcı, çift yönlü senkron alanlar, ve
-  submit yolu `lastValueFrom` değil — `FormData` + `reportProgress` ile ham `HttpClient`. Ayrı bir
-  mini proje.
-- **`TableState` değişmiyor.** `connectSource({ criteria })` zaten düz bir `Signal` alıyor; Signal
-  Forms modelinin kendisi o Signal. `clear` sadeleşir: iki adımlı `reset()` + `emitEvent:false`
-  yerine tek `criteria.set(defaults())`.
+`TableState` **değişmedi**. `connectSource({ criteria })` düz bir `Signal` alıyor, dolayısıyla Signal
+Forms modelinin kendisi o Signal:
+
+```ts
+private static defaults() { return { storeId: null as number | null, statuses: [] as Status[] }; }
+private readonly criteria = signal(Klass.defaults());
+protected readonly filterForm = form(this.criteria);      // filtrede validator yok
+// connectSource({ criteria: this.criteria, clear: () => this.criteria.set(Klass.defaults()), … })
+```
+
+`defaults()` sabit değil **fabrika** — `clear` sonucu doğrudan modele veriyor, paylaşılan bir nesne
+olsa temizlenen diziler bir sonraki ekranla aliaslanırdı. `rawValueSignal`/`controlSignal` bu
+ekranlardan tamamen kalktı; `controlSignal(x)` yerine düz `computed(() => this.criteria().x)`.
+
+Yarım seçilmiş tarih aralığı (`p-datepicker` ilk tıkta `[start, null]` yayıyor) modelde kalır ama
+sorguya gitmez: `criteria` bu durumda `filters` üzerinden bir `computed` olur ve `completeRangeOnly`
+(`@shared/utils/date-range`) ile süzülür.
+
+> **`maxlength`/`min`/`max` şablonda derleme hatası.** `[formField]` bu özellikleri kendi yazıyor —
+> `NG8022: Binding to '[attr.maxlength]' is not allowed on nodes using the '[formField]' directive`.
+> Native cap'i yazan şey `maxLength()` / `min()` / `max()` şema kuralıdır, şablon değil.
+
+**Bir filtre, iki widget.** `p-select [multiple]` `number[]` yazarken autocomplete tek id yazıyor;
+`[formField]` bu iki tipi köprüleyemez. Hem seçim hem unwrap tek bileşende:
+`<app-user-filter [field]="filterForm.createdByUserIds" …>`
+(`@features/products/user-filter/user-filter`). Alanı input olarak geçirmek güvenli — `FormField`
+üst formdan hiçbir şey enjekte etmiyor, alanı yalnızca `field` input'undan alıyor — ve
+`field().value` bir `ModelSignal` olduğu için unwrap'i bileşen kendi içinde yapıyor.
+
+Hangi widget'ın çıkacağına `injectTenantUsers` karar veriyor
+(`@features/products/user-filter/tenant-users`): `LookupData` kullanıcı listesini **yalnızca
+`canManageStore()`** rolleri için önyüklüyor, o yüzden kapı `canManageStore() ||
+selectedTenantId() !== null`. Bu tek yerde durmalı — `product-list` ve `product-trash` kendi
+kopyalarını taşıdıkları sürece `!isSuperAdmin()` ve `isTenantAdmin()` diye ayrışmışlardı, yani
+StoreStaff bir ekranda boş multiselect, StockOfficer diğerinde gereksiz autocomplete görüyordu.
+
+**Dialog modeli tek bir korumadan beslenir.** `p-dialog` kapanış animasyonu boyunca içeriğini mount
+tutuyor, kapanış ise resource'u idle yapıyor — ham `productData`'dan tohumlanan her şey çıkışta
+gözle görülür şekilde boşalır. `product-form-dialog` bunu bir kez çözüyor: `editing` adlı korumalı
+bir `linkedSignal`, hem form modelini hem görsel şeridini besliyor. Görsel şeridi artık `viewChild` +
+imperatif `loadExistingImages()` değil, `[existingImages]` input'u + çocukta `linkedSignal` — o
+sayede bu dosyada `effect()` kalmadı.
 
 **Geçiş bitince silinecek:** `shared/forms/reactive-field-errors.ts` +
-`shared/forms/reactive-validation-message.ts` (7 kullanıcı kaldı) · `form.utils.ts`'ten
-`controlSignal` + `rawValueSignal` · `date-range-binding.ts`.
+`shared/forms/reactive-validation-message.ts` (4 kullanıcı kaldı, hepsi `platform/`) ·
+`form.utils.ts`'ten `controlSignal` + `rawValueSignal` (3 kullanıcı: `ai-studio-library`,
+`tenants`, `platform-user-management`).
+
+~~`date-range-binding.ts`~~ **silindi** — `product-list` son kullanıcısıydı, o geçince öksüz kaldı.
 
 > Bu ikisi bir `legacy/` klasöründe **değil**, `shared/forms/` içinde düz duruyor. Karantina klasörü
 > ölmesi gerekeni yaşatır; adın kendisi hangi API'ye hizmet ettiğini söylesin yeter. `Reactive` öneki

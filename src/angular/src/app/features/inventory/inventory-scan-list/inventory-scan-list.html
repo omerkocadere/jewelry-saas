@@ -1,21 +1,19 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('inventory.title')" [subtitle]="t('inventory.subtitle')">
     <ng-template #actions>
-      <p-button
-        icon="pi pi-qrcode"
-        [label]="t('inventory.scan.qr.newScanButton')"
-        severity="primary"
-        routerLink="/inventory/qr-scan-start"
-      />
+      <button pButton severity="primary" routerLink="/inventory/qr-scan-start">
+        <i class="pi pi-qrcode"></i>
+        {{ t('inventory.scan.qr.newScanButton') }}
+      </button>
     </ng-template>
   </app-page-header>
 
   <!-- Collapsible Filter Panel -->
   <app-filter-panel>
-    <form [formGroup]="filterForm">
+    <form [formRoot]="filterForm">
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
         <p-datepicker
-          formControlName="dateOn"
+          [formField]="filterForm.dateOn"
           dateFormat="dd.mm.yy"
           [showButtonBar]="true"
           [showClear]="true"
@@ -23,50 +21,47 @@
           [ariaLabel]="t('inventory.filterByDate')"
           [showIcon]="true"
           [iconDisplay]="'input'"
-          appendTo="body"
           class="w-full"
         />
 
         <p-select
-          formControlName="storeId"
+          [formField]="filterForm.storeId"
           [options]="lookupData.stores()"
           optionLabel="name"
           optionValue="id"
           [placeholder]="t('inventory.filterByStore')"
           [ariaLabel]="t('inventory.filterByStore')"
           [showClear]="true"
-          appendTo="body"
           class="w-full"
         />
 
-        <p-multiselect
-          formControlName="scanTypes"
+        <p-select
+          [multiple]="true"
+          [formField]="filterForm.scanTypes"
           [options]="scanTypeOptions()"
           optionLabel="label"
           optionValue="value"
           [placeholder]="t('inventory.scan.filters.scanType')"
           [ariaLabel]="t('inventory.scan.filters.scanType')"
           [showClear]="true"
-          filter="false"
-          showToggleAll="false"
-          appendTo="body"
           class="w-full"
         />
 
-        <p-multiselect
-          formControlName="statuses"
+        <p-select
+          [multiple]="true"
+          [formField]="filterForm.statuses"
           [options]="statusOptions()"
           optionLabel="label"
           optionValue="value"
           [placeholder]="t('inventory.scan.filters.status')"
           [ariaLabel]="t('inventory.scan.filters.status')"
           [showClear]="true"
-          appendTo="body"
           class="w-full"
         />
 
-        <p-multiselect
-          formControlName="scannedByUserIds"
+        <p-select
+          [multiple]="true"
+          [formField]="filterForm.scannedByUserIds"
           [options]="tenantUsers()"
           optionLabel="fullName"
           optionValue="id"
@@ -74,7 +69,6 @@
           [ariaLabel]="t('inventory.scan.filters.scannedBy')"
           [filter]="true"
           [showClear]="true"
-          appendTo="body"
           class="w-full"
         />
       </div>
@@ -83,7 +77,7 @@
 
   <!-- Error -->
   @if (inventoryTable.status() === 'error') {
-    <p-message severity="error" styleClass="w-full">{{ t('inventory.loadError') }}</p-message>
+    <p-message severity="error" class="w-full">{{ t('inventory.loadError') }}</p-message>
   } @else {
     <p-card>
       <p-table
@@ -91,22 +85,22 @@
         [value]="tableItems()"
         [lazy]="true"
         [paginator]="true"
-        [rows]="inventoryTable.pageSize()"
+        [(rows)]="inventoryTable.pageSize"
+        [(first)]="inventoryTable.first"
         [rowsPerPageOptions]="[10, 25, 50]"
         [showCurrentPageReport]="true"
         [currentPageReportTemplate]="t('inventory.pageReport')"
         [totalRecords]="inventoryTable.totalCount()"
-        [first]="inventoryTable.first()"
         [loading]="inventoryTable.status() === 'loading'"
         [rowHover]="true"
-        (onLazyLoad)="inventoryTable.onLazyLoad($event)"
+        (onSort)="inventoryTable.onSort($event)"
         size="small"
       >
         <ng-template #header>
           <tr>
             <th scope="col">{{ t('inventory.col.id') }}</th>
             <th scope="col" pSortableColumn="created">
-              {{ t('inventory.col.date') }} <p-sortIcon field="created" />
+              {{ t('inventory.col.date') }} <p-sort-icon field="created" />
             </th>
             <th scope="col">{{ t('inventory.scan.filters.scanType') }}</th>
             <th scope="col">{{ t('inventory.col.scope') }}</th>
@@ -129,10 +123,10 @@
             tooltipPosition="top"
             [routerLink]="['/inventory', scan.id]"
           >
-            <td class="font-medium text-surface-500" [class]="scan.borderClass">#{{ scan.id }}</td>
+            <td class="font-medium text-muted-color" [class]="scan.borderClass">#{{ scan.id }}</td>
             <td>
               <div>{{ scan.created | date: 'shortDate' }}</div>
-              <div class="text-sm text-surface-400">{{ scan.created | date: 'shortTime' }}</div>
+              <div class="text-sm text-muted-color">{{ scan.created | date: 'shortTime' }}</div>
             </td>
             <td>
               <div class="flex items-center gap-1 flex-wrap">
@@ -147,11 +141,13 @@
                   <p-tag
                     [value]="t('inventory.scan.type.qrCode')"
                     icon="pi pi-qrcode"
-                    [pt]="{ root: { class: 'whitespace-nowrap bg-purple-200 text-purple-700 ' } }"
+                    [pt]="{
+                      root: { class: 'whitespace-nowrap bg-accent-help-surface text-accent-help' },
+                    }"
                   />
                 }
                 @if (scan.status === 'Open') {
-                  <p-tag [value]="scan.statusLabel" [severity]="statusSeverity(scan.status)" />
+                  <p-tag [value]="scan.statusLabel" [severity]="scan.statusSeverity" />
                 }
               </div>
             </td>
@@ -167,7 +163,7 @@
                   }
                 </div>
               } @else {
-                <span class="text-surface-400 text-sm">{{ t('inventory.scope.allStore') }}</span>
+                <span class="text-muted-color text-sm">{{ t('inventory.scope.allStore') }}</span>
               }
             </td>
             <td>{{ scan.storeName }}</td>
@@ -184,20 +180,16 @@
             </td>
             <td class="text-center">{{ scan.isOpen ? '-' : scan.tagsScanned }}</td>
             <td class="text-center">{{ scan.isOpen ? '-' : scan.stockAtCount }}</td>
-            <td class="text-center text-green-600 font-medium">
+            <td class="text-center text-accent-success font-medium">
               {{ scan.isOpen ? '-' : scan.foundCount }}
             </td>
-            <td class="text-center text-red-600 font-medium">
+            <td class="text-center text-accent-error font-medium">
               {{ scan.isOpen ? '-' : scan.missingCount }}
             </td>
-            <td class="text-center text-orange-600 font-medium">
+            <td class="text-center text-accent-warn font-medium">
               {{ scan.isOpen ? '-' : scan.surplusCount }}
             </td>
-            <td
-              class="text-center font-medium"
-              [class.text-slate-500]="!scan.isOpen && scan.stateChangedCount > 0"
-              [class.text-surface-300]="!scan.isOpen && !scan.stateChangedCount"
-            >
+            <td class="text-center font-medium" [class.text-muted-color]="!scan.isOpen">
               {{ scan.isOpen ? '-' : (scan.stateChangedCount ?? 0) }}
             </td>
             <td class="text-center">
@@ -216,8 +208,8 @@
           <tr>
             <td colspan="13">
               <div class="flex flex-col items-center justify-center py-12 gap-3">
-                <i class="pi pi-inbox text-5xl text-surface-300"></i>
-                <p class="text-surface-500 font-medium text-sm">{{ t('inventory.empty') }}</p>
+                <i class="pi pi-inbox text-5xl text-muted-color"></i>
+                <p class="text-muted-color font-medium text-sm">{{ t('inventory.empty') }}</p>
               </div>
             </td>
           </tr>

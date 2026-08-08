@@ -26,6 +26,12 @@
   --color-page: var(--p-app-page-background);
   --color-content: var(--p-content-background);
 
+  /* PrimeNG exposes this as the `text-muted-color` *utility* (a hardcoded `color:` declaration,
+   * not a theme colour), so it never got `border-*`/`bg-*` siblings. Bridging it as a real
+   * `--color-*` gives it the full set — `border-muted` reaches the exact tone `text-muted-color`
+   * already paints, instead of an arbitrary `border-(--p-text-muted-color)` at the call site. */
+  --color-muted: var(--p-text-muted-color);
+
   /* Accents. One name per intent instead of a `-700 dark:-400` pair at every call site — see the
    * `app.accent` block in `kuyum-preset.ts` for why the stops differ per scheme. */
   --color-accent-primary: var(--p-app-accent-primary);
@@ -34,13 +40,62 @@
   --color-accent-info: var(--p-app-accent-info);
   --color-accent-success: var(--p-app-accent-success);
   --color-accent-help: var(--p-app-accent-help);
+
+  /* Tinted-panel pair for each accent — `bg-accent-warn-surface` + `border-accent-warn-surface-edge`.
+   * Never a bare opacity suffix (`bg-accent-warn/10`) at the call site: see `app.accentSurface` /
+   * `app.accentSurfaceEdge` in `kuyum-preset.ts` for why light and dark need different math, not one
+   * flat percentage guessed at each call site. */
+  --color-accent-primary-surface: var(--p-app-accent-surface-primary);
+  --color-accent-error-surface: var(--p-app-accent-surface-error);
+  --color-accent-warn-surface: var(--p-app-accent-surface-warn);
+  --color-accent-info-surface: var(--p-app-accent-surface-info);
+  --color-accent-success-surface: var(--p-app-accent-surface-success);
+  --color-accent-help-surface: var(--p-app-accent-surface-help);
+
+  --color-accent-primary-surface-edge: var(--p-app-accent-surface-edge-primary);
+  --color-accent-error-surface-edge: var(--p-app-accent-surface-edge-error);
+  --color-accent-warn-surface-edge: var(--p-app-accent-surface-edge-warn);
+  --color-accent-info-surface-edge: var(--p-app-accent-surface-edge-info);
+  --color-accent-success-surface-edge: var(--p-app-accent-surface-edge-success);
+  --color-accent-help-surface-edge: var(--p-app-accent-surface-edge-help);
+
+  /* Categorical colours — visual variety with no success/warn/error meaning; see `app.category` in
+   * `kuyum-preset.ts` for why these are a separate family from `accent`. */
+  --color-category-teal: var(--p-app-category-teal);
+  --color-category-cyan: var(--p-app-category-cyan);
+  --color-category-indigo: var(--p-app-category-indigo);
+  --color-category-pink: var(--p-app-category-pink);
+  --color-category-fuchsia: var(--p-app-category-fuchsia);
+  --color-category-lime: var(--p-app-category-lime);
+
+  --color-category-teal-surface: var(--p-app-category-surface-teal);
+  --color-category-cyan-surface: var(--p-app-category-surface-cyan);
+  --color-category-indigo-surface: var(--p-app-category-surface-indigo);
+  --color-category-pink-surface: var(--p-app-category-surface-pink);
+  --color-category-fuchsia-surface: var(--p-app-category-surface-fuchsia);
+  --color-category-lime-surface: var(--p-app-category-surface-lime);
+
+  --color-category-teal-surface-edge: var(--p-app-category-surface-edge-teal);
+  --color-category-cyan-surface-edge: var(--p-app-category-surface-edge-cyan);
+  --color-category-indigo-surface-edge: var(--p-app-category-surface-edge-indigo);
+  --color-category-pink-surface-edge: var(--p-app-category-surface-edge-pink);
+  --color-category-fuchsia-surface-edge: var(--p-app-category-surface-edge-fuchsia);
+  --color-category-lime-surface-edge: var(--p-app-category-surface-edge-lime);
+
+  /* Solid stamp backgrounds — see `app.stamp` in `kuyum-preset.ts` for why these skip `light-dark()`. */
+  --color-stamp-error: var(--p-app-stamp-error);
+  --color-stamp-warn: var(--p-app-stamp-warn);
+  --color-stamp-success: var(--p-app-stamp-success);
+  --color-stamp-secondary: var(--p-app-stamp-secondary);
 }
 
 @theme {
-  /* Page container ceiling, 1536px. Tailwind's scale ends at `7xl` 80rem and climbs 8rem a step, so
-   * this is simply where `9xl` falls. It replaces a 110rem that measured 1540px only while the root
-   * was 14px — that root is 16px now, and a layout boundary should not move with typography. */
-  --container-9xl: 96rem;
+  /* Page container ceiling, 1760px. Deliberately past where Tailwind's own scale would put `9xl`
+   * (96rem/1536px, 8rem a step up from `7xl`): the dense screens — product list, inventory scan
+   * list — carry more columns than 1536px fits, and stopping there left them scrolling sideways on
+   * a wide monitor while the page had empty margin on both sides. Fixed in `rem` but pinned to the
+   * 16px root, so it is a real 1760px and does not drift if type scales. */
+  --container-9xl: 110rem;
 
   --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
 

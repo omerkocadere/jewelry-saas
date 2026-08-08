@@ -4,12 +4,10 @@
     [subtitle]="t('inventory.report.subtitle')"
   >
     <ng-template #actions>
-      <p-button
-        icon="pi pi-arrow-left"
-        [label]="t('inventory.report.back')"
-        severity="secondary"
-        routerLink="/inventory"
-      />
+      <button pButton severity="secondary" routerLink="/inventory">
+        <i class="pi pi-arrow-left"></i>
+        {{ t('inventory.report.back') }}
+      </button>
     </ng-template>
   </app-page-header>
 
@@ -27,13 +25,13 @@
 
   <!-- Error -->
   @else if (hasError()) {
-    <p-message severity="error" styleClass="w-full">{{ t('inventory.report.notFound') }}</p-message>
+    <p-message severity="error" class="w-full">{{ t('inventory.report.notFound') }}</p-message>
   }
 
   <!-- Report Content -->
   @else if (report(); as r) {
     <!-- Session info -->
-    <div class="flex flex-wrap items-center gap-4 text-sm text-surface-600">
+    <div class="flex flex-wrap items-center gap-4 text-sm text-muted-color">
       <span
         ><strong>{{ t('inventory.report.no') }}:</strong> #{{ r.id }}</span
       >
@@ -79,7 +77,7 @@
         </span>
         <p-popover #participantsPopover>
           <div class="flex flex-col gap-3 min-w-44 max-w-xs">
-            <span class="text-xs font-semibold text-surface-500 uppercase tracking-wide">
+            <span class="text-xs font-semibold text-muted-color uppercase tracking-wide">
               {{ t('inventory.report.participants') }}
             </span>
             @if (r.scanType === 'Rfid') {
@@ -89,7 +87,7 @@
                   [label]="r.displayName ? getInitials(r.displayName) : undefined"
                   shape="circle"
                 />
-                <span class="text-sm font-medium text-surface-700">
+                <span class="text-sm font-medium text-color">
                   {{ r.displayName || t('inventory.report.rfidTerminal') }}
                 </span>
               </div>
@@ -98,7 +96,7 @@
                 @for (p of participants(); track p.userId) {
                   <li class="flex items-center gap-3">
                     <p-avatar [label]="getInitials(p.displayName)" shape="circle" />
-                    <span class="text-sm font-medium text-surface-700">{{ p.displayName }}</span>
+                    <span class="text-sm font-medium text-color">{{ p.displayName }}</span>
                   </li>
                 }
               </ul>
@@ -120,29 +118,24 @@
             <i class="pi pi-qrcode text-xl"></i>
           </span>
           <div>
-            <p class="font-semibold text-surface-800 text-sm">
+            <p class="font-semibold text-color text-sm">
               {{ t('inventory.scan.qr.activeSessionTitle') }}
             </p>
-            <p class="text-xs text-surface-500 mt-0.5">
+            <p class="text-xs text-muted-color mt-0.5">
               {{ t('inventory.scan.qr.activeSessionHint') }}
             </p>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
-          <p-button
-            icon="pi pi-qrcode"
-            [label]="t('inventory.scan.qr.joinButton')"
-            severity="primary"
-            (onClick)="onJoin()"
-          />
+          <button pButton severity="primary" (click)="onJoin()">
+            <i class="pi pi-qrcode"></i>
+            {{ t('inventory.scan.qr.joinButton') }}
+          </button>
           @if (canManage()) {
-            <p-button
-              icon="pi pi-times"
-              [label]="t('inventory.scan.qr.cancelButton')"
-              severity="danger"
-              [outlined]="true"
-              (onClick)="onCancelScan()"
-            />
+            <button pButton severity="danger" [outlined]="true" (click)="onCancelScan()">
+              <i class="pi pi-times"></i>
+              {{ t('inventory.scan.qr.cancelButton') }}
+            </button>
           }
         </div>
       </div>
@@ -151,13 +144,13 @@
     @if (r.status === 'Canceled') {
       <!-- Canceled empty state replaces the summary card grid -->
       <div
-        class="flex flex-col items-center justify-center py-12 gap-3 rounded-xl border border-surface-200 bg-surface-0"
+        class="flex flex-col items-center justify-center py-12 gap-3 rounded-xl border border-surface bg-content"
       >
-        <i class="pi pi-times-circle text-5xl text-surface-300"></i>
-        <p class="text-surface-700 font-semibold text-base">
+        <i class="pi pi-times-circle text-5xl text-muted-color"></i>
+        <p class="text-color font-semibold text-base">
           {{ t('inventory.report.canceledTitle') }}
         </p>
-        <p class="text-surface-500 text-sm">
+        <p class="text-muted-color text-sm">
           @if (r.autoCanceled) {
             {{ t('inventory.report.canceledReason.timeout') }}
           } @else {
@@ -165,16 +158,16 @@
           }
         </p>
         @if (r.closedAt) {
-          <p class="text-surface-500 text-xs">
+          <p class="text-muted-color text-xs">
             {{ t('inventory.report.canceledAt', { date: (r.closedAt | date: 'short') }) }}
           </p>
         }
       </div>
     } @else if (r.status === 'Open') {
       <!-- Active QR scan: progress bar -->
-      <div class="flex flex-col gap-3 rounded-xl border border-surface-200 bg-surface-0 p-5">
+      <div class="flex flex-col gap-3 rounded-xl border border-surface bg-content p-5">
         <div class="flex items-center justify-between text-sm">
-          <span class="font-semibold text-surface-700">
+          <span class="font-semibold text-color">
             {{
               t('inventory.scan.qr.progressLabel', {
                 scanned: liveData()?.scannedUniqueProducts ?? r.tagsScanned,
@@ -182,7 +175,7 @@
               })
             }}
           </span>
-          <span class="text-surface-500 font-mono">{{ progressPercent() }}%</span>
+          <span class="text-muted-color font-mono">{{ progressPercent() }}%</span>
         </div>
         <p-progressbar [value]="progressPercent()" [showValue]="false" class="h-3" />
       </div>
@@ -196,7 +189,7 @@
             <button
               type="button"
               (click)="selectCategory(card.category)"
-              class="block w-full text-left cursor-pointer rounded-xl outline-none transition-all duration-200 ring-2 ring-surface-300 ring-offset-2 hover:-translate-y-0.5 hover:ring-primary/50 focus-visible:ring-primary/60"
+              class="block w-full text-left cursor-pointer rounded-xl outline-none transition-all duration-200 ring-2 ring-(--p-content-border-color) ring-offset-2 hover:-translate-y-0.5 hover:ring-primary/50 focus-visible:ring-primary/60"
               [class.!ring-primary]="activeScanType() === card.category"
             >
               <app-inventory-summary-card [data]="card" />
@@ -210,7 +203,7 @@
 
     <!-- Tabs — category navigation, shown only for active (Open) scans -->
     @if (r.status === 'Open') {
-      <p-tabs [value]="activeScanType()" (valueChange)="selectCategory($any($event))">
+      <p-tabs [value]="activeScanType()" (valueChange)="onTabChange($event)">
         <p-tablist>
           <p-tab value="Found">{{ t('inventory.report.found') }}</p-tab>
           <p-tab value="Missing">{{ t('inventory.report.missing') }}</p-tab>
@@ -222,66 +215,66 @@
 
     <!-- Filter bar -->
     <app-filter-panel>
-      <div class="flex flex-wrap items-end gap-3" [formGroup]="filterForm">
+      <form [formRoot]="filterForm" class="flex flex-wrap items-end gap-3">
         <div class="flex flex-col gap-1">
-          <label for="filterCategoryName" class="text-sm font-medium text-surface-600">{{
+          <label for="filterCategoryName" class="text-sm font-medium text-muted-color">{{
             t('inventory.report.col.category')
           }}</label>
           <input
             id="filterCategoryName"
             pInputText
-            formControlName="categoryName"
+            [formField]="filterForm.categoryName"
             [placeholder]="t('inventory.report.filterCategory')"
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label for="filterMetalType" class="text-sm font-medium text-surface-600">{{
+          <label for="filterMetalType" class="text-sm font-medium text-muted-color">{{
             t('inventory.report.col.metal')
           }}</label>
           <p-select
             inputId="filterMetalType"
-            formControlName="metalType"
+            [ariaLabel]="t('inventory.report.col.metal')"
+            [formField]="filterForm.metalType"
             [options]="metalTypeOptions()"
             [placeholder]="t('inventory.report.filterMetal')"
             [showClear]="true"
-            appendTo="body"
           />
         </div>
 
         <!-- Surplus-only filters: live current store + live current product state. -->
         @if (isSurplusView()) {
           <div class="flex flex-col gap-1">
-            <label for="filterStoreId" class="text-sm font-medium text-surface-600">{{
+            <label for="filterStoreId" class="text-sm font-medium text-muted-color">{{
               t('inventory.col.currentStore')
             }}</label>
             <p-select
               inputId="filterStoreId"
-              formControlName="storeId"
+              [ariaLabel]="t('inventory.col.currentStore')"
+              [formField]="filterForm.storeId"
               [options]="lookupData.stores()"
               optionLabel="name"
               optionValue="id"
               [placeholder]="t('inventory.filter.storePh')"
               [showClear]="true"
-              appendTo="body"
             />
           </div>
           <div class="flex flex-col gap-1">
-            <label for="filterState" class="text-sm font-medium text-surface-600">{{
+            <label for="filterState" class="text-sm font-medium text-muted-color">{{
               t('inventory.col.currentState')
             }}</label>
             <p-select
               inputId="filterState"
-              formControlName="state"
+              [ariaLabel]="t('inventory.col.currentState')"
+              [formField]="filterForm.state"
               [options]="stateOptions()"
               optionLabel="label"
               optionValue="value"
               [placeholder]="t('inventory.filter.statePh')"
               [showClear]="true"
-              appendTo="body"
             />
           </div>
         }
-      </div>
+      </form>
     </app-filter-panel>
 
     <p-card>
@@ -290,11 +283,11 @@
         [appTableState]="productsTable"
         [value]="productsTable.items()"
         [lazy]="true"
-        (onLazyLoad)="productsTable.onLazyLoad($event)"
+        (onSort)="productsTable.onSort($event)"
         [paginator]="true"
-        [rows]="productsTable.pageSize()"
+        [(rows)]="productsTable.pageSize"
+        [(first)]="productsTable.first"
         [totalRecords]="productsTable.totalCount()"
-        [first]="productsTable.first()"
         [rowsPerPageOptions]="[10, 25, 50]"
         [showCurrentPageReport]="true"
         [currentPageReportTemplate]="t('inventory.pageReport')"
@@ -308,13 +301,13 @@
             <th scope="col" pSortableColumn="code">
               <div class="flex items-center gap-2">
                 {{ t('inventory.report.col.code') }}
-                <p-sortIcon field="code" />
+                <p-sort-icon field="code" />
               </div>
             </th>
             <th scope="col" pSortableColumn="categoryName">
               <div class="flex items-center gap-2">
                 {{ t('inventory.report.col.category') }}
-                <p-sortIcon field="categoryName" />
+                <p-sort-icon field="categoryName" />
               </div>
             </th>
             <th scope="col">{{ t('inventory.report.col.metal') }}</th>
@@ -322,13 +315,13 @@
             <th scope="col" class="text-right" pSortableColumn="grossWeight">
               <div class="flex items-center justify-end gap-2">
                 {{ t('inventory.report.col.grossWeight') }}
-                <p-sortIcon field="grossWeight" />
+                <p-sort-icon field="grossWeight" />
               </div>
             </th>
             <th scope="col" class="text-right" pSortableColumn="netWeight">
               <div class="flex items-center justify-end gap-2">
                 {{ t('inventory.report.col.netWeight') }}
-                <p-sortIcon field="netWeight" />
+                <p-sort-icon field="netWeight" />
               </div>
             </th>
             @if (activeScanType() !== 'Missing') {
@@ -338,7 +331,7 @@
               <th scope="col" pSortableColumn="storeName">
                 <div class="flex items-center gap-2">
                   {{ t('inventory.col.currentStore') }}
-                  <p-sortIcon field="storeName" />
+                  <p-sort-icon field="storeName" />
                 </div>
               </th>
             }
@@ -346,7 +339,7 @@
               <th scope="col" pSortableColumn="state" class="text-center">
                 <div class="flex items-center justify-center gap-2">
                   {{ t('inventory.col.currentState') }}
-                  <p-sortIcon field="state" />
+                  <p-sort-icon field="state" />
                 </div>
               </th>
             }
@@ -372,15 +365,15 @@
                 <div
                   #fallbackEl
                   [hidden]="true"
-                  class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
+                  class="w-12 h-12 bg-emphasis border border-surface rounded flex items-center justify-center"
                 >
-                  <i class="pi pi-image text-surface-400"></i>
+                  <i class="pi pi-image text-muted-color"></i>
                 </div>
               } @else {
                 <div
-                  class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
+                  class="w-12 h-12 bg-emphasis border border-surface rounded flex items-center justify-center"
                 >
-                  <i class="pi pi-image text-surface-400"></i>
+                  <i class="pi pi-image text-muted-color"></i>
                 </div>
               }
             </td>
@@ -404,13 +397,13 @@
                   <div class="flex flex-col">
                     <span>{{ p.scannedByUserName }}</span>
                     @if (p.scannedAt) {
-                      <span class="text-xs text-surface-500">{{
+                      <span class="text-xs text-muted-color">{{
                         p.scannedAt | date: 'shortTime'
                       }}</span>
                     }
                   </div>
                 } @else {
-                  <span class="text-surface-400">-</span>
+                  <span class="text-muted-color">-</span>
                 }
               </td>
             }
@@ -430,7 +423,7 @@
               [attr.colspan]="
                 activeScanType() === 'Surplus' ? 10 : activeScanType() === 'Missing' ? 7 : 8
               "
-              class="text-center py-6 text-surface-500"
+              class="text-center py-6 text-muted-color"
             >
               @switch (activeScanType()) {
                 @case ('Found') {
