@@ -1,5 +1,5 @@
 import { Component, input, model } from '@angular/core';
-import { ProductImageDto } from '@core/api/api-client';
+import type { ProductImageDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 
 /**

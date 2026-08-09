@@ -3,72 +3,83 @@
        identical to product-list and every other feature page. -->
   <app-page-header [title]="t('aiStudio.library.title')" [subtitle]="subtitle()">
     <ng-template #actions>
-      <p-button
-        [icon]="favoritesOnly() ? 'pi pi-star-fill' : 'pi pi-star'"
-        [label]="t('aiStudio.library.favoritesOnly')"
+      <button
+        pButton
         severity="warn"
         [outlined]="!favoritesOnly()"
         [attr.aria-pressed]="favoritesOnly()"
-        (onClick)="toggleFavoritesFilter()"
-      />
+        (click)="toggleFavoritesFilter()"
+      >
+        <i [class]="favoritesOnly() ? 'pi pi-star-fill' : 'pi pi-star'"></i>
+        {{ t('aiStudio.library.favoritesOnly') }}
+      </button>
       <a routerLink="/ai-studio">
-        <p-button icon="pi pi-arrow-left" [label]="t('aiStudio.backToCreate')" />
+        <button pButton>
+          <i class="pi pi-arrow-left"></i>
+          {{ t('aiStudio.backToCreate') }}
+        </button>
       </a>
     </ng-template>
   </app-page-header>
 
   <!-- Filters: creative direction + creator. The favourites toggle stays in the page header (top-right) since
-       it is a one-click mode switch, but it feeds the SAME reactive form, so the panel's active-filter badge
-       counts it and "clear filters" turns it off. <app-filter-panel> is the shared chrome every filtered list
-       uses — it reads the provided TableState directly, so clear/reload/record-count come for free. -->
+       it is a one-click mode switch, but it feeds the SAME model, so the panel's active-filter badge counts it
+       and "clear filters" turns it off. No <form> element: nothing here submits, and `[formField]` needs none.
+       <app-filter-panel> is the shared chrome every filtered list uses — it reads the provided TableState
+       directly, so clear/reload/record-count come for free. -->
   <app-filter-panel>
     <div class="flex flex-wrap items-center gap-3 p-4">
+      <!-- The catalog suppresses its own error toast, so the failure has to land here: `directions()` collapses
+           to [] on error, which would otherwise render as an ordinary empty dropdown and read as "this tenant
+           has no directions". Same branch the create page's tile grid uses, sized to the filter slot. -->
+      @if (directionsError()) {
+        <p-message severity="error" class="w-full sm:w-64">{{
+          t('aiStudio.directionsLoadError')
+        }}</p-message>
+      } @else {
         <p-select
-        [formControl]="filterForm.controls.creativeDirectionKey"
-        [options]="directions()"
-        optionLabel="displayName"
-        optionValue="key"
-        [placeholder]="t('aiStudio.library.filterByDirection')"
-        [showClear]="true"
-        [filter]="true"
-        appendTo="body"
-        class="w-full sm:w-64"
-      />
-      <p-multiSelect
-        [formControl]="filterForm.controls.createdByUserIds"
+          [formField]="filterForm.creativeDirectionKey"
+          [options]="directions()"
+          optionLabel="displayName"
+          optionValue="key"
+          [placeholder]="t('aiStudio.library.filterByDirection')"
+          [ariaLabel]="t('aiStudio.library.filterByDirection')"
+          [showClear]="true"
+          [filter]="true"
+          class="w-full sm:w-64"
+        />
+      }
+      <p-select
+        [multiple]="true"
+        [formField]="filterForm.createdByUserIds"
         [options]="lookup.users()"
         optionLabel="fullName"
         optionValue="id"
         [placeholder]="t('common.createdBy')"
+        [ariaLabel]="t('common.createdBy')"
         [filter]="true"
         [showClear]="true"
-        appendTo="body"
         class="w-full sm:w-64"
       />
     </div>
   </app-filter-panel>
 
   @if (initialLoading()) {
-    <!-- Mirrors the real tile's exact structure (same aspect-square image inset + action-row layout) so the
-         skeleton doesn't jump in size once real cards replace it. -->
+    <!-- The card must not resize when real tiles land, and only its HEIGHT can do that: the aspect-square
+         image plus one action row as tall as its tallest child (the 2.25rem source thumb). So the skeleton
+         reproduces those two boxes and nothing else. It deliberately does NOT redraw the row's contents —
+         that count is conditional in the real tile (0-1 source thumbs, 4-5 icon buttons), so any fixed
+         mirror of it is already wrong, and keeping the two in step was a comment rather than a mechanism. -->
     <div class="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-5">
       @for (_ of skeletons; track $index) {
-        <div class="flex flex-col bg-surface-0 rounded-xl border border-surface-200 shadow-sm overflow-hidden">
-          <div class="aspect-square bg-surface-50 border border-surface-100 m-2 rounded-xl overflow-hidden">
+        <div
+          class="flex flex-col bg-content rounded-xl border border-surface shadow-sm overflow-hidden"
+        >
+          <div class="aspect-square bg-page border border-surface m-2 rounded-xl overflow-hidden">
             <p-skeleton width="100%" height="100%" borderRadius="0.75rem" />
           </div>
-          <!-- Mirror of the real tile's info strip (source thumb + scene name), so the card height never jumps. -->
-          <div class="flex items-center gap-2 px-2 pt-1">
-            <p-skeleton width="1.75rem" height="1.75rem" borderRadius="0.375rem" />
-            <p-skeleton width="6rem" height="0.75rem" borderRadius="0.375rem" />
-          </div>
-          <div class="flex items-center justify-between gap-1 px-2 pb-2">
-            <p-skeleton width="4.5rem" height="2rem" borderRadius="0.5rem" />
-            <div class="flex items-center gap-1">
-              @for (_ of actionIconSkeletons; track $index) {
-                <p-skeleton shape="circle" size="2rem" />
-              }
-            </div>
+          <div class="px-2 pb-2">
+            <p-skeleton height="2.25rem" borderRadius="0.5rem" />
           </div>
         </div>
       }
@@ -79,24 +90,25 @@
     <p-card>
       <div class="flex flex-col items-center justify-center py-20 text-center">
         <div
-          class="w-16 h-16 rounded-full bg-surface-50 border border-surface-100 flex items-center justify-center mb-4"
+          class="w-16 h-16 rounded-full bg-page border border-surface flex items-center justify-center mb-4"
         >
-          <i class="pi pi-images text-3xl text-surface-400"></i>
+          <i class="pi pi-images text-3xl text-muted-color"></i>
         </div>
         @if (favoritesOnly()) {
-          <p class="max-w-sm text-sm text-surface-500 mb-5">
+          <p class="max-w-sm text-sm text-muted-color mb-5">
             {{ t('aiStudio.library.noFavorites') }}
           </p>
-          <p-button
-            [label]="t('aiStudio.library.showAll')"
-            icon="pi pi-star"
-            [outlined]="true"
-            (onClick)="toggleFavoritesFilter()"
-          />
+          <button pButton [outlined]="true" (click)="toggleFavoritesFilter()">
+            <i class="pi pi-star"></i>
+            {{ t('aiStudio.library.showAll') }}
+          </button>
         } @else {
-          <p class="max-w-sm text-sm text-surface-500 mb-5">{{ t('aiStudio.library.empty') }}</p>
+          <p class="max-w-sm text-sm text-muted-color mb-5">{{ t('aiStudio.library.empty') }}</p>
           <a routerLink="/ai-studio">
-            <p-button [label]="t('aiStudio.generate')" icon="pi pi-sparkles" />
+            <button pButton>
+              <i class="pi pi-sparkles"></i>
+              {{ t('aiStudio.generate') }}
+            </button>
           </a>
         }
       </div>
@@ -105,21 +117,18 @@
     <div class="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-5">
       @for (asset of library.accumulatedItems(); track asset.id) {
         <div
-          class="group relative flex flex-col bg-surface-0 rounded-xl border border-surface-200 shadow-sm hover:shadow-md hover:border-primary-300 transition-all duration-200 overflow-hidden"
+          class="group relative flex flex-col bg-content rounded-xl border border-surface shadow-sm hover:shadow-md hover:border-primary-300 transition-all duration-200 overflow-hidden"
         >
-          <!-- Variation Image — rounded inner tile matching the product-list grid card. <p-image>
-               gives each tile a click-to-zoom full-size preview overlay (attached to the body so it
-               isn't clipped by the card overflow). -->
+          <!-- Variation Image — rounded inner tile matching the product-list grid card. <app-image-preview>
+               gives each tile a click-to-zoom full-size preview. -->
           <div
-            class="aspect-square bg-surface-50 border border-surface-100 m-2 rounded-xl relative overflow-hidden"
+            class="aspect-square bg-page border border-surface m-2 rounded-xl relative overflow-hidden"
           >
-            <p-image
+            <app-image-preview
               [src]="asset.url"
-              [preview]="true"
-              [appendTo]="'body'"
               loading="lazy"
               [alt]="t('aiStudio.variation', { index: asset.variationNumber })"
-              class="absolute inset-0"
+              triggerClass="absolute inset-0"
               imageClass="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
             />
 
@@ -158,101 +167,128 @@
               "
               class="absolute right-2 top-2 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
             >
-              <i [class]="isFavorite(asset) ? 'pi pi-star-fill text-yellow-300' : 'pi pi-star'"></i>
+              <i
+                [class]="isFavorite(asset) ? 'pi pi-star-fill text-accent-warn' : 'pi pi-star'"
+              ></i>
             </button>
+
+            <!-- Scene badge (bottom-left): the creative direction that produced this variation. Inside the
+                 photo rather than under it — the name belongs to the image, and the row below is for actions.
+                 Capped at the tile width so a long scene name ellipses instead of pushing past the corner;
+                 no tooltip, so what doesn't fit simply doesn't show. pointer-events-none for the same reason
+                 as the top-left badges: never swallow the click-to-zoom. -->
+            @if (asset.directionName) {
+              <span
+                class="pointer-events-none absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-xs font-medium text-white backdrop-blur-sm"
+              >
+                <i class="pi pi-palette text-xs"></i>
+                <span class="truncate">{{ asset.directionName }}</span>
+              </span>
+            }
           </div>
 
-          <!-- Info strip: which scene (creative direction) produced this variation, plus a click-to-zoom
-               thumbnail of the original source photo — the jeweler always knows the scene and can open what
-               it started from. Hidden entirely for a derived edit/upscale with no direction or stored source. -->
-          @if (asset.directionName || asset.sourceUrl) {
-            <div class="flex min-w-0 items-center gap-2 px-2 pt-1">
+          <!-- Action Row: the source photo it started from (click-to-zoom), download (with size menu), edit,
+               Print/4K upscale, generate-in-this-style, link-to-product, delete. -->
+          <div class="flex items-center justify-between gap-1 px-2 pb-2">
+            <div class="flex min-w-0 items-center gap-1">
               @if (asset.sourceUrl) {
-                <p-image
+                <app-image-preview
                   [src]="asset.sourceUrl"
-                  [preview]="true"
-                  [appendTo]="'body'"
                   loading="lazy"
                   [alt]="t('aiStudio.library.sourceTooltip')"
                   [pTooltip]="t('aiStudio.library.sourceTooltip')"
-                  styleClass="shrink-0"
-                  imageClass="h-7 w-7 cursor-pointer rounded-md border border-surface-200 object-cover"
+                  triggerClass="shrink-0"
+                  imageClass="h-9 w-9 cursor-pointer rounded-md border border-surface object-cover"
                 />
               }
-              @if (asset.directionName) {
-                <span
-                  class="text-surface-500 flex min-w-0 items-center gap-1 text-xs"
-                  [pTooltip]="asset.directionName"
-                >
-                  <i class="pi pi-palette text-xs"></i>
-                  <span class="truncate">{{ asset.directionName }}</span>
-                </span>
-              }
+              <button
+                pButton
+                size="small"
+                [text]="true"
+                (click)="downloadMenu().open($event, asset.id, downloadFilenameStem(asset))"
+              >
+                <i class="pi pi-download"></i>
+                {{ t('aiStudio.library.download') }}
+              </button>
             </div>
-          }
-
-          <!-- Action Row: download (with size menu), edit, Print/4K upscale, generate-in-this-style,
-               link-to-product, delete. Keep `actionIconSkeletons` in the component in step with the icon-only
-               buttons here (download carries a label, so it is not one of them). -->
-          <div class="flex items-center justify-between gap-1 px-2 pb-2">
-            <p-button
-              [label]="t('aiStudio.library.download')"
-              icon="pi pi-download"
-              size="small"
-              [text]="true"
-              (onClick)="downloadMenu().open($event, asset.id, downloadFilenameStem(asset))"
-            />
+            <!-- Every button here is icon-only, so every one carries `ariaLabel`. A tooltip is NOT a name:
+                 PrimeNG's Tooltip writes no ARIA attribute at all, so without this a screen reader announces
+                 the whole row as "button, button, button, button, button". Delete gets the label and no
+                 tooltip — the trash glyph already says "delete" to anyone who can see it. -->
             <div class="flex items-center gap-1">
-              <p-button
-                icon="pi pi-pencil"
+              <button
+                pButton
+                iconOnly
                 severity="secondary"
                 size="small"
                 [text]="true"
                 [rounded]="true"
+                [ariaLabel]="t('aiStudio.library.edit')"
                 [pTooltip]="t('aiStudio.library.edit')"
-                (onClick)="editImage(asset)"
-              />
+                (click)="editImage(asset)"
+              >
+                <i class="pi pi-pencil"></i>
+              </button>
               @if (!asset.isUpscale) {
                 <!-- Print/4K: pixel-upscale this exact image to a print master (flat 1 credit; the confirm
                      dialog explains). Hidden on tiles that already ARE 4K masters. -->
-                <p-button
-                  icon="pi pi-expand"
+                <button
+                  pButton
+                  iconOnly
                   severity="secondary"
                   size="small"
                   [text]="true"
                   [rounded]="true"
-                  [loading]="upscalingAssetId() === asset.id"
                   [disabled]="upscalingAssetId() !== null"
+                  [ariaLabel]="t('aiStudio.upscale.action')"
                   [pTooltip]="t('aiStudio.upscale.tooltip')"
-                  (onClick)="upscaleImage(asset)"
-                />
+                  (click)="upscaleImage(asset)"
+                >
+                  <i
+                    [class]="
+                      upscalingAssetId() === asset.id ? 'pi pi-spin pi-spinner' : 'pi pi-expand'
+                    "
+                  ></i>
+                </button>
               }
-              <p-button
-                icon="pi pi-sparkles"
+              <button
+                pButton
+                iconOnly
                 severity="secondary"
                 size="small"
                 [text]="true"
                 [rounded]="true"
+                [ariaLabel]="t('aiStudio.library.useStyle')"
                 [pTooltip]="t('aiStudio.library.useStyle')"
-                (onClick)="useStyle(asset)"
-              />
-              <p-button
-                icon="pi pi-link"
+                (click)="useStyle(asset)"
+              >
+                <i class="pi pi-sparkles"></i>
+              </button>
+              <button
+                pButton
+                iconOnly
                 severity="secondary"
                 size="small"
                 [text]="true"
                 [rounded]="true"
+                [ariaLabel]="t('aiStudio.library.linkToProduct')"
                 [pTooltip]="t('aiStudio.library.linkToProduct')"
-                (onClick)="openLinkDialog(asset)"
-              />
-              <p-button
-                icon="pi pi-trash"
+                (click)="openLinkDialog(asset)"
+              >
+                <i class="pi pi-link"></i>
+              </button>
+              <button
+                pButton
+                iconOnly
                 severity="danger"
                 size="small"
                 [text]="true"
                 [rounded]="true"
-                (onClick)="confirmDelete(asset)"
-              />
+                [ariaLabel]="t('common.delete')"
+                (click)="confirmDelete(asset)"
+              >
+                <i class="pi pi-trash"></i>
+              </button>
             </div>
           </div>
         </div>
@@ -276,7 +312,7 @@
     }
     <div
       aria-live="polite"
-      class="text-surface-500 flex items-center justify-center gap-2 py-4 text-sm"
+      class="text-muted-color flex items-center justify-center gap-2 py-4 text-sm"
     >
       @if (library.status() === 'loading') {
         <i class="pi pi-spinner pi-spin"></i>
@@ -284,15 +320,11 @@
       } @else if (library.loadMoreError()) {
         <!-- A loadMore() page failed (first-page errors are handled by the full error state above).
              refresh() re-fetches the same failed page and keeps the tiles already accumulated. -->
-        <span class="text-red-500">{{ t('aiStudio.library.loadMoreError') }}</span>
-        <p-button
-          [label]="t('common.retry')"
-          icon="pi pi-refresh"
-          size="small"
-          severity="secondary"
-          [text]="true"
-          (onClick)="library.refresh()"
-        />
+        <span class="text-accent-error">{{ t('aiStudio.library.loadMoreError') }}</span>
+        <button pButton size="small" severity="secondary" [text]="true" (click)="library.refresh()">
+          <i class="pi pi-refresh"></i>
+          {{ t('common.retry') }}
+        </button>
       } @else if (!library.hasMore()) {
         <span>{{ t('aiStudio.library.endOfResults') }}</span>
       }
@@ -301,79 +333,66 @@
 </div>
 
 <!-- Link-to-product dialog: copies the variation into a product's gallery -->
-<p-dialog
-  [header]="t('aiStudio.library.linkToProduct')"
+<app-dialog
+  [title]="t('aiStudio.library.linkToProduct')"
+  icon="pi-link"
   [visible]="linkDialogVisible()"
   (visibleChange)="linkDialogVisible.set($event)"
-  [modal]="true"
-  [draggable]="false"
-  [style]="{ width: '32rem' }"
+  [busy]="linkForm().submitting()"
+  submitFor="linkProductForm"
+  [submitLabel]="t('aiStudio.library.linkAction')"
+  submitIcon="pi-link"
 >
   @if (linkTarget(); as target) {
     <div class="mb-4 flex items-center gap-3">
-      <img
-        [src]="target.url"
-        alt=""
-        class="border-surface-200 h-16 w-16 rounded border object-cover"
-      />
-      <p class="text-surface-600">{{ t('aiStudio.library.linkHint') }}</p>
+      <img [src]="target.url" alt="" class="border-surface h-16 w-16 rounded border object-cover" />
+      <p class="text-muted-color">{{ t('aiStudio.library.linkHint') }}</p>
     </div>
   }
 
-  <label for="link-product" class="text-surface-700 mb-1 block text-sm font-medium">
-    {{ t('aiStudio.library.selectProduct') }}
-  </label>
-  <p-autocomplete
-    inputId="link-product"
-    [ngModel]="selectedProduct()"
-    (ngModelChange)="selectedProduct.set($event)"
-    [suggestions]="productSuggestions()"
-    (completeMethod)="searchProducts($event)"
-    [optionLabel]="productLabel"
-    [optionDisabled]="$any(isProductAtImageLimit)"
-    [forceSelection]="true"
-    [dropdown]="false"
-    [minQueryLength]="2"
-    fluid
-    appendTo="body"
-    [placeholder]="t('aiStudio.library.productSearchPlaceholder')"
-  >
-    <ng-template let-product #item>
-      <!-- PrimeNG puts pointer-events: none on the whole <li> when optionDisabled is true (so the row can't be
-           selected), which also blocks hover on every child — including this tooltip. pointer-events-auto opts
-           this div back in so the "why is this disabled" tooltip still fires; the row itself stays unselectable
-           since PrimeNG's selection guard checks optionDisabled programmatically, not via CSS. -->
-      <div
-        class="flex items-center justify-between gap-2 w-full pointer-events-auto"
-        [pTooltip]="
-          isProductAtImageLimit(product)
-            ? t('aiStudio.library.imageLimitReachedTooltip', { count: imageMaxCount })
-            : ''
-        "
-        tooltipPosition="left"
-      >
-        <span class="truncate max-w-sm">{{ productLabel(product) }}</span>
-        <p-tag
-          [value]="product.imageCount + '/' + imageMaxCount"
-          [severity]="isProductAtImageLimit(product) ? 'danger' : 'secondary'"
-        />
-      </div>
-    </ng-template>
-  </p-autocomplete>
+  <form id="linkProductForm" [formRoot]="linkForm" class="flex flex-col gap-1">
+    <label for="link-product" class="text-color mb-1 block text-sm font-medium">
+      {{ t('aiStudio.library.selectProduct') }}
+    </label>
+    <p-autocomplete
+      inputId="link-product"
+      [formField]="linkForm.product"
+      [suggestions]="productSuggestions()"
+      (completeMethod)="searchProducts($event)"
+      [optionLabel]="productLabel"
+      [optionDisabled]="isProductAtImageLimit"
+      [forceSelection]="true"
+      [dropdown]="false"
+      [minQueryLength]="2"
+      [delay]="300"
+      fluid
+      [placeholder]="t('aiStudio.library.productSearchPlaceholder')"
+    >
+      <ng-template let-product #item>
+        <!-- PrimeNG puts pointer-events: none on the whole <li> when optionDisabled is true (so the row can't
+             be selected), which also blocks hover on every child — including this tooltip. pointer-events-auto
+             opts this div back in so the "why is this disabled" tooltip still fires; the row itself stays
+             unselectable since PrimeNG's selection guard checks optionDisabled programmatically, not via CSS. -->
+        <div
+          class="flex items-center justify-between gap-2 w-full pointer-events-auto"
+          [pTooltip]="
+            isProductAtImageLimit(product)
+              ? t('aiStudio.library.imageLimitReachedTooltip', { count: imageMaxCount })
+              : ''
+          "
+          tooltipPosition="left"
+        >
+          <span class="truncate max-w-sm">{{ productLabel(product) }}</span>
+          <p-tag
+            [value]="product.imageCount + '/' + imageMaxCount"
+            [severity]="isProductAtImageLimit(product) ? 'danger' : 'secondary'"
+          />
+        </div>
+      </ng-template>
+    </p-autocomplete>
+    <app-field-error [field]="linkForm.product" [label]="t('aiStudio.library.selectProduct')" />
 
-  <ng-template #footer>
-    <p-button
-      [label]="t('common.cancel')"
-      [text]="true"
-      severity="secondary"
-      (onClick)="linkDialogVisible.set(false)"
-    />
-    <p-button
-      [label]="t('aiStudio.library.linkAction')"
-      icon="pi pi-link"
-      [disabled]="!selectedProduct() || linking()"
-      [loading]="linking()"
-      (onClick)="confirmLink()"
-    />
-  </ng-template>
-</p-dialog>
+    <!-- A rejected link that belongs to no single field -->
+    <app-field-error [field]="linkForm" />
+  </form>
+</app-dialog>

@@ -5,18 +5,18 @@
   @for (direction of directions(); track direction.key) {
     <button
       type="button"
-      class="group w-full cursor-pointer overflow-hidden rounded-xl bg-surface-0 p-0 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+      class="group w-full cursor-pointer overflow-hidden rounded-xl bg-content p-0 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
       [class]="
         selectedKey() === direction.key
           ? 'ring-2 ring-primary-500 shadow-md'
-          : 'ring-1 ring-surface-200 hover:ring-primary-300 hover:shadow-md'
+          : 'ring-1 ring-(--p-content-border-color) hover:ring-primary-300 hover:shadow-md'
       "
       [pTooltip]="direction.description"
       tooltipPosition="top"
       showDelay="300"
       (click)="select(direction)"
     >
-      <div class="bg-surface-100 relative aspect-4/3 w-full overflow-hidden">
+      <div class="bg-emphasis relative aspect-4/3 w-full overflow-hidden">
         @if (direction.thumbnailUrl) {
           <img
             [src]="direction.thumbnailUrl"
@@ -27,7 +27,7 @@
         } @else {
           <!-- Covers are generated with the system itself and uploaded via the SuperAdmin catalog screen;
                until then a quiet placeholder keeps the gallery rhythm. -->
-          <div class="text-surface-300 flex h-full w-full items-center justify-center">
+          <div class="text-muted-color flex h-full w-full items-center justify-center">
             <i class="pi pi-image text-3xl"></i>
           </div>
         }
@@ -42,7 +42,7 @@
       </div>
 
       <div class="px-3 py-2.5">
-        <span class="text-surface-900 block truncate text-sm font-semibold">{{
+        <span class="text-color block truncate text-sm font-semibold">{{
           direction.displayName
         }}</span>
       </div>

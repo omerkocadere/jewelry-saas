@@ -6,7 +6,7 @@
       [class]="
         selectedId() === img.id
           ? 'ring-2 ring-primary-500'
-          : 'ring-1 ring-surface-200 hover:ring-primary-300'
+          : 'ring-1 ring-(--p-content-border-color) hover:ring-primary-300'
       "
       [disabled]="disabled()"
       (click)="select(img)"

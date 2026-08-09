@@ -1,6 +1,6 @@
 import { Component, input, model } from '@angular/core';
-import { DirectionDto } from '@core/api/api-client';
-import { TooltipModule } from 'primeng/tooltip';
+import type { DirectionDto } from '@core/api/models';
+import { Tooltip } from 'primeng/tooltip';
 
 /**
  * The creative-direction GALLERY — the visual heart of the create page (design spec §3/§4): 8 loose
@@ -17,7 +17,7 @@ import { TooltipModule } from 'primeng/tooltip';
  */
 @Component({
   selector: 'app-direction-picker',
-  imports: [TooltipModule],
+  imports: [Tooltip],
   templateUrl: './direction-picker.html',
 })
 export class DirectionPicker {

@@ -65,8 +65,15 @@ They exist because **a number in the name means a fixed tone**: `amber-800` on `
 Same reason gold buttons carry near-black labels (`amber-950` as `primary.contrastColor`): white on
 gold is 2.15:1. Don't "fix" it.
 
-`surface-0 … surface-950` is a fixed palette, not a theme — `surface-0` is `#ffffff` in _both_
-schemes. Use a number only for a surface that must **not** follow the theme, and comment it.
+`surface-0 … surface-950` is the neutral ramp, and **only `surface-0` is fixed** (`#ffffff` in both
+schemes). Every other stop swaps ramp with the scheme — light takes slate, dark takes zinc, so
+`surface-900` measures `rgb(15,23,42)` light and `rgb(24,24,27)` dark. That is what you want for a
+neutral surface: it stays dark (or light) in both, and picks up each scheme's own cast.
+
+Use a number only where a semantic name doesn't fit — a translucent scrim under white text on top of a
+photo, say — and comment it. If a surface must be **byte-identical** in both schemes, `surface-N` is
+the wrong tool and `surface-0` is the only stop that qualifies; there is no neutral equivalent of
+`stamp-{name}` yet, so add one to the preset rather than reaching for a raw `bg-slate-900`.
 
 ### Tinted panels — never a bare opacity suffix
 

@@ -144,14 +144,25 @@ export class AppDialog {
    * is projected outside the `<form>` — PrimeNG's footer is a sibling of the content — so `form=`
    * is what associates the two, which is the whole reason this needs the id rather than a callback.
    *
-   * Leave it unset and supply `<ng-template #dialogFooter>` for anything that is not this shape.
+   * A dialog whose body is not a form gives {@link submitLabel} without this and listens to
+   * {@link submitAction}; only `<ng-template #dialogFooter>` is left for a footer that is not this shape.
    */
   readonly submitFor = input<string>();
+  /** Also the switch that turns the standard footer on for an action dialog — see {@link submitAction}. */
   readonly submitLabel = input<string>();
   readonly submitIcon = input('pi-check');
   readonly submitSeverity = input<ButtonSeverity>();
   /** An extra reason the submit cannot run — a seat limit, an unpicked target. `busy` is separate. */
   readonly submitDisabled = input(false);
+
+  /**
+   * The confirm click on a dialog with no `<form>` — a picker, a destructive confirm. Such a dialog used
+   * to be forced onto `<ng-template #dialogFooter>` purely because `submitFor` needs a form id, and each
+   * one then hand-wrote the Cancel + Submit pair: three of them do today, one already missing `busy` and
+   * so leaving the X, Escape and Back live during a write. Giving the same footer a callback path removes
+   * the reason to hand-write it. Fires only when `submitFor` is unset; a form dialog submits its form.
+   */
+  readonly submitAction = output<void>();
 
   /**
    * The panel has finished animating out — whatever closed it, and after the animation, not when
@@ -184,6 +195,19 @@ export class AppDialog {
   protected readonly submitIconClass = computed(() =>
     this.busy() ? 'pi pi-spinner pi-spin' : `pi ${this.submitIcon()}`,
   );
+
+  /** The standard footer serves both shapes: a form dialog (`submitFor`) and an action dialog, which is
+   *  identified by having a label but no form. */
+  protected readonly showStandardFooter = computed(() => !!this.submitFor() || !!this.submitLabel());
+
+  /** `submit` only associates with a form; without one the button must not submit an enclosing form. */
+  protected readonly submitType = computed(() => (this.submitFor() ? 'submit' : 'button'));
+
+  /** A form dialog's button submits through `form=`; an action dialog has nothing to submit, so the
+   *  click is the signal. Kept out of the template so the branch is not a binding expression. */
+  protected onSubmit(): void {
+    if (!this.submitFor()) this.submitAction.emit();
+  }
 
   /** `overflow-hidden` only when headerless: there the content reaches the panel's rounded corners
    *  and would otherwise square them off. */

@@ -30,7 +30,7 @@ import { GalleryModule } from 'primeng/gallery';
   template: `
     <button
       type="button"
-      class="block cursor-pointer transition-opacity hover:opacity-75"
+      class="block cursor-pointer"
       [class]="triggerClass()"
       [attr.aria-label]="alt()"
       (click)="open.set(true)"

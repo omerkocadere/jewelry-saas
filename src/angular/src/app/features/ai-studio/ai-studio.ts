@@ -1,4 +1,5 @@
 import { DecimalPipe } from '@angular/common';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -10,41 +11,42 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import {
+import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
+import type {
   AiStudioAssetDto,
   AiStudioChannel,
   AiStudioChannelDto,
-  AiStudioClient,
-  ApiException,
   ProductImageDto,
-  ProductsClient,
-} from '@core/api/api-client';
-import { CoreContext } from '@core/context/core.context';
+} from '@core/api/models';
+import { ProductsService } from '@core/api/products/products.service';
 import { injectT } from '@core/i18n';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
+import type { ApiProblem } from '@core/interceptors/error/http-utils';
 import { NavigationStore } from '@core/state';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { ProductDetail } from '@features/products/product-detail/product-detail';
 import {
   compressImageToWebp,
   IMAGE_MAX_COUNT,
   validateImageFile,
-} from '@core/utils/image-compression';
-import { ProductDetail } from '@features/products/product-detail/product-detail';
-import { PageHeader } from '@shared/ui/page-header/page-header';
+} from '@shared/utils/image-compression';
 import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
-import { Dialog } from 'primeng/dialog';
 import { Menu } from 'primeng/menu';
-import { ImageModule } from 'primeng/image';
-import { ImageCompareModule } from 'primeng/imagecompare';
+import { ArrowsH } from '@primeicons/angular/arrows-h';
+import { CompareModule } from 'primeng/compare';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
+import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
-import { TooltipModule } from 'primeng/tooltip';
-import { finalize } from 'rxjs';
+import { Tooltip } from 'primeng/tooltip';
+import { lastValueFrom } from 'rxjs';
 import { AiStudioGuide } from './ai-studio-guide/ai-studio-guide';
 import { AiStudioStore, SubmitRenderInput } from './ai-studio.store';
 import { ChannelPicker } from './channel-picker/channel-picker';
@@ -54,6 +56,7 @@ import { ImageTilePicker } from './image-tile-picker/image-tile-picker';
 import { ModeBanner } from './mode-banner/mode-banner';
 import { productDisplayLabel } from './product-label';
 import { ShowcaseDismissedFlag } from './showcase-dismissed-flag';
+import { AppDialog, ImagePreview, PageHeader } from '@shared/ui';
 
 /** A single variation by default — cheapest first render; the picker offers up to four for a full set. */
 const DEFAULT_VARIATIONS = 1;
@@ -112,21 +115,24 @@ function parsePositiveId(raw: string | undefined): number | null {
 @Component({
   selector: 'app-ai-studio',
   imports: [
+    AppDialog,
     RouterLink,
     FormsModule,
     DecimalPipe,
     PageHeader,
     ButtonModule,
+    Card,
     CheckboxModule,
-    Dialog,
     Menu,
-    ImageCompareModule,
-    ImageModule,
+    CompareModule,
+    ArrowsH,
+    ImagePreview,
     Message,
     SelectButton,
     Skeleton,
+    Tag,
     Textarea,
-    TooltipModule,
+    Tooltip,
     AiStudioGuide,
     ChannelPicker,
     DirectionPicker,
@@ -143,11 +149,12 @@ export class AiStudio {
   // ─── Dependencies ───────────────────────────────────────────────────────
   // ══════════════════════════════════════════════════════════════════════
   protected readonly store = inject(AiStudioStore);
-  private readonly core = inject(CoreContext);
+  private readonly toast = inject(ToastHelper);
+  private readonly confirm = inject(ConfirmDialogHelper);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly aiClient = inject(AiStudioClient);
-  private readonly productsClient = inject(ProductsClient);
+  private readonly aiClient = inject(AiStudioService);
+  private readonly productsClient = inject(ProductsService);
   private readonly showcaseFlag = inject(ShowcaseDismissedFlag);
   private readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
@@ -231,9 +238,18 @@ export class AiStudio {
    * reuse — is documented as valid). Pass `null` for the one param this specific action is clearing/setting.
    */
   private navigateToStudio(
-    overrides: { editFrom?: number | null; productId?: string | null; recipeFrom?: string | null } = {},
+    overrides: {
+      editFrom?: number | null;
+      productId?: string | null;
+      recipeFrom?: string | null;
+    } = {},
   ): void {
-    const merged = { editFrom: this.editFrom(), productId: this.productId(), recipeFrom: this.recipeFrom(), ...overrides };
+    const merged = {
+      editFrom: this.editFrom(),
+      productId: this.productId(),
+      recipeFrom: this.recipeFrom(),
+      ...overrides,
+    };
     const queryParams = Object.fromEntries(Object.entries(merged).filter(([, v]) => v != null));
     this.router.navigate(['/ai-studio'], { queryParams });
   }
@@ -257,10 +273,15 @@ export class AiStudio {
   protected readonly productContextId = computed(() => parsePositiveId(this.productId()));
   protected readonly isProductMode = computed(() => this.productContextId() != null);
 
-  /** The target product — its gallery feeds the source picker and receives the one-click links. */
+  /** The target product — its gallery feeds the source picker and receives the one-click links. Toast
+   *  suppressed because the rail renders this failure inline off {@link productError}; without it one
+   *  failed request hits the user twice. */
   private readonly productResource = rxResource({
     params: () => this.productContextId() ?? undefined,
-    stream: ({ params }) => this.productsClient.getProductById(params),
+    stream: ({ params }) =>
+      this.productsClient.getProductById(params, {
+        context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
+      }),
   });
 
   protected readonly product = computed(() =>
@@ -326,7 +347,7 @@ export class AiStudio {
    * A full gallery opens the replace picker instead — the system NEVER auto-deletes; the user always picks
    * which photo gives up its slot.
    */
-  protected linkToProduct(asset: AiStudioAssetDto): void {
+  protected async linkToProduct(asset: AiStudioAssetDto): Promise<void> {
     const productId = this.productContextId();
     if (productId == null || this.linkingAssetId() != null) return;
 
@@ -336,24 +357,30 @@ export class AiStudio {
     }
 
     this.linkingAssetId.set(asset.id);
-    this.aiClient
-      .linkAssetToProduct(asset.id, productId)
-      .pipe(finalize(() => this.linkingAssetId.set(null)), takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (images) => this.onLinked(asset.id, this.t('aiStudio.product.linked'), images),
-        error: (err: unknown) => {
-          // The local count was stale (an image landed from another tab) — the backend 409 is authoritative:
-          // refresh the gallery and fall into the replace flow. Other errors are toasted by the interceptor.
-          if (
-            err instanceof ApiException &&
-            (err.result?.errors?.[0]?.code as string | undefined) ===
-              'AiStudio.Link.ProductImageLimitReached'
-          ) {
-            this.productResource.reload();
-            this.openReplaceDialog(asset);
-          }
-        },
-      });
+    // Only the request sits in the try. `onLinked` runs after it, outside — this catch answers exactly one
+    // HTTP code and silently drops everything else, so a throw from the success path (a `.value()` read on an
+    // errored resource, say) would vanish with no toast and no console entry.
+    let images: ProductImageDto[];
+    try {
+      images = await lastValueFrom(this.aiClient.linkAssetToProduct(asset.id, { productId }));
+    } catch (err: unknown) {
+      // The local count was stale (an image landed from another tab) — the backend 409 is authoritative:
+      // refresh the gallery and fall into the replace flow. Other errors are toasted by the interceptor.
+      // `code` sits at the top of the problem body (`CustomResults.BuildExtensions`), not under
+      // `errors` — that key only exists on validator failures, and is an object, never an array.
+      if (
+        err instanceof HttpErrorResponse &&
+        (err.error as ApiProblem | null)?.code === 'AiStudio.Link.ProductImageLimitReached'
+      ) {
+        this.productResource.reload();
+        this.openReplaceDialog(asset);
+      }
+      return;
+    } finally {
+      this.linkingAssetId.set(null);
+    }
+
+    this.onLinked(asset.id, this.t('aiStudio.product.linked'), images);
   }
 
   private openReplaceDialog(asset: AiStudioAssetDto): void {
@@ -367,7 +394,7 @@ export class AiStudio {
    * (price calc, exchange rates, category localization) just to learn the gallery changed. */
   private onLinked(assetId: number, message: string, images: ProductImageDto[]): void {
     this.linkedAssetIds.update((ids) => new Set(ids).add(assetId));
-    this.core.msg.success(message);
+    this.toast.success(message);
     this.productResource.update((current) => (current ? { ...current, images } : current));
   }
 
@@ -378,22 +405,31 @@ export class AiStudio {
   }
 
   /** Confirmed replace: the new variation takes the chosen image's slot (same order); the old one is removed. */
-  protected confirmReplace(): void {
+  protected async confirmReplace(): Promise<void> {
     const asset = this.replaceSourceAsset();
     const productId = this.productContextId();
     const targetImageId = this.replaceTargetImageId();
     if (!asset || productId == null || targetImageId == null || this.replacing()) return;
 
     this.replacing.set(true);
-    this.aiClient
-      .linkAssetToProduct(asset.id, productId, targetImageId)
-      .pipe(finalize(() => this.replacing.set(false)), takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (images) => {
-          this.replaceDialogVisible.set(false);
-          this.onLinked(asset.id, this.t('aiStudio.product.replaceSuccess'), images);
-        },
-      });
+    // Request only — the close + `onLinked` run after, so a throw from either can't be eaten by this catch.
+    let images: ProductImageDto[];
+    try {
+      images = await lastValueFrom(
+        this.aiClient.linkAssetToProduct(asset.id, {
+          productId,
+          replaceProductImageId: targetImageId,
+        }),
+      );
+    } catch {
+      // Toasted by the global interceptor; the dialog stays open on its picked target so the user can retry.
+      return;
+    } finally {
+      this.replacing.set(false);
+    }
+
+    this.replaceDialogVisible.set(false);
+    this.onLinked(asset.id, this.t('aiStudio.product.replaceSuccess'), images);
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -424,7 +460,10 @@ export class AiStudio {
    *  swapping that into the <img> would re-download a photo the browser already has under the grid's URL. */
   private readonly editAssetResource = rxResource({
     params: () => (this.editSeedAsset() ? undefined : (this.editAssetId() ?? undefined)),
-    stream: ({ params }) => this.aiClient.getAsset(params),
+    // Suppressed for the same reason as the others here: the stage renders this failure inline off
+    // {@link editAssetError}.
+    stream: ({ params }) =>
+      this.aiClient.getAsset(params, { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') }),
   });
 
   /** Prefer the in-hand seed (its URL is already cached); the resource only backs the refresh path. */
@@ -440,10 +479,10 @@ export class AiStudio {
   );
   protected readonly editAssetError = computed(() => this.editAssetResource.error() != null);
 
-  /** The ONE instructed change. `linkedSignal`: switching to another source asset (chained edits) clears it. */
-  protected readonly editInstruction = linkedSignal<string>(() => {
-    this.editAssetId();
-    return '';
+  /** The ONE instructed change — cleared whenever the source asset changes (chained edits). */
+  protected readonly editInstruction = linkedSignal<number | null, string>({
+    source: this.editAssetId,
+    computation: () => '',
   });
 
   /** The source asset's channel definition — the edit inherits its aspect, tier and per-variation cost. */
@@ -465,15 +504,20 @@ export class AiStudio {
   );
 
   // ── Actions ──
-  /** Queues the single-variation edit job. Cost/channel/type are inherited server-side from the source asset. */
-  protected submitEditJob(): void {
+  /** Queues the single-variation edit job. Cost/channel/type are inherited server-side from the source asset.
+   *  Deliberately NOT torn down on destroy: this spends a credit, so leaving the page must not cancel a
+   *  request already on the wire and leave the server state unknown. The store restores the canvas on failure. */
+  protected async submitEditJob(): Promise<void> {
     const assetId = this.editAssetId();
     if (assetId == null || !this.canEdit()) return;
 
-    this.store
-      .submitEdit(assetId, this.editInstruction().trim(), this.editAsset()!.channel)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe();
+    try {
+      await lastValueFrom(
+        this.store.submitEdit(assetId, this.editInstruction().trim(), this.editAsset()!.channel),
+      );
+    } catch {
+      // Toasted by the global interceptor.
+    }
   }
 
   /**
@@ -557,11 +601,11 @@ export class AiStudio {
     // Validate the original before compression — reject oversized/wrong-format input immediately.
     const error = validateImageFile(file);
     if (error === 'tooLarge') {
-      this.core.msg.error(this.t('aiStudio.fileTooLarge'));
+      this.toast.error(this.t('aiStudio.fileTooLarge'));
       return;
     }
     if (error === 'invalidFormat') {
-      this.core.msg.error(this.t('aiStudio.invalidFormat'));
+      this.toast.error(this.t('aiStudio.invalidFormat'));
       return;
     }
 
@@ -704,12 +748,12 @@ export class AiStudio {
   // ══════════════════════════════════════════════════════════════════════
   // ─── Generate flow ──────────────────────────────────────────────────────
   // ══════════════════════════════════════════════════════════════════════
-  protected generate(): void {
+  protected async generate(): Promise<void> {
     if (!this.canGenerate()) return;
-    this.submit(this.variationCount());
+    await this.submit(this.variationCount());
   }
 
-  private submit(count: number): void {
+  private async submit(count: number): Promise<void> {
     // The source rides along on every path: an uploaded file, or (product mode) a gallery image copied
     // server-side.
     const source = this.isProductMode()
@@ -737,7 +781,12 @@ export class AiStudio {
         };
 
     // store.submitRender() owns the full lifecycle (busy flag + polling chain + lastSubmittedCount/isUpscaleJob).
-    this.store.submitRender(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    // Not torn down on destroy — see submitEditJob: a paid request already on the wire must not be cancelled.
+    try {
+      await lastValueFrom(this.store.submitRender(payload));
+    } catch {
+      // Toasted by the global interceptor.
+    }
   }
 
   /** Clears the finished job, the chosen source, and the per-render inputs (variation count → default, free-text
@@ -778,7 +827,7 @@ export class AiStudio {
     // Guard against firing while another job is already in flight — dispatch() unconditionally tears down
     // the current poll, which would silently orphan a render that's still processing server-side.
     if (!this.canSubmitBase()) return;
-    this.core.confirm.confirmAction(() => this.store.submitUpscale(asset.id, asset.channel), {
+    this.confirm.confirmAction(() => this.store.submitUpscale(asset.id, asset.channel), {
       header: this.t('aiStudio.upscale.confirmTitle'),
       message: this.t('aiStudio.upscale.confirmMessage'),
       severity: 'info',
@@ -852,10 +901,10 @@ export class AiStudio {
     if (!this.canSubmitBase()) return;
     const cost = this.channelsByKey().get(asset.channel)?.creditCost ?? 0;
     if (cost <= 0 || this.store.totalCredits() < cost) {
-      this.core.msg.error(this.t('aiStudio.insufficientCredits'));
+      this.toast.error(this.t('aiStudio.insufficientCredits'));
       return;
     }
-    this.core.confirm.confirmAction(() => this.store.submitEdit(asset.id, instruction, asset.channel), {
+    this.confirm.confirmAction(() => this.store.submitEdit(asset.id, instruction, asset.channel), {
       header: this.t('aiStudio.regenerate.confirmTitle'),
       message: this.t('aiStudio.regenerate.confirmMessage', { cost }),
       severity: 'info',
@@ -872,25 +921,23 @@ export class AiStudio {
    *  without this guard a double-click appends a second event row for the same image. The stats query counts
    *  distinct flagged assets so duplicates can't skew the break rate, but there is no reason to spend the
    *  round-trip — and re-reporting the same image should read as already-done, not as a fresh thank-you. */
-  protected reportProductChanged(asset: AiStudioAssetDto): void {
+  protected async reportProductChanged(asset: AiStudioAssetDto): Promise<void> {
     if (this.productChangedAssetIds().has(asset.id)) {
-      this.core.msg.info(this.t('aiStudio.regenerate.productChangedAlready'));
+      this.toast.info(this.t('aiStudio.regenerate.productChangedAlready'));
       return;
     }
     this.productChangedAssetIds.update((ids) => new Set(ids).add(asset.id));
-    this.aiClient
-      .recordAssetProductChanged(asset.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => this.core.msg.success(this.t('aiStudio.regenerate.productChangedThanks')),
-        // Let the jeweler try again — the signal is only worth having if a transient failure isn't final.
-        error: () =>
-          this.productChangedAssetIds.update((ids) => {
-            const next = new Set(ids);
-            next.delete(asset.id);
-            return next;
-          }),
+    try {
+      await lastValueFrom(this.aiClient.recordAssetProductChanged(asset.id));
+      this.toast.success(this.t('aiStudio.regenerate.productChangedThanks'));
+    } catch {
+      // Let the jeweler try again — the signal is only worth having if a transient failure isn't final.
+      this.productChangedAssetIds.update((ids) => {
+        const next = new Set(ids);
+        next.delete(asset.id);
+        return next;
       });
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -910,8 +957,9 @@ export class AiStudio {
     this.showcaseVisible.set(true);
   }
 
-  /** Single close path for the X icon, the mask, and the footer's own "Close" button — syncs the persisted
-   *  flag to the checkbox both ways, so unchecking it undoes a prior opt-out. */
+  /** Single close path for every exit AppDialog offers — the header X, Escape and browser Back — syncing the
+   *  persisted flag to the checkbox both ways, so unchecking it undoes a prior opt-out. There is no backdrop
+   *  dismiss: AppDialog leaves `dismissableMask` off on purpose. */
   protected closeShowcase(): void {
     this.showcaseVisible.set(false);
     if (this.showcaseDontShowAgain()) {

@@ -1,4 +1,5 @@
-import { AiStudioClient, AiStudioJobDto, AiStudioJobStatus } from '@core/api/api-client';
+import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
+import type { AiStudioJobDto, AiStudioJobStatus } from '@core/api/models';
 import { exhaustMap, Observable, retry, takeWhile, timer } from 'rxjs';
 
 /** Minimum wait before the first poll — AI jobs always take several seconds, so polling at t=0 is a guaranteed wasted request. */
@@ -18,7 +19,10 @@ const TERMINAL = new Set<AiStudioJobStatus>(['Completed', 'Failed']);
  * failure after retries are exhausted errors the observable — the job likely still finished server-side, so
  * callers should treat that as "lost track of it," not "it failed."
  */
-export function pollJobUntilTerminal$(client: AiStudioClient, jobId: number): Observable<AiStudioJobDto> {
+export function pollJobUntilTerminal$(
+  client: AiStudioService,
+  jobId: number,
+): Observable<AiStudioJobDto> {
   return timer(POLL_INITIAL_DELAY_MS, POLL_INTERVAL_MS).pipe(
     exhaustMap(() => client.getJob(jobId).pipe(retry({ count: 2, delay: POLL_INTERVAL_MS }))),
     takeWhile((job) => !TERMINAL.has(job.status), true),

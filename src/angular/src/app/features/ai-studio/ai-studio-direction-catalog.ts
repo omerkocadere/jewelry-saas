@@ -1,8 +1,8 @@
 import { HttpContext } from '@angular/common/http';
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Service } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { AiStudioDirectionsClient } from '@core/api/api-client';
-import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
+import { AiStudioDirectionsService } from '@core/api/ai-studio-directions/ai-studio-directions.service';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { TranslocoService } from '@jsverse/transloco';
 
 /**
@@ -18,9 +18,9 @@ import { TranslocoService } from '@jsverse/transloco';
  * and these signals are evaluated during template render, so one failed request would take the whole page down
  * with it (seen live: a 403 on the balance call froze every control on the create page).
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class AiStudioDirectionCatalog {
-  private readonly client = inject(AiStudioDirectionsClient);
+  private readonly client = inject(AiStudioDirectionsService);
   private readonly transloco = inject(TranslocoService);
 
   private readonly activeLang = toSignal(this.transloco.langChanges$, {
@@ -32,7 +32,11 @@ export class AiStudioDirectionCatalog {
   // same failure would hit the user twice, as a global toast and as the inline message.
   private readonly resource = rxResource({
     params: () => ({ lang: this.activeLang() }),
-    stream: () => this.client.getDirections(true, new HttpContext().set(SUPPRESS_ERROR_TOAST, true)),
+    stream: () =>
+      this.client.getDirections(
+        { activeOnly: true },
+        { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') },
+      ),
   });
 
   readonly directions = computed(() => (this.resource.hasValue() ? this.resource.value() : []));

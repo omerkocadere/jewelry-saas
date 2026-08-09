@@ -1,27 +1,30 @@
-import { Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { HttpContext } from '@angular/common/http';
 import {
-  AiStudioClient,
-  AiStudioLibraryItemDto,
-  ProductsClient,
-  ProductSearchDto,
-} from '@core/api/api-client';
-import { CoreContext } from '@core/context/core.context';
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { form } from '@angular/forms/signals';
+import { Router, RouterLink } from '@angular/router';
+import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
+import type { AiStudioLibraryItemDto, GetLibraryParams, ProductSearchDto } from '@core/api/models';
+import { ProductsService } from '@core/api/products/products.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { InfiniteScroll, TableState } from '@core/ui';
-import { controlSignal } from '@core/utils/form.utils';
-import { IMAGE_MAX_COUNT } from '@core/utils/image-compression';
-import { FilterPanel, PageHeader } from '@shared/ui';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { ConfirmDialogHelper, InfiniteScroll, TableState, ToastHelper } from '@core/ui';
+import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { AppDialog, FilterPanel, ImagePreview, PageHeader } from '@shared/ui';
+import { IMAGE_MAX_COUNT } from '@shared/utils/image-compression';
 import { AutoComplete, AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { Dialog } from 'primeng/dialog';
-import { ImageModule } from 'primeng/image';
 import { Message } from 'primeng/message';
-import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
@@ -48,29 +51,27 @@ const PAGE_SIZE = 24;
  * Rendered-variation library (S4): an infinite-scroll gallery of the tenant's generated assets with
  * per-item export (six sizes, free — via the shared {@link DownloadMenu}), delete, and link-to-product.
  * Pages are accumulated via the shared {@link TableState} so a scroll sentinel can fetch the next page
- * without paginator clicks, and the running total is surfaced in the header. Each tile uses `<p-image>`
- * so a click opens a full-size preview overlay. Linking copies the variation into a product's gallery
- * (0 credits).
+ * without paginator clicks, and the running total is surfaced in the header. Each tile uses
+ * {@link ImagePreview} so a click opens a full-size preview. Linking copies the variation into a
+ * product's gallery (0 credits).
  */
 @Component({
   selector: 'app-ai-studio-library',
   imports: [
+    AppDialog,
     RouterLink,
-    FormsModule,
-    ReactiveFormsModule,
+    SIGNAL_FORM,
     ButtonModule,
     PageHeader,
     FilterPanel,
     Card,
-    ImageModule,
+    ImagePreview,
     InfiniteScroll,
     DownloadMenu,
     Message,
     Skeleton,
-    Dialog,
     AutoComplete,
     SelectModule,
-    MultiSelectModule,
     Tag,
     Tooltip,
   ],
@@ -78,11 +79,12 @@ const PAGE_SIZE = 24;
   templateUrl: './ai-studio-library.html',
 })
 export class AiStudioLibrary {
-  private readonly client = inject(AiStudioClient);
-  private readonly products = inject(ProductsClient);
+  private readonly client = inject(AiStudioService);
+  private readonly products = inject(ProductsService);
   protected readonly lookup = inject(LookupData);
   private readonly router = inject(Router);
-  private readonly core = inject(CoreContext);
+  private readonly toast = inject(ToastHelper);
+  private readonly confirm = inject(ConfirmDialogHelper);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
 
@@ -102,22 +104,37 @@ export class AiStudioLibrary {
     return `ai-studio-${asset.jobId}-v${asset.variationNumber}`;
   }
 
-  // ── Library filters (one reactive form; TableState.withFilter drives every refetch) ─────────────
+  // ── Library filters (one signal form; TableState re-queries on every change) ────────────────────
   /** Creative-direction options for the filter dropdown — the same shared, error-guarded catalog the create
-   *  page's tile grid reads, so the list is fetched once rather than per page. */
-  protected readonly directions = inject(AiStudioDirectionCatalog).directions;
+   *  page's tile grid reads, so the list is fetched once rather than per page. The catalog suppresses its own
+   *  error toast on the contract that every consumer surfaces the failure inline, so `error` is read here too:
+   *  `directions` collapses to `[]` on failure, which would otherwise render as an ordinary empty dropdown. */
+  private readonly directionCatalog = inject(AiStudioDirectionCatalog);
+  protected readonly directions = this.directionCatalog.directions;
+  protected readonly directionsError = this.directionCatalog.error;
 
-  /** Every library filter in one form. createdByUserIds is a plain array control bound straight to a
-   *  <p-multiSelect> of tenant users; favoritesOnly lives here too (not a standalone signal) so toggling
-   *  it flows through withFilter like the others — one refetch path, no manual reload(). */
-  protected readonly filterForm = new FormGroup({
-    creativeDirectionKey: new FormControl<string | null>(null),
-    createdByUserIds: new FormControl<number[] | null>(null),
-    favoritesOnly: new FormControl<boolean>(false, { nonNullable: true }),
-  });
+  // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
+  // would let one screen's cleared arrays alias the next one's.
+  private static filterDefaults() {
+    return {
+      creativeDirectionKey: null as string | null,
+      createdByUserIds: [] as number[],
+      // Nullable, not `false`: `null` is how every filter here says "unset". A default of `false`
+      // would count toward the active-filter badge and ride along as `FavoritesOnly=false`.
+      favoritesOnly: null as boolean | null,
+    };
+  }
 
-  /** Read-only mirror of the favoritesOnly control for the template + the unstar-while-filtered logic. */
-  protected readonly favoritesOnly = controlSignal(this.filterForm.controls.favoritesOnly);
+  /** The model *is* the criteria — `connectSource` takes a plain Signal, so no bridge is needed.
+   *  favoritesOnly lives here too (not a standalone signal) so the header toggle flows through the
+   *  same criteria as the dropdowns — one refetch path, no manual reload(). */
+  private readonly criteria = signal(AiStudioLibrary.filterDefaults());
+  protected readonly filterForm = form(this.criteria);
+
+  /** Drives the header toggle's pressed state and the unstar-while-filtered reload below. Narrowed to a plain
+   *  boolean: `criteria` keeps the tri-state (`null` = unset, so it never rides along as `FavoritesOnly=false`),
+   *  but nothing downstream of this wants it — and `aria-pressed` silently drops the attribute on `null`. */
+  protected readonly favoritesOnly = computed(() => this.criteria().favoritesOnly === true);
 
   /**
    * Optimistic star state keyed by asset id. TableState owns an immutable accumulated list with no per-item
@@ -148,28 +165,82 @@ export class AiStudioLibrary {
   // ── Link-to-product dialog state ──────────────────────────────────────────
   protected readonly linkDialogVisible = signal(false);
   protected readonly linkTarget = signal<AiStudioLibraryItemDto | null>(null);
-  protected readonly productSuggestions = signal<ProductSearchDto[]>([]);
-  protected readonly selectedProduct = signal<ProductSearchDto | null>(null);
-  protected readonly linking = signal(false);
   protected readonly imageMaxCount = IMAGE_MAX_COUNT;
+
+  /**
+   * Free-text product search behind the link dialog's autocomplete. A resource, not a hand-rolled
+   * subscribe: `params` is the reactive half, so a slow response for an abandoned query can no longer
+   * land on top of a newer one, and there is no subscription left to tear down. Undefined query ⇒ idle,
+   * which is also how the list empties when the dialog reopens.
+   */
+  private readonly productQuery = signal<string | undefined>(undefined);
+
+  private readonly productSearchResource = rxResource({
+    params: () => this.productQuery(),
+    stream: ({ params }) => this.products.searchProducts({ term: params }),
+  });
+
+  protected readonly productSuggestions = computed<ProductSearchDto[]>(() =>
+    this.productSearchResource.hasValue() ? this.productSearchResource.value() : [],
+  );
+
+  /** Re-seeded on every open, so last time's pick never greets the next asset. `linkedSignal` and
+   *  not an effect: Angular asks outright to *"avoid using effects for propagation of state
+   *  changes"*. The touched/dirty half is `ResetOnDialogClose`'s, in the `SIGNAL_FORM` bundle. */
+  private readonly link = linkedSignal({
+    source: this.linkDialogVisible,
+    computation: () => ({ product: null as ProductSearchDto | null }),
+  });
+
+  protected readonly linkForm = form(
+    this.link,
+    (path) => {
+      requiredWhenTouched(path.product);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const asset = this.linkTarget();
+          const { product } = this.link();
+
+          // Both are set while the dialog is open: `openLinkDialog` stores the target, and
+          // `submit()` touches the tree before reading validity, so an unpicked product blocks this.
+          const failure = await submitToApi(field, (o) =>
+            this.client.linkAssetToProduct(asset!.id, { productId: product!.id }, o),
+          );
+          if (failure) return failure;
+
+          this.toast.success(this.t('aiStudio.library.linkSuccess'));
+          this.linkDialogVisible.set(false);
+          return undefined;
+        },
+      },
+    },
+  );
 
   /** Skeleton placeholder count while the first page loads. */
   protected readonly skeletons = Array.from({ length: 10 });
 
-  /** Icon-button placeholder count in the skeleton's action row — matches the tile's usual button count
-   * (edit, upscale, style, link, delete) so the row shape lines up with real cards. */
-  protected readonly actionIconSkeletons = Array.from({ length: 5 });
-
   constructor() {
-    // One reactive form → one refetch path. withFilter resets to page 1 on any change and TableState's
-    // accumulator resets when page 1 arrives, so infinite scroll stays correct. 200ms debounce keeps the
-    // favourites/direction toggles snappy (there is no free-text field here).
-    this.library
-      .withPageSize(PAGE_SIZE)
-      .withFilter(this.filterForm, { debounceMs: 200 })
-      .connectSource((f, args) =>
-        this.client.getLibrary(f.favoritesOnly ?? false, f.creativeDirectionKey, f.createdByUserIds, ...args),
-      );
+    // Any filter change goes back to page 1, and the accumulator restarts when page 1 arrives, so
+    // infinite scroll stays correct. 200ms debounce — the toggles here have no free-text field.
+    this.library.withPageSize(PAGE_SIZE).connectSource({
+      criteria: this.criteria,
+      debounceMs: 200,
+      clear: () => this.criteria.set(AiStudioLibrary.filterDefaults()),
+      params: (f, page): GetLibraryParams => ({
+        ...page,
+        FavoritesOnly: f.favoritesOnly,
+        CreativeDirectionKey: f.creativeDirectionKey,
+        CreatedByUserIds: f.createdByUserIds,
+      }),
+      // Toast suppressed: the grid renders this failure inline as a <p-message>, so without it one
+      // failed page hits the user twice.
+      fetch: (params) =>
+        this.client.getLibrary(params, {
+          context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
+        }),
+    });
 
     this.favoriteToggle$
       .pipe(
@@ -178,7 +249,7 @@ export class AiStudioLibrary {
           group$.pipe(
             debounceTime(AiStudioLibrary.FAVORITE_DEBOUNCE_MS),
             switchMap(({ id, next }) =>
-              this.client.setAssetFavorite(id, next).pipe(
+              this.client.setAssetFavorite(id, { isFavorite: next }).pipe(
                 tap(() => {
                   // Unstarring while the favorites-only filter is active removes the item from the result
                   // set — reload so the tile actually drops out (rather than lingering unstarred).
@@ -230,7 +301,7 @@ export class AiStudioLibrary {
   protected upscaleImage(asset: AiStudioLibraryItemDto): void {
     if (asset.isUpscale || this.upscalingAssetId() != null) return;
 
-    this.core.confirm.confirmAction(
+    this.confirm.confirmAction(
       () => {
         // Arm the in-flight guard SYNCHRONOUSLY, the moment the user accepts — before the request leaves.
         // Setting it inside the response `tap` (after the round-trip) left a latency-wide window where a
@@ -268,13 +339,13 @@ export class AiStudioLibrary {
       .subscribe({
         next: (job) => {
           if (job.status === 'Completed') {
-            this.core.msg.success(this.t('aiStudio.upscale.done'));
+            this.toast.success(this.t('aiStudio.upscale.done'));
             this.library.reload();
           } else if (job.status === 'Failed') {
-            this.core.msg.error(this.t('aiStudio.upscale.failed'));
+            this.toast.error(this.t('aiStudio.upscale.failed'));
           }
         },
-        error: () => this.core.msg.warn(this.t('aiStudio.upscale.pollLost')),
+        error: () => this.toast.warn(this.t('aiStudio.upscale.pollLost')),
       });
   }
 
@@ -294,9 +365,10 @@ export class AiStudioLibrary {
     this.favoriteToggle$.next({ id: asset.id, next });
   }
 
-  /** Toggle the favorites-only filter — sets the form control; withFilter re-queries from page 1. */
+  /** Toggle the favorites-only filter — writes the model; the table re-queries from page 1.
+   *  Turning it off clears the field rather than setting `false`, so the filter goes back to unset. */
   protected toggleFavoritesFilter(): void {
-    this.filterForm.controls.favoritesOnly.setValue(!this.favoritesOnly());
+    this.criteria.update((c) => ({ ...c, favoritesOnly: c.favoritesOnly ? null : true }));
   }
 
   private setOverride(id: number, value: boolean): void {
@@ -306,7 +378,7 @@ export class AiStudioLibrary {
   protected confirmDelete(asset: AiStudioLibraryItemDto): void {
     // reload() restarts accumulation at page 1, so the deleted tile drops out of the grid — a
     // page-preserving refresh would only append and leave the stale tile on screen.
-    this.core.confirm.confirmDelete(
+    this.confirm.confirmDelete(
       () => this.client.deleteAsset(asset.id).pipe(tap(() => this.library.reload())),
       { message: this.t('aiStudio.library.deleteConfirm') },
     );
@@ -315,42 +387,17 @@ export class AiStudioLibrary {
   // ── Link to product ────────────────────────────────────────────────────────
   protected openLinkDialog(asset: AiStudioLibraryItemDto): void {
     this.linkTarget.set(asset);
-    this.selectedProduct.set(null);
-    this.productSuggestions.set([]);
+    this.productQuery.set(undefined);
     this.linkDialogVisible.set(true);
   }
 
   protected searchProducts(event: AutoCompleteCompleteEvent): void {
-    const query = event.query?.trim();
-    if (!query) {
-      this.productSuggestions.set([]);
-      return;
-    }
-    this.products.searchProducts(query).subscribe({
-      next: (results) => this.productSuggestions.set(results),
-    });
+    this.productQuery.set(event.query?.trim() || undefined);
   }
 
   protected readonly productLabel = productDisplayLabel;
 
   protected isProductAtImageLimit(product: ProductSearchDto): boolean {
     return product.imageCount >= IMAGE_MAX_COUNT;
-  }
-
-  protected confirmLink(): void {
-    const asset = this.linkTarget();
-    const product = this.selectedProduct();
-    if (!asset || !product || this.linking()) return;
-
-    this.linking.set(true);
-    this.client
-      .linkAssetToProduct(asset.id, product.id)
-      .pipe(finalize(() => this.linking.set(false)))
-      .subscribe({
-        next: () => {
-          this.core.msg.success(this.t('aiStudio.library.linkSuccess'));
-          this.linkDialogVisible.set(false);
-        },
-      });
   }
 }

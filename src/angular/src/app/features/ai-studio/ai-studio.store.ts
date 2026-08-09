@@ -1,11 +1,10 @@
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
+import { computed, DestroyRef, inject, signal, Service } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import {
-  AiStudioChannel,
-  AiStudioClient,
-  AiStudioCreditsClient,
-  AiStudioJobDto,
-} from '@core/api/api-client';
+import { AiStudioCreditsService } from '@core/api/ai-studio-credits/ai-studio-credits.service';
+import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
+import type { AiStudioChannel, AiStudioJobDto } from '@core/api/models';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { map, Observable, Subscription, tap } from 'rxjs';
 import { AiStudioDirectionCatalog } from './ai-studio-direction-catalog';
 import { pollJobUntilTerminal$ } from './job-polling';
@@ -16,8 +15,7 @@ import { pollJobUntilTerminal$ } from './job-polling';
  * to backfill. A union — not two independently-optional fields — so the compiler enforces
  * the exclusivity that used to be a doc comment only. */
 export type RenderSource =
-  | { file: File; sourceProductImageId?: never }
-  | { file?: never; sourceProductImageId: number };
+  { file: File; sourceProductImageId?: never } | { file?: never; sourceProductImageId: number };
 
 /** Exactly one direction selection: pick a creative direction tile, or reproduce a saved recipe's style. The
  * backend documents this as a real exclusivity (`creativeDirectionKey` is ignored once `sourceRecipeAssetId`
@@ -50,10 +48,10 @@ export type SubmitRenderInput = RenderSource &
  * loads the active creative direction catalog + the tenant's credit balance, submits a render job, and polls
  * it to completion. A TenantAdmin always queries their own tenant (id 0 → resolved from auth claims server-side).
  */
-@Injectable()
+@Service({ autoProvided: false })
 export class AiStudioStore {
-  private readonly jobs = inject(AiStudioClient);
-  private readonly credits = inject(AiStudioCreditsClient);
+  private readonly jobs = inject(AiStudioService);
+  private readonly credits = inject(AiStudioCreditsService);
   private readonly destroyRef = inject(DestroyRef);
 
   // ─── Catalog ────────────────────────────────────────────────────────────
@@ -68,8 +66,11 @@ export class AiStudioStore {
   // ─── Channels ───────────────────────────────────────────────────────────
   // Static publishing-channel catalog (aspect/tier/credit cost). Served from the backend so the cost the picker
   // shows is exactly what the create handler charges — no hardcoded, drift-prone copy on the client.
+  // Toast suppressed on the same contract as the direction catalog: the create page renders this failure
+  // inline off `channelsError`, so without it one failed request hits the user twice.
   private readonly channelsResource = rxResource({
-    stream: () => this.jobs.getChannels(),
+    stream: () =>
+      this.jobs.getChannels({ context: new HttpContext().set(SUPPRESS_ERRORS, 'all') }),
   });
 
   readonly channels = computed(() =>
@@ -120,8 +121,18 @@ export class AiStudioStore {
    *  edit-source view can own the canvas; {@link resumeJob} restores it on exit. */
   private readonly parkedJob = signal<AiStudioJobDto | null>(null);
 
+  /** Latched at destroy so {@link startPolling} can refuse to start. The create call is deliberately NOT
+   *  cancelled when the page goes away — it spends a credit and must reach the server — so its response can
+   *  land after this store is gone. Without this gate that late response would open a poll that nothing owns:
+   *  `onDestroy` has already run, so no teardown is left to unsubscribe it, and it would keep issuing
+   *  `GET /jobs/{id}` every two seconds for the rest of the session. */
+  #destroyed = false;
+
   constructor() {
-    this.destroyRef.onDestroy(() => this.pollSub?.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.#destroyed = true;
+      this.pollSub?.unsubscribe();
+    });
   }
 
   /**
@@ -137,12 +148,14 @@ export class AiStudioStore {
     const create$ =
       input.sourceProductImageId == null
         ? this.jobs.createJob(
-            input.variationCount,
-            input.channel,
-            input.creativeDirectionKey,
-            input.userDirection,
-            input.sourceRecipeAssetId,
-            { data: input.file, fileName: input.file.name },
+            { file: input.file },
+            {
+              VariationCount: input.variationCount,
+              Channel: input.channel,
+              CreativeDirectionKey: input.creativeDirectionKey,
+              UserDirection: input.userDirection,
+              SourceRecipeAssetId: input.sourceRecipeAssetId,
+            },
           )
         : this.jobs.createJobFromProduct({
             productImageId: input.sourceProductImageId,
@@ -163,7 +176,12 @@ export class AiStudioStore {
    * source asset. Same lifecycle contract as {@link submitRender}: subscribe only for errors; polling runs until terminal.
    */
   submitEdit(sourceAssetId: number, instruction: string, channel: AiStudioChannel) {
-    return this.dispatch(this.jobs.createEditJob({ sourceAssetId, instruction }), 1, false, channel);
+    return this.dispatch(
+      this.jobs.createEditJob({ sourceAssetId, instruction }),
+      1,
+      false,
+      channel,
+    );
   }
 
   /**
@@ -211,6 +229,10 @@ export class AiStudioStore {
    *  No unsubscribe-the-prior-sub guard needed here — {@link dispatch}, this method's only caller, already
    *  tore down any earlier poll before reaching this line. */
   private startPolling(jobId: number): void {
+    // The create response outlived the page — see #destroyed. The job is queued and will finish server-side;
+    // the user picks it up in the library.
+    if (this.#destroyed) return;
+
     this.pollSub = pollJobUntilTerminal$(this.jobs, jobId).subscribe({
       next: (job) => this.job.set(job),
       // Persistent failure: the render likely succeeded server-side, so flag pollLost (UI points to library)

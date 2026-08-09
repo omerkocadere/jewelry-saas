@@ -16,7 +16,7 @@
       <img
         [src]="thumbUrl()"
         alt=""
-        class="border-surface-200 h-14 w-14 shrink-0 rounded-lg border object-cover"
+        class="border-surface h-14 w-14 shrink-0 rounded-lg border object-cover"
       />
     } @else {
       <div
@@ -26,19 +26,16 @@
       </div>
     }
     <div class="min-w-0 flex-1">
-      <p class="text-surface-900 font-semibold">{{ title() }}</p>
+      <p class="text-color font-semibold">{{ title() }}</p>
       @if (loading()) {
         <p-skeleton height="1.25rem" width="12rem" />
       } @else {
-        <p class="text-surface-600 truncate text-sm">{{ subtitle() }}</p>
+        <p class="text-muted-color truncate text-sm">{{ subtitle() }}</p>
       }
     </div>
   </div>
-  <p-button
-    [label]="exitLabel()"
-    icon="pi pi-times"
-    severity="secondary"
-    [text]="true"
-    (onClick)="exit.emit()"
-  />
+  <button pButton severity="secondary" [text]="true" (click)="exit.emit()">
+    <i class="pi pi-times"></i>
+    {{ exitLabel() }}
+  </button>
 </div>
