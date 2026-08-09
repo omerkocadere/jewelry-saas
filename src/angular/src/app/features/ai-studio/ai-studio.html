@@ -218,7 +218,7 @@
                   <!-- Icon-only "change" affordance: the whole zone is already clickable to re-pick, so this
                        is a hint, not a control — the label lives in its tooltip to keep the preview clean. -->
                   <span
-                    class="bg-slate-900/70 absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full text-white"
+                    class="bg-surface-900/70 absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full text-white"
                     [pTooltip]="t('aiStudio.changeImage')"
                     tooltipPosition="left"
                   >
@@ -484,7 +484,7 @@
                     <!-- Chain an edit: this result becomes the next edit's source (one instruction per hop). -->
                     <button
                       type="button"
-                      class="bg-slate-900/70 hover:bg-slate-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
+                      class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
                       (click)="editResult(asset)"
                     >
                       <i class="pi pi-pencil text-sm"></i> {{ t('aiStudio.edit.action') }}
@@ -493,7 +493,7 @@
                       <!-- Print/4K: pixel-upscale this exact image; hidden when the result already IS a 4K master. -->
                       <button
                         type="button"
-                        class="bg-slate-900/70 hover:bg-slate-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
+                        class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
                         (click)="upscaleResult(asset)"
                       >
                         <i class="pi pi-expand text-sm"></i> 4K
@@ -503,7 +503,7 @@
                          farklı açı — paid identity-locked edits) + the "product came out wrong" signal (§10). -->
                     <button
                       type="button"
-                      class="bg-slate-900/70 hover:bg-slate-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
+                      class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
                       (click)="openVariationMenu($event, asset)"
                     >
                       <i class="pi pi-sparkles text-sm"></i> {{ t('aiStudio.regenerate.menu') }}
@@ -512,7 +512,7 @@
                          CloudFront URL, which just opens the image in a new tab with no format choice. -->
                     <button
                       type="button"
-                      class="bg-slate-900/70 hover:bg-slate-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
+                      class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
                       (click)="downloadMenu().open($event, asset.id)"
                     >
                       <i class="pi pi-download text-sm"></i> {{ t('aiStudio.download') }}
@@ -626,11 +626,12 @@
   width="max-w-5xl"
 >
   <!-- Compare replaces ImageCompare in v22: the left/right templates became positioned items and the divider
-       is now an explicit handle. The positions are visually INVERTED — Compare stacks both items absolutely and
-       clips the after-item over the on-screen LEFT half, leaving the before-item as the base that shows on the
-       RIGHT. So to read conventionally (before → after, left → right), the finished photo goes in the
-       before-position item and the source photo in the after-position one. The component supplies its own
-       overflow:hidden and img width/height:100%; we add only
+       is now an explicit handle. The old `#left`/`#right` slots rendered inverted and had to be swapped;
+       positioned items do NOT — `CompareItem.getItemStyle` clips `before` with `inset(0 …% 0 0)` (right edge
+       trimmed, so it shows on the LEFT) and `after` with `inset(0 0 0 …%)` (shows on the RIGHT). So the source
+       photo goes in `before` and the finished one in `after`, and it reads left → right. Carrying the old swap
+       across put the AI render on the left and the original on the right.
+       The component supplies its own overflow:hidden and img width/height:100%; we add only
        object-cover (square container, non-square sources must not distort), the rounding, and the sizing.
        The square is width-driven, so its height tracks its width, and each min() term caps one axis:
        `100%` keeps it inside the dialog's content box, `calc(90vh - 10rem)` reserves ~10rem for the
@@ -642,15 +643,15 @@
   >
     <p-compare-item position="before">
       <img
-        [src]="showcaseSample.afterUrl"
-        [alt]="t('aiStudio.showcase.after')"
+        [src]="showcaseSample.beforeUrl"
+        [alt]="t('aiStudio.showcase.before')"
         class="object-cover"
       />
     </p-compare-item>
     <p-compare-item position="after">
       <img
-        [src]="showcaseSample.beforeUrl"
-        [alt]="t('aiStudio.showcase.before')"
+        [src]="showcaseSample.afterUrl"
+        [alt]="t('aiStudio.showcase.after')"
         class="object-cover"
       />
     </p-compare-item>
