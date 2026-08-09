@@ -1,10 +1,11 @@
-import { Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AiStudioClient, AiStudioExportFormat } from '@core/api/api-client';
-import { CoreContext } from '@core/context/core.context';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
+import type { AiStudioExportFormat } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { FileDownloadHelper } from '@core/ui';
 import { MenuItem } from 'primeng/api';
 import { Menu } from 'primeng/menu';
+import { lastValueFrom } from 'rxjs';
 
 const EXPORT_FORMATS: readonly AiStudioExportFormat[] = [
   'Original',
@@ -16,7 +17,7 @@ const EXPORT_FORMATS: readonly AiStudioExportFormat[] = [
 ];
 
 /** "Download as…" popup shared by the AI Studio create page and its library — feature-scoped (injects
- *  {@link AiStudioClient} directly, not generic), so it lives here rather than in the app-wide `shared/ui`
+ *  {@link AiStudioService} directly, not generic), so it lives here rather than in the app-wide `shared/ui`
  *  tier. No visible trigger of its own — callers wire their own button to {@link open}. One instance serves
  *  a whole page, never one per row (the library grid is an unbounded infinite-scroll list). */
 @Component({
@@ -28,9 +29,8 @@ const EXPORT_FORMATS: readonly AiStudioExportFormat[] = [
   styles: ':host { display: none; }',
 })
 export class DownloadMenu {
-  private readonly client = inject(AiStudioClient);
-  private readonly core = inject(CoreContext);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly client = inject(AiStudioService);
+  private readonly fileDownload = inject(FileDownloadHelper);
   protected readonly t = injectT();
 
   private readonly menu = viewChild.required<Menu>('menu');
@@ -58,15 +58,19 @@ export class DownloadMenu {
     this.menu().toggle(event);
   }
 
-  private download(format: AiStudioExportFormat): void {
+  /** Both fields are read up front, before anything awaits — one instance serves every row, so a second
+   *  row's click mid-download overwrites them, and a later read would download one asset under another's
+   *  name. Everything past this point is a function of the two locals. */
+  private async download(format: AiStudioExportFormat): Promise<void> {
     const assetId = this.activeAssetId();
-    if (assetId == null) return; // open() always sets this first
+    const stem = this.activeFilenameStem();
+    if (assetId == null) return;
 
-    this.client
-      .downloadAsset(assetId, format)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (file) => this.core.fileDownload.saveAs(file.data, `${this.activeFilenameStem()}-${format}.webp`),
-      });
+    try {
+      const blob = await lastValueFrom(this.client.downloadAsset(assetId, { format }));
+      this.fileDownload.saveAs(blob, `${stem}-${format}.webp`);
+    } catch {
+      // Toasted by the global interceptor.
+    }
   }
 }

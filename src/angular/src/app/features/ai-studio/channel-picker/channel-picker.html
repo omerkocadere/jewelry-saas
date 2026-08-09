@@ -7,12 +7,12 @@
       [class]="
         selected() === channel.channel
           ? 'ring-2 ring-primary-500 bg-primary-50'
-          : 'ring-1 ring-surface-200 hover:ring-primary-300'
+          : 'ring-1 ring-(--p-content-border-color) hover:ring-primary-300'
       "
     >
       <!-- Title on its own top row (full width, so long channel names get room instead of being truncated by
            the glyph); the proportional shape glyph and the "aspect - cost" meta sit on the row beneath it. -->
-      <span class="text-surface-900 block w-full truncate text-sm font-semibold">{{
+      <span class="text-color block w-full truncate text-sm font-semibold">{{
         t('aiStudio.channel.' + channel.channel)
       }}</span>
       <span class="flex items-center gap-1.5">
@@ -20,12 +20,12 @@
         <span class="flex size-7 shrink-0 items-center justify-center">
           <span
             class="rounded-[2px]"
-            [class]="selected() === channel.channel ? 'bg-primary-500' : 'bg-surface-300'"
+            [class]="selected() === channel.channel ? 'bg-primary-500' : 'bg-emphasis'"
             [style.width.px]="glyphDims(channel).w"
             [style.height.px]="glyphDims(channel).h"
           ></span>
         </span>
-        <span class="text-surface-500 text-sm">
+        <span class="text-muted-color text-sm">
           {{ aspectLabel(channel) }} - {{ t('aiStudio.channelCost', { cost: channel.creditCost }) }}
         </span>
       </span>

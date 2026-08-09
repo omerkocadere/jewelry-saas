@@ -1,5 +1,5 @@
 import { Component, input, model } from '@angular/core';
-import { AiStudioChannel, AiStudioChannelDto } from '@core/api/api-client';
+import type { AiStudioChannel, AiStudioChannelDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 
 /** Longest edge (px) of the proportional frame glyph on each tile. */

@@ -6,7 +6,7 @@
       [class]="
         selectedId() === img.id
           ? 'ring-2 ring-primary-500'
-          : 'ring-1 ring-surface-200 hover:ring-primary-300'
+          : 'ring-1 ring-(--p-content-border-color) hover:ring-primary-300'
       "
       [disabled]="disabled()"
       (click)="select(img)"
@@ -18,7 +18,7 @@
       />
       @if (showPrimaryBadge() && img.displayOrder === 1) {
         <span
-          class="bg-surface-900/70 absolute top-1 left-1 rounded px-1.5 py-0.5 text-sm font-medium text-white"
+          class="bg-slate-900/70 absolute top-1 left-1 rounded px-1.5 py-0.5 text-sm font-medium text-white"
         >
           {{ t('aiStudio.product.primaryBadge') }}
         </span>

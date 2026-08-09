@@ -1,5 +1,6 @@
 import { Component, model } from '@angular/core';
 import { injectT } from '@core/i18n';
+import { DrawerScrollBlocker, injectModalHistory } from '@core/ui';
 import { DrawerModule } from 'primeng/drawer';
 
 /**
@@ -13,13 +14,18 @@ import { DrawerModule } from 'primeng/drawer';
  */
 @Component({
   selector: 'app-ai-studio-guide',
-  imports: [DrawerModule],
+  imports: [DrawerModule, DrawerScrollBlocker],
   templateUrl: './ai-studio-guide.html',
 })
 export class AiStudioGuide {
   /** Two-way visibility — the host's "?" header button opens it. */
   readonly visible = model(false);
   protected readonly t = injectT();
+
+  constructor() {
+    // Back closes this drawer — see {@link injectModalHistory}.
+    injectModalHistory(this.visible);
+  }
 
   protected readonly photoTips = [1, 2, 3, 4, 5] as const;
 }

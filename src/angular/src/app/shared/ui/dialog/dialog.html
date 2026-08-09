@@ -40,7 +40,7 @@
   <ng-template #footer>
     @if (footerTemplate(); as callerFooter) {
       <ng-container [ngTemplateOutlet]="callerFooter" />
-    } @else if (submitFor(); as formId) {
+    } @else if (showStandardFooter()) {
       <div class="flex justify-end gap-2">
         <!--
           Disabled while busy, like the other three exits. Leaving mid-write is what produces a
@@ -60,12 +60,15 @@
         >
           {{ t('common.cancel') }}
         </button>
+        <!-- One button, two shapes: a form dialog associates through `form=` and submits; an action
+             dialog has no form, so `submitType` keeps it out of submit and the click emits instead. -->
         <button
           pButton
-          type="submit"
-          [attr.form]="formId"
+          [type]="submitType()"
+          [attr.form]="submitFor() ?? null"
           [severity]="submitSeverity()"
           [disabled]="busy() || submitDisabled()"
+          (click)="onSubmit()"
         >
           <i [class]="submitIconClass()"></i>
           {{ submitLabel() }}
