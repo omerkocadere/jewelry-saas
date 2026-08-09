@@ -1,25 +1,19 @@
-<p-dialog
+<app-dialog
   [(visible)]="visible"
-  [modal]="true"
-  [closable]="!loading()"
-  [closeOnEscape]="!loading()"
-  [dismissableMask]="!loading()"
-  [draggable]="false"
-  [style]="{ width: '500px' }"
-  (onShow)="syncFormFromTenant()"
+  [title]="t('tenantList.formTitle')"
+  [editMode]="true"
+  [busy]="tenantForm().submitting()"
+  submitFor="tenantForm"
+  [submitLabel]="t('tenantList.formUpdate')"
 >
-  <ng-template pTemplate="header">
-    <app-dialog-header [editMode]="true" [title]="dialogTitle()" />
-  </ng-template>
-
-  <form [formGroup]="tenantForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
+  <form id="tenantForm" [formRoot]="tenantForm" class="flex flex-col gap-4 mt-2">
     <!-- Tenant Name -->
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
-        <input pInputText id="name" formControlName="name" class="w-full" />
+        <input pInputText id="name" fluid [formField]="tenantForm.name" />
         <label for="name">{{ t('tenantList.formName') }}</label>
       </p-floatlabel>
-      <app-field-errors for="name" [label]="t('tenantList.formName')" />
+      <app-field-error [field]="tenantForm.name" [label]="t('tenantList.formName')" />
     </div>
 
     <!-- Contact Email -->
@@ -29,61 +23,45 @@
           pInputText
           id="contactEmail"
           type="email"
-          formControlName="contactEmail"
-          class="w-full"
+          fluid
+          [formField]="tenantForm.contactEmail"
         />
         <label for="contactEmail">{{ t('tenantList.formEmail') }}</label>
       </p-floatlabel>
-      <app-field-errors for="contactEmail" [label]="t('tenantList.formEmail')" />
+      <app-field-error [field]="tenantForm.contactEmail" [label]="t('tenantList.formEmail')" />
     </div>
 
     <!-- Contact Phone -->
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
-        <p-inputmask
+        <input
+          pInputText
           id="contactPhone"
-          formControlName="contactPhone"
-          mask="(999) 999-9999"
-          [unmask]="true"
-          [autoClear]="true"
+          pInputMask="(999) 999-9999"
           fluid
+          [formField]="tenantForm.contactPhone"
         />
         <label for="contactPhone">{{ t('tenantList.formPhone') }}</label>
       </p-floatlabel>
-      <app-field-errors for="contactPhone" [label]="t('tenantList.formPhone')" />
+      <app-field-error [field]="tenantForm.contactPhone" [label]="t('tenantList.formPhone')" />
     </div>
 
     <!-- Description -->
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
         <textarea
-          pInputTextarea
+          pTextarea
           id="description"
-          formControlName="description"
           rows="3"
-          class="w-full"
+          fluid
+          [formField]="tenantForm.description"
         ></textarea>
         <label for="description">{{ t('tenantList.formDescription') }}</label>
       </p-floatlabel>
-      <app-field-errors for="description" [label]="t('tenantList.formDescription')" />
+      <app-field-error [field]="tenantForm.description" [label]="t('tenantList.formDescription')" />
     </div>
-  </form>
 
-  <ng-template #footer>
-    <div class="flex gap-2 justify-end">
-      <p-button
-        [label]="t('common.cancel')"
-        severity="secondary"
-        (onClick)="onCancel()"
-        [outlined]="true"
-        [disabled]="loading()"
-      />
-      <p-button
-        type="submit"
-        [label]="t('tenantList.formUpdate')"
-        [loading]="loading()"
-        (onClick)="onSubmit()"
-      />
-    </div>
-  </ng-template>
-</p-dialog>
+    <!-- A rejected save that belongs to no single field -->
+    <app-field-error [field]="tenantForm" />
+  </form>
+</app-dialog>

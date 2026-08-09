@@ -1,29 +1,29 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, DestroyRef, inject, signal, WritableSignal } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AiStudioCreditsClient,
+import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { applyWhen, form, max, maxLength, min } from '@angular/forms/signals';
+import { AiStudioCreditsService } from '@core/api/ai-studio-credits/ai-studio-credits.service';
+import type {
   CreateCreditPurchaseCommand,
   CreditPackageDto,
   CreditTransactionDto,
   CreditTransactionType,
+  GetLedgerParams,
   GrantAiStudioCreditsCommand,
   PaymentMethod,
-} from '@core/api/api-client';
-import { CoreContext } from '@core/context/core.context';
+} from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
-import { TableState } from '@core/ui';
+import { TableState, ToastHelper } from '@core/ui';
+import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { Tag } from 'primeng/tag';
+import { Tag, TagSeverity } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
-import { EMPTY, finalize, Observable, of } from 'rxjs';
 import { getPaymentMethodLabel } from '../../subscription.utils';
 import { CreditWalletStore } from './credit-wallet.store';
 
@@ -36,7 +36,7 @@ import { CreditWalletStore } from './credit-wallet.store';
 @Component({
   selector: 'app-credit-wallet',
   imports: [
-    ReactiveFormsModule,
+    SIGNAL_FORM,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -53,30 +53,19 @@ import { CreditWalletStore } from './credit-wallet.store';
 })
 export class CreditWallet {
   protected readonly creditWallet = inject(CreditWalletStore);
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly client = inject(AiStudioCreditsClient);
-  private readonly core = inject(CoreContext);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly client = inject(AiStudioCreditsService);
+  private readonly toast = inject(ToastHelper);
   readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
 
-  /**
-   * Ledger table state — server-side pagination via TableState.
-   * `resolvedTenantId` signal is tracked directly inside `params()` via `withSignalFilter`.
-   * No effect(), no FormGroup bridge needed.
-   */
+  /** Credit movement ledger, paged server-side. */
   readonly ledgerTable = inject(TableState<CreditTransactionDto>);
 
-  /** Proper computed Signal — Angular tracks this inside TableState.params(). */
-  private readonly ledgerFilter = computed(() => ({
-    tenantId: this.creditWallet.resolvedTenantId() ?? null,
-  }));
-
-  protected readonly isSubmitting = signal(false);
-
+  // Only SuperAdmin tops up wallets, so for anyone else there is nothing to ask for: `undefined`
+  // params keep the resource idle instead of resolving it to a list it never fetched.
   private readonly packagesResource = rxResource({
-    params: () => ({ isSuperAdmin: this.sessionStore.isSuperAdmin() }),
-    stream: ({ params }) => (params.isSuperAdmin ? this.client.getPackages(true) : of([])),
+    params: () => (this.sessionStore.isSuperAdmin() ? true : undefined),
+    stream: () => this.client.getPackages({ activeOnly: true }),
   });
 
   // hasValue() guard: reading value() of an errored resource THROWS (ResourceValueError) and this computed
@@ -106,59 +95,141 @@ export class CreditWallet {
 
   // Payment method choices mirror subscription payments — labels come from the same shared helper
   // (subscription.utils.ts) every other payment-method display in the app uses, so the two can't drift.
-  private static readonly PAYMENT_METHODS: PaymentMethod[] = ['Manual', 'BankTransfer', 'CreditCard'];
+  private static readonly PAYMENT_METHODS: PaymentMethod[] = [
+    'Manual',
+    'BankTransfer',
+    'CreditCard',
+  ];
   readonly paymentMethodOptions = computed<{ label: string; value: PaymentMethod }[]>(() =>
-    CreditWallet.PAYMENT_METHODS.map((value) => ({ label: getPaymentMethodLabel(this.t, value), value })),
+    CreditWallet.PAYMENT_METHODS.map((value) => ({
+      label: getPaymentMethodLabel(this.t, value),
+      value,
+    })),
   );
 
-  readonly purchaseForm = this.fb.group({
-    packageId: [null as number | null, Validators.required],
-    paymentMethod: ['Manual' as PaymentMethod, Validators.required],
-    transactionReference: [undefined as string | undefined],
-    notes: [undefined as string | undefined],
-  });
+  private static purchaseDefaults() {
+    return {
+      packageId: null as number | null,
+      paymentMethod: 'Manual' as PaymentMethod,
+      transactionReference: '',
+      notes: '',
+    };
+  }
+
+  private readonly purchase = signal(CreditWallet.purchaseDefaults());
+
+  readonly purchaseForm = form(
+    this.purchase,
+    (path) => {
+      requiredWhenTouched(path.packageId);
+      requiredWhenTouched(path.paymentMethod);
+      maxLength(path.transactionReference, 200);
+      maxLength(path.notes, 1000);
+
+      // A bank transfer requires its dekont / gateway reference — mirrors the backend validator.
+      // `applyWhen` and not `required({ when })`, because the gate on `required` here is `touched`.
+      applyWhen(
+        path.transactionReference,
+        ({ valueOf }) => valueOf(path.paymentMethod) === 'BankTransfer',
+        (reference) => requiredWhenTouched(reference),
+      );
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const value = this.purchase();
+          const command: CreateCreditPurchaseCommand = {
+            // Non-null by the template guard (the card only renders for a selected tenant) and by
+            // validation — `submit()` touches the tree before it reads validity.
+            tenantId: this.creditWallet.tenantId()!,
+            packageId: value.packageId!,
+            paymentMethod: value.paymentMethod,
+            transactionReference: value.transactionReference || null,
+            notes: value.notes || null,
+          };
+
+          const failure = await submitToApi(field, (o) => this.client.createPurchase(command, o));
+          if (failure) return failure;
+
+          this.onRecorded('aiStudioCredits.purchaseSuccess');
+          // Value *and* touched: `submit()` marked the whole tree touched, so clearing the package
+          // alone would reopen the form already red. No dialog here, so `ResetOnDialogClose`
+          // never runs and this is the documented way to put a page form back to new.
+          field().reset(CreditWallet.purchaseDefaults());
+          return undefined;
+        },
+      },
+    },
+  );
 
   /** Gift form ("üyelere özel hediye"): free promo credits, no Payment row — defaults mirror the
    * welcome-gift config (150 credits / 30 days) so a manual gift feels like the same product gesture. */
-  private static readonly GIFT_FORM_DEFAULTS = { credits: 150, validityDays: 30 };
+  private static giftDefaults() {
+    return { credits: 150, validityDays: 30, note: '' };
+  }
 
-  readonly giftForm = this.fb.group({
-    credits: [
-      CreditWallet.GIFT_FORM_DEFAULTS.credits,
-      [Validators.required, Validators.min(1), Validators.max(10000)],
-    ],
-    validityDays: [
-      CreditWallet.GIFT_FORM_DEFAULTS.validityDays,
-      [Validators.required, Validators.min(1), Validators.max(730)],
-    ],
-    note: [undefined as string | undefined, Validators.maxLength(200)],
-  });
+  private readonly gift = signal(CreditWallet.giftDefaults());
 
-  protected readonly isGifting = signal(false);
+  readonly giftForm = form(
+    this.gift,
+    (path) => {
+      requiredWhenTouched(path.credits);
+      min(path.credits, 1);
+      max(path.credits, 10000);
+
+      requiredWhenTouched(path.validityDays);
+      min(path.validityDays, 1);
+      max(path.validityDays, 730);
+
+      maxLength(path.note, 200);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const value = this.gift();
+          const command: GrantAiStudioCreditsCommand = {
+            tenantId: this.creditWallet.tenantId()!,
+            credits: value.credits,
+            validityDays: value.validityDays,
+            note: value.note || null,
+          };
+
+          const failure = await submitToApi(field, (o) => this.client.createGrant(command, o));
+          if (failure) return failure;
+
+          this.onRecorded('aiStudioCredits.giftSuccess');
+          field().reset(CreditWallet.giftDefaults());
+          return undefined;
+        },
+      },
+    },
+  );
+
+  /**
+   * The tenant *is* this table's criteria — it is the only thing that selects ledger rows, and
+   * `criteria` is what `TableState.first` resets on. Read from inside `params` instead, the table
+   * would refetch but keep its offset: the host is `@defer`-mounted once and kept alive, so paging
+   * to page 3 of one tenant's ledger and then opening another would ask for that tenant's page 3.
+   *
+   * `debounceMs: 0` because this is a picked tenant, not a field someone types into.
+   */
+  private readonly ledgerCriteria = computed(() => ({
+    tenantId: this.creditWallet.resolvedTenantId(),
+  }));
 
   constructor() {
-    // Signal tracked directly in params() — no effect(), no FormGroup, no patchValue().
-    // Pattern mirrors subscription-view's rxResource({ params: () => [this.tenantId()] }).
-    this.ledgerTable
-      .withPageSize(25)
-      .withSignalFilter(this.ledgerFilter)
-      .connectSource((f, args) =>
-        f.tenantId == null ? EMPTY : this.client.getLedger(f.tenantId, ...args),
-      );
-
-    // A bank transfer requires its dekont / gateway reference — mirror the backend validator client-side.
-    this.purchaseForm.controls.paymentMethod.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe((method) => {
-        const ref = this.purchaseForm.controls.transactionReference;
-        if (method === 'BankTransfer') ref.addValidators(Validators.required);
-        else ref.removeValidators(Validators.required);
-        ref.updateValueAndValidity();
-      });
+    this.ledgerTable.withPageSize(25).connectSource({
+      criteria: this.ledgerCriteria,
+      debounceMs: 0,
+      // Undefined until a SuperAdmin picks a tenant — nothing to ask for, so the table stays idle.
+      params: (f, page): GetLedgerParams | undefined =>
+        f.tenantId === undefined ? undefined : { ...page, TenantId: f.tenantId },
+      fetch: (params) => this.client.getLedger(params),
+    });
   }
 
   // Exhaustive Record (not if/else) so the compiler flags any new CreditTransactionType left unmapped.
-  private readonly transactionSeverity: Record<CreditTransactionType, NonNullable<Tag['severity']>> = {
+  private readonly transactionSeverity: Record<CreditTransactionType, TagSeverity> = {
     Consumption: 'danger',
     Expiry: 'danger',
     Purchase: 'success',
@@ -170,65 +241,18 @@ export class CreditWallet {
   /** Maps a ledger transaction type to a localized label + tag severity. */
   typeMeta(type: CreditTransactionType): {
     label: string;
-    severity: NonNullable<Tag['severity']>;
+    severity: TagSeverity;
   } {
-    return { label: this.t(`aiStudioCredits.type.${type}`), severity: this.transactionSeverity[type] };
-  }
-
-  recordPurchase(): void {
-    this.purchaseForm.markAllAsTouched();
-    const tenantId = this.creditWallet.tenantId();
-    const value = this.purchaseForm.getRawValue();
-    if (this.purchaseForm.invalid || tenantId == null || value.packageId == null) return;
-
-    const command: CreateCreditPurchaseCommand = {
-      tenantId,
-      packageId: value.packageId,
-      paymentMethod: value.paymentMethod,
-      transactionReference: value.transactionReference ?? null,
-      notes: value.notes ?? null,
+    return {
+      label: this.t(`aiStudioCredits.type.${type}`),
+      severity: this.transactionSeverity[type],
     };
-
-    this.submit(this.isSubmitting, this.client.createPurchase(command), 'aiStudioCredits.purchaseSuccess', () =>
-      this.purchaseForm.reset(),
-    );
   }
 
-  recordGift(): void {
-    this.giftForm.markAllAsTouched();
-    const tenantId = this.creditWallet.tenantId();
-    const value = this.giftForm.getRawValue();
-    if (this.giftForm.invalid || tenantId == null) return;
-
-    const command: GrantAiStudioCreditsCommand = {
-      tenantId,
-      credits: value.credits,
-      validityDays: value.validityDays,
-      note: value.note ?? null,
-    };
-
-    this.submit(this.isGifting, this.client.createGrant(command), 'aiStudioCredits.giftSuccess', () =>
-      this.giftForm.reset(CreditWallet.GIFT_FORM_DEFAULTS),
-    );
-  }
-
-  /** Shared submit tail for both forms above: loading signal, toast, form reset, wallet + ledger reload. */
-  private submit(
-    loading: WritableSignal<boolean>,
-    call$: Observable<unknown>,
-    successKey: string,
-    resetForm: () => void,
-  ): void {
-    loading.set(true);
-    call$
-      .pipe(finalize(() => loading.set(false)), takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.core.msg.success(this.t(successKey));
-          resetForm();
-          this.creditWallet.reload();
-          this.ledgerTable.reload();
-        },
-      });
+  /** Shared success tail for both forms: the wallet balance and the ledger both moved. */
+  private onRecorded(successKey: string): void {
+    this.toast.success(this.t(successKey));
+    this.creditWallet.reload();
+    this.ledgerTable.reload();
   }
 }

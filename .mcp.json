@@ -9,6 +9,15 @@
         "mcp"
       ],
       "env": {}
+    },
+    "apexcharts": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "apexcharts-mcp"
+      ],
+      "env": {}
     }
   }
 }

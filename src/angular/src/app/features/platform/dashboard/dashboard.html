@@ -1,40 +1,39 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('dashboard.title')" [subtitle]="t('dashboard.subtitle')">
     <ng-template #actions>
-      <p-button
-        (onClick)="refresh()"
-        [disabled]="statsLoading() || healthLoading()"
-        [loading]="statsLoading() || healthLoading()"
-        icon="pi pi-refresh"
-        [label]="t('dashboard.refresh')"
-      />
+      <button pButton (click)="refresh()" [disabled]="statsLoading() || healthLoading()">
+        <i
+          [class]="statsLoading() || healthLoading() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
+        ></i>
+        {{ t('dashboard.refresh') }}
+      </button>
     </ng-template>
   </app-page-header>
 
   <!-- Error State -->
-  @if (statsError()) {
-    <div class="p-4 bg-red-50 border border-red-200 rounded-lg">
+  @if (statsFailed()) {
+    <div class="p-4 bg-accent-error-surface border border-accent-error-surface-edge rounded-lg">
       <div class="flex items-center">
-        <i class="pi pi-exclamation-triangle text-red-600 mr-3 text-xl"></i>
-        <span class="text-red-700 text-sm sm:text-base">{{ statsError() }}</span>
+        <i class="pi pi-exclamation-triangle text-accent-error mr-3 text-xl"></i>
+        <span class="text-accent-error text-sm sm:text-base">{{ t('dashboard.loadError') }}</span>
       </div>
     </div>
   }
 
   <!-- Health Widget Skeleton -->
   @if (healthLoading()) {
-    <div class="mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+    <p-card class="mb-3 block">
       <div class="flex items-center justify-between mb-4">
         <p-skeleton width="10rem" height="1.5rem" />
         <p-skeleton width="5rem" height="2rem" borderRadius="1rem" />
       </div>
       <div class="flex flex-col gap-4">
         @for (provider of [1, 2]; track provider) {
-          <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
+          <div class="bg-emphasis rounded-lg p-4 border border-surface">
             <p-skeleton width="8rem" height="1.2rem" class="mb-3" />
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               @for (card of [1, 2, 3, 4, 5, 6, 7, 8, 9]; track card) {
-                <div class="rounded-lg p-3 mb-3 border border-slate-200 bg-white">
+                <div class="rounded-lg p-3 mb-3 border border-surface bg-content">
                   <div class="flex items-center justify-between mb-2">
                     <p-skeleton width="5rem" height="1rem" />
                     <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
@@ -52,7 +51,7 @@
                       <p-skeleton width="45%" height="0.75rem" />
                       <p-skeleton width="25%" height="0.75rem" />
                     </div>
-                    <div class="flex justify-between pt-1 border-t border-slate-200">
+                    <div class="flex justify-between pt-1 border-t border-surface">
                       <p-skeleton width="40%" height="0.75rem" />
                       <p-skeleton width="45%" height="0.75rem" />
                     </div>
@@ -63,17 +62,17 @@
           </div>
         }
       </div>
-    </div>
+    </p-card>
   }
 
   <!-- System Health Widget -->
   @if (!healthLoading() && health()) {
-    <div class="mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+    <p-card class="mb-3 block">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-semibold text-slate-800">{{ t('dashboard.systemHealth') }}</h2>
+        <h2 class="text-lg font-semibold text-color">{{ t('dashboard.systemHealth') }}</h2>
         <div class="flex items-center gap-3">
-          <i class="pi pi-clock text-slate-500"></i>
-          <span class="text-sm text-slate-500">
+          <i class="pi pi-clock text-muted-color"></i>
+          <span class="text-sm text-muted-color">
             {{ health()!.timestamp | date: 'medium' }}
           </span>
           <p-tag
@@ -89,7 +88,7 @@
           <app-provider-currency-card [data]="provider" />
         }
       </div>
-    </div>
+    </p-card>
   }
 
   <!-- Stats Skeleton -->
@@ -99,11 +98,11 @@
       <p-skeleton width="8rem" height="1.5rem" class="mb-1" />
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         @for (i of [1, 2, 3, 4]; track i) {
-          <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <p-card>
             <p-skeleton width="60%" height="1rem" class="mb-2" />
             <p-skeleton width="40%" height="2rem" class="mb-2" />
             <p-skeleton width="50%" height="0.75rem" />
-          </div>
+          </p-card>
         }
       </div>
     </div>
@@ -113,11 +112,11 @@
       <p-skeleton width="10rem" height="1.5rem" class="mb-1" />
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         @for (i of [1, 2, 3, 4]; track i) {
-          <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <p-card>
             <p-skeleton width="60%" height="1rem" class="mb-2" />
             <p-skeleton width="40%" height="2rem" class="mb-2" />
             <p-skeleton width="50%" height="0.75rem" />
-          </div>
+          </p-card>
         }
       </div>
     </div>
@@ -127,38 +126,38 @@
       <p-skeleton width="9rem" height="1.5rem" class="mb-1" />
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         @for (i of [1, 2, 3]; track i) {
-          <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <p-card>
             <p-skeleton width="60%" height="1rem" class="mb-2" />
             <p-skeleton width="40%" height="2rem" class="mb-2" />
             <p-skeleton width="50%" height="0.75rem" />
-          </div>
+          </p-card>
         }
       </div>
     </div>
 
     <!-- Charts Skeleton -->
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <p-card>
         <p-skeleton width="50%" height="1.5rem" class="mb-2" />
         <p-skeleton width="30%" height="1rem" class="mb-4" />
         <p-skeleton height="16rem" />
-      </div>
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      </p-card>
+      <p-card>
         <p-skeleton width="50%" height="1.5rem" class="mb-2" />
         <p-skeleton width="30%" height="1rem" class="mb-4" />
         <p-skeleton height="16rem" />
-      </div>
+      </p-card>
     </div>
 
     <!-- Recent Tenants Table Skeleton -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200">
+    <p-card>
       <div class="p-4 sm:p-5 pb-2">
         <p-skeleton width="12rem" height="1.5rem" class="mb-2" />
         <p-skeleton width="8rem" height="1rem" />
       </div>
       <div class="p-4 pt-0 space-y-3">
         @for (i of [1, 2, 3, 4, 5]; track i) {
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div class="flex items-center justify-between border-b border-surface pb-3">
             <div class="flex-1">
               <p-skeleton width="60%" height="1rem" class="mb-2" />
               <p-skeleton width="40%" height="0.75rem" />
@@ -167,13 +166,13 @@
           </div>
         }
       </div>
-    </div>
+    </p-card>
   }
 
   <!-- Summary Cards -->
   @if (summaryCards().length > 0) {
     <div>
-      <h3 class="text-lg font-semibold text-slate-800 mb-1">{{ t('dashboard.summary') }}</h3>
+      <h3 class="text-lg font-semibold text-color mb-1">{{ t('dashboard.summary') }}</h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         @for (card of summaryCards(); track card.title) {
           <app-summary-card [data]="card" />
@@ -184,7 +183,7 @@
     <!-- Subscription Health Cards -->
     @if (subscriptionCards().length > 0) {
       <div>
-        <h3 class="text-lg font-semibold text-slate-800 mb-1">
+        <h3 class="text-lg font-semibold text-color mb-1">
           {{ t('dashboard.subscriptionStatus') }}
         </h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -198,7 +197,7 @@
     <!-- Subscription Plan Distribution Cards -->
     @if (planCards().length > 0) {
       <div>
-        <h3 class="text-lg font-semibold text-slate-800 mb-1">
+        <h3 class="text-lg font-semibold text-color mb-1">
           {{ t('dashboard.planDistribution') }}
         </h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -220,12 +219,12 @@
     </div>
 
     <!-- Recent Tenants Table -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200">
+    <p-card>
       <div class="p-4 sm:p-5 pb-2">
-        <h3 class="text-base sm:text-lg font-semibold text-slate-800 m-0">
+        <h3 class="text-base sm:text-lg font-semibold text-color m-0">
           {{ t('dashboard.recentTenants') }}
         </h3>
-        <p class="text-slate-500 text-xs sm:text-sm mt-1">
+        <p class="text-muted-color text-xs sm:text-sm mt-1">
           {{ t('dashboard.recentTenantsSubtitle') }}
         </p>
       </div>
@@ -240,7 +239,7 @@
           [rowHover]="true"
           size="small"
         >
-          <ng-template pTemplate="header">
+          <ng-template #header>
             <tr>
               <th scope="col">{{ t('dashboard.columnTenantName') }}</th>
               <th scope="col">{{ t('dashboard.columnRegistrationDate') }}</th>
@@ -248,36 +247,36 @@
               <th scope="col" class="text-center">{{ t('dashboard.columnStores') }}</th>
             </tr>
           </ng-template>
-          <ng-template pTemplate="body" let-tenant>
+          <ng-template #body let-tenant>
             <tr class="p-selectable-row">
               <td>
-                <span class="font-medium text-slate-700">{{ tenant.name }}</span>
+                <span class="font-medium text-color">{{ tenant.name }}</span>
               </td>
-              <td class="text-slate-600">
+              <td class="text-muted-color">
                 {{ tenant.created | date: 'short' }}
               </td>
               <td class="text-center">
                 <span
-                  class="inline-flex items-center justify-center w-8 h-8 bg-sky-100 text-sky-700 rounded-full text-sm font-semibold"
+                  class="inline-flex items-center justify-center w-8 h-8 bg-accent-info-surface text-accent-info rounded-full text-sm font-semibold"
                 >
                   {{ tenant.userCount }}
                 </span>
               </td>
               <td class="text-center">
                 <span
-                  class="inline-flex items-center justify-center w-8 h-8 bg-amber-100 text-amber-700 rounded-full text-sm font-semibold"
+                  class="inline-flex items-center justify-center w-8 h-8 bg-accent-primary-surface text-accent-primary rounded-full text-sm font-semibold"
                 >
                   {{ tenant.storeCount }}
                 </span>
               </td>
             </tr>
           </ng-template>
-          <ng-template pTemplate="emptymessage">
+          <ng-template #emptymessage>
             <tr>
               <td colspan="5" class="text-center py-8">
                 <div class="flex flex-col items-center gap-2">
-                  <i class="pi pi-inbox text-4xl text-slate-300"></i>
-                  <p class="text-slate-500">{{ t('dashboard.noTenants') }}</p>
+                  <i class="pi pi-inbox text-4xl text-muted-color"></i>
+                  <p class="text-muted-color">{{ t('dashboard.noTenants') }}</p>
                 </div>
               </td>
             </tr>
@@ -288,40 +287,40 @@
       <!-- Mobile Cards -->
       <div class="md:hidden p-4 pt-0 space-y-3">
         @for (tenant of stats()?.recentTenants ?? []; track tenant.id) {
-          <div class="border border-slate-200 rounded-lg p-4 hover:bg-slate-50 transition-colors">
+          <div class="border border-surface rounded-lg p-4 hover:bg-emphasis transition-colors">
             <div class="flex items-center justify-between mb-3">
-              <span class="font-semibold text-slate-800">{{ tenant.name }}</span>
+              <span class="font-semibold text-color">{{ tenant.name }}</span>
             </div>
-            <p class="text-xs text-slate-500 mb-3">
+            <p class="text-xs text-muted-color mb-3">
               <i class="pi pi-calendar mr-1"></i>
               {{ tenant.created | date: 'short' }}
             </p>
             <div class="flex items-center gap-4">
               <div class="flex items-center gap-2">
                 <span
-                  class="inline-flex items-center justify-center w-6 h-6 bg-sky-100 text-sky-700 rounded-full text-xs font-semibold"
+                  class="inline-flex items-center justify-center w-6 h-6 bg-accent-info-surface text-accent-info rounded-full text-xs font-semibold"
                 >
                   {{ tenant.userCount }}
                 </span>
-                <span class="text-xs text-slate-500">{{ t('dashboard.columnUsers') }}</span>
+                <span class="text-xs text-muted-color">{{ t('dashboard.columnUsers') }}</span>
               </div>
               <div class="flex items-center gap-2">
                 <span
-                  class="inline-flex items-center justify-center w-6 h-6 bg-amber-100 text-amber-700 rounded-full text-xs font-semibold"
+                  class="inline-flex items-center justify-center w-6 h-6 bg-accent-primary-surface text-accent-primary rounded-full text-xs font-semibold"
                 >
                   {{ tenant.storeCount }}
                 </span>
-                <span class="text-xs text-slate-500">{{ t('dashboard.columnStores') }}</span>
+                <span class="text-xs text-muted-color">{{ t('dashboard.columnStores') }}</span>
               </div>
             </div>
           </div>
         } @empty {
           <div class="flex flex-col items-center gap-2 py-8">
-            <i class="pi pi-inbox text-4xl text-slate-300"></i>
-            <p class="text-slate-500">{{ t('dashboard.noTenants') }}</p>
+            <i class="pi pi-inbox text-4xl text-muted-color"></i>
+            <p class="text-muted-color">{{ t('dashboard.noTenants') }}</p>
           </div>
         }
       </div>
-    </div>
+    </p-card>
   }
 </div>

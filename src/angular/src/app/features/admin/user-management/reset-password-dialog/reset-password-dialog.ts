@@ -4,15 +4,14 @@ import type { ResetUserPasswordCommand, UserProfileDto } from '@core/api/models'
 import { UsersService } from '@core/api/users/users.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
+import { AppDialog } from '@shared/ui';
 import { SIGNAL_FORM, matches, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
-import { ButtonDirective } from 'primeng/button';
-import { Dialog } from 'primeng/dialog';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputPassword } from 'primeng/inputpassword';
 
 @Component({
   selector: 'app-reset-password-dialog',
-  imports: [Dialog, ButtonDirective, FloatLabel, InputPassword, SIGNAL_FORM],
+  imports: [AppDialog, FloatLabel, InputPassword, SIGNAL_FORM],
   templateUrl: './reset-password-dialog.html',
 })
 export class ResetPasswordDialog {

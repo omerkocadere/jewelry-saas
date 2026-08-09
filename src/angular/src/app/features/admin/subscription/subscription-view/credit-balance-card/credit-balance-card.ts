@@ -20,6 +20,6 @@ export class CreditBalanceCard {
   /** Returns CSS colour class: orange if the lot expires within 30 days, muted otherwise. */
   protected lotClass(expiresAt: string): string {
     const daysLeft = (new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24);
-    return daysLeft <= 30 ? 'text-orange-500' : 'text-surface-500';
+    return daysLeft <= 30 ? 'text-accent-warn' : 'text-muted-color';
   }
 }

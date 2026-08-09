@@ -10,11 +10,10 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
-import { DialogHeader, PageHeader } from '@shared/ui';
+import { AppDialog, PageHeader } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { Dialog } from 'primeng/dialog';
 import { SortableColumn, SortIcon, Table } from 'primeng/table';
 import { Tag, TagSeverity } from 'primeng/tag';
 import { ResetPasswordDialog } from './reset-password-dialog/reset-password-dialog';
@@ -36,17 +35,16 @@ interface UserRow extends UserProfileDto {
 @Component({
   selector: 'app-user-management',
   imports: [
+    AppDialog,
     NgTemplateOutlet,
     Table,
     SortableColumn,
     SortIcon,
     ButtonDirective,
     Tag,
-    Dialog,
     Card,
     NgxMaskPipe,
     PageHeader,
-    DialogHeader,
     UserFormDialog,
     ResetPasswordDialog,
   ],

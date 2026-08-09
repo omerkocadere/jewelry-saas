@@ -4,55 +4,57 @@
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <!-- DECODE PANEL -->
     <p-card>
-      <ng-template pTemplate="header">
+      <ng-template #header>
         <div class="p-4 flex items-center gap-2">
-          <i class="pi pi-arrow-circle-down text-xl text-blue-500"></i>
+          <i class="pi pi-arrow-circle-down text-xl text-accent-info"></i>
           <h2 class="text-lg font-semibold">{{ t('shortcode.decodeTitle') }}</h2>
         </div>
       </ng-template>
 
-      <form [formGroup]="decodeForm" class="flex flex-col gap-4">
-        <!-- Input -->
-        <p-floatlabel variant="on">
-          <input
-            pInputText
-            id="shortCode"
-            formControlName="shortCode"
-            [placeholder]="t('shortcode.decodePlaceholder')"
-            class="w-full"
-            [class.p-invalid]="decodeError()"
-          />
-          <label for="shortCode">{{ t('shortcode.decodeLabel') }}</label>
-        </p-floatlabel>
+      <form [formRoot]="decodeForm" class="flex flex-col gap-4">
+        <div class="flex flex-col gap-1">
+          <p-floatlabel variant="on">
+            <!-- No `maxlength` attribute: `maxLength(path.shortCode, 50)` is MAX_LENGTH metadata,
+                 which `[formField]` writes onto the native property itself. -->
+            <input
+              pInputText
+              id="shortCode"
+              fluid
+              [placeholder]="t('shortcode.decodePlaceholder')"
+              [formField]="decodeForm.shortCode"
+            />
+            <label for="shortCode">{{ t('shortcode.decodeLabel') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="decodeForm.shortCode" [label]="t('shortcode.decodeLabel')" />
+        </div>
 
-        <!-- Loading State -->
-        @if (decodeLoading()) {
+        @if (decoded.isLoading()) {
           <p-message severity="info" icon="pi pi-spin pi-spinner">{{
             t('shortcode.decodeLoading')
           }}</p-message>
         }
 
-        <!-- Error Message -->
-        @if (decodeError(); as error) {
-          <p-message severity="error">{{ error }}</p-message>
+        @if (decoded.error()) {
+          <p-message severity="error" class="w-full">{{ t('shortcode.decodeError') }}</p-message>
         }
 
-        <!-- Success Result -->
-        @if (decodedResult(); as result) {
-          <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+        @if (decodedIds(); as result) {
+          <div
+            class="bg-accent-success-surface border border-accent-success-surface-edge rounded-lg p-4"
+          >
             <div class="flex items-start gap-3">
-              <i class="pi pi-check-circle text-2xl text-green-500"></i>
+              <i class="pi pi-check-circle text-2xl text-accent-success"></i>
               <div class="flex-1">
-                <h3 class="font-semibold text-green-800 mb-2">
+                <h3 class="font-semibold text-accent-success mb-2">
                   {{ t('shortcode.decodeSuccess') }}
                 </h3>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <span class="text-xs text-gray-600">Tenant Id</span>
+                    <span class="text-xs text-muted-color">Tenant Id</span>
                     <p class="font-mono font-semibold text-lg">{{ result.tenantId }}</p>
                   </div>
                   <div>
-                    <span class="text-xs text-gray-600">Product Id</span>
+                    <span class="text-xs text-muted-color">Product Id</span>
                     <p class="font-mono font-semibold text-lg">{{ result.productId }}</p>
                   </div>
                 </div>
@@ -60,10 +62,12 @@
             </div>
           </div>
         }
+
+        <app-field-error [field]="decodeForm" />
       </form>
 
-      <ng-template pTemplate="footer">
-        <small class="text-gray-500">
+      <ng-template #footer>
+        <small class="text-muted-color">
           <i class="pi pi-info-circle"></i>
           {{ t('shortcode.decodeHint') }}
         </small>
@@ -72,85 +76,96 @@
 
     <!-- ENCODE PANEL -->
     <p-card>
-      <ng-template pTemplate="header">
+      <ng-template #header>
         <div class="p-4 flex items-center gap-2">
-          <i class="pi pi-arrow-circle-up text-xl text-purple-500"></i>
+          <i class="pi pi-arrow-circle-up text-xl text-accent-help"></i>
           <h2 class="text-lg font-semibold">{{ t('shortcode.encodeTitle') }}</h2>
         </div>
       </ng-template>
 
-      <form [formGroup]="encodeForm" class="flex flex-col gap-4">
-        <!-- Tenant ID Input -->
-        <p-floatlabel variant="on">
-          <input
-            pInputText
-            id="tenantId"
-            type="number"
-            formControlName="tenantId"
-            [placeholder]="t('shortcode.encodeTenantPlaceholder')"
-            class="w-full"
-            [class.p-invalid]="encodeError()"
-          />
-          <label for="tenantId">{{ t('shortcode.encodeTenantId') }}</label>
-        </p-floatlabel>
+      <form [formRoot]="encodeForm" class="flex flex-col gap-4">
+        <div class="flex flex-col gap-1">
+          <p-floatlabel variant="on">
+            <!-- No `min`/`max` attributes: the `min()` / `max()` schema rules write them. -->
+            <input
+              pInputText
+              id="tenantId"
+              type="number"
+              fluid
+              [placeholder]="t('shortcode.encodeTenantPlaceholder')"
+              [formField]="encodeForm.tenantId"
+            />
+            <label for="tenantId">{{ t('shortcode.encodeTenantId') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="encodeForm.tenantId" [label]="t('shortcode.encodeTenantId')" />
+        </div>
 
-        <!-- Product ID Input -->
-        <p-floatlabel variant="on">
-          <input
-            pInputText
-            id="productId"
-            type="number"
-            formControlName="productId"
-            [placeholder]="t('shortcode.encodeProductPlaceholder')"
-            class="w-full"
-            [class.p-invalid]="encodeError()"
+        <div class="flex flex-col gap-1">
+          <p-floatlabel variant="on">
+            <input
+              pInputText
+              id="productId"
+              type="number"
+              fluid
+              [placeholder]="t('shortcode.encodeProductPlaceholder')"
+              [formField]="encodeForm.productId"
+            />
+            <label for="productId">{{ t('shortcode.encodeProductId') }}</label>
+          </p-floatlabel>
+          <app-field-error
+            [field]="encodeForm.productId"
+            [label]="t('shortcode.encodeProductId')"
           />
-          <label for="productId">{{ t('shortcode.encodeProductId') }}</label>
-        </p-floatlabel>
+        </div>
 
-        <!-- Loading State -->
-        @if (encodeLoading()) {
+        @if (encoded.isLoading()) {
           <p-message severity="info" icon="pi pi-spin pi-spinner">{{
             t('shortcode.encodeLoading')
           }}</p-message>
         }
 
-        <!-- Error Message -->
-        @if (encodeError(); as error) {
-          <p-message severity="error">{{ error }}</p-message>
+        @if (encoded.error()) {
+          <p-message severity="error" class="w-full">{{ t('shortcode.encodeError') }}</p-message>
         }
 
-        <!-- Success Result -->
-        @if (encodedResult(); as shortCode) {
-          <div class="bg-purple-50 border border-purple-200 rounded-lg p-4">
+        @if (encodedShortCode(); as shortCode) {
+          <div
+            class="bg-accent-help-surface border border-accent-help-surface-edge rounded-lg p-4"
+          >
             <div class="flex items-start gap-3">
-              <i class="pi pi-check-circle text-2xl text-purple-500"></i>
+              <i class="pi pi-check-circle text-2xl text-accent-help"></i>
               <div class="flex-1">
-                <h3 class="font-semibold text-purple-800 mb-2">
+                <h3 class="font-semibold text-accent-help mb-2">
                   {{ t('shortcode.encodeSuccess') }}
                 </h3>
                 <div class="flex items-center gap-2">
                   <code
-                    class="bg-purple-100 text-purple-800 px-3 py-2 rounded font-mono text-lg font-bold flex-1"
+                    class="bg-accent-help-surface text-accent-help px-3 py-2 rounded font-mono text-lg font-bold flex-1"
                   >
                     {{ shortCode }}
                   </code>
-                  <p-button
-                    icon="pi pi-copy"
+                  <button
+                    pButton
+                    type="button"
+                    iconOnly
                     [text]="true"
                     severity="secondary"
-                    (onClick)="copyToClipboard(shortCode)"
                     [pTooltip]="t('shortcode.encodeCopyTooltip')"
-                  />
+                    (click)="copyToClipboard(shortCode)"
+                  >
+                    <i class="pi pi-copy"></i>
+                  </button>
                 </div>
               </div>
             </div>
           </div>
         }
+
+        <app-field-error [field]="encodeForm" />
       </form>
 
-      <ng-template pTemplate="footer">
-        <small class="text-gray-500">
+      <ng-template #footer>
+        <small class="text-muted-color">
           <i class="pi pi-info-circle"></i>
           {{ t('shortcode.encodeHint') }}
         </small>

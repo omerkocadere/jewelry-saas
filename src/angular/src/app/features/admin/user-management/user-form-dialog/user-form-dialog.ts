@@ -13,10 +13,8 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
-import { DialogHeader } from '@shared/ui';
+import { AppDialog } from '@shared/ui';
 import { phoneDigits } from '@shared/utils/phone';
-import { ButtonDirective } from 'primeng/button';
-import { Dialog } from 'primeng/dialog';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputMaskDirective } from 'primeng/inputmask';
 import { InputText } from 'primeng/inputtext';
@@ -57,15 +55,13 @@ function generateStarterPassword(): string {
 @Component({
   selector: 'app-user-form-dialog',
   imports: [
-    Dialog,
-    ButtonDirective,
+    AppDialog,
     InputText,
     InputMaskDirective,
     Select,
     FloatLabel,
     Message,
     UsageIndicator,
-    DialogHeader,
     SIGNAL_FORM,
   ],
   templateUrl: './user-form-dialog.html',

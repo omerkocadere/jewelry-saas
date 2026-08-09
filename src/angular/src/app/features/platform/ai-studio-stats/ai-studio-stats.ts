@@ -1,30 +1,28 @@
 import { DecimalPipe } from '@angular/common';
+import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import {
-  AiStudioLikeStatRow,
-  AiStudioStatsClient,
-  JewelryType,
-  StatsDimension,
-} from '@core/api/api-client';
-import { JEWELRY_TYPES } from '@core/constants';
+import { AiStudioStatsService } from '@core/api/ai-studio-stats/ai-studio-stats.service';
+import type { AiStudioLikeStatRow, JewelryType, StatsDimension } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { PageHeader } from '@shared/ui/page-header/page-header';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { TooltipModule } from 'primeng/tooltip';
+import { Tooltip } from 'primeng/tooltip';
 
 /** The analytics lenses in display order — direction first (the most actionable view, user decision). */
 const DIMENSIONS: StatsDimension[] = ['Direction', 'Channel', 'JewelryType'];
 
-/** The shared composer type list plus 'Unknown' — the honest bucket for events logged before this enum
- * existed (never a user choice, only ever seen in historical data), relevant here but not in the composer. */
-const STATS_JEWELRY_TYPES: JewelryType[] = [...JEWELRY_TYPES, 'Unknown'];
+/** The filterable jewelry types, including 'Unknown' — the honest bucket for events logged before this
+ * enum existed. 'Unknown' is never a user choice: the composer derives the type server-side, so it only
+ * ever appears in historical data, which makes this list meaningful to analytics and nowhere else. */
+const JEWELRY_TYPES: JewelryType[] = ['Ring', 'Necklace', 'Earring', 'Bracelet', 'Set', 'Unknown'];
 
 /**
  * SuperAdmin like-rate analytics: which creative directions / channels / jewelry types actually earn
@@ -44,12 +42,12 @@ const STATS_JEWELRY_TYPES: JewelryType[] = [...JEWELRY_TYPES, 'Unknown'];
     Skeleton,
     TableModule,
     Tag,
-    TooltipModule,
+    Tooltip,
   ],
   templateUrl: './ai-studio-stats.html',
 })
 export class AiStudioStats {
-  private readonly client = inject(AiStudioStatsClient);
+  private readonly client = inject(AiStudioStatsService);
   protected readonly t = injectT();
 
   protected readonly dimension = signal<StatsDimension>('Direction');
@@ -62,17 +60,28 @@ export class AiStudioStats {
   );
 
   protected readonly jewelryTypeOptions = computed(() => {
-    const typeOptions = STATS_JEWELRY_TYPES.map((value) => ({
+    const typeOptions = JEWELRY_TYPES.map((value) => ({
       label: this.t('aiStudio.jewelryType.' + value) as string,
       value: value as JewelryType | null,
     }));
-    return [{ label: this.t('platform.aiStats.allTypes'), value: null as JewelryType | null }, ...typeOptions];
+    return [
+      { label: this.t('platform.aiStats.allTypes'), value: null as JewelryType | null },
+      ...typeOptions,
+    ];
   });
 
+  // Toast suppressed: the template surfaces a failure inline off `error()`, and without this the same
+  // failure would hit the user twice — once as a global toast, once as the inline message.
   private readonly statsResource = rxResource({
     params: () => ({ dimension: this.dimension(), jewelryType: this.jewelryType() }),
     stream: ({ params }) =>
-      this.client.getAiStudioLikeStats(params.dimension, params.jewelryType ?? undefined),
+      this.client.getAiStudioLikeStats(
+        {
+          dimension: params.dimension,
+          jewelryType: params.jewelryType ?? undefined,
+        },
+        { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') },
+      ),
   });
 
   protected readonly rows = computed<AiStudioLikeStatRow[]>(() =>

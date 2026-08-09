@@ -1,14 +1,16 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('cache.title')" [subtitle]="t('cache.subtitle')">
     <ng-template #actions>
-      <p-button
-        [label]="t('cache.clearAll')"
-        icon="pi pi-trash"
+      <button
+        pButton
         severity="danger"
-        (onClick)="clearAll()"
+        (click)="clearAll()"
         [pTooltip]="t('cache.clearAllTooltip')"
         tooltipPosition="bottom"
-      />
+      >
+        <i class="pi pi-trash"></i>
+        {{ t('cache.clearAll') }}
+      </button>
     </ng-template>
   </app-page-header>
 
@@ -18,7 +20,7 @@
   </p-message>
 
   <!-- Loading skeleton -->
-  @if (tagsResource.isLoading() && !tagsResource.value()) {
+  @if (tagsResource.isLoading() && !tagsResource.hasValue()) {
     <p-card>
       <div class="flex flex-col gap-3">
         @for (_ of [1, 2, 3, 4, 5]; track $index) {
@@ -29,17 +31,17 @@
   }
 
   <!-- Error state -->
-  @if (tagsResource.error(); as error) {
+  @if (tagsResource.error()) {
     <p-message severity="error" icon="pi pi-exclamation-triangle">
       {{ t('cache.loadError') }}
     </p-message>
   }
 
   <!-- Tags Table -->
-  @if (tagsResource.value(); as tags) {
+  @if (tagsResource.hasValue()) {
     <p-card>
       <p-table
-        [value]="tags"
+        [value]="tags()"
         [tableStyle]="{ 'min-width': '40rem' }"
         [rowHover]="true"
         size="small"
@@ -84,25 +86,31 @@
             <!-- Actions -->
             <td class="text-center">
               @if (tagInfo.isTenantScoped) {
-                <p-button
-                  icon="pi pi-trash"
+                <button
+                  pButton
+                  iconOnly
                   severity="danger"
                   variant="text"
                   size="small"
                   [pTooltip]="t('cache.clearTenantTooltip')"
                   tooltipPosition="left"
-                  (onClick)="openTenantTagDialog(tagInfo)"
-                />
+                  (click)="openTenantTagDialog(tagInfo)"
+                >
+                  <i class="pi pi-trash"></i>
+                </button>
               } @else {
-                <p-button
-                  icon="pi pi-trash"
+                <button
+                  pButton
+                  iconOnly
                   severity="danger"
                   variant="text"
                   size="small"
                   [pTooltip]="t('cache.clearGlobalTooltip')"
                   tooltipPosition="left"
-                  (onClick)="clearGlobalTag(tagInfo)"
-                />
+                  (click)="clearGlobalTag(tagInfo)"
+                >
+                  <i class="pi pi-trash"></i>
+                </button>
               }
             </td>
           </tr>
@@ -125,7 +133,7 @@
     <div class="flex gap-4 text-sm text-muted-color">
       <span>
         <i class="pi pi-hashtag mr-1"></i>
-        {{ t('cache.totalLabel') }}: <strong>{{ tags.length }}</strong> {{ t('cache.tagUnit') }}
+        {{ t('cache.totalLabel') }}: <strong>{{ tags().length }}</strong> {{ t('cache.tagUnit') }}
       </span>
       <span>
         <i class="pi pi-building mr-1"></i>
@@ -140,15 +148,11 @@
 </div>
 
 <!-- Tenant-Scoped Tag Clear Dialog -->
-<p-dialog
+<app-dialog
   [visible]="!!selectedTenantTag()"
   (visibleChange)="!$event && closeTenantTagDialog()"
-  [modal]="true"
-  [closable]="true"
-  [draggable]="false"
-  [resizable]="false"
-  styleClass="w-full max-w-lg"
-  [header]="t('cache.dialogTitle')"
+  [title]="t('cache.dialogTitle')"
+  icon="pi-trash"
 >
   @if (selectedTenantTag(); as tag) {
     <div class="flex flex-col gap-4">
@@ -158,7 +162,7 @@
       </p-message>
 
       <!-- Tag preview -->
-      <div class="bg-surface-100 rounded-lg p-3 flex flex-col gap-1">
+      <div class="bg-emphasis rounded-lg p-3 flex flex-col gap-1">
         <span class="text-xs text-muted-color">{{ t('cache.dialogTagLabel') }}</span>
         <span class="font-mono font-semibold">
           <i class="pi pi-tag mr-1 text-warning-color"></i>{{ tag.tag }}
@@ -168,7 +172,7 @@
       <!-- Tenant ID input -->
       <div class="flex flex-col gap-2">
         <label for="tenantId" class="font-semibold">
-          {{ t('cache.dialogTenantIdLabel') }} <span class="text-red-500">*</span>
+          {{ t('cache.dialogTenantIdLabel') }} <span class="text-accent-error">*</span>
         </label>
         <p-inputnumber
           inputId="tenantId"
@@ -176,36 +180,44 @@
           [min]="1"
           [placeholder]="t('cache.dialogTenantIdPlaceholder')"
           [showButtons]="false"
-          styleClass="w-full"
+          class="w-full"
+          [locale]="locale"
         />
         <small class="text-muted-color">{{ t('cache.dialogTenantIdHint') }}</small>
       </div>
 
       <!-- Resolved tag preview -->
       @if (resolvedTag(); as full) {
-        <div class="bg-red-50 border border-red-200 rounded-lg p-3 flex flex-col gap-1">
-          <span class="text-xs text-red-600 font-medium">{{ t('cache.dialogWillClear') }}</span>
-          <code class="font-mono text-sm text-red-700">{{ full }}</code>
+        <div
+          class="bg-accent-error-surface border border-accent-error-surface-edge rounded-lg p-3 flex flex-col gap-1"
+        >
+          <span class="text-xs text-accent-error font-medium">{{
+            t('cache.dialogWillClear')
+          }}</span>
+          <code class="font-mono text-sm text-accent-error">{{ full }}</code>
         </div>
       }
     </div>
   }
 
-  <ng-template #footer>
-    <p-button
-      [label]="t('cache.dialogCancel')"
+  <ng-template #dialogFooter>
+    <button
+      pButton
       severity="secondary"
       variant="outlined"
       [disabled]="tenantTagClearing()"
-      (onClick)="closeTenantTagDialog()"
-    />
-    <p-button
-      [label]="t('cache.dialogClear')"
-      icon="pi pi-trash"
+      (click)="closeTenantTagDialog()"
+    >
+      {{ t('cache.dialogCancel') }}
+    </button>
+    <button
+      pButton
       severity="danger"
-      [loading]="tenantTagClearing()"
-      [disabled]="!resolvedTag()"
-      (onClick)="submitTenantTagClear()"
-    />
+      [disabled]="!resolvedTag() || tenantTagClearing()"
+      (click)="submitTenantTagClear()"
+    >
+      <i [class]="tenantTagClearing() ? 'pi pi-spin pi-spinner' : 'pi pi-trash'"></i>
+      {{ t('cache.dialogClear') }}
+    </button>
   </ng-template>
-</p-dialog>
+</app-dialog>

@@ -3,18 +3,13 @@ import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, LOCALE_ID, model } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ReportsClient, StoreDto, TenantReportDto } from '@core/api/api-client';
+import type { StoreDto, TenantReportDto } from '@core/api/models';
+import { ReportsService } from '@core/api/reports/reports.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { formatGrams } from '@shared/pipes/gram.pipe';
-import {
-  ChartCard,
-  ChartCardConfig,
-  PageHeader,
-  SummaryCard,
-  SummaryCardData,
-} from '@shared/ui';
+import { ChartCard, ChartCardConfig, PageHeader, SummaryCard, SummaryCardData } from '@shared/ui';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -47,7 +42,7 @@ import { PurityTable } from './purity-table/purity-table';
   templateUrl: './reports.html',
 })
 export class Reports {
-  private readonly api = inject(ReportsClient);
+  private readonly api = inject(ReportsService);
   private readonly lookupData = inject(LookupData);
   private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
@@ -85,11 +80,16 @@ export class Reports {
   reportResource = rxResource<TenantReportDto, { storeId: number | undefined }>({
     params: () => ({ storeId: this.selectedStoreId() }),
     stream: ({ params }) =>
-      this.api.getTenantReport(params.storeId, new HttpContext().set(SUPPRESS_ERROR_TOAST, true)),
+      this.api.getTenantReport(
+        { StoreId: params.storeId },
+        { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') },
+      ),
   });
 
-  // Computed report data
-  report = computed(() => this.reportResource.value());
+  // `hasValue()` guard: reading `value()` of an errored resource THROWS (ResourceValueError). The
+  // errors here are suppressed on purpose so the page can show `hasError()` inline — an unguarded
+  // read would throw out of the cards instead, and the inline state would never be reached.
+  report = computed(() => (this.reportResource.hasValue() ? this.reportResource.value() : null));
   isLoading = computed(() => this.reportResource.isLoading());
   hasError = computed(() => this.reportResource.error() !== undefined);
 
@@ -107,7 +107,7 @@ export class Reports {
         value: r.totalProducts,
         subtitle: this.t('reports.activeProducts'),
         icon: 'pi-box',
-        iconColor: 'amber',
+        iconColor: 'primary',
       },
       {
         title: this.t('reports.totalPureGold'),
@@ -117,24 +117,30 @@ export class Reports {
           value: this.grams(r.totalGrossGoldGrams),
         }),
         icon: 'pi-chart-bar',
-        iconColor: 'emerald',
+        iconColor: 'success',
       },
-      {
-        title: this.t('reports.totalPureSilver'),
-        value: r.totalPureSilverGrams,
-        valueKind: 'weight',
-        subtitle: this.t('reports.grossWeightSubtitle', {
-          value: this.grams(r.totalGrossSilverGrams),
-        }),
-        icon: 'pi-chart-bar',
-        iconColor: 'sky',
-      },
+      // A store that carries no silver gets no silver card: an all-zero row reads as a broken
+      // figure rather than as "none", and it costs a quarter of the strip to say nothing.
+      ...(r.totalPureSilverGrams
+        ? [
+            {
+              title: this.t('reports.totalPureSilver'),
+              value: r.totalPureSilverGrams,
+              valueKind: 'weight' as const,
+              subtitle: this.t('reports.grossWeightSubtitle', {
+                value: this.grams(r.totalGrossSilverGrams),
+              }),
+              icon: 'pi-chart-bar',
+              iconColor: 'info' as const,
+            },
+          ]
+        : []),
       {
         title: this.t('reports.totalFixedCost'),
         value: r.totalFixedCostProducts,
         subtitle: this.t('reports.activeProducts'),
         icon: 'pi-tag',
-        iconColor: 'violet',
+        iconColor: 'help',
       },
     ];
   });

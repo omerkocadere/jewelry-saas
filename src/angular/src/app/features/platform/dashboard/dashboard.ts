@@ -1,25 +1,17 @@
-import { CommonModule, DatePipe } from '@angular/common';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { HttpContext } from '@angular/common/http';
+import { Component, computed, DestroyRef, inject } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  DashboardClient,
-  DashboardStatisticsDto,
-  ExchangeRatesClient,
-  ExchangeRateStatusDto,
-  HealthStatus,
-} from '@core/api/api-client';
+import { DashboardService } from '@core/api/dashboard/dashboard.service';
+import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
+import type { HealthStatus } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
 import {
   getAccessLevelDisplay,
   getSubscriptionStatusDisplay,
 } from '@features/admin/subscription/subscription.utils';
-import {
-  ChartCard,
-  ChartCardConfig,
-  PageHeader,
-  SummaryCard,
-  SummaryCardData,
-} from '@shared/ui';
+import { ChartCard, ChartCardConfig, PageHeader, SummaryCard, SummaryCardData } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -51,7 +43,6 @@ interface HealthStatusDisplay {
 @Component({
   selector: 'app-dashboard',
   imports: [
-    CommonModule,
     CardModule,
     TableModule,
     TagModule,
@@ -66,56 +57,58 @@ interface HealthStatusDisplay {
   templateUrl: './dashboard.html',
 })
 export class Dashboard {
-  private readonly dashboardClient = inject(DashboardClient);
-  private readonly exchangeRatesClient = inject(ExchangeRatesClient);
+  private readonly dashboardClient = inject(DashboardService);
+  private readonly exchangeRatesClient = inject(ExchangeRatesService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
 
   // Configuration
   private readonly HEALTH_CHECK_INTERVAL_MS = 30000; // 30 seconds
 
-  // Triggers for manual refresh
-  private readonly refreshStatsTrigger = signal(0);
-  private readonly refreshHealthTrigger = signal(0);
-
-  // Dashboard statistics - rxResource for consistency
-  private readonly statsResource = rxResource<DashboardStatisticsDto, number>({
-    params: () => this.refreshStatsTrigger(),
-    stream: () => this.dashboardClient.getDashboardStatistics(),
+  // Toast suppressed: the template shows a failure inline, and without this the same failure would
+  // hit the user twice. Health is NOT suppressed — it has no inline error state, so the toast is its
+  // only report.
+  private readonly statsResource = rxResource({
+    stream: () =>
+      this.dashboardClient.getDashboardStatistics({
+        context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
+      }),
   });
 
   // Exchange rate status (health + rates) - always returns 200
-  private readonly healthResource = rxResource<ExchangeRateStatusDto, number>({
-    params: () => this.refreshHealthTrigger(),
+  private readonly healthResource = rxResource({
     stream: () => this.exchangeRatesClient.getExchangeRateStatus(),
   });
 
-  // Expose resource data as computed signals
-  readonly stats = computed(() => this.statsResource.value());
+  // `hasValue()` guard on both: reading `value()` of an errored resource THROWS
+  // (ResourceValueError). The template reads these while rendering, so an unguarded read on a failed
+  // fetch takes the whole view down before the inline error banner below it can paint.
+  readonly stats = computed(() =>
+    this.statsResource.hasValue() ? this.statsResource.value() : null,
+  );
   readonly statsLoading = computed(() => this.statsResource.isLoading());
-  readonly statsError = computed(() => this.statsResource.error());
+  /** Load failed — the template says so in the user's language; the raw error is for the console. */
+  readonly statsFailed = computed(() => this.statsResource.error() !== undefined);
 
-  readonly health = computed(() => this.healthResource.value() ?? null);
+  readonly health = computed(() =>
+    this.healthResource.hasValue() ? this.healthResource.value() : null,
+  );
   readonly healthLoading = computed(() => this.healthResource.isLoading());
 
-  // Automatic health polling with proper cleanup
   constructor() {
-    // Auto-refresh health every 30 seconds with proper cleanup
-
+    // A wall-clock timer, not a derivation — `interval` is the one thing here that isn't reactive,
+    // so it drives the resource directly. `reload()` is a no-op while a load is already in flight,
+    // which is the behaviour we want: a poll that lands on a still-running fetch is redundant.
     interval(this.HEALTH_CHECK_INTERVAL_MS)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.refreshHealthTrigger.update((v) => v + 1);
-      });
+      .subscribe(() => this.healthResource.reload());
   }
 
-  // Computed properties for health display - elegant & cached
   readonly healthDisplay = computed(() => {
     const status = this.health()?.status;
     return status ? this.getHealthStatusDisplay(status) : null;
   });
 
-  // Computed data for reusable components
   readonly summaryCards = computed<SummaryCardData[]>(() => {
     const stats = this.stats();
     if (!stats) return [];
@@ -126,28 +119,28 @@ export class Dashboard {
         value: stats.totalTenants,
         badge: { value: stats.newTenantsLast7Days, label: this.t('dashboard.last7Days') },
         icon: 'pi-building',
-        iconColor: 'emerald',
+        iconColor: 'success',
       },
       {
         title: this.t('dashboard.totalUsers'),
         value: stats.totalUsers,
         badge: { value: stats.newUsersLast7Days, label: this.t('dashboard.last7Days') },
         icon: 'pi-users',
-        iconColor: 'blue',
+        iconColor: 'info',
       },
       {
         title: this.t('dashboard.totalStores'),
         value: stats.totalStores,
         subtitle: this.t('dashboard.allTenants'),
         icon: 'pi-shop',
-        iconColor: 'purple',
+        iconColor: 'help',
       },
       {
         title: this.t('dashboard.totalProducts'),
         value: stats.totalProducts,
         subtitle: this.t('dashboard.allStores'),
         icon: 'pi-box',
-        iconColor: 'orange',
+        iconColor: 'teal',
       },
     ];
   });
@@ -163,28 +156,28 @@ export class Dashboard {
         value: stats.activeSubscriptions,
         subtitle: getAccessLevelDisplay(this.t, 'Full').label,
         icon: 'pi-check-circle',
-        iconColor: 'teal',
+        iconColor: 'success',
       },
       {
         title: `${getSubscriptionStatusDisplay(this.t, 'Overdue').label}`,
         value: stats.overdueSubscriptions,
         subtitle: getAccessLevelDisplay(this.t, 'Full').label,
         icon: 'pi-clock',
-        iconColor: 'amber',
+        iconColor: 'warn',
       },
       {
         title: `${getSubscriptionStatusDisplay(this.t, 'Suspended').label}`,
         value: stats.suspendedSubscriptions,
         subtitle: getAccessLevelDisplay(this.t, 'ReadOnly').label,
         icon: 'pi-pause-circle',
-        iconColor: 'sky',
+        iconColor: 'error',
       },
       {
         title: `${getSubscriptionStatusDisplay(this.t, 'Inactive').label}`,
         value: stats.inactiveSubscriptions,
         subtitle: getAccessLevelDisplay(this.t, 'PaymentOnly').label,
         icon: 'pi-ban',
-        iconColor: 'red',
+        iconColor: 'neutral',
       },
     ];
   });
@@ -199,7 +192,13 @@ export class Dashboard {
     if (total === 0) return [];
 
     // Rotate through a small palette of icon colors for variety
-    const palette: SummaryCardData['iconColor'][] = ['slate', 'pink', 'indigo', 'teal', 'amber'];
+    const palette: SummaryCardData['iconColor'][] = [
+      'neutral',
+      'pink',
+      'indigo',
+      'teal',
+      'primary',
+    ];
 
     return planCounts.map((p, idx) => ({
       title: p.planName,
@@ -247,13 +246,13 @@ export class Dashboard {
     {
       name: 'Harem Altın',
       icon: 'pi-building',
-      iconColor: 'text-amber-600',
+      iconColor: 'text-accent-primary',
       currencies: this.haremCurrencies(),
     },
     {
       name: 'Altınkaynak',
       icon: 'pi-building',
-      iconColor: 'text-blue-600',
+      iconColor: 'text-accent-info',
       currencies: this.altinkaynakCurrencies(),
     },
   ]);
@@ -289,8 +288,8 @@ export class Dashboard {
    * Triggers both rxResource loaders
    */
   refresh(): void {
-    this.refreshStatsTrigger.update((v) => v + 1);
-    this.refreshHealthTrigger.update((v) => v + 1);
+    this.statsResource.reload();
+    this.healthResource.reload();
   }
 
   /**

@@ -1,130 +1,180 @@
 <!-- Purchase form (SuperAdmin only, requires a selected tenant) -->
-@if (sessionStore.isSuperAdmin() && creditWallet.tenantId() !== null) {
+@if (sessionStore.isSuperAdmin() && creditWallet.tenantId() !== undefined) {
   <p-card [header]="t('aiStudioCredits.recordPurchase')" class="mb-4">
-    <form [formGroup]="purchaseForm" class="flex flex-col gap-4 md:flex-row md:items-start">
-      <p-floatlabel variant="on" class="md:flex-1">
-        <p-select
-          inputId="creditPackage"
-          formControlName="packageId"
-          [options]="packageOptions()"
-          optionLabel="label"
-          optionValue="value"
-          class="w-full"
-          appendTo="body"
-        >
-          <ng-template #selecteditem let-opt>
-            <div>
-              {{ opt.label }}
-            </div>
-          </ng-template>
-          <ng-template #item let-opt>
-            <div class="flex flex-col gap-0.5">
-              <span class="font-medium text-surface-800">{{ opt.label }}</span>
-              <div class="flex items-center gap-1 text-sm text-surface-500">
-                <i class="pi pi-star-fill text-primary-500" style="font-size: 0.875rem"></i>
-                <span class="font-semibold text-surface-600">{{ opt.credits | number }}</span>
-                <span>{{ t('aiStudioCredits.credits') }}</span>
-                <span class="text-surface-300">·</span>
-                <span class="font-semibold text-surface-600">${{ opt.price.toFixed(2) }}</span>
+    <form [formRoot]="purchaseForm" class="flex flex-col gap-4 md:flex-row md:items-start">
+      <div class="flex flex-col gap-1 md:flex-1">
+        <p-floatlabel variant="on">
+          <!-- The label carries both an id and a for: PrimeNG moves the combobox role onto an inner
+               span, so only ariaLabelledBy actually names it. -->
+          <p-select
+            inputId="creditPackage"
+            ariaLabelledBy="creditPackageLabel"
+            [formField]="purchaseForm.packageId"
+            [options]="packageOptions()"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full"
+          >
+            <ng-template #selecteditem let-opt>
+              <div>
+                {{ opt.label }}
               </div>
-            </div>
-          </ng-template>
-        </p-select>
-        <label for="creditPackage">{{ t('aiStudioCredits.selectPackage') }}</label>
-      </p-floatlabel>
+            </ng-template>
+            <ng-template #item let-opt>
+              <div class="flex flex-col gap-0.5">
+                <span class="font-medium text-color">{{ opt.label }}</span>
+                <div class="flex items-center gap-1 text-sm text-muted-color">
+                  <i class="pi pi-star-fill text-accent-primary text-sm"></i>
+                  <span class="font-semibold text-muted-color">{{ opt.credits | number }}</span>
+                  <span>{{ t('aiStudioCredits.credits') }}</span>
+                  <span class="text-muted-color">·</span>
+                  <span class="font-semibold text-muted-color">${{ opt.price.toFixed(2) }}</span>
+                </div>
+              </div>
+            </ng-template>
+          </p-select>
+          <label id="creditPackageLabel" for="creditPackage">{{
+            t('aiStudioCredits.selectPackage')
+          }}</label>
+        </p-floatlabel>
+        <app-field-error
+          [field]="purchaseForm.packageId"
+          [label]="t('aiStudioCredits.selectPackage')"
+        />
+      </div>
 
-      <p-floatlabel variant="on" class="md:flex-1">
-        <p-select
-          inputId="creditPaymentMethod"
-          formControlName="paymentMethod"
-          [options]="paymentMethodOptions()"
-          optionLabel="label"
-          optionValue="value"
-          class="w-full"
-          appendTo="body"
-        >
-          <ng-template #selecteditem let-opt>
-            <div class="flex items-center gap-2">
-              <i [class]="getPaymentIcon(opt.value) + ' text-primary-600 text-sm'"></i>
-              <span>{{ opt.label }}</span>
-            </div>
-          </ng-template>
-          <ng-template #item let-opt>
-            <div class="flex items-center gap-2">
-              <i [class]="getPaymentIcon(opt.value) + ' text-primary-600 text-sm'"></i>
-              <span>{{ opt.label }}</span>
-            </div>
-          </ng-template>
-        </p-select>
-        <label for="creditPaymentMethod">{{ t('aiStudioCredits.paymentMethod') }}</label>
-      </p-floatlabel>
+      <div class="flex flex-col gap-1 md:flex-1">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="creditPaymentMethod"
+            ariaLabelledBy="creditPaymentMethodLabel"
+            [formField]="purchaseForm.paymentMethod"
+            [options]="paymentMethodOptions()"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full"
+          >
+            <ng-template #selecteditem let-opt>
+              <div class="flex items-center gap-2">
+                <i [class]="getPaymentIcon(opt.value) + ' text-accent-primary text-sm'"></i>
+                <span>{{ opt.label }}</span>
+              </div>
+            </ng-template>
+            <ng-template #item let-opt>
+              <div class="flex items-center gap-2">
+                <i [class]="getPaymentIcon(opt.value) + ' text-accent-primary text-sm'"></i>
+                <span>{{ opt.label }}</span>
+              </div>
+            </ng-template>
+          </p-select>
+          <label id="creditPaymentMethodLabel" for="creditPaymentMethod">{{
+            t('aiStudioCredits.paymentMethod')
+          }}</label>
+        </p-floatlabel>
+        <app-field-error
+          [field]="purchaseForm.paymentMethod"
+          [label]="t('aiStudioCredits.paymentMethod')"
+        />
+      </div>
 
-      <p-floatlabel variant="on" class="md:flex-1">
-        <input id="creditTxRef" pInputText formControlName="transactionReference" class="w-full" />
-        <label for="creditTxRef">{{ t('aiStudioCredits.transactionReference') }}</label>
-      </p-floatlabel>
+      <div class="flex flex-col gap-1 md:flex-1">
+        <p-floatlabel variant="on">
+          <input
+            id="creditTxRef"
+            pInputText
+            [formField]="purchaseForm.transactionReference"
+            class="w-full"
+          />
+          <label for="creditTxRef">{{ t('aiStudioCredits.transactionReference') }}</label>
+        </p-floatlabel>
+        <app-field-error
+          [field]="purchaseForm.transactionReference"
+          [label]="t('aiStudioCredits.transactionReference')"
+        />
+      </div>
 
-      <p-floatlabel variant="on" class="md:flex-1">
-        <textarea
-          id="creditNotes"
-          pTextarea
-          formControlName="notes"
-          rows="1"
-          class="w-full"
-        ></textarea>
-        <label for="creditNotes">{{ t('aiStudioCredits.notes') }}</label>
-      </p-floatlabel>
+      <div class="flex flex-col gap-1 md:flex-1">
+        <p-floatlabel variant="on">
+          <textarea
+            id="creditNotes"
+            pTextarea
+            [formField]="purchaseForm.notes"
+            rows="1"
+            class="w-full"
+          ></textarea>
+          <label for="creditNotes">{{ t('aiStudioCredits.notes') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="purchaseForm.notes" [label]="t('aiStudioCredits.notes')" />
+      </div>
 
-      <p-button
-        [label]="t('aiStudioCredits.recordPurchase')"
-        icon="pi pi-check"
-        (onClick)="recordPurchase()"
-        [loading]="isSubmitting()"
-        [disabled]="purchaseForm.invalid"
-      />
+      <div class="flex flex-col gap-1">
+        <button pButton type="submit" [disabled]="purchaseForm().submitting()">
+          <i [class]="purchaseForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"></i>
+          {{ t('aiStudioCredits.recordPurchase') }}
+        </button>
+        <!-- A rejected purchase that belongs to no single field -->
+        <app-field-error [field]="purchaseForm" />
+      </div>
     </form>
   </p-card>
 
   <!-- Gift credits (no payment): promo lot + PromoGrant ledger entry — the ledger below shows it live -->
   <p-card [header]="t('aiStudioCredits.giftTitle')" class="mb-4">
-    <form [formGroup]="giftForm" class="flex flex-col gap-4 md:flex-row md:items-start">
-      <p-floatlabel variant="on" class="md:w-40">
-        <input
-          id="giftCredits"
-          pInputText
-          type="number"
-          min="1"
-          formControlName="credits"
-          class="w-full"
+    <form [formRoot]="giftForm" class="flex flex-col gap-4 md:flex-row md:items-start">
+      <div class="flex flex-col gap-1 md:w-40">
+        <p-floatlabel variant="on">
+          <!-- No min attribute here: the schema rule is what writes the native cap. -->
+          <input
+            id="giftCredits"
+            pInputText
+            type="number"
+            [formField]="giftForm.credits"
+            class="w-full"
+          />
+          <label for="giftCredits">{{ t('aiStudioCredits.giftCredits') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="giftForm.credits" [label]="t('aiStudioCredits.giftCredits')" />
+      </div>
+
+      <div class="flex flex-col gap-1 md:w-40">
+        <p-floatlabel variant="on">
+          <input
+            id="giftValidityDays"
+            pInputText
+            type="number"
+            [formField]="giftForm.validityDays"
+            class="w-full"
+          />
+          <label for="giftValidityDays">{{ t('aiStudioCredits.giftValidityDays') }}</label>
+        </p-floatlabel>
+        <app-field-error
+          [field]="giftForm.validityDays"
+          [label]="t('aiStudioCredits.giftValidityDays')"
         />
-        <label for="giftCredits">{{ t('aiStudioCredits.giftCredits') }}</label>
-      </p-floatlabel>
+      </div>
 
-      <p-floatlabel variant="on" class="md:w-40">
-        <input
-          id="giftValidityDays"
-          pInputText
-          type="number"
-          min="1"
-          formControlName="validityDays"
-          class="w-full"
-        />
-        <label for="giftValidityDays">{{ t('aiStudioCredits.giftValidityDays') }}</label>
-      </p-floatlabel>
+      <div class="flex flex-col gap-1 md:flex-1">
+        <p-floatlabel variant="on">
+          <textarea
+            id="giftNote"
+            pTextarea
+            [formField]="giftForm.note"
+            rows="1"
+            class="w-full"
+          ></textarea>
+          <label for="giftNote">{{ t('aiStudioCredits.giftNote') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="giftForm.note" [label]="t('aiStudioCredits.giftNote')" />
+      </div>
 
-      <p-floatlabel variant="on" class="md:flex-1">
-        <textarea id="giftNote" pTextarea formControlName="note" rows="1" class="w-full"></textarea>
-        <label for="giftNote">{{ t('aiStudioCredits.giftNote') }}</label>
-      </p-floatlabel>
-
-      <p-button
-        [label]="t('aiStudioCredits.giftAction')"
-        icon="pi pi-gift"
-        severity="help"
-        (onClick)="recordGift()"
-        [loading]="isGifting()"
-        [disabled]="giftForm.invalid"
-      />
+      <div class="flex flex-col gap-1">
+        <button pButton type="submit" severity="help" [disabled]="giftForm().submitting()">
+          <i [class]="giftForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-gift'"></i>
+          {{ t('aiStudioCredits.giftAction') }}
+        </button>
+        <!-- A rejected gift that belongs to no single field -->
+        <app-field-error [field]="giftForm" />
+      </div>
     </form>
   </p-card>
 }
@@ -138,18 +188,22 @@
   [lazy]="true"
   [loading]="ledgerTable.status() === 'loading'"
   [paginator]="true"
-  [rows]="ledgerTable.pageSize()"
-  [first]="ledgerTable.first()"
+  [(rows)]="ledgerTable.pageSize"
+  [(first)]="ledgerTable.first"
   [rowsPerPageOptions]="[25, 50]"
   [totalRecords]="ledgerTable.totalCount()"
-  (onLazyLoad)="ledgerTable.onLazyLoad($event)"
+  (onSort)="ledgerTable.onSort($event)"
   size="small"
 >
   <ng-template #header>
     <tr>
       <th scope="col" style="width: 12rem">{{ t('aiStudioCredits.column.date') }}</th>
-      <th scope="col" class="text-center" style="width: 10rem">{{ t('aiStudioCredits.column.type') }}</th>
-      <th scope="col" class="text-right" style="width: 8rem">{{ t('aiStudioCredits.column.amount') }}</th>
+      <th scope="col" class="text-center" style="width: 10rem">
+        {{ t('aiStudioCredits.column.type') }}
+      </th>
+      <th scope="col" class="text-right" style="width: 8rem">
+        {{ t('aiStudioCredits.column.amount') }}
+      </th>
       @if (sessionStore.isSuperAdmin()) {
         <th scope="col" style="width: 16rem">{{ t('aiStudioCredits.column.reference') }}</th>
         <th scope="col">{{ t('aiStudioCredits.column.description') }}</th>
@@ -160,8 +214,8 @@
     <tr>
       <td [attr.colspan]="sessionStore.isSuperAdmin() ? 5 : 3" class="text-center">
         <div class="p-4">
-          <i class="pi pi-inbox text-4xl text-surface-400 mb-2"></i>
-          <p class="text-surface-600">{{ t('aiStudioCredits.noBalance') }}</p>
+          <i class="pi pi-inbox text-4xl text-muted-color mb-2"></i>
+          <p class="text-muted-color">{{ t('aiStudioCredits.noBalance') }}</p>
         </div>
       </td>
     </tr>
@@ -175,8 +229,8 @@
       </td>
       <td
         class="text-right font-medium"
-        [class.text-red-600]="tx.amount < 0"
-        [class.text-green-600]="tx.amount > 0"
+        [class.text-accent-error]="tx.amount < 0"
+        [class.text-accent-success]="tx.amount > 0"
       >
         {{ tx.amount > 0 ? '+' : '' }}{{ tx.amount | number: '1.0-1' }}
       </td>

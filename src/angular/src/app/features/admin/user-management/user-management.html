@@ -1,26 +1,13 @@
 @if (isModal()) {
-  <p-dialog
+  <app-dialog
     [(visible)]="visible"
-    [modal]="true"
-    [draggable]="false"
-    [resizable]="false"
-    [closable]="false"
-    styleClass="w-full max-w-5xl"
+    [title]="t('users.title')"
+    [subtitle]="t('users.subtitle')"
+    icon="pi-user"
+    width="max-w-5xl"
   >
-    <ng-template #header>
-      <app-dialog-header
-        [title]="t('users.title')"
-        [subtitle]="t('users.subtitle')"
-        icon="pi-user"
-      />
-    </ng-template>
     <ng-container [ngTemplateOutlet]="userList" />
-    <ng-template #footer>
-      <button pButton severity="secondary" (click)="visible.set(false)">
-        {{ t('common.close') }}
-      </button>
-    </ng-template>
-  </p-dialog>
+  </app-dialog>
 } @else {
   <div class="max-w-9xl mx-auto flex flex-col gap-4">
     <app-page-header [title]="t('users.title')" [subtitle]="t('users.subtitle')">

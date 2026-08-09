@@ -1,7 +1,7 @@
-import { CommonModule, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { Component, computed, input } from '@angular/core';
-import { ExchangeRate, ProviderStatus } from '@core/api/api-client';
+import type { ExchangeRate, ProviderStatus } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { TagModule } from 'primeng/tag';
 
@@ -22,7 +22,7 @@ export interface CurrencyCardData {
  */
 @Component({
   selector: 'app-currency-status-card',
-  imports: [AppCurrencyPipe, CommonModule, TagModule, DatePipe],
+  imports: [AppCurrencyPipe, TagModule, DatePipe],
   templateUrl: './currency-status-card.html',
 })
 export class CurrencyStatusCard {
@@ -72,13 +72,22 @@ export class CurrencyStatusCard {
     const rejectionReason = this.data().rejectionReason;
 
     if (status !== 'Valid') {
-      return { card: 'bg-red-50 border-red-300', icon: 'text-red-500' };
+      return {
+        card: 'bg-accent-error-surface border-accent-error-surface-edge',
+        icon: 'text-accent-error',
+      };
     }
 
     if (rejectionReason) {
-      return { card: 'bg-yellow-50 border-yellow-300', icon: 'text-yellow-500' };
+      return {
+        card: 'bg-accent-warn-surface border-accent-warn-surface-edge',
+        icon: 'text-accent-warn',
+      };
     }
 
-    return { card: 'bg-green-50 border-green-300', icon: 'text-green-500' };
+    return {
+      card: 'bg-accent-success-surface border-accent-success-surface-edge',
+      icon: 'text-accent-success',
+    };
   });
 }

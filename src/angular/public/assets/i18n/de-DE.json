@@ -1059,6 +1059,7 @@
   "dashboard.healthUnknown": "Unbekannt",
   "dashboard.last12Months": "Letzte 12 Monate",
   "dashboard.last7Days": "letzte 7 Tage",
+  "dashboard.loadError": "Dashboard-Daten konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
   "dashboard.monthlyTenants": "Monatliche Mandantenregistrierungen",
   "dashboard.monthlyUsers": "Monatliche Benutzerregistrierungen",
   "dashboard.noTenants": "Noch keine Mandanten gefunden.",

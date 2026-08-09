@@ -1,159 +1,119 @@
 import { HttpContext } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  ApiException,
-  DecodeShortCodeCommand,
-  EncodeShortCodeCommand,
-  ShortCodesClient,
-} from '@core/api/api-client';
+import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { debounce, form, max, maxLength, min, minLength } from '@angular/forms/signals';
+import type { DecodeShortCodeCommand, EncodeShortCodeCommand } from '@core/api/models';
+import { ShortCodesService } from '@core/api/short-codes/short-codes.service';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { ToastHelper } from '@core/ui';
+import { SIGNAL_FORM, requiredWhenTouched } from '@shared/forms';
 import { PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { FloatLabelModule } from 'primeng/floatlabel';
-import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
-import { TooltipModule } from 'primeng/tooltip';
-import { catchError, debounceTime, distinctUntilChanged, finalize, map, of, startWith } from 'rxjs';
+import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
+import { Tooltip } from 'primeng/tooltip';
+
+/** `ShortCodeOptions.MinLength` and `DecodeShortCodeCommandValidator`'s `MaximumLength(50)`. */
+const SHORT_CODE_MIN_LENGTH = 5;
+const SHORT_CODE_MAX_LENGTH = 50;
+
+/**
+ * Both ids bind to a C# `int`. `EncodeShortCodeCommandValidator` only says `GreaterThan(0)`, so the
+ * ceiling is the type itself — without it a pasted twelve-digit number comes back as a bare 400.
+ */
+const MAX_ID = 2_147_483_647;
+
+/**
+ * Both panels look things up while the user is still typing, so a code that does not resolve is the
+ * answer rather than a fault: `'all'` keeps the global interceptor from raising a dialog over every
+ * half-typed value. The message is rendered in the panel instead.
+ */
+const lookupOptions = () => ({ context: new HttpContext().set(SUPPRESS_ERRORS, 'all') });
 
 @Component({
   selector: 'app-shortcode-utility',
   templateUrl: './shortcode-utility.html',
   imports: [
-    ReactiveFormsModule,
+    SIGNAL_FORM,
     PageHeader,
-    CardModule,
-    InputTextModule,
-    ButtonModule,
-    FloatLabelModule,
-    MessageModule,
-    TooltipModule,
+    Card,
+    InputText,
+    ButtonDirective,
+    FloatLabel,
+    Message,
+    Tooltip,
   ],
 })
 export class ShortCodeUtility {
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly client = inject(ShortCodesClient);
-  private readonly messageHelper = inject(ToastHelper);
+  private readonly api = inject(ShortCodesService);
+  private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
-  // Decode Section
-  readonly decodeForm = this.fb.group({
-    shortCode: ['', [Validators.required, Validators.minLength(5)]],
+  private readonly toDecode = signal({ shortCode: '' });
+
+  protected readonly decodeForm = form(this.toDecode, (path) => {
+    requiredWhenTouched(path.shortCode);
+    minLength(path.shortCode, SHORT_CODE_MIN_LENGTH);
+    maxLength(path.shortCode, SHORT_CODE_MAX_LENGTH);
+    // The lookup below reads the model, so the model is what waits for the typist to stop.
+    debounce(path.shortCode, 300);
   });
 
-  readonly decodeLoading = signal(false);
-  readonly decodedResult = signal<{ tenantId: number; productId: number } | null>(null);
-  readonly decodeError = signal<string | null>(null);
-
-  // Encode Section
-  readonly encodeForm = this.fb.group({
-    tenantId: [
-      null as number | null,
-      [Validators.required, Validators.min(1), Validators.max(10000000)],
-    ],
-    productId: [
-      null as number | null,
-      [Validators.required, Validators.min(1), Validators.max(100000)],
-    ],
+  private readonly toEncode = signal({
+    tenantId: null as number | null,
+    productId: null as number | null,
   });
 
-  readonly encodeLoading = signal(false);
-  readonly encodedResult = signal<string | null>(null);
-  readonly encodeError = signal<string | null>(null);
+  protected readonly encodeForm = form(this.toEncode, (path) => {
+    requiredWhenTouched(path.tenantId);
+    min(path.tenantId, 1);
+    max(path.tenantId, MAX_ID);
+    debounce(path.tenantId, 300);
 
-  // Form validation signals - bridging reactive forms with signals
-  readonly canEncode = toSignal(
-    this.encodeForm.statusChanges.pipe(
-      map(() => this.encodeForm.valid),
-      startWith(this.encodeForm.valid),
-    ),
-    { initialValue: false },
+    requiredWhenTouched(path.productId);
+    min(path.productId, 1);
+    max(path.productId, MAX_ID);
+    debounce(path.productId, 300);
+  });
+
+  /**
+   * `undefined` params, and only that, is how a resource is told to ask for nothing yet — `null` is a
+   * value the request would go out with, and faking it inside `stream` would report `resolved` for a
+   * code that was never sent.
+   */
+  protected readonly decoded = rxResource({
+    params: (): DecodeShortCodeCommand | undefined => {
+      const { shortCode } = this.toDecode();
+      return shortCode !== '' && this.decodeForm.shortCode().valid() ? { shortCode } : undefined;
+    },
+    stream: ({ params }) => this.api.decodeShortCode(params, lookupOptions()),
+  });
+
+  protected readonly encoded = rxResource({
+    params: (): EncodeShortCodeCommand | undefined => {
+      const { tenantId, productId } = this.toEncode();
+      return tenantId !== null && productId !== null && this.encodeForm().valid()
+        ? { tenantId, productId }
+        : undefined;
+    },
+    stream: ({ params }) => this.api.encodeShortCode(params, lookupOptions()),
+  });
+
+  // `hasValue()` guard on both: reading `value()` of an errored resource THROWS (ResourceValueError).
+  protected readonly decodedIds = computed(() =>
+    this.decoded.hasValue() ? this.decoded.value() : null,
+  );
+  protected readonly encodedShortCode = computed(() =>
+    this.encoded.hasValue() ? this.encoded.value() : null,
   );
 
-  constructor() {
-    // Auto-decode on input (debounced)
-    this.decodeForm.controls.shortCode.valueChanges
-      .pipe(debounceTime(500), distinctUntilChanged())
-      .subscribe((shortCode) => {
-        if (shortCode && shortCode.length >= 5) {
-          this.decode();
-        } else {
-          this.decodedResult.set(null);
-          this.decodeError.set(null);
-        }
-      });
-
-    // Auto-encode on valid input (debounced)
-    this.encodeForm.valueChanges.pipe(debounceTime(500), distinctUntilChanged()).subscribe(() => {
-      if (this.canEncode()) {
-        this.encode();
-      } else {
-        this.encodedResult.set(null);
-        this.encodeError.set(null);
-      }
-    });
-  }
-
-  decode(): void {
-    const shortCode = this.decodeForm.controls.shortCode.value;
-    if (!shortCode || shortCode.length < 5) return;
-
-    this.decodeLoading.set(true);
-    this.decodeError.set(null);
-
-    const command: DecodeShortCodeCommand = { shortCode };
-
-    this.client
-      .decodeShortCode(command, new HttpContext().set(SUPPRESS_ERROR_TOAST, true))
-      .pipe(
-        finalize(() => this.decodeLoading.set(false)),
-        catchError(() => {
-          this.decodeError.set(this.t('shortcode.decodeError'));
-          this.decodedResult.set(null);
-          return of();
-        }),
-      )
-      .subscribe((result) => {
-        this.decodedResult.set(result);
-        this.decodeError.set(null);
-      });
-  }
-
-  encode(): void {
-    const tenantId = this.encodeForm.controls.tenantId.value;
-    const productId = this.encodeForm.controls.productId.value;
-
-    if (!tenantId || !productId) return;
-
-    this.encodeLoading.set(true);
-    this.encodeError.set(null);
-
-    const command: EncodeShortCodeCommand = { tenantId, productId };
-
-    this.client
-      .encodeShortCode(command)
-      .pipe(
-        finalize(() => this.encodeLoading.set(false)),
-        catchError((error: ApiException) => {
-          this.encodeError.set(error.message || this.t('shortcode.encodeError'));
-          this.encodedResult.set(null);
-          return of();
-        }),
-      )
-      .subscribe((result) => {
-        this.encodedResult.set(result);
-        this.encodeError.set(null);
-      });
-  }
-
-  copyToClipboard(text: string): void {
+  protected copyToClipboard(text: string): void {
     navigator.clipboard.writeText(text).then(
-      () => this.messageHelper.success(this.t('shortcode.copied')),
-      () => this.messageHelper.error(this.t('shortcode.copyFailed')),
+      () => this.toast.success(this.t('shortcode.copied')),
+      () => this.toast.error(this.t('shortcode.copyFailed')),
     );
   }
 }

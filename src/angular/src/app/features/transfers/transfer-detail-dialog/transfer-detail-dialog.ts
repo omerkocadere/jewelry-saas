@@ -58,8 +58,11 @@ export class TransferDetailDialog {
     stream: ({ params: id }) => this.api.getTransferRequestDetail(id),
   });
 
-  protected readonly detail = computed<TransferRequestDetailDto | null>(
-    () => this.resource.value() ?? null,
+  // `hasValue()` and not `?? null`: reading `value()` of an errored resource THROWS
+  // (ResourceValueError), so an unguarded read would take the dialog down on exactly the failure
+  // `failed()` below exists to report.
+  protected readonly detail = computed<TransferRequestDetailDto | null>(() =>
+    this.resource.hasValue() ? this.resource.value() : null,
   );
   /** Tells "never coming" from "not here yet" — without it a failure would sit under the skeleton. */
   protected readonly failed = computed(() => this.resource.error() !== undefined);

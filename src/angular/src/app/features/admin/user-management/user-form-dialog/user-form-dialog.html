@@ -1,15 +1,13 @@
-<p-dialog
+<app-dialog
   [(visible)]="visible"
-  [modal]="true"
-  [closable]="false"
-  [draggable]="false"
-  [resizable]="false"
-  styleClass="w-full max-w-lg"
+  [title]="dialogTitle()"
+  [editMode]="isEditMode()"
+  [busy]="userForm().submitting()"
+  submitFor="userForm"
+  [submitLabel]="isEditMode() ? t('users.formUpdate') : t('users.formCreate')"
+  [submitIcon]="isEditMode() ? 'pi-check' : 'pi-plus'"
+  [submitDisabled]="seatLimitReached()"
 >
-  <ng-template #header>
-    <app-dialog-header [editMode]="isEditMode()" [title]="dialogTitle()" />
-  </ng-template>
-
   <!-- Create mode only: how many of the plan's seats are already taken -->
   @if (!isEditMode() && usage(); as usageData) {
     <div class="mb-4">
@@ -113,36 +111,4 @@
     <!-- A rejected save that belongs to no single field -->
     <app-field-error [field]="userForm" />
   </form>
-
-  <ng-template #footer>
-    <div class="flex justify-end gap-2">
-      <!-- Never disabled. `closable` is false and there is no dismissable mask, so this is the only
-           way out of the dialog: greying it out while a save is in flight means a request that hangs
-           traps the user with their typed data and nothing but a page reload. -->
-      <button
-        pButton
-        type="button"
-        severity="secondary"
-        [outlined]="true"
-        (click)="visible.set(false)"
-      >
-        {{ t('common.cancel') }}
-      </button>
-      <!-- Projected outside the <form>, so `form=` associates it. -->
-      <button
-        pButton
-        type="submit"
-        form="userForm"
-        [disabled]="userForm().submitting() || seatLimitReached()"
-      >
-        <i
-          class="pi"
-          [class]="
-            userForm().submitting() ? 'pi-spinner pi-spin' : isEditMode() ? 'pi-check' : 'pi-plus'
-          "
-        ></i>
-        {{ isEditMode() ? t('users.formUpdate') : t('users.formCreate') }}
-      </button>
-    </div>
-  </ng-template>
-</p-dialog>
+</app-dialog>

@@ -1,44 +1,42 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { UserProfileDto, UsersClient } from '@core/api/api-client';
+import { Component, computed, inject, signal } from '@angular/core';
+import { form } from '@angular/forms/signals';
+import type { GetAllUsersParams, UserProfileDto } from '@core/api/models';
+import { UsersService } from '@core/api/users/users.service';
 import { ImpersonationManager } from '@core/auth';
-import { AppRoles } from '@core/constants';
+import { AppRoles, ROLE_DISPLAY, roleDisplayOf } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, TableState, ToastHelper } from '@core/ui';
-import { TableStateDirective } from '@core/ui/table-state.directive';
+import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { ResetPasswordDialog } from '@features/admin/user-management/reset-password-dialog/reset-password-dialog';
 import { UserFormDialog } from '@features/admin/user-management/user-form-dialog/user-form-dialog';
-import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
+import { SIGNAL_FORM } from '@shared/forms';
 import { FilterPanel, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
-import { TooltipModule } from 'primeng/tooltip';
+import { TagModule, TagSeverity } from 'primeng/tag';
+import { Tooltip } from 'primeng/tooltip';
 import { SuperAdminFormDialog } from './super-admin-form-dialog/super-admin-form-dialog';
 
 type EnrichedUser = UserProfileDto & {
   roleLabel: string;
-  roleSeverity: PrimeNGTagSeverity;
+  roleSeverity: TagSeverity;
   isSuperAdmin: boolean;
 };
 
 @Component({
   selector: 'app-platform-user-management',
   imports: [
-    ReactiveFormsModule,
+    SIGNAL_FORM,
     TableModule,
     ButtonModule,
     TagModule,
-    TooltipModule,
+    Tooltip,
     InputTextModule,
     FloatLabelModule,
     SelectModule,
-    MessageModule,
     PageHeader,
     UserFormDialog,
     ResetPasswordDialog,
@@ -50,23 +48,29 @@ type EnrichedUser = UserProfileDto & {
   providers: [TableState],
   templateUrl: './platform-user-management.html',
 })
-export class PlatformUserManagement implements OnInit {
-  private readonly fb = inject(FormBuilder);
-  private readonly usersClient = inject(UsersClient);
+export class PlatformUserManagement {
+  private readonly usersClient = inject(UsersService);
   private readonly impersonationService = inject(ImpersonationManager);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
-  private readonly messageHelper = inject(ToastHelper);
   protected readonly t = injectT();
 
   readonly usersTable = inject(TableState<UserProfileDto>);
 
-  readonly filterForm = this.fb.group({
-    firstName: [null as string | null],
-    lastName: [null as string | null],
-    email: [null as string | null],
-    tenantName: [null as string | null],
-    role: [null as string | null],
-  });
+  // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
+  // would let one screen's cleared values alias the next one's.
+  private static defaults() {
+    return {
+      firstName: '',
+      lastName: '',
+      email: '',
+      tenantName: '',
+      role: null as string | null,
+    };
+  }
+
+  /** The model *is* the criteria — `connectSource` takes a plain Signal, so no bridge is needed. */
+  private readonly criteria = signal(PlatformUserManagement.defaults());
+  protected readonly filterForm = form(this.criteria);
 
   // Dialog state
   readonly superAdminDialogVisible = signal(false);
@@ -74,35 +78,38 @@ export class PlatformUserManagement implements OnInit {
   readonly resetPasswordDialogVisible = signal(false);
   readonly selectedUser = signal<UserProfileDto | null>(null);
 
-  readonly roleFilterOptions = computed(() => [
-    { label: this.t('platformUsers.roleSuperAdmin'), value: AppRoles.SuperAdmin },
-    { label: this.t('platformUsers.roleAdmin'), value: AppRoles.TenantAdmin },
-    { label: this.t('platformUsers.roleStoreStaff'), value: AppRoles.StoreStaff },
-    { label: this.t('platformUsers.roleStockOfficer'), value: AppRoles.StockOfficer },
-  ]);
+  /** The filter's options are the display table itself — same roles, same labels, same order. */
+  readonly roleFilterOptions = computed(() =>
+    ROLE_DISPLAY.map((entry) => ({ label: this.t(entry.labelKey), value: entry.role })),
+  );
 
   readonly enrichedUsers = computed<EnrichedUser[]>(() =>
     this.usersTable.items().map((user) => {
       const roles = user.roles ?? [];
+      const display = roleDisplayOf(roles);
       return {
         ...user,
-        roleLabel: this.getRoleLabel(roles),
-        roleSeverity: this.getRoleSeverity(roles),
+        roleLabel: this.t(display.labelKey),
+        roleSeverity: display.severity,
         isSuperAdmin: roles.includes(AppRoles.SuperAdmin),
       };
     }),
   );
 
-  ngOnInit(): void {
-    this.usersTable.withFilter(this.filterForm, { minLength: 2 }).connectSource((f, args) => {
-      return this.usersClient.getAllUsers(
-        f.firstName,
-        f.lastName,
-        f.email,
-        f.tenantName,
-        f.role,
-        ...args,
-      );
+  constructor() {
+    this.usersTable.connectSource({
+      criteria: this.criteria,
+      clear: () => this.criteria.set(PlatformUserManagement.defaults()),
+      minLength: 2,
+      params: (f, page): GetAllUsersParams => ({
+        ...page,
+        FirstName: f.firstName,
+        LastName: f.lastName,
+        Email: f.email,
+        TenantName: f.tenantName,
+        Role: f.role,
+      }),
+      fetch: (params) => this.usersClient.getAllUsers(params),
     });
   }
 
@@ -131,32 +138,8 @@ export class PlatformUserManagement implements OnInit {
     });
   }
 
+  /** `ImpersonationManager` reports the outcome; this screen has no dialog to close after it. */
   loginAs(user: UserProfileDto): void {
-    this.impersonationService.impersonate(user.id).subscribe({
-      next: () => {
-        this.messageHelper.success(
-          this.t('users.loginAsSuccess', { name: `${user.firstName} ${user.lastName}` }),
-        );
-      },
-      error: () => {
-        this.messageHelper.error(this.t('users.loginAsFailed'));
-      },
-    });
-  }
-
-  private getRoleSeverity(roles: string[]): PrimeNGTagSeverity {
-    if (roles.includes(AppRoles.SuperAdmin)) return 'danger';
-    if (roles.includes(AppRoles.TenantAdmin)) return 'warn';
-    if (roles.includes(AppRoles.StockOfficer)) return 'success';
-    if (roles.includes(AppRoles.StoreStaff)) return 'info';
-    return 'secondary';
-  }
-
-  private getRoleLabel(roles: string[]): string {
-    if (roles.includes(AppRoles.SuperAdmin)) return this.t('platformUsers.roleSuperAdmin');
-    if (roles.includes(AppRoles.TenantAdmin)) return this.t('platformUsers.roleAdmin');
-    if (roles.includes(AppRoles.StockOfficer)) return this.t('platformUsers.roleStockOfficer');
-    if (roles.includes(AppRoles.StoreStaff)) return this.t('platformUsers.roleStoreStaff');
-    return roles[0] ?? '—';
+    void this.impersonationService.impersonate(user);
   }
 }

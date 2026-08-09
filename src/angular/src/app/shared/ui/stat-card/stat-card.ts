@@ -32,7 +32,7 @@ import { STAT_ACCENT_CLASSES, StatAccent } from './stat-accent';
   exportAs: 'statCard',
   template: `
     <div
-      class="h-full flex flex-col rounded-border border p-3 sm:p-4 xl:p-3 shadow-sm"
+      class="h-full flex flex-col rounded-border border p-3 shadow-sm"
       [class]="classes().surface + ' ' + classes().edge + ' ' + classes().text"
     >
       <ng-content />

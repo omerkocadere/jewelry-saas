@@ -1,12 +1,15 @@
 <app-page-header [title]="t('platform.aiStats.title')" [subtitle]="t('platform.aiStats.subtitle')">
   <ng-template #actions>
-    <p-button
-      icon="pi pi-refresh"
+    <button
+      pButton
+      iconOnly
       severity="secondary"
       [outlined]="true"
       [pTooltip]="t('common.refresh')"
-      (onClick)="reload()"
-    />
+      (click)="reload()"
+    >
+      <i class="pi pi-refresh"></i>
+    </button>
   </ng-template>
 </app-page-header>
 
@@ -37,13 +40,11 @@
 </div>
 
 @if (error()) {
-  <p-message severity="error" styleClass="mt-4 w-full">{{
-    t('platform.aiStats.loadError')
-  }}</p-message>
+  <p-message severity="error" class="mt-4 w-full">{{ t('platform.aiStats.loadError') }}</p-message>
 } @else if (loading()) {
-  <p-skeleton height="16rem" styleClass="mt-4" />
+  <p-skeleton height="16rem" class="mt-4" />
 } @else {
-  <p-table [value]="rows()" [rowHover]="true" size="small" styleClass="mt-4">
+  <p-table [value]="rows()" [rowHover]="true" size="small" class="mt-4">
     <ng-template #header>
       <tr>
         <th scope="col">{{ t('platform.aiStats.column.value') }}</th>
@@ -71,8 +72,8 @@
       <tr>
         <td colspan="7" class="text-center">
           <div class="p-6">
-            <i class="pi pi-chart-bar text-surface-400 mb-2 text-4xl"></i>
-            <p class="text-surface-600">{{ t('platform.aiStats.empty') }}</p>
+            <i class="pi pi-chart-bar text-muted-color mb-2 text-4xl"></i>
+            <p class="text-muted-color">{{ t('platform.aiStats.empty') }}</p>
           </div>
         </td>
       </tr>
@@ -95,7 +96,9 @@
             />
           }
         </td>
-        <td class="text-right" [class.text-red-600]="row.deleted > 0">{{ row.deleted | number }}</td>
+        <td class="text-right" [class.text-red-600]="row.deleted > 0">
+          {{ row.deleted | number }}
+        </td>
         <td class="text-right" [class.text-red-600]="row.productChanged > 0">
           {{ row.productChanged | number }}
         </td>

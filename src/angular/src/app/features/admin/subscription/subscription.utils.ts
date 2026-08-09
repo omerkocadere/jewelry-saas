@@ -1,11 +1,11 @@
-import {
+import type {
   AccessLevel,
   BillingCycle,
   PlanInfoDto,
   SubscriptionStatus,
-} from '@core/api/api-client';
+} from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
-import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
+import { TagSeverity } from 'primeng/types/tag';
 
 /**
  * Subscription Utilities - Central helper functions for subscription-related UI
@@ -21,7 +21,7 @@ import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 
 export interface SubscriptionDisplay {
   label: string;
-  severity: PrimeNGTagSeverity;
+  severity: TagSeverity;
 }
 
 // ==================== STATUS HELPERS (Modern Pattern) ====================
@@ -57,10 +57,7 @@ export function getSubscriptionStatusDisplay(
  * specific plan names. We return a neutral severity by default and let the
  * caller override if needed for highlighting.
  */
-export function getPlanDisplay(
-  t: TranslateFn,
-  plan?: PlanInfoDto | null,
-): SubscriptionDisplay {
+export function getPlanDisplay(t: TranslateFn, plan?: PlanInfoDto | null): SubscriptionDisplay {
   if (!plan) {
     return { label: t('subscription.plan.unspecified'), severity: 'secondary' };
   }
@@ -140,7 +137,7 @@ export function getPaymentMethodLabel(t: TranslateFn, method?: string): string {
 
 export interface DaysUntilExpiryDisplay {
   label: string;
-  severity: PrimeNGTagSeverity;
+  severity: TagSeverity;
 }
 
 /**
@@ -161,7 +158,7 @@ export function getDaysUntilExpiryDisplay(
     days > 0 ? t('subscription.days.remaining', { days }) : t('subscription.days.expiresToday');
 
   // Severity logic from TenantSubscription.getDaysSeverity
-  let severity: PrimeNGTagSeverity;
+  let severity: TagSeverity;
   if (days <= 5) {
     severity = 'danger';
   } else if (days <= 15) {

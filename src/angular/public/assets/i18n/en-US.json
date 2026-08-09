@@ -1059,6 +1059,7 @@
   "dashboard.healthUnknown": "Unknown",
   "dashboard.last12Months": "Last 12 months",
   "dashboard.last7Days": "last 7 days",
+  "dashboard.loadError": "Dashboard data could not be loaded. Please try again.",
   "dashboard.monthlyTenants": "Monthly Tenant Registrations",
   "dashboard.monthlyUsers": "Monthly User Registrations",
   "dashboard.noTenants": "No tenants found yet.",

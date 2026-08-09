@@ -5,7 +5,7 @@
   />
 
   <!-- Loading skeleton -->
-  @if (directionsResource.isLoading() && !directionsResource.value()) {
+  @if (directionsResource.isLoading() && !directionsResource.hasValue()) {
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       @for (_ of [1, 2, 3, 4, 5, 6, 7, 8]; track $index) {
         <p-skeleton height="16rem" borderRadius="0.75rem" />
@@ -15,23 +15,29 @@
 
   <!-- Error state -->
   @if (directionsResource.error()) {
-    <p-message severity="error" icon="pi pi-exclamation-triangle" styleClass="w-full">
+    <p-message severity="error" icon="pi pi-exclamation-triangle" class="w-full">
       {{ t('aiStudioDirections.loadError') }}
     </p-message>
   }
 
-  @if (directionsResource.value()) {
+  @if (directionsResource.hasValue()) {
     @if (directions().length === 0) {
       <div class="flex flex-col items-center justify-center gap-3 py-12">
-        <i class="pi pi-inbox text-surface-300 text-5xl"></i>
-        <p class="text-surface-500 text-sm font-medium">{{ t('aiStudioDirections.empty') }}</p>
+        <i class="pi pi-inbox text-muted-color text-5xl"></i>
+        <p class="text-muted-color text-sm font-medium">{{ t('aiStudioDirections.empty') }}</p>
       </div>
     } @else {
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         @for (direction of directions(); track direction.key) {
           @let hasThumbnail = !!direction.thumbnailUrl;
+          @let thumbnailIcon =
+            busyKey() === direction.key
+              ? 'pi pi-spin pi-spinner'
+              : hasThumbnail
+                ? 'pi pi-refresh'
+                : 'pi pi-upload';
           <div
-            class="bg-surface-0 ring-surface-200 flex flex-col gap-3 rounded-xl p-4 ring-1"
+            class="bg-content ring-(--p-content-border-color) flex flex-col gap-3 rounded-xl p-4 ring-1"
             [class.opacity-60]="!direction.isActive"
           >
             <!-- Thumbnail -->
@@ -43,54 +49,60 @@
               />
             } @else {
               <div
-                class="bg-surface-100 text-surface-300 flex h-40 w-full flex-col items-center justify-center gap-2 rounded-lg"
+                class="bg-emphasis text-muted-color flex h-40 w-full flex-col items-center justify-center gap-2 rounded-lg"
               >
                 <i class="pi pi-image text-3xl"></i>
-                <span class="text-surface-400 text-xs">{{ t('aiStudioDirections.noThumbnail') }}</span>
+                <span class="text-muted-color text-xs">{{
+                  t('aiStudioDirections.noThumbnail')
+                }}</span>
               </div>
             }
 
             <!-- Identity -->
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <span class="text-surface-900 block truncate font-semibold">{{
+                <span class="text-color block truncate font-semibold">{{
                   direction.displayName
                 }}</span>
-                <span class="text-surface-400 block truncate font-mono text-xs">{{
+                <span class="text-muted-color block truncate font-mono text-xs">{{
                   direction.key
                 }}</span>
               </div>
               <p-tag [value]="'#' + direction.sortOrder" severity="secondary" />
             </div>
-            <p class="text-surface-500 line-clamp-2 min-h-10 text-sm leading-snug">
+            <p class="text-muted-color line-clamp-2 min-h-10 text-sm leading-snug">
               {{ direction.description }}
             </p>
 
             <!-- Actions -->
             <div
-              class="border-surface-100 mt-auto flex items-center justify-between gap-2 border-t pt-3"
+              class="border-surface mt-auto flex items-center justify-between gap-2 border-t pt-3"
             >
               <div class="flex items-center gap-1">
-                <p-button
-                  [icon]="hasThumbnail ? 'pi pi-refresh' : 'pi pi-upload'"
-                  [label]="t(hasThumbnail ? 'aiStudioDirections.replace' : 'aiStudioDirections.upload')"
+                <button
+                  pButton
                   size="small"
                   [text]="true"
-                  [loading]="busyKey() === direction.key"
                   [disabled]="busy()"
-                  (onClick)="pickThumbnail(direction)"
-                />
+                  (click)="pickThumbnail(direction)"
+                >
+                  <i [class]="thumbnailIcon"></i>
+                  {{ t(hasThumbnail ? 'aiStudioDirections.replace' : 'aiStudioDirections.upload') }}
+                </button>
                 @if (hasThumbnail) {
-                  <p-button
-                    icon="pi pi-trash"
+                  <button
+                    pButton
+                    iconOnly
                     size="small"
                     severity="danger"
                     [text]="true"
                     [disabled]="busy()"
                     [pTooltip]="t('aiStudioDirections.removeThumbnail')"
                     tooltipPosition="top"
-                    (onClick)="removeThumbnail(direction)"
-                  />
+                    (click)="removeThumbnail(direction)"
+                  >
+                    <i class="pi pi-trash"></i>
+                  </button>
                 }
               </div>
               <p-toggleswitch

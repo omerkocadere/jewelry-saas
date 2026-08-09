@@ -1,13 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import {
-  SubscriptionPlansClient,
-  SubscriptionStatus,
-  TenantDto,
-  TenantsClient,
-} from '@core/api/api-client';
+import { form } from '@angular/forms/signals';
+import type { GetAllTenantsParams, SubscriptionStatus, TenantDto } from '@core/api/models';
+import { SubscriptionPlansService } from '@core/api/subscription-plans/subscription-plans.service';
+import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
@@ -18,17 +15,17 @@ import {
   getSubscriptionStatusDisplay,
 } from '@features/admin/subscription/subscription.utils';
 import { UserManagement } from '@features/admin/user-management/user-management';
+import { SIGNAL_FORM } from '@shared/forms';
 import { FilterPanel, PageHeader } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { TooltipModule } from 'primeng/tooltip';
+import { Tooltip } from 'primeng/tooltip';
 import { CreateTenantDialog } from './create-tenant-dialog/create-tenant-dialog';
 import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
 
@@ -36,14 +33,14 @@ import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
   selector: 'app-tenants',
   imports: [
     DatePipe,
-    ReactiveFormsModule,
+    SIGNAL_FORM,
     ButtonModule,
     TableModule,
     TagModule,
     InputTextModule,
     FloatLabelModule,
     SelectModule,
-    TooltipModule,
+    Tooltip,
     NgxMaskPipe,
     PageHeader,
     CreateTenantDialog,
@@ -52,30 +49,36 @@ import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
     UserManagement,
     SubscriptionView,
     Card,
-    DialogModule,
     FilterPanel,
   ],
   providers: [TableState],
   templateUrl: './tenants.html',
 })
-export class Tenants implements OnInit {
-  private readonly fb = inject(FormBuilder);
-  private readonly api = inject(TenantsClient);
-  private readonly plansClient = inject(SubscriptionPlansClient);
+export class Tenants {
+  private readonly api = inject(TenantsService);
+  private readonly plansClient = inject(SubscriptionPlansService);
   private readonly confirmation = inject(ConfirmDialogHelper);
   readonly tenantsTable = inject(TableState<TenantDto>);
   protected readonly t = injectT();
 
-  readonly filterForm = this.fb.group({
-    searchTerm: [null],
-    subscriptionPlanId: [null as number | null],
-    subscriptionStatus: [null],
-  });
+  // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
+  // would let one screen's cleared values alias the next one's.
+  private static defaults() {
+    return {
+      searchTerm: '',
+      subscriptionPlanId: null as number | null,
+      subscriptionStatus: null as SubscriptionStatus | null,
+    };
+  }
+
+  /** The model *is* the criteria — `connectSource` takes a plain Signal, so no bridge is needed. */
+  private readonly criteria = signal(Tenants.defaults());
+  protected readonly filterForm = form(this.criteria);
 
   // Plan options loaded dynamically (plans are DB entities, not enums anymore)
   // activeOnly=true: backend filters inactive plans — no client-side filtering needed
   private readonly plansResource = rxResource({
-    stream: () => this.plansClient.getAll(true),
+    stream: () => this.plansClient.getAll({ activeOnly: true }),
   });
 
   readonly planOptions = computed(() =>
@@ -116,13 +119,19 @@ export class Tenants implements OnInit {
     })),
   );
 
-  ngOnInit(): void {
-    this.tenantsTable.withFilter(this.filterForm).connectSource((f, args) => {
-      return this.api.getAllTenants(
-        f.subscriptionPlanId ?? undefined,
-        f.subscriptionStatus ?? undefined,
-        ...args,
-      );
+  constructor() {
+    this.tenantsTable.connectSource({
+      criteria: this.criteria,
+      clear: () => this.criteria.set(Tenants.defaults()),
+      // The backend rejects a search term under 3 characters, so don't send one.
+      minLength: 3,
+      params: (f, page): GetAllTenantsParams => ({
+        ...page,
+        SearchTerm: f.searchTerm,
+        SubscriptionPlanId: f.subscriptionPlanId,
+        SubscriptionStatus: f.subscriptionStatus,
+      }),
+      fetch: (params) => this.api.getAllTenants(params),
     });
   }
 
@@ -143,11 +152,6 @@ export class Tenants implements OnInit {
   openSubscriptionDialog(tenant: TenantDto): void {
     this.selectedTenant.set(tenant);
     this.subscriptionDialogVisible.set(true);
-  }
-
-  onTenantSaved(): void {
-    this.editDialogVisible.set(false);
-    this.tenantsTable.reload();
   }
 
   deleteTenant(tenant: TenantDto): void {

@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { SubscriptionsClient } from '@core/api/api-client';
+import { SubscriptionsService } from '@core/api/subscriptions/subscriptions.service';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
@@ -21,9 +21,12 @@ import {
 /**
  * Subscription Payment Page - Always Accessible
  *
- * This page is accessible even when subscription is Inactive.
- * Users can view their subscription details and payment information.
+ * This page is accessible even when subscription is Inactive — `ApiErrorHandler` redirects here on
+ * any 402, which is why it carries no route guard: a role guard would bounce the user to /home and
+ * that page's own first request would bounce them straight back.
  *
+ * It is instead role-aware from the inside: the subscription detail comes from a TenantAdmin-only
+ * endpoint, so anyone else gets the "talk to your administrator" panel rather than a 403 toast.
  */
 @Component({
   selector: 'app-subscription-payment',
@@ -32,7 +35,7 @@ import {
   styleUrl: './payment.css',
 })
 export class SubscriptionPayment {
-  private readonly apiClient = inject(SubscriptionsClient);
+  private readonly apiClient = inject(SubscriptionsService);
   private readonly messageHelper = inject(ToastHelper);
   readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
@@ -60,13 +63,28 @@ export class SubscriptionPayment {
   // Contact information for support
   readonly supportContact = 'destek@kuyumsmart.com';
 
-  // rxResource for subscription data (Angular 21 pattern)
+  /**
+   * Whether this user may load the tenant's subscription at all.
+   *
+   * `GET subscriptions/tenant/{id}` is TenantAdmin/SuperAdmin-only on the backend, and this page is
+   * where the 402 handler drops *every* role when a tenant lapses — so for a StoreStaff the request
+   * was a guaranteed 403 toast on a page they never asked for. Mirrors `adminGuard`, which is what
+   * gates the rest of /admin.
+   */
+  protected readonly canViewSubscription = this.sessionStore.isTenantAdmin;
+
+  /**
+   * Undefined params leave the resource idle and the request unsent — that is the gate. It also
+   * covers the tenant-less session (SuperAdmin), which previously sent a literal `0` as the id.
+   */
   private readonly subscriptionResource = rxResource({
-    stream: () => {
-      const user = this.sessionStore.user();
-      const tenantId = user?.tenantId ?? 0;
-      return this.apiClient.getSubscriptionByTenant(tenantId);
+    params: () => {
+      if (!this.canViewSubscription()) return undefined;
+      // `?? undefined`, not `?? 0`: a tenant-less session reads null, and only `undefined` leaves
+      // the resource idle — `0` used to be sent as a real tenant id.
+      return this.sessionStore.user()?.tenantId ?? undefined;
     },
+    stream: ({ params: tenantId }) => this.apiClient.getSubscriptionByTenant(tenantId),
   });
 
   // Computed states

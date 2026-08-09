@@ -1,29 +1,27 @@
-import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
+import { form, maxLength, min } from '@angular/forms/signals';
+import type {
   CreateSubscriptionPlanCommand,
   SubscriptionPlanDto,
-  SubscriptionPlansClient,
   UpdateSubscriptionPlanCommand,
-} from '@core/api/api-client';
+} from '@core/api/models';
+import { SubscriptionPlansService } from '@core/api/subscription-plans/subscription-plans.service';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
-import { FieldErrors } from '@shared/components/field-errors/field-errors';
+import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
-import { FloatLabelModule } from 'primeng/floatlabel';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { SkeletonModule } from 'primeng/skeleton';
+import { AppDialog, PageHeader } from '@shared/ui';
+import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { Checkbox } from 'primeng/checkbox';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputNumber } from 'primeng/inputnumber';
+import { InputText } from 'primeng/inputtext';
+import { Skeleton } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
-import { TooltipModule } from 'primeng/tooltip';
-import { Observable, finalize } from 'rxjs';
+import { Tag } from 'primeng/tag';
+import { Tooltip } from 'primeng/tooltip';
 
 /**
  * Bit flags from `TenantModules` enum (backend). Serialized by System.Text.Json
@@ -33,167 +31,168 @@ import { Observable, finalize } from 'rxjs';
 const ALL_MODULES = ['Rfid', 'Ecommerce', 'EInvoice', 'Accounting'] as const;
 type OptionalModule = (typeof ALL_MODULES)[number];
 
+interface PlanFormModel {
+  name: string;
+  pricePerSeat: number | null;
+  defaultProductLimit: number | null;
+  modules: Record<OptionalModule, boolean>;
+}
+
+const splitModules = (value: string): string[] =>
+  value
+    .split(',')
+    .map((m) => m.trim())
+    .filter((m) => m.length > 0);
+
+/** The checkbox map for a plan's module string. `Core` is implicit and never gets a box. */
+function moduleFlags(enabledModules: string): Record<OptionalModule, boolean> {
+  const enabled = new Set(splitModules(enabledModules));
+  return Object.fromEntries(ALL_MODULES.map((m) => [m, enabled.has(m)])) as Record<
+    OptionalModule,
+    boolean
+  >;
+}
+
 @Component({
   selector: 'app-subscription-plans',
   templateUrl: './subscription-plans.html',
   imports: [
+    AppDialog,
     AppCurrencyPipe,
-    ReactiveFormsModule,
+    SIGNAL_FORM,
     PageHeader,
-    ButtonModule,
-    CardModule,
-    CheckboxModule,
-    DialogModule,
-    FloatLabelModule,
-    InputNumberModule,
-    InputTextModule,
-    SkeletonModule,
+    ButtonDirective,
+    Card,
+    Checkbox,
+    FloatLabel,
+    InputNumber,
+    InputText,
+    Skeleton,
     TableModule,
-    TagModule,
-    TooltipModule,
-    FieldErrors,
+    Tag,
+    Tooltip,
   ],
 })
 export class SubscriptionPlans {
-  private readonly api = inject(SubscriptionPlansClient);
+  private readonly api = inject(SubscriptionPlansService);
   /** App locale (bootstrap-resolved to the active language) for the locale-aware price input. */
   protected readonly locale = inject(LOCALE_ID);
-  private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
 
   protected readonly optionalModules = ALL_MODULES;
+  protected readonly formatModules = splitModules;
 
-  readonly plansResource = rxResource({ stream: () => this.api.getAll() });
-  readonly plans = computed<SubscriptionPlanDto[]>(() => this.plansResource.value() ?? []);
+  protected readonly plansResource = rxResource({ stream: () => this.api.getAll() });
+  // `hasValue()` guard: reading `value()` of an errored resource THROWS (ResourceValueError).
+  protected readonly plansLoaded = computed(() => this.plansResource.hasValue());
+  protected readonly plans = computed<SubscriptionPlanDto[]>(() =>
+    this.plansResource.hasValue() ? this.plansResource.value() : [],
+  );
 
-  readonly dialogVisible = signal(false);
-  readonly editingId = signal<number | null>(null);
-  readonly submitting = signal(false);
+  protected readonly dialogVisible = signal(false);
+  /** The plan being edited, or `null` to create one. */
+  private readonly editing = signal<SubscriptionPlanDto | null>(null);
+  protected readonly isEditMode = computed(() => this.editing() !== null);
 
-  readonly form = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(100)]],
-    pricePerSeat: [0, [Validators.required, Validators.min(1)]],
-    defaultProductLimit: this.fb.control<number | null>(null),
-    modules: this.fb.nonNullable.group(
-      Object.fromEntries(ALL_MODULES.map((m) => [m, false])) as Record<OptionalModule, boolean>,
-    ),
+  /**
+   * Module flags the backend returned that this screen has no checkbox for. Carried through an edit
+   * so saving an old plan from an outdated UI cannot silently strip a module added since.
+   */
+  private readonly unknownFlags = computed(() => {
+    const known = new Set<string>(['Core', ...ALL_MODULES]);
+    return splitModules(this.editing()?.enabledModules ?? '').filter((m) => !known.has(m));
   });
 
   /**
-   * Unknown module flags returned by the backend that the UI doesn't expose as
-   * checkboxes. We preserve them across edits so a SuperAdmin can't accidentally
-   * strip newly added modules just by saving an old plan with an outdated UI.
+   * Blank for a new plan, the selected one for an edit, and re-seeded every time the dialog opens —
+   * the component stays mounted between plans, so without this the next one opened would still show
+   * the previous one's values. `editing()` is read inside `computation`, which runs in a reactive
+   * context, so it is a dependency just like `source`.
    */
-  private readonly unknownFlags = signal<string[]>([]);
+  private readonly draft = linkedSignal({
+    source: this.dialogVisible,
+    computation: (): PlanFormModel => {
+      const plan = this.editing();
+      return {
+        name: plan?.name ?? '',
+        pricePerSeat: plan?.pricePerSeat ?? null,
+        defaultProductLimit: plan?.defaultProductLimit ?? null,
+        modules: moduleFlags(plan?.enabledModules ?? ''),
+      };
+    },
+  });
 
-  /** Parse a comma-separated module string into an OptionalModule[] (excluding Core). */
-  protected parseModules(value: string): OptionalModule[] {
-    return value
-      .split(',')
-      .map((m) => m.trim())
-      .filter((m): m is OptionalModule => (ALL_MODULES as readonly string[]).includes(m));
-  }
+  protected readonly planForm = form(
+    this.draft,
+    (path) => {
+      // Mirrors `CreateSubscriptionPlanCommandValidator` and `UpdateSubscriptionPlanCommandValidator`,
+      // which agree field for field.
+      requiredWhenTouched(path.name);
+      maxLength(path.name, 100);
 
-  /** Capture flags that are neither Core nor a known optional module. */
-  private extractUnknownFlags(value: string): string[] {
-    const known = new Set<string>(['Core', ...ALL_MODULES]);
-    return value
-      .split(',')
-      .map((m) => m.trim())
-      .filter((m) => m.length > 0 && !known.has(m));
-  }
+      requiredWhenTouched(path.pricePerSeat);
+      // The server says `GreaterThan(0m)`; a cent is the smallest amount a two-decimal currency
+      // input can produce. The old form's floor of 1 was its own invention and rejected valid prices.
+      min(path.pricePerSeat, 0.01);
 
-  protected formatModules(value: string): string[] {
-    return value
-      .split(',')
-      .map((m) => m.trim())
-      .filter((m) => m.length > 0);
-  }
+      // Empty means unlimited, which is why there is no `required` here — the server's own rule is
+      // `GreaterThan(0).When(DefaultProductLimit.HasValue)`.
+      min(path.defaultProductLimit, 1);
 
-  openCreate(): void {
-    this.editingId.set(null);
-    this.unknownFlags.set([]);
-    this.form.reset({
-      name: '',
-      pricePerSeat: 0,
-      defaultProductLimit: null,
-      modules: Object.fromEntries(ALL_MODULES.map((m) => [m, false])) as Record<
-        OptionalModule,
-        boolean
-      >,
-    });
-    this.dialogVisible.set(true);
-  }
+      // No rule on the module boxes: every combination is legal, and `Core` is added on save.
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const { name, pricePerSeat, defaultProductLimit, modules } = this.draft();
 
-  openEdit(plan: SubscriptionPlanDto): void {
-    this.editingId.set(plan.id);
-    this.unknownFlags.set(this.extractUnknownFlags(plan.enabledModules));
-    const enabled = new Set(this.parseModules(plan.enabledModules));
-    this.form.reset({
-      name: plan.name,
-      pricePerSeat: plan.pricePerSeat,
-      defaultProductLimit: plan.defaultProductLimit ?? null,
-      modules: Object.fromEntries(ALL_MODULES.map((m) => [m, enabled.has(m)])) as Record<
-        OptionalModule,
-        boolean
-      >,
-    });
-    this.dialogVisible.set(true);
-  }
+          const shared = {
+            name,
+            enabledModules: this.enabledModulesOf(modules),
+            // Non-null by validation — `submit()` touches the tree before it reads validity.
+            pricePerSeat: pricePerSeat!,
+            defaultProductLimit,
+          };
 
-  closeDialog(): void {
-    this.dialogVisible.set(false);
-  }
+          const plan = this.editing();
 
-  /** Build the comma-separated TenantModules string. Always include Core, preserve unknown flags. */
-  private buildModulesString(): string {
-    const selected = this.form.controls.modules.getRawValue();
-    const flags: string[] = ['Core'];
-    for (const m of ALL_MODULES) {
-      if (selected[m]) flags.push(m);
-    }
-    flags.push(...this.unknownFlags());
-    return flags.join(', ');
-  }
+          if (plan) {
+            const command: UpdateSubscriptionPlanCommand = { ...shared, id: plan.id };
 
-  save(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-    const raw = this.form.getRawValue();
-    const enabledModules = this.buildModulesString();
-    this.submitting.set(true);
+            const failure = await submitToApi(field, (o) => this.api.update(plan.id, command, o));
+            if (failure) return failure;
 
-    const id = this.editingId();
-    const obs$: Observable<unknown> =
-      id == null
-        ? this.api.create({
-            name: raw.name,
-            enabledModules,
-            pricePerSeat: raw.pricePerSeat,
-            defaultProductLimit: raw.defaultProductLimit,
-          } satisfies CreateSubscriptionPlanCommand)
-        : this.api.update(id, {
-            id,
-            name: raw.name,
-            enabledModules,
-            pricePerSeat: raw.pricePerSeat,
-            defaultProductLimit: raw.defaultProductLimit,
-          } satisfies UpdateSubscriptionPlanCommand);
+            this.toast.success(this.t('plans.updateSuccess'));
+          } else {
+            const command: CreateSubscriptionPlanCommand = shared;
 
-    obs$.pipe(finalize(() => this.submitting.set(false))).subscribe({
-      next: () => {
-        this.toast.success(this.t(id == null ? 'plans.createSuccess' : 'plans.updateSuccess'));
-        this.dialogVisible.set(false);
-        this.plansResource.reload();
+            const failure = await submitToApi(field, (o) => this.api.create(command, o));
+            if (failure) return failure;
+
+            this.toast.success(this.t('plans.createSuccess'));
+          }
+
+          this.dialogVisible.set(false);
+          this.plansResource.reload();
+          return undefined;
+        },
       },
-    });
+    },
+  );
+
+  protected openCreate(): void {
+    this.editing.set(null);
+    this.dialogVisible.set(true);
   }
 
-  toggleActive(plan: SubscriptionPlanDto): void {
+  protected openEdit(plan: SubscriptionPlanDto): void {
+    this.editing.set(plan);
+    this.dialogVisible.set(true);
+  }
+
+  protected toggleActive(plan: SubscriptionPlanDto): void {
     const target = !plan.isActive;
     this.confirm.confirmAction(() => this.api.setActive(plan.id, { isActive: target }), {
       header: this.t(target ? 'plans.activateTitle' : 'plans.deactivateTitle'),
@@ -209,5 +208,10 @@ export class SubscriptionPlans {
       }),
       onSuccess: () => this.plansResource.reload(),
     });
+  }
+
+  /** Always `Core`, plus the ticked boxes, plus whatever this screen cannot show. */
+  private enabledModulesOf(modules: Record<OptionalModule, boolean>): string {
+    return ['Core', ...ALL_MODULES.filter((m) => modules[m]), ...this.unknownFlags()].join(', ');
   }
 }

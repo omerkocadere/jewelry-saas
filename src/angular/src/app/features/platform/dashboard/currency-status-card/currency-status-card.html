@@ -2,7 +2,7 @@
   <div class="flex items-center justify-between mb-2">
     <div class="flex items-center gap-2">
       <i [class]="'pi pi-circle-fill text-xs ' + colors().icon"></i>
-      <span class="font-medium text-sm text-slate-700">{{ data().name }}</span>
+      <span class="font-medium text-sm text-color">{{ data().name }}</span>
     </div>
     <p-tag
       [value]="statusInfo().label"
@@ -19,22 +19,22 @@
   </div>
   <div class="space-y-1 text-sm">
     @if (data().rate) {
-      <div class="flex justify-between text-slate-700">
+      <div class="flex justify-between text-color">
         <span class="font-medium">{{ t('dashboard.buying') }}:</span>
-        <span class="font-semibold text-slate-800">{{
+        <span class="font-semibold text-color">{{
           data().rate!.buyingPrice | appCurrency: 'TRY'
         }}</span>
       </div>
-      <div class="flex justify-between text-slate-700">
+      <div class="flex justify-between text-color">
         <span class="font-medium">{{ t('dashboard.selling') }}:</span>
-        <span class="font-semibold text-slate-800">{{
+        <span class="font-semibold text-color">{{
           data().rate!.sellingPrice | appCurrency: 'TRY'
         }}</span>
       </div>
 
       <!-- Rejection Reason Warning -->
       @if (data().rejectionReason) {
-        <div class="flex items-center gap-2 text-amber-600">
+        <div class="flex items-center gap-2 text-accent-primary">
           <i class="pi pi-exclamation-circle text-sm"></i>
           <span class="text-sm font-semibold">{{ data().rejectionReason }}</span>
         </div>
@@ -43,7 +43,7 @@
       <!-- Deviation Percent -->
       @let devPct = data().deviationPercent;
       @if (devPct !== null && devPct !== undefined) {
-        <div class="flex items-center justify-between text-slate-600">
+        <div class="flex items-center justify-between text-muted-color">
           <span class="font-medium flex items-center gap-1">
             <i class="pi pi-chart-bar text-xs"></i>
             {{ t('dashboard.deviation') }}:
@@ -51,8 +51,8 @@
           <span
             [class]="
               devPct > 5 || devPct < -5
-                ? 'font-semibold text-amber-600'
-                : 'font-semibold text-slate-700'
+                ? 'font-semibold text-accent-primary'
+                : 'font-semibold text-color'
             "
           >
             {{ (devPct >= 0 ? '+' : '') + devPct.toFixed(2) }}%
@@ -61,12 +61,12 @@
       }
 
       <!-- Last Query Time -->
-      <div class="flex justify-between gap-x-2 pt-1 border-t border-slate-200 text-slate-700">
+      <div class="flex justify-between gap-x-2 pt-1 border-t border-surface text-color">
         <span class="font-medium flex items-center"> {{ t('dashboard.queryTime') }}: </span>
         <span class="ms-auto text-right">{{ data().rate!.queryDate | date: 'medium' }}</span>
       </div>
     } @else {
-      <p class="text-slate-500 font-medium italic">{{ t('dashboard.dataWaiting') }}</p>
+      <p class="text-muted-color font-medium italic">{{ t('dashboard.dataWaiting') }}</p>
     }
   </div>
 </div>

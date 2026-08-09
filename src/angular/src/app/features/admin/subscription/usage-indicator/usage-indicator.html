@@ -1,6 +1,6 @@
 <div class="usage-indicator">
   <div class="flex justify-between items-center mb-2">
-    <span class="text-sm font-medium text-gray-700">{{ label() }}</span>
+    <span class="text-sm font-medium text-color">{{ label() }}</span>
     <span class="text-sm font-semibold" [class]="'text-' + color() + '-500'">
       @if (isUnlimited()) {
         {{ current() }} {{ unit() }}
@@ -11,8 +11,8 @@
   </div>
 
   @if (!isUnlimited()) {
-    <p-progressBar [value]="percentage()" [showValue]="false" class="h-2" [color]="color()">
-    </p-progressBar>
+    <p-progressbar [value]="percentage()" [showValue]="false" class="h-2" [color]="color()">
+    </p-progressbar>
 
     @if (statusMessage()) {
       <p-message [severity]="severity()" class="mt-2 w-full text-sm"

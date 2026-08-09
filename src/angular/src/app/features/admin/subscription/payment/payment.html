@@ -26,30 +26,31 @@
         <p-card [header]="t('subscriptionView.statusCard')">
           <div class="space-y-2">
             <div class="grid grid-cols-2 gap-4 items-center">
-              <div class="text-gray-600">{{ t('subscriptionView.planLabel') }} :</div>
+              <div class="text-muted-color">{{ t('subscriptionView.planLabel') }} :</div>
+
               <div class="font-semibold">{{ data.plan.label }}</div>
             </div>
             <div class="grid grid-cols-2 gap-4 items-center">
-              <div class="text-gray-600">{{ t('subscriptionView.billingCycleLabel') }} :</div>
+              <div class="text-muted-color">{{ t('subscriptionView.billingCycleLabel') }} :</div>
               <div class="font-semibold">{{ data.billingCycle.label }}</div>
             </div>
             @if (data.paidUntilDate) {
               <div class="grid grid-cols-2 gap-4 items-center">
-                <div class="text-gray-600">{{ t('subscriptionView.paidUntilLabel') }} :</div>
+                <div class="text-muted-color">{{ t('subscriptionView.paidUntilLabel') }} :</div>
                 <div class="font-semibold">
                   {{ data.paidUntilDate | date: 'shortDate' }}
                 </div>
               </div>
             } @else if (data.isTrial && data.currentPeriodEnd) {
               <div class="grid grid-cols-2 gap-4 items-center">
-                <div class="text-gray-600">{{ t('subscriptionView.trialEndLabel') }} :</div>
-                <div class="font-semibold text-orange-600">
+                <div class="text-muted-color">{{ t('subscriptionView.trialEndLabel') }} :</div>
+                <div class="font-semibold text-accent-warn">
                   {{ data.currentPeriodEnd | date: 'shortDate' }}
                 </div>
               </div>
             }
             <div class="grid grid-cols-2 gap-4 items-center">
-              <div class="text-gray-600">{{ t('subscriptionView.statusLabel') }} :</div>
+              <div class="text-muted-color">{{ t('subscriptionView.statusLabel') }} :</div>
               <p-tag
                 [value]="data.status.label"
                 [severity]="data.status.severity"
@@ -58,7 +59,7 @@
               />
             </div>
             <div class="grid grid-cols-2 gap-4 items-center">
-              <div class="text-gray-600">{{ t('subscriptionView.remainingDaysLabel') }} :</div>
+              <div class="text-muted-color">{{ t('subscriptionView.remainingDaysLabel') }} :</div>
               <p-tag
                 [value]="data.daysUntilExpiryValue.label"
                 [severity]="data.daysUntilExpiryValue.severity"
@@ -67,12 +68,12 @@
               />
             </div>
             <div class="grid grid-cols-2 gap-4 items-center">
-              <div class="text-gray-600">{{ t('subscriptionView.accessLabel') }} :</div>
+              <div class="text-muted-color">{{ t('subscriptionView.accessLabel') }} :</div>
               <p-tag [value]="data.accessLevel" [rounded]="true" class="max-w-48 p-0" />
             </div>
             @if (data.isTrial) {
               <div>
-                <p-message severity="info" styleClass="w-full text-sm">{{
+                <p-message severity="info" class="w-full text-sm">{{
                   t('subscriptionView.trialMessage')
                 }}</p-message>
               </div>
@@ -111,40 +112,42 @@
       <div class="space-y-4">
         <p-card [header]="t('paymentPage.bankDetails')">
           <div class="space-y-3">
-            <div class="flex justify-between items-center p-3 bg-surface-50 rounded">
+            <div class="flex justify-between items-center p-3 bg-page rounded">
               <div>
-                <div class="text-sm text-surface-600">{{ t('paymentPage.bankName') }}</div>
+                <div class="text-sm text-muted-color">{{ t('paymentPage.bankName') }}</div>
                 <div class="font-semibold">{{ bankDetails.bankName }}</div>
               </div>
             </div>
 
-            <div class="flex justify-between items-center p-3 bg-surface-50 rounded">
+            <div class="flex justify-between items-center p-3 bg-page rounded">
               <div class="flex-1">
-                <div class="text-sm text-surface-600">{{ t('paymentPage.iban') }}</div>
+                <div class="text-sm text-muted-color">{{ t('paymentPage.iban') }}</div>
                 <div class="font-mono font-semibold">{{ bankDetails.iban }}</div>
               </div>
-              <p-button
-                icon="pi pi-copy"
-                [label]="t('paymentPage.copy')"
+              <button
+                pButton
                 [text]="true"
                 size="small"
-                (onClick)="copyIban()"
-              />
+                (click)="copyIban()"
+              >
+                <i class="pi pi-copy"></i>
+                {{ t('paymentPage.copy') }}
+              </button>
             </div>
 
-            <div class="flex justify-between items-center p-3 bg-surface-50 rounded">
+            <div class="flex justify-between items-center p-3 bg-page rounded">
               <div>
-                <div class="text-sm text-surface-600">{{ t('paymentPage.accountHolder') }}</div>
+                <div class="text-sm text-muted-color">{{ t('paymentPage.accountHolder') }}</div>
                 <div class="font-semibold">{{ bankDetails.accountHolder }}</div>
               </div>
             </div>
 
             <p-message severity="warn">
               <div>
-                <div class="text-sm text-primary-800 font-medium">
+                <div class="text-sm text-accent-primary font-medium">
                   {{ t('paymentPage.descriptionImportant') }}
                 </div>
-                <div class="font-mono text-sm mt-1 text-gray-700">
+                <div class="font-mono text-sm mt-1 text-color">
                   {{ bankDetails.recipientDescription() }}
                 </div>
               </div>
@@ -155,15 +158,15 @@
         <p-card [header]="t('paymentPage.instructions')">
           <ol class="list-decimal list-inside space-y-2">
             @for (instruction of paymentInstructions(); track $index) {
-              <li class="text-surface-700">{{ instruction }}</li>
+              <li class="text-color">{{ instruction }}</li>
             }
           </ol>
 
-          <div class="mt-4 pt-4 border-t border-surface-200">
+          <div class="mt-4 pt-4 border-t border-surface">
             <div class="flex items-center gap-2 text-sm">
-              <i class="pi pi-info-circle text-primary-500"></i>
+              <i class="pi pi-info-circle text-accent-primary"></i>
               <span>{{ t('paymentPage.support') }}
-                <a [href]="'mailto:' + supportContact" class="text-primary-600 hover:underline">{{
+                <a [href]="'mailto:' + supportContact" class="text-accent-primary hover:underline">{{
                   supportContact
                 }}</a></span>
             </div>
@@ -172,7 +175,13 @@
       </div>
       -->
     </div>
+  } @else if (!canViewSubscription()) {
+    <!-- Landed here from the 402 redirect without the role that can read the subscription. Says who
+         to talk to instead of the "no subscription information" dead end that a 403 produced. -->
+    <p-message severity="info" class="w-full">{{
+      t('subscription.banner.contactAdmin')
+    }}</p-message>
   } @else {
-    <p-message severity="info" styleClass="w-full">{{ t('paymentPage.noInfo') }}</p-message>
+    <p-message severity="info" class="w-full">{{ t('paymentPage.noInfo') }}</p-message>
   }
 </div>

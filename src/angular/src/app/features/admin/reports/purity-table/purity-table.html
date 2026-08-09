@@ -1,23 +1,23 @@
 <p-card>
   <ng-template #header>
     <div class="p-4 pb-0">
-      <h4 class="text-base font-semibold text-surface-700 m-0">{{ title() }}</h4>
+      <h4 class="text-base font-semibold text-color m-0">{{ title() }}</h4>
     </div>
   </ng-template>
   <p-table [value]="rows()" size="small" sortField="purity" [sortOrder]="1">
     <ng-template #header>
       <tr>
         <th scope="col" pSortableColumn="purity">
-          {{ t('reports.columnPurity') }} <p-sortIcon field="purity" />
+          {{ t('reports.columnPurity') }} <p-sorticon field="purity" />
         </th>
         <th scope="col" class="text-right" pSortableColumn="productCount">
-          {{ t('reports.columnProductCount') }} <p-sortIcon field="productCount" />
+          {{ t('reports.columnProductCount') }} <p-sorticon field="productCount" />
         </th>
         <th scope="col" class="text-right" pSortableColumn="grossWeightGrams">
-          {{ t('reports.columnGrossWeight') }} <p-sortIcon field="grossWeightGrams" />
+          {{ t('reports.columnGrossWeight') }} <p-sorticon field="grossWeightGrams" />
         </th>
         <th scope="col" class="text-right" pSortableColumn="pureMetalGrams">
-          {{ pureColumnLabel() }} <p-sortIcon field="pureMetalGrams" />
+          {{ pureColumnLabel() }} <p-sorticon field="pureMetalGrams" />
         </th>
       </tr>
     </ng-template>
@@ -30,7 +30,7 @@
       </tr>
     </ng-template>
     <ng-template #footer>
-      <tr class="font-bold bg-surface-50">
+      <tr class="font-bold bg-page">
         <td>{{ t('common.total') }}</td>
         <td class="text-right tabular-nums">{{ totalProducts() | number }}</td>
         <td class="text-right tabular-nums">{{ totalGrossGrams() | gram }}</td>
@@ -39,7 +39,7 @@
     </ng-template>
     <ng-template #emptymessage>
       <tr>
-        <td colspan="4" class="text-center text-surface-500 py-4">
+        <td colspan="4" class="text-center text-muted-color py-4">
           {{ t('reports.noDataFound') }}
         </td>
       </tr>

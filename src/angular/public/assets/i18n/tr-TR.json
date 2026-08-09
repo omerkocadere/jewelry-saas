@@ -1059,6 +1059,7 @@
   "dashboard.healthUnknown": "Bilinmiyor",
   "dashboard.last12Months": "Son 12 ay",
   "dashboard.last7Days": "son 7 gün",
+  "dashboard.loadError": "Dashboard verileri yüklenemedi. Lütfen tekrar deneyin.",
   "dashboard.monthlyTenants": "Aylık Kiracı Kayıtları",
   "dashboard.monthlyUsers": "Aylık Kullanıcı Kayıtları",
   "dashboard.noTenants": "Henüz kiracı bulunmuyor.",

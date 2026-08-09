@@ -1,22 +1,29 @@
-import { Component, computed, inject, input, model, output, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { BillingCycle, CreateTenantCommand, DisplayCurrency, TenantsClient } from '@core/api/api-client';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  LOCALE_ID,
+  linkedSignal,
+  model,
+  output,
+} from '@angular/core';
+import { email, form, maxLength, min, minLength } from '@angular/forms/signals';
+import type { BillingCycle, CreateTenantCommand, DisplayCurrency } from '@core/api/models';
+import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { getBillingCycleOptions } from '@features/admin/subscription/subscription.utils';
-import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
-import { DialogHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
-import { FloatLabelModule } from 'primeng/floatlabel';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { Password } from 'primeng/password';
-import { SelectModule } from 'primeng/select';
+import { SIGNAL_FORM, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { AppDialog } from '@shared/ui';
+import { Checkbox } from 'primeng/checkbox';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputNumber } from 'primeng/inputnumber';
+import { InputPassword } from 'primeng/inputpassword';
+import { InputText } from 'primeng/inputtext';
+import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
-import { finalize } from 'rxjs';
 
 /**
  * SuperAdmin "New Tenant" dialog — provisions tenant + settings + admin user + first store +
@@ -26,90 +33,115 @@ import { finalize } from 'rxjs';
 @Component({
   selector: 'app-create-tenant-dialog',
   imports: [
-    ReactiveFormsModule,
-    DialogModule,
-    ButtonModule,
-    InputTextModule,
-    InputNumberModule,
-    FloatLabelModule,
-    CheckboxModule,
-    Password,
-    SelectModule,
+    AppDialog,
+    Checkbox,
+    FloatLabel,
+    InputNumber,
+    InputPassword,
+    InputText,
+    Select,
     SelectButton,
-    FieldErrors,
-    DialogHeader,
+    SIGNAL_FORM,
   ],
   templateUrl: './create-tenant-dialog.html',
 })
 export class CreateTenantDialog {
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly api = inject(TenantsClient);
-  private readonly messageHelper = inject(ToastHelper);
+  /** Feeds p-inputnumber so number parsing follows the app locale, not the browser's. */
+  protected readonly locale = inject(LOCALE_ID);
+
+  private readonly api = inject(TenantsService);
+  private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
-  visible = model.required<boolean>();
-  planOptions = input.required<{ label: string; value: number }[]>();
-  saved = output<void>();
-
-  readonly loading = signal(false);
+  readonly visible = model.required<boolean>();
+  readonly planOptions = input.required<{ label: string; value: number }[]>();
+  readonly saved = output<void>();
 
   protected readonly currencyOptions = CURRENCY_OPTIONS;
   protected readonly billingCycleOptions = computed(() => getBillingCycleOptions(this.t));
 
-  readonly form = this.fb.group({
-    tenantName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(200)]],
-    storeName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(200)]],
-    adminEmail: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
-    adminPassword: ['', [Validators.required, Validators.minLength(6)]],
-    adminFirstName: ['', [Validators.maxLength(50)]],
-    adminLastName: ['', [Validators.maxLength(50)]],
-    preferredCurrency: ['TRY' as DisplayCurrency, [Validators.required]],
-    planId: [null as number | null, [Validators.required]],
-    billingCycle: ['Monthly' as BillingCycle, [Validators.required]],
-    seatCount: [1, [Validators.required, Validators.min(1)]],
-    isTrial: [true],
+  /**
+   * Blank again every time the dialog opens — the component stays mounted between tenants, so
+   * without this the next admin to open it would find the previous provisioning still typed in.
+   */
+  private readonly draft = linkedSignal({
+    source: this.visible,
+    computation: () => ({
+      tenantName: '',
+      storeName: '',
+      adminEmail: '',
+      adminPassword: '',
+      adminFirstName: '',
+      adminLastName: '',
+      preferredCurrency: 'TRY' as DisplayCurrency,
+      planId: null as number | null,
+      billingCycle: 'Monthly' as BillingCycle,
+      seatCount: 1 as number | null,
+      isTrial: true,
+    }),
   });
 
-  onSubmit(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
+  protected readonly createForm = form(
+    this.draft,
+    (path) => {
+      // Bounds mirror `CreateTenantCommandValidator`. The two-character floors on the names are the
+      // UI's own — the server only says `NotEmpty()` — and are carried over from the reactive form.
+      requiredWhenTouched(path.tenantName);
+      minLength(path.tenantName, 2);
+      maxLength(path.tenantName, 200);
 
-    this.loading.set(true);
-    const formValue = this.form.getRawValue();
+      requiredWhenTouched(path.storeName);
+      minLength(path.storeName, 2);
+      maxLength(path.storeName, 200);
 
-    const command: CreateTenantCommand = {
-      tenantName: formValue.tenantName,
-      storeName: formValue.storeName,
-      adminEmail: formValue.adminEmail,
-      adminPassword: formValue.adminPassword,
-      adminFirstName: formValue.adminFirstName || null,
-      adminLastName: formValue.adminLastName || null,
-      preferredCurrency: formValue.preferredCurrency,
-      planId: formValue.planId!,
-      billingCycle: formValue.billingCycle,
-      seatCount: formValue.seatCount,
-      isTrial: formValue.isTrial,
-    };
+      requiredWhenTouched(path.adminEmail);
+      email(path.adminEmail);
+      maxLength(path.adminEmail, 256);
 
-    this.api
-      .createTenant(command)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: () => {
-          this.messageHelper.success(this.t('tenantList.createSuccess'));
+      // `NotEmpty().MinimumLength(6)`, which is also what `IdentityServiceExtensions` enforces.
+      newPassword(path.adminPassword);
+
+      maxLength(path.adminFirstName, 50);
+      maxLength(path.adminLastName, 50);
+
+      requiredWhenTouched(path.planId);
+
+      requiredWhenTouched(path.seatCount);
+      min(path.seatCount, 1);
+
+      // No rule on the currency or the billing cycle: both are seeded, the `p-selectbutton` is
+      // `[allowEmpty]="false"` and the cycle's `p-select` has no clear button, so neither can be
+      // emptied and a `required` on them could never fire.
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const draft = this.draft();
+
+          const command: CreateTenantCommand = {
+            tenantName: draft.tenantName,
+            storeName: draft.storeName,
+            adminEmail: draft.adminEmail,
+            adminPassword: draft.adminPassword,
+            adminFirstName: draft.adminFirstName || null,
+            adminLastName: draft.adminLastName || null,
+            preferredCurrency: draft.preferredCurrency,
+            // Non-null by validation — `submit()` touches the tree before it reads validity.
+            planId: draft.planId!,
+            billingCycle: draft.billingCycle,
+            seatCount: draft.seatCount!,
+            isTrial: draft.isTrial,
+          };
+
+          const failure = await submitToApi(field, (o) => this.api.createTenant(command, o));
+          if (failure) return failure;
+
+          this.toast.success(this.t('tenantList.createSuccess'));
           this.visible.set(false);
           this.saved.emit();
+          return undefined;
         },
-      });
-  }
-
-  onCancel(): void {
-    this.visible.set(false);
-  }
-
-  onHide(): void {
-    this.form.reset();
-  }
+      },
+    },
+  );
 }

@@ -1,39 +1,43 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('tenantList.title')" [subtitle]="t('tenantList.subtitle')">
     <ng-template #actions>
-      <p-button
-        [label]="t('tenantList.newTenant')"
-        icon="pi pi-plus"
-        (onClick)="openCreateDialog()"
-      />
+      <button pButton (click)="openCreateDialog()">
+        <i class="pi pi-plus"></i>
+        {{ t('tenantList.newTenant') }}
+      </button>
     </ng-template>
   </app-page-header>
 
   <!-- Filters -->
   <app-filter-panel>
-    <form [formGroup]="filterForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <form [formRoot]="filterForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
       <!-- Search Term -->
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
-          <input pInputText id="searchTerm" formControlName="searchTerm" class="w-full" />
+          <input pInputText id="searchTerm" fluid [formField]="filterForm.searchTerm" />
           <label for="searchTerm">{{ t('tenantList.searchPlaceholder') }}</label>
         </p-floatlabel>
       </div>
 
       <!-- Subscription Plan Filter -->
+      <!-- `ariaLabelledBy` is what names a p-select: `inputId` lands on the span carrying the
+           combobox role, and an HTML `for` binds only to labelable elements. The `<label>` element
+           itself has to stay, because the float-label CSS selects `.p-floatlabel label`. -->
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-select
-            id="subscriptionPlanId"
-            formControlName="subscriptionPlanId"
+            inputId="subscriptionPlanId"
+            ariaLabelledBy="subscriptionPlanIdLabel"
             [options]="planOptions()"
             optionLabel="label"
             optionValue="value"
-            class="w-full"
+            fluid
             [showClear]="true"
-            appendTo="body"
+            [formField]="filterForm.subscriptionPlanId"
           />
-          <label for="subscriptionPlanId">{{ t('tenantList.planFilter') }}</label>
+          <label id="subscriptionPlanIdLabel" for="subscriptionPlanId">{{
+            t('tenantList.planFilter')
+          }}</label>
         </p-floatlabel>
       </div>
 
@@ -41,16 +45,18 @@
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-select
-            id="subscriptionStatus"
-            formControlName="subscriptionStatus"
+            inputId="subscriptionStatus"
+            ariaLabelledBy="subscriptionStatusLabel"
             [options]="statusOptions()"
             optionLabel="label"
             optionValue="value"
-            class="w-full"
+            fluid
             [showClear]="true"
-            appendTo="body"
+            [formField]="filterForm.subscriptionStatus"
           />
-          <label for="subscriptionStatus">{{ t('tenantList.statusFilter') }}</label>
+          <label id="subscriptionStatusLabel" for="subscriptionStatus">{{
+            t('tenantList.statusFilter')
+          }}</label>
         </p-floatlabel>
       </div>
     </form>
@@ -63,21 +69,21 @@
       [value]="enrichedTenants()"
       [lazy]="true"
       [paginator]="true"
-      [rows]="tenantsTable.pageSize()"
+      [(rows)]="tenantsTable.pageSize"
+      [(first)]="tenantsTable.first"
       [totalRecords]="tenantsTable.totalCount()"
-      [first]="tenantsTable.first()"
       [loading]="tenantsTable.status() === 'loading'"
       [rowsPerPageOptions]="[10, 25, 50]"
       [showCurrentPageReport]="true"
       [currentPageReportTemplate]="t('tenantList.pageReport')"
-      (onLazyLoad)="tenantsTable.onLazyLoad($event)"
+      (onSort)="tenantsTable.onSort($event)"
       [tableStyle]="{ 'min-width': '60rem' }"
       size="small"
     >
       <ng-template #header>
         <tr>
           <th pSortableColumn="Name" scope="col">
-            {{ t('tenantList.columnName') }} <p-sortIcon field="Name" />
+            {{ t('tenantList.columnName') }} <p-sorticon field="Name" />
           </th>
           <th scope="col">{{ t('tenantList.columnContact') }}</th>
           <th style="width: 6rem" class="text-center" scope="col">
@@ -91,7 +97,7 @@
           </th>
           <th pSortableColumn="Created" style="width: 9rem" scope="col">
             <span class="whitespace-nowrap">
-              {{ t('tenantList.columnCreated') }} <p-sortIcon field="Created"
+              {{ t('tenantList.columnCreated') }} <p-sorticon field="Created"
             /></span>
           </th>
           <th style="width: 12rem" class="text-center" scope="col">{{ t('common.actions') }}</th>
@@ -104,7 +110,7 @@
           <td>
             <div class="flex flex-col gap-1">
               <div class="flex items-center gap-2">
-                <span class="font-semibold text-surface-900">{{ tenant.name }}</span>
+                <span class="font-semibold text-color">{{ tenant.name }}</span>
                 @if (tenant.isVip) {
                   <p-tag
                     [value]="t('tenantList.vipBadge')"
@@ -125,13 +131,13 @@
             <div class="flex flex-col gap-1 text-sm">
               @if (tenant.contactEmail) {
                 <div class="flex items-center gap-2">
-                  <i class="pi pi-envelope text-surface-500"></i>
+                  <i class="pi pi-envelope text-muted-color"></i>
                   <span>{{ tenant.contactEmail }}</span>
                 </div>
               }
               @if (tenant.contactPhone) {
                 <div class="flex items-center gap-2">
-                  <i class="pi pi-phone text-surface-500"></i>
+                  <i class="pi pi-phone text-muted-color"></i>
                   <span>{{ tenant.contactPhone | mask: '(000) 000-0000' }}</span>
                 </div>
               }
@@ -141,7 +147,7 @@
           <!-- Store Count -->
           <td class="text-center">
             <span
-              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary-50 text-primary-700 font-semibold"
+              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-accent-primary-surface text-accent-primary font-semibold"
             >
               {{ tenant.storeCount }}
             </span>
@@ -150,7 +156,7 @@
           <!-- User Count -->
           <td class="text-center">
             <span
-              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-blue-50 text-blue-700 font-semibold"
+              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-accent-info-surface text-accent-info font-semibold"
             >
               {{ tenant.userCount }}
             </span>
@@ -172,7 +178,7 @@
                 />
                 <!-- Days Until Expiry (if available) -->
                 @if (tenant.daysDisplay.label) {
-                  <span class="text-xs text-surface-500">{{ tenant.daysDisplay.label }}</span>
+                  <span class="text-xs text-muted-color">{{ tenant.daysDisplay.label }}</span>
                 }
               </div>
             } @else {
@@ -189,48 +195,60 @@
           <td class="text-center">
             <div class="flex items-center justify-center gap-2">
               <!-- Subscription Button -->
-              <p-button
-                icon="pi pi-credit-card"
+              <button
+                pButton
+                iconOnly
                 [text]="true"
                 [raised]="true"
                 size="small"
                 severity="help"
-                (onClick)="openSubscriptionDialog(tenant)"
+                (click)="openSubscriptionDialog(tenant)"
                 [pTooltip]="t('tenantList.subscriptionAction')"
-              />
+              >
+                <i class="pi pi-credit-card"></i>
+              </button>
 
               <!-- Users Button -->
-              <p-button
-                icon="pi pi-users"
+              <button
+                pButton
+                iconOnly
                 [text]="true"
                 [raised]="true"
                 size="small"
                 severity="info"
-                (onClick)="openTenantUsersDialog(tenant)"
+                (click)="openTenantUsersDialog(tenant)"
                 [pTooltip]="t('tenantList.usersAction')"
-              />
+              >
+                <i class="pi pi-users"></i>
+              </button>
 
               <!-- Edit Button -->
-              <p-button
-                icon="pi pi-pencil"
+              <button
+                pButton
+                iconOnly
                 [text]="true"
                 [raised]="true"
                 size="small"
                 severity="secondary"
-                (onClick)="openEditDialog(tenant)"
+                (click)="openEditDialog(tenant)"
                 [pTooltip]="t('tenantList.editAction')"
-              />
+              >
+                <i class="pi pi-pencil"></i>
+              </button>
 
               <!-- Delete Button -->
-              <p-button
-                icon="pi pi-trash"
+              <button
+                pButton
+                iconOnly
                 [text]="true"
                 [raised]="true"
                 size="small"
                 severity="danger"
-                (onClick)="deleteTenant(tenant)"
+                (click)="deleteTenant(tenant)"
                 [pTooltip]="t('tenantList.deleteAction')"
-              />
+              >
+                <i class="pi pi-trash"></i>
+              </button>
             </div>
           </td>
         </tr>
@@ -240,8 +258,8 @@
         <tr>
           <td colspan="7" class="text-center py-8">
             <div class="flex flex-col items-center gap-3">
-              <i class="pi pi-inbox text-4xl text-surface-400"></i>
-              <p class="text-surface-600">{{ t('tenantList.emptyMessage') }}</p>
+              <i class="pi pi-inbox text-4xl text-muted-color"></i>
+              <p class="text-muted-color">{{ t('tenantList.emptyMessage') }}</p>
             </div>
           </td>
         </tr>
@@ -257,19 +275,27 @@
   (saved)="tenantsTable.reload()"
 />
 
-<!-- Edit Dialog -->
-<app-tenant-form-dialog
-  [(visible)]="editDialogVisible"
-  [tenant]="selectedTenant()!"
-  (saved)="onTenantSaved()"
-/>
+<!-- Edit Dialog. Mounted only once a row has been picked: the dialog reads `tenant` to seed its
+     model as soon as it exists, and there is no tenant to read before then. -->
+@if (selectedTenant(); as tenant) {
+  <app-tenant-form-dialog
+    [(visible)]="editDialogVisible"
+    [tenant]="tenant"
+    (saved)="tenantsTable.reload()"
+  />
+}
 
 <!-- User Management Dialog -->
-<app-user-management
-  [isModal]="true"
-  [(visible)]="tenantUsersDialogVisible"
-  [tenantId]="selectedTenant()?.id"
-/>
+<!-- @defer for the same reason as the subscription dialog below: the component's resources key on
+     `tenantId`, not on `visible`, so mounting it eagerly fetched the selected tenant's users and
+     usage every time a tenant was picked for anything — with the dialog closed. -->
+@defer (when tenantUsersDialogVisible()) {
+  <app-user-management
+    [isModal]="true"
+    [(visible)]="tenantUsersDialogVisible"
+    [tenantId]="selectedTenant()?.id"
+  />
+}
 
 <!-- Subscription View Dialog -->
 <!-- @defer delays component instantiation until first open; once loaded it stays alive

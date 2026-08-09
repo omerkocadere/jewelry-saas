@@ -1,17 +1,20 @@
+import { HttpContext } from '@angular/common/http';
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { AiStudioDirectionsClient, DirectionDto } from '@core/api/api-client';
-import { CoreContext } from '@core/context/core.context';
+import { AiStudioDirectionsService } from '@core/api/ai-studio-directions/ai-studio-directions.service';
+import type { DirectionDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-import { TooltipModule } from 'primeng/tooltip';
-import { finalize } from 'rxjs';
+import { Tooltip } from 'primeng/tooltip';
+import { lastValueFrom } from 'rxjs';
 
 /**
  * SuperAdmin creative-direction catalog management (/platform/ai-studio-directions): the operational side
@@ -35,19 +38,37 @@ import { finalize } from 'rxjs';
     SkeletonModule,
     TagModule,
     ToggleSwitch,
-    TooltipModule,
+    Tooltip,
   ],
 })
 export class AiStudioDirections {
-  private readonly api = inject(AiStudioDirectionsClient);
-  private readonly core = inject(CoreContext);
+  private readonly api = inject(AiStudioDirectionsService);
+  private readonly toast = inject(ToastHelper);
+  private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
 
-  /** Full catalog including deactivated directions — the admin manages all of them. */
-  readonly directionsResource = rxResource({ stream: () => this.api.getDirections(false) });
+  /**
+   * Full catalog including deactivated directions — the admin manages all of them.
+   *
+   * The toast is suppressed because the template surfaces a failure inline off `error()`; without it
+   * the same failure hits the user twice. Same call, same reason, as the storefront-side
+   * `ai-studio-direction-catalog`.
+   */
+  readonly directionsResource = rxResource({
+    stream: () =>
+      this.api.getDirections(
+        { activeOnly: false },
+        { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') },
+      ),
+  });
 
+  // `hasValue()` and never a bare `value()`: reading the value of an errored resource THROWS
+  // (ResourceValueError), and this is read while the template renders — see the same guard on the
+  // storefront-side catalog in `ai-studio-direction-catalog.ts`.
   protected readonly directions = computed(() =>
-    [...(this.directionsResource.value() ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
+    this.directionsResource.hasValue()
+      ? [...this.directionsResource.value()].sort((a, b) => a.sortOrder - b.sortOrder)
+      : [],
   );
 
   /** Direction key with an in-flight call (upload/toggle) — drives its spinner and disables its controls. */
@@ -65,7 +86,7 @@ export class AiStudioDirections {
     this.fileInput().nativeElement.click();
   }
 
-  protected onThumbnailChange(event: Event): void {
+  protected async onThumbnailChange(event: Event): Promise<void> {
     const inputEl = event.target as HTMLInputElement;
     const file = inputEl.files?.[0];
     inputEl.value = ''; // allow re-picking the same file (e.g. replace with an edited version)
@@ -74,45 +95,54 @@ export class AiStudioDirections {
     if (!file || !key) return;
 
     this.busyKey.set(key);
-    this.api
-      .uploadDirectionThumbnail(key, { data: file, fileName: file.name })
-      .pipe(finalize(() => this.busyKey.set(null)))
-      .subscribe({
-        // Errors are toasted by the global interceptor; nothing to roll back on this path.
-        next: (thumbnailUrl) => {
-          this.core.msg.success(this.t('aiStudioDirections.thumbnailUploaded', { key }));
-          this.patchDirection(key, { thumbnailUrl });
-        },
-      });
+    try {
+      const thumbnailUrl = await lastValueFrom(this.api.uploadDirectionThumbnail(key, { file }));
+      this.toast.success(this.t('aiStudioDirections.thumbnailUploaded', { key }));
+      this.patchDirection(key, { thumbnailUrl });
+    } catch {
+      // Toasted by the global interceptor; nothing to roll back on this path.
+    } finally {
+      this.busyKey.set(null);
+    }
   }
 
   protected removeThumbnail(direction: DirectionDto): void {
-    this.core.confirm.confirmRemove(() => this.api.removeDirectionThumbnail(direction.key), {
+    this.confirm.confirmRemove(() => this.api.removeDirectionThumbnail(direction.key), {
       header: this.t('aiStudioDirections.removeThumbnailHeader'),
       message: this.t('aiStudioDirections.removeThumbnailMessage', { name: direction.displayName }),
-      successMessage: this.t('aiStudioDirections.thumbnailRemoved', { name: direction.displayName }),
+      successMessage: this.t('aiStudioDirections.thumbnailRemoved', {
+        name: direction.displayName,
+      }),
       onSuccess: () => this.patchDirection(direction.key, { thumbnailUrl: null }),
     });
   }
 
-  /** ToggleSwitch is one-way bound (never mutates the DTO itself) — the local write happens only once the
-   * server confirms it, and is reverted on failure (mirrors the retired scenes-admin's toggle). */
-  protected toggleActive(direction: DirectionDto, isActive: boolean): void {
+  /**
+   * The switch is one-way bound to the DTO, so **the DTO has to move for the control to follow** —
+   * and it has to move on the way in, not only on the way out.
+   *
+   * Writing only after the server confirms looks like the safe order, but it silently breaks the
+   * failure path: the DTO still holds the old value while the control is already flipped, so
+   * writing the old value back changes no boolean, `ngModel` never calls `writeValue`, and the
+   * switch keeps showing the state the server just refused. Applying first makes both writes real.
+   */
+  protected async toggleActive(direction: DirectionDto, isActive: boolean): Promise<void> {
     this.busyKey.set(direction.key);
-    this.api
-      .setDirectionActive(direction.key, { isActive })
-      .pipe(finalize(() => this.busyKey.set(null)))
-      .subscribe({
-        next: () => {
-          this.core.msg.success(
-            this.t(isActive ? 'aiStudioDirections.activated' : 'aiStudioDirections.deactivated', {
-              name: direction.displayName,
-            }),
-          );
-          this.patchDirection(direction.key, { isActive });
-        },
-        error: () => this.patchDirection(direction.key, { isActive: !isActive }),
-      });
+    this.patchDirection(direction.key, { isActive });
+
+    try {
+      await lastValueFrom(this.api.setDirectionActive(direction.key, { isActive }));
+      this.toast.success(
+        this.t(isActive ? 'aiStudioDirections.activated' : 'aiStudioDirections.deactivated', {
+          name: direction.displayName,
+        }),
+      );
+    } catch {
+      // Toasted by the global interceptor; the switch snapping back carries the rest.
+      this.patchDirection(direction.key, { isActive: !isActive });
+    } finally {
+      this.busyKey.set(null);
+    }
   }
 
   /** Patches one direction in the resource's local list from an endpoint's own response — no round-trip

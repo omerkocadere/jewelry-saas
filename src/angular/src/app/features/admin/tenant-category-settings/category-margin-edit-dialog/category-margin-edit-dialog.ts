@@ -16,10 +16,10 @@ import type {
 } from '@core/api/models';
 import { TenantCategorySettingsService } from '@core/api/tenant-category-settings/tenant-category-settings.service';
 import { injectT } from '@core/i18n';
-import { getPricingModeOptions } from '@features/products/product-list/product-helpers';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
+import { getPricingModeOptions } from '@shared/utils/product-helpers';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';

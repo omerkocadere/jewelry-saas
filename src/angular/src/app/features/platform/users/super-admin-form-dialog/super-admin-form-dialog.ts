@@ -1,70 +1,70 @@
-import { Component, inject, model, output, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CreateSuperAdminCommand, UsersClient } from '@core/api/api-client';
+import { Component, inject, linkedSignal, model, output } from '@angular/core';
+import { email, form, maxLength } from '@angular/forms/signals';
+import type { CreateSuperAdminCommand } from '@core/api/models';
+import { UsersService } from '@core/api/users/users.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { DialogHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { FloatLabelModule } from 'primeng/floatlabel';
-import { InputTextModule } from 'primeng/inputtext';
-import { Password } from 'primeng/password';
-import { finalize } from 'rxjs';
+import { SIGNAL_FORM, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { AppDialog } from '@shared/ui';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputPassword } from 'primeng/inputpassword';
+import { InputText } from 'primeng/inputtext';
 
 @Component({
   selector: 'app-super-admin-form-dialog',
-  imports: [
-    ReactiveFormsModule,
-    DialogModule,
-    ButtonModule,
-    InputTextModule,
-    FloatLabelModule,
-    Password,
-    FieldErrors,
-    DialogHeader,
-  ],
+  imports: [AppDialog, FloatLabel, InputPassword, InputText, SIGNAL_FORM],
   templateUrl: './super-admin-form-dialog.html',
 })
 export class SuperAdminFormDialog {
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly usersClient = inject(UsersClient);
-  private readonly messageHelper = inject(ToastHelper);
+  private readonly api = inject(UsersService);
+  private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
-  visible = model.required<boolean>();
-  saved = output<void>();
+  readonly visible = model.required<boolean>();
+  readonly saved = output<void>();
 
-  readonly loading = signal(false);
-
-  readonly form = this.fb.group({
-    email: ['', [Validators.required, Validators.email]],
-    firstName: ['', [Validators.required, Validators.maxLength(50)]],
-    lastName: ['', [Validators.required, Validators.maxLength(50)]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
+  /**
+   * Emptied every time the dialog opens. The component stays mounted between accounts, so without
+   * this the next super admin would be created on top of the previous one's details.
+   */
+  private readonly draft = linkedSignal({
+    source: this.visible,
+    computation: () => ({ email: '', firstName: '', lastName: '', password: '' }),
   });
 
-  onSubmit(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
+  protected readonly superAdminForm = form(
+    this.draft,
+    (path) => {
+      // Mirrors `CreateSuperAdminCommandValidator` field for field. The 50-character ceilings are
+      // its `MaximumLength(50)`; the old form only wrote them as a `maxlength` attribute, which
+      // `[formField]` now owns, so they belong here.
+      requiredWhenTouched(path.email);
+      email(path.email);
+      maxLength(path.email, 50);
 
-    this.loading.set(true);
-    const command: CreateSuperAdminCommand = this.form.getRawValue();
+      requiredWhenTouched(path.firstName);
+      maxLength(path.firstName, 50);
 
-    this.usersClient
-      .createSuperAdmin(command)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        // The global error interceptor already toasts the specific backend message (e.g. duplicate
-        // email); a component-level error toast here would be a redundant, less-specific second toast.
-        next: () => {
-          this.messageHelper.success(this.t('platformUsers.createSuccess'));
+      requiredWhenTouched(path.lastName);
+      maxLength(path.lastName, 50);
+
+      // `NotEmpty().MinimumLength(6)` there, and the same six `IdentityServiceExtensions` enforces.
+      newPassword(path.password);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const command: CreateSuperAdminCommand = this.draft();
+
+          const failure = await submitToApi(field, (o) => this.api.createSuperAdmin(command, o));
+          if (failure) return failure;
+
+          this.toast.success(this.t('platformUsers.createSuccess'));
           this.visible.set(false);
-          this.form.reset();
           this.saved.emit();
+          return undefined;
         },
-      });
-  }
+      },
+    },
+  );
 }

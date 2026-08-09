@@ -1,91 +1,72 @@
 import { Component, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import {
-  DisplayCurrency,
-  SettingsClient,
-  UpdateAllowPublicProductsCommand,
-  UpdateTenantCurrencyCommand,
-} from '@core/api/api-client';
+import type { DisplayCurrency } from '@core/api/models';
+import { SettingsService } from '@core/api/settings/settings.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { PageHeader } from '@shared/ui';
-import { Button } from 'primeng/button';
+import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
+import { FlagSelect, PageHeader } from '@shared/ui';
 import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-import { finalize, tap } from 'rxjs';
+import { lastValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-tenant-settings',
-  imports: [PageHeader, FormsModule, Button, Card, Message, ToggleSwitch],
+  imports: [PageHeader, FormsModule, Card, Message, FlagSelect, ToggleSwitch],
   templateUrl: './tenant-settings.html',
 })
 export class TenantSettings {
-  private readonly settingsClient = inject(SettingsClient);
-  private readonly lookupDataService = inject(LookupData);
+  private readonly settingsClient = inject(SettingsService);
+  private readonly lookupData = inject(LookupData);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
   readonly pendingCurrency = signal<DisplayCurrency | null>(null);
   readonly savingPublicProducts = signal(false);
 
-  private readonly settingsResource = rxResource({
-    stream: () => this.settingsClient.getSettings(),
-  });
+  /**
+   * Read from LookupData rather than from a resource of this screen's own. Both would hold the same
+   * row and only one would be patched on save — and this is the screen that changes the values
+   * every other screen reads. Each save patches the cached row instead of calling `refresh()`,
+   * which would refetch all five lookups to pick up one field.
+   */
+  readonly settings = this.lookupData.tenantSettings;
 
-  readonly settings = this.settingsResource.value;
+  protected readonly currencyOptions = CURRENCY_OPTIONS;
 
-  readonly currencyOptions: { label: string; value: DisplayCurrency; flagCode: string }[] = [
-    { label: '₺ Türk Lirası', value: 'TRY', flagCode: 'tr' },
-    { label: '$ US Dollar', value: 'USD', flagCode: 'us' },
-    { label: '€ Euro', value: 'EUR', flagCode: 'de' },
-  ];
-
-  onCurrencyChange(currency: DisplayCurrency): void {
-    if (currency === this.settings()?.preferredCurrency) return;
-
+  async onCurrencyChange(currency: DisplayCurrency): Promise<void> {
     this.pendingCurrency.set(currency);
 
-    const request: UpdateTenantCurrencyCommand = { currency };
-    this.settingsClient
-      .updateCurrency(request)
-      .pipe(
-        tap(() => {
-          this.settingsResource.value.update((s) =>
-            s ? { ...s, preferredCurrency: currency } : s,
-          );
-          this.lookupDataService.refresh();
-          this.toast.success(this.t('tenantSettings.currencySaved'));
-        }),
-        finalize(() => this.pendingCurrency.set(null)),
-      )
-      .subscribe({
-        error: () => this.toast.error(this.t('tenantSettings.currencyUpdateError')),
-      });
+    try {
+      await lastValueFrom(this.settingsClient.updateCurrency({ currency }));
+      this.lookupData.patchTenantSettings({ preferredCurrency: currency });
+      this.toast.success(this.t('tenantSettings.currencySaved'));
+    } catch {
+      this.toast.error(this.t('tenantSettings.currencyUpdateError'));
+    } finally {
+      this.pendingCurrency.set(null);
+    }
   }
 
-  onAllowPublicProductsChange(value: boolean): void {
+  async onAllowPublicProductsChange(value: boolean): Promise<void> {
     this.savingPublicProducts.set(true);
 
-    const command: UpdateAllowPublicProductsCommand = { allowPublicProducts: value };
-    this.settingsClient
-      .updateAllowPublicProducts(command)
-      .pipe(
-        tap(() => {
-          this.settingsResource.value.update((s) => (s ? { ...s, allowPublicProducts: value } : s));
-          this.toast.success(this.t('tenantSettings.publicProductsSaved'));
-        }),
-        finalize(() => this.savingPublicProducts.set(false)),
-      )
-      .subscribe({
-        error: () => {
-          this.settingsResource.value.update((s) =>
-            s ? { ...s, allowPublicProducts: !value } : s,
-          );
-          this.toast.error(this.t('tenantSettings.publicProductsError'));
-        },
-      });
+    // Applied before the response so the switch does not sit at its old position while the request
+    // runs, and put back on failure — the toggle reports the saved state, not the attempted one.
+    this.lookupData.patchTenantSettings({ allowPublicProducts: value });
+
+    try {
+      await lastValueFrom(
+        this.settingsClient.updateAllowPublicProducts({ allowPublicProducts: value }),
+      );
+      this.toast.success(this.t('tenantSettings.publicProductsSaved'));
+    } catch {
+      this.lookupData.patchTenantSettings({ allowPublicProducts: !value });
+      this.toast.error(this.t('tenantSettings.publicProductsError'));
+    } finally {
+      this.savingPublicProducts.set(false);
+    }
   }
 }

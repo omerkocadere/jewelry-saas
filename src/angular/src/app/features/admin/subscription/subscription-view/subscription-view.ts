@@ -3,44 +3,49 @@ import { HttpContext } from '@angular/common/http';
 import {
   Component,
   computed,
-  DestroyRef,
   inject,
   input,
+  linkedSignal,
   LOCALE_ID,
   model,
   output,
   signal,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { rxResource } from '@angular/core/rxjs-interop';
 import {
+  disabled,
+  form,
+  max,
+  maxLength,
+  min,
+  type TreeValidationResult,
+} from '@angular/forms/signals';
+import type {
   BillingCycle,
   CancelSubscriptionCommand,
   CreateSubscriptionCommand,
   PaymentMethod,
   RecordPaymentCommand,
-  SetTenantVipCommand,
   SubscriptionPlanDto,
-  SubscriptionPlansClient,
-  SubscriptionsClient,
-  TenantsClient,
-  UndoCancellationCommand,
   UpdateSubscriptionCommand,
-} from '@core/api/api-client';
+} from '@core/api/models';
+import { SubscriptionPlansService } from '@core/api/subscription-plans/subscription-plans.service';
+import { SubscriptionsService } from '@core/api/subscriptions/subscriptions.service';
+import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { CreditBalanceCard } from '@features/admin/subscription/subscription-view/credit-balance-card/credit-balance-card';
 import { CreditWallet } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet';
 import { CreditWalletStore } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet.store';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
+import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { DialogHeader, PageHeader } from '@shared/ui';
+import { AppDialog, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
@@ -52,8 +57,8 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
-import { TooltipModule } from 'primeng/tooltip';
-import { distinctUntilChanged, filter, finalize, map, of } from 'rxjs';
+
+import { lastValueFrom } from 'rxjs';
 import {
   getAccessLevelDisplay,
   getBillingCycleLabel,
@@ -63,6 +68,18 @@ import {
   getPlanDisplay,
   getSubscriptionStatusDisplay,
 } from '../subscription.utils';
+
+/**
+ * Structural equality for the two form seeds below — both are flat objects of primitives.
+ *
+ * It is what makes them derivations instead of wipes. Every refetch hands back a fresh DTO, so a
+ * seed compared by reference is "new" on every `reloadAndNotify()` — and a VIP toggle from the
+ * Actions tab or an undo-cancellation would silently discard whatever was typed in the
+ * Record-payment or Change-plan tab. Compared by value, a reload only re-seeds when the server
+ * state the form mirrors actually moved.
+ */
+const sameSeed = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
+  Object.keys(a).every((key) => a[key] === b[key]);
 
 /**
  * Unified subscription component - handles both display and management
@@ -76,14 +93,14 @@ import {
 @Component({
   selector: 'app-subscription-view',
   imports: [
+    AppDialog,
     NgTemplateOutlet,
     AppCurrencyPipe,
-    ReactiveFormsModule,
+    SIGNAL_FORM,
     DatePipe,
     ButtonModule,
     Card,
     Checkbox,
-    DialogModule,
     InputNumber,
     InputText,
     Message,
@@ -99,23 +116,19 @@ import {
     CreditWallet,
     CreditBalanceCard,
     PageHeader,
-    DialogHeader,
-    TooltipModule,
   ],
   templateUrl: './subscription-view.html',
   styleUrl: './subscription-view.css',
   providers: [CreditWalletStore],
 })
 export class SubscriptionView {
-  private readonly client = inject(SubscriptionsClient);
-  private readonly plansClient = inject(SubscriptionPlansClient);
-  private readonly tenantsClient = inject(TenantsClient);
+  private readonly client = inject(SubscriptionsService);
+  private readonly plansClient = inject(SubscriptionPlansService);
+  private readonly tenantsClient = inject(TenantsService);
   private readonly messageHelper = inject(ToastHelper);
   private readonly confirmation = inject(ConfirmDialogHelper);
-  private readonly fb = inject(NonNullableFormBuilder);
   /** App locale (bootstrap-resolved to the active language) for locale-aware currency inputs. */
   protected readonly locale = inject(LOCALE_ID);
-  private readonly destroyRef = inject(DestroyRef);
   readonly sessionStore = inject(SessionStore);
   protected readonly creditWalletStore = inject(CreditWalletStore);
   protected readonly t = injectT();
@@ -124,47 +137,62 @@ export class SubscriptionView {
   tenantId = input<number | undefined>(undefined); // Required for modal mode, auto-derived for page mode
   protected readonly currentIsVip = computed(() => this.subscription()?.isVip ?? false);
   protected readonly isVipLoading = signal(false);
+  protected readonly vipIconClass = computed(() => {
+    if (this.isVipLoading()) return 'pi pi-spin pi-spinner';
+    return this.currentIsVip() ? 'pi pi-star-fill' : 'pi pi-star';
+  });
   visible = model<boolean>(false); // For modal mode
   succeeded = output<void>();
 
-  // State
   activeTab = signal(0);
-  isSubmitting = signal(false);
-
-  // Cancel reason dialog state
   cancelDialogVisible = signal(false);
-  cancelReasonValue = signal('');
-  isCancelSubmitting = signal(false);
 
-  // Data fetching
+  /** `p-tabs` emits `string | number | undefined`; these tabs are indexed, so narrow it here rather
+   * than silencing the mismatch with `$any` in the template — which was hiding the `undefined`. */
+  protected onTabChange(value: string | number | undefined): void {
+    if (value === undefined) return;
+    this.activeTab.set(Number(value));
+  }
+
+  /** Any of the four forms is mid-request — the tabs lock so a save cannot be navigated away from. */
+  protected readonly isSubmitting = computed(
+    () =>
+      this.createForm().submitting() ||
+      this.paymentForm().submitting() ||
+      this.editForm().submitting() ||
+      this.cancelForm().submitting(),
+  );
+
+  // Data fetching. Both resources gate in `params`: undefined leaves them idle with no request.
+  // Gating inside `stream` would not work here anyway — `stream` runs untracked, so a role change
+  // (impersonation start/stop) would never be picked up.
   private readonly subscriptionResource = rxResource({
-    params: () => [this.tenantId()],
-    stream: () => {
+    // A SuperAdmin with no tenant selected (modal not opened yet) has nothing to ask for.
+    // Everyone else uses 0, which the backend resolves to their own tenant from auth claims.
+    params: () => {
       const tenantId = this.tenantId();
-
-      // Don't fetch if tenantId is undefined (modal not opened yet or no tenant selected)
-      if (this.sessionStore.isSuperAdmin() && tenantId == undefined) {
-        return of(null);
-      }
-
-      // Use tenantId (or 0 for current user's tenant). Suppress the interceptor's auto-toast — the
-      // template surfaces the failure inline via loadError() (frontend.md § API & Errors).
-      return this.client.getSubscriptionByTenant(
-        tenantId ?? 0,
-        new HttpContext().set(SUPPRESS_ERROR_TOAST, true),
-      );
+      if (this.sessionStore.isSuperAdmin() && tenantId == undefined) return undefined;
+      return tenantId ?? 0;
     },
+    // Suppress the interceptor's auto-toast — the template surfaces the failure inline via
+    // loadError() (frontend.md § API & Errors).
+    stream: ({ params: tenantId }) =>
+      this.client.getSubscriptionByTenant(tenantId, {
+        context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
+      }),
   });
 
-  // Available plans (DB-driven). SuperAdmin-only endpoint, so TenantAdmin bails out.
+  // Available plans (DB-driven). SuperAdmin-only endpoint, so nobody else asks.
   private readonly plansResource = rxResource({
-    stream: () =>
-      this.sessionStore.isSuperAdmin()
-        ? this.plansClient.getAll()
-        : of([] as SubscriptionPlanDto[]),
+    // The catalog is global, so the role is the only dependency — no tenant id here, or every
+    // tenant switch would refetch the same list.
+    params: () => (this.sessionStore.isSuperAdmin() ? true : undefined),
+    stream: () => this.plansClient.getAll(),
   });
 
-  readonly plans = computed(() => this.plansResource.value() ?? []);
+  readonly plans = computed<SubscriptionPlanDto[]>(() =>
+    this.plansResource.hasValue() ? this.plansResource.value() : [],
+  );
   readonly activePlans = computed(() => this.plans().filter((p) => p.isActive));
   private readonly plansById = computed(() => {
     const map = new Map<number, SubscriptionPlanDto>();
@@ -280,32 +308,220 @@ export class SubscriptionView {
     };
   });
 
-  // Forms
-  createForm = this.fb.group({
-    planId: [null as number | null, Validators.required],
-    billingCycle: ['Monthly' as BillingCycle, Validators.required],
-    seatCount: [1, [Validators.required, Validators.min(1)]],
-    isTrial: [true],
-    monthlyDiscount: [0, [Validators.min(0)]],
-    productLimitOverride: [null as number | null],
+  // ── Create subscription ───────────────────────────────────────────────────
+  private readonly create = signal({
+    planId: null as number | null,
+    billingCycle: 'Monthly' as BillingCycle,
+    seatCount: 1,
+    isTrial: true,
+    monthlyDiscount: 0,
+    productLimitOverride: null as number | null,
   });
 
-  paymentForm = this.fb.group({
-    amount: [undefined as number | undefined, [Validators.required, Validators.min(1)]],
-    isSupplementary: [false],
-    periodCount: [1 as number | null, [Validators.required, Validators.min(1), Validators.max(36)]],
-    paymentMethod: ['Manual' as PaymentMethod, Validators.required],
-    transactionReference: [undefined as string | undefined],
-    notes: [undefined as string | undefined],
+  readonly createForm = form(
+    this.create,
+    (path) => {
+      requiredWhenTouched(path.planId);
+      requiredWhenTouched(path.seatCount);
+      min(path.seatCount, 1);
+      min(path.monthlyDiscount, 0);
+      min(path.productLimitOverride, 1);
+
+      // No rule on billingCycle: it is a two-option radio group seeded to Monthly, so it cannot be
+      // emptied and a `required` here could never fire.
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const noTenant = this.missingTenant();
+          if (noTenant) return noTenant;
+
+          const value = this.create();
+          const command: CreateSubscriptionCommand = {
+            tenantId: this.tenantId() ?? 0,
+            // Non-null by validation — `submit()` touches the tree before it reads validity.
+            planId: value.planId!,
+            billingCycle: value.billingCycle,
+            seatCount: value.seatCount,
+            isTrial: value.isTrial,
+            monthlyDiscount: value.monthlyDiscount,
+            productLimitOverride: value.productLimitOverride,
+          };
+
+          const failure = await submitToApi(field, (o) =>
+            this.client.createSubscription(command, o),
+          );
+          if (failure) return failure;
+
+          this.messageHelper.success(this.t('subscriptionView.createSuccess'));
+          this.reloadAndNotify();
+          return undefined;
+        },
+      },
+    },
+  );
+
+  // ── Record payment ────────────────────────────────────────────────────────
+  /**
+   * Payment defaults for the current subscription: re-seeded when the price or cycle they are
+   * derived from changes — an upgrade, a VIP discount — and left alone by every other reload
+   * ({@link sameSeed}). Going back to a fresh period-one payment after a save is the save's own
+   * job, below, not a side effect of the refetch.
+   */
+  private readonly paymentSeed = computed(
+    () => ({
+      amount: this.autoAmount(1),
+      isSupplementary: false,
+      periodCount: 1 as number | null,
+      paymentMethod: 'Manual' as PaymentMethod,
+      transactionReference: '',
+      notes: '',
+    }),
+    { equal: sameSeed },
+  );
+
+  private readonly payment = linkedSignal(() => this.paymentSeed());
+
+  readonly paymentForm = form(
+    this.payment,
+    (path) => {
+      requiredWhenTouched(path.amount);
+      min(path.amount, 1);
+
+      requiredWhenTouched(path.periodCount);
+      min(path.periodCount, 1);
+      max(path.periodCount, () => this.maxPeriodCount());
+      // A supplementary payment settles an upgrade difference, so it opens no period at all.
+      // `disabled` also suppresses the rules above, which is why none of them repeat the condition.
+      disabled(path.periodCount, { when: ({ valueOf }) => valueOf(path.isSupplementary) });
+
+      requiredWhenTouched(path.paymentMethod);
+      maxLength(path.transactionReference, 200);
+      maxLength(path.notes, 1000);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const noTenant = this.missingTenant();
+          if (noTenant) return noTenant;
+
+          const value = this.payment();
+          const command: RecordPaymentCommand = {
+            tenantId: this.tenantId() ?? 0,
+            amount: value.amount,
+            isSupplementary: value.isSupplementary,
+            periodCount: value.isSupplementary ? 1 : (value.periodCount ?? 1),
+            paymentMethod: value.paymentMethod,
+            transactionReference: value.transactionReference || null,
+            notes: value.notes || null,
+          };
+
+          const failure = await submitToApi(field, (o) => this.client.recordPayment(command, o));
+          if (failure) return failure;
+
+          this.messageHelper.success(this.t('subscriptionView.paymentRecorded'));
+          this.reloadAndNotify();
+          // Value *and* touched: `submit()` marked the whole tree, so putting the values back
+          // without clearing touched would reopen the form already red.
+          field().reset(this.paymentSeed());
+          return undefined;
+        },
+      },
+    },
+  );
+
+  // ── Change plan ───────────────────────────────────────────────────────────
+  /**
+   * Seeded from the subscription and re-seeded whenever the five fields it mirrors change — the
+   * reload after a successful update is what repopulates this form with the new server state, and
+   * any normalization the server applied shows up here. A reload that returns those five unchanged
+   * leaves the form as typed ({@link sameSeed}).
+   */
+  private readonly editSeed = computed(
+    () => {
+      const sub = this.subscription();
+      return {
+        newPlanId: (sub?.plan.planId ?? null) as number | null,
+        newBillingCycle: (sub?.billingCycle ?? null) as BillingCycle | null,
+        newSeatCount: sub?.seatCount ?? 1,
+        monthlyDiscount: sub?.monthlyDiscount ?? 0,
+        productLimitOverride: sub?.productLimitOverride ?? null,
+      };
+    },
+    { equal: sameSeed },
+  );
+
+  private readonly edit = linkedSignal(() => this.editSeed());
+
+  readonly editForm = form(
+    this.edit,
+    (path) => {
+      requiredWhenTouched(path.newSeatCount);
+      min(path.newSeatCount, 1);
+      min(path.monthlyDiscount, 0);
+      min(path.productLimitOverride, 1);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const noTenant = this.missingTenant();
+          if (noTenant) return noTenant;
+
+          const command: UpdateSubscriptionCommand = {
+            tenantId: this.tenantId() ?? 0,
+            ...this.edit(),
+          };
+
+          const failure = await submitToApi(field, (o) =>
+            this.client.updateSubscription(command, o),
+          );
+          if (failure) return failure;
+
+          this.messageHelper.success(this.t('subscriptionView.updateSuccess'));
+          // No reset — the reload re-seeds `edit` with what the server now holds.
+          this.reloadAndNotify();
+          return undefined;
+        },
+      },
+    },
+  );
+
+  // ── Cancel ────────────────────────────────────────────────────────────────
+  private readonly cancel = linkedSignal({
+    source: this.cancelDialogVisible,
+    computation: () => ({ reason: '' }),
   });
 
-  editForm = this.fb.group({
-    newPlanId: [null as number | null],
-    newBillingCycle: [null as BillingCycle | null],
-    newSeatCount: [1, [Validators.required, Validators.min(1)]],
-    monthlyDiscount: [0, [Validators.min(0)]],
-    productLimitOverride: [null as number | null],
-  });
+  readonly cancelForm = form(
+    this.cancel,
+    (path) => {
+      // Optional — a cancellation with no stated reason is allowed.
+      maxLength(path.reason, 1000);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const noTenant = this.missingTenant();
+          if (noTenant) return noTenant;
+
+          const command: CancelSubscriptionCommand = {
+            tenantId: this.tenantId() ?? 0,
+            reason: this.cancel().reason.trim() || null,
+          };
+
+          const failure = await submitToApi(field, (o) =>
+            this.client.cancelSubscription(command, o),
+          );
+          if (failure) return failure;
+
+          this.cancelDialogVisible.set(false);
+          this.messageHelper.success(this.t('subscriptionView.cancelSuccess'));
+          this.reloadAndNotify();
+          return undefined;
+        },
+      },
+    },
+  );
 
   // Options - Labels from utils (single source of truth)
   planOptions = computed(() =>
@@ -320,28 +536,20 @@ export class SubscriptionView {
 
   billingCycleOptions = computed(() => getBillingCycleOptions(this.t));
 
-  paymentMethods = computed(() => [
+  paymentMethods = computed<{ label: string; value: PaymentMethod }[]>(() => [
     { label: getPaymentMethodLabel(this.t, 'Manual'), value: 'Manual' },
   ]);
 
-  maxPeriodCount = computed(() => {
-    const billingCycle = this.subscription()?.billingCycle;
-    return billingCycle === 'Yearly' ? 3 : 36;
-  });
-
-  private readonly paymentFormChanges = toSignal(
-    this.paymentForm.valueChanges.pipe(map(() => this.paymentForm.value)),
-    { initialValue: this.paymentForm.value },
-  );
+  maxPeriodCount = computed(() => (this.subscription()?.billingCycle === 'Yearly' ? 3 : 36));
 
   paymentPreview = computed(() => {
     const sub = this.subscription();
-    const formValue = this.paymentFormChanges();
-    const isSupplementary = formValue.isSupplementary ?? false;
-    const periodCount = formValue.periodCount ?? 1;
-    const amount = formValue.amount ?? 0;
-
     if (!sub) return null;
+
+    const payment = this.payment();
+    const isSupplementary = payment.isSupplementary;
+    const periodCount = payment.periodCount ?? 1;
+    const total = payment.amount ?? 0;
 
     const billingCycle = sub.billingCycle;
     const isMonthly = billingCycle === 'Monthly';
@@ -381,7 +589,7 @@ export class SubscriptionView {
     // Subtract 1 day to get period end (period is inclusive)
     newEndDate.setDate(newEndDate.getDate() - 1);
 
-    const monthlyEquivalent = isMonthly ? amount / periodCount : amount / (periodCount * 12);
+    const monthlyEquivalent = isMonthly ? total / periodCount : total / (periodCount * 12);
 
     return {
       billingCycleLabel: getBillingCycleLabel(this.t, billingCycle),
@@ -399,266 +607,115 @@ export class SubscriptionView {
   });
 
   constructor() {
-    // Keep the shared credit-wallet store's tenant in sync with this view's input,
-    // so the Overview balance card and the AI+ tab read the same tenant's wallet.
-    // Uses toObservable instead of effect() — effect() must not write to signals (anti-pattern).
-    toObservable(this.tenantId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((id) => this.creditWalletStore.tenantId.set(id));
-
-    // Update edit form + seat form when subscription changes
-    toObservable(this.subscription)
-      .pipe(
-        filter((sub) => sub !== null && sub !== undefined),
-        // Trigger when ID, billing cycle, or seat count changes
-        distinctUntilChanged(
-          (prev, curr) =>
-            prev.id === curr.id &&
-            prev.billingCycle === curr.billingCycle &&
-            prev.seatCount === curr.seatCount,
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((sub) => {
-        this.editForm.patchValue({
-          newPlanId: sub.plan.planId,
-          newBillingCycle: sub.billingCycle,
-          newSeatCount: sub.seatCount,
-          monthlyDiscount: sub.monthlyDiscount ?? 0,
-          productLimitOverride: sub.productLimitOverride ?? null,
-        });
-        // Initial amount calculation with default periodCount (1)
-        this.updatePaymentAmount(1);
-      });
-
-    // Recalculate amount when periodCount changes (direct Observable subscription)
-    // Also re-trigger writeValue so p-inputnumber's modelValue signal stays in sync with user input
-    // (PrimeNG modelValue only updates on programmatic writeValue, not on user keystrokes)
-    this.paymentForm.controls.periodCount.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((newPeriodCount) => {
-        this.updatePaymentAmount(newPeriodCount ?? 1);
-      });
-
-    // Toggle periodCount field when isSupplementary changes
-    this.paymentForm.controls.isSupplementary.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((isSupplementary) => {
-        const periodCountCtrl = this.paymentForm.controls.periodCount;
-        if (isSupplementary) {
-          periodCountCtrl.disable();
-          periodCountCtrl.reset();
-        } else {
-          periodCountCtrl.enable();
-          periodCountCtrl.setValue(1);
-          this.updatePaymentAmount(1);
-        }
-      });
+    // Hand the store the signal once; it reads through it from then on, so the Overview balance
+    // card and the AI+ tab always see this view's tenant. Nothing mirrors a value on each change —
+    // there is no effect and no subscription to tear down.
+    this.creditWalletStore.connectTenant(this.tenantId);
   }
 
-  private updatePaymentAmount(periodCount: number) {
-    // Supplementary payment: preserve whatever amount the admin typed.
-    if (this.paymentForm.controls.isSupplementary.value) return;
-
+  /**
+   * What the server would charge for `periodCount` periods: the net monthly amount (gross − flat
+   * discount), falling back to the gross standard price for older payloads.
+   */
+  private autoAmount(periodCount: number): number | null {
     const sub = this.subscription();
-    if (sub == null) return;
+    if (!sub) return null;
 
-    // Prefer the net monthly amount (gross − flat discount).
-    // Falls back to gross standardPrice for older payloads.
     const monthlyBase = sub.monthlyNet ?? sub.standardPrice;
-    if (monthlyBase == null) return;
-
-    const billingCycle = sub.billingCycle;
-    const multiplier = billingCycle === 'Yearly' ? 12 : 1;
-    const amount = monthlyBase * multiplier * periodCount;
-
-    // emitEvent: true to update paymentFormChanges signal
-    this.paymentForm.patchValue({ amount });
+    if (monthlyBase == null) return null;
+    return monthlyBase * (sub.billingCycle === 'Yearly' ? 12 : 1) * periodCount;
   }
 
-  // Helper: Validate tenant ID for modal mode actions
-  private validateTenantId(): boolean {
-    if (this.isModal() && this.tenantId() == null) {
-      this.messageHelper.error(this.t('subscriptionView.invalidTenant'));
-      return false;
-    }
-    return true;
+  private setPaymentAmount(periodCount: number): void {
+    const amount = this.autoAmount(periodCount);
+    if (amount != null) this.payment.update((p) => ({ ...p, amount }));
   }
 
-  // Actions
-  createSubscription() {
-    this.createForm.markAllAsTouched();
-    if (this.createForm.invalid) return;
-
-    if (!this.validateTenantId()) return;
-
-    const formValues = this.createForm.getRawValue();
-    if (formValues.planId == null) return;
-
-    const command: CreateSubscriptionCommand = {
-      tenantId: this.tenantId() ?? 0,
-      planId: formValues.planId,
-      billingCycle: formValues.billingCycle,
-      seatCount: formValues.seatCount,
-      isTrial: formValues.isTrial,
-      monthlyDiscount: formValues.monthlyDiscount,
-      productLimitOverride: formValues.productLimitOverride,
-    };
-
-    this.isSubmitting.set(true);
-    this.client
-      .createSubscription(command)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
-      .subscribe({
-        next: () => {
-          this.messageHelper.success(this.t('subscriptionView.createSuccess'));
-          this.createForm.reset();
-          this.subscriptionResource.reload();
-          this.succeeded.emit();
-        },
-      });
+  /** The total follows the period count, the way the old `valueChanges` subscription made it. */
+  protected onPeriodCountInput(periodCount: number | null): void {
+    if (this.payment().isSupplementary) return;
+    this.setPaymentAmount(periodCount ?? 1);
   }
 
-  recordPayment() {
-    this.paymentForm.markAllAsTouched();
-    if (this.paymentForm.invalid || !this.subscription()?.id) return;
-
-    if (!this.validateTenantId()) return;
-
-    const formValues = this.paymentForm.getRawValue();
-    const command: RecordPaymentCommand = {
-      tenantId: this.tenantId() ?? 0,
-      amount: formValues.amount!,
-      isSupplementary: formValues.isSupplementary,
-      periodCount: formValues.isSupplementary ? 1 : (formValues.periodCount ?? 1),
-      paymentMethod: formValues.paymentMethod,
-      transactionReference: formValues.transactionReference,
-      notes: formValues.notes,
-    };
-
-    this.isSubmitting.set(true);
-    this.client
-      .recordPayment(command)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
-      .subscribe({
-        next: () => {
-          this.messageHelper.success(this.t('subscriptionView.paymentRecorded'));
-          this.paymentForm.reset({
-            paymentMethod: 'Manual',
-            isSupplementary: false,
-            periodCount: 1,
-          });
-          this.paymentForm.controls.periodCount.enable();
-          this.subscriptionResource.reload();
-          this.succeeded.emit();
-        },
-      });
+  /** Leaving supplementary mode puts the total back on the plan; entering it keeps what was typed,
+   *  since an upgrade difference is not a period price. */
+  protected onSupplementaryChange(isSupplementary: boolean): void {
+    if (!isSupplementary) this.setPaymentAmount(this.payment().periodCount ?? 1);
   }
 
-  upgradePlan() {
-    this.editForm.markAllAsTouched();
-    if (this.editForm.invalid) return;
+  /** Modal mode is opened for one tenant; without it there is nothing to act on. */
+  private tenantMissing(): boolean {
+    return this.isModal() && this.tenantId() == null;
+  }
+
+  /** The form-channel wrapper of {@link tenantMissing}, for the four submit actions. */
+  private missingTenant(): TreeValidationResult {
+    return this.tenantMissing()
+      ? { kind: 'server', message: this.t('subscriptionView.invalidTenant') }
+      : undefined;
+  }
+
+  private reloadAndNotify(): void {
+    this.subscriptionResource.reload();
+    this.succeeded.emit();
+  }
+
+  protected openCancelDialog(): void {
     if (!this.subscription()?.id) return;
-    if (!this.validateTenantId()) return;
-
-    const formValues = this.editForm.getRawValue();
-
-    const command: UpdateSubscriptionCommand = {
-      tenantId: this.tenantId() ?? 0,
-      newPlanId: formValues.newPlanId,
-      newBillingCycle: formValues.newBillingCycle,
-      newSeatCount: formValues.newSeatCount,
-      monthlyDiscount: formValues.monthlyDiscount,
-      productLimitOverride: formValues.productLimitOverride,
-    };
-
-    this.isSubmitting.set(true);
-    this.client
-      .updateSubscription(command)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
-      .subscribe({
-        next: () => {
-          this.messageHelper.success(this.t('subscriptionView.updateSuccess'));
-          this.subscriptionResource.reload();
-          this.succeeded.emit();
-          // Don't reset form - constructor will repopulate it after reload
-        },
-      });
-  }
-
-  cancelSubscription() {
-    const sub = this.subscription();
-    if (!sub?.id) return;
-    if (!this.validateTenantId()) return;
-
-    this.cancelReasonValue.set('');
     this.cancelDialogVisible.set(true);
   }
 
-  onCancelReasonInput(event: Event): void {
-    this.cancelReasonValue.set((event.target as HTMLTextAreaElement).value);
-  }
-
-  submitCancelSubscription() {
-    if (!this.validateTenantId()) return;
-    const tenantId = this.tenantId() ?? 0;
-    const reason = this.cancelReasonValue().trim() || undefined;
-
-    const command: CancelSubscriptionCommand = { tenantId, reason };
-
-    this.isCancelSubmitting.set(true);
-    this.client
-      .cancelSubscription(command)
-      .pipe(finalize(() => this.isCancelSubmitting.set(false)))
-      .subscribe({
-        next: () => {
-          this.cancelDialogVisible.set(false);
-          this.messageHelper.success(this.t('subscriptionView.cancelSuccess'));
-          this.subscriptionResource.reload();
-          this.succeeded.emit();
-        },
-      });
-  }
-
-  undoCancellation() {
-    if (!this.validateTenantId()) return;
+  protected undoCancellation(): void {
+    // Same guard as the four form submits; this path has no form to surface it through, so the
+    // message is toasted rather than returned as a validation result.
+    if (this.tenantMissing()) {
+      this.messageHelper.error(this.t('subscriptionView.invalidTenant'));
+      return;
+    }
     const tenantId = this.tenantId() ?? 0;
 
-    const command: UndoCancellationCommand = { tenantId };
-
-    this.confirmation.confirmAction(() => this.client.undoCancellation(command), {
+    this.confirmation.confirmAction(() => this.client.undoCancellation({ tenantId }), {
       header: this.t('subscriptionView.undoCancellationTitle'),
       message: this.t('subscriptionView.undoCancellationConfirm'),
       icon: 'pi pi-undo',
       acceptSeverity: 'warn',
       successMessage: this.t('subscriptionView.undoCancellationSuccess'),
-      onSuccess: () => {
-        this.subscriptionResource.reload();
-        this.succeeded.emit();
-      },
+      onSuccess: () => this.reloadAndNotify(),
     });
   }
 
-  toggleVip(): void {
+  /**
+   * VIP does not refetch. It is a middleware bypass (`SubscriptionStatusMiddleware`: a VIP tenant is
+   * let through whatever its subscription says) and `Subscription.GetStatusSnapshot` takes no VIP
+   * argument — so of everything this view shows, the only field the toggle moves is `isVip` itself.
+   * Reloading the whole subscription to learn one boolean we already know is what re-seeded the
+   * Record-payment and Change-plan forms and threw away whatever was typed in them.
+   *
+   * The parent still gets `succeeded` — the tenant list's own VIP column is its data, not ours.
+   */
+  protected async toggleVip(): Promise<void> {
     const tenantId = this.tenantId();
     if (tenantId == null) return;
 
-    const newIsVip = !this.currentIsVip();
-    const command: SetTenantVipCommand = { tenantId, isVip: newIsVip };
-
+    const isVip = !this.currentIsVip();
     this.isVipLoading.set(true);
-    this.tenantsClient
-      .setTenantVip(tenantId, command)
-      .pipe(finalize(() => this.isVipLoading.set(false)))
-      .subscribe({
-        next: () => {
-          this.messageHelper.success(
-            this.t(newIsVip ? 'tenantList.vipSetSuccess' : 'tenantList.vipRemovedSuccess'),
-          );
-          this.subscriptionResource.reload();
-          this.succeeded.emit();
-        },
-        error: () => this.messageHelper.error(this.t('tenantList.vipToggleError')),
-      });
+    this.patchIsVip(isVip);
+
+    try {
+      await lastValueFrom(this.tenantsClient.setTenantVip(tenantId, { tenantId, isVip }));
+      this.messageHelper.success(
+        this.t(isVip ? 'tenantList.vipSetSuccess' : 'tenantList.vipRemovedSuccess'),
+      );
+      this.succeeded.emit();
+    } catch {
+      this.patchIsVip(!isVip);
+      this.messageHelper.error(this.t('tenantList.vipToggleError'));
+    } finally {
+      this.isVipLoading.set(false);
+    }
+  }
+
+  private patchIsVip(isVip: boolean): void {
+    this.subscriptionResource.update((sub) => (sub ? { ...sub, isVip } : sub));
   }
 }
