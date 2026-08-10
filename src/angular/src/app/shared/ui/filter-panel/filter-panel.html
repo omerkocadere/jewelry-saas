@@ -19,8 +19,9 @@
         @if (tableState.activeFilterCount(); as count) {
           <p-badge [value]="count" />
         }
-        <!-- `hasValue`, not a status check: it holds the count steady through reloads, where a
-             status gate would blink the label off on every table interaction. -->
+        <!-- `hasValue`, not a status check: it stays true while the next page loads, so the count
+             holds its old value instead of blinking off on every filter change. A status gate
+             would hide the label for the length of each request. -->
         @if (tableState.hasValue()) {
           <span class="text-muted-color whitespace-nowrap">
             {{ tableState.totalCount() | number }} {{ t('common.records') }}

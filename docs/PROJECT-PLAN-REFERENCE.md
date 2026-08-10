@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: August 4, 2026
+**Last Updated**: August 9, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [API-CLIENT.md](API-CLIENT.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
 
@@ -69,6 +69,7 @@
 | PrimeNG 22      | UI component library (DataTable, Dialog, FileUpload)                                                                 |
 | Tailwind CSS v4 | Utility-first styling + `tailwindcss-primeui`                                                                        |
 | Transloco v8    | i18n (Turkish, English, German)                                                                                      |
+| ApexCharts 6    | Charting behind `ChartCard`. Loaded with a dynamic `import()` so its ~573 kB stays out of the eager bundle — a static import would ride the `@shared/ui` barrel into `app.ts` and download on every page |
 | Orval           | Type-safe API client generation from OpenAPI spec — one service + `httpResource` file per tag ([API-CLIENT.md](API-CLIENT.md)) |
 
 ### Infrastructure
@@ -133,6 +134,13 @@ Errors are defined as `static readonly` in `{Entity}Errors.cs`. `DeveloperMessag
 `Product` extends `FullAuditableEntity<int>` and implements `ITenantEntity`.
 
 **Core fields**: `Code`, `TenantId`, `StoreId`, `CategoryId`
+
+`Code` is bounded by `ProductCodeRules` (Domain) — **3 to 9 characters**, the single source of truth
+for the column width, the write validators and the search-fragment cap alike. Nine is the longest
+code the generator has ever produced (the retired `{3 letters}-{5 digits}` form; current codes are
+eight, `YZK00001`) and what a 65 mm RFID hang tag can print before the code line reaches the
+DataMatrix. `angular/src/app/core/constants/product-code.constants.ts` mirrors it by hand — Orval
+emits types, not value constants — so change the Domain class first.
 
 **GramBased pricing fields**: `MetalType` (Gold/Silver), `Purity` (Karat enum), `GrossWeight`, `NetWeight`, `Workmanship`
 
@@ -210,7 +218,7 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `Tenant
 | `PreferredCurrency`     | `DisplayCurrency` (default TRY) | Display currency (prices stored in TRY, shown converted)                                                                                                                                                             |
 | `DefaultLabelType`      | `LabelType?`                    | Pre-selected label type for label generation                                                                                                                                                                         |
 | `DefaultLabelSheetSize` | `LabelSheetSize?`               | Pre-selected sheet size for label generation                                                                                                                                                                         |
-| `LabelZplTemplate`      | `string?`                       | Custom ZPL template for Zebra RFID label printing; supports placeholders `{PRODUCT_CODE}`, `{KARAT}`, `{WEIGHT}`, `{BRAND}`, `{QR_DATA}`, `{EPC}`, `{PRINT_COUNT}`; falls back to embedded ZD621R template when null |
+| `LabelZplTemplate`      | `string?`                       | Custom ZPL template for Zebra RFID label printing; supports placeholders `{PRODUCT_CODE}`, `{MEASUREMENT}`, `{KARAT}`, `{WEIGHT}`, `{BRAND}`, `{QR_DATA}`, `{EPC}`, `{PRINT_COUNT}`; falls back to embedded ZD621R template when null |
 
 ### Other Domain Entities
 
@@ -458,7 +466,7 @@ QRCoder-based QR PNG generation optimized for small jewelry labels (low error co
 
 ### ThermalLabelService
 
-QuestPDF-based PDF label generation in Bone (70×10mm) and Flag (94×14mm) formats with optional sheet sizes. See [ZPL.md](ZPL.md) for ZPL/Zebra RFID printing.
+QuestPDF-based PDF label generation in Flag (94×14mm) and Rfid (65×28mm) formats with optional sheet sizes. Each label carries the store name, the product code with the measurement trailing it, and — for GramBased products — karat and gross weight. See [ZPL.md](ZPL.md) for ZPL/Zebra RFID printing.
 
 ### ExchangeRateService (Scoped)
 
@@ -614,7 +622,7 @@ src/angular/src/app/
     │                     ValidationMessage — every form is on Signal Forms; no FormGroup remains
     ├── pipes/          → AppCurrencyPipe, GramPipe (locale-aware gram formatting)
     ├── utils/          → date-range helpers, image compression, phone helpers
-    ├── types/          → LabeledOption/FlagOption, PaletteColor
+    ├── types/          → LabeledOption/FlagOption
     └── constants/      → Currency constants
 ```
 
@@ -743,7 +751,9 @@ counted at the choke point via the `StorageDeletionsFailed` counter for alerting
 
 > For ZPL / Zebra RFID printing details, templates, and EPC format, see [ZPL.md](ZPL.md).
 
-PDF labels via `POST /api/products/labels` — QuestPDF, Bone (70×10mm) or Flag (94×14mm) format, optional sheet sizes (A4/A5/Letter). ZPL labels via `POST /api/products/labels/zpl` — Zebra direct print using tenant-configured or default ZD621R template.
+PDF labels via `POST /api/products/labels` — QuestPDF, Flag (94×14mm) or Rfid (65×28mm) format, optional sheet sizes (A4/A5/Letter). ZPL labels via `POST /api/products/labels/zpl` — Zebra direct print using tenant-configured or default ZD621R template.
+
+**Printed fields:** store name, product code, and the product's measurement (ring size, chain length…) trailing the code on the same line — omitted when the category defines none, which `Product.MeasurementValue` already encodes as null, so no label path loads the category. GramBased products also print karat and gross weight; FixedCost products do not store either and omit that line. No pricing information ever reaches a label.
 
 ---
 

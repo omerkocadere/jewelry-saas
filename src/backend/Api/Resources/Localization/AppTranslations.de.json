@@ -5,6 +5,7 @@
   "Product.AccessWarning.TenantDisabled": "Das Geschäft erlaubt keine öffentlichen Produkte.",
   "Product.Get.NotFound": "Produkt mit ID {0} wurde nicht gefunden.",
   "Product.CodeAlreadyExists": "Ein Produkt mit dem Code '{0}' existiert bereits.",
+  "Product.GeneratedCode.TooLong": "Der generierte Produktcode '{0}' ist länger als die {1} Zeichen, die ein Code haben darf.",
   "Product.CustomBarcodeAlreadyExists": "Ein Produkt mit dem Barcode '{0}' existiert bereits.",
   "Product.Update.CategoryNotFound": "Kategorie nicht gefunden.",
   "Product.Create.StoreNotFound": "Filiale nicht gefunden.",

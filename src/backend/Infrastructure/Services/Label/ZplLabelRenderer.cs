@@ -40,9 +40,16 @@ internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZ
         var karat = isGramBased ? (product.Purity?.ToLabelString() ?? string.Empty) : string.Empty;
         var weight =
             isGramBased && product.GrossWeight is { } gw
-                ? (gw.ToString("0.00", CultureInfo.InvariantCulture) + " gr")
+                ? (gw.ToString(LabelNumberFormats.Weight, LabelNumberFormats.Culture) + " gr")
                 : string.Empty;
         var brand = (product.Tenant?.Name ?? string.Empty).ToUpperInvariant();
+
+        // Null exactly when the product's category defines no measurement, so this is the whole gate —
+        // the category never has to be loaded to render a label. Same culture as WEIGHT above and as
+        // the PDF: both labels can end up in the same customer's hand, so both read `4,56`.
+        var measurement =
+            product.MeasurementValue?.ToString(LabelNumberFormats.Measurement, LabelNumberFormats.Culture)
+            ?? string.Empty;
 
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -53,10 +60,13 @@ internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZ
             ["PRODUCT_CODE"] = EncodeUtf8HexForZpl(product.Code.ToUpperInvariant()),
             ["KARAT"] = karat, // ToLabelString() always returns ASCII-only strings (e.g. "14K", "925")
             ["WEIGHT"] = weight, // Numeric + "gr" — always ASCII
+            ["MEASUREMENT"] = measurement, // Digits and at most one "." — always ASCII
             ["BRAND"] = EncodeUtf8HexForZpl(brand),
             // QR_DATA is a URL — must NOT be uppercased (case-sensitive path). URLs are ASCII-safe.
             ["QR_DATA"] = $"{publicBaseUrl}/p/{product.ShortCode}",
             ["EPC"] = EpcGenerator.Generate(product.TenantId, product.Id),
+            // Invariant, unlike WEIGHT/MEASUREMENT above: this one lands in `^PQ{PRINT_COUNT},0,0,Y`,
+            // a command parameter, where a comma would break the command rather than the typography.
             ["PRINT_COUNT"] = printCount.ToString(CultureInfo.InvariantCulture),
         };
     }

@@ -153,7 +153,7 @@ internal sealed class UpdateProductCommandHandler(
         {
             // Auto-generate for the (possibly new) category, excluding self so a regeneration within the
             // same category works.
-            normalizedCode = await ProductHandlerHelpers.GenerateSequentialCodeAsync(
+            var generated = await ProductHandlerHelpers.GenerateSequentialCodeAsync(
                 context,
                 tenantId,
                 request.CategoryId,
@@ -161,6 +161,11 @@ internal sealed class UpdateProductCommandHandler(
                 excludeProductId: request.Id,
                 cancellationToken
             );
+
+            if (generated.IsFailure)
+                return Result.Failure(generated.Error);
+
+            normalizedCode = generated.Value;
         }
         else
         {

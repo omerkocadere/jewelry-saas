@@ -15,7 +15,7 @@ public abstract class ProductBaseDto
 {
     public int Id { get; set; }
 
-    /// <summary>Store-assigned product code (e.g. "YZK-001").</summary>
+    /// <summary>Store-assigned product code (e.g. "YZK00001").</summary>
     public string Code { get; set; } = string.Empty;
 
     /// <summary>

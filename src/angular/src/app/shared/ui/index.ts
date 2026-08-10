@@ -1,6 +1,13 @@
 // The whole folder, no exceptions to remember, so nothing outside has to know how it is laid out.
-// `ChartCard` and `AlertDialog` were held out to keep chart.js and PrimeNG off the initial bundle;
-// measured, a barrel moves nothing — the login page downloads the same 3 MB either way.
+//
+// `ChartCard` and `AlertDialog` were once held out to keep their libraries off the initial bundle.
+// The measurement that brought them back compared the emitted `main` file, which is indeed identical
+// either way — but not its *static closure*, which the browser must fetch and evaluate first. On the
+// built output `main` had two static imports totalling 2.14 MB raw, and the chart library was in one
+// of them, because `app.ts` (eager) imports this barrel. Membership here is therefore not free: an
+// export whose module statically pulls something large puts it on every cold page load.
+// `ChartCard` now loads its library with a dynamic `import()`, so it costs the barrel nothing.
+// Keep it that way — measure the closure, not the file.
 export { AlertDialog } from './alert-dialog/alert-dialog';
 export { ChartCard } from './chart-card/chart-card';
 export type { ChartCardConfig, ChartDataPoint } from './chart-card/chart-card';

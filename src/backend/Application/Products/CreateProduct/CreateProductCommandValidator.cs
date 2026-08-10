@@ -9,7 +9,7 @@ public sealed class CreateProductCommandValidator : ProductCommandValidatorBase<
     {
         var options = imageOptions.Value;
 
-        // Code is optional — auto-generated as {CategoryCode}-{sequence:D5} when blank.
+        // Code is optional — auto-generated as {CategoryCode}{sequence:D5} when blank.
         // [FromForm] sends "" for empty text fields, so we guard with IsNullOrWhiteSpace.
         When(x => !string.IsNullOrWhiteSpace(x.Code), () => RuleFor(x => x.Code).ProductCode(localizer));
 

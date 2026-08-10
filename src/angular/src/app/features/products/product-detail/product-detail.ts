@@ -1,4 +1,4 @@
-import { DatePipe, Location, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, Location, NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -64,12 +64,12 @@ type DetailItem =
 @Component({
   selector: 'app-product-detail',
   templateUrl: './product-detail.html',
-  styleUrl: './product-detail.css',
   host: {
     '(document:keydown.escape)': 'onEscape()',
   },
   imports: [
     NgTemplateOutlet,
+    NgOptimizedImage,
     DatePipe,
     AppCurrencyPipe,
     GramPipe,
@@ -314,6 +314,9 @@ export class ProductDetail {
     return 'active';
   });
 
+  /** Alias — `session` is private, so the template cannot reach it. The template's `@if` carries why. */
+  readonly isAuthenticated = this.session.isAuthenticated;
+
   // Derived State (Computed)
   readonly showAdminFeatures = computed(
     () => !!this.product()?.isOwner && this.session.canEditProduct(this.product()?.storeId),
@@ -356,8 +359,13 @@ export class ProductDetail {
     this.navigateOnClose();
   }
 
+  /**
+   * Closes like the X button — except while one of this component's own dialogs is open. Both
+   * dialogs carry their own Escape-to-close; without this guard, the same keypress would also
+   * bubble up to this document-level listener and close the drawer/page underneath them.
+   */
   onEscape(): void {
-    if (this.drawerMode() && !this.createOrEditDialogVisible() && !this.markAsSoldDialogVisible()) {
+    if (!this.ownDialogOpen()) {
       this.navigateOnClose();
     }
   }

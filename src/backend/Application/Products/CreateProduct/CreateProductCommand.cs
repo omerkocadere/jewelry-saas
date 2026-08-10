@@ -8,7 +8,7 @@ namespace KuyumSmart.Application.Products.CreateProduct;
 public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICacheInvalidating, IProductFormCommand
 {
     /// <summary>
-    /// Optional. If blank, a sequential code is auto-generated as <c>{CategoryCode}-{seq:D5}</c>.
+    /// Optional. If blank, a sequential code is auto-generated as <c>{CategoryCode}{seq:D5}</c>.
     /// </summary>
     public string? Code { get; init; }
 
@@ -137,8 +137,8 @@ internal sealed partial class CreateProductCommandHandler(
         }
         else
         {
-            // Auto-generate "{CategoryCode}-{seq:D5}" (excludeProductId 0 — no self on create).
-            code = await ProductHandlerHelpers.GenerateSequentialCodeAsync(
+            // Auto-generate "{CategoryCode}{seq:D5}" (excludeProductId 0 — no self on create).
+            var generated = await ProductHandlerHelpers.GenerateSequentialCodeAsync(
                 context,
                 tenantId,
                 request.CategoryId,
@@ -146,6 +146,11 @@ internal sealed partial class CreateProductCommandHandler(
                 excludeProductId: 0,
                 cancellationToken
             );
+
+            if (generated.IsFailure)
+                return Result.Failure<int>(generated.Error);
+
+            code = generated.Value;
         }
 
         // ── 4. Validate barcode uniqueness ─────────────────────────────────────

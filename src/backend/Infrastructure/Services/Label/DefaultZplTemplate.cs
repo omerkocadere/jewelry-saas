@@ -34,13 +34,20 @@ internal static class DefaultZplTemplate
     /// <summary>
     /// Per-product label block, repeated for every product in the batch.
     /// Targets the Zebra ZD621R RFID printer (203 dpi, 75 mm × 36 mm label).
-    /// Supported placeholders: {PRODUCT_CODE}, {KARAT}, {WEIGHT}, {BRAND},
+    /// Supported placeholders: {PRODUCT_CODE}, {MEASUREMENT}, {KARAT}, {WEIGHT}, {BRAND},
     /// {QR_DATA}, {EPC}, {PRINT_COUNT}.
     /// <list type="bullet">
     ///   <item><c>{BRAND}</c> — tenant name (printed both horizontally and vertically on the label).</item>
+    ///   <item><c>{MEASUREMENT}</c> — ring size, chain length, … or empty when the category defines
+    ///     none. Shares the <c>^FD</c> field with <c>{PRODUCT_CODE}</c> rather than taking an <c>^FT</c>
+    ///     of its own: the code is variable-length and the DataMatrix starts at x=160, so a fixed
+    ///     origin for a second field on this line would collide on a long code. Flowing it inside the
+    ///     same field costs no positioning math and leaves only harmless trailing spaces when empty.</item>
     ///   <item><c>{QR_DATA}</c> — full public product URL (e.g. <c>https://kuyumsmart.com/p/abc12</c>).</item>
     ///   <item><c>{EPC}</c> — 24-char hex EPC written to the RFID inlay via <c>^RFW</c>.</item>
     /// </list>
+    /// <para>A tenant's own <c>LabelZplTemplate</c> is unaffected until it adds <c>{MEASUREMENT}</c>
+    /// itself — the renderer resolves unknown placeholders to the empty string, never an error.</para>
     /// </summary>
     public const string LabelBlock =
         "^XA\n"
@@ -56,7 +63,7 @@ internal static class DefaultZplTemplate
         + "^FH\\^CI28^FD{BRAND}^FS^CI27\n"
         + "\n"
         + "^FT37,226^A0N,17,18\n"
-        + "^FH\\^CI28^FD{PRODUCT_CODE}^FS^CI27\n"
+        + "^FH\\^CI28^FD{PRODUCT_CODE}  {MEASUREMENT}^FS^CI27\n"
         + "\n"
         + "^FT37,246^A0N,17,18\n"
         + "^FH\\^CI28^FD{KARAT}^FS^CI27\n"

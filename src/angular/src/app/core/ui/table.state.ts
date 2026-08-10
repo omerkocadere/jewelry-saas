@@ -257,12 +257,31 @@ export class TableState<TDto> {
     stream: ({ params }) => params.fetch(params.params),
   });
 
-  /** The last loaded page, or `undefined` before the first one. */
-  readonly #page = computed(() =>
-    // Guarded: reading the value of an errored resource throws, and templates read this on render.
-    this.#resource.hasValue() ? this.#resource.value() : undefined,
-  );
+  /**
+   * The last loaded page, held through the next load so the rows and the record count stay on
+   * screen for the length of the request instead of blanking and snapping back to a new number.
+   *
+   * The resource cannot hold it itself. Every refetch here is a params change — filters, paging,
+   * sort and `#reloadTrigger` alike — and a params change drops the stream outright
+   * (`_resource-chunk.mjs`: `status = 'loading'` with no `stream` carried over), so `value()` reads
+   * `undefined` for the whole request. The `'reloading'` status, which is the one that keeps the
+   * value, only ever comes from `ResourceRef.reload()` — which this state deliberately never calls.
+   *
+   * Cleared on `idle` and on `error`: both mean "there is no page", not "the next one is coming".
+   */
+  readonly #page = linkedSignal<
+    { loading: boolean; value: Page<TDto> | undefined },
+    Page<TDto> | undefined
+  >({
+    source: () => ({
+      loading: this.#resource.isLoading(),
+      // Guarded: reading the value of an errored resource throws, and templates read this on render.
+      value: this.#resource.hasValue() ? this.#resource.value() : undefined,
+    }),
+    computation: ({ loading, value }, previous) => (loading ? previous?.value : value),
+  }).asReadonly();
 
+  /** Rows of the last loaded page. Stays put while the next one loads — see {@link #page}. */
   readonly items = computed<TDto[]>(() => this.#page()?.items ?? []);
   readonly totalCount = computed(() => this.#page()?.totalCount ?? 0);
   /** Backend says there is another page. Drives the scroll sentinel. */

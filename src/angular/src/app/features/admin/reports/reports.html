@@ -64,34 +64,43 @@
       }
     </div>
 
-    <!-- Charts (2 Column Grid on Large Screens) -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-      <!-- Gold Purity Distribution Chart -->
-      @if (goldPurityChartConfig(); as config) {
-        <app-chart-card [config]="config" />
-      }
+    <!-- Charts (2 Column Grid on Large Screens)
+         The section heading is not decoration: the cards' own titles are headings, and without one
+         above them they followed the page `h1` directly — a two-level jump that axe reports as
+         `heading-order`. Same shape as the Detailed Statistics block below. -->
+    @if (hasCharts()) {
+      <div class="space-y-4 mb-6">
+        <h2 class="text-lg font-semibold text-color">{{ t('reports.distributions') }}</h2>
 
-      <!-- Silver Purity Distribution Chart -->
-      @if (silverPurityChartConfig(); as config) {
-        <app-chart-card [config]="config" />
-      }
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Gold Purity Distribution Chart -->
+          @if (goldPurityChartConfig(); as config) {
+            <app-chart-card [config]="config" />
+          }
 
-      <!-- Category Distribution Chart -->
-      @if (categoryChartConfig(); as config) {
-        <app-chart-card [config]="config" />
-      }
+          <!-- Silver Purity Distribution Chart -->
+          @if (silverPurityChartConfig(); as config) {
+            <app-chart-card [config]="config" />
+          }
 
-      <!-- Store Distribution Chart (Only visible when viewing all stores) -->
-      @if (storeChartConfig(); as config) {
-        <app-chart-card [config]="config" />
-      }
-    </div>
+          <!-- Category Distribution Chart -->
+          @if (categoryChartConfig(); as config) {
+            <app-chart-card [config]="config" />
+          }
+
+          <!-- Store Distribution Chart (Only visible when viewing all stores) -->
+          @if (storeChartConfig(); as config) {
+            <app-chart-card [config]="config" />
+          }
+        </div>
+      </div>
+    }
 
     <!-- Detail Tables -->
     <div class="space-y-6">
       <!-- Header -->
       <div>
-        <h3 class="text-lg font-semibold text-color mb-1">{{ t('reports.detailedStats') }}</h3>
+        <h2 class="text-lg font-semibold text-color mb-1">{{ t('reports.detailedStats') }}</h2>
         <p class="text-muted-color text-sm">
           {{ t('reports.columnTableSort') }}
         </p>

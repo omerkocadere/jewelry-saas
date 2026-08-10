@@ -1,4 +1,4 @@
-import { Component, input, signal } from '@angular/core';
+import { booleanAttribute, Component, computed, input, signal } from '@angular/core';
 import { Refresh } from '@primeicons/angular/refresh';
 import { Replay } from '@primeicons/angular/replay';
 import { SearchMinus } from '@primeicons/angular/search-minus';
@@ -28,14 +28,18 @@ import { GalleryModule } from 'primeng/gallery';
   selector: 'app-image-preview',
   imports: [GalleryModule, Replay, Refresh, SearchPlus, SearchMinus, Times],
   template: `
-    <button
-      type="button"
-      class="block cursor-pointer"
-      [class]="triggerClass()"
-      [attr.aria-label]="alt()"
-      (click)="open.set(true)"
-    >
-      <img [src]="src()" [alt]="alt()" [class]="imageClass()" [attr.loading]="loading()" />
+    <button type="button" [class]="triggerCls()" [attr.aria-label]="alt()" (click)="open.set(true)">
+      <img [src]="src()" [alt]="alt()" [class]="imgClass()" [attr.loading]="loading()" />
+      <!-- The eye p-image showed on hover, which the move to Gallery dropped. Tailwind compiles
+           group-hover: inside a (hover: hover) media query, so this stays invisible on a touch
+           screen rather than sitting permanently over the photo — and there it is not needed,
+           since a tap opens the viewer directly. -->
+      <span
+        class="pointer-events-none absolute inset-0 flex items-center justify-center rounded bg-black/25 opacity-0 transition-opacity duration-200 group-hover/preview:opacity-100"
+        aria-hidden="true"
+      >
+        <i class="pi pi-eye text-white drop-shadow-md"></i>
+      </span>
     </button>
 
     @if (open()) {
@@ -73,8 +77,64 @@ export class ImagePreview {
   readonly alt = input.required<string>();
   /** Classes for the `<img>` itself — sizing and fit. */
   readonly imageClass = input('');
-  /** Classes for the clickable wrapper — positioning within the parent tile. */
+
+  /**
+   * The call site's classes plus the hover affordance every one of these tiles wants: they are
+   * click-to-zoom triggers, and without it nothing marks them as interactive.
+   *
+   * `hover:opacity-75`, as it was before f759745a removed it. That commit dropped it because the
+   * fade reveals the near-white tile behind the photo; asked to weigh that against having no hover
+   * cue at all, the call was to take the fade back.
+   *
+   * **`transition-[opacity,transform]!`, and the `!` is load-bearing.** Two call sites already pass
+   * `transition-transform duration-300` to animate a `group-hover:scale-105`, and two
+   * `transition-property` declarations on one element do not add up — Tailwind resolves them by
+   * stylesheet order, not attribute order. Measured: with the plain utility the grid tiles computed
+   * `transition-property: transform, translate, scale, rotate`, no `opacity`, so the fade snapped;
+   * the caller's utility sorts after the arbitrary one, so the component cannot win on order alone.
+   * `!important` is the only thing that settles it from in here, and it is deliberate: this property
+   * is the component's to own, because it is the component that adds the fade.
+   */
+  protected readonly imgClass = computed(
+    () => `${this.imageClass()} transition-[opacity,transform]! duration-200 hover:opacity-75`,
+  );
+  /**
+   * Fill the parent tile rather than shrink-wrapping the thumbnail.
+   *
+   * The two layouts this component serves, said out loud instead of inferred:
+   * - **off** (default) — a thumbnail in a table cell or a flex row. The trigger is `relative` and
+   *   takes the image's own size, so the overlay lands exactly on the photo.
+   * - **on** — a photo tile that already reserves its box. The trigger is `absolute inset-0`, and
+   *   the caller's `h-full w-full` image resolves against it.
+   *
+   * The caller used to express this by passing `absolute inset-0` through {@link triggerClass} and
+   * the component matched that string with a regex to decide whether to add `relative`. Two
+   * `position` utilities of equal specificity would otherwise both apply and Tailwind's output order
+   * would pick the winner — so the sniffing was load-bearing, and silently wrong for anything it did
+   * not spell (`sticky`, `md:absolute`, a bare `top-*`/`left-*`). A boolean cannot be misspelled.
+   */
+  readonly fill = input(false, { transform: booleanAttribute });
+
+  /**
+   * Extra classes for the clickable wrapper — a z-index, a flex hint. **Not positioning**: that is
+   * {@link fill}'s job, and passing `absolute` here would fight it.
+   */
   readonly triggerClass = input('');
+
+  /**
+   * The trigger owns the hover group and the containing block for the eye overlay.
+   *
+   * Exactly one `position` utility is emitted, chosen by {@link fill} — never two competing ones.
+   *
+   * The group is **named**, and must stay that way. Plain `group-hover:` matches on *any* ancestor
+   * carrying `group`, and the AI Studio cards are themselves groups — hovering anywhere on a card
+   * lit up the eye on both the variation photo and the source thumbnail inside it. Naming scopes the
+   * hover to this trigger, so the cue only ever appears on the image a click would actually open.
+   */
+  protected readonly triggerCls = computed(
+    () =>
+      `group/preview block cursor-pointer ${this.fill() ? 'absolute inset-0' : 'relative'} ${this.triggerClass()}`,
+  );
   readonly loading = input<'lazy' | 'eager' | null>(null);
 
   protected readonly open = signal(false);

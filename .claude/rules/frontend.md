@@ -20,9 +20,17 @@ path. A second folder for the same thing is how the last one drifted — `shared
 `shared/ui/` ran in parallel for eight months, taking new files on consecutive days, until nothing
 distinguished them but which one had an `index.ts`.
 
-A barrel does **not** cost bundle size — measured both ways, byte for byte, including `ChartCard` and
-its ~190 kB of chart.js, and including the eager root component (`app.ts` emits an identical `main`
-either way; chart.js is in neither). Export list = public API, not a bundling knob.
+**A barrel is not free — measure the closure, not the file.** The earlier claim here ("`app.ts`
+emits an identical `main` either way") was true and misleading: `main` is byte-identical, but its
+**static import closure** is what the browser fetches and evaluates before `main` runs. `app.ts` is
+eager and imports `@shared/ui`, so anything the barrel re-exports lands on every cold page load —
+login, landing, the public QR page. Measured on the built output, `main` had two static imports
+totalling 2.14 MB raw with the chart library inside one of them.
+
+So a barrel export whose module *statically* imports something large does cost bundle size. The fix
+belongs in that module, not in the export list: `ChartCard` loads ApexCharts with a dynamic
+`import()`, which is an unconditional split point, so it stays out of the eager graph no matter who
+imports the barrel. Export list = public API — but keep heavy libraries behind `import()`.
 
 **But an alias import binds AOT.** A component array reached through `@shared/…` (`SIGNAL_FORM`)
 makes the compiler treat that alias as the owning module of every member, and it will not fall back

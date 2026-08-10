@@ -11,6 +11,21 @@ public static class ProductErrors
     public static Error CustomBarcodeAlreadyExists(string barcode) =>
         Error.Conflict("Product.CustomBarcodeAlreadyExists", "A product with barcode '{0}' already exists.", barcode);
 
+    /// <summary>
+    /// The generated <c>{CategoryCode}{seq:D5}</c> does not fit <see cref="ProductCodeRules.MaxLength"/>.
+    /// Reachable two ways, neither of them the user's doing: a category seeded with a code longer
+    /// than three letters (the column allows ten), or a tenant+category that has passed 99 999
+    /// products so the counter needs a sixth digit. Surfaced as an error rather than left to the
+    /// column, which would throw SqlException 8152 from SaveChanges with the sequence already spent.
+    /// </summary>
+    public static Error GeneratedCodeTooLong(string code) =>
+        Error.Conflict(
+            "Product.GeneratedCode.TooLong",
+            "The generated product code '{0}' is longer than the {1} characters a code may have.",
+            code,
+            ProductCodeRules.MaxLength
+        );
+
     public static readonly Error ScanProductNotFound = Error.NotFound(
         "Product.Scan.NotFound",
         "No product found for the scanned barcode."

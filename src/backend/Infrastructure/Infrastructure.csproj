@@ -7,6 +7,16 @@
     <ProjectReference Include="..\Application\Application.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!--
+      The label renderers are `internal` on purpose — callers go through IZplLabelRenderer /
+      IThermalLabelService, and nothing outside this assembly should new one up. Their output is
+      still worth testing directly: a ZPL string is the whole contract with the printer, and the
+      alternative (making the classes public just to reach them) would widen the API surface to
+      buy the same coverage.
+    -->
+    <InternalsVisibleTo Include="KuyumSmart.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>

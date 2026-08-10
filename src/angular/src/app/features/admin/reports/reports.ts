@@ -155,13 +155,11 @@ export class Reports {
 
     return {
       title: this.t('reports.goldPurityDistribution'),
-      subtitle: this.t('reports.purityDistSubtitle'),
       data: r.goldPurityDistribution.map((p) => ({
         label: this.purityLabel(p.purity, 'gold'),
         value: p.productCount,
       })),
-      type: 'doughnut',
-      valueSuffix: this.t('common.pieces'),
+      type: 'donut',
     };
   });
 
@@ -171,14 +169,11 @@ export class Reports {
 
     return {
       title: this.t('reports.silverPurityDistribution'),
-      subtitle: this.t('reports.purityDistSubtitle'),
       data: r.silverPurityDistribution.map((p) => ({
         label: this.purityLabel(p.purity, 'silver'),
         value: p.productCount,
       })),
-      color: 'sky',
-      type: 'doughnut',
-      valueSuffix: this.t('common.pieces'),
+      type: 'donut',
     };
   });
 
@@ -188,15 +183,11 @@ export class Reports {
 
     return {
       title: this.t('reports.categoryDistribution'),
-      subtitle: this.t('reports.purityDistSubtitle'),
       data: r.categoryDistribution.map((c) => ({
         label: c.categoryName,
         value: c.productCount,
       })),
-      color: 'sky',
       type: 'bar',
-      horizontal: true,
-      valueSuffix: this.t('common.pieces'),
     };
   });
 
@@ -206,17 +197,27 @@ export class Reports {
 
     return {
       title: this.t('reports.storeDistribution'),
-      subtitle: this.t('reports.purityDistSubtitle'),
       data: r.storeDistribution.map((s) => ({
         label: s.storeName,
         value: s.productCount,
       })),
-      color: 'violet',
       type: 'bar',
-      horizontal: true,
-      valueSuffix: this.t('common.pieces'),
     };
   });
+
+  /**
+   * Whether the charts section has anything to show. Every chart config is independently nullable
+   * (a store with no silver, a single-store view that hides the store breakdown), so the section
+   * heading has to be gated on the same condition as the grid — otherwise a tenant with no chartable
+   * data gets a heading over empty space.
+   */
+  hasCharts = computed(
+    () =>
+      !!this.goldPurityChartConfig() ||
+      !!this.silverPurityChartConfig() ||
+      !!this.categoryChartConfig() ||
+      !!this.storeChartConfig(),
+  );
 
   // ============================================================
   // Table Data (purity tables sort by karat, category/store tables alphabetically)

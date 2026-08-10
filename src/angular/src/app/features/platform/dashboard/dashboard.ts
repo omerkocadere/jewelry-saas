@@ -263,10 +263,7 @@ export class Dashboard {
 
     return {
       title: this.t('dashboard.monthlyTenants'),
-      subtitle: this.t('dashboard.last12Months'),
       data: stats.monthlyTenantRegistrations.map((m) => ({ label: m.month, value: m.count })),
-      color: 'emerald',
-      valueSuffix: this.t('common.pieces'),
     };
   });
 
@@ -276,10 +273,7 @@ export class Dashboard {
 
     return {
       title: this.t('dashboard.monthlyUsers'),
-      subtitle: this.t('dashboard.last12Months'),
       data: stats.monthlyUserRegistrations.map((m) => ({ label: m.month, value: m.count })),
-      color: 'sky',
-      valueSuffix: this.t('common.pieces'),
     };
   });
 

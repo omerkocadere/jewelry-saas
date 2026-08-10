@@ -49,12 +49,37 @@
 
 **Değişken haritası:**
 | `{PRODUCT_CODE}` | `p.Code.ToUpperInvariant()` |
+| `{MEASUREMENT}` | `p.MeasurementValue.ToString("0.##")` — ölçü (yüzük ölçüsü, zincir uzunluğu…); kategoride ölçü yoksa boş. Varsayılan şablonda `{PRODUCT_CODE}` ile aynı `^FD` alanını paylaşır: kod değişken uzunlukta ve x=160'ta DataMatrix var, ikinci bir `^FT` sabit orijinle uzun kodda çakışırdı |
 | `{KARAT}` | `p.Purity.ToLabelString()` — `"14K"` / `"925"` / `""` (FixedCost için boş) |
-| `{WEIGHT}` | `p.GrossWeight.ToString("0.00") + " GR"` (sadece GramBased; FixedCost için boş) |
+| `{WEIGHT}` | `p.GrossWeight.ToString("0.00") + " gr"` (sadece GramBased; FixedCost için boş) |
 | `{BRAND}` | `p.Tenant.Name.ToUpperInvariant()` |
 | `{QR_DATA}` | `{PublicBaseUrl}/p/{p.ShortCode}` (büyük harfe dönüştürülmez) |
 | `{EPC}` | `EpcGenerator.Generate(tenantId, p.Id)` |
 | `{PRINT_COUNT}` | `request.PrintCount.ToString()` |
+
+**Sayı formatı:** Hem **hassasiyet** hem **kültür** `LabelNumberFormats` içinde bir kez yazılır
+(`Weight = "0.00"`, `Measurement = "0.##"`, `Culture = tr-TR`) ve hem ZPL hem PDF yolu oradan okur.
+Aynı ürünün iki etiketi müşterinin eline birlikte geçebildiği için ikisi de `4,56` basar.
+
+Ayrım kültürde değil, **değeri kimin okuduğunda**:
+
+| Alan | Okuyan | Kültür |
+| --- | --- | --- |
+| `{WEIGHT}`, `{MEASUREMENT}` | göz | `LabelNumberFormats.Culture` (tr-TR) |
+| `{PRINT_COUNT}` | ZPL ayrıştırıcı — `^PQ{n},0,0,Y` **komut parametresi** | `InvariantCulture` (virgül komutu bölerdi) |
+| `{EPC}`, `{QR_DATA}`, `{PRODUCT_CODE}` | makine | invariant / ASCII |
+
+ZPL tarafı eskiden ağırlığı da invariant basıyordu, gerekçe "ayırıcı her yazıcıda nokta kalsın"dı.
+O argüman aslında **determinizmi** savunuyor — sunucunun ambient kültürünü miras almamayı — ve
+`Culture`'ı açıkça sabitlemek bunu zaten sağlıyor. Teknik zorunluluk da yoktu: `^FD…^FS` bloğunun
+içinde metin düz veridir, virgül yalnızca komut parametrelerinde ayırıcıdır.
+
+Kültür bugün sabit; tenant başına seçilebilir olduğunda değişecek tek yer `LabelNumberFormats.Culture`.
+
+`ZplLabelRendererTests` bunları kilitler: ambient kültür **en-US**'a zorlanmışken bile çıktının virgül
+içerdiğini (yani sabitlemenin çalıştığını), `^PQ3,0,0,Y`'nin invariant kaldığını, `17.00`'ın `17`'ye
+indiğini, ölçüsü olmayan üründe placeholder kalmadığını ve Türkçe karakterlerin `\XX` hex olarak
+çıktığını doğrular.
 
 **ShortCode:** Nullable (`string?`). Arka plan servis tarafından `Encode(tenantId, id)` ile INSERT sonrasında set edilir (insert anında `null` olabilir). Filtreli unique index: `[ShortCode] IS NOT NULL AND [IsDeleted] = 0` — null değerler index kapsamı dışındadır.
 

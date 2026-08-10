@@ -19,27 +19,31 @@ Product[] products =
 [
     new()
     {
-        Code = "YZK-001",
+        Code = "YZK00001",
         Purity = Karat.Karat14,
         GrossWeight = 3.50m,
         NetWeight = 3.50m,
         Workmanship = 15.001m,
         ProfitMargin = 15m,
+        // Whole ring size — stored as 17.00, must print as "17".
+        MeasurementValue = 17m,
         Store = new() { Name = "Altın Pınar" },
     },
     new()
     {
-        Code = "KLY-002",
+        Code = "KLY00002",
         Purity = Karat.Karat18,
         GrossWeight = 7.20m,
         NetWeight = 7.00m,
         Workmanship = 20.500m,
         ProfitMargin = 20m,
+        // Fractional chain length — the one case where the decimal separator shows.
+        MeasurementValue = 45.5m,
         Store = new() { Name = "Altın Pınar" },
     },
     new()
     {
-        Code = "BLZ-003",
+        Code = "BLZ00003",
         Purity = Karat.Karat22,
         GrossWeight = 15.80m,
         NetWeight = 15.80m,
@@ -49,7 +53,7 @@ Product[] products =
     },
     new()
     {
-        Code = "KLP-004",
+        Code = "KLP00004",
         Purity = Karat.Karat8,
         GrossWeight = 2.10m,
         NetWeight = 2.10m,
@@ -59,7 +63,7 @@ Product[] products =
     },
     new()
     {
-        Code = "KPE-005",
+        Code = "KPE00005",
         Purity = Karat.Karat24,
         GrossWeight = 5.55m,
         NetWeight = 5.30m,
@@ -70,10 +74,13 @@ Product[] products =
     // FixedCost mode — purity and weight are not stored; labels must skip those fields.
     new()
     {
-        Code = "FXD-006",
+        Code = "FXD00006",
         PricingMode = PricingMode.FixedCost,
         FixedCostInfo = new FixedCostInfo(4500m, DisplayCurrency.TRY),
         ProfitMargin = 20m,
+        // FixedCost prints no karat/weight line, so this is the case that proves the measurement
+        // rides the code line rather than the detail line.
+        MeasurementValue = 22m,
         Store = new() { Name = "Güneş Kuyumculuk" },
     },
 ];

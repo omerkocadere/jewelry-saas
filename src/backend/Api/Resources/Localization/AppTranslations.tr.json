@@ -5,6 +5,7 @@
   "Product.AccessWarning.TenantDisabled": "Mağaza herkese açık ürünlere izin vermiyor.",
   "Product.Get.NotFound": "{0} numaralı ürün bulunamadı.",
   "Product.CodeAlreadyExists": "'{0}' kodlu bir ürün zaten mevcut.",
+  "Product.GeneratedCode.TooLong": "Üretilen '{0}' ürün kodu, bir kodun olabileceği {1} karakterden uzun.",
   "Product.CustomBarcodeAlreadyExists": "'{0}' barkodlu bir ürün zaten mevcut.",
   "Product.Update.CategoryNotFound": "Kategori bulunamadı.",
   "Product.Create.StoreNotFound": "Mağaza bulunamadı.",

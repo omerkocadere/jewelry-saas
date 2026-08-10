@@ -17,7 +17,8 @@ namespace KuyumSmart.Infrastructure.Services.Label;
 ///   <item>Flag: [Face₁ (QR+StoreName) | Face₂ (StoreName+Code+optional purity/weight) | Neck] — neck wraps the jewelry wire.</item>
 ///   <item>RFID: [Upper (QR+StoreName) / Lower (Code+optional purity/weight) | Tail] — tail houses the RFID chip.</item>
 /// </list>
-/// <para>Labels always display: product code and store name.
+/// <para>Labels always display: product code and store name. The measurement (ring size, chain
+/// length, …) trails the code on the same line when the product's category defines one.
 /// For <see cref="PricingMode.GramBased"/> products, karat purity and gross weight are also shown.
 /// <see cref="PricingMode.FixedCost"/> products omit purity and weight — these fields are not stored.
 /// No pricing or cost information is ever included.</para>
@@ -35,7 +36,7 @@ public static class LabelDocumentFactory
     ///  │     Face₁ (27 mm)    │     Face₂ (27 mm)    │           Neck (40 mm)                 │
     ///  │  ┌──────┬──────────┐ │  ┌────────────────┐  │                                        │
     ///  │  │ QR   │StoreName │ │  │StoreName  (4pt)│  │   ← wraps around the jewelry wire      │
-    ///  │  │ 11mm │rotated   │ │  │Code bold  (5pt)│  │                                        │
+    ///  │  │ 11mm │rotated   │ │  │Code(5pt)+ölçü  │  │                                        │
     ///  │  │      │  90°     │ │  │Karat   X.XXg   │  │                                        │
     ///  │  └──────┴──────────┘ │  └────────────────┘  │                                        │
     ///  └──────────────────────┴──────────────────────┴────────────────────────────────────────┘
@@ -68,7 +69,7 @@ public static class LabelDocumentFactory
     ///  │  │  └──────┴──────────┘  │  │                                                │
     ///  │  ├───────────────────────┤  │                                                │
     ///  │  │  Lower zone (25×14 mm)│  │                                                │
-    ///  │  │  Code bold   (5pt)    │  │                                                │
+    ///  │  │  Code(5pt) +ölçü      │  │                                                │
     ///  │  │  Karat X.XXg (4pt)    │  │                                                │
     ///  │  └───────────────────────┘  │                                                │
     ///  └─────────────────────────────┴────────────────────────────────────────────────┘
@@ -93,7 +94,14 @@ public static class LabelDocumentFactory
     {
         public const int ProductCodeFontSize = 5;
         public const int DetailsFontSize = 4;
-        public const int MaxCodeLength = 20;
+
+        /// <summary>
+        /// The only bound on a store name is the 200-character column (<c>StoreConfiguration</c>),
+        /// which says nothing about print width, so the label imposes its own — past this the name
+        /// is wider than the 27 mm face it sits on. The product code needs no number of its own:
+        /// <see cref="ProductCodeRules.MaxLength"/> is nine and already fits.
+        /// </summary>
+        public const int MaxStoreNameLength = 20;
     }
 
     // ─── Sheet Layout ────────────────────────────────────────────────────────────
@@ -106,8 +114,6 @@ public static class LabelDocumentFactory
     }
 
     // ─── Rendering Primitives ────────────────────────────────────────────────────
-
-    private static readonly CultureInfo LabelCulture = CultureInfo.GetCultureInfo("tr-TR");
 
     // QuestPDF stores PageSize.Width/Height in points (1 pt = 1/72 inch).
     // Dividing by this constant converts points → millimetres for grid math.
@@ -169,9 +175,39 @@ public static class LabelDocumentFactory
             _ => throw new ArgumentOutOfRangeException(nameof(labelType), labelType, null),
         };
 
-    private static string FormatWeight(decimal weight) => weight.ToString("0.00", LabelCulture) + "g";
+    private static string FormatWeight(decimal weight) =>
+        weight.ToString(LabelNumberFormats.Weight, LabelNumberFormats.Culture) + "g";
 
     private static string FormatPurity(Karat purity) => purity.GetDisplayString();
+
+    /// <summary>
+    /// The product's measurement as it reads on a hang tag, or <c>null</c> when the category defines
+    /// none — <c>Product.MeasurementValue</c> is null exactly then, so it is the whole gate and the
+    /// category never has to be loaded to render a label.
+    /// </summary>
+    /// <remarks>
+    /// Precision comes from <see cref="LabelNumberFormats.Measurement"/> so the PDF and the ZPL tag
+    /// cannot drift apart on it; the culture stays local, which is what makes this <c>2,5</c> where
+    /// the printer stream says <c>2.5</c>. No unit and no name: which dimension this is comes from
+    /// the product itself, and at 4pt every character is width the code beside it would rather have.
+    /// </remarks>
+    private static string? FormatMeasurement(decimal? measurement) =>
+        measurement?.ToString(LabelNumberFormats.Measurement, LabelNumberFormats.Culture);
+
+    /// <summary>
+    /// The code line, shared by both label formats: the product code bold at
+    /// <see cref="Typography.ProductCodeFontSize"/>, with the measurement trailing it at the smaller
+    /// <see cref="Typography.DetailsFontSize"/> so the code stays what the eye lands on first.
+    /// </summary>
+    private static void ComposeCodeLine(IContainer container, Product product) =>
+        container.Text(text =>
+        {
+            text.Span(product.Code)
+                .Style(BaseStyle.FontSize(Typography.ProductCodeFontSize).Bold());
+
+            if (FormatMeasurement(product.MeasurementValue) is { } measurement)
+                text.Span($"  {measurement}").Style(BaseStyle.FontSize(Typography.DetailsFontSize));
+        });
 
     // ─── Documents ────────────────────────────────────────────────────────
 
@@ -316,8 +352,8 @@ public static class LabelDocumentFactory
     /// Renders a single Flag label at 94 × 14 mm.
     /// <list type="bullet">
     ///   <item><strong>Face₁</strong> — QR code (11 mm) + store name rotated 90° counterclockwise (fills height).</item>
-    ///   <item><strong>Face₂</strong> — store name (top) / product code bold / karat + weight
-    ///     (bottom; omitted for <see cref="PricingMode.FixedCost"/> products).</item>
+    ///   <item><strong>Face₂</strong> — store name (top) / product code bold, measurement trailing it /
+    ///     karat + weight (bottom; omitted for <see cref="PricingMode.FixedCost"/> products).</item>
     ///   <item><strong>Neck</strong> — 40 mm intentionally blank; the fold zone that wraps the jewelry wire.</item>
     /// </list>
     /// </summary>
@@ -342,7 +378,7 @@ public static class LabelDocumentFactory
                             .RotateLeft()
                             .AlignCenter()
                             .AlignTop()
-                            .Text((product.Store?.Name).Truncate(Typography.MaxCodeLength))
+                            .Text((product.Store?.Name).Truncate(Typography.MaxStoreNameLength))
                             .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
                     });
 
@@ -353,12 +389,10 @@ public static class LabelDocumentFactory
                     .Column(col =>
                     {
                         col.Item()
-                            .Text((product.Store?.Name).Truncate(Typography.MaxCodeLength))
+                            .Text((product.Store?.Name).Truncate(Typography.MaxStoreNameLength))
                             .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
 
-                        col.Item()
-                            .Text(product.Code.Truncate(Typography.MaxCodeLength))
-                            .Style(BaseStyle.FontSize(Typography.ProductCodeFontSize).Bold());
+                        ComposeCodeLine(col.Item(), product);
 
                         if (product is { Purity: { } flagPurity, GrossWeight: decimal flagWeight })
                             col.Item()
@@ -376,8 +410,8 @@ public static class LabelDocumentFactory
     /// Renders a single RFID label at 65 × 28 mm.
     /// <list type="bullet">
     ///   <item><strong>Upper zone</strong> — QR code (11 mm) + store name rotated 90° counterclockwise (fills zone height).</item>
-    ///   <item><strong>Lower zone</strong> — product code bold / karat + weight
-    ///     (omitted for <see cref="PricingMode.FixedCost"/> products).</item>
+    ///   <item><strong>Lower zone</strong> — product code bold with the measurement trailing it /
+    ///     karat + weight (omitted for <see cref="PricingMode.FixedCost"/> products).</item>
     ///   <item><strong>Tail</strong> — 40 mm intentionally blank; the no-print zone that houses the RFID chip.</item>
     /// </list>
     /// </summary>
@@ -406,7 +440,7 @@ public static class LabelDocumentFactory
                                     .RotateLeft()
                                     .AlignCenter()
                                     .AlignTop()
-                                    .Text((product.Store?.Name).Truncate(Typography.MaxCodeLength))
+                                    .Text((product.Store?.Name).Truncate(Typography.MaxStoreNameLength))
                                     .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
                             });
 
@@ -417,10 +451,7 @@ public static class LabelDocumentFactory
                             .AlignMiddle()
                             .Column(lower =>
                             {
-                                lower
-                                    .Item()
-                                    .Text(product.Code.Truncate(Typography.MaxCodeLength))
-                                    .Style(BaseStyle.FontSize(Typography.ProductCodeFontSize).Bold());
+                                ComposeCodeLine(lower.Item(), product);
 
                                 if (product is { Purity: { } rfidPurity, GrossWeight: decimal rfidWeight })
                                     lower

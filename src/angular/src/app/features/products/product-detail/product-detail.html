@@ -1,5 +1,12 @@
 @if (drawerMode()) {
-  <!-- Drawer mode: PrimeNG renders its own X close button via #header + #content slots -->
+  <!-- Drawer mode: PrimeNG renders its own X close button via #header + #content slots.
+       `root: h-dvh!` overrides `.p-drawer-full .p-drawer { height: 100vh !important }`. `vh` *is*
+       `lvh` — the large viewport — so on a tablet showing browser chrome that shell is taller than
+       the visible area; nothing scrolls at lg+, which would leave the bottom slice unreachable. Only
+       an !important of our own outranks theirs, which is what Tailwind's `!` suffix emits.
+
+       `pcCloseButton: ml-1` matches the `gap-1` the action buttons already sit on — PrimeNG appends
+       its close button outside that group, so without it the last action and the X are flush. -->
   <p-drawer
     appScrollBlocker
     [visible]="visible() !== false"
@@ -8,52 +15,55 @@
     [fullScreen]="true"
     [blockScroll]="true"
     [closeOnEscape]="false"
-      [pt]="{
-      root: { style: { borderRight: 'none', boxShadow: 'none' } },
-      header: { class: 'h-16 xl:h-12 bg-content shrink-0 border-none' },
+    [closeButtonProps]="{ severity: 'secondary', variant: 'text', rounded: true, size: 'large' }"
+    [pt]="{
+      root: { class: 'h-dvh!', style: { borderRight: 'none', boxShadow: 'none' } },
+      header: { class: 'h-14 bg-content shrink-0 border-none' },
       title: { class: 'flex-1 flex' },
       content: {
         class: 'p-0 flex flex-col min-h-0 overflow-hidden bg-content',
       },
-      pcCloseButton: {
-        root: {
-          class: 'text-muted-color hover:text-color',
-          style:
-            '--p-button-text-secondary-hover-background: transparent; --p-button-text-secondary-active-background: transparent',
-        },
-      },
     }"
   >
     <ng-template #header><ng-container *ngTemplateOutlet="headerActions" /></ng-template>
+    <!-- Same glyph + size as the page-mode close button, so both modes render identically. -->
+    <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
     <ng-template #content><ng-container *ngTemplateOutlet="mainContent" /></ng-template>
   </p-drawer>
 } @else {
-  <!-- Page mode: no PrimeNG drawer, no modal backdrop -->
-  <div class="fixed inset-0 flex flex-col overflow-hidden">
+  <!-- Page mode: no PrimeNG drawer, no modal backdrop. `h-dvh` rather than `inset-0`'s implicit
+       bottom edge, so both shells resolve their height the same provable way. -->
+  <div class="fixed inset-x-0 top-0 h-dvh flex flex-col overflow-hidden">
     <ng-container *ngTemplateOutlet="shellContent" />
   </div>
 
-  <app-whatsapp-button floating />
+  <!-- Anonymous visitors only — this page is public (a customer reaching it by QR), so the floating
+       bubble is their only support affordance, the same as on landing and the auth pages. A signed-in
+       user already has the button in the shell rail, and here it would sit on top of the Sell action. -->
+  @if (!isAuthenticated()) {
+    <app-whatsapp-button floating />
+  }
 }
 
 <!-- Page-mode shell: wraps shared templates and adds the navigation close button -->
 <ng-template #shellContent>
   <div class="flex flex-col h-full bg-content overflow-hidden">
-    <header class="flex items-center h-16 xl:h-12">
+    <header class="flex items-center h-14">
       <ng-container *ngTemplateOutlet="headerActions" />
-      <!-- Close: page mode only — drawer uses PrimeNG's native X button -->
+      <!-- Close: page mode only — drawer uses PrimeNG's native X button. `ml-1` keeps the same 4px
+           rhythm as the `gap-1` action group it follows. -->
       <button
         pButton
         iconOnly
         variant="text"
         size="large"
         [rounded]="true"
-        class="text-muted-color hover:text-color"
+        class="ml-1 text-muted-color hover:text-color"
         [dt]="noHoverFill"
         [attr.aria-label]="t('common.close')"
         (click)="close()"
       >
-        <i class="pi pi-times"></i>
+        <i class="pi pi-times text-lg"></i>
       </button>
     </header>
     <ng-container *ngTemplateOutlet="mainContent" />
@@ -64,27 +74,18 @@
 <ng-template #headerActions>
   <button
     type="button"
-    class="flex items-center gap-3 min-w-0 mr-auto py-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+    class="flex items-center min-w-0 mr-auto py-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
     (click)="goHome()"
   >
-    <!-- Lucide Gem icon (pi-gem does not exist in PrimeIcons) -->
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      class="size-5 text-accent-primary shrink-0"
-      aria-hidden="true"
-    >
-      <path d="M6 3h12l4 6-10 12L2 9Z" />
-      <path d="M11 3 8 9l4 12 4-12-3-6" />
-      <path d="M2 9h20" />
-    </svg>
-    <span class="text-accent-primary tracking-[0.25em] font-light uppercase leading-tight"
-      >KUYUMSMART</span
-    >
+    <img
+      ngSrc="brand/ks-logo-brand-v2.png"
+      width="600"
+      height="100"
+      priority
+      disableOptimizedSrcset
+      alt="KuyumSmart"
+      class="h-7 w-auto"
+    />
   </button>
   <div class="flex items-center gap-1">
     <button
@@ -98,7 +99,7 @@
       [attr.aria-label]="t('common.home')"
       (click)="goHome()"
     >
-      <i class="pi pi-home"></i>
+      <i class="pi pi-home text-lg"></i>
     </button>
     @if (showAdminFeatures()) {
       @if (images().length > 0) {
@@ -116,7 +117,7 @@
           tooltipPosition="bottom"
           (click)="openAiStudio()"
         >
-          <i class="pi pi-sparkles"></i>
+          <i class="pi pi-sparkles text-lg"></i>
         </button>
       }
       <button
@@ -132,7 +133,7 @@
         tooltipPosition="bottom"
         (click)="openEditDialog()"
       >
-        <i class="pi pi-pen-to-square"></i>
+        <i class="pi pi-pen-to-square text-lg"></i>
       </button>
     }
   </div>
@@ -148,9 +149,12 @@
       {{ product()?.tenantName }}
     </span>
   </div>
-  <!-- min-h-0 prevents flex children from overflowing their parent -->
-  <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden text-color">
-    <div class="max-w-9xl mx-auto">
+  <!-- min-h-0 prevents flex children from overflowing their parent.
+       Below lg the page scrolls (a stacked phone layout cannot honestly fit one viewport); from lg
+       up the shell is exactly one viewport and nothing here scrolls — each column absorbs its own
+       overflow instead. -->
+  <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden lg:overflow-hidden text-color">
+    <div class="max-w-9xl mx-auto lg:h-full">
       <ng-container *ngTemplateOutlet="productContent" />
     </div>
   </div>
@@ -158,137 +162,58 @@
 
 <!-- Product Content Template -->
 <ng-template #productContent>
-  @switch (viewState()) {
-    <!-- LOADING STATE -->
-    @case ('loading') {
-      <div class="flex flex-col lg:flex-row min-h-full">
-        <div class="lg:w-1/2 flex items-center justify-center p-8 lg:p-10">
-          <p-skeleton
-            width="100%"
-            class="rounded-2xl bg-emphasis"
-            height="clamp(280px, 55vh, 540px)"
-          />
-        </div>
-        <div class="lg:w-1/2 flex flex-col gap-6 p-8 lg:py-14 lg:px-16">
-          <p-skeleton width="60%" height="2.5rem" class="rounded-xl bg-emphasis" />
-          <div class="flex flex-col gap-3">
-            @for (item of [1, 2, 3]; track item) {
-              <p-skeleton width="100%" height="1rem" class="rounded-xl bg-emphasis" />
-            }
-          </div>
-          <div class="grid grid-cols-2 gap-x-8 gap-y-6 mt-4">
-            @for (item of [1, 2, 3, 4, 5, 6]; track item) {
-              <div class="flex flex-col gap-2">
-                <p-skeleton width="40%" height="0.7rem" class="rounded bg-emphasis" />
-                <p-skeleton width="70%" height="1.25rem" class="rounded-lg bg-emphasis" />
-              </div>
-            }
-          </div>
-          <p-skeleton width="50%" height="3.5rem" class="rounded-2xl bg-emphasis mt-4" />
-        </div>
-      </div>
-    }
+  @let state = viewState();
 
-    <!-- ERROR STATE -->
-    @case ('error') {
-      <div class="min-h-[60vh] flex items-center justify-center p-8">
-        <div class="flex flex-col items-center gap-6 text-center max-w-sm">
-          <i class="pi pi-exclamation-triangle text-7xl text-primary"></i>
+  <!-- Loading and active share ONE two-column shell, written once here.
+       Keeping a second copy inside the loading branch is what let the two drift, and a geometry
+       difference between them *is* the layout jump when the data lands — the thing the skeleton
+       exists to prevent. The remaining states are single centred panels and deliberately opt out. -->
+  @if (state === 'loading' || state === 'active') {
+    <div class="flex flex-col lg:flex-row min-h-full lg:h-full lg:min-h-0">
+      <!-- ─── Left: Image Gallery ───
+           No `lg:sticky` any more: sticky only earns its keep against a scrolling ancestor, and
+           from lg up nothing scrolls. The column is a stretched flex item, so its height is
+           definite and the gallery's `h-full` has something real to resolve against. -->
+      <div class="relative lg:w-1/2 flex flex-col min-h-0 p-5 lg:p-6">
+        @if (state === 'loading') {
+          <!-- The height is a class rather than Skeleton's `height` input because it changes at lg,
+               and `!` because Skeleton binds its width/height onto the host as an inline style
+               (`primeng-skeleton.mjs`, containerStyle) — a plain class can never outrank one. -->
+          <p-skeleton class="h-100! lg:h-full! rounded-2xl bg-emphasis" />
+        } @else if (product(); as p) {
+          @if (images().length > 0) {
+            <!-- PrimeNG's Gallery "Thumbnails" example, sized to its column rather than fixed.
+                 `.p-gallery` is already `height: 100%`, but PrimeNG injects that at runtime so the
+                 cascade order against Tailwind is not decidable — hence the `!` the example also
+                 carries. The example's fixed `h-150` (600px) is what put a scrollbar on a 657px
+                 tablet: 657 − 56 header − 32 store strip − 64 padding leaves ~505px. -->
+            <p-gallery class="h-100! lg:h-full!">
+              <p-gallery-backdrop />
+              <!-- Only worth rendering when there is somewhere to navigate to. `pGalleryPrev` and
+                   `pGalleryNext` carry no disabled state of their own, so on a single-image product
+                   they would sit there at full strength doing nothing.
 
-          <div>
-            <h2 class="text-2xl font-light text-color mb-2">
-              {{ t('productDetail.notFound') }}
-            </h2>
-            <p class="text-muted-color text-sm leading-relaxed">
-              {{ t('productDetail.notFoundMessage') }}
-            </p>
-          </div>
-          <button
-            class="flex items-center gap-2 text-accent-primary hover:underline text-sm tracking-widest uppercase cursor-pointer"
-            (click)="close()"
-            type="button"
-          >
-            <i class="pi pi-arrow-left"></i>
-            {{ t('productDetail.goHome') }}
-          </button>
-        </div>
-      </div>
-    }
-
-    <!-- DRAFT - EDITABLE (Admin/Owner) -->
-    @case ('draft-editable') {
-      <div class="min-h-[60vh] flex items-center justify-center p-8">
-        <div class="flex flex-col items-center gap-6 text-center max-w-sm">
-          <i class="pi pi-file-edit text-7xl text-primary"></i>
-          <div>
-            <h2 class="text-2xl font-light text-color mb-2">
-              {{ t('productDetail.draftStatus') }}
-            </h2>
-            <p class="text-muted-color text-sm leading-relaxed">
-              {{ t('productDetail.draftMessage') }}
-            </p>
-          </div>
-          <button pButton (click)="openEditDialog()" size="large">
-            <i class="pi pi-pencil"></i>
-            {{ t('productDetail.editProduct') }}
-          </button>
-        </div>
-      </div>
-    }
-
-    <!-- DRAFT - READONLY (Guest/Non-owner) -->
-    @case ('draft-readonly') {
-      <div class="min-h-[60vh] flex items-center justify-center p-8">
-        <div class="flex flex-col items-center gap-6 text-center max-w-sm">
-          <i class="pi pi-lock text-7xl text-muted-color"></i>
-          <div>
-            <h2 class="text-2xl font-light text-color mb-2">
-              {{ t('productDetail.draftStatus') }}
-            </h2>
-            <p class="text-muted-color text-sm leading-relaxed">
-              {{ t('productDetail.unpublished') }}
-            </p>
-          </div>
-          <button
-            class="flex items-center gap-2 text-accent-primary hover:underline text-sm tracking-widest uppercase cursor-pointer"
-            (click)="close()"
-            type="button"
-          >
-            <i class="pi pi-arrow-left"></i>
-            {{ t('productDetail.goHome') }}
-          </button>
-        </div>
-      </div>
-    }
-
-    <!-- ACTIVE STATE -->
-    @case ('active') {
-      @if (product(); as p) {
-        <div class="flex flex-col lg:flex-row min-h-full">
-          <!-- ─── Left: Image Gallery ─── -->
-          <div
-            class="relative lg:w-1/2 lg:sticky lg:top-0 lg:self-start flex flex-col items-center justify-center p-5 lg:p-7 xl:p-10"
-          >
-            @if (images().length > 0) {
-              <!-- PrimeNG's Gallery "Thumbnails" example, unmodified apart from the data it binds. -->
-              <p-gallery class="h-150!">
-                <p-gallery-backdrop></p-gallery-backdrop>
-                <!-- The example leaves these unlabelled; PrimeNG's own accessibility notes for
-                     Gallery say to name them ("Use aria-label attributes on buttons to provide
-                     accessible names"), and they carry nothing but an icon. -->
+                   The example leaves these unlabelled; PrimeNG's own accessibility notes for
+                   Gallery say to name them ("Use aria-label attributes on buttons to provide
+                   accessible names"), and they carry nothing but an icon. -->
+              @if (images().length > 1) {
                 <button pGalleryPrev [attr.aria-label]="t('common.previous')">
                   <svg data-p-icon="chevron-left"></svg>
                 </button>
                 <button pGalleryNext [attr.aria-label]="t('common.next')">
                   <svg data-p-icon="chevron-right"></svg>
                 </button>
-                <p-gallery-content>
-                  @for (image of images(); track image.largeUrl) {
-                    <p-gallery-item>
-                      <img [src]="image.largeUrl" [alt]="p.code" />
-                    </p-gallery-item>
-                  }
-                </p-gallery-content>
+              }
+              <p-gallery-content>
+                @for (image of images(); track image.largeUrl) {
+                  <p-gallery-item>
+                    <img [src]="image.largeUrl" [alt]="p.code" />
+                  </p-gallery-item>
+                }
+              </p-gallery-content>
+              <!-- A thumbnail strip of one is not a chooser, just a smaller copy of the slide —
+                   and it costs ~90px of the height the image itself should be using. -->
+              @if (images().length > 1) {
                 <p-gallery-footer>
                   <p-gallery-thumbnail>
                     <p-gallery-thumbnail-content>
@@ -308,237 +233,349 @@
                     </p-gallery-thumbnail-content>
                   </p-gallery-thumbnail>
                 </p-gallery-footer>
-              </p-gallery>
-            } @else {
-              <div
-                class="w-full flex items-center justify-center bg-emphasis rounded-2xl border border-surface"
-                style="height: clamp(280px, 55vh, 540px)"
-              >
-                <div class="flex flex-col items-center gap-3 text-muted-color">
-                  <i class="pi pi-image text-6xl"></i>
-                  <span class="text-xs tracking-widest uppercase">{{
-                    t('productDetail.noImage')
-                  }}</span>
-                </div>
+              }
+            </p-gallery>
+          } @else {
+            <!-- Sized exactly like the gallery it stands in for, so an image-less product does not
+                 lay the page out differently. The `55vh` this replaces was a large-viewport value. -->
+            <div
+              class="h-100 lg:h-full w-full flex items-center justify-center bg-emphasis rounded-2xl border border-surface"
+            >
+              <div class="flex flex-col items-center gap-3 text-muted-color">
+                <i class="pi pi-image text-6xl"></i>
+                <span class="text-xs tracking-widest uppercase">{{
+                  t('productDetail.noImage')
+                }}</span>
               </div>
-            }
+            </div>
+          }
 
-            <!-- SOLD overlay — displayed over image gallery when product is sold -->
-            @if (p.state === 'Sold') {
-              <div
-                class="absolute inset-0 flex items-center justify-center pointer-events-none z-10 overflow-hidden"
-              >
-                <div
-                  class="bg-stamp-error text-white text-2xl lg:text-3xl font-bold tracking-[0.35em] uppercase px-8 py-3 -rotate-12 shadow-2xl rounded-sm select-none"
-                >
-                  {{ t('productDetail.soldBadge') }}
-                </div>
-              </div>
+          <!-- State stamps over the gallery. One arm each, so a state with no stamp shows none. -->
+          @switch (p.state) {
+            @case ('Sold') {
+              <ng-container
+                *ngTemplateOutlet="
+                  stamp;
+                  context: { $implicit: 'bg-stamp-error', text: t('productDetail.soldBadge') }
+                "
+              />
             }
-
-            <!-- TRASHED overlay — displayed over image gallery when product is in trash -->
-            @if (p.state === 'Deleted') {
-              <div
-                class="absolute inset-0 flex items-center justify-center pointer-events-none z-10 overflow-hidden"
-              >
-                <div
-                  class="bg-stamp-secondary text-white text-2xl lg:text-3xl font-bold tracking-[0.35em] uppercase px-8 py-3 -rotate-12 shadow-2xl rounded-sm select-none flex items-center gap-3"
-                >
-                  <i class="pi pi-trash"></i>
-                  {{ t('productDetail.trashedBadge') }}
-                </div>
-              </div>
+            @case ('Deleted') {
+              <ng-container
+                *ngTemplateOutlet="
+                  stamp;
+                  context: {
+                    $implicit: 'bg-stamp-secondary',
+                    text: t('productDetail.trashedBadge'),
+                    icon: 'pi-trash',
+                  }
+                "
+              />
             }
+            @case ('Archived') {
+              <ng-container
+                *ngTemplateOutlet="
+                  stamp;
+                  context: {
+                    $implicit: 'bg-stamp-warn',
+                    text: t('productDetail.archivedBadge'),
+                    icon: 'pi-inbox',
+                  }
+                "
+              />
+            }
+          }
+        }
+      </div>
 
-            <!-- ARCHIVED overlay — displayed over image gallery when product is archived -->
-            @if (p.state === 'Archived') {
-              <div
-                class="absolute inset-0 flex items-center justify-center pointer-events-none z-10 overflow-hidden"
-              >
-                <div
-                  class="bg-stamp-warn text-white text-2xl lg:text-3xl font-bold tracking-[0.35em] uppercase px-8 py-3 -rotate-12 shadow-2xl rounded-sm select-none flex items-center gap-3"
-                >
-                  <i class="pi pi-inbox"></i>
-                  {{ t('productDetail.archivedBadge') }}
-                </div>
+      <!-- ─── Vertical Gold Separator (desktop only) ─── -->
+      <div
+        class="hidden lg:block w-px shrink-0 self-stretch"
+        style="
+          background: linear-gradient(
+            180deg,
+            transparent 0%,
+            color-mix(in srgb, var(--p-primary-600) 100%, transparent) 20%,
+            var(--p-primary-400) 50%,
+            color-mix(in srgb, var(--p-primary-600) 100%, transparent) 80%,
+            transparent 100%
+          );
+        "
+      ></div>
+
+      <!-- ─── Right: Product Info ───
+           The tightened rhythm below fits the common case on a 657px tablet. It cannot fit every
+           case — an admin viewing a sold product gets the sale card too — so this column absorbs
+           its own overflow at lg+ rather than pushing a scrollbar onto the whole page. -->
+      <div class="lg:w-1/2 flex flex-col min-h-0 lg:overflow-y-auto p-5 lg:p-6 gap-3">
+        @if (state === 'loading') {
+          <p-skeleton width="60%" height="2.5rem" class="rounded-xl bg-emphasis" />
+          <div class="flex flex-col gap-3">
+            @for (item of [1, 2, 3]; track item) {
+              <p-skeleton width="100%" height="1rem" class="rounded-xl bg-emphasis" />
+            }
+          </div>
+          <div class="grid grid-cols-2 gap-x-6 gap-y-3 mt-4">
+            @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+              <div class="flex flex-col gap-2">
+                <p-skeleton width="40%" height="0.7rem" class="rounded bg-emphasis" />
+                <p-skeleton width="70%" height="1.25rem" class="rounded-lg bg-emphasis" />
               </div>
             }
           </div>
-          <!-- ─── Vertical Gold Separator (desktop only) ─── -->
-          <div
-            class="hidden lg:block w-px shrink-0 self-stretch"
-            style="
-              background: linear-gradient(
-                180deg,
-                transparent 0%,
-                color-mix(in srgb, var(--p-primary-600) 100%, transparent) 20%,
-                var(--p-primary-400) 50%,
-                color-mix(in srgb, var(--p-primary-600) 100%, transparent) 80%,
-                transparent 100%
-              );
-            "
-          ></div>
-          <!-- ─── Right: Product Info ─── -->
-          <div class="lg:w-1/2 flex flex-col p-5 lg:p-7 xl:p-10 gap-6">
-            <!-- Product Name header -->
-            @if (p.productName) {
-              <div>
-                <h1
-                  class="text-3xl xl:text-4xl font-light tracking-wider text-color leading-tight mb-2"
-                >
-                  {{ p.productName }}
-                </h1>
-                @if (p.description) {
-                  <p class="text-muted-color text-sm leading-relaxed mt-2">
-                    {{ p.description }}
-                  </p>
-                }
-              </div>
-            }
+          <p-skeleton width="50%" height="3.5rem" class="rounded-2xl bg-emphasis mt-4" />
+        } @else if (product(); as p) {
+          <ng-container *ngTemplateOutlet="productInfo; context: { $implicit: p }" />
+        }
+      </div>
+    </div>
+  } @else {
+    @switch (state) {
+      <!-- ERROR STATE -->
+      @case ('error') {
+        <div class="min-h-[60vh] flex items-center justify-center p-8">
+          <div class="flex flex-col items-center gap-6 text-center max-w-sm">
+            <i class="pi pi-exclamation-triangle text-7xl text-primary"></i>
 
-            <!-- Description (shown here only when productName is absent) -->
-            @if (!p.productName && p.description) {
-              <div>
-                <p class="text-muted-color text-sm leading-relaxed">
-                  {{ p.description }}
-                </p>
-              </div>
-            }
-
-            <!-- Specs Grid -->
-            <div class="border-t border-surface pt-6">
-              <div class="grid grid-cols-2 gap-x-5 gap-y-3 xl:gap-x-8 xl:gap-y-6">
-                <!-- Store — always first -->
-                <div>
-                  <span
-                    class="block text-[10px] text-accent-primary uppercase tracking-[0.25em] mb-1.5 font-medium"
-                  >
-                    {{ t('productDetail.store') }}
-                  </span>
-                  <span class="text-color font-light tracking-widest">
-                    {{ p.storeName }}
-                  </span>
-                </div>
-                @for (item of productDetails(); track item.label) {
-                  <div>
-                    <span
-                      class="block text-[10px] text-accent-primary uppercase tracking-[0.25em] mb-1.5 font-medium"
-                    >
-                      {{ item.label }}
-                    </span>
-                    <span class="text-color font-light tracking-widest">
-                      @switch (item.type) {
-                        @case ('currency') {
-                          {{ item.value | appCurrency: item.currencyCode }}
-                          @if (item.provider) {
-                            <span class="text-[9px] text-muted-color ml-1"
-                              >({{ item.provider }})</span
-                            >
-                          }
-                        }
-                        @case ('text') {
-                          {{ item.value ?? '—' }}
-                        }
-                        <!-- Every variant is spelled out, so a new one renders nothing until it is
-                             given an arm — rather than silently arriving here as a weight. -->
-                        @case ('weight') {
-                          {{ item.value | gram }} {{ t('common.gramUnit') }}
-                        }
-                      }
-                    </span>
-                  </div>
-                }
-              </div>
+            <div>
+              <h2 class="text-2xl font-light text-color mb-2">
+                {{ t('productDetail.notFound') }}
+              </h2>
+              <p class="text-muted-color text-sm leading-relaxed">
+                {{ t('productDetail.notFoundMessage') }}
+              </p>
             </div>
+            <button
+              class="flex items-center gap-2 text-accent-primary hover:underline text-sm tracking-widest uppercase cursor-pointer"
+              (click)="close()"
+              type="button"
+            >
+              <i class="pi pi-arrow-left"></i>
+              {{ t('productDetail.goHome') }}
+            </button>
+          </div>
+        </div>
+      }
 
-            <!-- Price + Sell/Available Button — same row -->
-            <div class="flex items-end justify-between gap-4 border-t border-surface pt-6">
-              <div class="flex-1">
-                <p
-                  class="text-[10px] text-muted-color uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
-                >
-                  {{ t('productDetail.priceLabel') }}
-                </p>
-                <div
-                  class="text-4xl lg:text-5xl xl:text-6xl leading-none tracking-wider text-accent-primary"
-                >
-                  {{ p.price | appCurrency: p.currencyCode }}
-                </div>
-              </div>
-
-              <!-- Sell / Make Available actions — admin only -->
-              @if (showMarkSoldFeatures() && (p.state === 'Active' || p.state === 'Sold')) {
-                @if (p.state === 'Active') {
-                  <button pButton severity="success" (click)="confirmMarkAsSold()" class="shrink-0">
-                    <i class="pi pi-tag"></i>
-                    {{ t('productDetail.markAsSold') }}
-                  </button>
-                } @else {
-                  <button
-                    pButton
-                    severity="warn"
-                    (click)="confirmMarkAsAvailable()"
-                    class="shrink-0"
-                  >
-                    <i class="pi pi-replay"></i>
-                    {{ t('productDetail.markAsAvailable') }}
-                  </button>
-                }
-              }
+      <!-- DRAFT - EDITABLE (Admin/Owner) -->
+      @case ('draft-editable') {
+        <div class="min-h-[60vh] flex items-center justify-center p-8">
+          <div class="flex flex-col items-center gap-6 text-center max-w-sm">
+            <i class="pi pi-file-edit text-7xl text-primary"></i>
+            <div>
+              <h2 class="text-2xl font-light text-color mb-2">
+                {{ t('productDetail.draftStatus') }}
+              </h2>
+              <p class="text-muted-color text-sm leading-relaxed">
+                {{ t('productDetail.draftMessage') }}
+              </p>
             </div>
+            <button pButton (click)="openEditDialog()" size="large">
+              <i class="pi pi-pencil"></i>
+              {{ t('productDetail.editProduct') }}
+            </button>
+          </div>
+        </div>
+      }
 
-            <!-- Sale Info Card — admin only, visible when product is Sold -->
-            @if (showSaleInfo()) {
-              <div
-                class="border border-accent-primary-surface-edge rounded-2xl p-4 bg-accent-primary-surface"
-              >
-                <p
-                  class="text-[10px] text-accent-primary uppercase tracking-[0.3em] font-medium mb-3"
-                >
-                  {{ t('productDetail.saleInfo') }}
-                </p>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <span
-                      class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
-                    >
-                      {{ t('productDetail.soldPrice') }}
-                    </span>
-                    <span class="text-color font-light tracking-wider">
-                      {{ p.soldPrice | appCurrency: p.soldCurrencyCode }}
-                    </span>
-                  </div>
-                  <div>
-                    <span
-                      class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
-                    >
-                      {{ t('productDetail.soldBy') }}
-                    </span>
-                    <span class="text-color font-light tracking-wider">
-                      {{ p.soldByUserFullName ?? '—' }}
-                    </span>
-                  </div>
-                  <div>
-                    <span
-                      class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
-                    >
-                      {{ t('productDetail.soldAt') }}
-                    </span>
-                    <span class="text-color font-light tracking-wider">
-                      {{ p.soldAt ? (p.soldAt | date: 'short') : '—' }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            }
-
-            <!-- Breathing room for mobile scroll -->
-            <div class="h-8 lg:hidden"></div>
+      <!-- DRAFT - READONLY (Guest/Non-owner) -->
+      @case ('draft-readonly') {
+        <div class="min-h-[60vh] flex items-center justify-center p-8">
+          <div class="flex flex-col items-center gap-6 text-center max-w-sm">
+            <i class="pi pi-lock text-7xl text-muted-color"></i>
+            <div>
+              <h2 class="text-2xl font-light text-color mb-2">
+                {{ t('productDetail.draftStatus') }}
+              </h2>
+              <p class="text-muted-color text-sm leading-relaxed">
+                {{ t('productDetail.unpublished') }}
+              </p>
+            </div>
+            <button
+              class="flex items-center gap-2 text-accent-primary hover:underline text-sm tracking-widest uppercase cursor-pointer"
+              (click)="close()"
+              type="button"
+            >
+              <i class="pi pi-arrow-left"></i>
+              {{ t('productDetail.goHome') }}
+            </button>
           </div>
         </div>
       }
     }
   }
+</ng-template>
+
+<!-- The state stamp painted across the gallery. One template, three callers: the three states
+     differed only by colour, glyph and word, and each carried its own copy of the rotate/shadow
+     geometry — so a tweak to the stamp had to be made three times or it looked wrong twice.
+
+     The caller passes the **whole** class name, never a fragment to be assembled here. Tailwind's
+     scanner only extracts literal candidate strings from source, so `'bg-stamp-' + severity` was
+     invisible to it: the three utilities were never generated and every stamp printed white text
+     with no background. The dev server hid it — only the production stylesheet was missing them. -->
+<ng-template #stamp let-stampClass let-text="text" let-icon="icon">
+  <div
+    class="absolute inset-0 flex items-center justify-center pointer-events-none z-10 overflow-hidden"
+  >
+    <div
+      class="text-white text-2xl lg:text-3xl font-bold tracking-[0.35em] uppercase px-8 py-3 -rotate-12 shadow-2xl rounded-sm select-none flex items-center gap-3"
+      [class]="stampClass"
+    >
+      @if (icon) {
+        <i class="pi" [class]="icon"></i>
+      }
+      {{ text }}
+    </div>
+  </div>
+</ng-template>
+
+<!-- The right-hand column's content. A template rather than inline, so the two-column shell above
+     stays readable and the loading branch sits beside it instead of a screen away. -->
+<ng-template #productInfo let-p>
+  <!-- Product Name header -->
+  <!-- Name and description are the only unbounded things in this column — everything else
+               is a fixed set of rows — so they are what push the price off a short screen. Clamped
+               from lg up, where the column has a fixed frame; below lg the page scrolls and the
+               full text is worth showing. -->
+  @if (p.productName || p.description) {
+    <div>
+      @if (p.productName) {
+        <h1
+          class="text-2xl font-light tracking-wider text-color leading-tight mb-1 lg:line-clamp-2"
+        >
+          {{ p.productName }}
+        </h1>
+      }
+      @if (p.description) {
+        <!-- The top margin only separates it from the name; with no name it is the first
+                     thing in the column and the parent's `gap-3` already spaces it. -->
+        <p
+          class="text-muted-color text-sm leading-relaxed lg:line-clamp-3"
+          [class.mt-1]="!!p.productName"
+        >
+          {{ p.description }}
+        </p>
+      }
+    </div>
+  }
+
+  <!-- Specs Grid -->
+  <div class="border-t border-surface pt-4">
+    <div class="grid grid-cols-2 gap-x-6 gap-y-3">
+      <!-- Store — always first -->
+      <div>
+        <span
+          class="block text-[10px] text-accent-primary uppercase tracking-[0.25em] mb-1.5 font-medium"
+        >
+          {{ t('productDetail.store') }}
+        </span>
+        <span class="text-color font-light tracking-widest">
+          {{ p.storeName }}
+        </span>
+      </div>
+      @for (item of productDetails(); track item.label) {
+        <div>
+          <span
+            class="block text-[10px] text-accent-primary uppercase tracking-[0.25em] mb-1.5 font-medium"
+          >
+            {{ item.label }}
+          </span>
+          <span class="text-color font-light tracking-widest">
+            @switch (item.type) {
+              @case ('currency') {
+                {{ item.value | appCurrency: item.currencyCode }}
+                @if (item.provider) {
+                  <span class="text-[9px] text-muted-color ml-1">({{ item.provider }})</span>
+                }
+              }
+              @case ('text') {
+                {{ item.value ?? '—' }}
+              }
+              <!-- Every variant is spelled out, so a new one renders nothing until it is
+                           given an arm — rather than silently arriving here as a weight. -->
+              @case ('weight') {
+                {{ item.value | gram }} {{ t('common.gramUnit') }}
+              }
+            }
+          </span>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Price + Sell/Available Button — same row -->
+  <div class="flex items-end justify-between gap-4 border-t border-surface pt-4">
+    <div class="flex-1">
+      <p class="text-[10px] text-muted-color uppercase tracking-[0.3em] mb-2 font-medium">
+        {{ t('productDetail.priceLabel') }}
+      </p>
+      <div class="text-5xl leading-none tracking-wider text-accent-primary">
+        {{ p.price | appCurrency: p.currencyCode }}
+      </div>
+    </div>
+
+    <!-- Sell / Make Available actions — admin only -->
+    @if (showMarkSoldFeatures() && (p.state === 'Active' || p.state === 'Sold')) {
+      @if (p.state === 'Active') {
+        <button pButton severity="success" (click)="confirmMarkAsSold()" class="shrink-0">
+          <i class="pi pi-tag"></i>
+          {{ t('productDetail.markAsSold') }}
+        </button>
+      } @else {
+        <button pButton severity="warn" (click)="confirmMarkAsAvailable()" class="shrink-0">
+          <i class="pi pi-replay"></i>
+          {{ t('productDetail.markAsAvailable') }}
+        </button>
+      }
+    }
+  </div>
+
+  <!-- Sale Info Card — admin only, visible when product is Sold -->
+  @if (showSaleInfo()) {
+    <div
+      class="border border-accent-primary-surface-edge rounded-2xl p-3 bg-accent-primary-surface"
+    >
+      <p class="text-[10px] text-accent-primary uppercase tracking-[0.3em] font-medium mb-2">
+        {{ t('productDetail.saleInfo') }}
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <span
+            class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
+          >
+            {{ t('productDetail.soldPrice') }}
+          </span>
+          <span class="text-color font-light tracking-wider">
+            {{ p.soldPrice | appCurrency: p.soldCurrencyCode }}
+          </span>
+        </div>
+        <div>
+          <span
+            class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
+          >
+            {{ t('productDetail.soldBy') }}
+          </span>
+          <span class="text-color font-light tracking-wider">
+            {{ p.soldByUserFullName ?? '—' }}
+          </span>
+        </div>
+        <div>
+          <span
+            class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
+          >
+            {{ t('productDetail.soldAt') }}
+          </span>
+          <span class="text-color font-light tracking-wider">
+            {{ p.soldAt ? (p.soldAt | date: 'short') : '—' }}
+          </span>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Breathing room for mobile scroll -->
+  <div class="h-8 lg:hidden"></div>
 </ng-template>
 
 <!-- Product Form Dialog (for editing) -->

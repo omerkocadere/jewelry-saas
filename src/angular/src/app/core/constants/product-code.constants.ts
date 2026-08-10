@@ -1,14 +1,19 @@
 /**
- * Length bounds on a product code, mirroring `ProductCodeRules` on the backend. Two features enter
- * one — the product form authors it, the transfer dialog looks one up — and they must not disagree
- * with each other or with the server.
+ * Length bounds on a product code — a hand-kept mirror of `ProductCodeRules` in
+ * `Domain/Products/ProductCodeRules.cs`, which is the single source of truth and carries the full
+ * reasoning for both numbers. **Change them there first, then here.**
  *
- * The floor is 3 because that is the shortest a generated code's prefix can be: every seeded
- * `Category.Code` is three letters and no endpoint creates or edits one, so a generated code is
- * always `{3 letters}-{5 digits}`. It can never reject one of those; it rejects a hand-typed one or
- * two characters, which is a keystroke rather than a code.
+ * A mirror and not a generated constant because Orval emits TypeScript *types*, not values: even a
+ * `maxLength` in the OpenAPI schema would not produce something importable. Same arrangement as
+ * `Roles.cs` → `app-roles.ts`.
+ *
+ * Two features depend on them agreeing — the product form authors a code, the transfer dialog looks
+ * one up — and the backend validator is authoritative either way, so drifting here buys nothing but
+ * a 400 the user could have been spared.
  */
+
+/** Shortest accepted code. Mirrors `ProductCodeRules.MinLength`. */
 export const PRODUCT_CODE_MIN_LENGTH = 3;
 
-/** The `Product.Code` column width (`ProductConfiguration`). */
-export const PRODUCT_CODE_MAX_LENGTH = 20;
+/** Longest accepted code, and the `Product.Code` column width. Mirrors `ProductCodeRules.MaxLength`. */
+export const PRODUCT_CODE_MAX_LENGTH = 9;

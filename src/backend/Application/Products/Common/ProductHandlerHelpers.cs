@@ -104,13 +104,19 @@ internal static class ProductHandlerHelpers
     }
 
     /// <summary>
-    /// Generates the next available sequential product code <c>{categoryCode}-{seq:D5}</c> for the
+    /// Generates the next available sequential product code <c>{categoryCode}{seq:D5}</c> for the
     /// tenant + category, retrying until it lands on one no product (including soft-deleted rows) already
     /// uses. The loop normally runs exactly once — it only re-iterates when a manually-entered code has
     /// already consumed the next sequence number. Pass <paramref name="excludeProductId"/> to skip the row
     /// being updated in the collision check; pass <c>0</c> on create where there is no self to exclude.
+    /// <para>
+    /// Separator-free (<c>YZK00001</c>): a barcode scanner types the code straight into a search box,
+    /// and a hyphen is one keystroke of drift per scan. Rows created before this format keep their
+    /// <c>YZK-00001</c> codes — the sequence counter is shared, so an old row and a new one never land
+    /// on the same number, and the collision loop below catches it if a manual code did.
+    /// </para>
     /// </summary>
-    internal static async Task<string> GenerateSequentialCodeAsync(
+    internal static async Task<Result<string>> GenerateSequentialCodeAsync(
         IApplicationDbContext context,
         int tenantId,
         int categoryId,
@@ -123,7 +129,15 @@ internal static class ProductHandlerHelpers
         do
         {
             var seq = await NextSequenceAsync(context, tenantId, categoryId, ct);
-            code = $"{categoryCode}-{seq:D5}";
+            code = $"{categoryCode}{seq:D5}";
+
+            // Neither half is bounded to fit: `Category.Code` is a 10-char column (only the seeder's
+            // own discipline keeps it at three letters) and the counter widens past `D5` at 100 000
+            // products in one tenant+category. Both used to have slack against a 20-char column;
+            // narrowing it to nine removed all of it. Without this the overflow surfaces from
+            // `SaveChangesAsync` as SqlException 8152 — after the sequence number is already burned.
+            if (code.Length > ProductCodeRules.MaxLength)
+                return Result.Failure<string>(ProductErrors.GeneratedCodeTooLong(code));
         } while (await context.Products.WithDeleted().AnyAsync(p => p.Code == code && p.Id != excludeProductId, ct));
 
         return code;
