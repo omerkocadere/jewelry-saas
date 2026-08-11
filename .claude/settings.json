@@ -2,6 +2,7 @@
   "enabledPlugins": {
     "primeng@primeui": true,
     "frontend-design@claude-plugins-official": true,
-    "microsoft-docs@claude-plugins-official": true
+    "microsoft-docs@claude-plugins-official": true,
+    "aws-core@claude-plugins-official": true
   }
 }
