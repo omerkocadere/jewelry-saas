@@ -14,5 +14,11 @@
   [ariaLabel]="placeholder()"
   fluid
 >
-  <ng-template #item let-item>{{ item[optionLabel()] }}</ng-template>
+  <ng-template #item let-option>
+    @if (itemTemplate(); as tpl) {
+      <ng-container *ngTemplateOutlet="tpl; context: { $implicit: option }" />
+    } @else {
+      {{ option[optionLabel()] }}
+    }
+  </ng-template>
 </p-autocomplete>

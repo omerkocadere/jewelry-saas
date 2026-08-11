@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { UserDisplay } from './userDisplay';
 
 export interface QrScanItemDto {
   productCode: string;
@@ -12,8 +13,7 @@ export interface QrScanItemDto {
   imageUrl: string | null;
   isDuplicate: boolean;
   isSurplus: boolean;
-  /** @nullable */
-  scannedByUserName: string | null;
+  scannedBy: null | UserDisplay;
   /** @nullable */
   scannedByUserId: number | null;
   scannedAt: string;

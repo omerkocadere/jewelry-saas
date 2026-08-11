@@ -1,0 +1,55 @@
+<p-card>
+  <ng-template #header>
+    <app-card-header [title]="t('reports.supplyTitle')" [subtitle]="t('reports.supplySubtitle')" />
+  </ng-template>
+
+  <div class="overflow-x-auto">
+    <p-table [value]="rows()" size="small">
+      <ng-template #header>
+        <tr>
+          <th scope="col">{{ t('reports.columnCategory') }}</th>
+          <th scope="col" class="text-right">{{ t('reports.columnStock') }}</th>
+          <th scope="col" class="text-right">{{ t('reports.columnSoldRecently') }}</th>
+          <th scope="col" class="text-right">{{ t('reports.columnMonthlyRate') }}</th>
+          <th scope="col" class="text-right">{{ t('reports.columnCoverage') }}</th>
+          <th scope="col">{{ t('reports.columnStatus') }}</th>
+        </tr>
+      </ng-template>
+
+      <ng-template #body let-item>
+        <tr>
+          <td>{{ item.categoryName }}</td>
+          <td class="text-right tabular-nums">{{ item.stockCount | number }}</td>
+          <td class="text-right tabular-nums">{{ item.recentSaleCount | number }}</td>
+          <td class="text-right tabular-nums text-muted-color">
+            {{ item.monthlyRate | number: '1.0-1' }}
+          </td>
+          <!-- A dash, not "∞": with nothing sold there is no rate to divide by, and printing a
+               number there would invent one. -->
+          <td class="text-right tabular-nums font-semibold">
+            {{
+              item.monthsOfCover === null
+                ? '—'
+                : t('reports.monthsValue', { months: (item.monthsOfCover | number: '1.0-1') })
+            }}
+          </td>
+          <td>
+            <p-tag
+              [severity]="severity(item.status)"
+              [icon]="icon(item.status)"
+              [value]="t('reports.coverage.' + item.status)"
+            />
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="6" class="text-center text-muted-color py-4">
+            {{ t('reports.noDataFound') }}
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+</p-card>

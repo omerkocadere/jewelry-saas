@@ -1,0 +1,23 @@
+@if (text(); as value) {
+  <!-- items-baseline, not items-center: table rows mix font sizes and the icon has to sit on the
+       text baseline. shrink-0 keeps it whole in a narrow column. -->
+  <span class="inline-flex items-baseline gap-1">
+    <span>{{ value }}</span>
+    @if (deleted()) {
+      <!-- The Trash svg always renders aria-hidden (PrimeIcons' own default for every icon), so the
+           accessible name lives on this wrapper — a real <svg>, not a font glyph forced into
+           role="img", which is what an accessibility audit flags on `<i role="img">`. -->
+      <span
+        class="inline-flex shrink-0 items-center text-muted-color"
+        role="img"
+        [pTooltip]="t('common.deletedUser')"
+        tooltipPosition="top"
+        [attr.aria-label]="t('common.deletedUser')"
+      >
+        <svg data-p-icon="trash" [size]="12"></svg>
+      </span>
+    }
+  </span>
+} @else {
+  <span class="text-muted-color">{{ fallback() }}</span>
+}

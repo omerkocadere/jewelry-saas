@@ -1,9 +1,8 @@
 <p-card>
   <ng-template #header>
-    <div class="p-4 pb-0">
-      <h3 class="text-base font-semibold text-color m-0">{{ title() }}</h3>
-    </div>
+    <app-card-header [title]="title()" />
   </ng-template>
+
   <p-table [value]="rows()" size="small" [sortField]="firstColumnField()" [sortOrder]="1">
     <ng-template #header>
       <tr>

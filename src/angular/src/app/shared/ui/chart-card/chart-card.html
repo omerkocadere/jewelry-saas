@@ -1,14 +1,11 @@
 <p-card>
-  <!-- Same header shape as this page's tables. PrimeNG's own #title/#subtitle templates render at
-       page-heading size, which shouts over the chart it is labelling. -->
   <ng-template #header>
-    <div class="p-4 pb-0">
-      <h3 class="text-base font-semibold text-color m-0">{{ config().title }}</h3>
-    </div>
+    <app-card-header [title]="config().title" />
   </ng-template>
 
   <!-- The chart is told `height: '100%'`, so the height it fills is this element's. It has to be a
        real height, not `auto` — ApexCharts' own default sizes a donut off the card's *width*, which
-       on a half-page card came out around 580px. -->
-  <div #plot class="h-64 sm:h-80"></div>
+       on a half-page card came out around 580px. Height itself is `plotHeightClass` — see there for
+       when a chart asks for more of it. -->
+  <div #plot [class]="plotHeightClass()"></div>
 </p-card>

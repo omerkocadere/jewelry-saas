@@ -40,6 +40,7 @@ Order below mirrors `CacheTags.cs`. **12 tags.**
 | `Stores`                 | `"stores"`                   | Tenant-scoped                                                                          |
 | `TenantCategorySettings` | `"tenant-category-settings"` | Tenant-scoped                                                                          |
 | `TenantReport`           | `"tenant-report"`            | Tenant-scoped                                                                          |
+| `SalesReport`            | `"sales-report"`             | Tenant-scoped — split from `TenantReport` on purpose, see below                        |
 | `Tenants`                | `"tenants"`                  | Global, SuperAdmin autocomplete (**manual** cache — see below)                          |
 | `Dashboard`              | `"dashboard"`                | Global, SuperAdmin only, 5-min TTL; **reader-only** (no write-side invalidation)        |
 | `TenantSettings`         | `"tenant-settings"`          | Tenant-scoped — currency, label defaults, allow-public-products                        |
@@ -52,11 +53,12 @@ Order below mirrors `CacheTags.cs`. **12 tags.**
 
 ## Cached Queries
 
-**9 pipeline (`ICacheableQuery`) queries + 2 manual caches** (`SearchTenantsQuery`, and `CachedSubscriptionStatusService` — a service, not a query; see Manual patterns below).
+**10 pipeline (`ICacheableQuery`) queries + 2 manual caches** (`SearchTenantsQuery`, and `CachedSubscriptionStatusService` — a service, not a query; see Manual patterns below).
 
 | Query                          | Tag(s)                   | Scope  | TTL            | Notes                                                        |
 | ------------------------------ | ------------------------ | ------ | -------------- | ------------------------------------------------------------ |
 | `GetTenantReportQuery`         | `TenantReport`           | Tenant | 30 min         | Key varies by optional `StoreId` param                       |
+| `GetSalesReportQuery`          | `SalesReport`            | Tenant | **15 min**     | Key varies by optional `StoreId` param; five `GROUP BY` round trips (four when a store filter is set) |
 | `GetStoresQuery`               | `Stores`                 | Tenant | 30 min         |                                                              |
 | `GetTenantSettingsQuery`       | `TenantSettings`         | Tenant | 30 min         | Currency + label defaults + allow-public flag                |
 | `GetTenantCategorySettings`    | `TenantCategorySettings` | Tenant | 30 min         |                                                              |
@@ -77,8 +79,12 @@ When writing a new command, pick the tags for all queries whose cached data woul
 
 | Entity / action mutated                                                                         | Tags to invalidate       |
 | ----------------------------------------------------------------------------------------------- | ------------------------ |
-| Product (create, update, delete, mark sold/available, bulk move/delete)                         | `TenantReport`           |
-| Store (create, rename, delete)                                                                  | `Stores`, `TenantReport` |
+| Product **create** (`CreateProduct`)                                                            | `TenantReport`           |
+| Product trash / restore (`DeleteProduct`, `BulkDeleteProducts`, `RestoreProduct`)               | `TenantReport`           |
+| Product update, mark sold/available, bulk move to store                                          | `TenantReport`, `SalesReport` |
+| Product **purge** (`EmptyTrash`, `BulkPermanentDelete`)                                          | `TenantReport`, `SalesReport` |
+| Store (create)                                                                                   | `Stores`, `TenantReport` |
+| Store (rename, delete)                                                                           | `Stores`, `TenantReport`, `SalesReport` |
 | Category _(no mutation commands currently)_                                                     | `Categories`             |
 | Tenant metadata (create, update, delete)                                                        | `Tenants`                |
 | Tenant settings (currency, label defaults, allow-public products)                               | `TenantSettings`         |
@@ -87,9 +93,14 @@ When writing a new command, pick the tags for all queries whose cached data woul
 | AI Studio creative direction (create, update, set-active, upload/remove thumbnail)              | `AiStudioDirections`     |
 | AI Studio asset → product link (`LinkAiStudioAssetToProduct`)                                    | `TenantReport`           |
 | InventoryStock scan **close** (`FinalizeQrScan`) — Found/Missing/Surplus counts feed the report | `TenantReport`           |
-| TransferRequest (approve/reject, cancel)                                                         | `TenantReport`           |
+| TransferRequest **approve/reject** (`ReviewTransferRequest`)                                     | `TenantReport`, `SalesReport` |
+| TransferRequest **cancel** (`CancelTransferRequest`)                                             | `TenantReport`           |
 
 **Why `TenantReport` on store mutations?** The report caches `StoreDistribution` (names, product counts) and a `TotalStores` count — both are stale after any store write.
+
+**Why `SalesReport` is a separate tag.** Correctness never required it: the nine commands that can move a sold row already carried `TenantReport`. The reason is traffic. The tenant dashboard is now the TenantAdmin's landing page, and `TenantReport` is also dropped by `CreateProduct` — so a jeweler entering stock all afternoon would keep re-running the sales report's five `GROUP BY` queries on every page load. Splitting the tag lets stock entry invalidate the inventory half while the sales half stays warm.
+
+Which commands carry it follows from one rule: `GetSalesReportQuery` filters on `SoldAt`, not on `State`. So a command that only moves `State` — trash, restore, bulk delete — cannot change the answer and does **not** take the tag, while a command that removes the row outright (purge) or rewrites `StoreId`, `CategoryId`, weight or purity does. `CreateProduct` never takes it: a new product is never already sold, and that exclusion is the whole point of the split.
 
 **Why `Dashboard` is not in the table:** Dashboard uses a 5-min TTL as its freshness bound. Coupling every product/store/tenant mutation to a SuperAdmin-only global tag would add noise across all tenant pipelines. Staleness is by design.
 

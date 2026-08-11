@@ -15,6 +15,11 @@ public class TransferRequest : FullAuditableEntity<int>, ITenantEntity
     // Navigation property to the requester. There is no dedicated RequestedByUserId column:
     // the audit interceptor sets CreatedBy (from BaseAuditableEntity) to the authenticated
     // user's ID on save, which is always the requester, so CreatedBy is the requester FK.
+    //
+    // Both user navigations are configured but no longer projected: they carry the soft-delete query
+    // filter, so a deleted requester or reviewer blanked the name. The queries resolve names from the
+    // IDs instead (UserNameExtensions.ResolveAsync). Keep them — TransferRequestConfiguration hangs
+    // the FK definitions off them.
     public virtual IUser? CreatedByUser { get; set; }
     public TransferRequestStatus Status { get; set; } = TransferRequestStatus.Pending;
     public string? Description { get; set; }

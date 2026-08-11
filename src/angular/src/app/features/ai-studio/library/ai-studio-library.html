@@ -60,7 +60,11 @@
         [filter]="true"
         [showClear]="true"
         class="w-full sm:w-64"
-      />
+      >
+        <ng-template #item let-user>
+          <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
+        </ng-template>
+      </p-select>
     </div>
   </app-filter-panel>
 

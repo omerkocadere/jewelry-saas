@@ -81,12 +81,12 @@ internal sealed class GetDeletedProductsQueryHandler(
             })
             .PageByAsync(request);
 
-        var userNames = await context.Users.GetNamesAsync(
+        var userNames = await context.Users.ResolveAsync(
             paginatedResult.Items.SelectMany(p => new[] { p.CreatedBy, p.LastModifiedBy }),
             cancellationToken
         );
 
-        userNames.EnrichUserNames(paginatedResult.Items);
+        userNames.Enrich(paginatedResult.Items);
 
         foreach (var dto in paginatedResult.Items)
         {

@@ -186,10 +186,11 @@ public static class LabelDocumentFactory
     /// category never has to be loaded to render a label.
     /// </summary>
     /// <remarks>
-    /// Precision comes from <see cref="LabelNumberFormats.Measurement"/> so the PDF and the ZPL tag
-    /// cannot drift apart on it; the culture stays local, which is what makes this <c>2,5</c> where
-    /// the printer stream says <c>2.5</c>. No unit and no name: which dimension this is comes from
-    /// the product itself, and at 4pt every character is width the code beside it would rather have.
+    /// Precision <b>and</b> culture both come from <see cref="LabelNumberFormats"/>, so the PDF and
+    /// the ZPL tag cannot drift apart on this value: both read <c>2,5</c>, which is the point — the
+    /// two can end up in the same customer's hand. No unit and no name: which dimension this is
+    /// comes from the product itself, and at 4pt every character is width the code beside it would
+    /// rather have.
     /// </remarks>
     private static string? FormatMeasurement(decimal? measurement) =>
         measurement?.ToString(LabelNumberFormats.Measurement, LabelNumberFormats.Culture);

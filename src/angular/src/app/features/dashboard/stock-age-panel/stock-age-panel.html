@@ -1,0 +1,101 @@
+<p-card>
+  <ng-template #header>
+    <app-card-header [title]="t('reports.stockAgeTitle')" [subtitle]="t('reports.stockAgeSubtitle')" />
+  </ng-template>
+
+  @if (hasStock()) {
+    <!-- Hidden from assistive tech, deliberately. PrimeNG puts `role="meter"` on the host and fills
+         `aria-valuemin`/`aria-valuemax` from our bounds but writes `aria-valuenow` as a percentage —
+         verified in the browser as valuenow=100 against valuemax=16, which a screen reader would
+         read as "100 out of 16". The list below states every band in text anyway, so this is a
+         visual restatement; a wrong announcement is worse than none. -->
+    <p-metergroup
+      [value]="meterItems()"
+      [max]="totalProducts()"
+      labelPosition="end"
+      aria-hidden="true"
+    />
+
+    <!-- Carries the gram figures the meter cannot, and is what actually gets announced: a
+         description list reads as "band → value", which is exactly the relationship here. -->
+    <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 text-base">
+      @for (band of bands(); track band.label) {
+        <div class="bg-emphasis rounded-lg p-3">
+          <dt class="text-sm text-muted-color">{{ band.label }}</dt>
+          <dd class="m-0 mt-1 font-semibold text-color tabular-nums">
+            {{ band.productCount | number }}
+            <span class="font-normal text-muted-color text-sm">
+              · {{ band.pureGoldGrams | gram }}
+            </span>
+          </dd>
+        </div>
+      }
+    </dl>
+  } @else {
+    <p class="text-sm text-muted-color m-0">{{ t('reports.noDataFound') }}</p>
+  }
+
+  @if (rows().length > 0) {
+    <h4 class="text-sm font-semibold text-color mt-6 mb-2">{{ t('reports.oldestProducts') }}</h4>
+
+    <div class="overflow-x-auto">
+      <!-- Client-side paging: all 20 rows are already in hand (one report response, cached), so a
+           server round trip per page would just be a second request for data this component
+           already has. -->
+      <p-table
+        [value]="rows()"
+        size="small"
+        [paginator]="true"
+        [rows]="10"
+        stripedRows
+        [rowHover]="true"
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('reports.columnProduct') }}</th>
+            <th scope="col">{{ t('reports.columnCategory') }}</th>
+            <th scope="col">{{ t('reports.columnStore') }}</th>
+            <th scope="col" class="text-right">{{ t('reports.columnWaiting') }}</th>
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-item>
+          <tr
+            (click)="openDetail(item.id)"
+            (keydown.enter)="openDetail(item.id)"
+            tabindex="0"
+            class="cursor-pointer"
+          >
+            <td>
+              <span class="font-medium text-color">{{ item.code }}</span>
+              @if (item.productName) {
+                <span class="text-muted-color"> · {{ item.productName }}</span>
+              }
+            </td>
+            <td>{{ item.categoryName }}</td>
+            <td>{{ item.storeName }}</td>
+            <td class="text-right tabular-nums font-semibold">
+              {{ t('reports.daysValue', { days: item.days }) }}
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  }
+
+  <!-- Product detail drawer — opened by row click above.
+
+       Deferred, and this is the only place the component is used, so the compiler turns its import
+       into a dynamic one: `ProductDetail` drags the product form dialog, the mark-as-sold dialog,
+       the gallery and the scanner behind it — measured at 338 kB raw / 104 kB gzipped over eleven
+       chunks — which every TenantAdmin would otherwise fetch and evaluate before the dashboard
+       paints, for a drawer that opens only on a row click. Triggered on `selectedProductId` rather
+       than on `detailDrawerVisible` so it stays rendered after the drawer is closed. -->
+  @defer (when selectedProductId() !== null; prefetch on idle) {
+    <app-product-detail
+      [productId]="selectedProductId()"
+      [drawerMode]="true"
+      [(visible)]="detailDrawerVisible"
+    />
+  }
+</p-card>

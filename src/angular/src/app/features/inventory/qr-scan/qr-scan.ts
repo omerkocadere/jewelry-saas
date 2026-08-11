@@ -23,7 +23,7 @@ import { injectScanner } from '@core/scanning';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { PRODUCT_CODE_MAX_LENGTH, PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
-import { AppDialog, PageHeader } from '@shared/ui';
+import { AppDialog, PageHeader, UserName } from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -55,6 +55,7 @@ type ParticipantView = WithRelativeTime<ParticipantSummaryDto>;
     Message,
     ProgressBar,
     Tag,
+    UserName,
   ],
   templateUrl: './qr-scan.html',
 })
@@ -296,11 +297,12 @@ export class QrScan implements OnInit {
   }
 
   private computeScannedByLabel(item: QrScanItemDto): string {
-    if (!item.scannedByUserName) return '—';
+    const name = item.scannedBy?.displayName;
+    if (!name) return '—';
     const me = this.session.user();
-    if (me && item.scannedByUserName === (me.fullName ?? me.email ?? '')) {
+    if (me && name === (me.fullName ?? me.email ?? '')) {
       return this.t('inventory.scan.qr.youLabel');
     }
-    return item.scannedByUserName;
+    return name;
   }
 }

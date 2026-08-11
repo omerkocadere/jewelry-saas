@@ -8,3 +8,5 @@
  * register a feature onto the core class as a side effect.
  */
 declare module 'apexcharts/features/legend';
+declare module 'apexcharts/features/toolbar';
+declare module 'apexcharts/features/exports';

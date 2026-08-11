@@ -30,6 +30,14 @@ public static class CacheTags
     /// <summary>Tenant report/dashboard cache (tenant-scoped).</summary>
     public const string TenantReport = "tenant-report";
 
+    /// <summary>
+    /// Tenant sales analytics cache (tenant-scoped). Deliberately separate from
+    /// <see cref="TenantReport"/> even though the same nine commands can move both: creating a
+    /// product invalidates the inventory report but can never change a sale, and a jeweler entering
+    /// stock all afternoon would otherwise keep the dashboard's sales half permanently cold.
+    /// </summary>
+    public const string SalesReport = "sales-report";
+
     /// <summary>Tenant list/search cache (global — SuperAdmin only).</summary>
     public const string Tenants = "tenants";
 

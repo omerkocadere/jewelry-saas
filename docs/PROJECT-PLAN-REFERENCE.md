@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: August 9, 2026
+**Last Updated**: August 10, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [API-CLIENT.md](API-CLIENT.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
 
@@ -114,10 +114,10 @@ BaseEntity<T>                → Id only
 | Interface            | Purpose                                          | Implementers                                                                                                |
 | -------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | `IAuditableEntity`   | Created/Modified tracking                        | All auditable entities                                                                                      |
-| `ISoftDeletable`     | Soft delete fields                               | Product, Store, Tenant                                                                                      |
+| `ISoftDeletable`     | Soft delete fields                               | Product, Store, Tenant, TransferRequest, ApplicationUser (via `IUser`)                                      |
 | `ITenantEntity`      | Multi-tenant isolation (`int TenantId`)          | Product, Store, TenantCategorySetting, Subscription, Payment, InventoryStock, TransferRequest, Notification |
 | `IMayBelongToTenant` | Optional tenant binding (`int? TenantId`)        | User (SuperAdmin has null TenantId)                                                                         |
-| `IUser`              | Domain-level user contract (avoids Identity dep) | ApplicationUser                                                                                             |
+| `IUser`              | Domain-level user contract (avoids Identity dep); extends `ISoftDeletable` so audit trails can still name a deleted account | ApplicationUser |
 
 ### Result Pattern
 
@@ -136,11 +136,12 @@ Errors are defined as `static readonly` in `{Entity}Errors.cs`. `DeveloperMessag
 **Core fields**: `Code`, `TenantId`, `StoreId`, `CategoryId`
 
 `Code` is bounded by `ProductCodeRules` (Domain) — **3 to 9 characters**, the single source of truth
-for the column width, the write validators and the search-fragment cap alike. Nine is the longest
-code the generator has ever produced (the retired `{3 letters}-{5 digits}` form; current codes are
-eight, `YZK00001`) and what a 65 mm RFID hang tag can print before the code line reaches the
-DataMatrix. `angular/src/app/core/constants/product-code.constants.ts` mirrors it by hand — Orval
-emits types, not value constants — so change the Domain class first.
+for the column width, the write validators and the search-fragment cap alike. Nine is exactly what
+the generator produces today: `{3 letters}-{5 digits}` (`YZK-00001`), no slack to spare — and what a
+65 mm RFID hang tag can print before the code line reaches the DataMatrix. Rows generated during the
+separator-free `YZK00001` interim are eight and fit the same cap.
+`angular/src/app/core/constants/product-code.constants.ts` mirrors it by hand — Orval emits types,
+not value constants — so change the Domain class first.
 
 **GramBased pricing fields**: `MetalType` (Gold/Silver), `Purity` (Karat enum), `GrossWeight`, `NetWeight`, `Workmanship`
 
@@ -218,7 +219,7 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `Tenant
 | `PreferredCurrency`     | `DisplayCurrency` (default TRY) | Display currency (prices stored in TRY, shown converted)                                                                                                                                                             |
 | `DefaultLabelType`      | `LabelType?`                    | Pre-selected label type for label generation                                                                                                                                                                         |
 | `DefaultLabelSheetSize` | `LabelSheetSize?`               | Pre-selected sheet size for label generation                                                                                                                                                                         |
-| `LabelZplTemplate`      | `string?`                       | Custom ZPL template for Zebra RFID label printing; supports placeholders `{PRODUCT_CODE}`, `{MEASUREMENT}`, `{KARAT}`, `{WEIGHT}`, `{BRAND}`, `{QR_DATA}`, `{EPC}`, `{PRINT_COUNT}`; falls back to embedded ZD621R template when null |
+| `LabelZplTemplate`      | `string?`                       | Custom ZPL template for Zebra RFID label printing; supports placeholders `{PRODUCT_CODE}`, `{MEASUREMENT}`, `{MEASUREMENT_LABEL}`, `{KARAT}`, `{WEIGHT}`, `{BRAND}`, `{QR_DATA}`, `{EPC}`, `{PRINT_COUNT}`; falls back to embedded ZD621R template when null |
 
 ### Other Domain Entities
 
@@ -367,7 +368,8 @@ optional welcome credit** in one transaction, so a tenant never exists without a
 
 | Handler                     | Returns               | Notes                                                                                    |
 | --------------------------- | --------------------- | ---------------------------------------------------------------------------------------- |
-| `SearchUsersQuery`          | `List<UserSearchDto>` | Autocomplete; max 20 results                                                             |
+| `SearchUsersQuery`          | `List<UserSearchDto>` | Autocomplete; max 20 results. Includes deleted accounts flagged `IsDeleted`, ordered last so they cannot crowd live staff out of the 20 |
+| `GetUsersByTenantQuery`     | `List<UserProfileDto>` | `IncludeDeleted` (default false) opts into soft-deleted accounts for the "filter by user" pickers; the management grid leaves it off |
 | `UpdateUserLanguageCommand` | `Result`              | Sets preferred UI language on user                                                       |
 | `RegisterUserCommand`       | `int` (user id)       | Self-service sign-up via `TenantProvisioningService`; disabled while `Registration:Enabled=false` (403) |
 
@@ -444,9 +446,36 @@ optional welcome credit** in one transaction, so a tenant never exists without a
 
 | Handler                | Returns           | Notes                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GetTenantReportQuery` | `TenantReportDto` | Cacheable (`CacheTags.TenantReport`), `ITenantScoped`; optional `StoreId` filter. Aggregates active products by purity, category, and store. Each grouping carries **two weight bases**: gross (`GrossWeight`, the scale reading) and pure/has (`NetWeight × fineness`). Store distribution is populated only when `StoreId` is null |
+| `GetTenantReportQuery` | `TenantReportDto` | Cacheable (`CacheTags.TenantReport`), `ITenantScoped`; optional `StoreId` filter. Aggregates active products by purity, category, and store, plus **four shelf-age bands** and the **twenty longest-standing products** (two pages of the ten the client shows at a time). Each grouping carries **two weight bases**: gross (`GrossWeight`, the scale reading) and pure/has (`NetWeight × fineness`). Store distribution is populated only when `StoreId` is null. The three summary counts share one scan (`COUNT(CASE WHEN …)`) and both purity distributions share one `GROUP BY` keyed on metal — don't split them back apart for readability, they were three and two separate passes over the same rows |
+| `GetSalesReportQuery` | `SalesReportDto` | Cacheable (`CacheTags.SalesReport`, **15 min**), `ITenantScoped`; optional `StoreId` filter. A 24-month trend plus four month × dimension cross-tabs — purity, category, store, seller. Five `GROUP BY` round trips awaited in sequence (four when a store filter is set, which skips the store cross-tab) |
 
 Both weight bases cover the same product set — `GramBased`, purity set, metal type matched — so table rows reconcile with their totals. `TotalWeightlessProducts` counts actives outside that set (FixedCost, or missing purity/metal/gross weight) so the gap between product count and weight totals is surfaced rather than silent. Gross totals carry no rounding (a sum of `decimal(9,2)` columns); pure totals round to 3 because the fineness multiplication produces a third decimal.
+
+#### The sales report's four load-bearing decisions
+
+**`SoldAt`, not `State == Sold`.** `DeleteProduct` and `RestoreProduct` move `State` without clearing the sale metadata, so a state filter would erase last March's sale the day someone trashed that product. The predicate seeks `IX_Products_TenantId_SoldAt`, and SQL's `NULL >= x` is `UNKNOWN`, so never-sold rows drop out without a second clause.
+
+**24 buckets, 12 plotted.** Jewelry is seasonal — wedding season, Ramadan, New Year — so month-over-month reads as noise. The older 12 buckets exist solely so every plotted month has the same month a year earlier to sit against. Every scalar total on the DTO covers the **displayed 12 only**, which is what makes the series totals add back up to the headline.
+
+**Sums of days, never averages.** Each cross-tab cell carries `SumDays` (`EF.Functions.DateDiffDay(Created, SoldAt)`, translating to `DATEDIFF(day, …)`); the division happens once at the end, because the mean of per-month means is not the mean. `(SoldAt - Created).TotalDays` does not translate and would drag every sold row into memory.
+
+**No localized text leaves the server.** The response is cached per tenant, not per language, so a server-formatted month name would serve the first caller's language to the whole tenant for 15 minutes. Months travel as raw `{Year, Month}` and categories as `Category.Code`; the client resolves both. `SalesWindow` (internal, unit-tested) owns the bucket calendar, the seller-rename fold, and the top-6-plus-`IsOther` fold.
+
+> **`Application.csproj` references `Microsoft.EntityFrameworkCore.SqlServer`** for `EF.Functions.DateDiffDay` — a provider package in the Application layer, on purpose. The layer is already relational-bound and the product is permanently SQL Server; the alternative (`HasDbFunction` + `HasTranslation`) would spread `SqlFunctionExpression`/`SqlFragmentExpression` across two projects, an API Microsoft documents as "typically used by database providers … generally not used in application code". The csproj carries the same note.
+
+#### Stock health
+
+`Product.Created` was read nowhere in the app until the dashboard's stock-health section; with `SoldAt` it answers *how long* stock has been sitting, and neither needed a schema change.
+
+**Shelf-age bands** (0-30 / 31-90 / 91-180 / 181+ days) come back as exactly four zero-filled buckets whose counts sum to `TotalProducts`. Assignment is a `CASE` over precomputed cutoff parameters rather than per-row date arithmetic — no provider-specific date function, and the band grouping keeps `Purity` intact so the fineness multiplication stays in memory like every other weight total on the page. Bounds travel as numbers; the client writes "0-30 gün".
+
+**`CategoryDistributionDto.RecentSaleCount`** is the one figure on this record counted from *sold* rows rather than active ones: units sold in the last 90 days, per category. It lives here rather than being derived from the sales report because that response folds categories past the top six into one "other" row — and the slow movers a coverage figure exists to surface are exactly the ones that get folded. Client-side, `computeCoverage` turns it into months of cover; the supply table renders those rows and the alert strip counts the critical ones from the same function, so the two can never disagree.
+
+**`CategoryDistribution` is not a pure stock breakdown**, and that is deliberate. Grouped over active products alone, a category that sold its last piece forms no group and vanishes from the response — which is precisely the row the supply table exists for, since an empty shelf against a live selling rate is *zero* months of cover. Those categories are folded back in from the sales side at `ProductCount = 0`, so the list covers everything that holds stock **or** sold inside the window. The two consumers that read it as a stock breakdown — the category bar chart and the category distribution table — filter to `productCount > 0`; a zero bar and a row of dashes say nothing anyone can act on.
+
+The window that count was measured over rides along as **`TenantReportDto.RecentSalesDays`**, and `computeCoverage` takes it as an argument. It is on the wire because a rate needs both halves: held as a constant on each side instead — 90 days on the server, "three months" on the client — the two drift with nothing to fail. No error, no test, just every months-of-cover figure quietly wrong, and the alert strip that counts criticals wrong with it.
+
+**`OldestProducts`** carries `Created`, not an age. The response is cached for half an hour, and a day count baked in at cache-write time would be the only stale number on the page.
 
 ---
 
@@ -556,7 +585,7 @@ Per-tenant computed subscription status cache. Invalidated on VIP flag or subscr
 | **Subscriptions**          | `/api/subscriptions`          | Create, record payment, update, change seats, cancel, undo — see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
 | **SubscriptionPlans**      | `/api/SubscriptionPlans`      | List, create, update, set-active (SuperAdmin)                                                                                     |
 | **ExchangeRates**          | `/api/exchangerates`          | Rate status with provider validation                                                                                              |
-| **Reports**                | `/api/reports`                | Tenant report — product counts plus both weight bases per purity/category/store: gross (tartı, scale reading) and pure (has, `NetWeight × fineness`) |
+| **Reports**                | `/api/Reports`                | `GET /` — inventory: product counts plus both weight bases per purity/category/store, gross (tartı, scale reading) and pure (has, `NetWeight × fineness`). `GET /sales` — 24-month sales trend plus month × purity/category/store/seller cross-tabs. Both TenantAdminOrSuperAdmin, both take an optional `StoreId` |
 | **TenantCategorySettings** | `/api/tenantcategorysettings` | Get/update/remove per-tenant categories                                                                                           |
 | **Settings**               | `/api/settings`               | Get all settings; update currency, public products, label defaults (TenantAdmin)                                                  |
 | **Admin/Dashboard**        | `/api/Dashboard`              | SuperAdmin aggregated stats                                                                                                       |
@@ -609,15 +638,36 @@ src/angular/src/app/
 │   ├── ai-studio/      → Composer, Library, DirectionPicker, DownloadMenu (see AI-STUDIO-SYSTEM.md)
 │   ├── stores/         → Store management
 │   ├── auth/           → Login, Register
-│   ├── admin/          → UserManagement, Subscription, Reports, TenantCategorySettings, TenantSettings
+│   ├── admin/          → UserManagement, Subscription, TenantCategorySettings, TenantSettings
+│   ├── dashboard/      → TenantDashboard (+ AlertStrip, SalesPanel, RankingTable,
+│   │                     StockAgePanel, SupplyTable, PurityTable, DistributionTable) and two pure
+│   │                     modules, stock-coverage.ts and alert-rules.ts, which own every threshold
+│   │                     and are unit-tested — the components hold no rules of their own.
+│   │                     RankingTable is a plain sales leaderboard (count/gold/silver, sales
+│   │                     share, avg. days) — whether the shelf matches how a category sells is
+│   │                     answered separately, by SupplyTable's months-of-cover column.
 │   ├── platform/       → TenantManagement, PlatformUsers, Cache, ShortCodes, Dashboard, AiStudioDirections
 │   ├── user-profile/   → Profile settings
 │   ├── landing/        → Public marketing page
-│   └── home/           → Dashboard/home
+│   └── home/           → role branch: TenantDashboard (deferred) or the quick-access tiles
 └── shared/
-    ├── ui/             → PageHeader, DialogHeader, FilterPanel, StatCard, SummaryCard, ChartCard,
-    │                     AlertDialog, FlagSelect, ImagePreview, DecorativeLine, WhatsappButton
+    ├── ui/             → PageHeader, DialogHeader, CardHeader, FilterPanel, StatCard, SummaryCard,
+    │                     ChartCard, AlertDialog, FlagSelect, ImagePreview, DecorativeLine,
+    │                     WhatsappButton, UserName (a person's name + a pi-trash marker when the
+    │                     account is deleted)
     │                     — the one folder for reusable components, barrel at index.ts
+    │                     CardHeader is the title/subtitle block inside a p-card's #header, shared
+    │                     by ChartCard and the four dashboard tables so the heading cannot drift.
+    │                     ChartCard config is a union: SingleSeriesConfig (label/value pairs,
+    │                     line|bar|donut) or MultiSeriesConfig (named series over shared
+    │                     categories, line|bar, plus labelSeries / tall / zoomable). Only the
+    │                     union and the point type are exported; the two members are internal.
+    │                     ChartCard patches the live chart with updateOptions and rebuilds only
+    │                     when the chart type changes — the wrappers' own behaviour.
+    │                     SummaryCard's badge takes kind: 'count' (always an up arrow) or 'delta'
+    │                     (signed, arrow follows the sign). ApexCharts stays behind a dynamic
+    │                     import() inside ChartCard; the zoom toolbar is a second, lazier import
+    │                     that only a zoomable config pays for.
     ├── forms/          → SIGNAL_FORM bundle, submitToApi (Signal Forms → API errors), validators,
     │                     ValidationMessage — every form is on Signal Forms; no FormGroup remains
     ├── pipes/          → AppCurrencyPipe, GramPipe (locale-aware gram formatting)
@@ -664,7 +714,10 @@ src/angular/src/app/
 /kiosk               → [authGuard] KioskComponent (no AppShell)
 
 [authGuard] AppShell:
-  /home              → Home
+  /home              → Home — a role branch, not a page. A TenantAdmin gets TenantDashboard
+                       behind a single @defer (its chunk never reaches a StoreStaff cold load);
+                       everyone else gets the quick-access tiles derived from the sidebar menu.
+                       There is no separate "reports" page and no separate landing page.
   /profile           → UserProfile
   /payment           → SubscriptionPayment
   /products          → ProductList
@@ -675,9 +728,9 @@ src/angular/src/app/
   /inventory/qr-scan/:id   → QrScan (live scanning with SSE push)
   /transfers               → TransferList [transferRoleGuard — TenantAdmin or StockOfficer]
 
-  [adminGuard] /admin/...            (empty path redirects to reports)
+  [adminGuard] /admin/...            (empty path redirects to stores)
     /stores                   → StoreList
-    /reports                  → Reports
+    /reports                  → redirect to /home (kept so old bookmarks land somewhere real)
     /tenant-category-settings → TenantCategorySettings
     /subscription             → SubscriptionView
     /users                    → UserManagement
@@ -802,6 +855,41 @@ TenantFilter:  WHERE (CurrentTenantId IS NULL) OR (TenantId = CurrentTenantId)
 | `TenantEntityInterceptor`    | Auto-sets `TenantId` on insert from CurrentUser    |
 
 > **Security note**: SuperAdmin mutation endpoints that rely solely on TenantFilter will operate across all tenants — handlers must explicitly guard with a TenantId check when needed.
+
+### Naming a deleted user
+
+`ApplicationUser` is soft-deleted, so `dbContext.Users` hides a departed colleague — and with them every
+audit name, participant tag and seller row that resolved through it. Names are data the history needs, so
+they are still reported, paired with an `IsDeleted` flag the client marks.
+
+`Application/Common/UserNames/UserNameExtensions.cs` is the **only** place allowed to lift that filter:
+
+| Member                | Purpose                                                                         |
+| --------------------- | -------------------------------------------------------------------------------- |
+| `ToUserRef`           | The display-name rule as an EF-translatable expression: full name → login → e-mail |
+| `Format(...)`         | The same rule for claims already in memory (SSE payloads)                        |
+| `ResolveAsync(ids)`   | One standalone `Users.WithDeleted()` query → `UserNameLookup`                    |
+| `DeletedIdsAsync(ids)` | Only *which* IDs are deleted — for surfaces whose label is a snapshot            |
+| `UserNameLookup`      | `NameOf` / `IsDeleted` / `Enrich<T>` over `IAuditUserNames`                      |
+
+`Enrich<T>` also fills the seller's deleted flag on any DTO that declares **`ISellerUserName`** —
+`ProductBaseDto` and the export row do. Only the flag: `SoldByUserFullName` is the name as snapshotted
+at sale time, and overwriting it with the account's present name would rewrite what the receipt said.
+The pairing lives on the DTO rather than as a loop in each handler because three of them had written
+that loop by hand, and the fourth would have been the one that forgot — a missing icon, nothing failing.
+
+**Why two steps rather than a JOIN.** `IgnoreQueryFilters` is a *query-level* flag, not a per-subquery
+one. Lifting `SoftDelete` inside a list query would also lift it off the soft-deletable `Product` or
+`TransferRequest` being paged — leaking trashed rows to fix a missing name. So every surface pages first,
+then resolves names against `Users` alone. The `TenantFilter` deliberately stays on: soft delete does not
+clear `TenantId`, so a tenant sees its own leavers and nobody else's.
+
+**Absence is not deletion.** An ID that resolves to nothing (hard-deleted, another tenant) yields a null
+name and `IsDeleted = false`, so the client renders a dash rather than an unexplained trash icon.
+
+Surfaces on this path: product list / trash / export / detail, transfer list + detail, all four inventory
+scan queries, and the sales report's seller ranking. `Product.SoldByUserFullName` is the one label that was
+already immune — a snapshot written at sale time — so only its flag is resolved, never its text.
 
 ---
 

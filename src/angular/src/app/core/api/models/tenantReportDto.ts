@@ -7,6 +7,8 @@
  */
 import type { CategoryDistributionDto } from './categoryDistributionDto';
 import type { PurityDistributionDto } from './purityDistributionDto';
+import type { StaleProductDto } from './staleProductDto';
+import type { StockAgeBucketDto } from './stockAgeBucketDto';
 import type { StoreDistributionDto } from './storeDistributionDto';
 
 export interface TenantReportDto {
@@ -20,5 +22,8 @@ export interface TenantReportDto {
   goldPurityDistribution: PurityDistributionDto[];
   silverPurityDistribution: PurityDistributionDto[];
   categoryDistribution: CategoryDistributionDto[];
+  recentSalesDays: number;
   storeDistribution: StoreDistributionDto[];
+  stockAgeBuckets: StockAgeBucketDto[];
+  oldestProducts: StaleProductDto[];
 }

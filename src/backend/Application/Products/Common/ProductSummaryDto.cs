@@ -43,7 +43,9 @@ public class ProductSummaryDto : ProductBaseDto, IAuditUserNames
     public DateTimeOffset Created { get; set; }
     public int? CreatedBy { get; set; }
     public string? CreatedByFullName { get; set; }
+    public bool CreatedByIsDeleted { get; set; }
     public DateTimeOffset? LastModified { get; set; }
     public int? LastModifiedBy { get; set; }
     public string? LastModifiedByFullName { get; set; }
+    public bool LastModifiedByIsDeleted { get; set; }
 }

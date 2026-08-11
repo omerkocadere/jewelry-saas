@@ -9,8 +9,13 @@
 // `ChartCard` now loads its library with a dynamic `import()`, so it costs the barrel nothing.
 // Keep it that way — measure the closure, not the file.
 export { AlertDialog } from './alert-dialog/alert-dialog';
+export { CardHeader } from './card-header/card-header';
 export { ChartCard } from './chart-card/chart-card';
-export type { ChartCardConfig, ChartDataPoint } from './chart-card/chart-card';
+// `ChartSeries` and `SingleSeriesConfig` stay unexported: nothing outside `chart-card.ts` names
+// them, and `ChartCardConfig` is the union callers actually build. The NG3004 trap that makes
+// deleting a barrel entry dangerous applies to component classes reached through the alias, not to
+// types — verified with a production build, not a `tsc` pass.
+export type { ChartCardConfig, ChartDataPoint, MultiSeriesConfig } from './chart-card/chart-card';
 export { AppDialog } from './dialog/dialog';
 export { DecorativeLine } from './decorative-line/decorative-line';
 export { FilterPanel } from './filter-panel/filter-panel';
@@ -23,4 +28,6 @@ export { StatIcon } from './stat-card/stat-icon';
 export type { StatAccent } from './stat-card/stat-accent';
 export { SummaryCard } from './summary-card/summary-card';
 export type { SummaryCardData } from './summary-card/summary-card';
+// Only pulls primeng/tooltip — a directive with no heavy closure, so it costs the barrel nothing.
+export { UserName } from './user-name/user-name';
 export { WhatsappButton } from './whatsapp-button/whatsapp-button';

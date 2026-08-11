@@ -1,0 +1,105 @@
+<p-card>
+  <ng-template #header>
+    <div class="p-4 pb-0">
+      <div class="flex items-center gap-1">
+        <h3 class="text-base font-semibold text-color m-0">{{ title() }}</h3>
+        <!-- Click, not hover: the explanation is a few sentences, and a phone has no hover to show
+             it on in the first place. `iconOnly` keeps the hit target a full 28px despite the glyph
+             being a few pixels of glyph — matching NotificationBell's own info-trigger idiom. -->
+        <button
+          pButton
+          type="button"
+          iconOnly
+          variant="text"
+          rounded
+          size="small"
+          severity="secondary"
+          [attr.aria-label]="t('reports.rankingHelpAria')"
+          aria-haspopup="dialog"
+          [attr.aria-expanded]="help.overlayVisible()"
+          (click)="help.toggle($event)"
+        >
+          <i class="pi pi-question-circle text-sm" aria-hidden="true"></i>
+        </button>
+      </div>
+      @if (leaderLine(); as line) {
+        <p class="text-sm text-muted-color mt-1 m-0">{{ line }}</p>
+      }
+    </div>
+  </ng-template>
+
+  <div class="overflow-x-auto">
+    <p-table [value]="rows()" size="small">
+      <ng-template #header>
+        <tr>
+          <th scope="col" class="w-10 text-right">#</th>
+          <th scope="col">{{ firstColumnLabel() }}</th>
+          <th scope="col" class="text-right" pSortableColumn="saleCount">
+            {{ t('reports.columnSaleCount') }} <p-sorticon field="saleCount" />
+          </th>
+          <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
+            {{ t('reports.columnPureGold') }} <p-sorticon field="pureGoldGrams" />
+          </th>
+          @if (hasSilver()) {
+            <th scope="col" class="text-right" pSortableColumn="pureSilverGrams">
+              {{ t('reports.columnPureSilver') }} <p-sorticon field="pureSilverGrams" />
+            </th>
+          }
+          <th scope="col" class="text-right" pSortableColumn="salesSharePercent">
+            {{ t('reports.columnSalesShare') }} <p-sorticon field="salesSharePercent" />
+          </th>
+          <th scope="col" class="text-right" pSortableColumn="averageDaysToSell">
+            {{ t('reports.columnAvgDays') }} <p-sorticon field="averageDaysToSell" />
+          </th>
+        </tr>
+      </ng-template>
+
+      <ng-template #body let-item let-index="rowIndex">
+        <tr>
+          <!-- Read off the rendered position, not stored on the row, so it still agrees after the
+               user sorts by another column. -->
+          <td class="text-right text-muted-color tabular-nums">{{ index + 1 }}</td>
+          <td>
+            <!-- Degrades to plain text when `isDeleted` is false, which every non-seller dimension
+                 is. The leader sentence above and the chart legend are deliberately left unmarked —
+                 both interpolate a plain string and cannot host the icon; this row carries it. -->
+            <app-user-name [name]="item.label" [deleted]="item.isDeleted" fallback="" />
+          </td>
+          <td class="text-right tabular-nums">{{ item.saleCount | number }}</td>
+          <td class="text-right tabular-nums">{{ item.pureGoldGrams | gram }}</td>
+          @if (hasSilver()) {
+            <td class="text-right tabular-nums">{{ item.pureSilverGrams | gram }}</td>
+          }
+          <td class="text-right tabular-nums">{{ item.salesSharePercent | number: '1.0-1' }}%</td>
+          <td class="text-right tabular-nums">
+            {{ item.averageDaysToSell === null ? '—' : (item.averageDaysToSell | number: '1.0-0') }}
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template #emptymessage>
+        <tr>
+          <td [attr.colspan]="columnCount()" class="text-center text-muted-color py-4">
+            {{ t('reports.noDataFound') }}
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+</p-card>
+
+<!-- `styleClass`, not `class` — an overlay's `class` lands on the invisible host, not the panel
+     itself (same trap NotificationBell's popover comment documents). -->
+<p-popover #help styleClass="w-[90vw] sm:w-96" [ariaLabel]="t('reports.rankingHelpAria')">
+  <h3 class="font-semibold text-color mb-3">{{ t('reports.rankingHelpTitle') }}</h3>
+  <dl class="flex flex-col gap-3 m-0">
+    <div>
+      <dt class="font-medium text-color">{{ t('reports.columnSalesShare') }}</dt>
+      <dd class="text-sm text-muted-color mt-0.5 m-0">{{ t('reports.rankingHelpSalesShare') }}</dd>
+    </div>
+    <div>
+      <dt class="font-medium text-color">{{ t('reports.columnAvgDays') }}</dt>
+      <dd class="text-sm text-muted-color mt-0.5 m-0">{{ t('reports.rankingHelpAvgDays') }}</dd>
+    </div>
+  </dl>
+</p-popover>

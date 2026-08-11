@@ -189,15 +189,18 @@ internal sealed class GetProductsQueryHandler(
 
         var paginatedProducts = await query.ProjectToPagedAsync<ProductSummaryDto>(request);
 
-        var userNames = await context.Users.GetNamesAsync(
-            paginatedProducts.Items.SelectMany(p => new[] { p.CreatedBy, p.LastModifiedBy }),
+        // SoldByUserId rides along so the seller snapshot can be marked too — one query for all three.
+        var userNames = await context.Users.ResolveAsync(
+            paginatedProducts.Items.SelectMany(p => new[] { p.CreatedBy, p.LastModifiedBy, p.SoldByUserId }),
             cancellationToken
         );
 
         // Build context once — reused for every item in the loop.
         var priceCtx = new PriceCalculationContext(metalRates, displayCurrency, conversionRates);
 
-        userNames.EnrichUserNames(paginatedProducts.Items);
+        // Fills the seller flag too — ProductBaseDto declares ISellerUserName. The name itself stays
+        // the sale-time snapshot on the product.
+        userNames.Enrich(paginatedProducts.Items);
 
         foreach (var dto in paginatedProducts.Items)
         {

@@ -9,7 +9,7 @@ import { SessionStore, TransferAlertsStore } from '@core/state';
 import { FileDownloadHelper, ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { GramPipe } from '@shared/pipes/gram.pipe';
-import { AppDialog, ImagePreview } from '@shared/ui';
+import { AppDialog, ImagePreview, UserName } from '@shared/ui';
 import { format } from 'date-fns';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
@@ -32,6 +32,7 @@ import { lastValueFrom, Observable } from 'rxjs';
     ProductDetail,
     Skeleton,
     Message,
+    UserName,
   ],
   templateUrl: './transfer-detail-dialog.html',
 })

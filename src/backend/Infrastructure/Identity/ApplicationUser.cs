@@ -7,8 +7,14 @@ namespace KuyumSmart.Infrastructure.Identity;
 /// Uses int as the primary key type for consistency with existing database schema.
 /// Implements IUser to allow Domain entities to reference users without Identity dependency.
 /// Implements IMayBelongToTenant for optional tenant association (SuperAdmin has null TenantId).
+/// <para>
+/// Soft delete arrives through <c>IUser</c>, which extends <c>ISoftDeletable</c> — listing it here as
+/// well would be redundant (S1939). The <c>SoftDelete</c> query filter is still applied by convention:
+/// <c>QueryFilterConventions</c> tests the CLR type, and this class satisfies <c>ISoftDeletable</c>
+/// either way.
+/// </para>
 /// </summary>
-public class ApplicationUser : IdentityUser<int>, IUser, IMayBelongToTenant, ISoftDeletable, IAuditableEntity
+public class ApplicationUser : IdentityUser<int>, IUser, IMayBelongToTenant, IAuditableEntity
 {
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;

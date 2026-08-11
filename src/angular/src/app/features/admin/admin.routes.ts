@@ -5,16 +5,11 @@ import { Routes } from '@angular/router';
  * Guard (adminGuard) is applied at the loadChildren boundary in app.routes.ts.
  */
 export const adminRoutes: Routes = [
-  { path: '', redirectTo: 'reports', pathMatch: 'full' },
+  { path: '', redirectTo: 'stores', pathMatch: 'full' },
   {
     path: 'stores',
     loadComponent: () => import('@features/stores/store-list/store-list').then((m) => m.StoreList),
     title: 'stores',
-  },
-  {
-    path: 'reports',
-    loadComponent: () => import('@features/admin/reports/reports').then((m) => m.Reports),
-    title: 'reports',
   },
   {
     path: 'tenant-category-settings',

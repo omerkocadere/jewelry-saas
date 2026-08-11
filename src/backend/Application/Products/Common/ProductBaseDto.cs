@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.Common;
@@ -11,11 +12,11 @@ namespace KuyumSmart.Application.Products.Common;
 /// <see cref="ProductDto"/> for single-product detail responses.
 /// </para>
 /// </summary>
-public abstract class ProductBaseDto
+public abstract class ProductBaseDto : ISellerUserName
 {
     public int Id { get; set; }
 
-    /// <summary>Store-assigned product code (e.g. "YZK00001").</summary>
+    /// <summary>Store-assigned product code (e.g. "YZK-00001").</summary>
     public string Code { get; set; } = string.Empty;
 
     /// <summary>
@@ -174,11 +175,19 @@ public abstract class ProductBaseDto
     /// <summary>UTC timestamp when the product was marked as sold.</summary>
     public DateTimeOffset? SoldAt { get; set; }
 
-    /// <summary>FK to the seller's user account at the time of sale; null if seller account was later removed.</summary>
+    /// <summary>FK to the seller's user account at the time of sale; null if the sale predates sale metadata.</summary>
     public int? SoldByUserId { get; set; }
 
     /// <summary>Snapshot of the seller's full name at the time of sale (preserved if user is later renamed/deleted).</summary>
     public string? SoldByUserFullName { get; set; }
+
+    /// <summary>
+    /// The seller's account has since been deleted. <see cref="SoldByUserFullName"/> still carries the
+    /// name as snapshotted at sale time; this only tells the client to mark it. Resolved after the
+    /// query from <see cref="SoldByUserId"/>, so it stays false on the anonymous scan path, which
+    /// redacts both sale fields.
+    /// </summary>
+    public bool SoldByUserIsDeleted { get; set; }
 
     // ============================================================
     // Measurement — physical dimension specific to the product category.

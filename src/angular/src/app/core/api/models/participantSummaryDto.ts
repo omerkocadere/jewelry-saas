@@ -5,10 +5,11 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { UserDisplay } from './userDisplay';
 
 export interface ParticipantSummaryDto {
   userId: number;
-  displayName: string;
+  user: UserDisplay;
   scansCount: number;
   /** @nullable */
   lastScanAt?: string | null;

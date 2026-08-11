@@ -17,7 +17,10 @@ public sealed record ReviewTransferRequestCommand(int TransferRequestId, ReviewD
         ITenantScoped,
         ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
+    // An approved transfer rewrites Product.StoreId without filtering on state, so a sold product
+    // can change store and with it the by-store sales breakdown.
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
+        [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
 internal sealed class ReviewTransferRequestCommandHandler(

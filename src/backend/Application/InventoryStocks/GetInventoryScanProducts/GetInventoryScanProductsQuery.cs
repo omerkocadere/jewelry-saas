@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Products;
@@ -42,8 +43,13 @@ internal sealed class GetInventoryScanProductsQueryHandler(
                 InventoryStockErrors.NotFound(request.InventoryStockId)
             );
 
+        var names = await dbContext.Users.ResolveAsync(page.Items.Select(i => i.ScannedByUserId), cancellationToken);
+
         foreach (var item in page.Items)
+        {
             item.MainImageUrl = item.ImageKey is null ? null : cfSigningService.GetSignedImageUrls(item.ImageKey).Small;
+            item.ScannedBy = names.GetOrNull(item.ScannedByUserId);
+        }
 
         return page;
     }
@@ -78,8 +84,6 @@ internal sealed class GetInventoryScanProductsQueryHandler(
                 .WhereIf(r.SearchTerm, s => s.Code.Contains(r.SearchTerm!))
             join d in details on s.ProductId equals d.ProductId into dg
             from d in dg.DefaultIfEmpty()
-            join u in dbContext.Users.AsNoTracking() on d.CreatedBy equals (int?)u.Id into ug
-            from u in ug.DefaultIfEmpty()
             select new InventoryProductDto
             {
                 ProductId = s.ProductId,
@@ -95,11 +99,11 @@ internal sealed class GetInventoryScanProductsQueryHandler(
                 State = s.State,
                 ImageKey = s.ImageKey,
                 ScannedAt = (DateTimeOffset?)d.Created,
-                // Mirrors UserNameExtensions.ToDisplayName — kept inline for EF Core SQL translation
-                ScannedByUserName =
-                    (u.FirstName + " " + u.LastName).Trim() != ""
-                        ? (u.FirstName + " " + u.LastName).Trim()
-                        : u.UserName ?? u.Email,
+                // ID only — the name is resolved in Handle. The JOIN that used to live here read the
+                // user rows through their soft-delete query filter, so the column went blank as soon
+                // as the scanner left. Note ScannedBy is therefore no longer sortable in SQL; the
+                // report template does not offer it as a sort column.
+                ScannedByUserId = d.CreatedBy,
             }
         ).OrderBy(r.OrderBy ?? "Code");
     }

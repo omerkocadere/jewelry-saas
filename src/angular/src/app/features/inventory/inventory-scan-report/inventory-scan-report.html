@@ -60,14 +60,14 @@
         >
           @if (r.scanType === 'Rfid') {
             <p-avatar
-              [icon]="r.displayName ? undefined : 'pi pi-wifi'"
-              [label]="r.displayName ? getInitials(r.displayName) : undefined"
+              [icon]="r.creator?.displayName ? undefined : 'pi pi-wifi'"
+              [label]="r.creator?.displayName ? getInitials(r.creator!.displayName) : undefined"
               shape="circle"
             />
           } @else {
             <p-avatar-group>
               @for (p of participantAvatars(); track p.userId) {
-                <p-avatar [label]="getInitials(p.displayName)" shape="circle" />
+                <p-avatar [label]="getInitials(p.user.displayName)" shape="circle" />
               }
               @if (hiddenParticipantsCount() > 0) {
                 <p-avatar [label]="'+' + hiddenParticipantsCount()" shape="circle" />
@@ -83,20 +83,28 @@
             @if (r.scanType === 'Rfid') {
               <div class="flex items-center gap-3">
                 <p-avatar
-                  [icon]="r.displayName ? undefined : 'pi pi-wifi'"
-                  [label]="r.displayName ? getInitials(r.displayName) : undefined"
+                  [icon]="r.creator?.displayName ? undefined : 'pi pi-wifi'"
+                  [label]="r.creator?.displayName ? getInitials(r.creator!.displayName) : undefined"
                   shape="circle"
                 />
                 <span class="text-sm font-medium text-color">
-                  {{ r.displayName || t('inventory.report.rfidTerminal') }}
+                  <!-- A blank creator name is how an RFID scan run from the terminal reads — the
+                       backend leaves it empty when the creator never joined as a participant. -->
+                  <app-user-name
+                    [name]="r.creator?.displayName"
+                    [deleted]="!!r.creator?.isDeleted"
+                    [fallback]="t('inventory.report.rfidTerminal')"
+                  />
                 </span>
               </div>
             } @else {
               <ul class="flex flex-col gap-2">
                 @for (p of participants(); track p.userId) {
                   <li class="flex items-center gap-3">
-                    <p-avatar [label]="getInitials(p.displayName)" shape="circle" />
-                    <span class="text-sm font-medium text-color">{{ p.displayName }}</span>
+                    <p-avatar [label]="getInitials(p.user.displayName)" shape="circle" />
+                    <span class="text-sm font-medium text-color">
+                      <app-user-name [name]="p.user.displayName" [deleted]="p.user.isDeleted" />
+                    </span>
                   </li>
                 }
               </ul>
@@ -397,18 +405,18 @@
             <td class="text-right">{{ p.netWeight | gram }}</td>
             @if (activeScanType() !== 'Missing') {
               <td>
-                @if (p.scannedByUserName) {
-                  <div class="flex flex-col">
-                    <span>{{ p.scannedByUserName }}</span>
-                    @if (p.scannedAt) {
-                      <span class="text-xs text-muted-color">{{
-                        p.scannedAt | date: 'shortTime'
-                      }}</span>
-                    }
-                  </div>
-                } @else {
-                  <span class="text-muted-color">-</span>
-                }
+                <div class="flex flex-col">
+                  <app-user-name
+                    [name]="p.scannedBy?.displayName"
+                    [deleted]="!!p.scannedBy?.isDeleted"
+                    fallback="-"
+                  />
+                  @if (p.scannedBy && p.scannedAt) {
+                    <span class="text-xs text-muted-color">{{
+                      p.scannedAt | date: 'shortTime'
+                    }}</span>
+                  }
+                </div>
               </td>
             }
             @if (isSurplusView()) {

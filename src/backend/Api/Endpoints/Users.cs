@@ -195,11 +195,13 @@ public class Users : IEndpointGroup
 
     [EndpointSummary("Get users for specific tenant")]
     [EndpointDescription(
-        "Retrieves all users belonging to a specific tenant. Accessible by roles that can manage store operations."
+        "Retrieves all users belonging to a specific tenant. Accessible by roles that can manage store operations. "
+            + "Pass includeDeleted=true to also return soft-deleted accounts, flagged with isDeleted — "
+            + "the 'filter by user' pickers need them so a departed colleague stays selectable."
     )]
-    private static async Task<IResult> GetUsersByTenant(int tenantId, ISender sender)
+    private static async Task<IResult> GetUsersByTenant(int tenantId, bool? includeDeleted, ISender sender)
     {
-        var result = await sender.Send(new GetUsersByTenantQuery(tenantId));
+        var result = await sender.Send(new GetUsersByTenantQuery(tenantId, includeDeleted ?? false));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

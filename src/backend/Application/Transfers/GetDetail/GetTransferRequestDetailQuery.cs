@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.Transfers.Common;
 using KuyumSmart.Domain.Transfers;
 
@@ -18,7 +19,11 @@ internal sealed class GetTransferRequestDetailQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        // Single projection query — one SQL JOIN covering stores, users, items, and product images.
+        // Single projection query — one SQL JOIN covering stores, items, and product images.
+        // Requester and reviewer names are deliberately absent: they used to come off the
+        // CreatedByUser / ReviewedByUser navigations, which carry the soft-delete query filter, so a
+        // deleted account blanked the field. They are resolved below instead, against a Users query
+        // that lifts that filter — lifting it here would also lift it off TransferRequest itself.
         // cfSigningService cannot run inside EF LINQ expressions, so URL signing happens below.
         var raw = await dbContext
             .TransferRequests.AsNoTracking()
@@ -34,12 +39,9 @@ internal sealed class GetTransferRequestDetailQueryHandler(
                 t.Description,
                 // CreatedBy is set by the audit interceptor and is always the requester's ID.
                 RequestedByUserId = t.CreatedBy!.Value,
-                RequesterFirstName = t.CreatedByUser!.FirstName,
-                RequesterLastName = t.CreatedByUser!.LastName,
                 t.Created,
                 t.ReviewedAt,
-                ReviewerFirstName = t.ReviewedByUser != null ? t.ReviewedByUser.FirstName : null,
-                ReviewerLastName = t.ReviewedByUser != null ? t.ReviewedByUser.LastName : null,
+                t.ReviewedByUserId,
                 t.ReviewNote,
                 Items = t
                     .Items.Select(i => new
@@ -69,8 +71,12 @@ internal sealed class GetTransferRequestDetailQueryHandler(
         )
             return Result.Failure<TransferRequestDetailDto>(TransferRequestErrors.Forbidden);
 
-        static string? FormatName(string? first, string? last) =>
-            string.IsNullOrWhiteSpace(first) && string.IsNullOrWhiteSpace(last) ? null : $"{first} {last}".Trim();
+        // After the forbid check on purpose — a caller who may not see this transfer shouldn't cost a
+        // second round trip.
+        var names = await dbContext.Users.ResolveAsync(
+            [raw.RequestedByUserId, raw.ReviewedByUserId],
+            cancellationToken
+        );
 
         var items = raw
             .Items.Select(i =>
@@ -101,11 +107,12 @@ internal sealed class GetTransferRequestDetailQueryHandler(
             raw.TargetStoreName,
             raw.Items.Count,
             raw.Description,
-            FormatName(raw.RequesterFirstName, raw.RequesterLastName) ?? string.Empty,
+            names.Get(raw.RequestedByUserId),
             raw.RequestedByUserId,
             raw.Created,
             raw.ReviewedAt,
-            FormatName(raw.ReviewerFirstName, raw.ReviewerLastName),
+            raw.ReviewedByUserId,
+            names.GetOrNull(raw.ReviewedByUserId),
             raw.ReviewNote,
             items
         );

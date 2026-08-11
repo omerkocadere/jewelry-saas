@@ -37,7 +37,7 @@ import { MAX_MONEY_AMOUNT, PRODUCT_CODE_MAX_LENGTH } from '@core/constants';
 import { SIGNAL_FORM } from '@shared/forms';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { GramPipe } from '@shared/pipes/gram.pipe';
-import { FilterPanel, ImagePreview, PageHeader } from '@shared/ui';
+import { FilterPanel, ImagePreview, PageHeader, UserName } from '@shared/ui';
 import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
 import {
   getMetalTypeOptions,
@@ -155,6 +155,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     ToolbarModule,
     TenantAutocomplete,
     UserFilter,
+    UserName,
   ],
   providers: [TableState],
   templateUrl: './product-list.html',

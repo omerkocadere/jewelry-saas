@@ -1,6 +1,12 @@
+using KuyumSmart.Application.Common.UserNames;
+
 namespace KuyumSmart.Application.Users.Search;
 
-public record UserSearchDto(int Id, string FullName);
+/// <param name="IsDeleted">
+/// The account has been soft-deleted. Still offered, because the products this person entered are
+/// still there and have to stay filterable — the client marks the option rather than hiding it.
+/// </param>
+public record UserSearchDto(int Id, string FullName, bool IsDeleted);
 
 /// <summary>
 /// Returns up to 20 users in the current tenant matching the search term.
@@ -34,13 +40,21 @@ internal sealed class SearchUsersQueryHandler(IApplicationDbContext dbContext)
         var hasTerm = !string.IsNullOrWhiteSpace(term);
 
         var query = dbContext
-            .Users.WhereIf(hasTerm, u => u.FirstName.Contains(term!) || u.LastName.Contains(term!))
-            .OrderBy(u => u.FirstName)
+            .Users.WithDeleted()
+            .WhereIf(hasTerm, u => u.FirstName.Contains(term!) || u.LastName.Contains(term!))
+            // Deleted last, and not for looks: Take(MaxResults) over an unordered mix would let
+            // leavers crowd live staff out of the suggestions, which is the opposite of the point.
+            .OrderBy(u => u.IsDeleted)
+            .ThenBy(u => u.FirstName)
             .ThenBy(u => u.LastName)
             .Take(MaxResults)
-            .Select(u => new UserSearchDto(u.Id, (u.FirstName + " " + u.LastName).Trim()));
+            // The shared display-name rule, not an inline concatenation: an account with no first or
+            // last name on file falls back to the login, so this picker names the same person the
+            // product tables and scan reports name, instead of offering a blank row.
+            .Select(UserNameExtensions.ToUserRef);
 
         var results = await query.ToListAsync(cancellationToken);
-        return Result.Success(results);
+
+        return Result.Success(results.ConvertAll(u => new UserSearchDto(u.Id, u.DisplayName, u.IsDeleted)));
     }
 }

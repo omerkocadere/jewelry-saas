@@ -9,8 +9,8 @@
       </p>
       @if (card.badge; as badge) {
         <p class="text-xs sm:text-sm mt-2 flex items-center gap-1">
-          <i class="pi pi-arrow-up text-xs"></i>
-          <span class="font-semibold tabular-nums">{{ badge.value | number: badgeFormat }}</span>
+          <i class="pi text-xs" [class]="badgeIcon()"></i>
+          <span class="font-semibold tabular-nums">{{ badgeText() }}</span>
           <span>{{ badge.label }}</span>
         </p>
       } @else if (card.subtitle) {

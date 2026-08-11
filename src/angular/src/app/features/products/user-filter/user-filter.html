@@ -9,7 +9,14 @@
     [filter]="true"
     [showClear]="true"
     class="w-full"
-  />
+  >
+    <!-- optionLabel stays: it still drives the collapsed summary and the [filter] matching. This
+         only adds the deleted marker to the dropdown rows. In multiple mode #selectedItem gets no
+         per-option context, so the collapsed line stays plain text — which is right anyway. -->
+    <ng-template #item let-user>
+      <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
+    </ng-template>
+  </p-select>
 } @else {
   <app-user-autocomplete
     [value]="singleId()"

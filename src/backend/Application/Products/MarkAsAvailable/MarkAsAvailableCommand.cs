@@ -18,7 +18,8 @@ namespace KuyumSmart.Application.Products.MarkAsAvailable;
 /// </remarks>
 public sealed record MarkAsAvailableCommand(int Id) : ICommand, ITenantScoped, ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
+        [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
 internal sealed class MarkAsAvailableCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)

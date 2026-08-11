@@ -3,11 +3,18 @@
   resizable, Back, the Escape guard, `busy` — and `headerless` hands this component the whole
   panel so the icon, title and message can sit centred where a header bar would have been.
 
-  Width is mobile-first: `w-full` is the phone, `max-w-md` the ceiling. A `min-w-*` would be a hard
-  floor the panel cannot go under — anything at or above the viewport width clips against the fixed
-  mask, which has nowhere to scroll.
+  Width is mobile-first: `w-full` is the phone, `max-w-md` the ceiling on small screens. It grows at
+  `sm:`/`lg:` so a long body — a validation list, a dev-mode stack trace — gets more room to wrap
+  before it needs to scroll. A `min-w-*` would be a hard floor the panel cannot go under — anything
+  at or above the viewport width clips against the fixed mask, which has nowhere to scroll.
 -->
-<app-dialog headerless [(visible)]="visible" [title]="header()" [busy]="busy()" width="max-w-md">
+<app-dialog
+  headerless
+  [(visible)]="visible"
+  [title]="header()"
+  [busy]="busy()"
+  width="max-w-md sm:max-w-lg lg:max-w-2xl"
+>
   <div class="relative">
     <app-decorative-line [color]="severity()" />
 
@@ -20,7 +27,9 @@
 
       <h2 class="text-2xl font-bold text-color mb-3 text-center">{{ header() }}</h2>
 
-      <p class="text-muted-color leading-relaxed text-center">{{ message() }}</p>
+      <p class="text-muted-color leading-relaxed text-center whitespace-pre-wrap wrap-break-word">
+        {{ message() }}
+      </p>
 
       <!-- Where the confirm dialog puts its type-to-confirm field. -->
       <ng-content />

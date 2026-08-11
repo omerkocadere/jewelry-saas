@@ -1,4 +1,15 @@
-import { Component, computed, input, linkedSignal, model, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  computed,
+  contentChild,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+  TemplateRef,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { FormValueControl } from '@angular/forms/signals';
@@ -18,13 +29,23 @@ export interface EntitySearchResult {
  */
 @Component({
   selector: 'app-entity-autocomplete',
-  imports: [AutoCompleteModule, FormsModule],
+  imports: [AutoCompleteModule, FormsModule, NgTemplateOutlet],
   templateUrl: './entity-autocomplete.html',
 })
 export class EntityAutocomplete implements FormValueControl<number | null> {
   readonly searchFn = input.required<(query?: string) => Observable<EntitySearchResult[]>>();
   readonly optionLabel = input.required<string>();
   readonly placeholder = input('');
+
+  /**
+   * Optional `#itemTemplate` for a dropdown row that needs more than its label — the user picker
+   * marks a deleted account. Falls back to `optionLabel` when absent, which is every other caller.
+   *
+   * Only the dropdown: the chosen value lands in a native `<input>`, which cannot host markup, so a
+   * marker shows while picking and not while resting.
+   */
+  protected readonly itemTemplate =
+    contentChild<TemplateRef<{ $implicit: EntitySearchResult }>>('itemTemplate');
 
   readonly value = model<number | null>(null);
   readonly disabled = input(false);

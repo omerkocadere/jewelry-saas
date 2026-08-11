@@ -104,16 +104,16 @@ internal static class ProductHandlerHelpers
     }
 
     /// <summary>
-    /// Generates the next available sequential product code <c>{categoryCode}{seq:D5}</c> for the
+    /// Generates the next available sequential product code <c>{categoryCode}-{seq:D5}</c> for the
     /// tenant + category, retrying until it lands on one no product (including soft-deleted rows) already
     /// uses. The loop normally runs exactly once — it only re-iterates when a manually-entered code has
     /// already consumed the next sequence number. Pass <paramref name="excludeProductId"/> to skip the row
     /// being updated in the collision check; pass <c>0</c> on create where there is no self to exclude.
     /// <para>
-    /// Separator-free (<c>YZK00001</c>): a barcode scanner types the code straight into a search box,
-    /// and a hyphen is one keystroke of drift per scan. Rows created before this format keep their
-    /// <c>YZK-00001</c> codes — the sequence counter is shared, so an old row and a new one never land
-    /// on the same number, and the collision loop below catches it if a manual code did.
+    /// Dashed (<c>YZK-00001</c>) again — the separator-free <c>YZK00001</c> format this replaced is
+    /// still on rows created while it was in effect. The sequence counter is shared across both, so an
+    /// old row and a new one never land on the same number, and the collision loop below catches it if
+    /// a manual code did.
     /// </para>
     /// </summary>
     internal static async Task<Result<string>> GenerateSequentialCodeAsync(
@@ -129,7 +129,7 @@ internal static class ProductHandlerHelpers
         do
         {
             var seq = await NextSequenceAsync(context, tenantId, categoryId, ct);
-            code = $"{categoryCode}{seq:D5}";
+            code = $"{categoryCode}-{seq:D5}";
 
             // Neither half is bounded to fit: `Category.Code` is a 10-char column (only the seeder's
             // own discipline keeps it at three letters) and the counter widens past `D5` at 100 000

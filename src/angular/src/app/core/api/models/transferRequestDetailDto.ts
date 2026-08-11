@@ -7,6 +7,7 @@
  */
 import type { TransferRequestItemDto } from './transferRequestItemDto';
 import type { TransferRequestStatus } from './transferRequestStatus';
+import type { UserDisplay } from './userDisplay';
 
 export interface TransferRequestDetailDto {
   id: number;
@@ -18,13 +19,14 @@ export interface TransferRequestDetailDto {
   itemsCount: number;
   /** @nullable */
   description: string | null;
-  requestedByFullName: string;
+  requestedBy: UserDisplay;
   requestedByUserId: number;
   created: string;
   /** @nullable */
   reviewedAt: string | null;
   /** @nullable */
-  reviewedByFullName: string | null;
+  reviewedByUserId: number | null;
+  reviewedBy: null | UserDisplay;
   /** @nullable */
   reviewNote: string | null;
   items: TransferRequestItemDto[];

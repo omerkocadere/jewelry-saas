@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 
@@ -28,6 +29,12 @@ internal sealed class GetProductByIdQueryHandler(
 
         if (product is null)
             return Result.Failure<ProductDto>(ProductErrors.NotFound(request.Id));
+
+        // SoldByUserFullName is the sale-time snapshot and stays as-is; this only asks whether the
+        // seller's account still exists so the detail view can mark it. Skips the round-trip
+        // entirely for an unsold product, which is most of them.
+        var deletedSellers = await context.Users.DeletedIdsAsync([product.SoldByUserId], cancellationToken);
+        product.SoldByUserIsDeleted = deletedSellers.Count > 0;
 
         var tenantCurrency = product.TenantPreferredCurrency;
         var metalRates = await exchangeRateService.GetMetalRatesAsync(tenantCurrency, cancellationToken);

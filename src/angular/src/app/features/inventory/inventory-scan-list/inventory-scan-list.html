@@ -70,7 +70,11 @@
           [filter]="true"
           [showClear]="true"
           class="w-full"
-        />
+        >
+          <ng-template #item let-user>
+            <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
+          </ng-template>
+        </p-select>
       </div>
     </form>
   </app-filter-panel>
@@ -170,11 +174,11 @@
             <td>
               <div class="flex flex-wrap gap-1">
                 @for (p of scan.participants; track p.userId) {
-                  <p-tag
-                    [value]="p.displayName"
-                    severity="warn"
-                    [pt]="{ root: { class: 'whitespace-nowrap' } }"
-                  />
+                  <!-- Projected rather than passed through [value] — a tag's value is a string and
+                       cannot carry the deleted marker. -->
+                  <p-tag severity="warn" [pt]="{ root: { class: 'whitespace-nowrap' } }">
+                    <app-user-name [name]="p.user.displayName" [deleted]="p.user.isDeleted" fallback="" />
+                  </p-tag>
                 }
               </div>
             </td>

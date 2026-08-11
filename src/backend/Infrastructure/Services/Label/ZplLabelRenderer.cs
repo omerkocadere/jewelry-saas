@@ -4,8 +4,25 @@ using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Infrastructure.Services.Label;
 
-internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZplLabelRenderer
+internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions, ILocalizer localizer) : IZplLabelRenderer
 {
+    /// <summary>
+    /// The dimension name printed beside <c>{MEASUREMENT}</c>, in the caller's language.
+    /// </summary>
+    /// <remarks>
+    /// Resolved here rather than from the enum: the four words are UI prose, and prose has no place
+    /// in Domain, which has no localization dependency and therefore could only ever hold one
+    /// language. The app ships tr/en/de and the frontend already carries all three translations of
+    /// exactly these words, so a German tenant's hang tag read "Çevre 3" purely because of where the
+    /// string lived. Same arrangement the export columns use (<c>Export.*</c>).
+    /// <para>
+    /// <see cref="CategoryMeasurementType.None"/> has no key and never needs one: a product in a
+    /// measurement-less category never gets a <c>MeasurementValue</c>, so the caller's gate short-
+    /// circuits first.
+    /// </para>
+    /// </remarks>
+    private string MeasurementName(CategoryMeasurementType type) => localizer[$"Label.Measurement.{type}"];
+
     /// <inheritdoc />
     /// <remarks>
     /// The template is split into two parts by <see cref="Split"/>:
@@ -34,7 +51,7 @@ internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZ
         return output.ToString();
     }
 
-    private static Dictionary<string, string> BuildVariables(Product product, string publicBaseUrl, int printCount)
+    private Dictionary<string, string> BuildVariables(Product product, string publicBaseUrl, int printCount)
     {
         var isGramBased = product.PricingMode == PricingMode.GramBased;
         var karat = isGramBased ? (product.Purity?.ToLabelString() ?? string.Empty) : string.Empty;
@@ -51,6 +68,15 @@ internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZ
             product.MeasurementValue?.ToString(LabelNumberFormats.Measurement, LabelNumberFormats.Culture)
             ?? string.Empty;
 
+        // "Çevre 3", "Çap 15", … — the bare MEASUREMENT value doesn't say which dimension it is.
+        // Needs Category loaded; the extended property pattern below treats a null Category (or an
+        // unloaded one) as "doesn't match" rather than throwing, so this stays empty rather than error.
+        var measurementLabel =
+            product is { MeasurementValue: { } mv, Category.MeasurementType: var measurementType }
+            && measurementType != CategoryMeasurementType.None
+                ? $"{MeasurementName(measurementType)} {mv.ToString(LabelNumberFormats.Measurement, LabelNumberFormats.Culture)}"
+                : string.Empty;
+
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
             // EncodeUtf8HexForZpl converts any non-ASCII characters to \XX hex byte sequences
@@ -60,7 +86,8 @@ internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZ
             ["PRODUCT_CODE"] = EncodeUtf8HexForZpl(product.Code.ToUpperInvariant()),
             ["KARAT"] = karat, // ToLabelString() always returns ASCII-only strings (e.g. "14K", "925")
             ["WEIGHT"] = weight, // Numeric + "gr" — always ASCII
-            ["MEASUREMENT"] = measurement, // Digits and at most one "." — always ASCII
+            ["MEASUREMENT"] = measurement, // Digits and at most one "," — always ASCII
+            ["MEASUREMENT_LABEL"] = EncodeUtf8HexForZpl(measurementLabel), // e.g. "Çevre 3" — has diacritics
             ["BRAND"] = EncodeUtf8HexForZpl(brand),
             // QR_DATA is a URL — must NOT be uppercased (case-sensitive path). URLs are ASCII-safe.
             ["QR_DATA"] = $"{publicBaseUrl}/p/{product.ShortCode}",

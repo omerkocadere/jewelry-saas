@@ -288,19 +288,26 @@ All routes under `/api/Notifications` — policy: any authenticated user.
 
 ```
 Id, Status, SourceStoreName, TargetStoreName, ItemsCount, TotalGrossWeight,
-RequestedByFullName, Created, ReviewedByFullName?
+RequestedByUserId?, RequestedByFullName, RequestedByIsDeleted,
+Created, ReviewedByUserId?, ReviewedByFullName?, ReviewedByIsDeleted
 ```
 
-`TotalGrossWeight` (grams) is a correlated `SUM` over the items' snapshot `GrossWeight` — no join to `Product`. Store names and user full names are batch-fetched for the current page only (no N+1).
+`TotalGrossWeight` (grams) is a correlated `SUM` over the items' snapshot `GrossWeight` — no join to `Product`. Store names come from the Mapster projection.
+
+**User names do not.** They used to be concatenated in `TransferRequestMappingConfig` off the `CreatedByUser` / `ReviewedByUser` navigations — which carry the soft-delete query filter, so the column went blank the moment either account was deleted. The projection now emits only the IDs (`RequestedByUserId` maps from the audit `CreatedBy`), and `GetTransferRequestsQuery` resolves both names for the current page afterwards via `UserNameExtensions.ResolveAsync`. A deleted requester or reviewer keeps their name and arrives flagged, which the UI marks with a trash icon. Losing the two JOINs also trims the paginated list's SQL.
+
+> Why not simply lift the filter: `IgnoreQueryFilters` is query-level, and `TransferRequest` is itself soft-deletable — see [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md#related-edge-case--ignorequeryfilters-is-query-level-not-per-subquery).
 
 ### TransferRequestDetailDto (detail view)
 
 ```
 Id, Status, SourceStoreId, SourceStoreName, TargetStoreId, TargetStoreName,
-ItemsCount, Description?, RequestedByFullName, RequestedByUserId, Created,
-ReviewedAt?, ReviewedByFullName?, ReviewNote?,
-Items: IReadOnlyList<TransferRequestItemDto>
+ItemsCount, Description?, RequestedByFullName, RequestedByUserId, RequestedByIsDeleted,
+Created, ReviewedAt?, ReviewedByUserId?, ReviewedByFullName?, ReviewedByIsDeleted,
+ReviewNote?, Items: IReadOnlyList<TransferRequestItemDto>
 ```
+
+Names are resolved the same way, and deliberately **after** the `StockOfficer` ownership check — a caller who may not see the transfer should not cost a second round trip.
 
 ### TransferRequestItemDto
 

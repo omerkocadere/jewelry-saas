@@ -13,6 +13,14 @@ public sealed record UserProfileDto
     public IReadOnlyList<string> Roles { get; init; } = [];
     public DateTimeOffset? LastLoginAt { get; init; }
 
+    /// <summary>
+    /// The account has been soft-deleted. Only ever true on the "filter by user" pickers, which ask
+    /// for deleted accounts on purpose so a leaver who entered half the catalogue stays selectable.
+    /// Always false everywhere else — the management grids and the caller's own profile list live
+    /// accounts only.
+    /// </summary>
+    public bool IsDeleted { get; init; }
+
     // Tenant context
     public int? TenantId { get; init; }
     public string? TenantName { get; init; }

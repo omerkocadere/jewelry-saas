@@ -165,6 +165,27 @@ Handler: [`GetProductImageQuery`](../src/backend/Application/Products/GetProduct
 | Endpoints              | [`Api/Endpoints/InventoryStocks.cs`](../src/backend/Api/Endpoints/InventoryStocks.cs)                                                                                                                                                                                                                                                                                                                         |
 | Frontend               | [`src/angular/src/app/features/inventory/`](../src/angular/src/app/features/inventory/)                                                                                                                                                                                                                                                                                                                           |
 
+### Participant names
+
+`ParticipantSummaryDto.DisplayName` arrives **empty from SQL** and is filled in memory by
+[`ParticipantEnrichment.WithNames`](../src/backend/Application/InventoryStocks/Common/ParticipantEnrichment.cs),
+which all four projecting queries call — `GetInventoryStocksQuery`, `GetInventoryScanReportQuery`,
+`GetInventoryScanProductsQuery` and `GetQrScanLiveQuery`.
+
+It used to be concatenated in SQL through the participant's user navigation (a Mapster config, now
+deleted). That navigation carries the soft-delete query filter, so one member of staff leaving blanked
+every participant tag, avatar name and "scanned by" cell at once. The queries now project `UserId` /
+`ScannedByUserId` and resolve names afterwards through `UserNameExtensions.ResolveAsync`, which lifts
+`SoftDelete` on `Users` alone. A departed participant keeps their name and arrives with `IsDeleted: true`,
+which the UI marks with a small trash icon.
+
+> **The scan report's header name is still resolved *via the participant list*, not off `CreatedBy`.**
+> An RFID scan whose creator never joined as a participant leaves `DisplayName` empty, and the report
+> reads that blank as "RFID terminal". Resolving `CreatedBy` directly would silently retire that label.
+
+`ScannedByUserName` is consequently no longer a SQL column on the scan-product list, so it cannot be a
+sort key — the report template does not offer it as one.
+
 ### Stored Procedures
 
 | SP                          | Purpose                                                                                                                                                                                                                                                    |
@@ -512,8 +533,8 @@ Each `EventSource` connection subscribes a new `Channel` reader:
 | `status`               | `InventoryStockStatus?`   | Current scan status (`Open`, `Closed`, `Canceled`)                                        |
 | `totalProducts`        | `int`                     | Active products in the store at scan-open (Stock-kind snapshot rows). This is the denominator for QR progress — **`StockAtCount` on the REST DTO is always `0` for QR scans.** |
 | `scannedUniqueProducts`| `int`                     | Distinct **in-scope** products scanned so far — only those present in the Stock baseline. Out-of-scope reads (`isSurplus`) are excluded, so this never exceeds `totalProducts`. |
-| `participants`         | `ParticipantSummaryDto[]` | Each active participant with `scansCount` and `lastScanAt`                                |
-| `recentItems`          | `QrScanItemDto[]`         | Last N scanned items (most recent first)                                                  |
+| `participants`         | `ParticipantSummaryDto[]` | Each active participant with `displayName`, `isDeleted`, `scansCount` and `lastScanAt`    |
+| `recentItems`          | `QrScanItemDto[]`         | Last N scanned items (most recent first), each with `scannedByUserName` + `scannedByUserIsDeleted` |
 
 #### Client counter updates (no round-trip)
 

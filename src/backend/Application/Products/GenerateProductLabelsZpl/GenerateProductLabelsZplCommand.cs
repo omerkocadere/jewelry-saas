@@ -27,11 +27,12 @@ internal sealed partial class GenerateProductLabelsZplCommandHandler(
     {
         var tenantId = currentUser.TenantId!.Value;
 
-        // Tenant is needed for the BRAND field on the label (tenant name).
+        // Tenant is needed for the BRAND field, Category for the MEASUREMENT_LABEL dimension name.
         // ShortCode is stored on the product entity — no service call required.
         var products = await context
             .Products.AsNoTracking()
             .Include(p => p.Tenant)
+            .Include(p => p.Category)
             .Where(p => request.ProductIds.Contains(p.Id))
             .ToArrayAsync(cancellationToken);
 

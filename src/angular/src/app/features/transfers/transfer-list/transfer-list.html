@@ -77,7 +77,11 @@
           [filter]="true"
           [showClear]="true"
           fluid
-        />
+        >
+          <ng-template #item let-user>
+            <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
+          </ng-template>
+        </p-select>
 
         <p-select
           [multiple]="true"
@@ -90,7 +94,11 @@
           [filter]="true"
           [showClear]="true"
           fluid
-        />
+        >
+          <ng-template #item let-user>
+            <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
+          </ng-template>
+        </p-select>
       </div>
     </form>
   </app-filter-panel>
@@ -142,8 +150,15 @@
           <td>
             <p-tag [value]="statusLabel(row.status)" [severity]="statusSeverity(row.status)" />
           </td>
-          <td>{{ row.requestedByFullName || '—' }}</td>
-          <td>{{ row.reviewedByFullName || '—' }}</td>
+          <td>
+            <app-user-name
+              [name]="row.requestedBy.displayName"
+              [deleted]="row.requestedBy.isDeleted"
+            />
+          </td>
+          <td>
+            <app-user-name [name]="row.reviewedBy?.displayName" [deleted]="!!row.reviewedBy?.isDeleted" />
+          </td>
           <td class="text-center">
             <!-- Icon-only, so `aria-label` is the whole accessible name. -->
             <button

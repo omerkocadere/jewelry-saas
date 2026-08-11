@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.Transfers.Common;
 using KuyumSmart.Domain.Transfers;
 
@@ -52,14 +53,30 @@ internal sealed class GetTransferRequestsQueryHandler(IApplicationDbContext dbCo
             )
             .WhereIf(request.SearchTerm, x => x.Description != null && x.Description.Contains(request.SearchTerm!));
 
+        var page = await query
+            .OrderBy(request.OrderBy ?? "Created desc")
+            // Items.Count projects to a correlated COUNT(*) subquery, not a JOIN — no cartesian
+            // explosion risk. AsSingleQuery suppresses EF Core's MultipleCollectionIncludeWarning
+            // without adding the extra roundtrip that AsSplitQuery would introduce.
+            .AsSingleQuery()
+            .ProjectToPagedAsync<TransferRequestSummaryDto>(request);
+
+        // Names resolved after paging rather than joined in: the user rows carry the soft-delete
+        // query filter, and lifting it inside this query would also lift it off TransferRequest,
+        // which is itself soft-deletable — trading a blank name for leaked trashed transfers.
+        var names = await dbContext.Users.ResolveAsync(
+            page.Items.SelectMany(r => new[] { r.RequestedByUserId, r.ReviewedByUserId }),
+            cancellationToken
+        );
+
         return Result.Success(
-            await query
-                .OrderBy(request.OrderBy ?? "Created desc")
-                // Items.Count projects to a correlated COUNT(*) subquery, not a JOIN — no cartesian
-                // explosion risk. AsSingleQuery suppresses EF Core's MultipleCollectionIncludeWarning
-                // without adding the extra roundtrip that AsSplitQuery would introduce.
-                .AsSingleQuery()
-                .ProjectToPagedAsync<TransferRequestSummaryDto>(request)
+            page.Map(r =>
+                r with
+                {
+                    RequestedBy = names.Get(r.RequestedByUserId),
+                    ReviewedBy = names.GetOrNull(r.ReviewedByUserId),
+                }
+            )
         );
     }
 }

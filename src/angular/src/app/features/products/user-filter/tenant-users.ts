@@ -45,8 +45,14 @@ export function injectTenantUsers(selectedTenantId: Signal<number | null>): Tena
     params: () => (session.canManageStore() ? undefined : (selectedTenantId() ?? undefined)),
     stream: ({ params: tenantId }) =>
       usersClient
-        .getUsersByTenant(tenantId)
-        .pipe(map((users): UserSearchDto[] => users.map(({ id, fullName }) => ({ id, fullName })))),
+        // includeDeleted: a departed colleague still has products to their name, so their rows have
+        // to stay filterable. The option is marked in the dropdown rather than hidden.
+        .getUsersByTenant(tenantId, { includeDeleted: true })
+        .pipe(
+          map((users): UserSearchDto[] =>
+            users.map(({ id, fullName, isDeleted }) => ({ id, fullName, isDeleted })),
+          ),
+        ),
   });
 
   const showMultiSelect = computed(() => session.canManageStore() || selectedTenantId() !== null);

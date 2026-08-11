@@ -37,7 +37,9 @@
       INFRASTRUCTURE
       ═══════════════════════════════════════════════════════ -->
   <ItemGroup Label="Infrastructure">
-    <!-- EF Core: SQL Server provider + Identity -->
+    <!-- EF Core: SQL Server provider + Identity.
+         The provider is also referenced by Application for EF.Functions.DateDiffDay — see the
+         comment on that PackageReference in Application.csproj. -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(DotnetVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(DotnetVersion)" />
     <!-- Caching + localization -->

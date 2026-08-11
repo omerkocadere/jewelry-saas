@@ -1,10 +1,16 @@
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.Users.Common;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Users;
 
 namespace KuyumSmart.Application.Users.GetByTenant;
 
-public sealed record GetUsersByTenantQuery(int TenantId) : IQuery<List<UserProfileDto>>;
+/// <param name="IncludeDeleted">
+/// Include soft-deleted accounts, flagged with <see cref="UserProfileDto.IsDeleted"/>. True for the
+/// "filter by user" pickers, which must still be able to name a leaver who created half the
+/// catalogue; false for the user-management grid, whose every row offers Edit and Reset password.
+/// </param>
+public sealed record GetUsersByTenantQuery(int TenantId, bool IncludeDeleted = false) : IQuery<List<UserProfileDto>>;
 
 public sealed class GetUsersByTenantQueryHandler(
     IUserManager userManager,
@@ -40,7 +46,8 @@ public sealed class GetUsersByTenantQueryHandler(
         }
 
         // Get users for tenant
-        var users = await dbContext.Users.Where(u => u.TenantId == tenantId).ToListAsync(cancellationToken);
+        var source = request.IncludeDeleted ? dbContext.Users.WithDeleted() : dbContext.Users;
+        var users = await source.Where(u => u.TenantId == tenantId).ToListAsync(cancellationToken);
 
         // Get roles for all users in single batch query (avoids N+1 problem)
         var userIds = users.Select(u => u.Id).ToList();
@@ -58,10 +65,13 @@ public sealed class GetUsersByTenantQueryHandler(
                     Email = user.Email!,
                     FirstName = user.FirstName,
                     LastName = user.LastName,
-                    FullName = $"{user.FirstName} {user.LastName}".Trim(),
+                    // The shared rule, so an account with no name on file falls back to its login
+                    // rather than reaching the "filter by user" pickers as a blank option.
+                    FullName = UserNameExtensions.Format(user.FirstName, user.LastName, user.UserName, user.Email),
                     PhoneNumber = user.PhoneNumber,
                     Roles = [.. roles],
                     StoreId = user.StoreId,
+                    IsDeleted = user.IsDeleted,
                 };
             })
             .ToList();

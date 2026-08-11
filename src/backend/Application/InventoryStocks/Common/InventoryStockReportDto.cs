@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Products;
 
@@ -22,7 +23,14 @@ public record InventoryStockReportDto
     public DateTimeOffset Created { get; init; }
 
     public int? CreatedBy { get; init; }
-    public string DisplayName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The scan creator's name and deleted-flag — but only when they also joined as a participant.
+    /// Null otherwise, which is how an RFID scan run from the terminal reads: the report labels a
+    /// blank creator as the terminal itself. Resolved after the query, so a departed creator keeps
+    /// their name.
+    /// </summary>
+    public UserDisplay? Creator { get; init; }
 
     public InventoryScanType ScanType { get; init; }
     public InventoryStockStatus? Status { get; init; }

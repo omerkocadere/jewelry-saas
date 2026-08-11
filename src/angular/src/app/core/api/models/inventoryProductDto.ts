@@ -8,6 +8,7 @@
 import type { Karat } from './karat';
 import type { MetalType } from './metalType';
 import type { ProductState } from './productState';
+import type { UserDisplay } from './userDisplay';
 
 export interface InventoryProductDto {
   productId: number;
@@ -29,5 +30,6 @@ export interface InventoryProductDto {
   /** @nullable */
   scannedAt?: string | null;
   /** @nullable */
-  scannedByUserName?: string | null;
+  scannedByUserId?: number | null;
+  scannedBy?: null | UserDisplay;
 }

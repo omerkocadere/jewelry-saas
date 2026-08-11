@@ -3,31 +3,45 @@ import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, LOCALE_ID, model } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import type { StoreDto, TenantReportDto } from '@core/api/models';
+import type { SalesReportDto, StoreDto, TenantReportDto } from '@core/api/models';
 import { ReportsService } from '@core/api/reports/reports.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { formatGrams } from '@shared/pipes/gram.pipe';
-import { ChartCard, ChartCardConfig, PageHeader, SummaryCard, SummaryCardData } from '@shared/ui';
+import {
+  ChartCard,
+  ChartCardConfig,
+  ChartDataPoint,
+  PageHeader,
+  SummaryCard,
+  SummaryCardData,
+} from '@shared/ui';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
+import { AlertStrip } from './alert-strip/alert-strip';
 import { DistributionTable } from './distribution-table/distribution-table';
+import { purityLabel } from './purity-label';
 import { PurityTable } from './purity-table/purity-table';
+import { SalesPanel } from './sales-panel/sales-panel';
+import { computeCoverage } from './stock-coverage';
+import { StockAgePanel } from './stock-age-panel/stock-age-panel';
+import { SupplyTable } from './supply-table/supply-table';
 
 /**
- * TenantAdmin Reports Dashboard Component
+ * The TenantAdmin landing page.
  *
- * Displays product statistics and distributions by:
- * - Purity (karat) level
- * - Category
- * - Store
+ * Reached through `/home`, not a route of its own: `Home` branches on role and defers this
+ * component, so a StoreStaff or StockOfficer never downloads it. Everything a TenantAdmin used to
+ * find under "Yönetim → Raporlar" lives here now — that menu entry and the `/admin/reports` route
+ * are gone, and the app has one landing page instead of a stub plus a report.
  *
- * Supports filtering by store (all stores or specific store).
+ * Today it shows the inventory half: product statistics and distributions by purity, category and
+ * store, filterable to a single store.
  */
 @Component({
-  selector: 'app-reports',
+  selector: 'app-tenant-dashboard',
   imports: [
     FormsModule,
     PageHeader,
@@ -35,13 +49,17 @@ import { PurityTable } from './purity-table/purity-table';
     ChartCard,
     PurityTable,
     DistributionTable,
+    SalesPanel,
+    AlertStrip,
+    StockAgePanel,
+    SupplyTable,
     MessageModule,
     SelectModule,
     SkeletonModule,
   ],
-  templateUrl: './reports.html',
+  templateUrl: './tenant-dashboard.html',
 })
-export class Reports {
+export class TenantDashboard {
   private readonly api = inject(ReportsService);
   private readonly lookupData = inject(LookupData);
   private readonly locale = inject(LOCALE_ID);
@@ -51,14 +69,11 @@ export class Reports {
   private readonly grams = (value: number) => formatGrams(value, this.locale);
 
   /**
-   * Purity is rendered from the numeric karat, not from a server-supplied string: gold reads as
-   * karat ("14 Ayar" / "14K"), silver as a millesimal mark ("925"), and both follow the active
-   * language. The API deliberately sends no display label — it cannot know the caller's locale.
+   * Shared with the sales panel — see `purity-label.ts`. The metal is known here rather than
+   * derived: the report splits gold and silver into two arrays, so each row's list says which it is.
    */
   private readonly purityLabel = (purity: number, metal: 'gold' | 'silver') =>
-    this.t(metal === 'gold' ? 'reports.purityLabelGold' : 'reports.purityLabelSilver', {
-      value: purity,
-    });
+    purityLabel(this.t, purity, metal);
 
   // ============================================================
   // State
@@ -86,12 +101,49 @@ export class Reports {
       ),
   });
 
+  // The sales half. A second resource rather than a wider first one: the two are cached under
+  // different tags on the server — entering stock all afternoon must not keep the sales figures
+  // cold — and each section renders its own loading and error state, so one being down leaves the
+  // other on screen.
+  salesResource = rxResource<SalesReportDto, { storeId: number | undefined }>({
+    params: () => ({ storeId: this.selectedStoreId() }),
+    stream: ({ params }) =>
+      this.api.getSalesReport(
+        { StoreId: params.storeId },
+        { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') },
+      ),
+  });
+
   // `hasValue()` guard: reading `value()` of an errored resource THROWS (ResourceValueError). The
   // errors here are suppressed on purpose so the page can show `hasError()` inline — an unguarded
   // read would throw out of the cards instead, and the inline state would never be reached.
+  // Loading is not wrapped: it is already a signal on the resource, which the template reads
+  // directly. Only the two transforms below earn a computed of their own.
   report = computed(() => (this.reportResource.hasValue() ? this.reportResource.value() : null));
-  isLoading = computed(() => this.reportResource.isLoading());
   hasError = computed(() => this.reportResource.error() !== undefined);
+
+  sales = computed(() => (this.salesResource.hasValue() ? this.salesResource.value() : null));
+  salesHasError = computed(() => this.salesResource.error() !== undefined);
+
+  // ============================================================
+  // Stock Health
+  // ============================================================
+
+  /** Both halves of the coverage question come off the inventory report — see `computeCoverage`. */
+  coverageRows = computed(() => {
+    const r = this.report();
+    return r ? computeCoverage(r.categoryDistribution, r.recentSalesDays) : [];
+  });
+
+  /**
+   * The same list narrowed to categories that actually hold stock. `categoryDistribution` also
+   * carries sold-out categories at `productCount: 0` — the supply table above needs them, since an
+   * empty shelf is the most urgent coverage row there is, but a *stock* breakdown does not: a zero
+   * bar and a row of dashes say nothing the reader can act on.
+   */
+  private readonly stockedCategories = computed(() =>
+    (this.report()?.categoryDistribution ?? []).filter((c) => c.productCount > 0),
+  );
 
   // ============================================================
   // Summary Cards
@@ -135,13 +187,19 @@ export class Reports {
             },
           ]
         : []),
-      {
-        title: this.t('reports.totalFixedCost'),
-        value: r.totalFixedCostProducts,
-        subtitle: this.t('reports.activeProducts'),
-        icon: 'pi-tag',
-        iconColor: 'help',
-      },
+      // Same rule as the silver card above: a tenant that prices everything by weight has zero
+      // fixed-cost products, and that zero is a broken-looking card, not a fact worth a tile.
+      ...(r.totalFixedCostProducts
+        ? [
+            {
+              title: this.t('reports.totalFixedCost'),
+              value: r.totalFixedCostProducts,
+              subtitle: this.t('reports.activeProducts'),
+              icon: 'pi-tag',
+              iconColor: 'help' as const,
+            },
+          ]
+        : []),
     ];
   });
 
@@ -149,75 +207,64 @@ export class Reports {
   // Chart Configurations
   // ============================================================
 
-  goldPurityChartConfig = computed<ChartCardConfig | null>(() => {
+  /** A distribution with nothing in it gets no card at all, rather than an empty chart. */
+  private chartConfig(
+    titleKey: string,
+    points: ChartDataPoint[],
+    type: ChartCardConfig['type'],
+  ): ChartCardConfig | null {
+    return points.length === 0 ? null : { title: this.t(titleKey), data: points, type };
+  }
+
+  /**
+   * The distribution charts, in render order. One array rather than four members: the template
+   * iterates it, so a fifth distribution is one entry here instead of a computed, an `@if` block and
+   * a fifth term in {@link hasCharts}.
+   */
+  chartConfigs = computed<ChartCardConfig[]>(() => {
     const r = this.report();
-    if (!r || r.goldPurityDistribution.length === 0) return null;
+    if (!r) return [];
 
-    return {
-      title: this.t('reports.goldPurityDistribution'),
-      data: r.goldPurityDistribution.map((p) => ({
-        label: this.purityLabel(p.purity, 'gold'),
-        value: p.productCount,
-      })),
-      type: 'donut',
-    };
-  });
-
-  silverPurityChartConfig = computed<ChartCardConfig | null>(() => {
-    const r = this.report();
-    if (!r || r.silverPurityDistribution.length === 0) return null;
-
-    return {
-      title: this.t('reports.silverPurityDistribution'),
-      data: r.silverPurityDistribution.map((p) => ({
-        label: this.purityLabel(p.purity, 'silver'),
-        value: p.productCount,
-      })),
-      type: 'donut',
-    };
-  });
-
-  categoryChartConfig = computed<ChartCardConfig | null>(() => {
-    const r = this.report();
-    if (!r || r.categoryDistribution.length === 0) return null;
-
-    return {
-      title: this.t('reports.categoryDistribution'),
-      data: r.categoryDistribution.map((c) => ({
-        label: c.categoryName,
-        value: c.productCount,
-      })),
-      type: 'bar',
-    };
-  });
-
-  storeChartConfig = computed<ChartCardConfig | null>(() => {
-    const r = this.report();
-    if (!r || r.storeDistribution.length === 0 || this.selectedStoreId() !== undefined) return null;
-
-    return {
-      title: this.t('reports.storeDistribution'),
-      data: r.storeDistribution.map((s) => ({
-        label: s.storeName,
-        value: s.productCount,
-      })),
-      type: 'bar',
-    };
+    return [
+      this.chartConfig(
+        'reports.goldPurityDistribution',
+        r.goldPurityDistribution.map((p) => ({
+          label: this.purityLabel(p.purity, 'gold'),
+          value: p.productCount,
+        })),
+        'donut',
+      ),
+      this.chartConfig(
+        'reports.silverPurityDistribution',
+        r.silverPurityDistribution.map((p) => ({
+          label: this.purityLabel(p.purity, 'silver'),
+          value: p.productCount,
+        })),
+        'donut',
+      ),
+      this.chartConfig(
+        'reports.categoryDistribution',
+        this.stockedCategories().map((c) => ({ label: c.categoryName, value: c.productCount })),
+        'bar',
+      ),
+      // Nothing to compare when the page is already narrowed to one store.
+      this.selectedStoreId() !== undefined
+        ? null
+        : this.chartConfig(
+            'reports.storeDistribution',
+            r.storeDistribution.map((s) => ({ label: s.storeName, value: s.productCount })),
+            'bar',
+          ),
+    ].filter((config) => config !== null);
   });
 
   /**
-   * Whether the charts section has anything to show. Every chart config is independently nullable
-   * (a store with no silver, a single-store view that hides the store breakdown), so the section
-   * heading has to be gated on the same condition as the grid — otherwise a tenant with no chartable
-   * data gets a heading over empty space.
+   * Whether the charts section has anything to show. Every chart is independently droppable (a store
+   * with no silver, a single-store view that hides the store breakdown), so the section heading has
+   * to be gated on the same condition as the grid — otherwise a tenant with no chartable data gets a
+   * heading over empty space.
    */
-  hasCharts = computed(
-    () =>
-      !!this.goldPurityChartConfig() ||
-      !!this.silverPurityChartConfig() ||
-      !!this.categoryChartConfig() ||
-      !!this.storeChartConfig(),
-  );
+  hasCharts = computed(() => this.chartConfigs().length > 0);
 
   // ============================================================
   // Table Data (purity tables sort by karat, category/store tables alphabetically)
@@ -247,7 +294,7 @@ export class Reports {
     () => this.report()?.silverPurityDistribution.reduce((sum, p) => sum + p.productCount, 0) ?? 0,
   );
 
-  categoryTableData = computed(() => [...(this.report()?.categoryDistribution ?? [])]);
+  categoryTableData = computed(() => [...this.stockedCategories()]);
 
   storeTableData = computed(() => [...(this.report()?.storeDistribution ?? [])]);
 

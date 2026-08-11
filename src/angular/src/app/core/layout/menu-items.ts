@@ -148,13 +148,13 @@ export function getMenuItems(
         routerLink: '/inventory',
         locked: !session.hasModule('Rfid'),
       },
-      {
-        label: t('nav.aiStudio'),
-        icon: 'pi pi-sparkles',
-        description: t('nav.desc.aiStudio'),
-        routerLink: '/ai-studio',
-        locked: !session.hasModule('AiStudio'),
-      },
+      // {
+      //   label: t('nav.aiStudio'),
+      //   icon: 'pi pi-sparkles',
+      //   description: t('nav.desc.aiStudio'),
+      //   routerLink: '/ai-studio',
+      //   locked: !session.hasModule('AiStudio'),
+      // },
       {
         label: t('nav.eInvoice'),
         icon: 'pi pi-file-edit',
@@ -183,12 +183,8 @@ export function getMenuItems(
           description: t('nav.desc.stores'),
           routerLink: '/admin/stores',
         },
-        {
-          label: t('nav.reports'),
-          icon: 'pi pi-chart-bar',
-          description: t('nav.desc.reports'),
-          routerLink: '/admin/reports',
-        },
+        // No "Raporlar" entry: the report is the TenantAdmin's landing page now, reached through
+        // the first menu item, so a second link to it would just point at where they already are.
         {
           label: t('nav.categoryMargins'),
           icon: 'pi pi-sliders-h',

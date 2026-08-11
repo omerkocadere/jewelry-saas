@@ -5,4 +5,10 @@
   [searchFn]="searchFn"
   optionLabel="fullName"
   [placeholder]="placeholder() || t('userAutocomplete.placeholder')"
-/>
+>
+  <!-- Users/search returns deleted accounts on purpose, so somebody who entered half the catalogue
+       stays filterable. Marked here rather than hidden. -->
+  <ng-template #itemTemplate let-user>
+    <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
+  </ng-template>
+</app-entity-autocomplete>

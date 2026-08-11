@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Domain.Transfers;
 
 namespace KuyumSmart.Application.Transfers.Common;
@@ -22,13 +23,15 @@ public record TransferRequestDetailDto(
     string TargetStoreName,
     int ItemsCount,
     string? Description,
-    string RequestedByFullName,
+    UserDisplay RequestedBy,
     // The requester's user ID (sourced from CreatedBy). Exposed alongside the display name so the
     // frontend compares IDs — not fragile full-name strings — to determine cancel/review eligibility.
     int RequestedByUserId,
     DateTimeOffset Created,
     DateTimeOffset? ReviewedAt,
-    string? ReviewedByFullName,
+    int? ReviewedByUserId,
+    // Null when nobody has reviewed the transfer yet.
+    UserDisplay? ReviewedBy,
     string? ReviewNote,
     IReadOnlyList<TransferRequestItemDto> Items
 );

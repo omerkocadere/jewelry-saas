@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Common.UserNames;
+
 namespace KuyumSmart.Application.InventoryStocks.Common;
 
 /// <summary>
@@ -15,7 +17,7 @@ public sealed record QrScanItemDto(
     // Out-of-scope reads are still recorded (they materialise as Surplus at finalize) but must
     // NOT advance the live progress bar, which only tracks in-scope products.
     bool IsSurplus,
-    string? ScannedByUserName,
+    UserDisplay? ScannedBy,
     int? ScannedByUserId,
     DateTimeOffset ScannedAt
 );

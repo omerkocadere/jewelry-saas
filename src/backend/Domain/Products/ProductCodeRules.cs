@@ -39,10 +39,10 @@ public static class ProductCodeRules
     /// Longest a product code may be — both the <c>Product.Code</c> column width applied by
     /// <c>ProductConfiguration</c> and the cap the write validators enforce.
     /// <para>
-    /// Nine, because that is the longest code this system has ever generated: the retired
-    /// <c>{3 letters}-{5 digits}</c> format. Codes generated now are eight (<c>YZK00001</c>), and the
-    /// sequence would have to pass 99 999 in one tenant's category to need a ninth — so nine holds
-    /// every generated code, past and present, with a character to spare.
+    /// Nine, because that is exactly what <c>{3 letters}-{5 digits}</c> (<c>YZK-00001</c>) generates —
+    /// the current format, and no slack to spare. Rows generated during the separator-free
+    /// <c>YZK00001</c> interim are eight and fit the same cap. The sequence would have to pass 99 999
+    /// in one tenant's category to need a tenth character.
     /// </para>
     /// <para>
     /// It is also what the hang tag can carry. A 65 mm RFID label puts the DataMatrix at x=160 dots

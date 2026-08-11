@@ -63,6 +63,13 @@ internal sealed class EmptyTrashCommandHandler(
             cancellationToken
         );
 
+        // The sales report too: purging is the one product operation that removes a row the report
+        // still counts. Trashing only moves State, which the sales query deliberately ignores.
+        await cacheService.RemoveByTagAsync(
+            CacheTags.ForTenant(targetTenantId, CacheTags.SalesReport),
+            cancellationToken
+        );
+
         return Result.Success(new BulkDeleteResultDto(products.Count));
     }
 }

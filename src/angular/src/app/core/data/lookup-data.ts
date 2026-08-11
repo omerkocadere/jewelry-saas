@@ -85,7 +85,11 @@ export class LookupData {
       this.sessionStore.isAuthenticated() && this.sessionStore.canManageStore()
         ? this.#shared()
         : undefined,
-    stream: () => this.usersClient.getUsersByTenant(0),
+    // includeDeleted, because this list is what every "filter by user" dropdown reads, and a leaver
+    // who entered half the catalogue has to stay selectable. The one consumer that wants live
+    // accounts only — the user-management grid, whose rows offer Edit and Reset password — filters
+    // them out itself. A second resource would just be the same GET twice.
+    stream: () => this.usersClient.getUsersByTenant(0, { includeDeleted: true }),
   });
 
   // Backend requires the TenantAdminOrSuperAdmin policy, so non-admins never ask.
@@ -109,10 +113,12 @@ export class LookupData {
     this.storesResource.hasValue() ? this.storesResource.value() : [],
   );
   /**
-   * The tenant's users, whole. This used to be narrowed to `{ id, fullName }` here, which bought
-   * nothing — the endpoint sends the full profile either way — and cost the user-management screen
-   * a second identical GET for the rest of each row. Every dropdown reading it still only binds
-   * `id` and `fullName`.
+   * The tenant's users, whole — **including soft-deleted accounts**, each flagged `isDeleted`.
+   * Filter dropdowns want them (see the resource above); anything that acts on a user must not.
+   *
+   * This used to be narrowed to `{ id, fullName }` here, which bought nothing — the endpoint sends
+   * the full profile either way — and cost the user-management screen a second identical GET for the
+   * rest of each row.
    */
   readonly users = computed<UserProfileDto[]>(() =>
     this.usersResource.hasValue() ? this.usersResource.value() : [],

@@ -16,7 +16,7 @@ import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { LabeledOption } from '@shared/types';
-import { FilterPanel, PageHeader } from '@shared/ui';
+import { FilterPanel, PageHeader, UserName } from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
@@ -46,6 +46,7 @@ import { Tooltip } from 'primeng/tooltip';
     TableStateDirective,
     TagModule,
     Tooltip,
+    UserName,
   ],
   providers: [TableState],
   templateUrl: './inventory-scan-list.html',

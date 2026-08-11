@@ -12,7 +12,12 @@ import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import type { GetTenantReportParams, TenantReportDto } from '../models';
+import type {
+  GetSalesReportParams,
+  GetTenantReportParams,
+  SalesReportDto,
+  TenantReportDto,
+} from '../models';
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
@@ -152,6 +157,50 @@ export class ReportsService {
     }
 
     return this.http.get<TData>(`/api/Reports`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * Returns a 24-month sales trend plus month-by-dimension breakdowns for purity, category, store and seller. The last 12 months are meant to be plotted and the 12 before them exist for the year-over-year comparison. Optionally filter by StoreId. Requires TenantAdmin or SuperAdmin role.
+   * @summary Get tenant sales analytics
+   */
+  getSalesReport<TData = SalesReportDto>(
+    params?: GetSalesReportParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getSalesReport<TData = SalesReportDto>(
+    params?: GetSalesReportParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getSalesReport<TData = SalesReportDto>(
+    params?: GetSalesReportParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getSalesReport<TData = SalesReportDto>(
+    params?: GetSalesReportParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Reports/sales`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Reports/sales`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/Reports/sales`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,

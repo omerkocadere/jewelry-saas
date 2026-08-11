@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import type { FieldTree } from '@angular/forms/signals';
 import { FormField } from '@angular/forms/signals';
 import type { UserSearchDto } from '@core/api/models';
+import { UserName } from '@shared/ui';
 import { SelectModule } from 'primeng/select';
 import { UserAutocomplete } from '../user-autocomplete/user-autocomplete';
 
@@ -16,7 +17,7 @@ import { UserAutocomplete } from '../user-autocomplete/user-autocomplete';
  */
 @Component({
   selector: 'app-user-filter',
-  imports: [SelectModule, FormField, UserAutocomplete],
+  imports: [SelectModule, FormField, UserAutocomplete, UserName],
   templateUrl: './user-filter.html',
 })
 export class UserFilter {

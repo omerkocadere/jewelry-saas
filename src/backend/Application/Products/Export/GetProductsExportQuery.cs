@@ -75,11 +75,13 @@ internal sealed class GetProductsExportQueryHandler(
 
         var rows = await BuildQuery(request, tryRateVal, usdRateVal, eurRateVal).ToListAsync(cancellationToken);
 
-        var userNames = await dbContext.Users.GetNamesAsync(
-            rows.SelectMany(r => new[] { r.CreatedBy, r.LastModifiedBy }),
+        var userNames = await dbContext.Users.ResolveAsync(
+            rows.SelectMany(r => new[] { r.CreatedBy, r.LastModifiedBy, r.SoldByUserId }),
             cancellationToken
         );
-        userNames.EnrichUserNames(rows);
+        // Fills the seller flag too — ProductExportRow declares ISellerUserName. The name itself
+        // stays the sale-time snapshot.
+        userNames.Enrich(rows);
 
         IExportBuilder builder = request.Format == ExportFormat.Csv ? csvBuilder : excelBuilder;
         return builder.Build(rows, BuildColumns());
@@ -101,6 +103,11 @@ internal sealed class GetProductsExportQueryHandler(
 
     private (string, Func<ProductExportRow, object?>)[] BuildColumns()
     {
+        // A spreadsheet cell carries neither the trash icon nor the tooltip the tables use, so the
+        // marker degrades to a suffix. Empty names stay empty — a bare "(deleted)" names nobody.
+        string? MarkDeleted(string? name, bool isDeleted) =>
+            string.IsNullOrEmpty(name) || !isDeleted ? name : name + localizer["Export.DeletedUserSuffix"];
+
         var columns = new List<(string, Func<ProductExportRow, object?>)>
         {
             (localizer["Export.ProductCode"], r => r.Code),
@@ -125,18 +132,21 @@ internal sealed class GetProductsExportQueryHandler(
             (localizer["Export.SoldAt"], r => r.SoldAt),
             (localizer["Export.SoldPrice"], r => r.SoldPrice),
             (localizer["Export.SoldCurrency"], r => r.SoldCurrencyCode),
-            (localizer["Export.SoldBy"], r => r.SoldByUserFullName),
+            (localizer["Export.SoldBy"], r => MarkDeleted(r.SoldByUserFullName, r.SoldByUserIsDeleted)),
             (localizer["Export.CreatedAt"], r => r.Created),
-            (localizer["Export.CreatedBy"], r => r.CreatedByFullName),
+            (localizer["Export.CreatedBy"], r => MarkDeleted(r.CreatedByFullName, r.CreatedByIsDeleted)),
             (localizer["Export.LastModified"], r => r.LastModified),
-            (localizer["Export.LastModifiedBy"], r => r.LastModifiedByFullName),
+            (
+                localizer["Export.LastModifiedBy"],
+                r => MarkDeleted(r.LastModifiedByFullName, r.LastModifiedByIsDeleted)
+            ),
         ]);
 
         return [.. columns];
     }
 }
 
-internal sealed class ProductExportRow : IAuditUserNames
+internal sealed class ProductExportRow : IAuditUserNames, ISellerUserName
 {
     public string Code { get; init; } = string.Empty;
     public string? ShortCode { get; init; }
@@ -155,11 +165,15 @@ internal sealed class ProductExportRow : IAuditUserNames
     public DateTimeOffset? SoldAt { get; init; }
     public decimal? SoldPrice { get; init; }
     public string? SoldCurrencyCode { get; init; }
+    public int? SoldByUserId { get; init; }
     public string? SoldByUserFullName { get; init; }
+    public bool SoldByUserIsDeleted { get; set; }
     public DateTimeOffset Created { get; init; }
     public int? CreatedBy { get; init; }
     public string? CreatedByFullName { get; set; }
+    public bool CreatedByIsDeleted { get; set; }
     public DateTimeOffset? LastModified { get; init; }
     public int? LastModifiedBy { get; init; }
     public string? LastModifiedByFullName { get; set; }
+    public bool LastModifiedByIsDeleted { get; set; }
 }

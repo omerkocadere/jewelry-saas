@@ -15,7 +15,7 @@ import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { GramPipe } from '@shared/pipes/gram.pipe';
-import { FilterPanel, PageHeader } from '@shared/ui';
+import { FilterPanel, PageHeader, UserName } from '@shared/ui';
 import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -73,6 +73,7 @@ const STATUS_SEVERITY: Record<TransferRequestStatus, TagSeverity> = {
     TableStateDirective,
     TransferDetailDialog,
     TransferCreateDialog,
+    UserName,
     SIGNAL_FORM,
   ],
   providers: [TableState],

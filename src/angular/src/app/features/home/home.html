@@ -1,22 +1,39 @@
-<div class="p-6 max-w-5xl mx-auto">
-  <!-- Quick actions grid -->
-  @if (quickActions().length > 0) {
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      @for (action of quickActions(); track action.route) {
-        <a pRipple [routerLink]="action.route" class="group">
-          <div
-            class="bg-content border border-surface rounded-xl p-5 group-hover:shadow-md group-hover:border-accent-primary-surface-edge transition-all cursor-pointer h-full flex flex-col gap-3"
-          >
-            <div class="w-11 h-11 rounded-lg bg-highlight flex items-center justify-center shrink-0">
-              <i [class]="action.icon + ' text-accent-primary text-xl'"></i>
-            </div>
-            <div>
-              <h3 class="text-color font-semibold text-base m-0">{{ action.label }}</h3>
-              <p class="text-muted-color text-sm mt-1 m-0">{{ action.description }}</p>
-            </div>
-          </div>
-        </a>
-      }
-    </div>
+@if (isTenantAdmin()) {
+  <!-- Two constructs, one job each. `@if` decides *whether the dashboard renders* — it has to be
+       reversible, because ending an impersonation session turns a TenantAdmin back into a
+       SuperAdmin and the tiles must come back; `@defer`'s trigger latches once true and would not.
+       `@defer` decides *whether its chunk is downloaded* — a StoreStaff landing here never fetches
+       the dashboard, its tables, or PrimeNG's Table and Select.
+
+       `TenantDashboard` must appear nowhere else in this template: the compiler only rewrites the
+       static import into a dynamic one while the component's sole usage is deferred, and a stray
+       reference folds it back into the eager bundle with no error. -->
+  @defer (when isTenantAdmin()) {
+    <app-tenant-dashboard />
   }
-</div>
+} @else {
+  <div class="p-6 max-w-5xl mx-auto">
+    <!-- Quick actions grid -->
+    @if (quickActions().length > 0) {
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        @for (action of quickActions(); track action.route) {
+          <a pRipple [routerLink]="action.route" class="group">
+            <div
+              class="bg-content border border-surface rounded-xl p-5 group-hover:shadow-md group-hover:border-accent-primary-surface-edge transition-all cursor-pointer h-full flex flex-col gap-3"
+            >
+              <div
+                class="w-11 h-11 rounded-lg bg-highlight flex items-center justify-center shrink-0"
+              >
+                <i [class]="action.icon + ' text-accent-primary text-xl'"></i>
+              </div>
+              <div>
+                <h3 class="text-color font-semibold text-base m-0">{{ action.label }}</h3>
+                <p class="text-muted-color text-sm mt-1 m-0">{{ action.description }}</p>
+              </div>
+            </div>
+          </a>
+        }
+      </div>
+    }
+  </div>
+}

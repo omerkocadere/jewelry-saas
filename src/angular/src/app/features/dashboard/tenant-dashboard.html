@@ -1,4 +1,8 @@
-<div class="max-w-9xl mx-auto flex flex-col gap-4">
+<!-- `pb-36`: clears SalesPanel's floating metric/dimension pill, which is `fixed` to the viewport
+     bottom rather than sited in this flow — without this, scrolling all the way down would leave
+     it sitting over the last row of whichever section renders last (Detailed Statistics today).
+     `sm:pb-24` because the pill only wraps to two stacked rows below that breakpoint. -->
+<div class="max-w-9xl mx-auto flex flex-col gap-4 pb-36 sm:pb-24">
   <app-page-header [title]="t('reports.title')" [subtitle]="t('reports.subtitle')">
     <ng-template #actions>
       <!-- Store Filter Dropdown -->
@@ -14,8 +18,46 @@
     </ng-template>
   </app-page-header>
 
+  <!-- Zero to three lines, above everything, or nothing at all. Fed both reports because its three
+       rules read from both; it renders only once at least one has arrived. -->
+  <app-alert-strip [inventory]="report()" [sales]="sales()" />
+
+  <!-- ============================================================
+       Sales — its own loading and error state, because it is its own request. The inventory half
+       below stays on screen when this one is down, and vice versa.
+       ============================================================ -->
+  @if (salesResource.isLoading()) {
+    <div class="space-y-4">
+      <p-skeleton height="28px" width="180px" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <p-skeleton height="120px" />
+        <p-skeleton height="120px" />
+        <p-skeleton height="120px" />
+        <p-skeleton height="120px" />
+      </div>
+      <p-skeleton height="320px" />
+    </div>
+  } @else if (salesHasError()) {
+    <p-message severity="error" class="w-full">
+      <span class="font-medium">{{ t('reports.salesErrorTitle') }}</span>
+      <span class="ml-1">{{ t('reports.errorDetail') }}</span>
+    </p-message>
+  } @else if (sales(); as salesReport) {
+    <div id="sales-section">
+      <app-sales-panel
+        [sales]="salesReport"
+        [inventory]="report()"
+        [storeFiltered]="selectedStoreId() !== undefined"
+      />
+    </div>
+  }
+
+  <!-- ============================================================
+       Inventory
+       ============================================================ -->
+
   <!-- Loading State -->
-  @if (isLoading()) {
+  @if (reportResource.isLoading()) {
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
       <p-skeleton height="120px" />
       <p-skeleton height="120px" />
@@ -49,9 +91,17 @@
   @else if (report()) {
     <!-- Summary Cards Row -->
     <div class="flex flex-col gap-2 mb-6">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Names the second half of the page, so the sales section above it reads as a section
+           rather than as the page. Also keeps the heading levels contiguous under the page `h1`. -->
+      <h2 class="text-lg font-semibold text-color mb-2">{{ t('reports.inventorySection') }}</h2>
+
+      <!-- `flex-wrap` + `flex-1`, not a fixed `grid-cols-4`: silver and fixed-cost cards drop out
+           entirely when a tenant has none, and a 4-column grid left the survivors stranded in the
+           top-left corner with empty cells beside them. Flex lets whatever count is actually
+           present grow to fill the row. -->
+      <div class="flex flex-wrap gap-4">
         @for (card of summaryCards(); track card.title) {
-          <app-summary-card [data]="card" />
+          <app-summary-card class="flex-1 min-w-56" [data]="card" />
         }
       </div>
 
@@ -64,6 +114,24 @@
       }
     </div>
 
+    <!-- ============================================================
+         Stock health — the actionable half of the inventory section, so it sits above the
+         distributions rather than after them. `Product.Created` is read nowhere else in the app.
+         ============================================================ -->
+    <div id="stock-health" class="space-y-4 mb-6 scroll-mt-20">
+      <h2 class="text-lg font-semibold text-color">{{ t('reports.stockHealthSection') }}</h2>
+
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <app-stock-age-panel
+          [buckets]="report()!.stockAgeBuckets"
+          [oldest]="report()!.oldestProducts"
+          [totalProducts]="report()!.totalProducts"
+        />
+
+        <app-supply-table [rows]="coverageRows()" />
+      </div>
+    </div>
+
     <!-- Charts (2 Column Grid on Large Screens)
          The section heading is not decoration: the cards' own titles are headings, and without one
          above them they followed the page `h1` directly — a two-level jump that axe reports as
@@ -72,24 +140,10 @@
       <div class="space-y-4 mb-6">
         <h2 class="text-lg font-semibold text-color">{{ t('reports.distributions') }}</h2>
 
+        <!-- Gold purity, silver purity, category, store — whichever of those the tenant has data
+             for. The component decides which survive; see `chartConfigs`. -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <!-- Gold Purity Distribution Chart -->
-          @if (goldPurityChartConfig(); as config) {
-            <app-chart-card [config]="config" />
-          }
-
-          <!-- Silver Purity Distribution Chart -->
-          @if (silverPurityChartConfig(); as config) {
-            <app-chart-card [config]="config" />
-          }
-
-          <!-- Category Distribution Chart -->
-          @if (categoryChartConfig(); as config) {
-            <app-chart-card [config]="config" />
-          }
-
-          <!-- Store Distribution Chart (Only visible when viewing all stores) -->
-          @if (storeChartConfig(); as config) {
+          @for (config of chartConfigs(); track config.title) {
             <app-chart-card [config]="config" />
           }
         </div>

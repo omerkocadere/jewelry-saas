@@ -18,6 +18,7 @@ export interface UserProfileDto {
   roles: string[];
   /** @nullable */
   lastLoginAt?: string | null;
+  isDeleted: boolean;
   /** @nullable */
   tenantId?: number | null;
   /** @nullable */

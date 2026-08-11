@@ -49,13 +49,19 @@
 
 **Değişken haritası:**
 | `{PRODUCT_CODE}` | `p.Code.ToUpperInvariant()` |
-| `{MEASUREMENT}` | `p.MeasurementValue.ToString("0.##")` — ölçü (yüzük ölçüsü, zincir uzunluğu…); kategoride ölçü yoksa boş. Varsayılan şablonda `{PRODUCT_CODE}` ile aynı `^FD` alanını paylaşır: kod değişken uzunlukta ve x=160'ta DataMatrix var, ikinci bir `^FT` sabit orijinle uzun kodda çakışırdı |
+| `{MEASUREMENT}` | `p.MeasurementValue.ToString("0.##")` — bare değer, boyut adı yok; kategoride ölçü yoksa boş. Varsayılan şablonda kullanılmıyor (yerini `{MEASUREMENT_LABEL}` aldı) ama sözlükte kalıyor, zaten `{MEASUREMENT}` kullanan bir tenant şablonu bozulmasın diye |
+| `{MEASUREMENT_LABEL}` | `"{boyut adı} {MeasurementValue}"`, örn. `"Çevre 3"`, `"Çap 15"` — hangi boyut olduğunu adıyla birlikte söyler; kategoride ölçü yoksa boş. Ad `ILocalizer` ile `Label.Measurement.{Size,Length,Width,Diameter}` anahtarlarından çözülür (`ZplLabelRenderer.MeasurementName`) ve frontend'in `productForm.measurement*` etiketleriyle birebir aynı kelimeleri taşır. **Domain'de değil:** bu dört kelime UI metni, Domain'in ise localization bağımlılığı yok — orada tutulduğu sürece tek dile mahkûmdu ve Alman bir kiracının etiketi "Çevre 3" basıyordu. Kendi `^FT` satırında — kod satırından ayrı, çünkü artık sadece sayı değil boyut adı da taşıyor. `Category` yüklü olmalı: `GenerateProductLabelsZplCommand` artık `.Include(p => p.Category)` çağırıyor |
 | `{KARAT}` | `p.Purity.ToLabelString()` — `"14K"` / `"925"` / `""` (FixedCost için boş) |
 | `{WEIGHT}` | `p.GrossWeight.ToString("0.00") + " gr"` (sadece GramBased; FixedCost için boş) |
 | `{BRAND}` | `p.Tenant.Name.ToUpperInvariant()` |
 | `{QR_DATA}` | `{PublicBaseUrl}/p/{p.ShortCode}` (büyük harfe dönüştürülmez) |
 | `{EPC}` | `EpcGenerator.Generate(tenantId, p.Id)` |
 | `{PRINT_COUNT}` | `request.PrintCount.ToString()` |
+
+**Etiket satırları (varsayılan şablon, 203dpi, `^FT` y-koordinatları):** BRAND (y=196) / PRODUCT_CODE
+(y=218) / KARAT+WEIGHT (y=238) / MEASUREMENT_LABEL (y=258) — dördüncü satır eklendiğinde üstteki üçü
+1mm (8 nokta) yukarı kaydırıldı, MEASUREMENT_LABEL de kod satırından ayrılıp en alta kendi satırını
+aldı.
 
 **Sayı formatı:** Hem **hassasiyet** hem **kültür** `LabelNumberFormats` içinde bir kez yazılır
 (`Weight = "0.00"`, `Measurement = "0.##"`, `Culture = tr-TR`) ve hem ZPL hem PDF yolu oradan okur.
@@ -69,6 +75,10 @@ Ayrım kültürde değil, **değeri kimin okuduğunda**:
 | `{PRINT_COUNT}` | ZPL ayrıştırıcı — `^PQ{n},0,0,Y` **komut parametresi** | `InvariantCulture` (virgül komutu bölerdi) |
 | `{EPC}`, `{QR_DATA}`, `{PRODUCT_CODE}` | makine | invariant / ASCII |
 
+`{MEASUREMENT_LABEL}` tek başına iki kurala birden uyar: **sayısı** `LabelNumberFormats.Culture`'dan
+(`3` değil `2,5`), **adı** ise isteğin `Accept-Language`'inden gelir. Aynı alanda ayrılmaları tesadüf
+değil — sayının biçimi yazıcının ve müşterinin gördüğü tipografi meselesi, ad ise çeviri.
+
 ZPL tarafı eskiden ağırlığı da invariant basıyordu, gerekçe "ayırıcı her yazıcıda nokta kalsın"dı.
 O argüman aslında **determinizmi** savunuyor — sunucunun ambient kültürünü miras almamayı — ve
 `Culture`'ı açıkça sabitlemek bunu zaten sağlıyor. Teknik zorunluluk da yoktu: `^FD…^FS` bloğunun
@@ -78,8 +88,9 @@ Kültür bugün sabit; tenant başına seçilebilir olduğunda değişecek tek y
 
 `ZplLabelRendererTests` bunları kilitler: ambient kültür **en-US**'a zorlanmışken bile çıktının virgül
 içerdiğini (yani sabitlemenin çalıştığını), `^PQ3,0,0,Y`'nin invariant kaldığını, `17.00`'ın `17`'ye
-indiğini, ölçüsü olmayan üründe placeholder kalmadığını ve Türkçe karakterlerin `\XX` hex olarak
-çıktığını doğrular.
+indiğini, ölçüsü olmayan üründe placeholder kalmadığını, Türkçe karakterlerin `\XX` hex olarak
+çıktığını ve boyut adının çağıranın dilini takip ettiğini (Almanca localizer ile `Durchmesser 15`)
+doğrular.
 
 **ShortCode:** Nullable (`string?`). Arka plan servis tarafından `Encode(tenantId, id)` ile INSERT sonrasında set edilir (insert anında `null` olabilir). Filtreli unique index: `[ShortCode] IS NOT NULL AND [IsDeleted] = 0` — null değerler index kapsamı dışındadır.
 

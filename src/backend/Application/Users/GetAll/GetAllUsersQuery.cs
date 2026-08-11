@@ -26,6 +26,10 @@ public sealed class GetAllUsersQueryHandler(
         if (!currentUser.IsSuperAdmin)
             return Result.Failure<PaginatedList<UserProfileDto>>(UserErrors.Forbidden);
 
+        // Live accounts only, deliberately: this is a management grid where every row offers Edit,
+        // Delete and Reset password. The "filter by user" pickers are the surface that needs deleted
+        // accounts, and they go through GetUsersByTenantQuery(IncludeDeleted: true). UserProfileDto
+        // still carries IsDeleted here — always false — so a "show deleted" toggle costs one WithDeleted().
         var query = dbContext
             .Users.Include(u => u.Tenant)
             .WhereIf(request.FirstName, u => u.FirstName.Contains(request.FirstName!))

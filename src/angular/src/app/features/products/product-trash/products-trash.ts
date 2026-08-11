@@ -16,7 +16,7 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { SIGNAL_FORM } from '@shared/forms';
-import { FilterPanel, PageHeader } from '@shared/ui';
+import { FilterPanel, PageHeader, UserName } from '@shared/ui';
 import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
 import { TenantAutocomplete } from '../tenant-autocomplete/tenant-autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -53,6 +53,7 @@ import { UserFilter } from '../user-filter/user-filter';
     Tooltip,
     TenantAutocomplete,
     UserFilter,
+    UserName,
     ProductDetail,
     DatePipe,
   ],

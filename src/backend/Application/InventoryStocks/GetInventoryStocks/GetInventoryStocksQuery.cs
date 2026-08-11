@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Domain.InventoryStocks;
 
@@ -54,6 +55,14 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
             .OrderBy(request.OrderBy ?? "Created desc")
             .ProjectToPagedAsync<InventoryStockReportDto>(request);
 
-        return paged;
+        // One query for the whole page's participants, however many each scan has. Resolved here
+        // rather than joined in the projection because the user rows carry the soft-delete filter,
+        // which blanked the participant tags the moment somebody left.
+        var names = await dbContext.Users.ResolveAsync(
+            paged.Items.SelectMany(s => s.Participants.Select(p => (int?)p.UserId)),
+            cancellationToken
+        );
+
+        return paged.Map(s => s with { Participants = s.Participants.WithNames(names) });
     }
 }

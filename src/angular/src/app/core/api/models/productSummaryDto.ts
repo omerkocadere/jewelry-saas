@@ -21,12 +21,14 @@ export interface ProductSummaryDto {
   createdBy?: number | null;
   /** @nullable */
   createdByFullName?: string | null;
+  createdByIsDeleted: boolean;
   /** @nullable */
   lastModified?: string | null;
   /** @nullable */
   lastModifiedBy?: number | null;
   /** @nullable */
   lastModifiedByFullName?: string | null;
+  lastModifiedByIsDeleted: boolean;
   id: number;
   code: string;
   /** @nullable */
@@ -66,6 +68,7 @@ export interface ProductSummaryDto {
   soldByUserId?: number | null;
   /** @nullable */
   soldByUserFullName?: string | null;
+  soldByUserIsDeleted: boolean;
   /** @nullable */
   measurementValue?: number | null;
   categoryMeasurementType: CategoryMeasurementType;

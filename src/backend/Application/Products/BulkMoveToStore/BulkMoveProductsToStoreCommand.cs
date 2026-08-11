@@ -9,7 +9,10 @@ public sealed record BulkMoveProductsToStoreCommand(IReadOnlyList<int> ProductId
         ITenantScoped,
         ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
+    // Sold products move too — only trashed ones are excluded below — so the by-store sales
+    // breakdown shifts with them.
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
+        [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
 internal sealed class BulkMoveProductsToStoreCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)

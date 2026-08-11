@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Products;
@@ -28,15 +29,7 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
                 Notes = s.Notes,
                 Created = s.Created,
                 CreatedBy = s.CreatedBy,
-                DisplayName =
-                    s.Participants.Where(p => (int?)p.UserId == s.CreatedBy)
-                        .Select(p =>
-                            (p.User!.FirstName + " " + p.User.LastName).Trim() != ""
-                                ? (p.User.FirstName + " " + p.User.LastName).Trim()
-                                : p.User.UserName ?? p.User.Email ?? ""
-                        )
-                        .FirstOrDefault()
-                    ?? "",
+                // DisplayName and the participants' names are resolved after this query — see below.
                 ScanType = s.ScanType,
                 Status = s.Status,
                 AutoCanceled = s.AutoCanceled,
@@ -57,10 +50,6 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
                     .Participants.Select(p => new ParticipantSummaryDto
                     {
                         UserId = p.UserId,
-                        DisplayName =
-                            (p.User!.FirstName + " " + p.User.LastName).Trim() != ""
-                                ? (p.User.FirstName + " " + p.User.LastName).Trim()
-                                : p.User.UserName ?? p.User.Email ?? "",
                         ScansCount = p.ScansCount,
                         LastScanAt = p.LastScanAt,
                     })
@@ -70,6 +59,16 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
 
         if (dto is null)
             return Result.Failure<InventoryStockReportDto>(InventoryStockErrors.NotFound(request.Id));
+
+        var names = await dbContext.Users.ResolveAsync(
+            [dto.CreatedBy, .. dto.Participants.Select(p => (int?)p.UserId)],
+            cancellationToken
+        );
+
+        // The header name still comes *via* the participant list rather than straight off CreatedBy.
+        // An RFID scan whose creator never joined leaves it blank, and the report reads that blank as
+        // "RFID terminal" — resolving CreatedBy directly would silently retire that label.
+        var creatorJoined = dto.Participants.Exists(p => (int?)p.UserId == dto.CreatedBy);
 
         int activeState = (int)ProductState.Active;
 
@@ -135,6 +134,8 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
 
         return dto with
         {
+            Creator = creatorJoined ? names.Get(dto.CreatedBy) : null,
+            Participants = dto.Participants.WithNames(names),
             PurityBreakdowns = purityBreakdowns.AsReadOnly(),
             CategoryBreakdowns = categoryBreakdowns.AsReadOnly(),
         };

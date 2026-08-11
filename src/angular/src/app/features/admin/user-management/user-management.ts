@@ -104,7 +104,10 @@ export class UserManagement {
   protected readonly usage = computed(() => (this.#usage.hasValue() ? this.#usage.value() : null));
 
   readonly #userList = computed<UserProfileDto[]>(() => {
-    if (this.#useLookup()) return this.lookup.users();
+    // Deleted accounts are dropped, not marked: every row here offers Edit, Delete and Reset
+    // password, none of which mean anything for an account that is already gone. `LookupData` carries
+    // them because the filter dropdowns need them; this is the one reader that does not.
+    if (this.#useLookup()) return this.lookup.users().filter((u) => !u.isDeleted);
     return this.#users.hasValue() ? this.#users.value() : [];
   });
 

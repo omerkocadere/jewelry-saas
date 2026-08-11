@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Domain.InventoryStocks;
 
@@ -47,7 +48,7 @@ internal sealed class GetQrScanLiveQueryHandler(
         if (header is null)
             return Result.Failure<QrScanLiveDto>(InventoryStockErrors.ScanNotFound(request.InventoryStockId));
 
-        // 2. Participants — single JOIN to AspNetUsers; display name resolved by Mapster config in SQL.
+        // 2. Participants — IDs only; names are resolved in step 4 so a departed participant keeps theirs.
         var participants = await dbContext
             .InventoryStockParticipants.AsNoTracking()
             .Where(p => p.InventoryStockId == request.InventoryStockId)
@@ -74,23 +75,25 @@ internal sealed class GetQrScanLiveQueryHandler(
             })
             .ToListAsync(cancellationToken);
 
-        // Resolve image URLs and scanner names in memory — participants already loaded, no extra round-trip.
+        // 4. Names for both lists in one query. Keyed off the detail's own CreatedBy rather than the
+        // participant list, so a scanner who somehow isn't a participant still gets named.
+        var names = await dbContext.Users.ResolveAsync(
+            [.. participants.Select(p => (int?)p.UserId), .. recentRaw.Select(r => r.CreatedBy)],
+            cancellationToken
+        );
+
+        participants = participants.WithNames(names);
+
         var recentItems = recentRaw
-            .Select(r =>
-            {
-                var scannedByUserName = r.CreatedBy.HasValue
-                    ? participants.FirstOrDefault(p => p.UserId == r.CreatedBy.Value)?.DisplayName
-                    : null;
-                return new QrScanItemDto(
-                    r.ProductCode,
-                    string.IsNullOrEmpty(r.ImageKey) ? null : cfSigningService.GetSignedImageUrls(r.ImageKey!).Small,
-                    IsDuplicate: false,
-                    r.IsSurplus,
-                    scannedByUserName,
-                    ScannedByUserId: r.CreatedBy,
-                    r.Created
-                );
-            })
+            .Select(r => new QrScanItemDto(
+                r.ProductCode,
+                string.IsNullOrEmpty(r.ImageKey) ? null : cfSigningService.GetSignedImageUrls(r.ImageKey!).Small,
+                IsDuplicate: false,
+                r.IsSurplus,
+                names.GetOrNull(r.CreatedBy),
+                ScannedByUserId: r.CreatedBy,
+                r.Created
+            ))
             .ToList();
 
         return new QrScanLiveDto

@@ -179,7 +179,7 @@
                   <i class="pi pi-user text-muted-color"></i>
                   <div class="flex flex-col min-w-0">
                     <span class="font-medium text truncate">
-                      {{ p.displayName }}
+                      <app-user-name [name]="p.user.displayName" [deleted]="p.user.isDeleted" fallback="" />
                       @if (isMe(p)) {
                         <span class="text-primary-600 text-sm">{{
                           t('inventory.scan.qr.youLabel')

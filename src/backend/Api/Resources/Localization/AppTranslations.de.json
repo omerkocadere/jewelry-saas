@@ -295,6 +295,11 @@
   "Label.Zpl.ProductIds.MaxCount": "ZPL-Etiketten können für maximal {0} Produkte pro Anfrage generiert werden.",
   "Label.Pdf.ProductIds.MaxCount": "PDF-Etiketten können für maximal {0} Produkte pro Anfrage generiert werden.",
 
+  "Label.Measurement.Size": "Maß",
+  "Label.Measurement.Length": "Länge",
+  "Label.Measurement.Width": "Umfang",
+  "Label.Measurement.Diameter": "Durchmesser",
+
   "Product.Label.EpcTenantIdOverflow": "Die Mandanten-ID überschreitet das EPC-Kodierungslimit. Bitte kontaktieren Sie den Support.",
 
   "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden.",
@@ -327,6 +332,7 @@
   "Export.CreatedBy": "Erstellt von",
   "Export.LastModified": "Zuletzt geändert",
   "Export.LastModifiedBy": "Zuletzt geändert von",
+  "Export.DeletedUserSuffix": " (gelöscht)",
   "Export.Yes": "Ja",
   "Export.No": "Nein",
 

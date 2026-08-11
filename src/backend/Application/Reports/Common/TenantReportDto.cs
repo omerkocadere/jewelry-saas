@@ -47,14 +47,84 @@ public record TenantReportDto
     /// <summary>Silver product distribution by ayar level.</summary>
     public List<PurityDistributionDto> SilverPurityDistribution { get; init; } = [];
 
-    /// <summary>Product distribution by category (all pricing modes).</summary>
+    /// <summary>
+    /// Product distribution by category (all pricing modes). Carries a row for every category that
+    /// holds active stock <b>or</b> sold within the <see cref="RecentSalesDays"/> window, so a
+    /// category that has sold out arrives with <c>ProductCount = 0</c> rather than vanishing. Rows
+    /// therefore need filtering before they are used as a stock breakdown.
+    /// </summary>
     public List<CategoryDistributionDto> CategoryDistribution { get; init; } = [];
+
+    /// <summary>
+    /// The window <see cref="CategoryDistributionDto.RecentSaleCount"/> was counted over, in days.
+    /// </summary>
+    /// <remarks>
+    /// On the wire because the client divides that count into a per-month selling rate, and a rate
+    /// needs both halves. Held as a constant on each side instead, the two drift silently: nothing
+    /// fails, every months-of-cover figure is simply wrong, and so is the alert strip that counts
+    /// criticals from them.
+    /// </remarks>
+    public int RecentSalesDays { get; init; }
 
     /// <summary>
     /// Product distribution by store (all pricing modes).
     /// Only populated when querying all stores (StoreId filter = null).
     /// </summary>
     public List<StoreDistributionDto> StoreDistribution { get; init; } = [];
+
+    /// <summary>
+    /// Active stock split by how long it has been on the shelf. Always four buckets, oldest last,
+    /// zero-filled — the client never has to reason about a missing band. Counts sum to
+    /// <see cref="TotalProducts"/>.
+    /// </summary>
+    public List<StockAgeBucketDto> StockAgeBuckets { get; init; } = [];
+
+    /// <summary>
+    /// The twenty longest-standing active products, oldest first — two pages of the ten the client
+    /// shows at a time. This is the dashboard's only actionable list — a jeweler can discount or melt
+    /// these — rather than another chart.
+    /// </summary>
+    public List<StaleProductDto> OldestProducts { get; init; } = [];
+}
+
+/// <summary>
+/// One shelf-age band. Bounds travel as numbers, never as a formatted label: the response is cached
+/// per tenant rather than per language.
+/// </summary>
+public record StockAgeBucketDto
+{
+    /// <summary>Inclusive lower bound, in days since the product was created.</summary>
+    public int FromDays { get; init; }
+
+    /// <summary>Inclusive upper bound. Null on the open-ended oldest band.</summary>
+    public int? ToDays { get; init; }
+
+    public int ProductCount { get; init; }
+    public decimal PureGoldGrams { get; init; }
+    public decimal PureSilverGrams { get; init; }
+}
+
+/// <summary>
+/// A product that has been in stock the longest. Carries <see cref="Created"/> rather than an age in
+/// days: the response is cached for half an hour, and a number of days baked in at cache-write time
+/// would be the only stale field on the page. The client subtracts from its own clock.
+/// </summary>
+public record StaleProductDto
+{
+    public int Id { get; init; }
+
+    public string Code { get; init; } = string.Empty;
+
+    public string? ProductName { get; init; }
+
+    public int CategoryId { get; init; }
+
+    /// <summary>Category <b>code</b>, not name — the client localizes it from its own catalog.</summary>
+    public string CategoryCode { get; init; } = string.Empty;
+
+    public string StoreName { get; init; } = string.Empty;
+
+    public DateTimeOffset Created { get; init; }
 }
 
 /// <summary>
@@ -87,8 +157,23 @@ public record CategoryDistributionDto
     /// <summary>Category name.</summary>
     public string CategoryName { get; init; } = string.Empty;
 
-    /// <summary>Number of products in this category (all pricing modes).</summary>
+    /// <summary>
+    /// Number of active products in this category (all pricing modes). Zero on a category that sold
+    /// out inside the sales window — see <see cref="TenantReportDto.CategoryDistribution"/>.
+    /// </summary>
     public int ProductCount { get; init; }
+
+    /// <summary>
+    /// Units of this category sold in the last 90 days. Paired with <see cref="ProductCount"/> it
+    /// answers the only stock question that matters — how long the shelf lasts at the current rate.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately here rather than derived from the sales report: that response folds categories
+    /// past the top six into one "other" row, so the slow movers — exactly the ones a coverage
+    /// figure exists to surface — would be unattributable. Unlike every other number on this record
+    /// it counts sold products, not active ones.
+    /// </remarks>
+    public int RecentSaleCount { get; init; }
 
     /// <summary>Total pure gold in grams for this category.</summary>
     public decimal PureGoldGrams { get; init; }

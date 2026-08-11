@@ -9,4 +9,5 @@
 export interface UserSearchDto {
   id: number;
   fullName: string;
+  isDeleted: boolean;
 }

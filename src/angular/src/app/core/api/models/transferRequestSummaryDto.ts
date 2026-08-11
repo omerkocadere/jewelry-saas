@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { TransferRequestStatus } from './transferRequestStatus';
+import type { UserDisplay } from './userDisplay';
 
 export interface TransferRequestSummaryDto {
   id: number;
@@ -14,8 +15,11 @@ export interface TransferRequestSummaryDto {
   targetStoreName: string;
   itemsCount: number;
   totalGrossWeight: number;
-  requestedByFullName: string;
+  /** @nullable */
+  requestedByUserId: number | null;
+  requestedBy: UserDisplay;
   created: string;
   /** @nullable */
-  reviewedByFullName: string | null;
+  reviewedByUserId: number | null;
+  reviewedBy: null | UserDisplay;
 }

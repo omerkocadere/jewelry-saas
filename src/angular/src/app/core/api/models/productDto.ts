@@ -64,6 +64,7 @@ export interface ProductDto {
   soldByUserId?: number | null;
   /** @nullable */
   soldByUserFullName?: string | null;
+  soldByUserIsDeleted: boolean;
   /** @nullable */
   measurementValue?: number | null;
   categoryMeasurementType: CategoryMeasurementType;

@@ -221,11 +221,10 @@
             <div class="text-sm text-muted-color">{{ product.created | date: 'shortTime' }}</div>
           </td>
           <td>
-            @if (product.createdByFullName) {
-              <div>{{ product.createdByFullName }}</div>
-            } @else {
-              —
-            }
+            <app-user-name
+              [name]="product.createdByFullName"
+              [deleted]="product.createdByIsDeleted"
+            />
           </td>
           <td class="whitespace-nowrap">
             @if (product.lastModified) {
@@ -238,11 +237,10 @@
             }
           </td>
           <td>
-            @if (product.lastModifiedByFullName) {
-              <div>{{ product.lastModifiedByFullName }}</div>
-            } @else {
-              —
-            }
+            <app-user-name
+              [name]="product.lastModifiedByFullName"
+              [deleted]="product.lastModifiedByIsDeleted"
+            />
           </td>
           <td
             class="text-center"

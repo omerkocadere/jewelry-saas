@@ -1,4 +1,5 @@
 using System.Text.Json;
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Subscriptions;
@@ -65,10 +66,12 @@ internal sealed class JoinQrScanCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        var fullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
-        var displayName = string.IsNullOrEmpty(fullName)
-            ? currentUser.UserName ?? currentUser.Email ?? string.Empty
-            : fullName;
+        var displayName = UserNameExtensions.Format(
+            currentUser.FirstName,
+            currentUser.LastName,
+            currentUser.UserName,
+            currentUser.Email
+        );
 
         eventBus.Publish(
             request.InventoryStockId,
@@ -78,7 +81,8 @@ internal sealed class JoinQrScanCommandHandler(
                     new ParticipantSummaryDto
                     {
                         UserId = userId,
-                        DisplayName = displayName,
+                        // The joiner is the caller who just authenticated — never a deleted account.
+                        User = new UserDisplay(displayName, IsDeleted: false),
                         ScansCount = 0,
                         LastScanAt = null,
                     },

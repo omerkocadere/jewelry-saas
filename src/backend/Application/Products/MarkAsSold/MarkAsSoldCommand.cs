@@ -27,7 +27,8 @@ public sealed record MarkAsSoldCommand(int Id, decimal SalePrice, DisplayCurrenc
         ITenantScoped,
         ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
+        [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
 internal sealed partial class MarkAsSoldCommandHandler(

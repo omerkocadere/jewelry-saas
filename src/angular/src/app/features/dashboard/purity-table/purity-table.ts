@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, input } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { GramPipe } from '@shared/pipes/gram.pipe';
+import { CardHeader } from '@shared/ui';
 import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 
@@ -19,7 +20,7 @@ export interface PurityTableRow {
  */
 @Component({
   selector: 'app-purity-table',
-  imports: [TableModule, CardModule, DecimalPipe, GramPipe],
+  imports: [TableModule, CardModule, CardHeader, DecimalPipe, GramPipe],
   templateUrl: './purity-table.html',
 })
 export class PurityTable {

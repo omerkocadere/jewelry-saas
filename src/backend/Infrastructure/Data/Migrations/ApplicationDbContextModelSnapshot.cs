@@ -87,7 +87,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "Status", "ExpiresAt");
 
-                    b.ToTable("CreditLots");
+                    b.ToTable("CreditLots", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Credits.CreditPackage", b =>
@@ -133,7 +133,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("CreditPackages");
+                    b.ToTable("CreditPackages", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Credits.CreditTransaction", b =>
@@ -183,7 +183,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "Created");
 
-                    b.ToTable("CreditTransactions");
+                    b.ToTable("CreditTransactions", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.AiStudioAsset", b =>
@@ -277,7 +277,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "Created");
 
-                    b.ToTable("AiStudioAssets");
+                    b.ToTable("AiStudioAssets", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.AiStudioJob", b =>
@@ -363,7 +363,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("AiStudioJobs");
+                    b.ToTable("AiStudioJobs", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.Directions.CreativeDirection", b =>
@@ -429,7 +429,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("CreativeDirections");
+                    b.ToTable("CreativeDirections", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.Events.AiStudioAssetEvent", b =>
@@ -474,7 +474,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("EventType", "CreativeDirectionKey");
 
-                    b.ToTable("AiStudioAssetEvents");
+                    b.ToTable("AiStudioAssetEvents", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.ExchangeRates.ExchangeRate", b =>
@@ -517,7 +517,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Provider", "CurrencyCode", "QueryDate"), new[] { "BuyingPrice", "SellingPrice" });
 
-                    b.ToTable("ExchangeRates");
+                    b.ToTable("ExchangeRates", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStock", b =>
@@ -654,7 +654,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "StoreId", "Created");
 
-                    b.ToTable("InventoryStocks");
+                    b.ToTable("InventoryStocks", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStockDetail", b =>
@@ -698,7 +698,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("InventoryStockId", "ProductId")
                         .IsUnique();
 
-                    b.ToTable("InventoryStockDetails");
+                    b.ToTable("InventoryStockDetails", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStockParticipant", b =>
@@ -724,7 +724,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("InventoryStockParticipants");
+                    b.ToTable("InventoryStockParticipants", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStockProductSnapshot", b =>
@@ -796,7 +796,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("InventoryStockId", "Kind");
 
-                    b.ToTable("InventoryStockProductSnapshots");
+                    b.ToTable("InventoryStockProductSnapshots", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Notifications.Notification", b =>
@@ -846,7 +846,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "RecipientUserId", "IsRead");
 
-                    b.ToTable("Notifications");
+                    b.ToTable("Notifications", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>
@@ -912,7 +912,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsUnique()
                         .HasFilter("[TransactionReference] IS NOT NULL");
 
-                    b.ToTable("Payments");
+                    b.ToTable("Payments", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Products.Category", b =>
@@ -963,7 +963,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Categories");
+                    b.ToTable("Categories", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Products.Product", b =>
@@ -1148,7 +1148,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "StoreId");
 
-                    b.ToTable("Products");
+                    b.ToTable("Products", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Products.ProductCodeCounter", b =>
@@ -1164,7 +1164,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("TenantId", "CategoryId");
 
-                    b.ToTable("ProductCodeCounters");
+                    b.ToTable("ProductCodeCounters", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Products.ProductImage", b =>
@@ -1212,7 +1212,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("ProductId", "DisplayOrder");
 
-                    b.ToTable("ProductImages");
+                    b.ToTable("ProductImages", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Stores.Store", b =>
@@ -1262,7 +1262,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "Name");
 
-                    b.ToTable("Stores");
+                    b.ToTable("Stores", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", b =>
@@ -1329,7 +1329,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("SubscriptionId", "PeriodEnd");
 
-                    b.ToTable("SubscriptionPeriods");
+                    b.ToTable("SubscriptionPeriods", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Subscriptions.Subscription", b =>
@@ -1390,7 +1390,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("Subscriptions");
+                    b.ToTable("Subscriptions", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Subscriptions.SubscriptionPlan", b =>
@@ -1436,7 +1436,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("SubscriptionPlans");
+                    b.ToTable("SubscriptionPlans", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.TenantCategorySettings.TenantCategorySetting", b =>
@@ -1481,7 +1481,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "CategoryId")
                         .IsUnique();
 
-                    b.ToTable("TenantCategorySettings");
+                    b.ToTable("TenantCategorySettings", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Tenants.Tenant", b =>
@@ -1547,7 +1547,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("Name");
 
-                    b.ToTable("Tenants");
+                    b.ToTable("Tenants", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Tenants.TenantSettings", b =>
@@ -1593,7 +1593,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("TenantSettings");
+                    b.ToTable("TenantSettings", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Transfers.TransferRequest", b =>
@@ -1677,7 +1677,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "TargetStoreId");
 
-                    b.ToTable("TransferRequests");
+                    b.ToTable("TransferRequests", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Transfers.TransferRequestItem", b =>
@@ -1713,7 +1713,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TransferRequestId");
 
-                    b.ToTable("TransferRequestItems");
+                    b.ToTable("TransferRequestItems", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Infrastructure.Identity.ApplicationUser", b =>

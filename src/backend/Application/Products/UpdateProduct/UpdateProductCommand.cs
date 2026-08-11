@@ -113,7 +113,8 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     /// </summary>
     public bool RegenerateCode { get; init; }
 
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
+        [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
 internal sealed class UpdateProductCommandHandler(

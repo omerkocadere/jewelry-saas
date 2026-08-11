@@ -1,0 +1,20 @@
+@if (alerts().length > 0) {
+  <!-- A list, not a stack of divs: a screen reader announces how many things need attention before
+       reading the first one. -->
+  <ul class="flex flex-col gap-2 m-0 p-0 list-none" [attr.aria-label]="t('reports.alertsLabel')">
+    @for (alert of alerts(); track alert.rule) {
+      <li>
+        <!-- The tonal-panel pair from the design system, never a guessed opacity. Each row links to
+             the section that explains it, so the strip is a table of contents for what is wrong. -->
+        <a
+          [href]="'#' + alert.anchor"
+          class="flex items-center gap-3 rounded-xl px-4 py-3 bg-accent-warn-surface border border-accent-warn-surface-edge hover:bg-emphasis transition-colors no-underline"
+        >
+          <i [class]="alert.icon + ' text-accent-warn'" aria-hidden="true"></i>
+          <span class="text-sm text-color flex-1">{{ alert.message }}</span>
+          <i class="pi pi-chevron-right text-xs text-muted-color" aria-hidden="true"></i>
+        </a>
+      </li>
+    }
+  </ul>
+}

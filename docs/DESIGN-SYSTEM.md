@@ -141,6 +141,16 @@ seven of which had no `[disabled]` at all and were double-submittable from the k
 - **`<app-alert-body>`** — the accent line, icon, title and message of alert and confirm dialogs.
 - **`<app-flag-select>`** — any picker whose options carry a flag (language, display currency). Bind
   `value` to `pending ?? theSavedValue`, never the saved value alone; its class doc says why.
+- **`<app-user-name>`** — a person's name anywhere it is *reported* rather than acted on: audit
+  columns, participant tags, the seller ranking, the user-filter dropdowns. Renders the name plus a
+  muted `pi-trash` icon and a "Deleted user" tooltip once the account is gone. Never write
+  `{{ x.createdByFullName || '—' }}` by hand; the dash is this component's `fallback`.
+  Three states, and the third is the one that gets written wrong: a live name, a deleted name, and an
+  ID that resolved to nothing. The last renders the fallback with **no** icon — a trash can with
+  nothing beside it names nobody. It degrades to plain text when `deleted` is false, so it is safe on
+  a shared row shape where only one dimension can carry a user.
+  For `p-tag` project it as content (`[value]` is a string); for `p-select` / `p-autocomplete` put it
+  in an `<ng-template #item>`.
 - **`alert-dot`** (named utility in `styles.css`) — the "something is waiting for you" dot. Size and
   shape only; pair it with an `accent-*` background and your own positioning.
 - **Overlays append to the body globally** (`overlayAppendTo`) — don't repeat `appendTo="body"`.

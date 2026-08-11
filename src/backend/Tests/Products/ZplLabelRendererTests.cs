@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Options;
+using KuyumSmart.Application.Common.Interfaces.Localization;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
@@ -14,20 +16,57 @@ namespace KuyumSmart.Tests.Products;
 /// </summary>
 public class ZplLabelRendererTests
 {
-    private static ZplLabelRenderer Renderer() =>
-        new(Options.Create(new LabelOptions { PublicBaseUrl = "https://kuyumsmart.example/" }));
+    /// <summary>
+    /// Serves one language's dimension names. These tests are about hex encoding and placeholder
+    /// substitution rather than translation content — but they need a word with diacritics in it to
+    /// have anything to encode, so the stub carries real values instead of echoing keys the way
+    /// <c>FakeLocalizer</c> does.
+    /// </summary>
+    private sealed class MeasurementLocalizer(Dictionary<string, string> names) : ILocalizer
+    {
+        /// <summary>Matches <c>AppTranslations.tr.json</c>.</summary>
+        public static MeasurementLocalizer Turkish { get; } =
+            new(
+                new(StringComparer.Ordinal)
+                {
+                    ["Label.Measurement.Size"] = "Ölçü",
+                    ["Label.Measurement.Length"] = "Uzunluk",
+                    ["Label.Measurement.Width"] = "Çevre",
+                    ["Label.Measurement.Diameter"] = "Çap",
+                }
+            );
+
+        /// <summary>Matches <c>AppTranslations.de.json</c>.</summary>
+        public static MeasurementLocalizer German { get; } =
+            new(new(StringComparer.Ordinal) { ["Label.Measurement.Diameter"] = "Durchmesser" });
+
+        public string this[Error error] => error.DeveloperMessage;
+        public string this[string key, string fallback] => names.GetValueOrDefault(key, fallback);
+        public string this[string key] => names.GetValueOrDefault(key, key);
+
+        public string Format(string key, params ReadOnlySpan<object?> args) => this[key];
+    }
+
+    private static ZplLabelRenderer Renderer(ILocalizer? localizer = null) =>
+        new(
+            Options.Create(new LabelOptions { PublicBaseUrl = "https://kuyumsmart.example/" }),
+            localizer ?? MeasurementLocalizer.Turkish
+        );
 
     private static Product GramBasedProduct(decimal? measurement = null, decimal? grossWeight = 12.5m) =>
         new()
         {
             Id = 42,
             TenantId = 7,
-            Code = "YZK00001",
+            Code = "YZK-00001",
             ShortCode = "abc12",
             PricingMode = PricingMode.GramBased,
             Purity = Karat.Karat14,
             GrossWeight = grossWeight,
             MeasurementValue = measurement,
+            // ASCII-only dimension name (unlike Size "Ölçü" or Width "Çevre") so most assertions
+            // below don't also have to reason about hex-encoded diacritics.
+            Category = new Category { MeasurementType = CategoryMeasurementType.Length },
             Tenant = new Tenant { Name = "Goldman" },
             Store = new Store { Name = "Kuyumcukent" },
         };
@@ -100,14 +139,46 @@ public class ZplLabelRendererTests
     {
         var zpl = Render(GramBasedProduct(measurement: 17.00m));
 
-        Assert.Contains("YZK00001  17", zpl, StringComparison.Ordinal);
+        Assert.Contains("Uzunluk 17", zpl, StringComparison.Ordinal);
         Assert.DoesNotContain("17.00", zpl, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// Null exactly when the category defines no measurement. The placeholder shares its
-    /// <c>^FD</c> field with the product code, so an absent value must leave the line intact rather
-    /// than emit the literal placeholder.
+    /// The dimension name is Turkish and can carry diacritics — same hex-encoding rule as
+    /// <see cref="NonAsciiBrandIsHexEncoded"/> applies to <c>{MEASUREMENT_LABEL}</c> too.
+    /// </summary>
+    [Fact]
+    public void MeasurementLabelNamesTheDimensionAndHexEncodesDiacritics()
+    {
+        var product = GramBasedProduct(measurement: 15m);
+        product.Category = new Category { MeasurementType = CategoryMeasurementType.Diameter };
+
+        var zpl = Render(product);
+
+        Assert.DoesNotContain("Çap", zpl, StringComparison.Ordinal);
+        Assert.Contains("\\C3\\87ap 15", zpl, StringComparison.Ordinal); // "Ç", UTF-8 C3 87
+    }
+
+    /// <summary>
+    /// The dimension name follows the caller's language, which is the whole reason it moved out of a
+    /// Domain enum extension: held there it could only ever be Turkish, so a German tenant's hang tag
+    /// printed "Çap 15".
+    /// </summary>
+    [Fact]
+    public void MeasurementNameFollowsTheCallersLanguage()
+    {
+        var product = GramBasedProduct(measurement: 15m);
+        product.Category = new Category { MeasurementType = CategoryMeasurementType.Diameter };
+
+        var zpl = Renderer(MeasurementLocalizer.German).Render([product], tenantTemplate: null, printCount: 1);
+
+        Assert.Contains("Durchmesser 15", zpl, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\C3\\87ap", zpl, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Null exactly when the category defines no measurement — both placeholders must leave no
+    /// trace, not the literal placeholder text.
     /// </summary>
     [Fact]
     public void AbsentMeasurementLeavesNoPlaceholderBehind()
@@ -115,7 +186,9 @@ public class ZplLabelRendererTests
         var zpl = Render(GramBasedProduct(measurement: null));
 
         Assert.DoesNotContain("{MEASUREMENT}", zpl, StringComparison.Ordinal);
-        Assert.Contains("YZK00001", zpl, StringComparison.Ordinal);
+        Assert.DoesNotContain("{MEASUREMENT_LABEL}", zpl, StringComparison.Ordinal);
+        Assert.DoesNotContain("Uzunluk", zpl, StringComparison.Ordinal);
+        Assert.Contains("YZK-00001", zpl, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -180,7 +253,7 @@ public class ZplLabelRendererTests
 
         var zpl = Renderer().Render([GramBasedProduct(measurement: 17.5m)], custom, printCount: 1);
 
-        Assert.Contains("YZK00001", zpl, StringComparison.Ordinal);
+        Assert.Contains("YZK-00001", zpl, StringComparison.Ordinal);
         Assert.DoesNotContain("{UNKNOWN_FIELD}", zpl, StringComparison.Ordinal);
     }
 

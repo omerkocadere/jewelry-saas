@@ -23,10 +23,12 @@ export interface DeletedProductDto {
   createdBy?: number | null;
   /** @nullable */
   createdByFullName?: string | null;
+  createdByIsDeleted: boolean;
   /** @nullable */
   lastModified?: string | null;
   /** @nullable */
   lastModifiedBy?: number | null;
   /** @nullable */
   lastModifiedByFullName?: string | null;
+  lastModifiedByIsDeleted: boolean;
 }

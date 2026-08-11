@@ -44,10 +44,16 @@ internal sealed class BulkPermanentDeleteProductsCommandHandler(
         // Invalidate per-tenant caches using product.TenantId.
         // CacheInvalidationBehaviour cannot be used here because it derives TenantId
         // from the current user — which is null for SuperAdmin.
+        // The sales report too: purging is the one product operation that removes a row the report
+        // still counts. Trashing only moves State, which the sales query deliberately ignores.
         foreach (var tenantId in products.Select(p => p.TenantId).Distinct())
         {
             await cacheService.RemoveByTagAsync(
                 CacheTags.ForTenant(tenantId, CacheTags.TenantReport),
+                cancellationToken
+            );
+            await cacheService.RemoveByTagAsync(
+                CacheTags.ForTenant(tenantId, CacheTags.SalesReport),
                 cancellationToken
             );
         }

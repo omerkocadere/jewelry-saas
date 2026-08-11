@@ -5,6 +5,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Domain\Domain.csproj" />
+    <!-- Lets the test project reach internal helpers (e.g. SalesWindow) without widening the
+         public surface just to test them. Same arrangement as Infrastructure.csproj. -->
+    <InternalsVisibleTo Include="KuyumSmart.Tests" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ClosedXML" />
@@ -14,6 +17,17 @@
     <PackageReference Include="Microsoft.AspNetCore.Http.Features" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <!--
+      Provider package, in the Application layer, on purpose: EF.Functions.DateDiffDay lives in
+      SqlServerDbFunctionsExtensions and is the documented way for query code to reach a database
+      function. Without it the shelf-life aggregate in GetSalesReportQuery cannot be translated, and
+      the alternative — HasDbFunction + HasTranslation — would spread SqlFunctionExpression and
+      SqlFragmentExpression across two projects, an API Microsoft documents as "typically used by
+      database providers … generally not used in application code".
+      This layer is already relational-bound (see Relational above), and the product is permanently
+      SQL Server: T-SQL stored procedures, T-SQL index filters, Hangfire.SqlServer.
+    -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="System.Linq.Dynamic.Core" />
   </ItemGroup>
 </Project>

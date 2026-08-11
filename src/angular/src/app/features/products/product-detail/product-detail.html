@@ -102,8 +102,11 @@
       <i class="pi pi-home text-lg"></i>
     </button>
     @if (showAdminFeatures()) {
+      <!-- AI Studio product path: render from an existing gallery photo, one-click link back.
+           Parked alongside the AI Studio menu entry and restored with it. The `@if` is inside the
+           comment rather than around it on purpose — left live it would evaluate `images()` on every
+           check to render nothing at all.
       @if (images().length > 0) {
-        <!-- AI Studio product path: render from an existing gallery photo, one-click link back. -->
         <button
           pButton
           iconOnly
@@ -120,6 +123,7 @@
           <i class="pi pi-sparkles text-lg"></i>
         </button>
       }
+      -->
       <button
         pButton
         iconOnly
@@ -557,7 +561,7 @@
             {{ t('productDetail.soldBy') }}
           </span>
           <span class="text-color font-light tracking-wider">
-            {{ p.soldByUserFullName ?? '—' }}
+            <app-user-name [name]="p.soldByUserFullName" [deleted]="p.soldByUserIsDeleted" />
           </span>
         </div>
         <div>

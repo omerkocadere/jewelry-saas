@@ -18,11 +18,11 @@
         </div>
         <div>
           <span class="text-muted-color">{{ t('transferRequest.requestedBy') }}:</span>
-          {{ d.requestedByFullName || '—' }}
+          <app-user-name [name]="d.requestedBy.displayName" [deleted]="d.requestedBy.isDeleted" />
         </div>
         <div>
           <span class="text-muted-color">{{ t('transferRequest.reviewedBy') }}:</span>
-          {{ d.reviewedByFullName || '—' }}
+          <app-user-name [name]="d.reviewedBy?.displayName" [deleted]="!!d.reviewedBy?.isDeleted" />
         </div>
         <div>
           <span class="text-muted-color">{{ t('transferRequest.createdAt') }}:</span>

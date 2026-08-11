@@ -22,7 +22,7 @@ import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { SIGNAL_FORM } from '@shared/forms';
 import { GramPipe } from '@shared/pipes/gram.pipe';
-import { FilterPanel, PageHeader } from '@shared/ui';
+import { FilterPanel, PageHeader, UserName } from '@shared/ui';
 import {
   getKaratLabel,
   getMetalTypeOptions,
@@ -83,6 +83,7 @@ type ScanBucket = PurityBreakdownDto | CategoryBreakdownDto;
     FilterPanel,
     ProgressBarModule,
     TabsModule,
+    UserName,
   ],
   providers: [TableState],
   templateUrl: './inventory-scan-report.html',

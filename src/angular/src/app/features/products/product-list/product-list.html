@@ -706,7 +706,12 @@
               </td>
             }
             @if (isColVisible('soldByUserFullName')) {
-              <td>{{ product.soldByUserFullName || '—' }}</td>
+              <td>
+                <app-user-name
+                  [name]="product.soldByUserFullName"
+                  [deleted]="product.soldByUserIsDeleted"
+                />
+              </td>
             }
             @if (isColVisible('soldPrice')) {
               <td class="text-right">
@@ -729,11 +734,10 @@
             }
             @if (isColVisible('createdBy')) {
               <td>
-                @if (product.createdByFullName) {
-                  <div>{{ product.createdByFullName }}</div>
-                } @else {
-                  —
-                }
+                <app-user-name
+                  [name]="product.createdByFullName"
+                  [deleted]="product.createdByIsDeleted"
+                />
               </td>
             }
             @if (isColVisible('lastModified')) {
@@ -750,11 +754,10 @@
             }
             @if (isColVisible('lastModifiedBy')) {
               <td>
-                @if (product.lastModifiedByFullName) {
-                  <div>{{ product.lastModifiedByFullName }}</div>
-                } @else {
-                  —
-                }
+                <app-user-name
+                  [name]="product.lastModifiedByFullName"
+                  [deleted]="product.lastModifiedByIsDeleted"
+                />
               </td>
             }
             <td>
@@ -815,7 +818,10 @@
     <!-- Grid View -->
     <div class="flex flex-col gap-5">
       @if (productsTable.status() === 'loading' && gridList.length === 0) {
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+        <!-- Two fixed columns on a phone, intrinsic cards from `sm` up. `auto-fill` alone would put
+             one card per screen below 640px — 18rem is wider than a phone's content box — which
+             halves what a jeweler sees per scroll on the one device stock is counted with. -->
+        <div class="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-5">
           @for (_ of skeletonItems; track $index) {
             <div class="bg-content rounded-xl border border-surface shadow-sm overflow-hidden p-2">
               <p-skeleton height="12rem" class="rounded-xl mb-3" />
@@ -842,7 +848,8 @@
           </div>
         </p-card>
       } @else {
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+        <!-- Same track as the skeleton above — the two must resolve to the same column count. -->
+        <div class="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-5">
           @for (product of gridList; track product.id) {
             <div
               class="group relative flex flex-col bg-content rounded-xl border border-surface shadow-sm hover:shadow-md hover:border-accent-primary-surface-edge transition-all duration-200 cursor-pointer overflow-hidden focus-within:ring-1 focus-within:ring-primary-500"

@@ -18,6 +18,7 @@ import type {
   CreateUserCommand,
   ForgotPasswordRequest,
   GetAllUsersParams,
+  GetUsersByTenantParams,
   InfoRequest,
   InfoResponse,
   LoginCommand,
@@ -814,29 +815,36 @@ export class UsersService {
     });
   }
   /**
-   * Retrieves all users belonging to a specific tenant. Accessible by roles that can manage store operations.
+   * Retrieves all users belonging to a specific tenant. Accessible by roles that can manage store operations. Pass includeDeleted=true to also return soft-deleted accounts, flagged with isDeleted — the 'filter by user' pickers need them so a departed colleague stays selectable.
    * @summary Get users for specific tenant
    */
   getUsersByTenant<TData = UserProfileDto[]>(
     tenantId: number,
+    params?: GetUsersByTenantParams,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
   getUsersByTenant<TData = UserProfileDto[]>(
     tenantId: number,
+    params?: GetUsersByTenantParams,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
   getUsersByTenant<TData = UserProfileDto[]>(
     tenantId: number,
+    params?: GetUsersByTenantParams,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
   getUsersByTenant<TData = UserProfileDto[]>(
     tenantId: number,
+    params?: GetUsersByTenantParams,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(`/api/Users/tenant/${tenantId}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
+        params: filteredParams,
       });
     }
 
@@ -844,12 +852,14 @@ export class UsersService {
       return this.http.get<TData>(`/api/Users/tenant/${tenantId}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
+        params: filteredParams,
       });
     }
 
     return this.http.get<TData>(`/api/Users/tenant/${tenantId}`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
+      params: filteredParams,
     });
   }
   /**

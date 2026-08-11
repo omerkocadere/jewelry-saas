@@ -12,6 +12,7 @@ import type { InventoryStockStatus } from './inventoryStockStatus';
 import type { Karat } from './karat';
 import type { ParticipantSummaryDto } from './participantSummaryDto';
 import type { PurityBreakdownDto } from './purityBreakdownDto';
+import type { UserDisplay } from './userDisplay';
 
 export interface InventoryStockReportDto {
   id: number;
@@ -27,7 +28,7 @@ export interface InventoryStockReportDto {
   created: string;
   /** @nullable */
   createdBy?: number | null;
-  displayName: string;
+  creator?: null | UserDisplay;
   scanType: InventoryScanType;
   status?: null | InventoryStockStatus;
   autoCanceled: boolean;

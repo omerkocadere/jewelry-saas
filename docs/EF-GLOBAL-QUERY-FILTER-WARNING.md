@@ -81,6 +81,38 @@ builder.HasOne(d => d.Principal).WithMany(p => p.Dependents).IsRequired(false);
 
 If the dependent **does** implement `ITenantEntity` / `ISoftDeletable` itself (its own denormalized columns), no manual configuration is needed — the auto-discovery in `BuildQueryFilters` handles it.
 
+## Related edge case — `IgnoreQueryFilters` is query-level, not per-subquery
+
+The named-filter API reads as if it scoped to the queryable it is called on. It does not: EF applies
+`IgnoreQueryFilters([...])` to **every** entity type in the query it terminates.
+
+This bit the "name a deleted user" work. `ApplicationUser` is soft-deleted, so a departed colleague
+disappeared from every audit column that resolved their name through a `Users` JOIN. The obvious fix —
+lifting `SoftDelete` on the list query — would also lift it off the soft-deletable `Product` or
+`TransferRequest` being paged, leaking trashed rows to fix a missing name.
+
+The pattern that works is two steps: page the rows, then resolve the names in a **separate query over
+`Users` alone**, where the bypass can do no collateral damage.
+
+```csharp
+var page = await query.ProjectToPagedAsync<TransferRequestSummaryDto>(request);
+
+// Users only — Users.WithDeleted() inside, TenantFilter still on.
+var names = await dbContext.Users.ResolveAsync(
+    page.Items.SelectMany(r => new[] { r.RequestedByUserId, r.ReviewedByUserId }),
+    cancellationToken
+);
+```
+
+`Application/Common/UserNames/UserNameExtensions.cs` owns that bypass and is the only place in the
+codebase that lifts `SoftDelete` off users. Full rationale in
+[PROJECT-PLAN-REFERENCE.md → Naming a deleted user](PROJECT-PLAN-REFERENCE.md#naming-a-deleted-user).
+
+> **Consequence for projections.** A user's name can no longer be read off a navigation
+> (`src.CreatedByUser!.FirstName`) or an inline JOIN in a Mapster config — the filter rides along and
+> blanks it. Project the **ID** and resolve afterwards. `ParticipantMappingConfig` was deleted for
+> exactly this reason; `ParticipantEnrichment.WithNames` replaced it.
+
 ## Notes & gotchas
 
 - **NRT keeps the schema correct.** The navigation property `public Product? Product { get; set; }` is nullable to satisfy the relationship pattern, but the FK property `public int ProductId { get; set; }` stays non-nullable, so EF generates a `NOT NULL` column. Model and database stay aligned at the column level even though they technically disagree about whether the relationship is required.

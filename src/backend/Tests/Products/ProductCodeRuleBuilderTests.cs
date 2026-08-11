@@ -29,8 +29,8 @@ public class ProductCodeRuleBuilderTests
 
     [Theory]
     [InlineData("ABC")] // exactly MinLength
-    [InlineData("YZK00001")] // what the generator produces today: {3 letters}{5 digits}
-    [InlineData("YZK-00001")] // the retired 9-char format, still on rows that predate the change
+    [InlineData("YZK-00001")] // what the generator produces today: {3 letters}-{5 digits}
+    [InlineData("YZK00001")] // the separator-free interim format, still on rows that predate the change
     public void AcceptsCodesWithinBounds(string code) =>
         Validate(code).ShouldNotHaveValidationErrorFor(x => x.Code);
 
@@ -84,13 +84,13 @@ public class ProductCodeRuleBuilderTests
 
     /// <summary>
     /// Every code the generator can produce has to clear both bounds, or the system would reject
-    /// its own output. The prefix is a three-letter seeded <c>Category.Code</c> and the suffix a
-    /// five-digit sequence, so the longest generated code is eight characters.
+    /// its own output. The prefix is a three-letter seeded <c>Category.Code</c>, a dash, and a
+    /// five-digit sequence, so the longest generated code is nine characters.
     /// </summary>
     [Fact]
     public void EveryGeneratedCodeFitsWithinTheBounds()
     {
-        var longestGenerated = $"YZK{99999:D5}";
+        var longestGenerated = $"YZK-{99999:D5}";
 
         Assert.InRange(longestGenerated.Length, ProductCodeRules.MinLength, ProductCodeRules.MaxLength);
         Validate(longestGenerated).ShouldNotHaveValidationErrorFor(x => x.Code);

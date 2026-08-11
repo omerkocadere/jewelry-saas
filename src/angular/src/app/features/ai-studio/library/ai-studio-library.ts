@@ -19,7 +19,7 @@ import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { ConfirmDialogHelper, InfiniteScroll, TableState, ToastHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
-import { AppDialog, FilterPanel, ImagePreview, PageHeader } from '@shared/ui';
+import { AppDialog, FilterPanel, ImagePreview, PageHeader, UserName } from '@shared/ui';
 import { IMAGE_MAX_COUNT } from '@shared/utils/image-compression';
 import { AutoComplete, AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -74,6 +74,7 @@ const PAGE_SIZE = 24;
     SelectModule,
     Tag,
     Tooltip,
+    UserName,
   ],
   providers: [TableState],
   templateUrl: './ai-studio-library.html',

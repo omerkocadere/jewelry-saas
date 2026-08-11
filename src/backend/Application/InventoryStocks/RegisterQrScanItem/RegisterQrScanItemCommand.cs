@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Products;
@@ -140,8 +141,8 @@ internal sealed class RegisterQrScanItemCommandHandler(
             : cfSigningService.GetSignedImageUrls(product.ImageKey!).Small;
 
         // 5. Push real-time SSE event so connected clients do not need to poll.
-        var fullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
-        var displayName = string.IsNullOrEmpty(fullName) ? currentUser.UserName ?? string.Empty : fullName;
+        // Same display-name rule as every query, from claims rather than a row.
+        var displayName = UserNameExtensions.Format(currentUser.FirstName, currentUser.LastName, currentUser.UserName);
 
         eventBus.Publish(
             request.InventoryStockId,
@@ -153,7 +154,8 @@ internal sealed class RegisterQrScanItemCommandHandler(
                         imageUrl,
                         isDuplicate,
                         isSurplus,
-                        displayName,
+                        // The scanner is the caller who just authenticated — never a deleted account.
+                        new UserDisplay(displayName, IsDeleted: false),
                         currentUser.UserId,
                         scannedAt
                     ),

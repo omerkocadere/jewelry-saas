@@ -19,7 +19,7 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
 import { MarkAsSoldDialog } from '@features/products/mark-as-sold-dialog/mark-as-sold-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
-import { WhatsappButton } from '@shared/ui';
+import { UserName, WhatsappButton } from '@shared/ui';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { GramPipe } from '@shared/pipes/gram.pipe';
 import { getKaratFineness, getKaratLabel } from '@shared/utils/product-helpers';
@@ -83,6 +83,7 @@ type DetailItem =
     DrawerModule,
     DrawerScrollBlocker,
     Tooltip,
+    UserName,
     WhatsappButton,
   ],
 })

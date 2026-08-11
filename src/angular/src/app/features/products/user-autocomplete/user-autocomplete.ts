@@ -2,6 +2,7 @@ import { Component, inject, input, model, output } from '@angular/core';
 import type { FormValueControl } from '@angular/forms/signals';
 import { UsersService } from '@core/api/users/users.service';
 import { injectT } from '@core/i18n';
+import { UserName } from '@shared/ui';
 import { Observable } from 'rxjs';
 import { EntityAutocomplete, EntitySearchResult } from '../entity-autocomplete/entity-autocomplete';
 
@@ -16,7 +17,7 @@ import { EntityAutocomplete, EntitySearchResult } from '../entity-autocomplete/e
  */
 @Component({
   selector: 'app-user-autocomplete',
-  imports: [EntityAutocomplete],
+  imports: [EntityAutocomplete, UserName],
   templateUrl: './user-autocomplete.html',
 })
 export class UserAutocomplete implements FormValueControl<number | null> {
