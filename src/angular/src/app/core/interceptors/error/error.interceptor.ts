@@ -37,7 +37,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
           }
 
           // Business Logic Delegation
-          errorHandler.handle(error, parsedBody, req.url, suppression);
+          errorHandler.handle(error, parsedBody, suppression);
 
           // Rethrow the error (so components can also be notified)
           return throwError(() => error);

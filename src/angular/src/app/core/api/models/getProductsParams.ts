@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { Karat } from './karat';
 import type { MetalType } from './metalType';
 import type { PricingMode } from './pricingMode';
 import type { ProductState } from './productState';
@@ -19,6 +20,7 @@ export type GetProductsParams = {
   TenantId?: number;
   PricingMode?: PricingMode;
   MetalType?: MetalType;
+  Purity?: Karat;
   SoldByUserIds?: number[];
   SoldAfter?: string;
   SoldBefore?: string;

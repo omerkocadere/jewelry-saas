@@ -53,9 +53,12 @@ export async function submitToApi<T>(
   } catch (error) {
     const fieldErrors = fieldErrorsOf(error);
 
-    // Not a validation failure — a 500, a 409, or a lost connection. The global error
-    // interceptor already reports those, so the form only needs one neutral line.
-    if (!fieldErrors) return { kind: 'requestFailed' };
+    // Not a validation failure — a 500, a 409, or a lost connection. The interceptor already shows
+    // those in a toast or a dialog, so the form has nothing to add. Empty and not a message on
+    // purpose: an error on the form makes it invalid, and `submit()` skips the action while the form
+    // is invalid, so the next press of Save would do nothing at all. Callers still see failure —
+    // `[]` is truthy, so `if (failure) return failure` stops before the success toast.
+    if (!fieldErrors) return [];
 
     // One error per message. The backend already translated them, so `message` is shown as it
     // arrived. An error with no `fieldTree` goes to the form root, which is why every form here
@@ -64,10 +67,7 @@ export async function submitToApi<T>(
       texts.map((message) => ({ kind: 'server', message, fieldTree: fieldAt(form, path) })),
     );
 
-    // A 400 carrying `errors: {}` would otherwise yield an empty array, which callers see as truthy
-    // and return early on — so the submit stops with nothing shown at all: no message, no toast, no
-    // dialog closing, just a button that appears to do nothing. Fall back to the neutral line.
-    return messages.length > 0 ? messages : { kind: 'requestFailed' };
+    return messages;
   }
 }
 

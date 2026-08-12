@@ -28,6 +28,7 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
     public int? TenantId { get; init; }
     public PricingMode? PricingMode { get; init; }
     public MetalType? MetalType { get; init; }
+    public Karat? Purity { get; init; }
 
     /// <summary>Filter to products sold by any of these users (matches <c>Product.SoldByUserId</c>). Translates to SQL IN (...).</summary>
     public int[]? SoldByUserIds { get; init; }

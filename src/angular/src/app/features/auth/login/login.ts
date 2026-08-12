@@ -58,14 +58,15 @@ export class Login {
           try {
             await this.authService.login(this.credentials());
           } catch (error) {
-            // A rejected sign-in belongs to the form as a whole rather than to the email or the
-            // password: naming the wrong one would tell an attacker which half they already
-            // guessed. An error with no `fieldTree` lands on the form root.
-            const rejected = (error as { status?: number }).status === HttpStatusCode.Unauthorized;
-            return {
-              kind: 'credentials',
-              message: this.t(rejected ? 'authPage.invalidCredentials' : 'authPage.loginError'),
-            };
+            // 401 is the only failure this form owns. Everything else — a 400, the rate limiter, a
+            // dropped connection — already reaches the user through the error interceptor, and an
+            // empty result keeps it off the form so Sign in still works on the next press.
+            if ((error as { status?: number }).status !== HttpStatusCode.Unauthorized) return [];
+
+            // The rejection belongs to the form as a whole rather than to the email or the password:
+            // naming the wrong one would tell an attacker which half they already guessed. An error
+            // with no `fieldTree` lands on the form root.
+            return { kind: 'credentials', message: this.t('authPage.invalidCredentials') };
           }
 
           // The session is established, so a navigation failure must not read as a failed sign-in.

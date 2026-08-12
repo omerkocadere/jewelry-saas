@@ -197,6 +197,19 @@
           class="w-full"
         />
 
+        <p-select
+          [formField]="filterForm.purity"
+          [options]="purityGroups()"
+          [group]="true"
+          optionLabel="label"
+          optionValue="value"
+          optionGroupLabel="label"
+          optionGroupChildren="items"
+          [placeholder]="t('productList.purityFilter')"
+          [showClear]="true"
+          class="w-full"
+        />
+
         <!-- SuperAdmin Tenant Filter. Not [formField]: switching tenant clears the store and the
              three user filters in the same write, which needs the change event. -->
         @if (sessionStore.isSuperAdmin()) {

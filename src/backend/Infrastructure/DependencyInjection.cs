@@ -22,7 +22,17 @@ public static class DependencyInjection
     )
     {
         services.AddCachingServices();
-        services.AddDefaultAWSOptions(configuration.GetAWSOptions());
+
+        // Dual-stack endpoints (s3.dualstack.{region}.amazonaws.com) rather than the default
+        // s3.{region}.amazonaws.com. Since 2026-08-11 a Türk Telekom (AS9121) middlebox intercepts TLS
+        // to the plain eu-north-1 S3 hostname and answers the ClientHello with a plaintext HTTP 307 to
+        // its own landing page, so every upload fails with "Cannot determine the frame size or a
+        // corrupted frame was received". The filter keys on the SNI hostname, and the dual-stack name is
+        // not on its list. Same bucket, region, data and cost; the dual-stack hostname also publishes A
+        // records, so IPv4-only hosts reach it unchanged. Revert once the carrier clears the block.
+        var awsOptions = configuration.GetAWSOptions();
+        awsOptions.DefaultClientConfig.UseDualstackEndpoint = true;
+        services.AddDefaultAWSOptions(awsOptions);
         services.AddInfrastructureServices();
         services.AddInfrastructureOptions();
         services.AddLocalizationServices();

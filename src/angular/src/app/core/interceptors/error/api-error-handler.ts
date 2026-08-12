@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { Router } from '@angular/router';
-import { ErrorCodes, isCredentialEndpoint } from '@core/constants';
+import { ErrorCodes } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { GlobalDialogHelper, ToastHelper } from '@core/ui';
 import type { AlertSeverity } from '@core/constants';
@@ -22,20 +22,11 @@ export class ApiErrorHandler {
   readonly #router = inject(Router);
   readonly #t = injectT();
 
-  handle(
-    error: HttpErrorResponse,
-    parsedBody: ApiProblem,
-    url: string,
-    suppression: ErrorSuppression = 'none',
-  ): void {
+  handle(error: HttpErrorResponse, parsedBody: ApiProblem, suppression: ErrorSuppression = 'none'): void {
     const detail = parsedBody.detail ?? '';
 
-    // A URL heuristic, not a suppression level: the login form shows credential errors itself, but a
-    // 500 from the login endpoint still deserves a dialog — so it gates toasts only.
-    const isAccountRequest = isCredentialEndpoint(url);
-
     const showToast = (body: string, title: string) => {
-      if (!isAccountRequest && suppression !== 'all') this.#toast.error(body, title);
+      if (suppression !== 'all') this.#toast.error(body, title);
     };
 
     const showDialog = (title: string, body: string, severity?: AlertSeverity) => {
@@ -57,7 +48,8 @@ export class ApiErrorHandler {
 
       case HttpStatusCode.Unauthorized: // 401
         // auth.interceptor owns 401 alone: clear session, log out, redirect, broadcast cross-tab.
-        // It runs after this one, so anything here would half-log-out the user.
+        // It runs after this one, so anything here would half-log-out the user. That silence is
+        // also what leaves a rejected sign-in to the login form, which is the one failure it owns.
         break;
 
       case HttpStatusCode.PaymentRequired: // 402
