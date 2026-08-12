@@ -25,8 +25,7 @@ export class ValidationMessage {
 
   /**
    * `field` is the label to name in the message. It is optional because form-level errors have no
-   * field to name — those are `server` errors, which carry their own `message` and return above, or
-   * `requestFailed`, whose text has no `{{field}}` placeholder.
+   * field to name — those are `server` errors, which carry their own `message` and return above.
    */
   resolve(error: ValidationError, field?: string): string {
     if (error.message) return error.message;

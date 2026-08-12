@@ -1,0 +1,21 @@
+# app.kuyumsmart.com.tr is the SaaS login/dashboard subdomain — not the marketing site
+# (kuyumsmart.com.tr, separate repo). Only public, unauthenticated routes are crawlable;
+# everything behind authGuard/canManageStoreGuard/adminGuard/superAdminGuard is blocked so
+# crawl budget isn't spent on 10+ paths that all resolve to the same gated shell for an
+# anonymous crawler. See src/angular/src/app/app.routes.ts for the source of truth.
+#
+# No sitemap: there is no public content meant to be discovered beyond the entry points
+# already reachable from the root/login.
+
+User-agent: *
+Disallow: /home
+Disallow: /profile
+Disallow: /payment
+Disallow: /products
+Disallow: /ai-studio
+Disallow: /inventory
+Disallow: /transfers
+Disallow: /platform
+Disallow: /admin
+Disallow: /kiosk
+Disallow: /landing

@@ -15,6 +15,9 @@ public static class LogCodes
     /// <summary>Product created successfully.</summary>
     public const string ProductCreated = "PROD-CREATE";
 
+    /// <summary>Product creation rolled back because its images could not be stored.</summary>
+    public const string ProductCreateRolledBack = "PROD-CREATE-FAIL";
+
     /// <summary>Product sold (inventory stock decremented).</summary>
     public const string ProductSold = "PROD-SOLD";
 

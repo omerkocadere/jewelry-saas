@@ -33,6 +33,7 @@ public interface IProductFilter : IProductAuditFilter
     bool? IsPublic { get; }
     PricingMode? PricingMode { get; }
     MetalType? MetalType { get; }
+    Karat? Purity { get; }
     int[]? SoldByUserIds { get; }
     DateTimeOffset? SoldAfter { get; }
     DateTimeOffset? SoldBefore { get; }

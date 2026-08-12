@@ -251,7 +251,7 @@ if (error.headers.get("X-Session-Takeover") === "true") {
 authService.logout();
 ```
 
-The `isCredentialEndpoint()` guard (`@core/constants`, shared with `ApiErrorHandler`) covers `/api/Users/identity/*`, `/api/Users/login` and `/api/Users/register` so that credential errors from the login form are not misinterpreted as session expiry and do not trigger automatic logout.
+The `isCredentialEndpoint()` guard (`@core/constants`, used by `auth.interceptor` only) covers `/api/Users/identity/*`, `/api/Users/login` and `/api/Users/register` so that credential errors from the login form are not misinterpreted as session expiry and do not trigger automatic logout.
 
 ### Auth manager login call
 

@@ -1,5 +1,6 @@
 import type { Karat, MetalType, PricingMode, ProductState } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
+import type { SelectItemGroup } from 'primeng/api';
 import { TagSeverity } from 'primeng/types/tag';
 
 export interface KaratOption {
@@ -60,6 +61,25 @@ export function getKaratFinenessMark(karat: Karat): number {
 export function getKaratLabel(purity: Karat | null | undefined): string {
   if (purity == null) return '';
   return KARAT_OPTIONS.find((k) => k.value === purity)?.label ?? purity;
+}
+
+/**
+ * Numeric form of a purity value ("14" for '14K') — what `Enum.TryParse` needs (see `Karat.cs`),
+ * not the JSON string form ("14K") every response body uses.
+ */
+export function getKaratNumericValue(purity: Karat | null | undefined): number | undefined {
+  if (purity == null) return undefined;
+  return KARAT_OPTIONS.find((k) => k.value === purity)?.numericValue;
+}
+
+/**
+ * Converts a purity value to the wire format the backend's query binding expects — the same
+ * numeric value as {@link getKaratNumericValue}, as a `Karat`-typed string so `GetProductsParams`/
+ * `ExportProductsParams` stay correctly typed while actually carrying the numeric string at runtime.
+ */
+export function toKaratQueryValue(purity: Karat | null | undefined): Karat | undefined {
+  const numericValue = getKaratNumericValue(purity);
+  return numericValue === undefined ? undefined : (String(numericValue) as Karat);
 }
 
 /**
@@ -154,6 +174,20 @@ export function getMetalTypeOptions(t: TranslateFn): { label: string; value: Met
     label: t(METAL_TYPE_KEY[value]),
     value,
   }));
+}
+
+/** Purity filter options, grouped by metal type — same two groups as `p-select [group]="true"` expects. */
+export function getPurityFilterGroups(t: TranslateFn): SelectItemGroup[] {
+  return [
+    {
+      label: t(METAL_TYPE_KEY.Gold),
+      items: KARAT_OPTIONS.filter((k) => k.metalType === 'Gold'),
+    },
+    {
+      label: t(METAL_TYPE_KEY.Silver),
+      items: KARAT_OPTIONS.filter((k) => k.metalType === 'Silver'),
+    },
+  ];
 }
 
 export function getProductStateOptions(t: TranslateFn): { label: string; value: ProductState }[] {

@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { ExportFormat } from './exportFormat';
+import type { Karat } from './karat';
 import type { MetalType } from './metalType';
 import type { PricingMode } from './pricingMode';
 import type { ProductState } from './productState';
@@ -20,6 +21,7 @@ export type ExportProductsParams = {
   TenantId?: number;
   PricingMode?: PricingMode;
   MetalType?: MetalType;
+  Purity?: Karat;
   SoldByUserIds?: number[];
   SoldAfter?: string;
   SoldBefore?: string;

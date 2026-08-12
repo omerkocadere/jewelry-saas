@@ -4,7 +4,7 @@ import type { InventoryScanProductType, Karat, MetalType } from '@core/api/model
 import { injectT, LanguageManager } from '@core/i18n';
 import { GramPipe } from '@shared/pipes/gram.pipe';
 import { StatAccent, StatCard, StatIcon } from '@shared/ui';
-import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
+import { getKaratNumericValue } from '@shared/utils/product-helpers';
 
 export interface InventorySummaryCardData {
   title: string;
@@ -74,8 +74,8 @@ export class InventorySummaryCard {
 
     const sorted = [...visible].sort((a, b) => {
       if (a.metalType !== b.metalType) return a.metalType === 'Gold' ? -1 : 1;
-      const aNum = KARAT_OPTIONS.find((k) => k.value === a.purity)?.numericValue ?? 0;
-      const bNum = KARAT_OPTIONS.find((k) => k.value === b.purity)?.numericValue ?? 0;
+      const aNum = getKaratNumericValue(a.purity) ?? 0;
+      const bNum = getKaratNumericValue(b.purity) ?? 0;
       return bNum - aNum;
     });
 

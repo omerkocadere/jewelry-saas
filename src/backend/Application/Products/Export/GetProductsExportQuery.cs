@@ -18,6 +18,7 @@ public sealed record GetProductsExportQuery : IQuery<byte[]>, ITenantScoped, IPr
     public int? TenantId { get; init; }
     public PricingMode? PricingMode { get; init; }
     public MetalType? MetalType { get; init; }
+    public Karat? Purity { get; init; }
     public int[]? SoldByUserIds { get; init; }
     public DateTimeOffset? SoldAfter { get; init; }
     public DateTimeOffset? SoldBefore { get; init; }

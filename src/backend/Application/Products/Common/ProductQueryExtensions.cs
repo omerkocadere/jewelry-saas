@@ -65,10 +65,8 @@ public static class ProductQueryExtensions
             .WhereIf(filter.State, p => p.State == filter.State!.Value)
             .WhereIf(filter.IsPublic, p => p.IsPublic == filter.IsPublic!.Value)
             .WhereIf(filter.PricingMode, p => p.PricingMode == filter.PricingMode!.Value)
-            .WhereIf(
-                filter.MetalType,
-                p => p.PricingMode == PricingMode.GramBased && p.MetalType == filter.MetalType!.Value
-            )
+            .WhereIf(filter.MetalType, p => p.MetalType == filter.MetalType!.Value)
+            .WhereIf(filter.Purity, p => p.Purity == filter.Purity!.Value)
             .WhereIf(filter.SoldByUserIds, p => filter.SoldByUserIds!.Contains(p.SoldByUserId!.Value))
             .WhereIf(filter.SoldAfter, p => p.SoldAt >= filter.SoldAfter!.Value)
             .WhereIf(filter.SoldBefore, p => p.SoldAt < filter.SoldBefore!.Value.AddDays(1))

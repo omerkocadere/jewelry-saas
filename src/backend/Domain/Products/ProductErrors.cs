@@ -116,6 +116,14 @@ public static class ProductErrors
             id
         );
 
+    /// <summary>
+    /// The images uploaded but their rows could not be written, so the product was rolled back.
+    /// </summary>
+    public static readonly Error ImagesNotStored = Error.Failure(
+        "Product.Create.ImagesNotStored",
+        "The product images could not be stored."
+    );
+
     public static Error ImageDeletionPartialFailure(int failedCount, int totalCount) =>
         Error.Failure(
             "Product.Update.ImageDeletionPartialFailure",

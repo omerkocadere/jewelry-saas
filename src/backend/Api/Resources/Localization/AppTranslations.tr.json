@@ -9,6 +9,7 @@
   "Product.CustomBarcodeAlreadyExists": "'{0}' barkodlu bir ürün zaten mevcut.",
   "Product.Update.CategoryNotFound": "Kategori bulunamadı.",
   "Product.Create.StoreNotFound": "Mağaza bulunamadı.",
+  "Product.Create.ImagesNotStored": "Ürün görselleri kaydedilemedi.",
   "Product.MeasurementValue.Required": "Bu kategori için ölçü değeri zorunludur.",
   "Product.MeasurementValue.OutOfRange": "Ölçü değeri {0} ile {1} arasında olmalıdır.",
   "Product.Update.ImageNotFound": "{0} numaralı resim kalan resimler arasında bulunamadı.",

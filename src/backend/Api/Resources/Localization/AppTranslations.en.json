@@ -9,6 +9,7 @@
   "Product.CustomBarcodeAlreadyExists": "A product with barcode '{0}' already exists.",
   "Product.Update.CategoryNotFound": "Category not found.",
   "Product.Create.StoreNotFound": "Store not found.",
+  "Product.Create.ImagesNotStored": "The product images could not be stored.",
   "Product.MeasurementValue.Required": "Measurement value is required for this category.",
   "Product.MeasurementValue.OutOfRange": "Measurement value must be between {0} and {1}.",
   "Product.Update.ImageNotFound": "Image with ID {0} was not found in remaining images.",

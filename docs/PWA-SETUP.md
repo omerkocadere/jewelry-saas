@@ -36,20 +36,17 @@ angular/
 ├── public/
 │   ├── manifest.webmanifest          ← PWA kimlik kartı
 │   ├── favicon/
-│   │   ├── favicon.svg               ← Modern browser favicon (vektörel)
 │   │   ├── favicon.ico               ← Eski browser fallback
 │   │   ├── favicon-96x96.png         ← Üçüncü taraf araçlar, Android eski
 │   │   ├── apple-touch-icon.png      ← iOS/iPadOS home screen ikonu
-│   │   ├── web-app-manifest-192x192.png  ← Home screen ikon
-│   │   ├── web-app-manifest-512x512.png  ← Splash screen ikon
-│   │   └── site.webmanifest          ← realfavicongenerator artığı (kullanılmıyor)
+│   │   ├── icon-192.png              ← Home screen ikonu (any)
+│   │   ├── icon-512.png              ← Splash screen ikonu (any)
+│   │   └── web-app-manifest-512x512.png  ← Maskable ikon (Android adaptive icon)
 │   └── screenshots/
-│       └── screenshot.png            ← Kurulum dialog'u önizlemesi (1920x1080)
+│       └── login.webp                ← Kurulum dialog'u önizlemesi (1920x869)
 └── src/
     └── index.html                    ← PWA meta tag'leri + favicon link'leri
 ```
-
-> `favicon/site.webmanifest` dosyası realfavicongenerator.net'ten kalan bir artıktır. Uygulama tarafından referans edilmez — `public/manifest.webmanifest` kullanılır.
 
 ---
 
@@ -59,15 +56,16 @@ angular/
 
 ```html
 <title>KuyumSmart</title>
-<meta name="description" content="Kuyumcu Mağaza Yönetim Sistemi" />
-<meta name="theme-color" content="#af8c6d" />
+<meta name="description" content="Kuyumcu Programı" />
+<!-- Kept in sync with the page background by ThemeManager, so the mobile browser chrome
+     matches the active colour scheme. -->
+<meta name="theme-color" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="KuyumSmart" />
 <link rel="manifest" href="manifest.webmanifest" />
-<link rel="icon" type="image/svg+xml" href="favicon/favicon.svg" />
-<link rel="icon" type="image/x-icon" href="favicon/favicon.ico" />
+<link rel="icon" type="image/x-icon" href="favicon/favicon.ico" sizes="16x16 32x32" />
 <link rel="icon" type="image/png" sizes="96x96" href="favicon/favicon-96x96.png" />
 <link rel="apple-touch-icon" href="favicon/apple-touch-icon.png" />
 ```
@@ -78,13 +76,15 @@ angular/
 
 Browser sekme başlığı. "Add to Home Screen" dialog'unda ve tarayıcı geçmişinde de görünür.
 
-#### `<meta name="description" content="Kuyumcu Mağaza Yönetim Sistemi" />`
+#### `<meta name="description" content="Kuyumcu Programı" />`
 
 SEO (Google arama snippet'i) ve bazı tarayıcıların kurulum dialog'unda gösterdiği açıklama.
 
-#### `<meta name="theme-color" content="#af8c6d" />`
+#### `<meta name="theme-color" />`
 
-Android Chrome'da adres çubuğunun ve üst bar'ın rengini boyar. `#af8c6d` projenin muted gold tonuyla uyumludur.
+Android Chrome'da adres çubuğunun ve üst bar'ın rengini boyar. `content` sabit değil —
+`ThemeManager` sayfanın arka plan rengiyle senkron tutar, böylece tarayıcı chrome'u aktif renk
+şemasıyla eşleşir.
 
 #### `<meta name="mobile-web-app-capable" content="yes" />`
 
@@ -108,12 +108,11 @@ Browser'a "bu uygulamanın PWA kimlik kartı şurada" der. Bu olmadan manifest d
 
 #### Favicon Link'leri
 
-| Tag                                                                                   | Amaç                                                                                                                                       |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `<link rel="icon" type="image/svg+xml" href="favicon/favicon.svg" />`                 | Modern browser'lar (Chrome 80+, Firefox 41+, Edge 80+). Vektörel, tüm boyutlara ölçeklenir.                                                |
-| `<link rel="icon" type="image/x-icon" href="favicon/favicon.ico" />`                  | Eski browser fallback (IE11, eski Edge).                                                                                                   |
-| `<link rel="icon" type="image/png" sizes="96x96" href="favicon/favicon-96x96.png" />` | Android eski browser'lar, site önizleme araçları, thumbnail oluşturucular.                                                                 |
-| `<link rel="apple-touch-icon" href="favicon/apple-touch-icon.png" />`                 | iOS/iPadOS home screen ikonu. Safari 16.4+ manifest `icons`'ı da okur, ancak bu tag eski sürümler ve non-PWA bookmark'lar için gereklidir. |
+| Tag                                                                                    | Amaç                                                                                                                                       |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `<link rel="icon" type="image/x-icon" href="favicon/favicon.ico" sizes="16x16 32x32" />` | Eski browser fallback (IE11, eski Edge) ve modern browser'ların sekme ikonu.                                                              |
+| `<link rel="icon" type="image/png" sizes="96x96" href="favicon/favicon-96x96.png" />`    | Android eski browser'lar, site önizleme araçları, thumbnail oluşturucular.                                                                 |
+| `<link rel="apple-touch-icon" href="favicon/apple-touch-icon.png" />`                    | iOS/iPadOS home screen ikonu. Safari 16.4+ manifest `icons`'ı da okur, ancak bu tag eski sürümler ve non-PWA bookmark'lar için gereklidir. |
 
 ```
 Android ekosistemi → manifest.webmanifest icons[] → ikon alır           ✅
@@ -125,18 +124,20 @@ Apple ekosistemi   → manifest icons (16.4+) + apple-touch-icon fallback  ✅
 ```html
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="preconnect" href="https://d3imt6smofqsnj.cloudfront.net" />
 <link
-  href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap"
+  href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap"
   rel="stylesheet"
 />
 ```
 
-| Font                 | Kullanım                             | CSS Variable   |
-| -------------------- | ------------------------------------ | -------------- |
-| **Outfit**           | Sans-serif, UI metin                 | `--font-sans`  |
-| **Playfair Display** | Serif, başlıklar ve premium vurgular | `--font-serif` |
+| Font          | Kullanım              | CSS Variable  |
+| ------------- | ---------------------- | ------------- |
+| **Outfit**    | Sans-serif, UI metin   | `--font-sans` |
 
-`preconnect` ile DNS + TLS handshake önceden tamamlanır, font yüklemesi hızlanır.
+`preconnect` ile DNS + TLS handshake önceden tamamlanır, font yüklemesi hızlanır. Görsel CDN'e
+(`d3imt6smofqsnj.cloudfront.net`) giden preconnect `crossorigin` almaz — görseller düz `<img src>`
+ile yüklenir, bu CORS'suz bir istektir ve anonim bağlantıyı yeniden kullanmaz.
 
 ---
 
@@ -159,14 +160,14 @@ Apple ekosistemi   → manifest icons (16.4+) + apple-touch-icon fallback  ✅
   "lang": "tr",
   "icons": [
     {
-      "src": "favicon/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "favicon/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "favicon/web-app-manifest-192x192.png",
-      "sizes": "192x192",
+      "src": "favicon/icon-512.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
@@ -174,16 +175,16 @@ Apple ekosistemi   → manifest icons (16.4+) + apple-touch-icon fallback  ✅
       "src": "favicon/web-app-manifest-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "maskable"
     }
   ],
   "screenshots": [
     {
-      "src": "screenshots/screenshot.png",
-      "sizes": "1920x1080",
-      "type": "image/png",
+      "src": "screenshots/login.webp",
+      "sizes": "1920x869",
+      "type": "image/webp",
       "form_factor": "wide",
-      "label": "KuyumSmart Dashboard"
+      "label": "KuyumSmart giriş ekranı"
     }
   ]
 }
@@ -234,7 +235,10 @@ Splash screen arka planı (uygulama ilk açılırken ikon yüklenene kadar gör�
 
 Android için adres çubuğu rengi. `#e2ba6b` — altın/champagne tonu, markayla uyumlu.
 
-> **Not:** `index.html`'deki `<meta name="theme-color">` (`#af8c6d`) ve manifest'teki `theme_color` (`#e2ba6b`) farklıdır. Normal browser sekmesinde meta tag geçerlidir; uygulama kurulup standalone modda açıldığında manifest'teki `theme_color` kullanılır.
+> **Not:** `index.html`'deki `<meta name="theme-color">` içeriği `ThemeManager` tarafından aktif sayfa
+> rengiyle senkron tutulur; manifest'teki `theme_color` (`#e2ba6b`) ise sabittir. Normal browser
+> sekmesinde meta tag geçerlidir; uygulama kurulup standalone modda açıldığında manifest'teki
+> `theme_color` kullanılır.
 
 #### `lang`
 
@@ -242,22 +246,24 @@ Erişilebilirlik (screen reader'lar) ve SEO için. `"tr"` → Türkçe.
 
 #### `icons`
 
-Tüm ikonlar `"purpose": "any"` — şeffaf arka planla, kendi şeklinde gösterilir.
+`icon-192.png` ve `icon-512.png` `"purpose": "any"` — şeffaf arka planla, kendi şeklinde gösterilir.
+`web-app-manifest-512x512.png` `"purpose": "maskable"` — Android adaptive icon güvenli alanı (safe
+zone) içine sığacak şekilde hazırlanmış, arka planı doldurur.
 
-| Dosya                          | Boyut              | Kullanım                                     |
-| ------------------------------ | ------------------ | -------------------------------------------- |
-| `favicon.svg`                  | Vektörel (`"any"`) | Modern browser'lar, tüm boyutlara ölçeklenir |
-| `web-app-manifest-192x192.png` | 192×192            | Home screen ikonu (minimum gereksinim)       |
-| `web-app-manifest-512x512.png` | 512×512            | Splash screen, yüksek DPI ekranlar           |
+| Dosya                          | Boyut   | Kullanım                                           |
+| ------------------------------- | ------- | --------------------------------------------------- |
+| `icon-192.png`                  | 192×192 | Home screen ikonu, `purpose: any`                    |
+| `icon-512.png`                  | 512×512 | Splash screen, yüksek DPI ekranlar, `purpose: any`   |
+| `web-app-manifest-512x512.png`  | 512×512 | Android adaptive icon, `purpose: maskable`           |
 
 #### `screenshots`
 
 Chrome 109+'da kurulum dialog'unda önizleme gösterir.
 
-| Alan          | Değer       | Açıklama                           |
-| ------------- | ----------- | ---------------------------------- |
-| `form_factor` | `"wide"`    | Yatay (landscape) — tablet/desktop |
-| `sizes`       | `1920x1080` | Full HD önizleme                   |
+| Alan          | Değer      | Açıklama                           |
+| ------------- | ---------- | ----------------------------------- |
+| `form_factor` | `"wide"`   | Yatay (landscape) — tablet/desktop |
+| `sizes`       | `1920x869` | Giriş ekranı önizlemesi            |
 
 ---
 
@@ -265,15 +271,14 @@ Chrome 109+'da kurulum dialog'unda önizleme gösterir.
 
 Kaynak: [realfavicongenerator.net](https://realfavicongenerator.net)
 
-| Dosya                                  | Kullanım                                                |
-| -------------------------------------- | ------------------------------------------------------- |
-| `favicon/favicon.svg`                  | Modern browser'lar (vektörel, tüm boyutlara ölçeklenir) |
-| `favicon/favicon.ico`                  | Eski browser'lar, geriye dönük uyumluluk                |
-| `favicon/favicon-96x96.png`            | Android eski browser'lar, site önizleme araçları        |
-| `favicon/apple-touch-icon.png`         | iOS/iPadOS home screen ikonu                            |
-| `favicon/web-app-manifest-192x192.png` | PWA home screen ikonu                                   |
-| `favicon/web-app-manifest-512x512.png` | PWA splash screen ikonu                                 |
-| `favicon/site.webmanifest`             | ⚠️ realfavicongenerator artığı — kullanılmıyor          |
+| Dosya                                  | Kullanım                                                  |
+| --------------------------------------- | ---------------------------------------------------------- |
+| `favicon/favicon.ico`                  | Sekme ikonu, eski browser fallback (geriye dönük uyumluluk) |
+| `favicon/favicon-96x96.png`            | Android eski browser'lar, site önizleme araçları           |
+| `favicon/apple-touch-icon.png`         | iOS/iPadOS home screen ikonu                               |
+| `favicon/icon-192.png`                 | PWA home screen ikonu (`purpose: any`)                     |
+| `favicon/icon-512.png`                 | PWA splash screen ikonu (`purpose: any`)                   |
+| `favicon/web-app-manifest-512x512.png` | Android adaptive icon (`purpose: maskable`)                |
 
 ---
 

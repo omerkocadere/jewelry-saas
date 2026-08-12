@@ -55,6 +55,7 @@ import {
   deriveWorkmanshipFromCost,
   fromMilyem,
   getKaratFinenessMark,
+  getKaratNumericValue,
   getMetalTypeOptions,
   getPricingModeOptions,
   getProductStateOptions,
@@ -654,9 +655,7 @@ export class ProductFormDialog {
     append('metalType', f.metalType);
 
     if (f.pricingMode === 'GramBased') {
-      // Numeric karat (e.g. '8' for '8K') — Enum.TryParse needs numeric, not JsonStringEnumMemberName.
-      const opt = f.purity ? KARAT_OPTIONS.find((k) => k.value === f.purity) : undefined;
-      if (opt) append('purity', opt.numericValue);
+      append('purity', getKaratNumericValue(f.purity));
       append('grossWeight', f.grossWeight);
       append('netWeight', f.netWeight);
       append('workmanship', fromMilyem(f.workmanship));

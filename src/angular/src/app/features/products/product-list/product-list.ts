@@ -2,11 +2,12 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, LOCALE_ID, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { disabled, form, max, maxLength, min } from '@angular/forms/signals';
+import { form, max, maxLength, min } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import type {
   ExportProductsParams,
   GetProductsParams,
+  Karat,
   MetalType,
   PricingMode,
   ProductState,
@@ -45,6 +46,8 @@ import {
   getProductStateLabel,
   getProductStateOptions,
   getProductStateSeverity,
+  getPurityFilterGroups,
+  toKaratQueryValue,
 } from '@shared/utils/product-helpers';
 import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
@@ -103,6 +106,7 @@ function defaultFilters(storeId: number | null) {
     tenantId: null as number | null,
     pricingMode: null as PricingMode | null,
     metalType: null as MetalType | null,
+    purity: null as Karat | null,
     soldByUserIds: [] as number[],
     soldAtRange: null as DateRange,
     soldPriceMin: null as number | null,
@@ -191,23 +195,18 @@ export class ProductList {
     max(path.soldPriceMax, MAX_MONEY_AMOUNT);
     min(path.measurementValue, 0);
     max(path.measurementValue, 999.99);
-    disabled(path.metalType, { when: ({ valueOf }) => valueOf(path.pricingMode) !== 'GramBased' });
   });
 
   /**
-   * What the table filters by — the model, minus the two things that must not reach the query.
-   *
-   * `metalType` only means anything for GramBased pricing, and `disabled()` is a UI flag that never
-   * clears a value, so it is dropped here rather than nulled in the model; switching back to
-   * GramBased then restores the user's pick. A half-picked date range reads as unset because
-   * `p-datepicker` emits `[start, null]` after the first click, and neither the query, the active
-   * filter badge nor the page reset should move on a range the user is still choosing.
+   * What the table filters by — the model, minus what must not reach the query as-is. A
+   * half-picked date range reads as unset because `p-datepicker` emits `[start, null]` after the
+   * first click, and neither the query, the active filter badge nor the page reset should move on
+   * a range the user is still choosing.
    */
   private readonly criteria = computed(() => {
     const f = this.filters();
     return {
       ...f,
-      metalType: f.pricingMode === 'GramBased' ? f.metalType : null,
       soldAtRange: completeRangeOnly(f.soldAtRange),
       createdAtRange: completeRangeOnly(f.createdAtRange),
       lastModifiedAtRange: completeRangeOnly(f.lastModifiedAtRange),
@@ -312,6 +311,7 @@ export class ProductList {
       TenantId: f.tenantId,
       PricingMode: f.pricingMode,
       MetalType: f.metalType,
+      Purity: toKaratQueryValue(f.purity),
       SoldByUserIds: f.soldByUserIds,
       SoldAfter: sold?.after,
       SoldBefore: sold?.before,
@@ -335,6 +335,7 @@ export class ProductList {
   ]);
   readonly pricingModeOptions = computed(() => getPricingModeOptions(this.t));
   readonly metalTypeOptions = computed(() => getMetalTypeOptions(this.t));
+  readonly purityGroups = computed(() => getPurityFilterGroups(this.t));
 
   // ── Layout helpers ────────────────────────────────────────────
   readonly viewMode = signal<'table' | 'grid'>('table');

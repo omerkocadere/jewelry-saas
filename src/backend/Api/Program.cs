@@ -126,6 +126,10 @@ app.UseAiStudioBackgroundJobs();
 app.MapEndpoints(typeof(Program).Assembly);
 app.MapHealthCheckEndpoints();
 
+// SEO: route-specific <title>/<meta description> for a few public entry points (/login,
+// /register), read raw by crawlers that don't execute JS. Must precede the SPA fallback below.
+app.UseSeoTitleOverrides();
+
 // SPA fallback routing - for Angular client-side routes
 // Creates the lowest priority (int.MaxValue) endpoint with the pattern {*path:nonfile}
 // Returns index.html when directly accessing or refreshing Angular routes

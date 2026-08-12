@@ -207,14 +207,22 @@ internal sealed partial class CreateProductCommandHandler(
         var productId = createResult.Value;
 
         // ── 7. Phase 2 — upload images and attach them to the now-committed product ──
-        // Trade-off: if S3 is unreachable the product exists without images (a valid state — images are
-        // optional) and the caller gets a clear error to retry the image add. No orphaned objects: a failed
-        // upload or row-write deletes whatever made it to S3.
+        // If this fails the product is removed again, so a create is all-or-nothing from the caller's side.
+        // Leaving it in place used to mean the user was told the save failed while the product was in their
+        // list, and creating it again was the obvious next move. No orphaned objects either: a failed upload
+        // or row-write deletes whatever made it to S3.
         if (request.Images?.Count > 0)
         {
             var attachResult = await UploadAndAttachImagesAsync(productId, request.Images, cancellationToken);
             if (attachResult.IsFailure)
+            {
+                // ExecuteDeleteAsync, not Remove: SoftDeleteInterceptor would turn a tracked delete into
+                // IsDeleted = true and leave the product sitting in the tenant's trash. Safe here because it
+                // runs outside ExecuteInTransactionAsync, which the execution strategy may replay.
+                await context.Products.Where(p => p.Id == productId).ExecuteDeleteAsync(CancellationToken.None);
+                LogProductRolledBack(LogCodes.ProductCreateRolledBack, tenantId, productId, attachResult.Error.Code);
                 return Result.Failure<int>(attachResult.Error);
+            }
         }
 
         // ── 8. Telemetry ───────────────────────────────────────────────────────
@@ -293,12 +301,16 @@ internal sealed partial class CreateProductCommandHandler(
         {
             await context.SaveChangesAsync(cancellationToken);
         }
-        catch
+        catch (Exception ex)
         {
-            // The product is already committed but the image rows didn't persist — delete the uploaded
-            // objects so they don't orphan, then surface the failure.
-            await ProductImageService.DeleteProductImagesAsync(keys, cancellationToken);
-            throw;
+            // Delete the uploaded objects so they don't orphan, then report a failure rather than throwing:
+            // the caller rolls the product back on a failed Result, and an exception would skip that and
+            // leave the product behind with no images.
+            // CancellationToken.None: the write may have failed because of a cancellation, and the cleanup
+            // must still run rather than abort on the same token.
+            await ProductImageService.DeleteProductImagesAsync(keys, CancellationToken.None);
+            LogImageRowsFailed(ex, productId);
+            return Result.Failure(ProductErrors.ImagesNotStored);
         }
 
         return Result.Success();
@@ -310,4 +322,15 @@ internal sealed partial class CreateProductCommandHandler(
         SkipEnabledCheck = true
     )]
     private partial void LogProductCreated(string logCode, int tenantId, int productId, string code, int imageCount);
+
+    /// <summary>The images failed, so the product was deleted again. The only record that it ever existed.</summary>
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Product rolled back, images could not be stored [{LogCode}] — TenantId: {TenantId}, ProductId: {ProductId}, Reason: {ErrorCode}"
+    )]
+    private partial void LogProductRolledBack(string logCode, int tenantId, int productId, string errorCode);
+
+    /// <summary>Carries the exception: unlike a storage outage, a failed row write is not self-explanatory.</summary>
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to write image rows for product {ProductId}")]
+    private partial void LogImageRowsFailed(Exception exception, int productId);
 }
