@@ -65,12 +65,6 @@ public static class ProductQueryExtensions
             .WhereIf(filter.State, p => p.State == filter.State!.Value)
             .WhereIf(filter.IsPublic, p => p.IsPublic == filter.IsPublic!.Value)
             .WhereIf(filter.PricingMode, p => p.PricingMode == filter.PricingMode!.Value)
-            // MetalType and Purity only mean anything for GramBased pricing; that check is shared
-            // rather than repeated per-filter so it appears once in the generated SQL.
-            .WhereIf(
-                filter.MetalType is not null || filter.Purity is not null,
-                p => p.PricingMode == PricingMode.GramBased
-            )
             .WhereIf(filter.MetalType, p => p.MetalType == filter.MetalType!.Value)
             .WhereIf(filter.Purity, p => p.Purity == filter.Purity!.Value)
             .WhereIf(filter.SoldByUserIds, p => filter.SoldByUserIds!.Contains(p.SoldByUserId!.Value))
