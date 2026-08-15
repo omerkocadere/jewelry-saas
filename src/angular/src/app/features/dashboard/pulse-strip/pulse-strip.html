@@ -1,0 +1,67 @@
+<div class="space-y-3">
+  <!-- No heading of its own. It used to carry one ("Nabız") directly under the section's own
+       ("Satışlar"), and two headings stacked with nothing between them named the same block twice.
+       What is left is the selector, in the shape the trend's "Aralık" and the rhythm chart's own
+       control already use on this page: an amber label and the buttons, right-aligned over the
+       thing they drive. -->
+  <app-selector-field
+    class="justify-end"
+    labelId="dashboard-period"
+    [label]="t('reports.pulse.periodLabel')"
+    [options]="periodOptions()"
+    [(value)]="period"
+  />
+
+  <!-- Column count follows the tile count — see `CardGrid`. The rate tiles drop out before the first
+       sale and the intake card drops while the inventory half is loading, so this row is anywhere
+       from three tiles to six. -->
+  <div [appCardGrid]="cards().length + leaders().length">
+    <!-- `track $index`, not `track card.title`: the titles carry the selected metric and period now,
+         so tracking by title would tear down and rebuild every card on each click. The positions are
+         fixed — the rate tiles first, then sold, then added. -->
+    @for (card of cards(); track $index) {
+      <app-summary-card [data]="card" />
+    }
+
+    <!-- The two leader cards are built on `StatCard` rather than `SummaryCard`: their headline is a
+         name, and that component's headline is a formatted number. Same shell, same accents, same
+         padding, and the same title-over-everything layout — only the content differs. -->
+    @for (entry of leaders(); track entry.icon) {
+      <app-stat-card #sc="statCard" [color]="entry.color">
+        <p class="text-xs sm:text-sm font-medium mb-2">{{ entry.title }}</p>
+
+        <!-- Top-aligned, matching `SummaryCard` — these two sit in the same row as four of them and
+             would be the only tiles left hanging at the bottom. That file carries the reasoning. -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            @if (entry.leader; as leader) {
+              <!-- `truncate` on a `min-w-0` flex child: a long store name would otherwise push the
+                   icon out of the card rather than clipping itself. -->
+              <p class="text-base sm:text-lg font-bold truncate">
+                <app-user-name [name]="leader.label" [deleted]="leader.isDeleted" fallback="" />
+              </p>
+              <!-- Both readings, because "en çok satan" is heard as a piece count and the headline
+                   figure follows the page metric — which is grams by default. -->
+              <p class="text-xs sm:text-sm mt-1 tabular-nums">
+                {{ leader.quantity }}
+                @if (leader.alternate) {
+                  <span class="opacity-60">· {{ leader.alternate }}</span>
+                }
+              </p>
+            } @else {
+              <p class="text-base sm:text-lg font-semibold opacity-60">
+                {{ t('reports.pulse.noSales') }}
+              </p>
+            }
+          </div>
+
+          <app-stat-icon
+            [icon]="entry.icon"
+            [classes]="sc.classes()"
+            class="w-9 h-9 sm:w-10 sm:h-10 shrink-0"
+          />
+        </div>
+      </app-stat-card>
+    }
+  </div>
+</div>

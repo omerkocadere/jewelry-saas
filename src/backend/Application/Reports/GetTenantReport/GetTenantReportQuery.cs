@@ -26,16 +26,75 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
     /// </summary>
     private static readonly (int From, int? To)[] AgeBuckets = [(0, 30), (31, 90), (91, 180), (181, null)];
 
+    /// <summary>
+    /// One grouped slice of stock, reduced to what a pure-metal total is read from.
+    /// </summary>
+    /// <remarks>
+    /// A named shape rather than the two anonymous ones the aging and intake queries project, so
+    /// <see cref="PureGrams"/> can be written once. It was two verbatim-identical local functions —
+    /// and the rule that turns a grouped row into has grams is the number this whole report is
+    /// denominated in, so two copies of it are two chances to drift.
+    /// </remarks>
+    private sealed record WeighedGroup(
+        PricingMode PricingMode,
+        MetalType? MetalType,
+        Karat? Purity,
+        int ProductCount,
+        decimal? TotalWeight
+    );
+
+    /// <summary>Pure metal grams of one colour across <paramref name="rows"/>.</summary>
+    /// <remarks>
+    /// Only gram-priced pieces of that metal carrying a purity contribute: a fixed-price piece has no
+    /// gram basis to weigh, and one with no purity on file has no fineness to multiply by. Rounded to
+    /// three places in memory, as every other computed has figure on this page is.
+    /// </remarks>
+    private static decimal PureGrams(IEnumerable<WeighedGroup> rows, MetalType metal) =>
+        Math.Round(
+            rows.Where(x => x.PricingMode == PricingMode.GramBased && x.MetalType == metal && x.Purity != null)
+                .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
+            3
+        );
+
     /// <summary>The frontend paginates this 10 rows at a time, so 20 is two pages rather than one
     /// long scroll — enough to act on without turning the card into the full product list.</summary>
     private const int OldestProductCount = 20;
 
     /// <summary>
-    /// Window for the per-category selling rate behind <see cref="CategoryDistributionDto.RecentSaleCount"/>.
-    /// Ninety days rather than three calendar months, so the rate never depends on how far into the
-    /// current month the page happens to be loaded.
+    /// Longest window for the per-category selling rate behind
+    /// <see cref="CategoryDistributionDto.RecentSaleCount"/>. Ninety days rather than three calendar
+    /// months, so the rate never depends on how far into the current month the page happens to be
+    /// loaded.
     /// </summary>
-    private const int RecentSalesDays = 90;
+    /// <remarks>
+    /// A ceiling, not the window itself — a tenant younger than this trades in a shorter one, and
+    /// <see cref="TenantReportDto.RecentSalesDays"/> carries whichever applies.
+    /// </remarks>
+    private const int MaxRecentSalesDays = 90;
+
+    /// <summary>
+    /// Shortest window the rate may be measured over, however young the tenant is.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The rate is a per-month figure, so a window under a month has to be scaled up to
+    /// produce one — and scaling up is what turns a young shop's noise into a page of red.</b> A
+    /// tenant that imported its catalogue three days ago would otherwise divide by 0.1 months:
+    /// six sales become sixty a month, and a category holding forty pieces reads 0.67 months of
+    /// cover and lands in the supply table as <c>Kritik</c>. Every category does, at once.</para>
+    ///
+    /// <para>Thirty is the floor because thirty is the unit — clamped here the window can only ever
+    /// be scaled <i>down</i>, never up, so a shop younger than a month reads as having more cover
+    /// than it has rather than less. That is the direction to err in: an unnecessary "you have
+    /// plenty" is ignorable, an unnecessary "you run out next week" on every line teaches the reader
+    /// to stop reading the column.</para>
+    ///
+    /// <para>Note this is the opposite failure to the one <see cref="MaxRecentSalesDays"/>'s clamp
+    /// was added for. Capping at the tenant's age fixes a rate that reads ~20% low on a 71-day-old
+    /// shop; without a floor the same clamp over-corrects hardest on exactly the tenants it was
+    /// meant to help.</para>
+    /// </remarks>
+    private const int MinRecentSalesDays = 30;
+
 
     public async Task<Result<TenantReportDto>> Handle(GetTenantReportQuery request, CancellationToken cancellationToken)
     {
@@ -47,13 +106,36 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             .Where(p => p.State == ProductState.Active)
             .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value);
 
+        // The rate's denominator has to be a window the shop actually traded in. A tenant whose first
+        // product was stocked 71 days ago has not had 90 days of selling history, and dividing by 90
+        // invents 19 empty days: every per-category rate lands ~20% low and every months-of-cover
+        // figure ~25% optimistic — on precisely the young tenants a stock warning is most worth
+        // getting right. The first stocked date is the anchor rather than the first sale, because the
+        // days between stocking and the opening sale are real days of no demand and belong in the
+        // denominator. Floored at MinRecentSalesDays — see there for why narrowing without a floor
+        // fails harder than not narrowing at all.
+        var firstStockedAt = await dbContext
+            .Products.AsNoTracking()
+            .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value)
+            .Select(p => (DateTimeOffset?)p.Created)
+            .MinAsync(cancellationToken);
+
+        var recentSalesDays =
+            firstStockedAt is null
+                ? MaxRecentSalesDays
+                : Math.Clamp(
+                    (int)Math.Ceiling((now - firstStockedAt.Value).TotalDays),
+                    MinRecentSalesDays,
+                    MaxRecentSalesDays
+                );
+
         // The one query on this page that looks at sold rows rather than active ones — it seeks
         // IX_Products_TenantId_SoldAt, not the active set, so it is deliberately not derived from
         // `baseQuery`. Filtering on SoldAt rather than State matches the sales report: trashing a
         // product must not retroactively erase the sale that set this rate.
         var recentSalesQuery = dbContext
             .Products.AsNoTracking()
-            .Where(p => p.SoldAt >= now.AddDays(-RecentSalesDays))
+            .Where(p => p.SoldAt >= now.AddDays(-recentSalesDays))
             .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value);
 
         // ============================================================
@@ -379,24 +461,16 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         var stockAgeBuckets = AgeBuckets
             .Select((bounds, index) =>
             {
-                var rows = agingByBucket[index].ToList();
-
-                decimal PureGrams(MetalType metal) =>
-                    Math.Round(
-                        rows.Where(x =>
-                                x.PricingMode == PricingMode.GramBased && x.MetalType == metal && x.Purity != null
-                            )
-                            .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
-                        3
-                    );
+                var rows = agingByBucket[index].Select(x => new WeighedGroup(x.PricingMode, x.MetalType, x.Purity, x.ProductCount, x.TotalWeight))
+                    .ToList();
 
                 return new StockAgeBucketDto
                 {
                     FromDays = bounds.From,
                     ToDays = bounds.To,
                     ProductCount = rows.Sum(x => x.ProductCount),
-                    PureGoldGrams = PureGrams(MetalType.Gold),
-                    PureSilverGrams = PureGrams(MetalType.Silver),
+                    PureGoldGrams = PureGrams(rows, MetalType.Gold),
+                    PureSilverGrams = PureGrams(rows, MetalType.Silver),
                 };
             })
             .ToList();
@@ -419,6 +493,69 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             .ToListAsync(cancellationToken);
 
         // ============================================================
+        // Daily Intake
+        // ============================================================
+
+        // Cut on midnight rather than on `now` minus N days: a cutoff carrying the current
+        // time-of-day would make the oldest bucket a partial day, and the client draws it as a whole
+        // one. Seeks IX_Products_TenantId_Created.
+        //
+        // Over every state, not just Active — a piece taken in during March and sold in April was
+        // still taken in during March, and a series that erased it the day it sold could not be read
+        // against the sales series drawn beside it.
+        var intakeFrom = new DateTimeOffset(
+            DateOnly.FromDateTime(now.UtcDateTime).AddDays(-(ReportWindows.DailyDays - 1)).ToDateTime(TimeOnly.MinValue),
+            TimeSpan.Zero
+        );
+
+        // Purity kept in the key so the fineness multiplication happens in memory, the same way every
+        // other weight total on this page does. Bounded by days × the handful of purities a tenant
+        // actually stocks.
+        var intakeData = await dbContext
+            .Products.AsNoTracking()
+            .Where(p => p.Created >= intakeFrom)
+            .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value)
+            .GroupBy(p => new
+            {
+                p.Created.Year,
+                p.Created.Month,
+                p.Created.Day,
+                p.PricingMode,
+                p.MetalType,
+                p.Purity,
+            })
+            .Select(g => new
+            {
+                g.Key.Year,
+                g.Key.Month,
+                g.Key.Day,
+                g.Key.PricingMode,
+                g.Key.MetalType,
+                g.Key.Purity,
+                ProductCount = g.Count(),
+                TotalWeight = g.Sum(p => p.NetWeight),
+            })
+            .ToListAsync(cancellationToken);
+
+        var dailyAdded = intakeData
+            .GroupBy(x => new DateOnly(x.Year, x.Month, x.Day))
+            .Select(day =>
+            {
+                var rows = day.Select(x => new WeighedGroup(x.PricingMode, x.MetalType, x.Purity, x.ProductCount, x.TotalWeight))
+                    .ToList();
+
+                return new InventoryDayDto
+                {
+                    Date = day.Key,
+                    ProductCount = rows.Sum(x => x.ProductCount),
+                    PureGoldGrams = PureGrams(rows, MetalType.Gold),
+                    PureSilverGrams = PureGrams(rows, MetalType.Silver),
+                };
+            })
+            .OrderBy(d => d.Date)
+            .ToList();
+
+        // ============================================================
         // Build Response
         // ============================================================
 
@@ -435,10 +572,11 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 GoldPurityDistribution = goldPurityDistribution,
                 SilverPurityDistribution = silverPurityDistribution,
                 CategoryDistribution = categoryDistribution,
-                RecentSalesDays = RecentSalesDays,
+                RecentSalesDays = recentSalesDays,
                 StoreDistribution = storeDistribution,
                 StockAgeBuckets = stockAgeBuckets,
                 OldestProducts = oldestProducts,
+                DailyAdded = dailyAdded,
             }
         );
     }

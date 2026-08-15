@@ -1,0 +1,116 @@
+import type {
+  CategoryDistributionDto,
+  PurityDistributionDto,
+  StoreDistributionDto,
+  TenantReportDto,
+} from '@core/api/models';
+import { stockShares } from './stock-shares';
+
+function category(id: number, count: number, gold: number, silver = 0): CategoryDistributionDto {
+  return {
+    categoryId: id,
+    categoryName: `c${id}`,
+    productCount: count,
+    recentSaleCount: 0,
+    pureGoldGrams: gold,
+    pureSilverGrams: silver,
+    grossGoldGrams: 0,
+    grossSilverGrams: 0,
+  };
+}
+
+function store(id: number, count: number, gold: number, silver = 0): StoreDistributionDto {
+  return {
+    storeId: id,
+    storeName: `s${id}`,
+    productCount: count,
+    pureGoldGrams: gold,
+    pureSilverGrams: silver,
+    grossGoldGrams: 0,
+    grossSilverGrams: 0,
+  };
+}
+
+function purity(value: number, count: number, grams: number): PurityDistributionDto {
+  return { purity: value, productCount: count, pureMetalGrams: grams, grossWeightGrams: 0 };
+}
+
+function report(patch: Partial<TenantReportDto> = {}): TenantReportDto {
+  return {
+    totalProducts: 0,
+    totalPureGoldGrams: 0,
+    totalPureSilverGrams: 0,
+    totalGrossGoldGrams: 0,
+    totalGrossSilverGrams: 0,
+    totalWeightlessProducts: 0,
+    totalFixedCostProducts: 0,
+    goldPurityDistribution: [],
+    silverPurityDistribution: [],
+    categoryDistribution: [],
+    recentSalesDays: 90,
+    storeDistribution: [],
+    stockAgeBuckets: [],
+    oldestProducts: [],
+    dailyAdded: [],
+    ...patch,
+  };
+}
+
+describe('stockShares', () => {
+  it('is null with no inventory yet — a dash column says less than no column at all', () => {
+    expect(stockShares(null, 'category', 'gold')).toBeNull();
+  });
+
+  it('is null for sellers, who hold no stock', () => {
+    const inventory = report({ categoryDistribution: [category(1, 4, 10)] });
+
+    expect(stockShares(inventory, 'seller', 'gold')).toBeNull();
+  });
+
+  it('is null when the dimension holds nothing in the selected metric', () => {
+    // A silver-only case read under the gold metric: every row is zero, and 0/0 is not a share.
+    const inventory = report({ categoryDistribution: [category(1, 4, 0, 30)] });
+
+    expect(stockShares(inventory, 'category', 'gold')).toBeNull();
+  });
+
+  it('splits a category dimension by the selected metric, keyed on category id', () => {
+    const inventory = report({
+      categoryDistribution: [category(7, 3, 30, 100), category(9, 1, 10, 300)],
+    });
+
+    expect(stockShares(inventory, 'category', 'gold')).toEqual(new Map([[7, 75], [9, 25]]));
+    // The same rows under a different metric are a different split — which is the whole reason the
+    // shares are recomputed per metric rather than fixed on the piece count.
+    expect(stockShares(inventory, 'category', 'count')).toEqual(new Map([[7, 75], [9, 25]]));
+    expect(stockShares(inventory, 'category', 'silver')).toEqual(new Map([[7, 25], [9, 75]]));
+  });
+
+  it('splits a store dimension on store id', () => {
+    const inventory = report({ storeDistribution: [store(2, 1, 40), store(5, 3, 10)] });
+
+    expect(stockShares(inventory, 'store', 'gold')).toEqual(new Map([[2, 80], [5, 20]]));
+    expect(stockShares(inventory, 'store', 'count')).toEqual(new Map([[2, 25], [5, 75]]));
+  });
+
+  it('reads a metal purity list only under its own metric, never both at once', () => {
+    const inventory = report({
+      goldPurityDistribution: [purity(14, 1, 25), purity(22, 1, 75)],
+      silverPurityDistribution: [purity(925, 1, 500)],
+    });
+
+    // The bug this pins: summing 100 g of gold with 500 g of silver and calling 22k "12.5% of the
+    // case" divides two different substances into one percentage.
+    expect(stockShares(inventory, 'purity', 'gold')).toEqual(new Map([[14, 25], [22, 75]]));
+    expect(stockShares(inventory, 'purity', 'silver')).toEqual(new Map([[925, 100]]));
+  });
+
+  it('counts both metals under the piece count, where a piece is a piece', () => {
+    const inventory = report({
+      goldPurityDistribution: [purity(14, 3, 25)],
+      silverPurityDistribution: [purity(925, 1, 500)],
+    });
+
+    expect(stockShares(inventory, 'purity', 'count')).toEqual(new Map([[14, 75], [925, 25]]));
+  });
+});

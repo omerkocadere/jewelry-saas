@@ -25,7 +25,17 @@ describe('UserName', () => {
   let host: HostComponent;
 
   const text = (): string => fixture.nativeElement.textContent.trim();
-  const trashIcon = (): Element | null => fixture.nativeElement.querySelector('.pi-trash');
+
+  // `svg[data-p-icon]`, not `.pi-trash`: the icon is a real SVG from `@primeicons/angular`, not a
+  // font glyph. This spec kept querying the old class after that migration and had been failing on
+  // both assertions that touch the marker ever since.
+  const trashIcon = (): Element | null =>
+    fixture.nativeElement.querySelector('svg[data-p-icon="trash"]');
+
+  // The accessible name deliberately sits on the wrapper rather than on the SVG — PrimeIcons renders
+  // every icon `aria-hidden`, and `role="img"` on a font glyph is what an audit flags. See the
+  // comment in `user-name.html`.
+  const iconLabel = (): Element | null => fixture.nativeElement.querySelector('[role="img"]');
 
   const settle = async (): Promise<void> => {
     fixture.detectChanges();
@@ -61,9 +71,11 @@ describe('UserName', () => {
     host.deleted.set(true);
     await settle();
 
-    const icon = trashIcon();
-    expect(icon?.getAttribute('role')).toBe('img');
-    expect(icon?.getAttribute('aria-label')).not.toBeNull();
+    const label = iconLabel();
+    expect(label).not.toBeNull();
+    expect(label?.getAttribute('aria-label')).toBeTruthy();
+    // The marker itself is inside that wrapper, so the name applies to it.
+    expect(label?.querySelector('svg[data-p-icon="trash"]')).not.toBeNull();
   });
 
   it('falls back when there is no name', async () => {

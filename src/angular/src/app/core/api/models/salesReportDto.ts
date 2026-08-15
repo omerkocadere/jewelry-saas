@@ -5,7 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { PulseLeaderRowDto } from './pulseLeaderRowDto';
+import type { SalesDayDto } from './salesDayDto';
+import type { SalesHourDto } from './salesHourDto';
 import type { SalesMonthDto } from './salesMonthDto';
+import type { SalesPeriodStartsDto } from './salesPeriodStartsDto';
+import type { SalesRecordsDto } from './salesRecordsDto';
 import type { SalesSeriesDto } from './salesSeriesDto';
 
 export interface SalesReportDto {
@@ -19,4 +24,10 @@ export interface SalesReportDto {
   byCategory: SalesSeriesDto[];
   byStore: SalesSeriesDto[];
   bySeller: SalesSeriesDto[];
+  daily: SalesDayDto[];
+  records: SalesRecordsDto;
+  leaders: PulseLeaderRowDto[];
+  hourly: SalesHourDto[];
+  hourlyDays: number;
+  periodStarts: SalesPeriodStartsDto;
 }

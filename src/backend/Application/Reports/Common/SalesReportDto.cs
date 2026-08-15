@@ -58,6 +58,45 @@ public record SalesReportDto
 
     /// <summary>By seller, best-selling first.</summary>
     public List<SalesSeriesDto> BySeller { get; init; } = [];
+
+    // ============================================================
+    // Daily grain — the operational half
+    // ============================================================
+
+    /// <summary>
+    /// The recent past, oldest first, <b>sparse</b> — only days that sold something. The client
+    /// spreads them onto a dense axis and zero-fills the gaps.
+    /// </summary>
+    /// <remarks>
+    /// This one list answers every daily and weekly question on the dashboard: the pulse cards and
+    /// their period-over-period deltas, the sparklines, the weekly trend, and the 364-day calendar.
+    /// It is one <c>GROUP BY</c> and it replaces the six separate queries those features would
+    /// otherwise have needed — which is also why the trend chart's weekly view issues no request.
+    /// </remarks>
+    public List<SalesDayDto> Daily { get; init; } = [];
+
+    /// <summary>All-time bests per metric — see <see cref="SalesRecordsDto"/>.</summary>
+    public SalesRecordsDto Records { get; init; } = new();
+
+    /// <summary>Seller × category totals for today, this week and this month.</summary>
+    public List<PulseLeaderRowDto> Leaders { get; init; } = [];
+
+    /// <summary>
+    /// Sales by hour of day, <b>UTC</b>. Up to 24 rows, sparse. The client shifts to local — see
+    /// <see cref="SalesHourDto.Hour"/>.
+    /// </summary>
+    public List<SalesHourDto> Hourly { get; init; } = [];
+
+    /// <summary>The window <see cref="Hourly"/> was measured over, in days.</summary>
+    /// <remarks>
+    /// On the wire for the same reason as <see cref="TenantReportDto.RecentSalesDays"/>: the card
+    /// says "over the last 90 days" in three languages, and a number held as a constant on each side
+    /// drifts silently the day one of them changes. Nothing fails — the label is simply a lie.
+    /// </remarks>
+    public int HourlyDays { get; init; }
+
+    /// <summary>The boundaries <see cref="Leaders"/> was cut on, so the client cuts <see cref="Daily"/> the same way.</summary>
+    public SalesPeriodStartsDto PeriodStarts { get; init; } = new();
 }
 
 /// <summary>One month of sales. Raw year/month — see the localization note on <see cref="SalesReportDto"/>.</summary>

@@ -1,28 +1,56 @@
 @let card = data();
 
 <app-stat-card #sc="statCard" [color]="card.iconColor">
-  <div class="flex items-start justify-between h-full">
-    <div class="min-w-0 flex-1">
-      <p class="text-xs sm:text-sm font-medium mb-1">{{ card.title }}</p>
+  <!-- The title owns its own full-width line, and everything else — figure, badge, icon — sits on
+       the one below. Sharing a line with the icon, a long title ("Satılan has altın (Bu hafta)")
+       wrapped to three lines inside two thirds of the card while the icon held the rest of the
+       width empty beside it. -->
+  <p class="text-xs sm:text-sm font-medium mb-2">{{ card.title }}</p>
+
+  <!-- Top-aligned, deliberately. This block used to carry `mt-auto` against StatCard's `h-full flex
+       flex-col`, so that in a row where one title wrapped and the next did not, the figures still
+       lined up along the bottom. The cost outgrew the benefit the moment the tiles stopped having
+       equal content: a rate tile runs four lines and an intake tile two, and `mt-auto` spent the
+       difference as a hole between the short tile's title and its figure — two lines of nothing on
+       the widest card on the page, to keep a baseline aligned that only slips when a title wraps.
+       Stepping when a title wraps is the accepted trade. -->
+  <div class="flex items-center justify-between gap-2">
+    <div class="min-w-0">
+      <!-- The unit rides one step down in size and weight: it is the same fact every time, so it
+           should not compete with the digits that actually change. Inside the same `<p>` so it
+           wraps with them rather than dropping to a line of its own on a narrow card. -->
       <p class="text-xl sm:text-2xl font-bold tabular-nums">
         {{ card.value | number: valueFormat() }}
+        @if (unit(); as unit) {
+          <span class="text-sm sm:text-base font-medium opacity-70">{{ unit }}</span>
+        }
       </p>
       @if (card.badge; as badge) {
-        <p class="text-xs sm:text-sm mt-2 flex items-center gap-1">
-          <i class="pi text-xs" [class]="badgeIcon()"></i>
-          <span class="font-semibold tabular-nums">{{ badgeText() }}</span>
-          <span>{{ badge.label }}</span>
+        <!-- Wraps between the figure and its caption, never inside either. Left to wrap anywhere,
+             "↓ -100% ortalamaya göre" broke after "ortalamaya" and `items-center` then centred the
+             two-line caption against the percentage, so the arrow and the number floated at the
+             midpoint of a block of text instead of sitting on its first line. -->
+        <p class="text-xs sm:text-sm mt-1 flex flex-wrap items-center gap-x-1">
+          <span class="inline-flex items-center gap-1 font-semibold tabular-nums whitespace-nowrap">
+            <i class="pi text-xs" [class]="badgeIcon()"></i>
+            {{ badgeText() }}
+          </span>
+          <span class="whitespace-nowrap">{{ badge.label }}</span>
         </p>
-      } @else if (card.subtitle) {
-        <p class="text-xs sm:text-sm mt-2">
+      }
+      <!-- Its own `@if`, not an `@else` on the badge: a card may carry both, and the pair reads as
+           one thought — the movement, then the window it was measured over. Chained, a card that
+           set both silently dropped the window, which is exactly the caption the reader needs to
+           not mistake "Günlük hız 123 gr" for what sold today. -->
+      @if (card.subtitle) {
+        <!-- Muted only when it follows a badge, where it is the quieter of two captions. Alone it
+             is the card's only caption and keeps the weight it has everywhere else. -->
+        <p class="text-xs sm:text-sm mt-1" [class.opacity-80]="card.badge">
           {{ card.subtitle }}
         </p>
       }
     </div>
-    <app-stat-icon
-      [icon]="card.icon"
-      [classes]="sc.classes()"
-      class="w-9 h-9 sm:w-10 sm:h-10 ml-2 self-center"
-    />
+
+    <app-stat-icon [icon]="card.icon" [classes]="sc.classes()" class="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
   </div>
 </app-stat-card>

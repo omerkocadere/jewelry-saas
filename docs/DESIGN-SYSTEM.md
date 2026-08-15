@@ -1,36 +1,17 @@
 # KuyumSmart Design System
 
-Data-dense, but it should feel like a high-end atelier, not a back-office CRUD app:
-
-1. **A PrimeNG component before anything hand-built.**
-2. **Gold is earned** — primary actions, brand marks, active states. Never decoration.
-3. **Depth comes from shadow**, never from a coloured background.
-4. **White space is the luxury.** Tables carry the density; let everything else breathe.
-
----
-
 ## PrimeNG first
 
-**Every piece of UI starts as a PrimeNG component.** One we don't write is one we don't maintain —
-colours, radius, focus ring, keyboard handling and dark mode track upstream for free. Search
-`#primeng` first (105 components; assume one exists until the search says otherwise). **Cosmetic
-differences never justify rejecting one** — radius and padding _are_ the design language.
+Search `#primeng` before writing markup — assume a component exists. Cosmetic differences never justify
+rejecting one. `pt` is the escape hatch and merges with PrimeNG's own classes:
+`[pt]="{ body: { class: 'min-h-0 flex-1' } }"`. Hand-build only when nothing fits, and comment why.
 
-**`pt` is the escape hatch, not the exit.** Classes passed through it merge with PrimeNG's own —
-`[pt]="{ body: { class: 'min-h-0 flex-1' } }"` beside a plain `class` on the host.
-
-**Hand-build only when the component genuinely doesn't fit, and comment why** — either nothing exists
-for the job (page chrome, translucent surfaces), or `pt` would undo everything it contributes.
-
----
+Overlays append to body globally (`overlayAppendTo`) — don't repeat `appendTo="body"`.
 
 ## Colour
 
-Fifteen names cover the app, each a token carrying `light-dark()` — so they follow the colour scheme
-themselves and **`dark:` never appears in a template**. Needing it means you reached for the wrong
-name.
-
-### Tier 1 — nine semantic names
+Every colour is a token carrying `light-dark()`. **`dark:` never appears in a template** — needing it
+means the wrong name.
 
 | Intent                       | Class                                  |
 | ---------------------------- | -------------------------------------- |
@@ -44,245 +25,116 @@ name.
 | Brand action                 | `bg-primary` + `text-primary-contrast` |
 | Corner radius                | `rounded-border`                       |
 
-Most come from `tailwindcss-primeui`; `bg-page` and `bg-content` are bridged in `styles.css` via
-`@theme inline`.
-
-`bg-emphasis` and `bg-highlight` are **pairs** — each sets a background _and_ the text colour on it,
-so a `text-*` beside one has to out-specify it.
-
-**One state class per element, never two competing.** A base `hover:bg-*` plus an active class that
-must beat it is a coin toss — equal specificity, so the winner is whatever Tailwind emitted last.
-Pick the whole set by state, the way `NAV_ROW_IDLE` / `NAV_ROW_ACTIVE` do.
-
-### Tier 2 — six accent names
-
-Brand gold and the five alert states, from the preset's `app.accent` block: `accent-primary`,
-`accent-error`, `accent-warn`, `accent-info`, `accent-success`, `accent-help`.
-
-They exist because **a number in the name means a fixed tone**: `amber-800` on `bg-emphasis` is
-6.47:1 light but 2.10:1 dark, and `amber-400` is the reverse. The stops are picked once per scheme in
-`kuyum-preset.ts` and `core/constants/alert-severity.constants.ts` — never in a feature template.
-Same reason gold buttons carry near-black labels (`amber-950` as `primary.contrastColor`): white on
-gold is 2.15:1. Don't "fix" it.
-
-`surface-0 … surface-950` is the neutral ramp, and **only `surface-0` is fixed** (`#ffffff` in both
-schemes). Every other stop swaps ramp with the scheme — light takes slate, dark takes zinc, so
-`surface-900` measures `rgb(15,23,42)` light and `rgb(24,24,27)` dark. That is what you want for a
-neutral surface: it stays dark (or light) in both, and picks up each scheme's own cast.
-
-Use a number only where a semantic name doesn't fit — a translucent scrim under white text on top of a
-photo, say — and comment it. If a surface must be **byte-identical** in both schemes, `surface-N` is
-the wrong tool and `surface-0` is the only stop that qualifies; there is no neutral equivalent of
-`stamp-{name}` yet, so add one to the preset rather than reaching for a raw `bg-slate-900`.
-
-### Tinted panels — never a bare opacity suffix
-
-**A tinted panel (alert box, dashboard card, table-row state, a hand-rolled badge) is
-`bg-accent-{name}-surface` + `border-accent-{name}-surface-edge`, never `bg-accent-warn/10`.**
-
-```html
-<div class="bg-accent-warn-surface border border-accent-warn-surface-edge text-accent-warn">…</div>
-```
-
-`accentSurface` / `accentSurfaceEdge` in `kuyum-preset.ts` are the precomputed pair for each of the
-six accents — light and dark **do not use the same opacity**, so a single `/NN` picked at the call
-site is wrong by construction in at least one scheme. Verified against PrimeNG's own Message
-component, which does exactly this split: light mode takes the palette's already-pale `.50` stop at
-near-full opacity (never actually translucent), dark mode mixes the `.400` stop down to 16%. Twenty
-call sites had each guessed their own fraction (`/4`, `/5`, `/10`, `/15`, `/30`, `/40`) before this
-existed — that inconsistency, not opacity itself, was the bug.
-
-A graphic marker with its own white label (a "SOLD" stamp over a product photo) is a different need —
-solid, and the same in both schemes, like the WhatsApp brand mark. That's `bg-stamp-{name}` (`app.stamp`
-in the preset), not `accentSurface`: a stamp is not a themed surface.
-
-Six more hues with no severity meaning — for things that must look different from each other, not
-"good/bad" (category chips, store tags) — are `category-{name}` /
-`category-{name}-surface` / `category-{name}-surface-edge` (`teal`, `cyan`, `indigo`, `pink`,
-`fuchsia`, `lime`), kept out of `accent` on purpose: mixing "this state is bad" red with "this is
-just category #3" red would make every alert in the app suspect.
-
-Opacity at the call site is still fine where there is no fixed set of colours to precompute against —
-`stat-card.ts`'s `--accent` takes a **caller-chosen palette** (any of PrimeNG's ~22), so `bg-(--accent)/8`
-is the one documented, consistent rule for every colour that component can receive, not a per-site
-guess. That is the bar for a bare opacity suffix to survive review: one rule, applied everywhere the
-pattern repeats, not picked fresh per call site.
-
----
+- **`accent-{primary|error|warn|info|success|help}`** — a state that calls for action.
+- **`category-{teal|cyan|indigo|pink|fuchsia|lime}`** — one of many, no severity meaning.
+- **`stamp-{name}`** — a solid marker with its own white label ("SOLD" over a photo), same in both schemes.
+- **Tinted panel** = `bg-accent-{name}-surface` + `border-accent-{name}-surface-edge`. Never
+  `bg-accent-warn/10` — light and dark don't use the same opacity, so a call-site fraction is wrong in one
+  scheme.
+- **Never a numbered stop** (`amber-800`, `surface-500`) for a themed colour — a fixed tone can't pass
+  contrast in both schemes. Stops are picked once in `kuyum-preset.ts` and `alert-severity.constants.ts`.
+- `bg-emphasis` / `bg-highlight` set background **and** text, so a `text-*` beside one must out-specify it.
+- One state class per element — a `hover:bg-*` plus a competing active class is a coin toss at equal
+  specificity. Pick the whole set by state (`NAV_ROW_IDLE` / `NAV_ROW_ACTIVE`).
 
 ## Type
 
-**Outfit** everywhere (`font-sans`). Page titles `text-xl sm:text-2xl font-semibold`, body and table
-cells `text-sm`, captions `text-xs`.
+**Outfit** (`font-sans`). Titles `text-xl sm:text-2xl font-semibold` · body and cells `text-sm` ·
+captions `text-xs`. Dense screens use the component's `size="small"`.
 
-**Root 16px, body 14px** — deliberately different. PrimeNG and Tailwind size in `rem` against the
-root, so moving it rescales the whole library, hit areas and border widths included; the 14px sits on
-`body`, reaching unclassed text only.
-
-Dense screens use the component's own `size="small"`. **Never rescale globally** — not the root, not
-`--spacing`.
-
----
+**Never rescale globally** — not the root, not `--spacing`. Root is 16px and body 14px deliberately:
+PrimeNG and Tailwind size in `rem` against the root, so moving it rescales hit areas and borders too.
 
 ## Components
 
-**Buttons are the `pButton` directive on a native `<button>`**, with the icon and label as _content_,
-not inputs: `<button pButton severity="danger"><i class="pi pi-trash"></i>{{ t('common.delete') }}</button>`.
-A busy button is `[disabled]` with its icon swapped for `pi pi-spin pi-spinner`.
+```html
+<button pButton severity="danger"><i class="pi pi-trash"></i>{{ t('common.delete') }}</button>
+```
 
-**Never `[loading]`.** On the directive it is deprecated — _"Manage loading state with native
-`disabled` and a child spinner; this input will be removed"_ — and it only adds the classes
-`p-button-loading p-disabled`. `p-disabled` is `pointer-events: none`, which stops the mouse and
-nothing else: the button keeps `disabled === false`, so it stays focusable, carries no
-`aria-disabled`, and **Enter or Space still fires it**. Measured in the app: a focused
-`p-disabled` button took two clicks from one Enter and one Space. It had grown to 23 call sites,
-seven of which had no `[disabled]` at all and were double-submittable from the keyboard.
+Busy = `[disabled]` + `pi pi-spin pi-spinner`. **Never `[loading]`** — it only adds `p-disabled`
+(`pointer-events: none`), so the button stays focusable and Enter still fires it.
 
-- **`<app-alert-body>`** — the accent line, icon, title and message of alert and confirm dialogs.
-- **`<app-flag-select>`** — any picker whose options carry a flag (language, display currency). Bind
-  `value` to `pending ?? theSavedValue`, never the saved value alone; its class doc says why.
-- **`<app-user-name>`** — a person's name anywhere it is *reported* rather than acted on: audit
-  columns, participant tags, the seller ranking, the user-filter dropdowns. Renders the name plus a
-  muted `pi-trash` icon and a "Deleted user" tooltip once the account is gone. Never write
-  `{{ x.createdByFullName || '—' }}` by hand; the dash is this component's `fallback`.
-  Three states, and the third is the one that gets written wrong: a live name, a deleted name, and an
-  ID that resolved to nothing. The last renders the fallback with **no** icon — a trash can with
-  nothing beside it names nobody. It degrades to plain text when `deleted` is false, so it is safe on
-  a shared row shape where only one dimension can carry a user.
-  For `p-tag` project it as content (`[value]` is a string); for `p-select` / `p-autocomplete` put it
-  in an `<ng-template #item>`.
-- **`alert-dot`** (named utility in `styles.css`) — the "something is waiting for you" dot. Size and
-  shape only; pair it with an `accent-*` background and your own positioning.
-- **Overlays append to the body globally** (`overlayAppendTo`) — don't repeat `appendTo="body"`.
+| Component            | Use for                                                    |
+| -------------------- | ---------------------------------------------------------- |
+| `<app-alert-body>`   | Accent line, icon, title, message of alert/confirm dialogs |
+| `<app-flag-select>`  | Any picker whose options carry a flag                      |
+| `<app-user-name>`    | A person's name where it is *reported*, not acted on       |
+| `<app-summary-card>` | A dashboard metric tile — one figure                       |
+| `<app-chart-card>`   | Every chart in the app                                     |
+| `[appCardGrid]`      | Any row of metric tiles — pass `tiles.length`              |
+| `alert-dot`          | The "something is waiting" dot (`styles.css`)              |
 
-### Dialogs
+- **`app-user-name`** — never `{{ x.name || '—' }}`; the dash is its `fallback`. An ID resolving to
+  nothing renders the fallback with **no** trash icon.
+- **`app-summary-card`** — owns unit and precision via `valueKind`: `count` whole/no unit · `rate` ≤2dp ·
+  `weight` 2dp + gram unit. **Anything divided by a window is a `rate`**, and states its window in the
+  subtitle. `badge` and `subtitle` both render.
+- **`app-chart-card`** — a chart fits its card and does not scroll; `minPointWidth` is the one exception
+  (a cell-by-cell grid swipes inside the card). **Never wrap a chart in your own `overflow-x-auto`** —
+  ApexCharts measures its host once.
+- **`p-panel` + `toggler="header"` traps** — a `#header` template renders *in addition to* the `header`
+  string; `#headericons` renders *inside* the 36px toggle button; use
+  `pt.pcToggleButton.root['aria-label']`, not `toggleButtonProps`.
+- **In-page jumps are a button + `scrollIntoView`, never `href="#id"`** — the fragment routes,
+  `withViewTransitions` re-renders, and a target inside an `@if` is gone before the browser finds it.
 
-**`<app-dialog>` is the only place `p-dialog` appears.** `<app-alert-dialog>` — the centred panel the
-global message and confirm dialogs are made of — is a _layout_ on top of it, not a second dialog: it
-passes `headerless` and owns the panel's inside, while everything about being a dialog stays in one
-file. A `<p-dialog>` anywhere else is a bug, and it is how the last drift happened: PrimeNG defaults
-`draggable` and `resizable` to **true** and `modal` to **false**, so a raw dialog has to opt out of
-three things before it behaves, nothing errors when one is forgotten, and 5 of 23 dialogs had ended
-up draggable and 11 resizable, none of them on purpose.
+**Colour marks what needs doing, not what differs.** A verdict column names the state and the panel behind
+it lists the ways out. An explanation panel quotes only figures in the row — never a cause.
 
-`AppDialog` fixes those, wires Back, and guards Escape. What a caller still chooses:
+## Dialogs
 
-| Input                                                                          | Meaning                                                                                      |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `title` · `subtitle` · `icon` · `editMode`                                     | the header — always `DialogHeader`, never PrimeNG's plain title bar                          |
-| `width`                                                                        | a Tailwind `max-w-*` token, over the `w-full` the wrapper always applies                     |
-| `busy`                                                                         | an operation is in flight — locks all four exits (X, Escape, Back, Cancel) until it finishes |
-| `autofocus`                                                                    | `false` only where a keystroke is not typing (the transfer dialog reads a scanner)           |
-| `submitFor` + `submitLabel` (`submitIcon`, `submitSeverity`, `submitDisabled`) | renders the standard Cancel + Submit footer for a form dialog                                |
+**`<app-dialog>` is the only place `p-dialog` appears.** PrimeNG defaults `draggable`/`resizable` **true**
+and `modal` **false**, and nothing errors when an opt-out is forgotten.
 
-**A form dialog does not write a footer.** Give `submitFor` the `<form>`'s `id` and `AppDialog`
-renders the pair: Cancel, and a `type="submit"` button that `form=` associates back across PrimeNG's
-content/footer boundary. The submit disables while `busy` and its icon swaps to a spinner — the
-idiom that had been copied out sixteen times, already drifting (`[outlined]` vs
-`variant="outlined"`, the wrapper `div` present in five of six).
+| Input                                                  | Meaning                                                     |
+| ------------------------------------------------------ | ----------------------------------------------------------- |
+| `title` · `subtitle` · `icon` · `editMode`             | the header — always `DialogHeader`                          |
+| `width`                                                | a Tailwind `max-w-*` token, never pixels                    |
+| `busy`                                                 | in flight — locks all four exits (X, Escape, Back, Cancel)  |
+| `autofocus`                                            | `false` only where a keystroke isn't typing (scanner input) |
+| `submitFor` + `submitLabel` (+ icon/severity/disabled) | the standard Cancel + Submit footer                         |
 
-`form=` is also what makes **Enter submit**. Five of the hand-written footers put the button
-outside the `<form>` with `(click)="onSubmit()"` and no association, and a form with several fields
-and no submit button inside it has no default button at all — measured: 0 submit events from Enter
-in that shape, 1 in this one. Typing the last field and pressing Enter simply did nothing.
+- **A form dialog does not write a footer** — give `submitFor` the `<form>`'s `id`. That association is
+  also what makes **Enter submit**.
+- **`busy` means in flight and nothing else.** Validity and quota guards go in `submitDisabled`, which
+  reaches only the submit; sharing one flag disables Cancel and traps the user.
+- Anything not that shape uses `<ng-template #dialogFooter>` — not `#footer`, which a `p-table` claims.
+- `REQUEST_TIMEOUT_MS` (120s of silence) is the **only timeout in the system**; neither IIS nor Kestrel
+  caps handler time. Re-measure before changing it.
 
-**Every dialog closes four ways, and `busy` locks all four.** The X, Escape, Back and the footer's
-Cancel — idle they all work, in flight none of them do. There is no "this one cannot be dismissed"
-input: ten of twenty-one dialogs used to set one with no rule saying which, and it bought nothing,
-since the backdrop closes nothing anyway. It only removed the X and Escape, two deliberate gestures,
-while Cancel stayed — and combined with `busy` it left no exit at all.
+## Error & empty states
 
-Locking all four is what stops a **duplicate**. A create closed before its response lands tells the
-user nothing about whether it worked, and the obvious next move is to fill the form in again. Closing
-would not even cancel the write: commands are `lastValueFrom` on `HttpClient` with no
-`takeUntilDestroyed`, so the request outlives the dialog either way. (The lock narrows the window; it
-does not close it — a page refresh mid-request still duplicates. Only server-side idempotency would.)
-
-**The lock is safe only because every request ends.** `REQUEST_TIMEOUT_MS` (120s of silence, reset by
-each emission so uploads reporting progress are never cut off) fails a stalled request as a status-0
-`HttpErrorResponse`, which reports like any other failure. Verified end to end by choking the network
-mid-save: X gone and both buttons locked, Escape and Back refused, then at the ceiling the error
-surfaced and the dialog unlocked itself.
-
-**That ceiling is measured, and the first attempt at it was wrong.** 30s was picked by convention,
-which put it *underneath* a routine save: creating a product with the maximum five images (4.6 MB
-each) takes **25–28s over loopback**, and every second of it is silent — the body has already
-arrived, so upload progress cannot reset the clock while the server writes to S3. Neither IIS nor
-Kestrel caps handler time (*"ASP.NET Core servers don't do this by default"*), and browsers ship no
-default either, so this interceptor is the only timeout in the whole system. Re-measure before
-changing the number.
-
-**`busy` means in flight, and nothing else.** A validity or quota guard belongs in `submitDisabled`,
-which reaches only the submit. Sharing one flag is what trapped the product form: its
-`isFormDisabled` folded the plan's product-limit check in with saving and disabled **both** buttons,
-so a tenant at its limit opened "New Product" with no way out but a page reload. Reproduced by
-pinning the usage response to `productCount === productLimit`, and confirmed fixed.
-
-Anything that is not that shape — a lone Close, a checkbox beside it, an action that is not a form
-submit — supplies `<ng-template #dialogFooter>` instead. Not `#footer`, which a `p-table` in the body
-would claim first.
-
-**Width is a `max-w-*` token, never a pixel width** — a fixed pixel width is wider than a phone.
-`w-full` under it is what makes the panel fill a 360px screen and stop growing at the cap.
-
-**No dialog ever reaches the edge of the screen.** `.p-dialog-mask` carries `padding-inline: 1rem`
-in `styles.css`, so every dialog keeps a 16px gutter no matter what width it asks for.
-
-The gutter is on the mask rather than a `max-width` on the dialog on purpose. A global `max-width`
-has to outrank each dialog's own `max-w-*` to apply at all, and then it _replaces_ that value
-instead of capping it — measured: a `max-w-lg` dialog grew from 512px to 736px at a 768px viewport.
-Padding the flex container leaves every dialog's own sizing intact and just gives it less room.
-
-### Error & empty states
-
-A fixed standard — never invent an alternative.
-
-**Error:** `<p-message severity="error" class="w-full">{{ t('page.loadError') }}</p-message>`
+Fixed standard — never invent an alternative.
 
 ```html
-<!-- Empty -->
+<p-message severity="error" class="w-full">{{ t('page.loadError') }}</p-message>
+
 <div class="flex flex-col items-center justify-center py-12 gap-3">
   <i class="pi pi-inbox text-5xl text-muted-color"></i>
   <p class="text-muted-color font-medium text-sm">{{ t('page.empty') }}</p>
 </div>
 ```
 
----
-
 ## Never do
 
-| ❌                                              | ✅                                         |
-| ----------------------------------------------- | ------------------------------------------ |
-| A hand-built div where a PrimeNG component fits | the component                              |
-| `bg-white`, `bg-slate-50`, `text-slate-800`     | a Tier 1 name                              |
-| `bg-surface-0`, `text-surface-500`              | `bg-content`, `text-muted-color`           |
-| `dark:` anywhere                                | the name alone — both tiers already flip   |
-| `text-amber-700`, `bg-orange-50` in a template  | an `accent-*` name                         |
-| `#hex` / `rgba()` in a template or component    | a built-in palette or `color-mix()`        |
-| Raw palette colours on a button                 | the `severity` prop                        |
-| A destructive action fired without confirmation | `severity="danger"` behind a confirm       |
-| `[loading]` on a `pButton`                      | `[disabled]` + a `pi-spin pi-spinner` icon |
-| `bg-accent-warn/10` (a guessed fraction)        | `bg-accent-warn-surface`                   |
+| ❌                                               | ✅                                    |
+| ----------------------------------------------- | ------------------------------------ |
+| A hand-built div where a PrimeNG component fits | the component                        |
+| `bg-white`, `bg-slate-50`, `text-slate-800`     | a semantic name                      |
+| `bg-surface-0`, `text-surface-500`              | `bg-content`, `text-muted-color`     |
+| `dark:` anywhere                                | the name alone — tokens already flip |
+| `text-amber-700`, `bg-orange-50` in a template  | an `accent-*` name                   |
+| `#hex` / `rgba()` in a template or component    | a palette name or `color-mix()`      |
+| Raw palette colours on a button                 | the `severity` prop                  |
+| A destructive action without confirmation       | `severity="danger"` behind a confirm |
+| `[loading]` on a `pButton`                      | `[disabled]` + `pi-spin pi-spinner`  |
+| `bg-accent-warn/10`                             | `bg-accent-warn-surface`             |
 
-Motion is restrained: 200–300ms for layout, 400ms+ only for deliberate moments like modals. Colour
-alone never carries meaning — pair it with text or an icon.
-
-Touch targets are **24×24 px** (WCAG 2.2 AA); PrimeNG's `small` icon button is 28px, so dense UI
-needs nothing special. Never an invisible hit-area expander — its overlap fires the wrong button.
-Crowding is the real defect: add gap when a row is tight, and give a destructive action extra room.
-
----
+Motion 200–300ms for layout, 400ms+ only for modals. Colour alone never carries meaning. Touch targets
+24×24 px (WCAG 2.2 AA) — PrimeNG's `small` icon button is 28px.
 
 ## Dark mode
 
-**On, app-wide**, off one class: `ThemeManager` puts `.dark` on `<html>`, PrimeNG's
-`darkModeSelector` turns that into `color-scheme: dark`, and every token is a native `light-dark()`
-that reads it — components, all fifteen names and native form controls flip together.
-
-The preference is `light | dark | system` in `localStorage` (`ks-theme`), defaulting to `system` and
-tracking OS changes live. The control sits in the user menu; the kiosk carries its own, being outside
-the app shell.
-
-**No exceptions:** `dark:` appears in no template. For a one-off scheme-aware dimming (not a tinted
-panel — that's `accent-*-surface`, above), take a token at an opacity — `text-(--p-text-color)/10` —
-never a `black/10 dark:white/10` pair.
+On app-wide: `ThemeManager` puts `.dark` on `<html>` and every token is a native `light-dark()`.
+Preference is `light | dark | system` in `localStorage` (`ks-theme`), default `system`. For one-off
+scheme-aware dimming take a token at an opacity — `text-(--p-text-color)/10`.

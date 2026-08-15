@@ -1,0 +1,171 @@
+using KuyumSmart.Application.Reports.Common;
+
+namespace KuyumSmart.Application.Reports.GetSalesReport;
+
+/// <summary>
+/// The daily half of the report's calendar: where today, this week and this month begin, how far
+/// back the daily series reaches, and which day, week and month were the best on record.
+/// </summary>
+/// <remarks>
+/// <para>Sibling of <see cref="SalesWindow"/>, split out for the same reason — the calendar rules are
+/// the part worth testing on their own, while the handler around them is EF query plumbing.</para>
+///
+/// <para><b>UTC, like every other bucket in this report.</b> A shop open 09:00-20:00 Istanbul trades
+/// between 06:00 and 17:00 UTC, so its UTC and local calendar days are the same day; measured over
+/// the test data, every one of 1478 sales fell between 05:00 and 16:00 UTC and none within three
+/// hours of a UTC midnight. The monthly window documents the same decision and the same refusal to
+/// patch it with a fixed offset.</para>
+/// </remarks>
+internal sealed class SalesCalendar
+{
+    /// <inheritdoc cref="ReportWindows.DailyDays"/>
+    public const int DailyDays = ReportWindows.DailyDays;
+
+    /// <summary>The window the hour-of-day rhythm is measured over. Reaches the client as <see cref="SalesReportDto.HourlyDays"/>.</summary>
+    /// <remarks>Not in <see cref="ReportWindows"/>: nothing else measures against it.</remarks>
+    public const int HourlyDays = 90;
+
+    /// <param name="now">The current instant, UTC.</param>
+    public SalesCalendar(DateTimeOffset now)
+    {
+        Today = DateOnly.FromDateTime(now.UtcDateTime);
+        WeekStart = StartOfWeek(Today);
+        MonthStart = StartOfMonth(Today);
+
+        // Inclusive: a 400-day window ends today and opens 399 days earlier.
+        DailyCutoff = Today.AddDays(-(DailyDays - 1));
+        HourlyStart = AtMidnightUtc(Today.AddDays(-(HourlyDays - 1)));
+    }
+
+    public DateOnly Today { get; }
+
+    /// <summary>Monday of the current ISO week.</summary>
+    public DateOnly WeekStart { get; }
+
+    public DateOnly MonthStart { get; }
+
+    /// <summary>Oldest day that survives onto the wire — see <see cref="SalesReportDto.Daily"/>.</summary>
+    public DateOnly DailyCutoff { get; }
+
+    /// <summary>The <c>SoldAt</c> cutoff for the hour-of-day aggregation.</summary>
+    public DateTimeOffset HourlyStart { get; }
+
+    /// <summary>Midnight UTC opening each pulse period — the <c>SoldAt</c> cutoffs the leader query compares against.</summary>
+    public DateTimeOffset DayStartUtc => AtMidnightUtc(Today);
+
+    /// <inheritdoc cref="DayStartUtc"/>
+    public DateTimeOffset WeekStartUtc => AtMidnightUtc(WeekStart);
+
+    /// <inheritdoc cref="DayStartUtc"/>
+    public DateTimeOffset MonthStartUtc => AtMidnightUtc(MonthStart);
+
+    /// <summary>
+    /// Where the leader query's source has to open: the earliest of the three pulse periods.
+    /// </summary>
+    /// <remarks>
+    /// The three periods are measured as conditional sums over one set of rows, so that set has to
+    /// reach back to whichever of them opens first. That is the week in every month not beginning on
+    /// a Monday — six months in seven — and cutting the source at the month instead silently drops
+    /// the days this week covers in the last one. The conditional sums cannot count rows the source
+    /// already excluded, so the week's leader would be picked from a truncated total from the 1st
+    /// until the first Monday, every month.
+    /// </remarks>
+    public DateTimeOffset LeaderStartUtc => AtMidnightUtc(WeekStart < MonthStart ? WeekStart : MonthStart);
+
+    /// <summary>The same three boundaries, for the client to cut the daily series on — see <see cref="SalesPeriodStartsDto"/>.</summary>
+    public SalesPeriodStartsDto PeriodStarts =>
+        new()
+        {
+            Day = Today,
+            Week = WeekStart,
+            Month = MonthStart,
+        };
+
+    /// <summary>Monday of the week containing <paramref name="date"/>. ISO weeks, so Sunday closes a week rather than opening one.</summary>
+    public static DateOnly StartOfWeek(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+
+    public static DateOnly StartOfMonth(DateOnly date) => new(date.Year, date.Month, 1);
+
+    /// <summary>
+    /// The best day, week and month on record, in each of the three metrics.
+    /// </summary>
+    /// <param name="days">
+    /// Every day the shop ever traded, sparse and in any order. The whole history rather than the
+    /// windowed slice: "all-time" is the point, and the handler already holds this list to build the
+    /// slice from, so the records cost a pass over memory instead of a second query.
+    /// </param>
+    /// <remarks>
+    /// One set per metric because they genuinely disagree — the day that moved the most pieces is
+    /// rarely the day that moved the most gold.
+    ///
+    /// <para>A record whose winning value is zero comes back <c>null</c>. An all-gold jeweler has no
+    /// best silver day, and dating one would be worse than admitting there isn't one.</para>
+    /// </remarks>
+    public static SalesRecordsDto BuildRecords(IReadOnlyCollection<SalesDayDto> days)
+    {
+        // Bucketed once per grain rather than once per grain *and* metric: the three metrics read the
+        // same nine sums, so grouping inside the per-metric pass did the whole roll-up three times
+        // over to pick three different maxima out of it.
+        var byDay = Bucket(days, static d => d);
+        var byWeek = Bucket(days, StartOfWeek);
+        var byMonth = Bucket(days, StartOfMonth);
+
+        return new()
+        {
+            ByCount = BuildSet(static r => r.SaleCount),
+            ByGold = BuildSet(static r => r.PureGoldGrams),
+            BySilver = BuildSet(static r => r.PureSilverGrams),
+        };
+
+        SalesRecordSetDto BuildSet(Func<SalesRecordDto, decimal> metric) =>
+            new()
+            {
+                Day = Best(byDay, metric),
+                Week = Best(byWeek, metric),
+                Month = Best(byMonth, metric),
+            };
+    }
+
+    /// <summary>The sparse days summed into one candidate row per bucket, in no particular order.</summary>
+    private static List<SalesRecordDto> Bucket(IReadOnlyCollection<SalesDayDto> days, Func<DateOnly, DateOnly> bucketStart) =>
+        [
+            .. days
+                .GroupBy(d => bucketStart(d.Date))
+                .Select(bucket => new SalesRecordDto
+                {
+                    Start = bucket.Key,
+                    SaleCount = bucket.Sum(d => d.SaleCount),
+                    PureGoldGrams = Math.Round(bucket.Sum(d => d.PureGoldGrams), 3),
+                    PureSilverGrams = Math.Round(bucket.Sum(d => d.PureSilverGrams), 3),
+                }),
+        ];
+
+    private static SalesRecordDto? Best(List<SalesRecordDto> buckets, Func<SalesRecordDto, decimal> metric)
+    {
+        SalesRecordDto? best = null;
+        var bestValue = 0m;
+
+        foreach (var candidate in buckets)
+        {
+            var value = metric(candidate);
+
+            // Nothing moved in this metric, so this bucket is not a record in it — an all-gold
+            // jeweler leaves every silver record null rather than being handed an arbitrary date.
+            if (value <= 0m)
+                continue;
+
+            // Ties break on the earlier date, explicitly rather than by falling out of iteration
+            // order: a record is when you first got there, and that answer must not depend on how
+            // the caller happened to sort its input.
+            if (best is null || value > bestValue || (value == bestValue && candidate.Start < best.Start))
+            {
+                best = candidate;
+                bestValue = value;
+            }
+        }
+
+        return best;
+    }
+
+    private static DateTimeOffset AtMidnightUtc(DateOnly date) => new(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+}

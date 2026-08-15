@@ -1,0 +1,79 @@
+@if (known()) {
+  <!-- `toggler="header"` makes the whole bar the hit target rather than the chevron alone — a
+       collapsed strip is mostly header, and a 16px chevron is the wrong thing to aim at on a phone.
+       The header padding is tightened through `pt`; the theme's default is sized for a full card.
+
+       **The count sits beside the title, not in `#headericons`.** That slot renders *inside* the
+       toggle button, which the theme sizes as icon-only — 36px wide with no horizontal padding — so
+       a number and a chevron placed there are crammed into one glyph's worth of room. Beside the
+       title it reads as part of the heading, and PrimeNG's own chevron keeps the right edge.
+
+       **And the `header` string is gone, because the template replaces it rather than joining it.**
+       Given both, the title renders twice. Dropping the string costs the toggle button its
+       accessible name — which defaults to `header` — and the documented override is not real in
+       v22: `ButtonDirectiveOptions` carries styling props only, so `[toggleButtonProps]="{ ariaLabel
+       }"` is a compile error. Pass-through puts the attribute on the element directly. -->
+  <p-panel
+    [toggleable]="true"
+    toggler="header"
+    [(collapsed)]="collapsed"
+    [pt]="{
+      header: 'py-2.5! px-3!',
+      content: 'pt-0! pb-2! px-3!',
+      pcToggleButton: { root: { 'aria-label': t('reports.todo.title') } },
+    }"
+  >
+    <ng-template #header>
+      <div class="flex items-center gap-2.5">
+        <span class="text-sm font-semibold text-color">{{ t('reports.todo.title') }}</span>
+
+        <!-- Plain figures, not a filled pill. The badge started as a bordered chip and sat against
+             the chevron looking like a notification dot on a dropdown — two heavy shapes competing
+             an inch apart. The count is the only number in the bar; colour alone carries it, and
+             collapsing by default is the whole reason it has to read at a glance. -->
+        @if (total() > 0) {
+          <span class="text-sm font-semibold tabular-nums" [class]="urgent() ? 'text-accent-warn' : 'text-muted-color'">
+            {{ total() }}
+          </span>
+        } @else {
+          <i class="pi pi-check text-accent-success text-sm" aria-hidden="true"></i>
+        }
+      </div>
+    </ng-template>
+
+    @if (groups().length === 0) {
+      <!-- The answer on a good day, and worth saying out loud: the reader came to find out whether
+           anything needs doing, and "no" is the reply they were after. -->
+      <p class="text-sm text-muted-color m-0">{{ t('reports.todo.none') }}</p>
+    } @else {
+      @for (group of groups(); track group.urgency) {
+        <!-- A heading and its own list per group, rather than one list with separators: the count
+             belongs to the group, and a screen reader should hear "4 items" under "Acil" and not a
+             single run of everything on the card. -->
+        <div class="flex flex-col gap-1 mt-1 first:mt-0">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-color m-0 px-2 -mx-2">
+            {{ t('reports.todo.group.' + group.urgency) }}
+          </h3>
+
+          <ul class="flex flex-col m-0 p-0 list-none">
+            @for (row of group.rows; track row.text) {
+              <li>
+                <!-- The whole row is the trigger. A summary that names a category and leaves the
+                     reader to find it two screens down is the banner this card replaces. -->
+                <button
+                  type="button"
+                  class="w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 -mx-2 text-start text-sm text-color hover:bg-surface-100 dark:hover:bg-surface-800"
+                  (click)="scrollTo(row.anchor)"
+                >
+                  <i class="pi {{ row.icon }} {{ row.tone }} text-xs shrink-0" aria-hidden="true"></i>
+                  <span class="flex-1">{{ row.text }}</span>
+                  <i class="pi pi-chevron-right text-xs text-muted-color shrink-0" aria-hidden="true"></i>
+                </button>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    }
+  </p-panel>
+}
