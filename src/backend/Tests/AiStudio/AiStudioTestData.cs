@@ -11,9 +11,11 @@ namespace KuyumSmart.Tests.AiStudio;
 internal static class AiStudioTestData
 {
     /// <summary>A representative direction: a real world sentence, a non-empty avoid list (so the avoid clause is
-    /// actually exercised), and the default grounded surface.</summary>
-    public static DirectionBrief Direction(SurfaceMode surface = SurfaceMode.Grounded) =>
-        new("gift-celebration", "a festive setting", "cheap props", surface);
+    /// actually exercised), and the default grounded surface at the default balanced scale.</summary>
+    public static DirectionBrief Direction(
+        SurfaceMode surface = SurfaceMode.Grounded,
+        SubjectScale scale = SubjectScale.Balanced
+    ) => new("gift-celebration", "a festive setting", "cheap props", surface, scale);
 
     public static CreativeSetRequest SetRequest(int count = 4, string? userDirection = null) =>
         new("https://x/y.webp", Direction(), count, userDirection, AiStudioChannel.Square);

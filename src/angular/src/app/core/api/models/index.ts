@@ -179,6 +179,7 @@ export * from './stockAgeBucketDto';
 export * from './storeDistributionDto';
 export * from './storeDto';
 export * from './stream';
+export * from './subjectScale';
 export * from './subscriptionDetailDto';
 export * from './subscriptionLimitsDto';
 export * from './subscriptionPeriodDto';

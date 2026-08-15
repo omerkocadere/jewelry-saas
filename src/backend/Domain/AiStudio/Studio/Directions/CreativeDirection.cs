@@ -40,6 +40,11 @@ public sealed class CreativeDirection : BaseAuditableEntity<int>
     /// cannot state reliably enough to build a prompt on.</summary>
     public SurfaceMode SurfaceMode { get; private set; }
 
+    /// <summary>How much of the frame the piece should occupy here. Drives the composer's scale clause — a
+    /// packshot and an editorial spread need opposite answers, and neither can be inferred from
+    /// <see cref="DirectionSentence"/> (see <see cref="SubjectScale"/>).</summary>
+    public SubjectScale SubjectScale { get; private set; }
+
     private CreativeDirection() { }
 
     public static CreativeDirection Create(
@@ -49,11 +54,12 @@ public sealed class CreativeDirection : BaseAuditableEntity<int>
         int sortOrder,
         string directionSentence,
         string avoid,
-        SurfaceMode surfaceMode = SurfaceMode.Grounded
+        SurfaceMode surfaceMode = SurfaceMode.Grounded,
+        SubjectScale subjectScale = SubjectScale.Balanced
     )
     {
         var direction = new CreativeDirection { Key = NormalizeKey(key) };
-        direction.Apply(displayName, description, sortOrder, directionSentence, avoid, surfaceMode);
+        direction.Apply(displayName, description, sortOrder, directionSentence, avoid, surfaceMode, subjectScale);
         return direction;
     }
 
@@ -63,8 +69,9 @@ public sealed class CreativeDirection : BaseAuditableEntity<int>
         int sortOrder,
         string directionSentence,
         string avoid,
-        SurfaceMode surfaceMode = SurfaceMode.Grounded
-    ) => Apply(displayName, description, sortOrder, directionSentence, avoid, surfaceMode);
+        SurfaceMode surfaceMode = SurfaceMode.Grounded,
+        SubjectScale subjectScale = SubjectScale.Balanced
+    ) => Apply(displayName, description, sortOrder, directionSentence, avoid, surfaceMode, subjectScale);
 
     public void Activate() => IsActive = true;
 
@@ -78,7 +85,8 @@ public sealed class CreativeDirection : BaseAuditableEntity<int>
         int sortOrder,
         string directionSentence,
         string avoid,
-        SurfaceMode surfaceMode
+        SurfaceMode surfaceMode,
+        SubjectScale subjectScale
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
@@ -93,6 +101,7 @@ public sealed class CreativeDirection : BaseAuditableEntity<int>
         DirectionSentence = directionSentence.Trim();
         Avoid = avoid.Trim();
         SurfaceMode = surfaceMode;
+        SubjectScale = subjectScale;
     }
 
     private static string NormalizeKey(string key)

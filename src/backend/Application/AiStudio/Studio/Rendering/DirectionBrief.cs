@@ -14,8 +14,21 @@ namespace KuyumSmart.Application.AiStudio.Studio.Rendering;
 /// <param name="Avoid">Direction-specific negatives — folded into the prompt's closing guard, and given to the
 /// planner up front so it plans WITHIN the limits instead of proposing scenes the composer must fight to suppress.</param>
 /// <param name="Surface">Whether the piece sits on a tangible surface in this world (see <see cref="SurfaceMode"/>).</param>
-public sealed record DirectionBrief(string Key, string Sentence, string Avoid, SurfaceMode Surface)
+/// <param name="Scale">How much of the frame the piece should occupy here (see <see cref="SubjectScale"/>).</param>
+public sealed record DirectionBrief(
+    string Key,
+    string Sentence,
+    string Avoid,
+    SurfaceMode Surface,
+    SubjectScale Scale
+)
 {
     public static DirectionBrief From(CreativeDirection direction) =>
-        new(direction.Key, direction.DirectionSentence, direction.Avoid, direction.SurfaceMode);
+        new(
+            direction.Key,
+            direction.DirectionSentence,
+            direction.Avoid,
+            direction.SurfaceMode,
+            direction.SubjectScale
+        );
 }

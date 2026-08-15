@@ -417,6 +417,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
+                    b.Property<int>("SubjectScale")
+                        .HasColumnType("int");
+
                     b.Property<int>("SurfaceMode")
                         .HasColumnType("int");
 

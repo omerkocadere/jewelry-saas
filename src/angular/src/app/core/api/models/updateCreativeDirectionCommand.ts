@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { SubjectScale } from './subjectScale';
 import type { SurfaceMode } from './surfaceMode';
 
 export interface UpdateCreativeDirectionCommand {
@@ -15,4 +16,5 @@ export interface UpdateCreativeDirectionCommand {
   directionSentence: string;
   avoid: string;
   surfaceMode: null | SurfaceMode;
+  subjectScale: null | SubjectScale;
 }
