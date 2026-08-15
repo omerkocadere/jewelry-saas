@@ -115,7 +115,24 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         //                    or "what was modified platform-wide last week?"). The SQL engine cannot
         //                    use (TenantId, X) for a query that omits TenantId — standalone is required.
         // ============================================================
-        builder.HasIndex(p => new { p.TenantId, p.Created });
+        // (TenantId, Created) also carries the dashboard's daily intake series, which groups on the
+        // creation date and sums pure metal — so it includes what that weight needs. Measured on the
+        // test database: the intake aggregation cost 286 logical reads (a full clustered scan) with a
+        // bare key and 26 when it only had to count. The INCLUDE is what lets it do both at once.
+        // Unfiltered, unlike the SoldAt index: every product has a Created, so there is no subset to
+        // narrow to.
+        builder
+            .HasIndex(p => new { p.TenantId, p.Created })
+            .IncludeProperties(p => new
+            {
+                p.IsDeleted,
+                p.StoreId,
+                p.PricingMode,
+                p.MetalType,
+                p.Purity,
+                p.NetWeight,
+            });
+
         builder.HasIndex(p => p.Created);
         builder.HasIndex(p => new { p.TenantId, p.CreatedBy });
         builder.HasIndex(p => p.CreatedBy);
@@ -140,7 +157,36 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasForeignKey(p => p.SoldByUserId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        builder.HasIndex(p => new { p.TenantId, p.SoldAt });
+        // Covering, and filtered to sold rows. Every sales-report aggregation seeks this index and
+        // then needs the same handful of columns; without the INCLUDE list the optimizer decides the
+        // key lookups cost more than reading the table and scans the clustered index instead.
+        // Measured against the test database (4301 products / 1621 sold): the report's projection
+        // cost 286 logical reads — exactly the 284 pages of Products — and the sales report pays
+        // that once per aggregation. The covering leaf is ~93 bytes/row over the sold rows only,
+        // about 19 pages.
+        //
+        // The filter is safe because every consumer's predicate is `SoldAt >= x`, and SQL's
+        // `NULL >= x` is UNKNOWN — a query that can see a row through this index has already
+        // excluded the nulls. Keeping never-sold rows out matters: they are the ones being written
+        // all day during stock entry, and they would otherwise pay for an index no read of theirs
+        // can use.
+        builder
+            .HasIndex(p => new { p.TenantId, p.SoldAt })
+            .IncludeProperties(p => new
+            {
+                p.IsDeleted,
+                p.PricingMode,
+                p.MetalType,
+                p.Purity,
+                p.NetWeight,
+                p.CategoryId,
+                p.StoreId,
+                p.SoldByUserId,
+                p.SoldByUserFullName,
+                p.Created,
+            })
+            .HasFilter("[SoldAt] IS NOT NULL");
+
         builder.HasIndex(p => new { p.TenantId, p.SoldByUserId });
 
         // NOTE: TenantId standalone index is automatically added by ApplicationDbContext.ConfigureEntityIndexes()

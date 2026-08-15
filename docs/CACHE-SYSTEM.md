@@ -58,7 +58,7 @@ Order below mirrors `CacheTags.cs`. **12 tags.**
 | Query                          | Tag(s)                   | Scope  | TTL            | Notes                                                        |
 | ------------------------------ | ------------------------ | ------ | -------------- | ------------------------------------------------------------ |
 | `GetTenantReportQuery`         | `TenantReport`           | Tenant | 30 min         | Key varies by optional `StoreId` param                       |
-| `GetSalesReportQuery`          | `SalesReport`            | Tenant | **15 min**     | Key varies by optional `StoreId` param; five `GROUP BY` round trips (four when a store filter is set) |
+| `GetSalesReportQuery`          | `SalesReport`            | Tenant | **15 min**     | Key varies by optional `StoreId` param; eight `GROUP BY` round trips (seven when a store filter is set) |
 | `GetStoresQuery`               | `Stores`                 | Tenant | 30 min         |                                                              |
 | `GetTenantSettingsQuery`       | `TenantSettings`         | Tenant | 30 min         | Currency + label defaults + allow-public flag                |
 | `GetTenantCategorySettings`    | `TenantCategorySettings` | Tenant | 30 min         |                                                              |
@@ -98,9 +98,18 @@ When writing a new command, pick the tags for all queries whose cached data woul
 
 **Why `TenantReport` on store mutations?** The report caches `StoreDistribution` (names, product counts) and a `TotalStores` count — both are stale after any store write.
 
-**Why `SalesReport` is a separate tag.** Correctness never required it: the nine commands that can move a sold row already carried `TenantReport`. The reason is traffic. The tenant dashboard is now the TenantAdmin's landing page, and `TenantReport` is also dropped by `CreateProduct` — so a jeweler entering stock all afternoon would keep re-running the sales report's five `GROUP BY` queries on every page load. Splitting the tag lets stock entry invalidate the inventory half while the sales half stays warm.
+**Why `SalesReport` is a separate tag.** Correctness never required it: the nine commands that can move a sold row already carried `TenantReport`. The reason is traffic. The tenant dashboard is now the TenantAdmin's landing page, and `TenantReport` is also dropped by `CreateProduct` — so a jeweler entering stock all afternoon would keep re-running the sales report's eight `GROUP BY` queries on every page load. Splitting the tag lets stock entry invalidate the inventory half while the sales half stays warm.
 
 Which commands carry it follows from one rule: `GetSalesReportQuery` filters on `SoldAt`, not on `State`. So a command that only moves `State` — trash, restore, bulk delete — cannot change the answer and does **not** take the tag, while a command that removes the row outright (purge) or rewrites `StoreId`, `CategoryId`, weight or purity does. `CreateProduct` never takes it: a new product is never already sold, and that exclusion is the whole point of the split.
+
+> **The same rule placed the daily *intake* series.** `TenantReportDto.DailyAdded` groups on
+> `Created`, so it is an inventory fact and belongs to the half stock entry already invalidates.
+> On the sales response it would have made every product a jeweler enters drop the sales report too —
+> exactly the cold-cache problem this split exists to prevent.
+
+**Neither report's freshness rests on its TTL**: every sale drops both tags. What the TTL bounds is
+how often a *quiet* tenant recomputes. The cost of that recompute is why both report predicates now
+seek covering indexes on `Products` — measured before/after in `PROJECT-PLAN-REFERENCE.md`.
 
 **Why `Dashboard` is not in the table:** Dashboard uses a 5-min TTL as its freshness bound. Coupling every product/store/tenant mutation to a SuperAdmin-only global tag would add noise across all tenant pipelines. Staleness is by design.
 
@@ -170,4 +179,4 @@ Subscription status is cached by `CachedSubscriptionStatusService` (Infrastructu
 
 ---
 
-_Last updated: July 2026_
+_Last updated: August 2026_

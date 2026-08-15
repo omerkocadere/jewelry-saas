@@ -5,28 +5,36 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4 pb-36 sm:pb-24">
   <app-page-header [title]="t('reports.title')" [subtitle]="t('reports.subtitle')">
     <ng-template #actions>
-      <!-- Store Filter Dropdown -->
+      <!-- No `showClear`. The list's own first entry is "Tüm Mağazalar", so the X was a second way
+           to say the same thing — and the two disagreed: the option carries `undefined`, the X wrote
+           `null`, and every reader downstream tests for `undefined`. Clearing the filter therefore
+           widened the reports back to every store while leaving the sales section convinced it was
+           still narrowed to one, with "Mağaza" missing from its dimension selector and no way back.
+           See `storeId` for the guard that now catches a null however it arrives. -->
       <p-select
         [options]="storeOptions()"
         [(ngModel)]="selectedStoreId"
         optionLabel="label"
         optionValue="value"
         [placeholder]="t('reports.storeFilter')"
-        [showClear]="true"
         [style]="{ minWidth: '200px' }"
       />
     </ng-template>
   </app-page-header>
 
-  <!-- Zero to three lines, above everything, or nothing at all. Fed both reports because its three
-       rules read from both; it renders only once at least one has arrived. -->
-  <app-alert-strip [inventory]="report()" [sales]="sales()" />
+  <!-- ============================================================
+       What needs doing — the one question this page is opened with, answered before anything else
+       on it. Outside both loading gates below: it reads whichever of the two reports has landed and
+       renders nothing until one has.
+       ============================================================ -->
+  <app-todo-strip [inventory]="report()" [sales]="sales()" />
 
   <!-- ============================================================
        Sales — its own loading and error state, because it is its own request. The inventory half
        below stays on screen when this one is down, and vice versa.
        ============================================================ -->
-  @if (salesResource.isLoading()) {
+  <div id="sales-section" class="scroll-mt-4">
+    @if (salesResource.isLoading()) {
     <div class="space-y-4">
       <p-skeleton height="28px" width="180px" />
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -37,20 +45,19 @@
       </div>
       <p-skeleton height="320px" />
     </div>
-  } @else if (salesHasError()) {
-    <p-message severity="error" class="w-full">
-      <span class="font-medium">{{ t('reports.salesErrorTitle') }}</span>
-      <span class="ml-1">{{ t('reports.errorDetail') }}</span>
-    </p-message>
-  } @else if (sales(); as salesReport) {
-    <div id="sales-section">
+    } @else if (salesHasError()) {
+      <p-message severity="error" class="w-full">
+        <span class="font-medium">{{ t('reports.salesErrorTitle') }}</span>
+        <span class="ml-1">{{ t('reports.errorDetail') }}</span>
+      </p-message>
+    } @else if (sales(); as salesReport) {
       <app-sales-panel
         [sales]="salesReport"
         [inventory]="report()"
-        [storeFiltered]="selectedStoreId() !== undefined"
+        [storeFiltered]="isStoreFiltered()"
       />
-    </div>
-  }
+    }
+  </div>
 
   <!-- ============================================================
        Inventory
@@ -95,13 +102,11 @@
            rather than as the page. Also keeps the heading levels contiguous under the page `h1`. -->
       <h2 class="text-lg font-semibold text-color mb-2">{{ t('reports.inventorySection') }}</h2>
 
-      <!-- `flex-wrap` + `flex-1`, not a fixed `grid-cols-4`: silver and fixed-cost cards drop out
-           entirely when a tenant has none, and a 4-column grid left the survivors stranded in the
-           top-left corner with empty cells beside them. Flex lets whatever count is actually
-           present grow to fill the row. -->
-      <div class="flex flex-wrap gap-4">
+      <!-- Two to four tiles: silver and fixed-cost drop out entirely when a tenant has none, so the
+           column count follows the count — see `CardGrid`. -->
+      <div [appCardGrid]="summaryCards().length">
         @for (card of summaryCards(); track card.title) {
-          <app-summary-card class="flex-1 min-w-56" [data]="card" />
+          <app-summary-card [data]="card" />
         }
       </div>
 
@@ -118,7 +123,9 @@
          Stock health — the actionable half of the inventory section, so it sits above the
          distributions rather than after them. `Product.Created` is read nowhere else in the app.
          ============================================================ -->
-    <div id="stock-health" class="space-y-4 mb-6 scroll-mt-20">
+    <!-- `scroll-mt-4` so a row followed from the priority card lands with the heading visible rather
+         than flush against the viewport edge. -->
+    <div id="stock-health" class="space-y-4 mb-6 scroll-mt-4">
       <h2 class="text-lg font-semibold text-color">{{ t('reports.stockHealthSection') }}</h2>
 
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -199,7 +206,7 @@
         />
 
         <!-- Store Table (Only visible when viewing all stores) -->
-        @if (showStoreTab()) {
+        @if (!isStoreFiltered()) {
           <app-distribution-table
             [title]="t('reports.tableByStore')"
             [rows]="storeTableData()"

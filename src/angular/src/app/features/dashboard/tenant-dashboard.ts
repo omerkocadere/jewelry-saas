@@ -14,13 +14,14 @@ import {
   ChartCardConfig,
   ChartDataPoint,
   PageHeader,
+  SingleSeriesConfig,
   SummaryCard,
   SummaryCardData,
 } from '@shared/ui';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
-import { AlertStrip } from './alert-strip/alert-strip';
+import { CardGrid } from './card-grid';
 import { DistributionTable } from './distribution-table/distribution-table';
 import { purityLabel } from './purity-label';
 import { PurityTable } from './purity-table/purity-table';
@@ -28,6 +29,7 @@ import { SalesPanel } from './sales-panel/sales-panel';
 import { computeCoverage } from './stock-coverage';
 import { StockAgePanel } from './stock-age-panel/stock-age-panel';
 import { SupplyTable } from './supply-table/supply-table';
+import { TodoStrip } from './todo-strip/todo-strip';
 
 /**
  * The TenantAdmin landing page.
@@ -50,7 +52,8 @@ import { SupplyTable } from './supply-table/supply-table';
     PurityTable,
     DistributionTable,
     SalesPanel,
-    AlertStrip,
+    TodoStrip,
+    CardGrid,
     StockAgePanel,
     SupplyTable,
     MessageModule,
@@ -82,6 +85,19 @@ export class TenantDashboard {
   selectedStoreId = model<number | undefined>(undefined);
   stores = this.lookupData.stores;
 
+  /**
+   * The store filter as the rest of the page reads it — "no store" is always `undefined`, never null.
+   *
+   * `p-select` writes whatever its option carries, and "Tüm Mağazalar" carries `undefined`; but the
+   * `showClear` X this used to have wrote `null` instead, which is a *third* state the model's own
+   * type does not admit. Everything downstream tested `!== undefined`, so clearing the filter left
+   * the page believing it was still narrowed to one store: the sales section's dimension selector
+   * kept "Mağaza" hidden with no way to bring it back. The X is gone — an explicit "all stores"
+   * option is the honest control, and two ways to say the same thing is how they disagreed — and
+   * this normalises what any writer can still put in the model.
+   */
+  private readonly storeId = computed(() => this.selectedStoreId() ?? undefined);
+
   // Store options for dropdown (all stores + individual stores)
   storeOptions = computed<{ label: string; value: number | undefined }[]>(() => [
     { label: this.t('reports.allStores'), value: undefined },
@@ -93,7 +109,7 @@ export class TenantDashboard {
   // ============================================================
 
   reportResource = rxResource<TenantReportDto, { storeId: number | undefined }>({
-    params: () => ({ storeId: this.selectedStoreId() }),
+    params: () => ({ storeId: this.storeId() }),
     stream: ({ params }) =>
       this.api.getTenantReport(
         { StoreId: params.storeId },
@@ -106,7 +122,7 @@ export class TenantDashboard {
   // cold — and each section renders its own loading and error state, so one being down leaves the
   // other on screen.
   salesResource = rxResource<SalesReportDto, { storeId: number | undefined }>({
-    params: () => ({ storeId: this.selectedStoreId() }),
+    params: () => ({ storeId: this.storeId() }),
     stream: ({ params }) =>
       this.api.getSalesReport(
         { StoreId: params.storeId },
@@ -211,7 +227,9 @@ export class TenantDashboard {
   private chartConfig(
     titleKey: string,
     points: ChartDataPoint[],
-    type: ChartCardConfig['type'],
+    // The single-series shape specifically, not the whole union: this helper builds `data`, and
+    // `heatmap` — which is in `ChartCardConfig['type']` — takes rows of points instead.
+    type: SingleSeriesConfig['type'],
   ): ChartCardConfig | null {
     return points.length === 0 ? null : { title: this.t(titleKey), data: points, type };
   }
@@ -248,7 +266,7 @@ export class TenantDashboard {
         'bar',
       ),
       // Nothing to compare when the page is already narrowed to one store.
-      this.selectedStoreId() !== undefined
+      this.storeId() !== undefined
         ? null
         : this.chartConfig(
             'reports.storeDistribution',
@@ -309,6 +327,10 @@ export class TenantDashboard {
     formatNumber(this.weightlessProducts(), this.locale, '1.0-0'),
   );
 
-  // Show store tab only when viewing all stores
-  showStoreTab = computed(() => this.selectedStoreId() === undefined);
+  /**
+   * Whether the page is narrowed to one store — which empties the sales report's `byStore` series
+   * and leaves the store table with a single row to draw. See {@link storeId} for why this reads the
+   * normalized signal rather than the filter model.
+   */
+  isStoreFiltered = computed(() => this.storeId() !== undefined);
 }

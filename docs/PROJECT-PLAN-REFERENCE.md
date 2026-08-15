@@ -1,8 +1,8 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: August 10, 2026
+**Last Updated**: August 15, 2026
 
-> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [API-CLIENT.md](API-CLIENT.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
+> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [API-CLIENT.md](API-CLIENT.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DASHBOARD-THRESHOLDS.md](DASHBOARD-THRESHOLDS.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
 
 ---
 
@@ -446,8 +446,8 @@ optional welcome credit** in one transaction, so a tenant never exists without a
 
 | Handler                | Returns           | Notes                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GetTenantReportQuery` | `TenantReportDto` | Cacheable (`CacheTags.TenantReport`), `ITenantScoped`; optional `StoreId` filter. Aggregates active products by purity, category, and store, plus **four shelf-age bands** and the **twenty longest-standing products** (two pages of the ten the client shows at a time). Each grouping carries **two weight bases**: gross (`GrossWeight`, the scale reading) and pure/has (`NetWeight × fineness`). Store distribution is populated only when `StoreId` is null. The three summary counts share one scan (`COUNT(CASE WHEN …)`) and both purity distributions share one `GROUP BY` keyed on metal — don't split them back apart for readability, they were three and two separate passes over the same rows |
-| `GetSalesReportQuery` | `SalesReportDto` | Cacheable (`CacheTags.SalesReport`, **15 min**), `ITenantScoped`; optional `StoreId` filter. A 24-month trend plus four month × dimension cross-tabs — purity, category, store, seller. Five `GROUP BY` round trips awaited in sequence (four when a store filter is set, which skips the store cross-tab) |
+| `GetTenantReportQuery` | `TenantReportDto` | Cacheable (`CacheTags.TenantReport`), `ITenantScoped`; optional `StoreId` filter. Aggregates active products by purity, category, and store, plus **four shelf-age bands**, the **twenty longest-standing products**, and a **sparse daily intake series** (`DailyAdded`, 400 days, grouped on `Created` across every state — a piece taken in during March was still taken in during March even after it sells) (two pages of the ten the client shows at a time). Each grouping carries **two weight bases**: gross (`GrossWeight`, the scale reading) and pure/has (`NetWeight × fineness`). Store distribution is populated only when `StoreId` is null. The three summary counts share one scan (`COUNT(CASE WHEN …)`) and both purity distributions share one `GROUP BY` keyed on metal — don't split them back apart for readability, they were three and two separate passes over the same rows |
+| `GetSalesReportQuery` | `SalesReportDto` | Cacheable (`CacheTags.SalesReport`, **15 min**), `ITenantScoped`; optional `StoreId` filter. A 24-month trend and four month × dimension cross-tabs (purity, category, store, seller), plus the daily grain the operational half of the dashboard runs on: a sparse daily series, all-time records, seller × category pulse leaders, and hour-of-day rhythm. Eight `GROUP BY` round trips awaited in sequence (seven when a store filter is set, which skips the store cross-tab) |
 
 Both weight bases cover the same product set — `GramBased`, purity set, metal type matched — so table rows reconcile with their totals. `TotalWeightlessProducts` counts actives outside that set (FixedCost, or missing purity/metal/gross weight) so the gap between product count and weight totals is surfaced rather than silent. Gross totals carry no rounding (a sum of `decimal(9,2)` columns); pure totals round to 3 because the fineness multiplication produces a third decimal.
 
@@ -461,6 +461,44 @@ Both weight bases cover the same product set — `GramBased`, purity set, metal 
 
 **No localized text leaves the server.** The response is cached per tenant, not per language, so a server-formatted month name would serve the first caller's language to the whole tenant for 15 minutes. Months travel as raw `{Year, Month}` and categories as `Category.Code`; the client resolves both. `SalesWindow` (internal, unit-tested) owns the bucket calendar, the seller-rename fold, and the top-6-plus-`IsOther` fold.
 
+#### The daily grain
+
+**One query, six features.** A single `GROUP BY` on the sale date feeds the pulse cards and their
+period-over-period badges, the card sparklines, the weekly trend, the 365-day calendar and the
+all-time records. Each of those as its own request would have been six round trips and six chances
+to disagree; as one series it is arithmetic the client does on data already in hand, so switching
+period or grain issues nothing.
+
+**The series is sparse; the records are not windowed.** Only days that sold something travel (59
+rows for a three-month-old tenant, not 400), and the client zero-fills. The daily query itself is
+unbounded — "all-time record" means all time — but only the last `SalesCalendar.DailyDays` reach the
+wire; the handler holds the whole history in memory just long enough to pick the records out of it.
+Records come back **per metric**, because the day that moved the most pieces is rarely the day that
+moved the most gold, and a record whose value is zero comes back null rather than dated.
+
+**`PeriodStarts` travels with the data.** The client cuts the daily series on the same three dates
+the leader query was grouped against, so "sold today" and "today's top seller" cannot disagree — the
+same reasoning as `RecentSalesDays`. The comparison itself is **period-to-date**: four days into a
+week are measured against the first four days of the week before, never against all seven.
+
+**`Hourly` stays UTC.** Everything else on this report buckets on UTC days and is left there, because
+a jeweler's trading hours keep the UTC and local calendars aligned — measured over the live data,
+every sale falls between 05:00 and 16:00 UTC. The hour-of-day series is the exception where the hour
+*is* the information, so the browser shifts it by its own offset; the server still refuses to guess a
+timezone the tenant does not have.
+
+**`IX_Products_TenantId_SoldAt` is covering and filtered.** Every aggregation here seeks it and then
+wants the same dozen columns; without the `INCLUDE` list the optimizer priced the key lookups above a
+full scan and read the whole table instead — 286 logical reads, once per aggregation. Filtered on
+`SoldAt IS NOT NULL`, which every consumer's predicate implies, so never-sold rows stay out of an
+index no read of theirs can use. Measured on the test database: **286 → 21** reads per aggregation,
+and `IX_Products_TenantId_Created` gained the same treatment for the intake series (**286 → 27**).
+Together the two indexes cost 88 KB, about 2% of the table's existing index space.
+
+> Verify with `SET STATISTICS IO ON` **and `QUOTED_IDENTIFIER ON`** — a session without it cannot use
+> a filtered index at all, silently falls back to the scan, and errors only if you force the index by
+> hint. `sqlcmd` needs `-I`; .NET's `SqlClient` sets it by default.
+
 > **`Application.csproj` references `Microsoft.EntityFrameworkCore.SqlServer`** for `EF.Functions.DateDiffDay` — a provider package in the Application layer, on purpose. The layer is already relational-bound and the product is permanently SQL Server; the alternative (`HasDbFunction` + `HasTranslation`) would spread `SqlFunctionExpression`/`SqlFragmentExpression` across two projects, an API Microsoft documents as "typically used by database providers … generally not used in application code". The csproj carries the same note.
 
 #### Stock health
@@ -469,11 +507,13 @@ Both weight bases cover the same product set — `GramBased`, purity set, metal 
 
 **Shelf-age bands** (0-30 / 31-90 / 91-180 / 181+ days) come back as exactly four zero-filled buckets whose counts sum to `TotalProducts`. Assignment is a `CASE` over precomputed cutoff parameters rather than per-row date arithmetic — no provider-specific date function, and the band grouping keeps `Purity` intact so the fineness multiplication stays in memory like every other weight total on the page. Bounds travel as numbers; the client writes "0-30 gün".
 
-**`CategoryDistributionDto.RecentSaleCount`** is the one figure on this record counted from *sold* rows rather than active ones: units sold in the last 90 days, per category. It lives here rather than being derived from the sales report because that response folds categories past the top six into one "other" row — and the slow movers a coverage figure exists to surface are exactly the ones that get folded. Client-side, `computeCoverage` turns it into months of cover; the supply table renders those rows and the alert strip counts the critical ones from the same function, so the two can never disagree.
+**`CategoryDistributionDto.RecentSaleCount`** is the one figure on this record counted from *sold* rows rather than active ones: units sold in the recent window, per category. It lives here rather than being derived from the sales report because that response folds categories past the top six into one "other" row — and the slow movers a coverage figure exists to surface are exactly the ones that get folded. Client-side, `computeCoverage` turns it into months of cover; the supply table renders those rows and `buildTodoList` picks the urgent ones off the same function, so the two can never disagree.
 
 **`CategoryDistribution` is not a pure stock breakdown**, and that is deliberate. Grouped over active products alone, a category that sold its last piece forms no group and vanishes from the response — which is precisely the row the supply table exists for, since an empty shelf against a live selling rate is *zero* months of cover. Those categories are folded back in from the sales side at `ProductCount = 0`, so the list covers everything that holds stock **or** sold inside the window. The two consumers that read it as a stock breakdown — the category bar chart and the category distribution table — filter to `productCount > 0`; a zero bar and a row of dashes say nothing anyone can act on.
 
-The window that count was measured over rides along as **`TenantReportDto.RecentSalesDays`**, and `computeCoverage` takes it as an argument. It is on the wire because a rate needs both halves: held as a constant on each side instead — 90 days on the server, "three months" on the client — the two drift with nothing to fail. No error, no test, just every months-of-cover figure quietly wrong, and the alert strip that counts criticals wrong with it.
+The window that count was measured over rides along as **`TenantReportDto.RecentSalesDays`**, and `computeCoverage` takes it as an argument. It is on the wire because a rate needs both halves: held as a constant on each side instead — 90 days on the server, "three months" on the client — the two drift with nothing to fail. No error, no test, just every months-of-cover figure quietly wrong, and the priority list that ranks on them wrong with it.
+
+**That window is `min(90, days since the tenant's first stocked product)`, not a flat 90.** `MaxRecentSalesDays` is a ceiling; the query takes `MIN(Product.Created)` and clamps. A tenant trading for 73 days divided by three months invents 17 days of no demand, which lands every per-category rate about 20% low and every months-of-cover figure about 25% optimistic — on precisely the young tenants a stock warning is most worth getting right. The anchor is the first *stocked* date rather than the first sale, because the days between stocking and the opening sale are real days of no demand and belong in the denominator.
 
 **`OldestProducts`** carries `Created`, not an age. The response is cached for half an hour, and a day count baked in at cache-write time would be the only stale number on the page.
 
@@ -639,13 +679,40 @@ src/angular/src/app/
 │   ├── stores/         → Store management
 │   ├── auth/           → Login, Register
 │   ├── admin/          → UserManagement, Subscription, TenantCategorySettings, TenantSettings
-│   ├── dashboard/      → TenantDashboard (+ AlertStrip, SalesPanel, RankingTable,
-│   │                     StockAgePanel, SupplyTable, PurityTable, DistributionTable) and two pure
-│   │                     modules, stock-coverage.ts and alert-rules.ts, which own every threshold
-│   │                     and are unit-tested — the components hold no rules of their own.
-│   │                     RankingTable is a plain sales leaderboard (count/gold/silver, sales
-│   │                     share, avg. days) — whether the shelf matches how a category sells is
-│   │                     answered separately, by SupplyTable's months-of-cover column.
+│   ├── dashboard/      → TenantDashboard (+ TodoStrip, PulseStrip, SalesPanel, RankingTable,
+│   │                     StockAgePanel, SupplyTable, PurityTable, DistributionTable, and the shared
+│   │                     SelectorField/CardGrid) over six pure modules — stock-coverage.ts,
+│   │                     stock-action.ts, todo-items.ts, pulse-metrics.ts, stock-shares.ts and
+│   │                     sales-calendar.ts — which own every threshold, every date rule and the
+│   │                     inventory-to-sales join, and are unit-tested; the components hold none of
+│   │                     their own. sales-calendar.ts is the bottom layer and knows no locale:
+│   │                     RankingMetric, Totals and the day arithmetic live there, while everything
+│   │                     that turns a reading into words (units, seller and category names) is
+│   │                     dashboard-format.ts one layer up.
+│   │                     TodoStrip is the first card on the page and answers "is there anything I
+│   │                     need to do right now": buildTodoList() collects what is running out, what
+│   │                     is sitting and whether sales are slowing, ranks everything by months of
+│   │                     cover, and groups it by urgency — each row scrolling to the card that
+│   │                     explains it. Nothing is truncated: the card starts collapsed with its count
+│   │                     in the header, so the glance costs one line whatever the length. It
+│   │                     replaced AlertStrip/alert-rules.ts, which counted ("4 categories running
+│   │                     low") where this names, and it reads computeCoverage() so a figure here can
+│   │                     never disagree with SupplyTable.
+│   │                     PulseStrip is the operational half: today / this week / this month, each
+│   │                     against the same span of the period before it, plus that period's top
+│   │                     seller and top category, and two tiles carrying the shop's current selling
+│   │                     rate. That rate is always measured over a fixed 30 days against the 30
+│   │                     before — the period selector re-expresses it per day, week or month but
+│   │                     never narrows the window, so the badge is unchanged across all three. It
+│   │                     renders *above* the twelve-month section's MIN_SALES gate (stock-action.ts,
+│   │                     the same constant the Durum verdict uses), so a tenant in its first
+│   │                     fortnight sees something true. Its arithmetic — baselines, the
+│   │                     elapsed-share scaling and the leader tie-break — lives in pulse-metrics.ts.
+│   │                     RankingTable carries both shares — of sales over the last 12 months and
+│   │                     of the stock standing in the case today, in whichever metric is selected —
+│   │                     plus a Durum verdict from stock-action.ts (undersupplied / balanced /
+│   │                     oversupplied) with the figures and the reasoning behind it. SupplyTable
+│   │                     still answers the timing question (months of cover); this one answers mix.
 │   ├── platform/       → TenantManagement, PlatformUsers, Cache, ShortCodes, Dashboard, AiStudioDirections
 │   ├── user-profile/   → Profile settings
 │   ├── landing/        → Public marketing page

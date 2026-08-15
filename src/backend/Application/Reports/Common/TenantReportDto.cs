@@ -57,12 +57,19 @@ public record TenantReportDto
 
     /// <summary>
     /// The window <see cref="CategoryDistributionDto.RecentSaleCount"/> was counted over, in days.
+    /// Ninety for an established tenant, and the tenant's own age where that is shorter.
     /// </summary>
     /// <remarks>
     /// On the wire because the client divides that count into a per-month selling rate, and a rate
     /// needs both halves. Held as a constant on each side instead, the two drift silently: nothing
     /// fails, every months-of-cover figure is simply wrong, and so is the alert strip that counts
     /// criticals from them.
+    /// <para>
+    /// Which is exactly what happened while this was pinned at 90 on the server too. A tenant
+    /// trading for 73 days had its rates divided by three months, so every category read about a
+    /// quarter more cover than it had — the shop's most critical line showed 1.4 months against a
+    /// true 1.16.
+    /// </para>
     /// </remarks>
     public int RecentSalesDays { get; init; }
 
@@ -85,6 +92,23 @@ public record TenantReportDto
     /// these — rather than another chart.
     /// </summary>
     public List<StaleProductDto> OldestProducts { get; init; } = [];
+
+    /// <summary>
+    /// Stock taken in per day over the recent past, oldest first, <b>sparse</b> — only days
+    /// something was added.
+    /// </summary>
+    /// <remarks>
+    /// <b>Why this lives on the inventory report and not the sales one.</b> Taking stock in is an
+    /// inventory event: <c>CreateProductCommand</c> drops <see cref="CacheTags.TenantReport"/> and
+    /// deliberately not <see cref="CacheTags.SalesReport"/>. Putting the intake series on the sales
+    /// response would have made every product a jeweler enters invalidate the sales report too —
+    /// exactly the cold-cache problem splitting those two tags exists to prevent.
+    ///
+    /// <para>Counted on <c>Created</c> over all states, not just active stock: a piece added in
+    /// March and sold in April was still taken in during March, and a series that erased it the day
+    /// it sold could never be read against the sales series beside it.</para>
+    /// </remarks>
+    public List<InventoryDayDto> DailyAdded { get; init; } = [];
 }
 
 /// <summary>

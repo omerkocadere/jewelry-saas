@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { CategoryDistributionDto } from './categoryDistributionDto';
+import type { InventoryDayDto } from './inventoryDayDto';
 import type { PurityDistributionDto } from './purityDistributionDto';
 import type { StaleProductDto } from './staleProductDto';
 import type { StockAgeBucketDto } from './stockAgeBucketDto';
@@ -26,4 +27,5 @@ export interface TenantReportDto {
   storeDistribution: StoreDistributionDto[];
   stockAgeBuckets: StockAgeBucketDto[];
   oldestProducts: StaleProductDto[];
+  dailyAdded: InventoryDayDto[];
 }

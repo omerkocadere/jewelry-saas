@@ -6,8 +6,9 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.Reports.GetSalesReport;
 
 /// <summary>
-/// Sales analytics for the tenant dashboard: a 24-month trend plus month × dimension cross-tabs by
-/// purity, category, store and seller. Cached per tenant, invalidated by <see cref="CacheTags.SalesReport"/>.
+/// Sales analytics for the tenant dashboard: a 24-month trend and month × dimension cross-tabs by
+/// purity, category, store and seller, plus the daily grain the operational half of the page runs on.
+/// Cached per tenant, invalidated by <see cref="CacheTags.SalesReport"/>.
 /// </summary>
 /// <param name="StoreId">Optional store filter. Null = all stores.</param>
 public sealed record GetSalesReportQuery(int? StoreId = null)
@@ -31,18 +32,115 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
     : IQueryHandler<GetSalesReportQuery, SalesReportDto>
 {
     /// <summary>
+    /// A sold product reduced to the columns every aggregation on this page reads, with fineness
+    /// already resolved. One shape, so the pure-metal formula is written once — it is the number the
+    /// whole report is denominated in, and two copies of it would be two chances to drift.
+    /// </summary>
+    /// <remarks>
+    /// <b>Init properties, and the call sites must use object-initializer syntax.</b> EF inlines the
+    /// caller's <c>Select</c> into the <c>GroupBy</c> that follows, then has to resolve
+    /// <c>x.Year</c> back to the column it came from. It can do that through a <c>MemberInit</c> and
+    /// cannot do it through a constructor call — with positional parameters it bound the group key to
+    /// the entire record, fineness arithmetic and all, and the query failed to translate outright.
+    /// Verified against SQL Server, not reasoned about.
+    ///
+    /// <para>Members an aggregation never reads are pruned by EF before SQL is emitted, so the daily
+    /// and hourly queries pay for neither the category/store joins nor the <c>DATEDIFF</c>.
+    /// <b>Measured, not assumed</b> — <c>SalesProjectionTests</c> reads the emitted SQL for the daily
+    /// grain and asserts no join, no <c>DATEDIFF</c>, and the weight sums still present. Pinned
+    /// rather than trusted because pruning is a query-pipeline behaviour and not a language
+    /// guarantee: an EF upgrade could drop it silently, and the daily query is the one unbounded read
+    /// on this page — two joins it does not need would ride across a tenant's entire sold history, on
+    /// exactly the query the covering index exists for. <see cref="MeasuredSale"/> and
+    /// <see cref="Measure"/> are <c>internal</c> rather than <c>private</c> so that test can reach
+    /// them.</para>
+    /// </remarks>
+    internal sealed class MeasuredSale
+    {
+        public DateTimeOffset SoldAt { get; init; }
+        public int Year { get; init; }
+        public int Month { get; init; }
+        public int Day { get; init; }
+        public int Hour { get; init; }
+        public Karat? Purity { get; init; }
+        public int CategoryId { get; init; }
+        public string CategoryCode { get; init; } = string.Empty;
+        public int StoreId { get; init; }
+        public string StoreName { get; init; } = string.Empty;
+        public int? SoldByUserId { get; init; }
+        public string SellerName { get; init; } = string.Empty;
+        public decimal PureGold { get; init; }
+        public decimal PureSilver { get; init; }
+        public long DaysToSell { get; init; }
+    }
+
+    /// <summary>
+    /// The one projection every aggregation below composes on. Fineness is resolved here, before any
+    /// grouping, so it lands in SQL exactly once per row.
+    /// </summary>
+    /// <remarks>
+    /// <c>KaratFineness.*</c> are consts — the compiler bakes them into the expression tree as
+    /// literals. <c>KaratExtensions.GetFineness()</c> is a dictionary lookup and cannot be translated
+    /// (Karat.cs:80).
+    ///
+    /// <para>Each chain ends in <c>0m</c>, unlike the price expression in <c>GetProductsQuery</c>:
+    /// there every row is already known to be GramBased, here a FixedCost row, a null purity, or a
+    /// purity belonging to the other metal must contribute exactly zero rather than fall through to a
+    /// last branch.</para>
+    /// </remarks>
+#pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains
+    internal static IQueryable<MeasuredSale> Measure(IQueryable<Product> sold) =>
+        sold.Select(p => new MeasuredSale
+        {
+            SoldAt = p.SoldAt!.Value,
+            Year = p.SoldAt!.Value.Year,
+            Month = p.SoldAt!.Value.Month,
+            Day = p.SoldAt!.Value.Day,
+            Hour = p.SoldAt!.Value.Hour,
+            Purity = p.Purity,
+            CategoryId = p.CategoryId,
+            CategoryCode = p.Category!.Code,
+            StoreId = p.StoreId,
+            StoreName = p.Store!.Name ?? string.Empty,
+            SoldByUserId = p.SoldByUserId,
+            SellerName = p.SoldByUserFullName ?? string.Empty,
+            PureGold =
+                p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Gold && p.NetWeight != null
+                    ? p.NetWeight.Value
+                        * (
+                            p.Purity == Karat.Karat8 ? KaratFineness.Karat8Fineness
+                            : p.Purity == Karat.Karat10 ? KaratFineness.Karat10Fineness
+                            : p.Purity == Karat.Karat14 ? KaratFineness.Karat14Fineness
+                            : p.Purity == Karat.Karat18 ? KaratFineness.Karat18Fineness
+                            : p.Purity == Karat.Karat22 ? KaratFineness.Karat22Fineness
+                            : p.Purity == Karat.Karat24 ? KaratFineness.Karat24Fineness
+                            : 0m
+                        )
+                    : 0m,
+            PureSilver =
+                p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Silver && p.NetWeight != null
+                    ? p.NetWeight.Value
+                        * (
+                            p.Purity == Karat.Silver800 ? KaratFineness.Silver800Fineness
+                            : p.Purity == Karat.Silver835 ? KaratFineness.Silver835Fineness
+                            : p.Purity == Karat.Silver925 ? KaratFineness.Silver925Fineness
+                            : p.Purity == Karat.Silver999 ? KaratFineness.Silver999Fineness
+                            : 0m
+                        )
+                    : 0m,
+            // Translates to DATEDIFF(day, …). `(SoldAt - Created).TotalDays` does not translate at
+            // all and would drag every sold row into memory.
+            DaysToSell = EF.Functions.DateDiffDay(p.Created, p.SoldAt!.Value),
+        });
+#pragma warning restore S3358
+
+    /// <summary>
     /// A sale row narrowed to one dimension's key plus the three measures — the shape every cross-tab
     /// groups on. Named rather than anonymous so <see cref="CrossTabAsync"/> can be written once
     /// instead of once per dimension.
     /// </summary>
-    /// <remarks>
-    /// <b>Init properties, not a positional record, and the call sites must use object-initializer
-    /// syntax.</b> EF inlines the caller's <c>Select</c> into the <c>GroupBy</c> that follows, then
-    /// has to resolve <c>x.Year</c> back to the column it came from. It can do that through a
-    /// <c>MemberInit</c> and cannot do it through a constructor call — with positional parameters it
-    /// bound the group key to the entire record, fineness arithmetic and all, and the query failed to
-    /// translate outright. Verified against SQL Server, not reasoned about.
-    /// </remarks>
+    /// <remarks><inheritdoc cref="MeasuredSale" path="/remarks/b"/> Same reason as
+    /// <see cref="MeasuredSale"/>.</remarks>
     private sealed class KeyedSale
     {
         public int Year { get; init; }
@@ -86,72 +184,36 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
 
     public async Task<Result<SalesReportDto>> Handle(GetSalesReportQuery request, CancellationToken cancellationToken)
     {
-        var window = new SalesWindow(timeProvider.GetUtcNow());
+        var now = timeProvider.GetUtcNow();
+        var window = new SalesWindow(now);
+        var calendar = new SalesCalendar(now);
 
-        // Seeks IX_Products_TenantId_SoldAt. Deliberately not `State == Sold`: DeleteProduct and
-        // RestoreProduct move State without clearing the sale metadata, so filtering on state would
-        // erase last March's sale from the report the day someone trashes that product. SQL's
-        // `NULL >= x` is UNKNOWN, so never-sold rows drop out without a second predicate.
-        //
-        // No TenantId or IsDeleted predicate here — both are global query filters.
-        var sold = dbContext
+        // Captured into locals so they reach SQL as parameters rather than as member accesses on the
+        // calendar that EF would have to evaluate on its own.
+        var dayStart = calendar.DayStartUtc;
+        var weekStart = calendar.WeekStartUtc;
+        var monthStart = calendar.MonthStartUtc;
+
+        // No TenantId or IsDeleted predicate anywhere below — both are global query filters.
+        var products = dbContext
             .Products.AsNoTracking()
-            .Where(p => p.SoldAt >= window.Start)
             .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value);
 
-        // One projection feeds all five aggregations. Fineness is resolved here, before any grouping,
-        // so it lands in SQL exactly once per row.
-        //
-        // KaratFineness.* are consts — the compiler bakes them into the expression tree as literals.
-        // KaratExtensions.GetFineness() is a dictionary lookup and cannot be translated (Karat.cs:80).
-        //
-        // The chain ends in `0m`, unlike the price expression in GetProductsQuery: there every row is
-        // already known to be GramBased, here a FixedCost row, a null purity, or a purity belonging
-        // to the other metal must contribute exactly zero rather than fall through to a last branch.
-#pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains
-        var sales = sold.Select(p => new
-        {
-            Year = p.SoldAt!.Value.Year,
-            Month = p.SoldAt!.Value.Month,
-            p.Purity,
-            p.CategoryId,
-            CategoryCode = p.Category!.Code,
-            p.StoreId,
-            StoreName = p.Store!.Name ?? string.Empty,
-            p.SoldByUserId,
-            SellerName = p.SoldByUserFullName ?? string.Empty,
-            PureGold =
-                p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Gold && p.NetWeight != null
-                    ? p.NetWeight.Value
-                        * (
-                            p.Purity == Karat.Karat8 ? KaratFineness.Karat8Fineness
-                            : p.Purity == Karat.Karat10 ? KaratFineness.Karat10Fineness
-                            : p.Purity == Karat.Karat14 ? KaratFineness.Karat14Fineness
-                            : p.Purity == Karat.Karat18 ? KaratFineness.Karat18Fineness
-                            : p.Purity == Karat.Karat22 ? KaratFineness.Karat22Fineness
-                            : p.Purity == Karat.Karat24 ? KaratFineness.Karat24Fineness
-                            : 0m
-                        )
-                    : 0m,
-            PureSilver =
-                p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Silver && p.NetWeight != null
-                    ? p.NetWeight.Value
-                        * (
-                            p.Purity == Karat.Silver800 ? KaratFineness.Silver800Fineness
-                            : p.Purity == Karat.Silver835 ? KaratFineness.Silver835Fineness
-                            : p.Purity == Karat.Silver925 ? KaratFineness.Silver925Fineness
-                            : p.Purity == Karat.Silver999 ? KaratFineness.Silver999Fineness
-                            : 0m
-                        )
-                    : 0m,
-            // Translates to DATEDIFF(day, …). `(SoldAt - Created).TotalDays` does not translate at
-            // all and would drag every sold row into memory.
-            DaysToSell = EF.Functions.DateDiffDay(p.Created, p.SoldAt!.Value),
-        });
-#pragma warning restore S3358
+        // All four seek IX_Products_TenantId_SoldAt, which is filtered on `SoldAt IS NOT NULL` and
+        // carries every column MeasuredSale reads. Deliberately not `State == Sold`: DeleteProduct
+        // and RestoreProduct move State without clearing the sale metadata, so filtering on state
+        // would erase last March's sale from the report the day someone trashes that product. SQL's
+        // `NULL >= x` is UNKNOWN, so never-sold rows drop out of the bounded ones without a second
+        // predicate; the unbounded one says so explicitly.
+        var sold = products.Where(p => p.SoldAt >= window.Start);
+        var everSold = products.Where(p => p.SoldAt != null);
+        var soldThisMonth = products.Where(p => p.SoldAt >= monthStart);
+        var soldRecently = products.Where(p => p.SoldAt >= calendar.HourlyStart);
 
-        // Five round trips, awaited one after another. Task.WhenAll would be a bug, not an
-        // optimisation: IApplicationDbContext is scoped and not thread-safe.
+        var sales = Measure(sold);
+
+        // Round trips, awaited one after another. Task.WhenAll would be a bug, not an optimisation:
+        // IApplicationDbContext is scoped and not thread-safe.
         //
         // The monthly totals stay their own query rather than being summed out of a cross-tab. The
         // headline number has to be exactly right, and deriving it would make it depend on whichever
@@ -251,6 +313,84 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         }
 
         // ============================================================
+        // Daily grain
+        // ============================================================
+
+        // Unbounded on purpose — this is the only query on the page that reads the whole history, and
+        // it is what makes "all-time record" mean all time. It stays affordable because it groups: a
+        // decade of daily trading is a few thousand rows out of SQL, and only the last 400 of them
+        // reach the wire.
+        var dailyRows = await Measure(everSold)
+            .GroupBy(x => new
+            {
+                x.Year,
+                x.Month,
+                x.Day,
+            })
+            .Select(g => new
+            {
+                g.Key.Year,
+                g.Key.Month,
+                g.Key.Day,
+                Count = g.Count(),
+                Gold = g.Sum(x => x.PureGold),
+                Silver = g.Sum(x => x.PureSilver),
+            })
+            .ToListAsync(cancellationToken);
+
+        // Seller × category for the three pulse periods in one grouping. The narrower two periods are
+        // conditional sums over the same rows rather than their own queries — bounded by the pairs
+        // that actually traded this month, which is sellers × categories at worst, not days × either.
+        var leaderRows = await Measure(soldThisMonth)
+            .GroupBy(x => new
+            {
+                x.SoldByUserId,
+                x.SellerName,
+                x.CategoryId,
+            })
+            .Select(g => new
+            {
+                g.Key.SoldByUserId,
+                g.Key.SellerName,
+                g.Key.CategoryId,
+                DayCount = g.Count(x => x.SoldAt >= dayStart),
+                DayGold = g.Sum(x => x.SoldAt >= dayStart ? x.PureGold : 0m),
+                DaySilver = g.Sum(x => x.SoldAt >= dayStart ? x.PureSilver : 0m),
+                WeekCount = g.Count(x => x.SoldAt >= weekStart),
+                WeekGold = g.Sum(x => x.SoldAt >= weekStart ? x.PureGold : 0m),
+                WeekSilver = g.Sum(x => x.SoldAt >= weekStart ? x.PureSilver : 0m),
+                // Unconditional: the source is already cut to this month.
+                MonthCount = g.Count(),
+                MonthGold = g.Sum(x => x.PureGold),
+                MonthSilver = g.Sum(x => x.PureSilver),
+            })
+            .ToListAsync(cancellationToken);
+
+        var hourRows = await Measure(soldRecently)
+            .GroupBy(x => x.Hour)
+            .Select(g => new
+            {
+                Hour = g.Key,
+                Count = g.Count(),
+                Gold = g.Sum(x => x.PureGold),
+                Silver = g.Sum(x => x.PureSilver),
+            })
+            .ToListAsync(cancellationToken);
+
+        List<SalesDayDto> allDays =
+        [
+            .. dailyRows
+                .Select(r => new SalesDayDto
+                {
+                    Date = new DateOnly(r.Year, r.Month, r.Day),
+                    SaleCount = r.Count,
+                    PureGoldGrams = Math.Round(r.Gold, 3),
+                    PureSilverGrams = Math.Round(r.Silver, 3),
+                })
+                .OrderBy(d => d.Date),
+        ];
+
+        // ============================================================
         // Trend
         // ============================================================
 
@@ -312,6 +452,49 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                 ByCategory = window.BuildSeries(categoryCells, ordinal: false),
                 ByStore = byStore,
                 BySeller = window.BuildSeries(sellerCells, ordinal: false, deletedSellerIds),
+                Daily = [.. allDays.Where(d => d.Date >= calendar.DailyCutoff)],
+                Records = SalesCalendar.BuildRecords(allDays),
+                Leaders =
+                [
+                    .. leaderRows.Select(r => new PulseLeaderRowDto
+                    {
+                        SellerId = r.SoldByUserId,
+                        SellerName = r.SellerName,
+                        CategoryId = r.CategoryId,
+                        Day = new PulseTotalsDto
+                        {
+                            SaleCount = r.DayCount,
+                            PureGoldGrams = Math.Round(r.DayGold, 3),
+                            PureSilverGrams = Math.Round(r.DaySilver, 3),
+                        },
+                        Week = new PulseTotalsDto
+                        {
+                            SaleCount = r.WeekCount,
+                            PureGoldGrams = Math.Round(r.WeekGold, 3),
+                            PureSilverGrams = Math.Round(r.WeekSilver, 3),
+                        },
+                        Month = new PulseTotalsDto
+                        {
+                            SaleCount = r.MonthCount,
+                            PureGoldGrams = Math.Round(r.MonthGold, 3),
+                            PureSilverGrams = Math.Round(r.MonthSilver, 3),
+                        },
+                    }),
+                ],
+                Hourly =
+                [
+                    .. hourRows
+                        .OrderBy(r => r.Hour)
+                        .Select(r => new SalesHourDto
+                        {
+                            Hour = r.Hour,
+                            SaleCount = r.Count,
+                            PureGoldGrams = Math.Round(r.Gold, 3),
+                            PureSilverGrams = Math.Round(r.Silver, 3),
+                        }),
+                ],
+                HourlyDays = SalesCalendar.HourlyDays,
+                PeriodStarts = calendar.PeriodStarts,
             }
         );
     }

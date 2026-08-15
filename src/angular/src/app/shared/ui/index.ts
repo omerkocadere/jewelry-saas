@@ -11,11 +11,19 @@
 export { AlertDialog } from './alert-dialog/alert-dialog';
 export { CardHeader } from './card-header/card-header';
 export { ChartCard } from './chart-card/chart-card';
-// `ChartSeries` and `SingleSeriesConfig` stay unexported: nothing outside `chart-card.ts` names
-// them, and `ChartCardConfig` is the union callers actually build. The NG3004 trap that makes
-// deleting a barrel entry dangerous applies to component classes reached through the alias, not to
-// types — verified with a production build, not a `tsc` pass.
-export type { ChartCardConfig, ChartDataPoint, MultiSeriesConfig } from './chart-card/chart-card';
+// `ChartSeries` stays unexported: nothing outside `chart-card.ts` names it, and `ChartCardConfig` is
+// the union callers actually build. `SingleSeriesConfig` was in that company until `heatmap` joined
+// the union — a helper that builds one shape can no longer be typed `ChartCardConfig['type']`
+// without accepting a type it cannot produce. The NG3004 trap that makes deleting a barrel entry
+// dangerous applies to component classes reached through the alias, not to types — verified with a
+// production build, not a `tsc` pass.
+export type {
+  ChartCardConfig,
+  ChartDataPoint,
+  HeatmapConfig,
+  MultiSeriesConfig,
+  SingleSeriesConfig,
+} from './chart-card/chart-card';
 export { AppDialog } from './dialog/dialog';
 export { DecorativeLine } from './decorative-line/decorative-line';
 export { FilterPanel } from './filter-panel/filter-panel';
@@ -23,10 +31,11 @@ export { FlagSelect } from './flag-select/flag-select';
 export { ImagePreview } from './image-preview/image-preview';
 export { LanguageSelect } from './language-select/language-select';
 export { PageHeader } from './page-header/page-header';
+// Plain Angular and one inline SVG — no library behind it at all.
 export { StatCard } from './stat-card/stat-card';
 export { StatIcon } from './stat-card/stat-icon';
 export type { StatAccent } from './stat-card/stat-accent';
-export { SummaryCard } from './summary-card/summary-card';
+export { deltaBadge, SummaryCard } from './summary-card/summary-card';
 export type { SummaryCardData } from './summary-card/summary-card';
 // Only pulls primeng/tooltip — a directive with no heavy closure, so it costs the barrel nothing.
 export { UserName } from './user-name/user-name';

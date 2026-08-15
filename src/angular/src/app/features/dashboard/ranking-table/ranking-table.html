@@ -29,7 +29,7 @@
   </ng-template>
 
   <div class="overflow-x-auto">
-    <p-table [value]="rows()" size="small">
+    <p-table [value]="decorated()" size="small">
       <ng-template #header>
         <tr>
           <th scope="col" class="w-10 text-right">#</th>
@@ -48,9 +48,20 @@
           <th scope="col" class="text-right" pSortableColumn="salesSharePercent">
             {{ t('reports.columnSalesShare') }} <p-sorticon field="salesSharePercent" />
           </th>
+          @if (hasStockShare()) {
+            <th scope="col" class="text-right" pSortableColumn="stockSharePercent">
+              {{ t('reports.columnStockShare') }} <p-sorticon field="stockSharePercent" />
+            </th>
+          }
           <th scope="col" class="text-right" pSortableColumn="averageDaysToSell">
             {{ t('reports.columnAvgDays') }} <p-sorticon field="averageDaysToSell" />
           </th>
+          @if (hasVerdict()) {
+            <!-- `w-px` shrinks both to their content, so the trailing width lands on the name column
+                 instead of stretching a two-word verdict away from the button that explains it. -->
+            <th scope="col" class="w-px whitespace-nowrap">{{ t('reports.action.column') }}</th>
+            <th scope="col" class="w-px whitespace-nowrap">{{ t('reports.action.explainColumn') }}</th>
+          }
         </tr>
       </ng-template>
 
@@ -71,9 +82,101 @@
             <td class="text-right tabular-nums">{{ item.pureSilverGrams | gram }}</td>
           }
           <td class="text-right tabular-nums">{{ item.salesSharePercent | number: '1.0-1' }}%</td>
+          @if (hasStockShare()) {
+            <td class="text-right tabular-nums">
+              @if (item.stockSharePercent === null) {
+                <span class="text-muted-color">—</span>
+              } @else {
+                <!-- The arrow states the plain comparison the two columns exist to invite: selling
+                     above its share of the case, or sitting below it. Its *colour* is the verdict
+                     from the Durum column, so an arrow only goes green or amber where there is
+                     something to do — a category held deep because it sells fast used to be painted
+                     the same warning colour as one nobody is buying. The percentage stays in the
+                     body tone either way, so the number is never the thing being dimmed. -->
+                <span class="inline-flex items-center gap-1">
+                  @if (item.arrowIcon) {
+                    <i class="pi text-xs {{ item.arrowIcon }} {{ item.tone }}" aria-hidden="true"></i>
+                  }
+                  {{ item.stockSharePercent | number: '1.0-1' }}%
+                </span>
+              }
+            </td>
+          }
           <td class="text-right tabular-nums">
             {{ item.averageDaysToSell === null ? '—' : (item.averageDaysToSell | number: '1.0-0') }}
           </td>
+          @if (hasVerdict()) {
+            <!-- The verdict is a reading, not a control: it states itself and stays put. The button
+                 that opens the reasoning is the column beside it, so the affordance is a thing the
+                 reader can see rather than a click they have to guess is there. -->
+            <td class="whitespace-nowrap" [class]="item.action ? '' : 'text-muted-color'">
+              @if (item.statusIcon) {
+                <i class="pi text-xs me-1.5 {{ item.statusIcon }} {{ item.tone }}" aria-hidden="true"></i>
+              }
+              {{ item.statusLabel }}
+            </td>
+            <td>
+              <!-- Click, not hover. The reasoning runs to a headline, two figures and an
+                   instruction — too much to read before the pointer drifts off, and a phone has no
+                   hover to start it with in the first place. Same trigger shape as the header's `?`
+                   and NotificationBell's info button. -->
+              <button
+                pButton
+                type="button"
+                iconOnly
+                variant="text"
+                rounded
+                size="small"
+                severity="secondary"
+                [attr.aria-label]="t('reports.action.explainAria', { name: item.label })"
+                aria-haspopup="dialog"
+                [attr.aria-expanded]="why.overlayVisible()"
+                (click)="why.toggle($event)"
+              >
+                <i class="pi pi-info-circle text-sm" aria-hidden="true"></i>
+              </button>
+
+              <!-- One per row rather than one re-targeted instance: a shared popover would need a
+                   "which row" signal and its own re-aim on every click, and the overlay renders
+                   nothing at all until it is opened. -->
+              <p-popover #why styleClass="w-[90vw] sm:w-96" [ariaLabel]="item.statusLabel">
+                <div class="flex flex-col gap-3">
+                  <div>
+                    <p class="text-base font-semibold m-0 flex items-center gap-2 {{ item.tone }}">
+                      @if (item.statusIcon) {
+                        <i class="pi {{ item.statusIcon }}" aria-hidden="true"></i>
+                      }
+                      {{ item.statusLabel }}
+                    </p>
+                    <p class="text-sm text-muted-color m-0 mt-0.5">{{ item.label }}</p>
+                  </div>
+
+                  <!-- Raw figures first, under the same names the columns carry, so every one of
+                       them can be found in the row behind the panel. The reading below turns them
+                       into a multiple; it never introduces a number of its own. -->
+                  @if (item.facts.length > 0) {
+                    <ul class="flex flex-col gap-1.5 m-0 p-0 list-none text-sm text-color">
+                      @for (fact of item.facts; track fact) {
+                        <li class="flex gap-2">
+                          <span class="text-muted-color" aria-hidden="true">•</span>
+                          <span class="tabular-nums">{{ fact }}</span>
+                        </li>
+                      }
+                    </ul>
+                  }
+
+                  <p class="text-sm text-muted-color m-0">{{ item.reading }}</p>
+
+                  @if (item.advice) {
+                    <p class="text-sm font-semibold m-0 flex items-start gap-2 {{ item.tone }}">
+                      <i class="pi pi-arrow-right text-xs mt-1 shrink-0" aria-hidden="true"></i>
+                      <span>{{ item.advice }}</span>
+                    </p>
+                  }
+                </div>
+              </p-popover>
+            </td>
+          }
         </tr>
       </ng-template>
 
@@ -97,9 +200,21 @@
       <dt class="font-medium text-color">{{ t('reports.columnSalesShare') }}</dt>
       <dd class="text-sm text-muted-color mt-0.5 m-0">{{ t('reports.rankingHelpSalesShare') }}</dd>
     </div>
+    @if (hasStockShare()) {
+      <div>
+        <dt class="font-medium text-color">{{ t('reports.columnStockShare') }}</dt>
+        <dd class="text-sm text-muted-color mt-0.5 m-0">{{ t('reports.rankingHelpStockShare') }}</dd>
+      </div>
+    }
     <div>
       <dt class="font-medium text-color">{{ t('reports.columnAvgDays') }}</dt>
       <dd class="text-sm text-muted-color mt-0.5 m-0">{{ t('reports.rankingHelpAvgDays') }}</dd>
     </div>
+    @if (hasVerdict()) {
+      <div>
+        <dt class="font-medium text-color">{{ t('reports.action.column') }}</dt>
+        <dd class="text-sm text-muted-color mt-0.5 m-0">{{ t('reports.rankingHelpAction') }}</dd>
+      </div>
+    }
   </dl>
 </p-popover>

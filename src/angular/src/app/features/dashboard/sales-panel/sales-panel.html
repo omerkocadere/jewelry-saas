@@ -1,5 +1,16 @@
 <div class="space-y-4">
-  <h2 class="text-lg font-semibold text-color">{{ t('reports.salesSection') }}</h2>
+  <h2 class="text-lg font-semibold text-color mb-0">{{ t('reports.salesSection') }}</h2>
+
+  <!-- Above the gate below, and deliberately outside it: a day's takings against yesterday's are
+       true from a shop's first week, which is exactly when the twelve-month section has nothing
+       honest to say. The section heading above is the only one now — the strip used to print its
+       own directly beneath it. -->
+  <app-pulse-strip
+    [sales]="sales()"
+    [soldPoints]="soldPoints()"
+    [addedPoints]="addedPoints()"
+    [metric]="metric()"
+  />
 
   @if (isCollecting()) {
     <!-- Not an error and not an empty state: the data is real, there is just not enough of it for a
@@ -10,87 +21,89 @@
       <span class="ml-1">{{ t('reports.collectingDetail') }}</span>
     </p-message>
   } @else {
+    <!-- Its own heading, because it is its own window. Everything from here down covers twelve
+         months; the strip above covers today, this week or this month, and without a line between
+         them a reader who saw "Satılan has altın" twice on one screen had no way to tell which was
+         which. -->
+    <h2 class="text-lg font-semibold text-color">{{ t('reports.yearSection') }}</h2>
+
     <!-- `flex-wrap` + `flex-1`, not a fixed `grid-cols-4`: a silver-free tenant or one with no
          average-days figure yet can be down to two cards, and a 4-column grid left those stranded
          in the top-left corner with two empty cells beside them. Flex lets whatever count is
          actually present grow to fill the row. -->
-    <div class="flex flex-wrap gap-4">
+    <!-- Two to four tiles depending on what the tenant holds — see `CardGrid` for why the column
+         count follows the count rather than being fixed. -->
+    <div [appCardGrid]="summaryCards().length">
       @for (card of summaryCards(); track card.title) {
-        <app-summary-card class="flex-1 min-w-56" [data]="card" />
+        <app-summary-card [data]="card" />
       }
     </div>
 
-    <!-- Both selectors drive the trend chart right below, the mix chart further down, and the
-         ranking table under that — one control pair for three views, so it belongs to none of them
-         individually. Neither issues a request: the response already carries all three metrics and
-         all four dimensions.
-
-         Floating, not docked in flow: the mix chart and ranking table sit well below the fold, and
-         changing the dimension used to mean scrolling all the way back up first. A `fixed` pill
-         anchored to the viewport bottom stays reachable from anywhere on the page without ever
-         claiming a line of layout — unlike a sticky bar pinned under the topbar, which on a narrow
-         phone (where the buttons wrap to two or three lines) ate a permanent strip of the screen the
-         moment scrolling began. Centred instead of full-width so it reads as a floating control, not
-         a second toolbar. `pointer-events-none` on the positioning wrapper keeps the empty space either
-         side of the pill click-through to the chart beneath it; `pointer-events-auto` opts the pill
-         itself back in.
-
-         `m-0` is load-bearing, not decorative: this div is a child of the `space-y-4` on the root,
-         which put a real `margin-bottom: 16px` on it since it isn't the last child — and for a
-         `position: fixed` box, `bottom` measures to the *margin* edge, not the border edge, so that
-         stray margin was pushing the pill 16px further from the viewport bottom than `bottom-2`
-         alone said it should sit. -->
-    <div
-      class="fixed m-0 bottom-2 sm:bottom-4 left-(--rail) right-0 z-30 flex justify-center px-4 pointer-events-none transition-[left] duration-300"
-    >
-      <!-- `bg-emphasis`, not `bg-content`: this floats over both `bg-page` and `bg-content` cards
-           (the ranking table, the summary cards) as the user scrolls, and in dark mode those two
-           sit only one zinc step apart — content on page read as barely distinguishable. Emphasis is
-           the next step up from content, so the pill separates from *both* the same way `border` and
-           `shadow-2xl` already do; it is a real Tier-1 token (the hover/active surface), not an
-           invented colour. -->
-      <div
-        class="pointer-events-auto flex flex-col sm:flex-row items-center flex-wrap justify-center gap-x-4 sm:gap-x-6 gap-y-1 sm:gap-y-2 max-w-full bg-emphasis border border-surface shadow-2xl rounded-xl sm:rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5"
-      >
-        <div class="flex items-center gap-2">
-          <span
-            id="dashboard-metric"
-            class="text-sm font-medium text-accent-primary whitespace-nowrap"
-          >
-            {{ t('reports.metricLabel') }}
-          </span>
-          <p-selectbutton
-            [options]="metricOptions()"
-            [(ngModel)]="metric"
-            optionLabel="label"
-            optionValue="value"
-            [allowEmpty]="false"
-            [size]="selectorSize()"
-            [ariaLabelledBy]="'dashboard-metric'"
-          />
-        </div>
-
-        <div class="flex items-center gap-2">
-          <span
-            id="dashboard-dimension"
-            class="text-sm font-medium text-accent-primary whitespace-nowrap"
-          >
-            {{ t('reports.dimensionLabel') }}
-          </span>
-          <p-selectbutton
-            [options]="dimensionOptions()"
-            [(ngModel)]="dimension"
-            optionLabel="label"
-            optionValue="value"
-            [allowEmpty]="false"
-            [size]="selectorSize()"
-            [ariaLabelledBy]="'dashboard-dimension'"
-          />
-        </div>
-      </div>
-    </div>
+    <!-- The trend's own grain selector sits on the chart it drives, not in the floating pill: the
+         pill's two controls are page-wide (every chart and the table read them), this one is not.
+         The label takes the pill's accent colour and nothing else. That is the whole of what makes
+         two controls read as the same kind of thing here — the raised panel is what makes the other
+         one look detached from the page, which is right where it floats and wrong where it does. -->
+    <app-selector-field
+      class="justify-end"
+      labelId="dashboard-grain"
+      [label]="t('reports.granularityLabel')"
+      [options]="grainOptions()"
+      [(value)]="grain"
+    />
 
     <app-chart-card [config]="trendConfig()" />
+
+    <!-- A year of trading at a glance. Below the trend rather than above it: the trend answers "how
+         much", this answers "when", and the first is the question a jeweler opens the page with. -->
+    <!-- The records ride inside the card rather than under it: "the best day of the year" is a
+         reading *of* this calendar, and floating loose beneath it read as a separate note about
+         nothing in particular. -->
+    <!-- Three tiles rather than the muted one-liner this replaced. That line printed a date and no
+         figure — "En iyi gün: 4 Ağu 2026" names the winner without saying what it won by, which is
+         the one thing a record is. With the amount on it, each is worth its own tile. -->
+    <app-chart-card [config]="calendarConfig()">
+      @if (records().length > 0) {
+        <div class="mt-4">
+          <p class="text-sm font-semibold text-color m-0 mb-2 flex items-center gap-1.5">
+            <i class="pi pi-trophy text-accent-primary text-xs" aria-hidden="true"></i>
+            {{ t('reports.records.title') }}
+          </p>
+
+          <!-- Three across at every width, including a phone: stacked, they would add more height
+               under the calendar than the calendar itself has. -->
+          <div class="grid grid-cols-3 gap-2">
+            @for (record of records(); track record.label) {
+              <div class="rounded-border border border-surface bg-emphasis px-2 sm:px-3 py-2">
+                <p class="text-xs text-muted-color m-0">{{ record.label }}</p>
+                <!-- The brand accent, and the one place on this card it appears: these are the
+                     figures the section is named after. Not a `category-*` hue — the three tiles
+                     are one kind of thing, and three colours would say they were not.
+                     The unit rides a step down, as `SummaryCard` prints its own. -->
+                <p class="text-sm sm:text-lg font-bold text-accent-primary m-0 tabular-nums">
+                  {{ record.value }}<span class="text-xs sm:text-sm font-medium opacity-70">
+                    {{ record.unit }}</span
+                  >
+                </p>
+                <p class="text-xs text-muted-color m-0">{{ record.when }}</p>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </app-chart-card>
+
+    <app-chart-card [config]="flowConfig()" />
+
+    <app-selector-field
+      class="justify-end"
+      labelId="dashboard-rhythm"
+      [label]="t('reports.rhythm.label')"
+      [options]="rhythmOptions()"
+      [(value)]="rhythmAxis"
+    />
+
+    <app-chart-card [config]="rhythmConfig()" />
 
     <app-chart-card [config]="mixConfig()" />
 
@@ -100,6 +113,71 @@
       [firstColumnLabel]="t('reports.dimension.' + dimension())"
       [hasSilver]="hasSilver()"
       [metric]="metric()"
+      [averageDaysToSell]="sales().averageDaysToSell ?? null"
     />
+  }
+
+  <!-- Both selectors drive the pulse strip above, the trend chart, the calendar, the flow and rhythm
+       charts, the mix chart and the ranking table — one control pair for the whole section, so it
+       belongs to none of them individually. Neither issues a request: the response already carries
+       all three metrics and all four dimensions.
+
+       Outside the `isCollecting` branch, unlike everything else: the pulse strip renders either way
+       and reads the metric, so a shop in its first fortnight would otherwise be left with a figure
+       in a unit it could not change. The dimension half is still hidden then, having nothing to
+       drive.
+
+       Floating, not docked in flow: the mix chart and ranking table sit well below the fold, and
+       changing the dimension used to mean scrolling all the way back up first. A `fixed` pill
+       anchored to the viewport bottom stays reachable from anywhere on the page without ever
+       claiming a line of layout — unlike a sticky bar pinned under the topbar, which on a narrow
+       phone (where the buttons wrap to two or three lines) ate a permanent strip of the screen the
+       moment scrolling began. Centred instead of full-width so it reads as a floating control, not
+       a second toolbar. `pointer-events-none` on the positioning wrapper keeps the empty space either
+       side of the pill click-through to the chart beneath it; `pointer-events-auto` opts the pill
+       itself back in.
+
+       `m-0` is load-bearing, not decorative: this div is a child of the `space-y-4` on the root,
+       which put a real `margin-bottom: 16px` on it since it isn't the last child — and for a
+       `position: fixed` box, `bottom` measures to the *margin* edge, not the border edge, so that
+       stray margin was pushing the pill 16px further from the viewport bottom than `bottom-2`
+       alone said it should sit. -->
+  <!-- Dropped whole rather than left to render an empty raised box — see `hasFloatingSelectors`. -->
+  @if (hasFloatingSelectors()) {
+    <div
+      class="fixed m-0 bottom-2 sm:bottom-4 left-(--rail) right-0 z-30 flex justify-center px-4 pointer-events-none transition-[left] duration-300"
+    >
+      <!-- `bg-emphasis`, not `bg-content`: this floats over both `bg-page` and `bg-content` cards
+         (the ranking table, the summary cards) as the user scrolls, and in dark mode those two
+         sit only one zinc step apart — content on page read as barely distinguishable. Emphasis is
+         the next step up from content, so the pill separates from *both* the same way `border` and
+         `shadow-2xl` already do; it is a real Tier-1 token (the hover/active surface), not an
+         invented colour.
+
+         The panel is this one's alone. The two selectors above share only the accent label: they
+         sit in flow, where a raised frame reads as a floating control that has come loose. -->
+      <div
+        class="pointer-events-auto flex flex-col sm:flex-row items-center flex-wrap justify-center gap-x-4 sm:gap-x-6 gap-y-1 sm:gap-y-2 max-w-full bg-emphasis border border-surface shadow-2xl rounded-xl sm:rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5"
+      >
+        <!-- Hidden when a jeweler holds only one metal and never counts: one button is not a choice. -->
+        @if (metricOptions().length > 1) {
+          <app-selector-field
+            labelId="dashboard-metric"
+            [label]="t('reports.metricLabel')"
+            [options]="metricOptions()"
+            [(value)]="metric"
+          />
+        }
+
+        @if (!isCollecting()) {
+          <app-selector-field
+            labelId="dashboard-dimension"
+            [label]="t('reports.dimensionLabel')"
+            [options]="dimensionOptions()"
+            [(value)]="dimension"
+          />
+        }
+      </div>
+    </div>
   }
 </div>

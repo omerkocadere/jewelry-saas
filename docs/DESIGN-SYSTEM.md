@@ -151,6 +151,104 @@ seven of which had no `[disabled]` at all and were double-submittable from the k
   a shared row shape where only one dimension can carry a user.
   For `p-tag` project it as content (`[value]` is a string); for `p-select` / `p-autocomplete` put it
   in an `<ng-template #item>`.
+- **`<app-summary-card>`** — the dashboard metric tile. **It prints its own unit**: `valueKind:
+  'weight'` appends `common.gramUnit`, so no caller composes "1.149,74 gr" by hand and no two screens
+  spell the unit differently. A `count` gets no suffix — the card's title already says what is being
+  counted, and "151 adet satılan" reads as a stutter where "1.149,74 gr" reads as a measurement.
+  **Three kinds, and `valueKind` picks precision as well as unit**: `count` is whole ("1.477", never
+  "1.477,00"), `rate` allows two decimals, `weight` is grams at two. Anything divided by a window is
+  a `rate` — `1.0-0` printed 0.67 pieces a day as a flat "1". Do not widen `count` to cover a rate:
+  tried, and it re-precisioned an unrounded server average two cards away from a table printing the
+  same quantity whole.
+  A figure whose unit is not on screen is read in whatever unit the reader expects; on this dashboard
+  a Turkish reader hears "en çok satan" and expects pieces, which is an order of magnitude away from
+  the grams the card is actually showing.
+  A metric tile carries **one** figure. `<app-sparkline>` — a bare trend line drawn across the foot
+  of the card — was tried here and removed: a line with no axis and no scale cannot be read, only
+  glanced at, and the glance it bought was not worth the width it took from the number. A trend that
+  is worth showing is worth an axis, which is a `ChartCard`.
+  **The title owns a full-width line of its own**, with the figure, badge and icon on the line below
+  it. A title beside the icon has two thirds of the card to wrap in while the icon holds the rest
+  empty, and these titles carry qualifiers — "Satılan has altın (Bu hafta)".
+  **`badge` and `subtitle` both render, badge first.** They answer different questions — which way it
+  moved, and over what it was measured — and a card reporting a rate needs both. They were an
+  `@if`/`@else if` for as long as no card set both, and the day one did it lost its window caption
+  silently: no error, no gap, just a figure that no longer said what it was measured over.
+  **A figure derived by division states its window in that caption**, always. "Günlük hız 123 gr"
+  two cards away from "Satılan has altın (Bugün) 0 gr" is read as a contradiction until the caption
+  says the first came out of thirty days.
+- **`[appCardGrid]="tiles.length"`** (`features/dashboard/card-grid.ts`) — the layout for **any row
+  of metric tiles**. One line where they fit, an even split where they don't, and never one tile
+  alone on a second line. Pass the count; the directive picks the column count per breakpoint. Do not
+  hand-roll `grid-cols-3` or `flex-wrap` + `flex-1` here — both were tried and both produced the
+  straggler, because every one of these rows drops tiles the tenant has no data for.
+- **`<app-chart-card>`** — every chart in the app. **A chart fits its card; it does not scroll.** On a
+  phone the card handles density itself: past 14 x positions the axis prints seven labels instead of
+  all of them, and a line or area chart past six points stops printing its values (a floating label
+  is ~55px against 307px of plot, and unlike a bar's it is anchored to nothing). Bars keep theirs.
+  The one exception is a grid read cell by cell — set `minPointWidth` and the plot keeps that width
+  and swipes sideways inside the card, which is what the sales calendar's 53 × 7 does and what
+  GitHub's contribution graph does with the same shape. Do not add an `overflow-x-auto` of your own
+  around a chart: a scroll container sizes its child against a width its own scrollbar then takes
+  back, and ApexCharts measures its host exactly once — every card grew a permanent pair of
+  scrollbars with nothing to scroll.
+- **Colour marks what needs doing, not what differs.** A red or amber cell has to survive the
+  reader's next question — "so what do I change?" — and a table that paints every below-average row
+  amber teaches them to stop asking. The dashboard's ranking table is the worked example: it colours
+  a stock share only after `stockAction` weighs it against how fast the row turns over, so a
+  category held in depth *because* it sells fast comes out neutral while one nobody is buying comes
+  out amber. Where a state is real but no action follows, use the muted tone and let the number
+  speak. `accent-*` for a state that calls for something, `category-*` for one tile among many, and
+  neither for a fact.
+- **A verdict column names the state; the panel behind it lists the ways out.** The ranking table's
+  `Durum` reads `Talep fazlası` / `Dengeli` / `Stok fazlası`, not `Stok artır` / `Alımı kıs`. Two
+  reasons, both learned the hard way. An imperative and a diagnosis in one column do not read as one
+  scale — `Stok artır` beside `Fazla stok` is a command beside a noun. And the remedy is rarely
+  something the figures know: a line holding more of the case than its sales justify comes level by
+  selling faster — price, display, a campaign — exactly as well as by buying less, and the dashboard
+  sees none of those levers. State the imbalance in the cell, name both directions in the panel, and
+  leave the choice with the reader.
+- **An explanation panel quotes only figures that are in the row, and only claims they support.**
+  Same table: figures under the column names the reader just looked at, then a reading of them, then
+  one line of what to do. Never a cause. This panel once explained a slow-but-outselling row as
+  "normal for heavy, expensive stock" — invented, and wrong: the row that triggered it averages 5 g
+  a piece and is the cheapest line in the shop. Weight and price were not on screen and could not be
+  inferred. Split the reading into one sentence per measurement, too, so a phrase that turns out to
+  be false can only ever reach the one clause it belongs to.
+- **A summary earns the top of a page only if it is specific, ranked, bounded and linked.** The
+  dashboard's `TodoStrip` is the worked example, and it exists because the banner it replaced failed
+  three of the four: "4 kategoride stok azalıyor" named no category, ranked nothing, and sat two
+  screens above the table listing exactly those four. Name the row, order it by when it will hurt,
+  group it by whether it carries a deadline, and make each line land on the card that explains it.
+  Drop any one and you have a banner again — which is why that one got moved off the top of the page
+  rather than fixed in place.
+  - **One currency, or the summary contradicts the page.** Rank on a single measure that every item
+    can be expressed in — months, here — and read it through the *same function* the detail card
+    renders from. Mixing a scale-free measure (share of the case) with an absolute one (months of
+    cover) is what let Bilezik read "balanced" in one card and "critical" in another.
+  - **Say what was left out.** A silently truncated list reads as "that's everything" — which is
+    why, once the card could collapse, the cap went rather than the disclosure: a glance costs one
+    line at any length, so nothing was left for a cap to protect.
+  - **Test the rule on your quietest tenant, not your busiest.** A threshold tuned on a shop with
+    1,477 products and 1,574 sales silently inverts on one with 16 and 3: proportions that read as
+    "a big pile" and "a long window" there are one item and a fortnight here. The `stalled` rule
+    shipped two guards that both passed on that shop and declared all seven of its categories dead.
+    What fixed it was asking whether a sale had ever been *likely* — expected count from the
+    category's share of the case against everything sold — which self-calibrates on shop size,
+    volume and window at once, and replaced both guards with one.
+  - **Collapse it by default and put the count in the header.** The answer to "is there anything" is
+    a number; the answer to "which ones" is a click. `p-panel` with `toggler="header"` gives the
+    whole bar as the hit target. Three traps, all measured: a `#header` template renders *in addition
+    to* the `header` string, so use one or the other and never both; `#headericons` renders *inside*
+    the 36px toggle button, so a count put there is crammed against the chevron and belongs beside
+    the title instead; and the toggle button's accessible name comes from
+    `pt.pcToggleButton.root['aria-label']` — `toggleButtonProps: { ariaLabel }`, which PrimeNG's own
+    accessibility page shows, does not compile in v22.
+- **In-page jumps are a button and `scrollIntoView`, never `href="#id"`.** The fragment goes through
+  the router, `withViewTransitions` re-renders on the way, and a target inside an `@if` is torn down
+  while the browser is still looking for it — the URL gains a fragment and the page does not move.
+  Give the target `scroll-mt-*` so the heading is not flush against the viewport edge, and honour
+  `prefers-reduced-motion` when picking the behaviour.
 - **`alert-dot`** (named utility in `styles.css`) — the "something is waiting for you" dot. Size and
   shape only; pair it with an `accent-*` background and your own positioning.
 - **Overlays append to the body globally** (`overlayAppendTo`) — don't repeat `appendTo="body"`.
