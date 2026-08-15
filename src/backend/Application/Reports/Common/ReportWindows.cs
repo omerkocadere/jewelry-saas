@@ -16,7 +16,7 @@ public static class ReportWindows
     /// How far back the daily sales series and the daily intake series both reach on the wire.
     /// </summary>
     /// <remarks>
-    /// <para>Wide enough for everything the dashboard derives from a daily series — a 365-day
+    /// <para>Wide enough for everything the dashboard derives from a daily series — a 364-day
     /// calendar, 26 weeks of trend, and a month-over-month comparison that needs the month before
     /// last — with a few weeks of slack rather than exactly enough.</para>
     ///

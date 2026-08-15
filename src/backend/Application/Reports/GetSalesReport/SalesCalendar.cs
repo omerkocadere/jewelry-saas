@@ -59,6 +59,19 @@ internal sealed class SalesCalendar
     /// <inheritdoc cref="DayStartUtc"/>
     public DateTimeOffset MonthStartUtc => AtMidnightUtc(MonthStart);
 
+    /// <summary>
+    /// Where the leader query's source has to open: the earliest of the three pulse periods.
+    /// </summary>
+    /// <remarks>
+    /// The three periods are measured as conditional sums over one set of rows, so that set has to
+    /// reach back to whichever of them opens first. That is the week in every month not beginning on
+    /// a Monday — six months in seven — and cutting the source at the month instead silently drops
+    /// the days this week covers in the last one. The conditional sums cannot count rows the source
+    /// already excluded, so the week's leader would be picked from a truncated total from the 1st
+    /// until the first Monday, every month.
+    /// </remarks>
+    public DateTimeOffset LeaderStartUtc => AtMidnightUtc(WeekStart < MonthStart ? WeekStart : MonthStart);
+
     /// <summary>The same three boundaries, for the client to cut the daily series on — see <see cref="SalesPeriodStartsDto"/>.</summary>
     public SalesPeriodStartsDto PeriodStarts =>
         new()

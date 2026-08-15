@@ -57,7 +57,8 @@ public record TenantReportDto
 
     /// <summary>
     /// The window <see cref="CategoryDistributionDto.RecentSaleCount"/> was counted over, in days.
-    /// Ninety for an established tenant, and the tenant's own age where that is shorter.
+    /// Ninety for an established tenant, and the tenant's own age where that is shorter — but never
+    /// below thirty, so a shop open a week is not measured over a week.
     /// </summary>
     /// <remarks>
     /// On the wire because the client divides that count into a per-month selling rate, and a rate
@@ -188,7 +189,8 @@ public record CategoryDistributionDto
     public int ProductCount { get; init; }
 
     /// <summary>
-    /// Units of this category sold in the last 90 days. Paired with <see cref="ProductCount"/> it
+    /// Units of this category sold over <see cref="TenantReportDto.RecentSalesDays"/> — ninety days
+    /// for an established tenant, fewer for a young one. Paired with <see cref="ProductCount"/> it
     /// answers the only stock question that matters — how long the shelf lasts at the current rate.
     /// </summary>
     /// <remarks>

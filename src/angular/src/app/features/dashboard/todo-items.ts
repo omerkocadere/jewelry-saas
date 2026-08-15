@@ -25,8 +25,8 @@ import { computeCoverage } from './stock-coverage';
  * earned; until then a rate with its window is the honest forward view.
  *
  * Every threshold on this page — this file's and the others' — is catalogued in
- * `docs/DASHBOARD-THRESHOLDS.md`, marked for whether it rests on anything checkable. Ten of the
- * fourteen do not.
+ * `docs/DASHBOARD-THRESHOLDS.md`, marked for whether it rests on anything checkable. Nine of the
+ * thirteen do not.
  */
 
 /** What kind of thing needs doing. The strip turns each into one sentence and one icon. */
@@ -49,9 +49,11 @@ export interface TodoItem {
  * Recent sales below which a category's coverage is noise rather than a warning.
  *
  * `computeCoverage` applies no floor, and it should not — the supply table is a full listing and a
- * one-sale category belongs in it. A three-line priority list is the opposite kind of surface:
- * Alyans, holding no stock against a single sale in the window, computes to zero months of cover
- * and would take the top slot from a category that genuinely empties next week. Same reasoning as
+ * one-sale category belongs in it. A ranked priority list is the opposite kind of surface: Alyans,
+ * holding no stock against a single sale in the window, computes to zero months of cover and would
+ * take the top slot from a category that genuinely empties next week. The list is uncapped
+ * ({@link buildTodoList}), so nothing further down pushes that row off — but it still opens the
+ * urgent group, which is the position this floor exists to protect. Same reasoning as
  * `stock-action.ts`'s own `MIN_SALES`, at the shorter window this rate is measured over.
  */
 const MIN_RECENT_SALES = 5;

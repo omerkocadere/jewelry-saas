@@ -193,6 +193,7 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         var dayStart = calendar.DayStartUtc;
         var weekStart = calendar.WeekStartUtc;
         var monthStart = calendar.MonthStartUtc;
+        var leaderStart = calendar.LeaderStartUtc;
 
         // No TenantId or IsDeleted predicate anywhere below — both are global query filters.
         var products = dbContext
@@ -207,7 +208,7 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         // predicate; the unbounded one says so explicitly.
         var sold = products.Where(p => p.SoldAt >= window.Start);
         var everSold = products.Where(p => p.SoldAt != null);
-        var soldThisMonth = products.Where(p => p.SoldAt >= monthStart);
+        var soldForLeaders = products.Where(p => p.SoldAt >= leaderStart);
         var soldRecently = products.Where(p => p.SoldAt >= calendar.HourlyStart);
 
         var sales = Measure(sold);
@@ -338,10 +339,10 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
             })
             .ToListAsync(cancellationToken);
 
-        // Seller × category for the three pulse periods in one grouping. The narrower two periods are
-        // conditional sums over the same rows rather than their own queries — bounded by the pairs
-        // that actually traded this month, which is sellers × categories at worst, not days × either.
-        var leaderRows = await Measure(soldThisMonth)
+        // Seller × category for the three pulse periods in one grouping. All three are conditional
+        // sums over the same rows rather than their own queries — bounded by the pairs that actually
+        // traded since `leaderStart`, which is sellers × categories at worst, not days × either.
+        var leaderRows = await Measure(soldForLeaders)
             .GroupBy(x => new
             {
                 x.SoldByUserId,
@@ -359,10 +360,11 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                 WeekCount = g.Count(x => x.SoldAt >= weekStart),
                 WeekGold = g.Sum(x => x.SoldAt >= weekStart ? x.PureGold : 0m),
                 WeekSilver = g.Sum(x => x.SoldAt >= weekStart ? x.PureSilver : 0m),
-                // Unconditional: the source is already cut to this month.
-                MonthCount = g.Count(),
-                MonthGold = g.Sum(x => x.PureGold),
-                MonthSilver = g.Sum(x => x.PureSilver),
+                // Conditional like the other two: the source opens at `leaderStart`, which reaches
+                // back into last month whenever this week does.
+                MonthCount = g.Count(x => x.SoldAt >= monthStart),
+                MonthGold = g.Sum(x => x.SoldAt >= monthStart ? x.PureGold : 0m),
+                MonthSilver = g.Sum(x => x.SoldAt >= monthStart ? x.PureSilver : 0m),
             })
             .ToListAsync(cancellationToken);
 

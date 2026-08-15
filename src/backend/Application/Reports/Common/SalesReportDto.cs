@@ -69,7 +69,7 @@ public record SalesReportDto
     /// </summary>
     /// <remarks>
     /// This one list answers every daily and weekly question on the dashboard: the pulse cards and
-    /// their period-over-period deltas, the sparklines, the weekly trend, and the 365-day calendar.
+    /// their period-over-period deltas, the sparklines, the weekly trend, and the 364-day calendar.
     /// It is one <c>GROUP BY</c> and it replaces the six separate queries those features would
     /// otherwise have needed — which is also why the trend chart's weekly view issues no request.
     /// </remarks>
