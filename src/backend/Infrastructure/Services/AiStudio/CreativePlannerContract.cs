@@ -16,6 +16,14 @@ public static class CreativePlannerContract
 {
     // The planner's rules, verbatim and code-owned (never model-negotiable). Provider-neutral by design: rule 6
     // names "the structured output", not a provider mechanism (json_schema vs tool), so one brief serves both.
+    //
+    // NO SAMPLE FIELD VALUES IN THIS BRIEF — rule 7 used to illustrate "short phrase" with "open velvet case",
+    // and every gift-box set came back planning an OPEN case. A model filling a schema cannot tell a
+    // demonstration from an order: a sample value in a field's own vocabulary becomes that field's answer.
+    // Prescribing prop CONTENT went the same way and worse — mandating a concrete prop, and requiring it to
+    // come from outside the direction's own world, replaced the planner's own tasteful picks (silk ribbon,
+    // brand card, camellia bud — read from the piece in the image) with imported junk: a jeweler's loupe, a
+    // brass key, a leather bookmark. State the RULE, name the axis, and let the planner choose the content.
     public const string SystemPrompt = """
         You are the creative-set planner for a jewelry product photography studio. You plan the CREATIVE LAYER
         only: concept, surface, composition, lighting, color relation, and prop approach. You never decide
@@ -35,15 +43,18 @@ public static class CreativePlannerContract
            language. Those are exclusively code-owned and are not yours to decide.
         6. Output ONLY the six plan fields (concept, surface, composition, lighting, colorRelation,
            propApproach) for each plan in the structured output — no extra commentary, no extra fields.
-        7. Each field MUST be a SHORT phrase — a few words of photographer's shorthand like "open velvet case",
-           "warm restrained glow", or "asymmetric negative space". NEVER a sentence, a clause, or a description.
-           Hard cap: keep every field under 100 characters. A long, descriptive field is invalid and will be
-           rejected.
+        7. Each field MUST be a SHORT phrase — a few words of photographer's shorthand. NEVER a sentence, a
+           clause, or a description. Hard cap: keep every field under 100 characters. A long, descriptive field
+           is invalid and will be rejected.
         8. `colorRelation` describes ONLY the scene/prop palette — never name the metal's colour (do not write
            gold, rose gold, copper, or silver). The metal colour is locked separately.
         9. Honour the direction's avoid list when one is given: never plan a concept, surface, prop, palette or
            lighting it forbids. If it forbids props, every plan's `propApproach` must be "no props" — meet the
            divergence rule on the other axes instead.
+        10. `surface` is the plane the whole scene rests on — a table, a slab, a floor, a sweep. When the scene
+           contains a box, tray, case or pedestal, `surface` is what THAT object stands on, never the inside of
+           it: naming an interior lining leaves the container itself resting on nothing, so it renders skewed and
+           unplaceable. The container belongs in `concept` or `propApproach`; the plane beneath it belongs here.
         """;
 
     /// <summary>The <c>jewelryType</c> enum the model must choose from — literally the vocabulary

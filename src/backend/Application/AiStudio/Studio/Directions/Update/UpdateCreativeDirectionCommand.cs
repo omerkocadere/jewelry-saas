@@ -12,6 +12,9 @@ namespace KuyumSmart.Application.AiStudio.Studio.Directions.Update;
 /// its renders would start ordering the contact shadow its own Avoid list forbids. The value is also absent from
 /// <c>DirectionDto</c> (internal prompt content), so a caller cannot read it back to round-trip it; forcing the
 /// field to be explicit is what keeps that from becoming a silent data loss. Validator enforces non-null.</param>
+/// <param name="SubjectScale">Nullable for the same reason as <paramref name="SurfaceMode"/>: a missing property
+/// would deserialize to <c>default</c> = <see cref="SubjectScale.Balanced"/>, silently demoting White Packshot
+/// off the ~85% frame fill Amazon requires of a main listing image. Validator enforces non-null.</param>
 public sealed record UpdateCreativeDirectionCommand(
     string Key,
     string DisplayName,
@@ -19,7 +22,8 @@ public sealed record UpdateCreativeDirectionCommand(
     int SortOrder,
     string DirectionSentence,
     string Avoid,
-    SurfaceMode? SurfaceMode
+    SurfaceMode? SurfaceMode,
+    SubjectScale? SubjectScale
 ) : ICommand, ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.AiStudioDirections];
@@ -44,7 +48,8 @@ internal sealed class UpdateCreativeDirectionCommandHandler(IApplicationDbContex
             request.SortOrder,
             request.DirectionSentence,
             request.Avoid,
-            request.SurfaceMode!.Value
+            request.SurfaceMode!.Value,
+            request.SubjectScale!.Value
         );
 
         await dbContext.SaveChangesAsync(cancellationToken);

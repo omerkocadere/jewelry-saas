@@ -12,7 +12,8 @@ public sealed record CreateCreativeDirectionCommand(
     int SortOrder,
     string DirectionSentence,
     string Avoid,
-    SurfaceMode SurfaceMode = SurfaceMode.Grounded
+    SurfaceMode SurfaceMode = SurfaceMode.Grounded,
+    SubjectScale SubjectScale = SubjectScale.Balanced
 ) : ICommand<string>, ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.AiStudioDirections];
@@ -41,7 +42,8 @@ internal sealed class CreateCreativeDirectionCommandHandler(IApplicationDbContex
             request.SortOrder,
             request.DirectionSentence,
             request.Avoid,
-            request.SurfaceMode
+            request.SurfaceMode,
+            request.SubjectScale
         );
 
         dbContext.CreativeDirections.Add(direction);

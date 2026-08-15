@@ -14,5 +14,6 @@ public sealed class CreateCreativeDirectionCommandValidator : AbstractValidator<
         // Non-nullable with a Grounded default here (unlike Update): a brand-new direction has no prior value to
         // silently destroy, and grounded is the right default for a scene-bearing world.
         RuleFor(x => x.SurfaceMode).IsInEnum();
+        RuleFor(x => x.SubjectScale).IsInEnum();
     }
 }

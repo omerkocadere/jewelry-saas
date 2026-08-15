@@ -30,18 +30,15 @@ public static class JewelryIdentityRules
     }
 
     /// <summary>The identity/protection guard for the <c>system_prompt</c> channel: no text/logos/people/hands,
-    /// keep props secondary, don't redraw geometry. Direction-specific "avoid" negatives are deliberately NOT
-    /// here — those stay in the main creative prompt, see <see cref="EndGuardMainPrompt"/>, so the system prompt
-    /// stays direction-agnostic and reusable across every variation in a set.</summary>
+    /// keep props secondary, don't redraw geometry. These are the few negatives worth their cost — they name
+    /// failures no positive phrasing can express ("do not redraw the geometry"). Per-direction avoid lists do
+    /// NOT belong on any image-model channel: Google's Nano Banana guidance is "describe what you want, not
+    /// what you don't want", and the model has no negative vector, so a trailing "Avoid ribbons, bows, gift
+    /// wrap" put those nouns INTO the scene — the exact ribbons gift-box kept rendering. The avoid list binds
+    /// one layer earlier instead, in the planner's user instruction, which plans a scene without them.</summary>
     public static string EndGuard(JewelryType type) =>
         "Do not add text, letters, logos, watermarks, people or hands; keep every prop secondary, "
         + "never covering or cutting across the piece; do not redraw the piece's geometry.";
-
-    /// <summary>The chosen direction's "avoid" negatives (e.g. "cheap plastic look") for the MAIN prompt — kept
-    /// separate from <see cref="EndGuard"/> so the identity/protection system prompt never carries per-direction
-    /// language. Empty when the direction has nothing to avoid.</summary>
-    public static string EndGuardMainPrompt(string avoid) =>
-        string.IsNullOrWhiteSpace(avoid) ? string.Empty : $"Avoid {avoid}.";
 
     /// <summary>Positive metal-colour anchor for the <c>system_prompt</c> channel: names the detected hue and
     /// forbids drifting to a neighbouring metal colour (the "yellow gold → copper" bug). Empty for
