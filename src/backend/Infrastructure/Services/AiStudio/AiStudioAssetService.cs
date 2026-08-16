@@ -19,7 +19,10 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// Keys: <c>{prefix}/{tenantId}/{jobId}/source.webp</c> and <c>{prefix}/{tenantId}/{jobId}/{index}.webp</c>
 /// for job assets, <c>{prefix}/scenes/{directionKey}/{guidv7}.webp</c> for direction cover art (the
 /// "scenes" S3 path segment predates the direction catalog and is left as-is — renaming it would not move
-/// or break any already-uploaded object, but it's a storage-layout detail with no bearing on image quality).
+/// or break any already-uploaded object, but it's a storage-layout detail with no bearing on image quality),
+/// and <c>{prefix}/inspirations/{guidv7}.webp</c> for the platform's own copies of curated gallery images.
+/// The <c>scenes</c> and <c>inspirations</c> segments cannot collide with job keys for the same reason: a job
+/// prefix's first segment is always a numeric tenant id.
 /// </summary>
 public sealed partial class AiStudioAssetService(
     IObjectStorage storage,
@@ -98,6 +101,28 @@ public sealed partial class AiStudioAssetService(
         catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
         {
             LogStorageFailed(ex, $"copy:{fromObjectKey}->{key}");
+            return Result.Failure<string>(AiStudioErrors.StorageFailed($"copy:{key}"));
+        }
+    }
+
+    public async Task<Result<string>> CopyToInspirationAsync(string fromAssetKey, CancellationToken cancellationToken)
+    {
+        // Same server-side copy, same reasoning as CopySourceAsync: the variation is already WebP at the
+        // platform standard, so decoding and re-encoding it would only cost CPU and one lossy generation.
+        //
+        // A fresh versioned key per promotion (time-ordered v7 GUID, as UploadDirectionCoverAsync does) rather
+        // than a key derived from the asset or the row id: re-promoting a de-listed image then cannot be served
+        // stale from a CDN cache, and the copy can be made BEFORE the row exists — there is no id to wait for,
+        // so the handler needs no insert-stub-then-update dance.
+        var key = $"{aws.S3.AiStudioKeyPrefix}/inspirations/{Guid.CreateVersion7():N}.webp";
+        try
+        {
+            await storage.CopyAsync(fromAssetKey, key, cancellationToken);
+            return Result.Success(key);
+        }
+        catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
+        {
+            LogStorageFailed(ex, $"copy:{fromAssetKey}->{key}");
             return Result.Failure<string>(AiStudioErrors.StorageFailed($"copy:{key}"));
         }
     }

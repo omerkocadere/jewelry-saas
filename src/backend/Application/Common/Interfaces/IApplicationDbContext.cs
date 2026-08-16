@@ -2,6 +2,7 @@ using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
+using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
@@ -57,6 +58,10 @@ public interface IApplicationDbContext
     DbSet<AiStudioAsset> AiStudioAssets { get; }
     DbSet<AiStudioAssetEvent> AiStudioAssetEvents { get; }
     DbSet<CreativeDirection> CreativeDirections { get; }
+
+    // Curated inspiration gallery — platform-owned (NOT tenant-scoped); favorites are per tenant.
+    DbSet<AiStudioInspiration> AiStudioInspirations { get; }
+    DbSet<AiStudioInspirationFavorite> AiStudioInspirationFavorites { get; }
 
     /// <summary>
     /// Access to Identity Users (returns IUser to avoid tight coupling to Infrastructure).

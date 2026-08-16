@@ -8,6 +8,7 @@ export * from './admin.guard';
 export * from './auth-manager';
 export * from './auth.guard';
 export * from './auth.interceptor';
+export * from './can-manage-store-or-super-admin.guard';
 export * from './can-manage-store.guard';
 export * from './cross-tab-auth.channel';
 export * from './guest.guard';

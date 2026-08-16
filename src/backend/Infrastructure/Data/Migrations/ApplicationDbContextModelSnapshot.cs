@@ -347,6 +347,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
 
+                    b.Property<int?>("SourceInspirationId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("SourceRecipeAssetId")
                         .HasColumnType("int");
 
@@ -487,6 +490,132 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("EventType", "CreativeDirectionKey");
 
                     b.ToTable("AiStudioAssetEvents");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.Inspirations.AiStudioInspiration", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Angle")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AssetKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<int>("Channel")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ComposedPrompt")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CreativeDirectionKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("JewelryType")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModelId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("RecipeJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long>("Seed")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SourceAssetId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SourceTenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Tier")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("UseCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("SourceAssetId")
+                        .IsUnique()
+                        .HasFilter("[SourceAssetId] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.HasIndex("IsActive", "CreativeDirectionKey", "UseCount")
+                        .IsDescending(false, false, true);
+
+                    b.ToTable("AiStudioInspirations");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.Inspirations.AiStudioInspirationFavorite", b =>
+                {
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("InspirationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("FavoritedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("TenantId", "InspirationId");
+
+                    b.HasIndex("InspirationId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("AiStudioInspirationFavorites");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.ExchangeRates.ExchangeRate", b =>
@@ -2028,6 +2157,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Navigation("Job");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.Inspirations.AiStudioInspirationFavorite", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.AiStudio.Studio.Inspirations.AiStudioInspiration", "Inspiration")
+                        .WithMany("Favorites")
+                        .HasForeignKey("InspirationId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Inspiration");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStock", b =>
                 {
                     b.HasOne("KuyumSmart.Domain.Stores.Store", "Store")
@@ -2317,6 +2456,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.AiStudioJob", b =>
                 {
                     b.Navigation("Assets");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.Inspirations.AiStudioInspiration", b =>
+                {
+                    b.Navigation("Favorites");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStock", b =>

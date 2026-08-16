@@ -14,12 +14,21 @@ import { Router, RouterLink } from '@angular/router';
 import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
 import type { AiStudioLibraryItemDto, GetLibraryParams, ProductSearchDto } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
-import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, InfiniteScroll, TableState, ToastHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
-import { AppDialog, FilterPanel, ImagePreview, PageHeader, UserName } from '@shared/ui';
+import {
+  AppDialog,
+  FilterPanel,
+  ImagePreview,
+  InfiniteScrollFooter,
+  injectTenantUsers,
+  PageHeader,
+  TenantAutocomplete,
+  UserFilter,
+} from '@shared/ui';
 import { IMAGE_MAX_COUNT } from '@shared/utils/image-compression';
 import { AutoComplete, AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -29,21 +38,13 @@ import { SelectModule } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
-import {
-  catchError,
-  debounceTime,
-  EMPTY,
-  finalize,
-  groupBy,
-  mergeMap,
-  Subject,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { finalize, tap } from 'rxjs';
 import { AiStudioDirectionCatalog } from '../ai-studio-direction-catalog';
 import { DownloadMenu } from '../download-menu/download-menu';
 import { pollJobUntilTerminal$ } from '../job-polling';
+import { injectOptimisticFavorites } from '../optimistic-favorites';
 import { productDisplayLabel } from '../product-label';
+import { PromoteDialog } from './promote-dialog/promote-dialog';
 
 const PAGE_SIZE = 24;
 
@@ -54,6 +55,13 @@ const PAGE_SIZE = 24;
  * without paginator clicks, and the running total is surfaced in the header. Each tile uses
  * {@link ImagePreview} so a click opens a full-size preview. Linking copies the variation into a
  * product's gallery (0 credits).
+ *
+ * <b>Two audiences, one page.</b> A SuperAdmin reaches it as a curator: the backend's tenant filter
+ * is a no-op for them, so with no tenant chosen they see every tenant's renders at once, each tile
+ * labelled with its owner and its asset id, narrowable by tenant and creator. Their tile actions are
+ * deliberately just view, download and promote-to-gallery — every other action (edit, 4K, star,
+ * link, delete) writes to the owning tenant's data or spends its credits, and the endpoints behind
+ * them stay on the tenant-only policy so the UI split is a convenience, not the security boundary.
  */
 @Component({
   selector: 'app-ai-studio-library',
@@ -67,6 +75,7 @@ const PAGE_SIZE = 24;
     Card,
     ImagePreview,
     InfiniteScroll,
+    InfiniteScrollFooter,
     DownloadMenu,
     Message,
     Skeleton,
@@ -74,7 +83,9 @@ const PAGE_SIZE = 24;
     SelectModule,
     Tag,
     Tooltip,
-    UserName,
+    TenantAutocomplete,
+    UserFilter,
+    PromoteDialog,
   ],
   providers: [TableState],
   templateUrl: './ai-studio-library.html',
@@ -82,11 +93,11 @@ const PAGE_SIZE = 24;
 export class AiStudioLibrary {
   private readonly client = inject(AiStudioService);
   private readonly products = inject(ProductsService);
-  protected readonly lookup = inject(LookupData);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(SessionStore);
   protected readonly t = injectT();
 
   // Infinite-scroll paging is driven by the shared TableState: it accumulates pages, tracks the
@@ -95,15 +106,10 @@ export class AiStudioLibrary {
 
   /** The ONE shared download popup for the whole grid — never one per tile. The grid is unbounded
    *  infinite-scroll (TableState accumulates every loaded page, no virtualization), so each tile's download
-   *  button calls `downloadMenu().open($event, asset.id, downloadFilenameStem(asset))` against this single
-   *  instance instead of the template owning one `<app-download-menu>` per row. */
+   *  button calls `downloadMenu().open($event, asset.id)` against this single instance instead of the
+   *  template owning one `<app-download-menu>` per row. It also owns the saved filename — the asset id —
+   *  so every download route in AI Studio produces the same name for the same image. */
   protected readonly downloadMenu = viewChild.required<DownloadMenu>('downloadMenuEl');
-
-  /** Richer filename than the shared component's `ai-studio-{id}` default — the library's DTO carries the
-   *  job/variation pair, so downloads stay traceable back to the render that produced them. */
-  protected downloadFilenameStem(asset: AiStudioLibraryItemDto): string {
-    return `ai-studio-${asset.jobId}-v${asset.variationNumber}`;
-  }
 
   // ── Library filters (one signal form; TableState re-queries on every change) ────────────────────
   /** Creative-direction options for the filter dropdown — the same shared, error-guarded catalog the create
@@ -123,6 +129,9 @@ export class AiStudioLibrary {
       // Nullable, not `false`: `null` is how every filter here says "unset". A default of `false`
       // would count toward the active-filter badge and ride along as `FavoritesOnly=false`.
       favoritesOnly: null as boolean | null,
+      // SuperAdmin only — a tenant caller never sees the control and the backend's global filter
+      // pins them to their own rows regardless of what the field holds.
+      tenantId: null as number | null,
     };
   }
 
@@ -137,13 +146,61 @@ export class AiStudioLibrary {
    *  but nothing downstream of this wants it — and `aria-pressed` silently drops the attribute on `null`. */
   protected readonly favoritesOnly = computed(() => this.criteria().favoritesOnly === true);
 
+  // ── SuperAdmin: browse the whole platform, narrow by tenant and creator ─────────────────────────
+  /** Curator mode. Drives every branch below: the tenant/creator filters, the id and tenant badges,
+   *  and the tile action split (view + download + promote, instead of the tenant's seven). */
+  protected readonly isSuperAdmin = this.session.isSuperAdmin;
+
+  protected readonly selectedTenantId = computed(() => this.criteria().tenantId);
+
+  /** Users of whichever tenant is selected. For a tenant caller this resolves to `LookupData.users()`
+   *  as before; for a SuperAdmin it fetches the chosen tenant's users, or falls back to a search
+   *  autocomplete while no tenant is chosen — `LookupData.users()` is empty for them, which is why
+   *  the old plain `<p-select [options]="lookup.users()">` could not stay. */
+  protected readonly tenantUsers = injectTenantUsers(this.selectedTenantId);
+
   /**
-   * Optimistic star state keyed by asset id. TableState owns an immutable accumulated list with no per-item
-   * patch API, and mutating a DTO in place wouldn't trigger change detection (zoneless). So the star reads
-   * `override ?? asset.isFavorite`: the toggle flips the override instantly (no reload, no scroll jump), and the
-   * override stays consistent with the server value on the next fetch.
+   * Picking a tenant invalidates the creator filter — those ids name users of the tenant being left.
+   * ONE model write, so one criteria change and one debounced refetch; two separate writes would
+   * fire two requests. That is why the control is bound with `(valueChange)` and not `[formField]`.
+   * Mirrors `product-list.onTenantChange`.
    */
-  private readonly favoriteOverrides = signal(new Map<number, boolean>());
+  protected onTenantChange(tenantId: number | null): void {
+    this.criteria.update((c) => ({ ...c, tenantId, createdByUserIds: [] }));
+  }
+
+  // ── Promote to the inspiration gallery (SuperAdmin) ─────────────────────────────────────────────
+  protected readonly promoteDialogVisible = signal(false);
+  protected readonly promoteTarget = signal<AiStudioLibraryItemDto | null>(null);
+
+  /** Ids promoted this session. Purely a UI affordance — the tile's button goes disabled so a curator
+   *  doesn't re-open a dialog the server would answer with "already promoted". The unique index is
+   *  what actually prevents a duplicate. */
+  private readonly promotedAssetIds = signal(new Set<number>());
+
+  protected isPromoted(asset: AiStudioLibraryItemDto): boolean {
+    return this.promotedAssetIds().has(asset.id);
+  }
+
+  protected openPromoteDialog(asset: AiStudioLibraryItemDto): void {
+    this.promoteTarget.set(asset);
+    this.promoteDialogVisible.set(true);
+  }
+
+  protected onPromoted(): void {
+    const target = this.promoteTarget();
+    if (target) this.promotedAssetIds.update((ids) => new Set(ids).add(target.id));
+  }
+
+  /** Optimistic star state + the debounced per-asset write — the same helper the inspiration grid uses. */
+  private readonly favorites = injectOptimisticFavorites(
+    (id, next) => this.client.setAssetFavorite(id, { isFavorite: next }),
+    // Unstarring while the favorites-only filter is active removes the asset from the result set —
+    // reload so the tile actually drops out (rather than lingering unstarred).
+    (_id, next) => {
+      if (this.favoritesOnly() && !next) this.library.reload();
+    },
+  );
 
   /**
    * Ids removed from view without a `reload()`. `reload()` restarts accumulation at page 1 (see
@@ -178,7 +235,11 @@ export class AiStudioLibrary {
    * subtitle input (it owns the title/subtitle layout, so the header markup stays consistent app-wide).
    */
   protected readonly subtitle = computed(() => {
-    const base = this.t('aiStudio.subtitle');
+    // "Generate stunning visuals…" is addressed to a jeweler about to render. A curator cannot render
+    // at all — the create route bounces them — so they get a line about what this page is for them.
+    const base = this.isSuperAdmin()
+      ? this.t('aiStudio.library.platformSubtitle')
+      : this.t('aiStudio.subtitle');
     const total = this.library.totalCount() - this.deletedAssetIds().size;
     return total > 0
       ? `${base}  ${this.t('aiStudio.library.totalGenerated', { count: total })}`
@@ -253,6 +314,7 @@ export class AiStudioLibrary {
       clear: () => this.criteria.set(AiStudioLibrary.filterDefaults()),
       params: (f, page): GetLibraryParams => ({
         ...page,
+        TenantId: f.tenantId,
         FavoritesOnly: f.favoritesOnly,
         CreativeDirectionKey: f.creativeDirectionKey,
         CreatedByUserIds: f.createdByUserIds,
@@ -264,36 +326,10 @@ export class AiStudioLibrary {
           context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
         }),
     });
-
-    this.favoriteToggle$
-      .pipe(
-        groupBy((intent) => intent.id),
-        mergeMap((group$) =>
-          group$.pipe(
-            debounceTime(AiStudioLibrary.FAVORITE_DEBOUNCE_MS),
-            switchMap(({ id, next }) =>
-              this.client.setAssetFavorite(id, { isFavorite: next }).pipe(
-                tap(() => {
-                  // Unstarring while the favorites-only filter is active removes the item from the result
-                  // set — reload so the tile actually drops out (rather than lingering unstarred).
-                  if (this.favoritesOnly() && !next) this.library.reload();
-                }),
-                catchError(() => {
-                  this.setOverride(id, !next); // revert; the global interceptor shows the error toast
-                  return EMPTY;
-                }),
-              ),
-            ),
-          ),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe();
   }
 
-  /** Effective star state for a tile — the optimistic override wins over the last-fetched server value. */
   protected isFavorite(asset: AiStudioLibraryItemDto): boolean {
-    return this.favoriteOverrides().get(asset.id) ?? asset.isFavorite;
+    return this.favorites.isFavorite(asset.id, asset.isFavorite);
   }
 
   /** "Generate in this style": open the create page reproducing this asset's recipe on a new product upload.
@@ -372,30 +408,14 @@ export class AiStudioLibrary {
       });
   }
 
-  private static readonly FAVORITE_DEBOUNCE_MS = 400;
-
-  /** Toggle intents feed here; grouped per-asset so a burst of clicks on ONE star debounces independently of
-   * every other tile (plain debounceTime on a shared stream would let asset B's click reset asset A's timer
-   * and swallow it). switchMap inside each group cancels a still-in-flight request if another debounced
-   * toggle for the same asset lands before it resolves. */
-  private readonly favoriteToggle$ = new Subject<{ id: number; next: boolean }>();
-
-  /** Star/unstar a variation. Optimistic (instant, every click); the network call is debounced per-asset via
-   * {@link favoriteToggle$} so rapid re-clicks collapse into one request reflecting the final state. */
   protected toggleFavorite(asset: AiStudioLibraryItemDto): void {
-    const next = !this.isFavorite(asset);
-    this.setOverride(asset.id, next);
-    this.favoriteToggle$.next({ id: asset.id, next });
+    this.favorites.toggle(asset.id, asset.isFavorite);
   }
 
   /** Toggle the favorites-only filter — writes the model; the table re-queries from page 1.
    *  Turning it off clears the field rather than setting `false`, so the filter goes back to unset. */
   protected toggleFavoritesFilter(): void {
     this.criteria.update((c) => ({ ...c, favoritesOnly: c.favoritesOnly ? null : true }));
-  }
-
-  private setOverride(id: number, value: boolean): void {
-    this.favoriteOverrides.update((m) => new Map(m).set(id, value));
   }
 
   protected confirmDelete(asset: AiStudioLibraryItemDto): void {

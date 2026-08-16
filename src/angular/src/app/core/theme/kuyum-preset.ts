@@ -126,15 +126,28 @@ export const KuyumPreset = definePreset(Aura, {
       // accentSurface ile eşleşen kenarlık — aynı arka planın bir kesri değil, ayrı bir ton;
       // böylece tonun içine karışmak yerine bir kenar gibi okunuyor.
       accentSurfaceEdge: {
-        // brand card border — #fde68a light / #b45309 @36% dark
-        // marka kartı kenarlığı — açık modda #fde68a / koyu modda #b45309 %36
-        primary: 'light-dark({primary.200}, color-mix(in srgb, {primary.700}, transparent 64%))',
+        // The WARM two take a light stop in dark mode, the cool four keep the dark one — same lesson as
+        // `accentSurface.warn` above, one layer out. A dark warm stop thinned over a near-black panel loses
+        // its saturation before it loses its lightness, so it composites to mud: `{primary.700}` @36% over
+        // #18181b lands on rgb(80,45,20), a brown line nobody chose. A light stop at a higher alpha keeps the
+        // hue — `{primary.400}` @50% lands on rgb(138,108,32), gold. Blue/green/red/purple don't need it:
+        // their hue survives the thinning (blue.700 @36% → rgb(26,43,95), still blue).
+        //
+        // SICAK ikili koyu temada açık ton alır, soğuk dördü koyu tonda kalır — yukarıdaki
+        // `accentSurface.warn` ile aynı ders, bir katman dışarıda. Koyu sıcak bir ton, siyaha yakın panel
+        // üzerinde inceltilince açıklığını değil doygunluğunu önce kaybeder ve çamura döner:
+        // `{primary.700}` %36 → rgb(80,45,20), kimsenin seçmediği bir kahverengi. Açık ton + daha yüksek
+        // alfa rengi korur: `{primary.400}` %50 → rgb(138,108,32), altın.
+        //
+        // brand card border — #fde68a light / #fbbf24 @50% dark
+        // marka kartı kenarlığı — açık modda #fde68a / koyu modda #fbbf24 %50
+        primary: 'light-dark({primary.200}, color-mix(in srgb, {primary.400}, transparent 50%))',
         // error card border — #fecaca light / #b91c1c @36% dark
         // hata kartı kenarlığı — açık modda #fecaca / koyu modda #b91c1c %36
         error: 'light-dark({red.200}, color-mix(in srgb, {red.700}, transparent 64%))',
-        // warning card border (yellow) — #fef08a light / #a16207 @36% dark
-        // uyarı kartı kenarlığı (sarı) — açık modda #fef08a / koyu modda #a16207 %36
-        warn: 'light-dark({yellow.200}, color-mix(in srgb, {yellow.700}, transparent 64%))',
+        // warning card border (yellow) — #fef08a light / #facc15 @50% dark
+        // uyarı kartı kenarlığı (sarı) — açık modda #fef08a / koyu modda #facc15 %50
+        warn: 'light-dark({yellow.200}, color-mix(in srgb, {yellow.400}, transparent 50%))',
         // info card border — #bfdbfe light / #1d4ed8 @36% dark
         // bilgi kartı kenarlığı — açık modda #bfdbfe / koyu modda #1d4ed8 %36
         info: 'light-dark({blue.200}, color-mix(in srgb, {blue.700}, transparent 64%))',

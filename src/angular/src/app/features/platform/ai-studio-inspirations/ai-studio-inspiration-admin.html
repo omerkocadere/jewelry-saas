@@ -1,0 +1,203 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('aiStudioInspirations.title')"
+    [subtitle]="t('aiStudioInspirations.subtitle')"
+  />
+
+  <app-filter-panel>
+    <div class="flex flex-wrap items-center gap-3 p-4">
+      <p-select
+        [formField]="filterForm.isActive"
+        [options]="activeOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [placeholder]="t('common.status')"
+        [ariaLabel]="t('common.status')"
+        [showClear]="true"
+        class="w-full sm:w-72"
+      />
+    </div>
+  </app-filter-panel>
+
+  @if (table.status() === 'error') {
+    <p-message severity="error" class="w-full">{{
+      t('aiStudioInspirations.loadError')
+    }}</p-message>
+  }
+
+  <p-table
+    [appTableState]="table"
+    [value]="table.items()"
+    [lazy]="true"
+    [paginator]="true"
+    [(first)]="table.first"
+    [(rows)]="table.pageSize"
+    [totalRecords]="table.totalCount()"
+    [loading]="table.status() === 'loading'"
+    (onSort)="table.onSort($event)"
+    styleClass="p-datatable-sm"
+  >
+    <ng-template #header>
+      <tr>
+        <th class="w-24">{{ t('common.image') }}</th>
+        <th pSortableColumn="Title">{{ t('aiStudioInspirations.editTitle') }}</th>
+        <th>{{ t('aiStudio.library.filterByDirection') }}</th>
+        <th pSortableColumn="UseCount" class="w-28">
+          {{ t('aiStudioInspirations.useCount') }}
+        </th>
+        <th>{{ t('aiStudioInspirations.sourceTenant') }}</th>
+        <th class="w-32">{{ t('common.status') }}</th>
+        <th class="w-28">{{ t('common.actions') }}</th>
+      </tr>
+    </ng-template>
+
+    <ng-template #body let-row>
+      <tr>
+        <td>
+          <app-image-preview
+            [src]="row.url"
+            loading="lazy"
+            [alt]="row.title"
+            imageClass="h-14 w-14 cursor-pointer rounded-md border border-surface object-cover"
+          />
+        </td>
+        <td>
+          <div class="flex flex-col">
+            <span class="text-color font-medium">{{ row.title }}</span>
+            @if (row.note) {
+              <span class="text-muted-color text-xs">{{ row.note }}</span>
+            }
+          </div>
+        </td>
+        <td>{{ row.directionName }}</td>
+        <td>
+          <p-tag [value]="row.useCount" [severity]="row.useCount > 0 ? 'success' : 'secondary'" />
+        </td>
+        <td>
+          <!-- The one screen allowed to name a source. A dash means that tenant has been deleted —
+               the inspiration outlives them, which is the whole point of copying the image. -->
+          <div class="flex flex-col">
+            <span>{{ row.sourceTenantName ?? '—' }}</span>
+            @if (row.sourceAssetId) {
+              <span class="text-muted-color font-mono text-xs">#{{ row.sourceAssetId }}</span>
+            }
+          </div>
+        </td>
+        <td>
+          <button
+            pButton
+            size="small"
+            [text]="true"
+            [severity]="row.isActive ? 'success' : 'secondary'"
+            [disabled]="busyId() !== null"
+            [pTooltip]="
+              row.isActive
+                ? t('aiStudioInspirations.activeTooltip')
+                : t('aiStudioInspirations.inactiveTooltip')
+            "
+            (click)="toggleActive(row)"
+          >
+            <i
+              [class]="
+                busyId() === row.id
+                  ? 'pi pi-spin pi-spinner'
+                  : row.isActive
+                    ? 'pi pi-eye'
+                    : 'pi pi-eye-slash'
+              "
+            ></i>
+          </button>
+        </td>
+        <td>
+          <div class="flex items-center gap-1">
+            <button
+              pButton
+              iconOnly
+              size="small"
+              severity="secondary"
+              [text]="true"
+              [rounded]="true"
+              [ariaLabel]="t('common.edit')"
+              [pTooltip]="t('common.edit')"
+              (click)="openEdit(row)"
+            >
+              <i class="pi pi-pencil"></i>
+            </button>
+            <button
+              pButton
+              iconOnly
+              size="small"
+              severity="danger"
+              [text]="true"
+              [rounded]="true"
+              [ariaLabel]="t('common.delete')"
+              (click)="confirmDelete(row)"
+            >
+              <i class="pi pi-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template #emptymessage>
+      <tr>
+        <td colspan="7" class="text-muted-color py-10 text-center">
+          {{ t('aiStudioInspirations.empty') }}
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>
+
+<app-dialog
+  [(visible)]="editVisible"
+  [title]="t('aiStudioInspirations.editTitle')"
+  [editMode]="true"
+  [busy]="editForm().submitting()"
+  submitFor="inspirationEditForm"
+  [submitLabel]="t('common.save')"
+>
+  <!-- Only presentation is editable. The image and the recipe are frozen at promotion: changing them
+       would silently alter what every jeweler who already rendered from this row was shown. -->
+  <form id="inspirationEditForm" [formRoot]="editForm" class="mt-2 flex flex-col gap-4">
+    <div class="flex flex-col gap-2">
+      <label for="inspirationTitle" class="text-color text-sm font-medium">
+        {{ t('aiStudio.library.promoteTitleLabel') }}
+      </label>
+      <input pInputText id="inspirationTitle" fluid [formField]="editForm.title" />
+      <app-field-error
+        [field]="editForm.title"
+        [label]="t('aiStudio.library.promoteTitleLabel')"
+      />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <label for="inspirationNote" class="text-color text-sm font-medium">
+        {{ t('aiStudio.library.promoteNoteLabel') }}
+      </label>
+      <textarea
+        pTextarea
+        id="inspirationNote"
+        rows="2"
+        fluid
+        [autoResize]="true"
+        [formField]="editForm.note"
+      ></textarea>
+      <app-field-error [field]="editForm.note" [label]="t('aiStudio.library.promoteNoteLabel')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <label for="inspirationSortOrder" class="text-color text-sm font-medium">
+        {{ t('aiStudioInspirations.sortOrder') }}
+      </label>
+      <p-inputnumber inputId="inspirationSortOrder" fluid [formField]="editForm.sortOrder" />
+      <app-field-error
+        [field]="editForm.sortOrder"
+        [label]="t('aiStudioInspirations.sortOrder')"
+      />
+    </div>
+
+    <app-field-error [field]="editForm" />
+  </form>
+</app-dialog>

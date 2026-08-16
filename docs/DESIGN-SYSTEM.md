@@ -104,16 +104,26 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
 
 ## Error & empty states
 
-Fixed standard — never invent an alternative.
-
 ```html
 <p-message severity="error" class="w-full">{{ t('page.loadError') }}</p-message>
+```
 
-<div class="flex flex-col items-center justify-center py-12 gap-3">
-  <i class="pi pi-inbox text-5xl text-muted-color"></i>
-  <p class="text-muted-color font-medium text-sm">{{ t('page.empty') }}</p>
+Two empty shapes, never a third. **Does the user need a way out?**
+
+**No** — a `p-table` `#emptymessage` cell, or a panel:
+
+```html
+<div class="flex flex-col items-center justify-center gap-3 py-12">
+  <i class="pi pi-inbox text-muted-color text-5xl"></i>
+  <p class="text-muted-color text-sm font-medium">{{ t('page.empty') }}</p>
 </div>
 ```
+
+**Yes** — a page that *is* one card grid needs a CTA and the shape above has nowhere to put it:
+`p-card` › circle badge › message › button. Copy `ai-studio-library.html`.
+
+Icon names what ran out (`pi-images`, `pi-star`); `pi-inbox` is the default. A slot that doesn't apply
+*yet* is a placeholder, not empty — dashed border, neither shape.
 
 ## Never do
 

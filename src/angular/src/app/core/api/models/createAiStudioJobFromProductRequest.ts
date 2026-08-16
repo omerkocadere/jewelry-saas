@@ -17,4 +17,6 @@ export interface CreateAiStudioJobFromProductRequest {
   userDirection?: string | null;
   /** @nullable */
   sourceRecipeAssetId?: number | null;
+  /** @nullable */
+  sourceInspirationId?: number | null;
 }

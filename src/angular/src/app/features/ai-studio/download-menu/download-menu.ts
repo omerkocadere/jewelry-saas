@@ -38,10 +38,6 @@ export class DownloadMenu {
   /** Set by {@link open} at click time — one instance serves every row, so this can't be an `@Input`. */
   private readonly activeAssetId = signal<number | null>(null);
 
-  /** Filename stem for the active asset — defaults to the id alone; callers with richer identifiers
-   *  (e.g. the library's job/variation pair) pass one in via {@link open}. */
-  private readonly activeFilenameStem = signal('');
-
   protected readonly items = computed<MenuItem[]>(() =>
     EXPORT_FORMATS.map((format) => ({
       label: this.t('aiStudio.format.' + format),
@@ -50,25 +46,25 @@ export class DownloadMenu {
     })),
   );
 
-  /** Callers wire their trigger's click to this: `downloadMenu().open($event, asset.id)`, or pass a
-   *  `filenameStem` when their DTO has a more descriptive identifier (e.g. `ai-studio-{jobId}-v{variationNumber}`). */
-  open(event: Event, assetId: number, filenameStem?: string): void {
+  /** Callers wire their trigger's click to this: `downloadMenu().open($event, asset.id)`. */
+  open(event: Event, assetId: number): void {
     this.activeAssetId.set(assetId);
-    this.activeFilenameStem.set(filenameStem ?? `ai-studio-${assetId}`);
     this.menu().toggle(event);
   }
 
-  /** Both fields are read up front, before anything awaits — one instance serves every row, so a second
-   *  row's click mid-download overwrites them, and a later read would download one asset under another's
-   *  name. Everything past this point is a function of the two locals. */
+  /** The asset id is read up front, before anything awaits — one instance serves every row, so a second
+   *  row's click mid-download overwrites the signal, and a later read would download one asset under
+   *  another's name. Everything past this point is a function of the local.
+   *  <p>The saved file is branded plus the `AiStudioAssets` row id and nothing else, so a jeweler can hand
+   *  a downloaded image back and have it resolve to exactly one library row. The backend stamps the same
+   *  name on `Content-Disposition` for anyone hitting the URL directly.</p> */
   private async download(format: AiStudioExportFormat): Promise<void> {
     const assetId = this.activeAssetId();
-    const stem = this.activeFilenameStem();
     if (assetId == null) return;
 
     try {
       const blob = await lastValueFrom(this.client.downloadAsset(assetId, { format }));
-      this.fileDownload.saveAs(blob, `${stem}-${format}.webp`);
+      this.fileDownload.saveAs(blob, `kuyumsmart-ai-${assetId}.webp`);
     } catch {
       // Toasted by the global interceptor.
     }

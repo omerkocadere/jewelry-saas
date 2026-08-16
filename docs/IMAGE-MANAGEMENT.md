@@ -45,7 +45,7 @@ The decode, validate, normalize and encode steps live in one shared place, consu
 
 ## 2. Frontend Pre-Processing
 
-Browser-side compression is centralized in one shared helper, **`compressImageToWebp`** ([core/utils/image-compression.ts](../src/angular/src/app/core/utils/image-compression.ts)), used by **both** the product image upload (`ProductImageUpload`) and **AI Studio** source upload. It wraps [`browser-image-compression`](https://www.npmjs.com/package/browser-image-compression) (~30 KB gzip, minimal transitive dependencies — currently `uzip`) and converts each selected file to WebP before the upload request is sent.
+Browser-side compression is centralized in one shared helper, **`compressImageToWebp`** ([shared/utils/image-compression.ts](../src/angular/src/app/shared/utils/image-compression.ts)), used by **both** the product image upload (`ProductImageUpload`) and **AI Studio** source upload. It wraps [`browser-image-compression`](https://www.npmjs.com/package/browser-image-compression) (~30 KB gzip, minimal transitive dependencies — currently `uzip`) and converts each selected file to WebP before the upload request is sent.
 
 ```typescript
 // compressImageToWebp defaults — aligned with the backend pipeline

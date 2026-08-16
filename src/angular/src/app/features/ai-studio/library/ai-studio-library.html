@@ -3,22 +3,39 @@
        identical to product-list and every other feature page. -->
   <app-page-header [title]="t('aiStudio.library.title')" [subtitle]="subtitle()">
     <ng-template #actions>
-      <button
-        pButton
-        severity="warn"
-        [outlined]="!favoritesOnly()"
-        [attr.aria-pressed]="favoritesOnly()"
-        (click)="toggleFavoritesFilter()"
-      >
-        <i [class]="favoritesOnly() ? 'pi pi-star-fill' : 'pi pi-star'"></i>
-        {{ t('aiStudio.library.favoritesOnly') }}
-      </button>
-      <a routerLink="/ai-studio">
-        <button pButton>
-          <i class="pi pi-arrow-left"></i>
-          {{ t('aiStudio.backToCreate') }}
+      <!-- Both hidden for a curator: the star writes the OWNING tenant's flag (meaningless coming
+           from us), and /ai-studio bounces them to /home, so the link would be dead. -->
+      @if (!isSuperAdmin()) {
+        <button
+          pButton
+          severity="warn"
+          [outlined]="!favoritesOnly()"
+          [attr.aria-pressed]="favoritesOnly()"
+          (click)="toggleFavoritesFilter()"
+        >
+          <i [class]="favoritesOnly() ? 'pi pi-star-fill' : 'pi pi-star'"></i>
+          {{ t('aiStudio.library.favoritesOnly') }}
         </button>
-      </a>
+        <a routerLink="/ai-studio/inspirations">
+          <button pButton [outlined]="true">
+            <i class="pi pi-star"></i>
+            {{ t('aiStudio.inspirations.open') }}
+          </button>
+        </a>
+        <a routerLink="/ai-studio">
+          <button pButton>
+            <i class="pi pi-arrow-left"></i>
+            {{ t('aiStudio.backToCreate') }}
+          </button>
+        </a>
+      } @else {
+        <a routerLink="/platform/ai-studio-inspirations">
+          <button pButton>
+            <i class="pi pi-star"></i>
+            {{ t('aiStudioInspirations.title') }}
+          </button>
+        </a>
+      }
     </ng-template>
   </app-page-header>
 
@@ -49,22 +66,29 @@
           class="w-full sm:w-64"
         />
       }
-      <p-select
-        [multiple]="true"
-        [formField]="filterForm.createdByUserIds"
-        [options]="lookup.users()"
-        optionLabel="fullName"
-        optionValue="id"
-        [placeholder]="t('common.createdBy')"
-        [ariaLabel]="t('common.createdBy')"
-        [filter]="true"
-        [showClear]="true"
-        class="w-full sm:w-64"
-      >
-        <ng-template #item let-user>
-          <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
-        </ng-template>
-      </p-select>
+      <!-- SuperAdmin tenant filter. Not [formField]: switching tenant also clears the creator filter
+           (those ids name users of the tenant being left), and doing both in one model write is what
+           keeps it to a single debounced refetch. -->
+      @if (isSuperAdmin()) {
+        <app-tenant-autocomplete
+          [value]="selectedTenantId()"
+          (valueChange)="onTenantChange($event)"
+        />
+      }
+
+      <!-- This used to be a plain PrimeNG select bound straight to the preloaded user lookup, which
+           is empty for a SuperAdmin (that resource only loads for store-managing roles) and wrong
+           for StoreStaff. The shared component owns the three-way decision instead: a preloaded
+           multiselect for a tenant role, the chosen tenant's users for a curator, and a search
+           autocomplete while no tenant is chosen. -->
+      @if (tenantUsers.available()) {
+        <app-user-filter
+          [field]="filterForm.createdByUserIds"
+          [users]="tenantUsers.users()"
+          [showMultiSelect]="tenantUsers.showMultiSelect()"
+          [placeholder]="t('common.createdBy')"
+        />
+      }
     </div>
   </app-filter-panel>
 
@@ -104,7 +128,11 @@
         >
           <i class="pi pi-images text-3xl text-muted-color"></i>
         </div>
-        @if (favoritesOnly()) {
+        @if (isSuperAdmin()) {
+          <!-- No "generate your first image" CTA: /ai-studio redirects a curator to /home, so the
+               button would be a dead end. Nothing here is theirs to create. -->
+          <p class="max-w-sm text-sm text-muted-color">{{ t('aiStudio.library.emptyPlatform') }}</p>
+        } @else if (favoritesOnly()) {
           <p class="max-w-sm text-sm text-muted-color mb-5">
             {{ t('aiStudio.library.noFavorites') }}
           </p>
@@ -157,30 +185,53 @@
                   4K
                 </span>
               }
+              <!-- Curator-only provenance. The id is what a support conversation names an image by;
+                   the tenant badge is what makes an unfiltered, all-tenants grid readable at all.
+                   Both sit inside this pointer-events-none stack so neither swallows click-to-zoom.
+                   tenantName arrives null for every tenant-role caller — the server strips it. -->
+              @if (isSuperAdmin()) {
+                <span
+                  class="rounded-full bg-black/40 px-2 py-1 font-mono text-xs text-white backdrop-blur-sm"
+                >
+                  {{ t('aiStudio.library.assetId', { id: asset.id }) }}
+                </span>
+                @if (asset.tenantName) {
+                  <span
+                    class="flex max-w-36 items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-xs text-white backdrop-blur-sm"
+                  >
+                    <i class="pi pi-building text-xs"></i>
+                    <span class="truncate">{{ asset.tenantName }}</span>
+                  </span>
+                }
+              }
             </div>
 
             <!-- Favorite star overlay (top-right). Sits above the zoom image (sibling, z-10) so a click stars
-                 the tile rather than opening the preview. Always visible so the state is readable at a glance. -->
-            <button
-              type="button"
-              (click)="toggleFavorite(asset)"
-              [attr.aria-pressed]="isFavorite(asset)"
-              [attr.aria-label]="
-                isFavorite(asset)
-                  ? t('aiStudio.library.unfavorite')
-                  : t('aiStudio.library.favorite')
-              "
-              [pTooltip]="
-                isFavorite(asset)
-                  ? t('aiStudio.library.unfavorite')
-                  : t('aiStudio.library.favorite')
-              "
-              class="absolute right-2 top-2 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-            >
-              <i
-                [class]="isFavorite(asset) ? 'pi pi-star-fill text-accent-warn' : 'pi pi-star'"
-              ></i>
-            </button>
+                 the tile rather than opening the preview. Always visible so the state is readable at a glance.
+                 Hidden for a curator: this flag belongs to the owning tenant, and its endpoint is on the
+                 tenant-only policy anyway, so a click would only earn a 403. -->
+            @if (!isSuperAdmin()) {
+              <button
+                type="button"
+                (click)="toggleFavorite(asset)"
+                [attr.aria-pressed]="isFavorite(asset)"
+                [attr.aria-label]="
+                  isFavorite(asset)
+                    ? t('aiStudio.library.unfavorite')
+                    : t('aiStudio.library.favorite')
+                "
+                [pTooltip]="
+                  isFavorite(asset)
+                    ? t('aiStudio.library.unfavorite')
+                    : t('aiStudio.library.favorite')
+                "
+                class="absolute right-2 top-2 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              >
+                <i
+                  [class]="isFavorite(asset) ? 'pi pi-star-fill text-accent-warn' : 'pi pi-star'"
+                ></i>
+              </button>
+            }
 
             <!-- Scene badge (bottom-left): the creative direction that produced this variation. Inside the
                  photo rather than under it — the name belongs to the image, and the row below is for actions.
@@ -211,12 +262,7 @@
                   imageClass="h-9 w-9 cursor-pointer rounded-md border border-surface object-cover"
                 />
               }
-              <button
-                pButton
-                size="small"
-                [text]="true"
-                (click)="downloadMenu().open($event, asset.id, downloadFilenameStem(asset))"
-              >
+              <button pButton size="small" [text]="true" (click)="downloadMenu().open($event, asset.id)">
                 <i class="pi pi-download"></i>
                 {{ t('aiStudio.library.download') }}
               </button>
@@ -226,22 +272,23 @@
                  the whole row as "button, button, button, button, button". Delete gets the label and no
                  tooltip — the trash glyph already says "delete" to anyone who can see it. -->
             <div class="flex items-center gap-1">
-              <button
-                pButton
-                iconOnly
-                severity="secondary"
-                size="small"
-                [text]="true"
-                [rounded]="true"
-                [ariaLabel]="t('aiStudio.library.edit')"
-                [pTooltip]="t('aiStudio.library.edit')"
-                (click)="editImage(asset)"
-              >
-                <i class="pi pi-pencil"></i>
-              </button>
-              @if (!asset.isUpscale) {
-                <!-- Print/4K: pixel-upscale this exact image to a print master (flat 1 credit; the confirm
-                     dialog explains). Hidden on tiles that already ARE 4K masters. -->
+              @if (isSuperAdmin()) {
+                <!-- The curator's only write. Everything else on this row spends the owning tenant's
+                     credits or edits their data, and their endpoints stay on the tenant-only policy —
+                     hiding them is the honest UI, not the security boundary. -->
+                <button
+                  pButton
+                  size="small"
+                  severity="warn"
+                  [text]="true"
+                  [disabled]="isPromoted(asset)"
+                  [ariaLabel]="t('aiStudio.library.promote')"
+                  (click)="openPromoteDialog(asset)"
+                >
+                  <i [class]="isPromoted(asset) ? 'pi pi-check' : 'pi pi-star'"></i>
+                  {{ t('aiStudio.library.promote') }}
+                </button>
+              } @else {
                 <button
                   pButton
                   iconOnly
@@ -249,56 +296,73 @@
                   size="small"
                   [text]="true"
                   [rounded]="true"
-                  [disabled]="upscalingAssetId() !== null"
-                  [ariaLabel]="t('aiStudio.upscale.action')"
-                  [pTooltip]="t('aiStudio.upscale.tooltip')"
-                  (click)="upscaleImage(asset)"
+                  [ariaLabel]="t('aiStudio.library.edit')"
+                  [pTooltip]="t('aiStudio.library.edit')"
+                  (click)="editImage(asset)"
                 >
-                  <i
-                    [class]="
-                      upscalingAssetId() === asset.id ? 'pi pi-spin pi-spinner' : 'pi pi-expand'
-                    "
-                  ></i>
+                  <i class="pi pi-pencil"></i>
+                </button>
+                @if (!asset.isUpscale) {
+                  <!-- Print/4K: pixel-upscale this exact image to a print master (flat 1 credit; the confirm
+                       dialog explains). Hidden on tiles that already ARE 4K masters. -->
+                  <button
+                    pButton
+                    iconOnly
+                    severity="secondary"
+                    size="small"
+                    [text]="true"
+                    [rounded]="true"
+                    [disabled]="upscalingAssetId() !== null"
+                    [ariaLabel]="t('aiStudio.upscale.action')"
+                    [pTooltip]="t('aiStudio.upscale.tooltip')"
+                    (click)="upscaleImage(asset)"
+                  >
+                    <i
+                      [class]="
+                        upscalingAssetId() === asset.id ? 'pi pi-spin pi-spinner' : 'pi pi-expand'
+                      "
+                    ></i>
+                  </button>
+                }
+                <button
+                  pButton
+                  iconOnly
+                  severity="secondary"
+                  size="small"
+                  [text]="true"
+                  [rounded]="true"
+                  [ariaLabel]="t('aiStudio.library.useStyle')"
+                  [pTooltip]="t('aiStudio.library.useStyle')"
+                  (click)="useStyle(asset)"
+                >
+                  <i class="pi pi-sparkles"></i>
+                </button>
+                <button
+                  pButton
+                  iconOnly
+                  severity="secondary"
+                  size="small"
+                  [text]="true"
+                  [rounded]="true"
+                  [ariaLabel]="t('aiStudio.library.linkToProduct')"
+                  [pTooltip]="t('aiStudio.library.linkToProduct')"
+                  (click)="openLinkDialog(asset)"
+                >
+                  <i class="pi pi-link"></i>
+                </button>
+                <button
+                  pButton
+                  iconOnly
+                  severity="danger"
+                  size="small"
+                  [text]="true"
+                  [rounded]="true"
+                  [ariaLabel]="t('common.delete')"
+                  (click)="confirmDelete(asset)"
+                >
+                  <i class="pi pi-trash"></i>
                 </button>
               }
-              <button
-                pButton
-                iconOnly
-                severity="secondary"
-                size="small"
-                [text]="true"
-                [rounded]="true"
-                [ariaLabel]="t('aiStudio.library.useStyle')"
-                [pTooltip]="t('aiStudio.library.useStyle')"
-                (click)="useStyle(asset)"
-              >
-                <i class="pi pi-sparkles"></i>
-              </button>
-              <button
-                pButton
-                iconOnly
-                severity="secondary"
-                size="small"
-                [text]="true"
-                [rounded]="true"
-                [ariaLabel]="t('aiStudio.library.linkToProduct')"
-                [pTooltip]="t('aiStudio.library.linkToProduct')"
-                (click)="openLinkDialog(asset)"
-              >
-                <i class="pi pi-link"></i>
-              </button>
-              <button
-                pButton
-                iconOnly
-                severity="danger"
-                size="small"
-                [text]="true"
-                [rounded]="true"
-                [ariaLabel]="t('common.delete')"
-                (click)="confirmDelete(asset)"
-              >
-                <i class="pi pi-trash"></i>
-              </button>
             </div>
           </div>
         </div>
@@ -320,27 +384,22 @@
         aria-hidden="true"
       ></div>
     }
-    <div
-      aria-live="polite"
-      class="text-muted-color flex items-center justify-center gap-2 py-4 text-sm"
-    >
-      @if (library.status() === 'loading') {
-        <i class="pi pi-spinner pi-spin"></i>
-        <span>{{ t('aiStudio.library.loadingMore') }}</span>
-      } @else if (library.loadMoreError()) {
-        <!-- A loadMore() page failed (first-page errors are handled by the full error state above).
-             refresh() re-fetches the same failed page and keeps the tiles already accumulated. -->
-        <span class="text-accent-error">{{ t('aiStudio.library.loadMoreError') }}</span>
-        <button pButton size="small" severity="secondary" [text]="true" (click)="library.refresh()">
-          <i class="pi pi-refresh"></i>
-          {{ t('common.retry') }}
-        </button>
-      } @else if (!library.hasMore()) {
-        <span>{{ t('aiStudio.library.endOfResults') }}</span>
-      }
-    </div>
+    <app-infinite-scroll-footer
+      [state]="library"
+      [endOfResultsLabel]="t('aiStudio.library.endOfResults')"
+    />
   }
 </div>
+
+<!-- Curator-only: copy this variation into the platform inspiration gallery. Its dialog exists for
+     the free-text review step — see the component's docs. -->
+@if (isSuperAdmin()) {
+  <app-promote-dialog
+    [(visible)]="promoteDialogVisible"
+    [asset]="promoteTarget()"
+    (promoted)="onPromoted()"
+  />
+}
 
 <!-- Link-to-product dialog: copies the variation into a product's gallery -->
 <app-dialog

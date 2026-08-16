@@ -1,0 +1,178 @@
+import { HttpContext } from '@angular/common/http';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { form, maxLength } from '@angular/forms/signals';
+import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai-studio-inspirations.service';
+import type { AiStudioInspirationAdminDto, GetInspirationsForCurationParams } from '@core/api/models';
+import { injectT } from '@core/i18n';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
+import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { AppDialog, FilterPanel, ImagePreview, PageHeader } from '@shared/ui';
+import { ButtonModule } from 'primeng/button';
+import { InputNumber } from 'primeng/inputnumber';
+import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { TextareaModule } from 'primeng/textarea';
+import { Tooltip } from 'primeng/tooltip';
+import { lastValueFrom } from 'rxjs';
+
+/**
+ * SuperAdmin curation for the inspiration gallery (/platform/ai-studio-inspirations).
+ *
+ * A table, not the tenant page's grid, because the job here is different: a curator scans provenance
+ * and usage across rows — which tenant a look came from, which asset, how many jewelers have rendered
+ * from it — and acts on one at a time. That is a column layout, and it is also the only screen in the
+ * app permitted to name a source tenant: it reads {@link AiStudioInspirationAdminDto}, the one DTO
+ * that carries those fields. The tenant-facing type has no such field to leak.
+ *
+ * Rows are added from the AI Studio library's "add to gallery" action, never from here — promotion
+ * needs a source variation to copy.
+ */
+@Component({
+  selector: 'app-ai-studio-inspiration-admin',
+  templateUrl: './ai-studio-inspiration-admin.html',
+  imports: [
+    PageHeader,
+    FilterPanel,
+    AppDialog,
+    SIGNAL_FORM,
+    ImagePreview,
+    ButtonModule,
+    MessageModule,
+    TableModule,
+    TableStateDirective,
+    TagModule,
+    Tooltip,
+    SelectModule,
+    InputTextModule,
+    TextareaModule,
+    InputNumber,
+  ],
+  providers: [TableState],
+})
+export class AiStudioInspirationAdmin {
+  private readonly api = inject(AiStudioInspirationsService);
+  private readonly toast = inject(ToastHelper);
+  private readonly confirm = inject(ConfirmDialogHelper);
+  protected readonly t = injectT();
+
+  protected readonly table = inject(TableState<AiStudioInspirationAdminDto>);
+
+  private static filterDefaults() {
+    return { isActive: null as boolean | null };
+  }
+
+  private readonly criteria = signal(AiStudioInspirationAdmin.filterDefaults());
+  protected readonly filterForm = form(this.criteria);
+
+  /** Listing-state filter options. Built here rather than in the template so the labels resolve once.
+   *  Their own keys, not the row toggle's tooltips — those end in "click to hide" / "click to publish",
+   *  which reads as an instruction when it is sitting in a filter dropdown. */
+  protected readonly activeOptions = computed(() => [
+    { label: this.t('aiStudioInspirations.filterActive'), value: true },
+    { label: this.t('aiStudioInspirations.filterInactive'), value: false },
+  ]);
+
+  constructor() {
+    this.table.withPageSize(20).connectSource({
+      criteria: this.criteria,
+      clear: () => this.criteria.set(AiStudioInspirationAdmin.filterDefaults()),
+      params: (f, page): GetInspirationsForCurationParams => ({ ...page, IsActive: f.isActive }),
+      // Suppressed because the template renders the failure inline — otherwise one failed page
+      // reaches the curator twice.
+      fetch: (params) =>
+        this.api.getInspirationsForCuration(params, {
+          context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
+        }),
+    });
+  }
+
+  /** Id with an in-flight write — drives its row spinner and disables that row's controls. */
+  protected readonly busyId = signal<number | null>(null);
+
+  /** Publish or hide. Not a confirm dialog: it is reversible with the same click. */
+  protected async toggleActive(row: AiStudioInspirationAdminDto): Promise<void> {
+    const next = !row.isActive;
+    this.busyId.set(row.id);
+    try {
+      await lastValueFrom(this.api.setInspirationActive(row.id, { isActive: next }));
+      this.toast.success(
+        this.t(next ? 'aiStudioInspirations.activated' : 'aiStudioInspirations.deactivated'),
+      );
+      this.table.refresh();
+    } catch {
+      // Toasted by the global interceptor.
+    } finally {
+      this.busyId.set(null);
+    }
+  }
+
+  protected confirmDelete(row: AiStudioInspirationAdminDto): void {
+    this.confirm.confirmDelete(() => this.api.deleteInspiration(row.id), {
+      message: this.t('aiStudioInspirations.deleteMessage'),
+      // reload(), not refresh(): the grid is lazy + paginated, so removing a row shrinks the result set.
+      // refresh() would re-request the same offset, and deleting the last row of the last page would land
+      // the curator on an empty page with no way back. TableState draws exactly this line.
+      successMessage: this.t('aiStudioInspirations.deleted'),
+      onSuccess: () => this.table.reload(),
+    });
+  }
+
+  // ── Edit dialog (title / note / ordering) ──────────────────────────────────
+  protected readonly editVisible = signal(false);
+  protected readonly editTarget = signal<AiStudioInspirationAdminDto | null>(null);
+
+  /** Re-seeded on every open, so neither the previous row's values nor this row's discarded edits greet
+   *  the next one. Sourcing on `editTarget` alone was not enough: reopening the SAME row hands back the
+   *  identical object reference, `Object.is` holds, and the computation never re-runs. */
+  private readonly editModel = linkedSignal({
+    source: () => ({ open: this.editVisible(), row: this.editTarget() }),
+    computation: ({ row }) => ({
+      title: row?.title ?? '',
+      note: row?.note ?? '',
+      sortOrder: row?.sortOrder ?? 0,
+    }),
+  });
+
+  protected readonly editForm = form(
+    this.editModel,
+    (path) => {
+      requiredWhenTouched(path.title);
+      maxLength(path.title, 128);
+      maxLength(path.note, 512);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const row = this.editTarget();
+          if (!row) return undefined;
+
+          const { title, note, sortOrder } = this.editModel();
+          const failure = await submitToApi(field, (o) =>
+            this.api.updateInspiration(
+              row.id,
+              // `null`, not `undefined`: the generated command types note as `string | null`, and
+              // the backend reads a blank note as "cleared".
+              { id: row.id, title: title.trim(), note: note.trim() || null, sortOrder },
+              o,
+            ),
+          );
+          if (failure) return failure;
+
+          this.toast.success(this.t('aiStudioInspirations.saved'));
+          this.editVisible.set(false);
+          this.table.refresh();
+          return undefined;
+        },
+      },
+    },
+  );
+
+  protected openEdit(row: AiStudioInspirationAdminDto): void {
+    this.editTarget.set(row);
+    this.editVisible.set(true);
+  }
+}

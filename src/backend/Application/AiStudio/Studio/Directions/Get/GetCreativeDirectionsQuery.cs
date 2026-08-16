@@ -1,4 +1,5 @@
 using System.Globalization;
+using KuyumSmart.Application.AiStudio.Studio.Common;
 using KuyumSmart.Application.AiStudio.Studio.Directions.Common;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 
@@ -79,10 +80,10 @@ internal sealed class GetCreativeDirectionsQueryHandler(
         [
             .. rows.Select(d => new DirectionDto(
                 d.Key,
-                // Resolve display strings via AppTranslations for the request culture. Falls back to the
+                // Resolve display strings via AppTranslations for the request culture, falling back to the
                 // English DB value when the key is absent (e.g. a newly added direction not yet translated).
-                localizer[$"AiStudio.Direction.{d.Key}.DisplayName", d.DisplayName],
-                localizer[$"AiStudio.Direction.{d.Key}.Description", d.Description],
+                localizer.DirectionDisplayName(d.Key, d.DisplayName),
+                localizer.DirectionDescription(d.Key, d.Description),
                 d.SortOrder,
                 d.IsActive,
                 string.IsNullOrEmpty(d.ThumbnailKey) ? null : assets.GetAssetUrl(d.ThumbnailKey)

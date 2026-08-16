@@ -464,9 +464,33 @@ public sealed partial class AiStudioJobRunner(
     /// filter (no tenant context on the background thread) but re-scopes by <c>TenantId</c> as defence-in-depth,
     /// so a stale/forged <c>SourceRecipeAssetId</c> can never read another tenant's recipe. Missing/garbage
     /// recipe degrades gracefully to a normal, freshly-sampled render.
+    /// <para>Also serves the curated gallery ("generate one like this"), which reads the platform-owned
+    /// inspiration row instead — no tenant re-scoping there, because the gallery is shared by design, and
+    /// crucially no fallback to the source asset: the inspiration carries its OWN copy of the recipe, whose
+    /// user direction the curator reviewed. Reading the source asset's recipe would replay the original
+    /// jeweler's free text (brand, store name) into this tenant's prompt.</para>
     /// </summary>
     private async Task<RenderRecipe?> LoadReproduceRecipeAsync(AiStudioJob job, CancellationToken cancellationToken)
     {
+        if (job.SourceInspirationId is int inspirationId)
+        {
+            // IgnoreQueryFilters here lifts SOFT DELETE, deliberately — the inspiration is platform-owned, so
+            // there is no tenant filter to lift. The job was created while the inspiration was live; if a curator
+            // de-lists or deletes it mid-render, the tenant has already paid for that look and must still get it.
+            // Falling back to a generic render on a paid job is the quality miss the north-star rules out.
+            var inspirationRecipeJson = await dbContext
+                .AiStudioInspirations.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(i => i.Id == inspirationId)
+                .Select(i => i.RecipeJson)
+                .SingleOrDefaultAsync(cancellationToken);
+
+            var inspirationRecipe = RenderRecipe.FromJson(inspirationRecipeJson);
+            if (inspirationRecipe is null)
+                LogReproduceRecipeUnavailable(job.Id, job.TenantId, inspirationId);
+            return inspirationRecipe;
+        }
+
         if (job.SourceRecipeAssetId is not int sourceAssetId)
             return null;
 

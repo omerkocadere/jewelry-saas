@@ -9,6 +9,9 @@ namespace KuyumSmart.Application.AiStudio.Studio.Download;
 /// Exports one library asset at the requested size (resize is free — 0 credits). Tenant-scoped: the global
 /// filter ensures a tenant can only export its own assets. Returns the image bytes + download metadata; the
 /// endpoint streams them as a file.
+/// <para>Also reachable by a SuperAdmin curating the inspiration gallery, for whom the global filter is a no-op
+/// and "their own assets" therefore means any tenant's — which is the intent. See the analytics guard below for
+/// the one thing that has to change because of it.</para>
 /// </summary>
 public sealed record DownloadAiStudioAssetQuery(int AssetId, AiStudioExportFormat Format)
     : IQuery<AiStudioFileDownload>,
@@ -17,7 +20,8 @@ public sealed record DownloadAiStudioAssetQuery(int AssetId, AiStudioExportForma
 internal sealed class DownloadAiStudioAssetQueryHandler(
     IApplicationDbContext dbContext,
     IAiStudioAssetService assets,
-    AiStudioAssetEventNotifier eventNotifier
+    AiStudioAssetEventNotifier eventNotifier,
+    ICurrentUser currentUser
 ) : IQueryHandler<DownloadAiStudioAssetQuery, AiStudioFileDownload>
 {
     public async Task<Result<AiStudioFileDownload>> Handle(
@@ -37,13 +41,22 @@ internal sealed class DownloadAiStudioAssetQueryHandler(
         if (download.IsFailure)
             return Result.Failure<AiStudioFileDownload>(download.Error);
 
-        var fileName =
-            $"ai-studio-{asset.JobId}-v{asset.VariationNumber}-{request.Format.ToString().ToLowerInvariant()}.webp";
+        // Branded prefix + the asset row id and nothing else: a jeweler can hand a downloaded file back and
+        // it resolves to exactly one library row. The Angular download menu saves under the same name, so
+        // the two routes to the same image never disagree.
+        var fileName = $"kuyumsmart-ai-{asset.Id}.webp";
 
         // Analytics fact from a QUERY handler — a deliberate exception to CQRS purity: the download IS the
         // signal ("took it to use it") and this streaming endpoint is its only observation point. Best-effort
         // via the notifier, so a stats hiccup can never fail the export.
-        await eventNotifier.NotifyAsync(asset, AiStudioAssetEventType.Downloaded);
+        //
+        // Only when the caller OWNS the image. The event is stamped with the asset's tenant id, so a SuperAdmin
+        // browsing candidates for the inspiration gallery would otherwise write fake positive votes into that
+        // tenant's like-rate — corrupting the very dashboard (/platform/ai-studio-stats) the playbook §8 treats as
+        // the authority for validating creative decisions. Comparing tenant ids rather than negating IsSuperAdmin
+        // is the right predicate: it is true for exactly the caller whose signal this is.
+        if (currentUser.TenantId == asset.TenantId)
+            await eventNotifier.NotifyAsync(asset, AiStudioAssetEventType.Downloaded);
 
         // Hand the stream straight to the endpoint — it's already a seekable, position-0 MemoryStream (S3 fetch
         // and resize both buffer in memory). Do NOT dispose it here: ownership transfers to Results.File, which

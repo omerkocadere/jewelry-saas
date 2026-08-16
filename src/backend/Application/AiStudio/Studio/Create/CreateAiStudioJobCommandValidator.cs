@@ -20,6 +20,14 @@ public sealed class CreateAiStudioJobCommandValidator : AbstractValidator<Create
         // When reproducing a look, the source asset id must be a real id.
         RuleFor(x => x.SourceRecipeAssetId).GreaterThan(0).When(x => x.SourceRecipeAssetId.HasValue);
 
+        // Same for a gallery inspiration — the other way to reproduce a look.
+        RuleFor(x => x.SourceInspirationId).GreaterThan(0).When(x => x.SourceInspirationId.HasValue);
+
+        // At most ONE recipe source. Both set is a contradiction: the handler's direction resolution would
+        // silently prefer the inspiration and drop the asset recipe. The frontend models these as a union so it
+        // cannot send both — but nothing on the wire enforces that, and this is the only place that can.
+        RuleFor(x => x.SourceRecipeAssetId).Null().When(x => x.SourceInspirationId.HasValue);
+
         // Channel-aware inputs. Channel is required and must be a known value (it drives cost + output size).
         RuleFor(x => x.Channel).IsInEnum();
         // CreativeDirectionKey is optional (blank/null resolves to "auto" in the handler) — no rule; the

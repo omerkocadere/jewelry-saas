@@ -208,6 +208,16 @@ export class AiStudio {
   readonly recipeFrom = input<string>();
 
   /**
+   * Gallery reproduce ("bunun gibi üret"): set when the user arrives from the inspiration gallery.
+   * Carries the curated inspiration id whose recipe is reproduced on the chosen render source. The
+   * tenant half of {@link recipeFrom} — same banner, same submit shape — but resolved against the
+   * platform-owned gallery, so no cross-tenant asset is ever looked up or named. Mutually exclusive
+   * with `recipeFrom`; the backend validator rejects a request carrying both, and nothing in the app
+   * sets both. Bound from `?inspirationFrom=` so it survives a refresh.
+   */
+  readonly inspirationFrom = input<string>();
+
+  /**
    * Product path ("üründen üret"): set when the user arrives from a product's AI Studio action. Bound from
    * the `?productId=` query param (survives refresh). In product mode the source is picked from the product's
    * gallery (copied server-side — no re-upload), the jewelry type auto-fills from the category, and each
@@ -242,12 +252,14 @@ export class AiStudio {
       editFrom?: number | null;
       productId?: string | null;
       recipeFrom?: string | null;
+      inspirationFrom?: string | null;
     } = {},
   ): void {
     const merged = {
       editFrom: this.editFrom(),
       productId: this.productId(),
       recipeFrom: this.recipeFrom(),
+      inspirationFrom: this.inspirationFrom(),
       ...overrides,
     };
     const queryParams = Object.fromEntries(Object.entries(merged).filter(([, v]) => v != null));
@@ -258,13 +270,26 @@ export class AiStudio {
   // ─── Recipe-reuse mode ──────────────────────────────────────────────────
   // ══════════════════════════════════════════════════════════════════════
   protected readonly recipeFromAssetId = computed(() => parsePositiveId(this.recipeFrom()));
-  protected readonly isReproducing = computed(() => this.recipeFromAssetId() != null);
+  protected readonly inspirationFromId = computed(() => parsePositiveId(this.inspirationFrom()));
+
+  /** Either recipe source puts the page in reproduce mode — same banner, same collapsed direction
+   *  picker, same submit shape. Only which id rides along on the command differs. */
+  protected readonly isReproducing = computed(
+    () => this.recipeFromAssetId() != null || this.inspirationFromId() != null,
+  );
+
+  /** Distinguishes the two banners: a jeweler reusing their own look vs one taken from the gallery. */
+  protected readonly isReproducingFromInspiration = computed(
+    () => this.inspirationFromId() != null,
+  );
+
   /** Best-effort source thumbnail for the banner (passed via navigation state; absent after a hard refresh). */
   protected readonly recipeThumb = signal<string | null>(null);
 
-  /** Exit recipe-reuse: drop the ?recipeFrom query param so the page returns to the normal create flow. */
+  /** Exit reproduce mode: drop whichever recipe param is set so the page returns to the normal
+   *  create flow. Clearing both is safe — only one is ever active. */
   protected clearReproduce(): void {
-    this.navigateToStudio({ recipeFrom: null });
+    this.navigateToStudio({ recipeFrom: null, inspirationFrom: null });
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -754,39 +779,43 @@ export class AiStudio {
   }
 
   private async submit(count: number): Promise<void> {
+    // store.submitRender() owns the full lifecycle (busy flag + polling chain + lastSubmittedCount/isUpscaleJob).
+    // Not torn down on destroy — see submitEditJob: a paid request already on the wire must not be cancelled.
+    try {
+      await lastValueFrom(this.store.submitRender(this.buildRenderPayload(count)));
+    } catch {
+      // Toasted by the global interceptor.
+    }
+  }
+
+  /**
+   * The render request for the current inputs. Three mutually exclusive direction sources, tried in
+   * precedence order — `DirectionSelection` makes that exclusivity a type rule rather than a convention,
+   * and the backend validator rejects a request carrying two anyway.
+   *
+   * Both reproduce paths omit the direction entirely: it is derived server-side from the pinned recipe.
+   * On the plain path an unset direction rides as undefined so the backend resolves "auto" (in product
+   * mode an omitted jewelry type is auto-filled from the product's category server-side).
+   */
+  private buildRenderPayload(count: number): SubmitRenderInput {
     // The source rides along on every path: an uploaded file, or (product mode) a gallery image copied
     // server-side.
     const source = this.isProductMode()
       ? { sourceProductImageId: this.sourceImageId()! }
       : { file: this.selectedFile()! };
+    const base = { ...source, channel: this.channel()!, variationCount: count };
 
-    // Recipe-reuse: reproduce the source asset's style on the new product — the direction is derived
-    // server-side from the pinned recipe, so this branch omits it (DirectionSelection makes the two shapes
-    // mutually exclusive at the type level, not just by convention). Otherwise, an unset direction rides as
-    // undefined so the backend resolves "auto" (in product mode an omitted type is auto-filled from the
-    // product's category server-side).
-    const payload: SubmitRenderInput = this.isReproducing()
-      ? {
-          ...source,
-          channel: this.channel()!,
-          variationCount: count,
-          sourceRecipeAssetId: this.recipeFromAssetId()!,
-        }
-      : {
-          ...source,
-          creativeDirectionKey: this.creativeDirectionKey(),
-          channel: this.channel()!,
-          variationCount: count,
-          userDirection: this.userDirection().trim() || undefined,
-        };
+    const inspirationId = this.inspirationFromId();
+    if (inspirationId) return { ...base, sourceInspirationId: inspirationId };
 
-    // store.submitRender() owns the full lifecycle (busy flag + polling chain + lastSubmittedCount/isUpscaleJob).
-    // Not torn down on destroy — see submitEditJob: a paid request already on the wire must not be cancelled.
-    try {
-      await lastValueFrom(this.store.submitRender(payload));
-    } catch {
-      // Toasted by the global interceptor.
-    }
+    const recipeAssetId = this.recipeFromAssetId();
+    if (recipeAssetId) return { ...base, sourceRecipeAssetId: recipeAssetId };
+
+    return {
+      ...base,
+      creativeDirectionKey: this.creativeDirectionKey(),
+      userDirection: this.userDirection().trim() || undefined,
+    };
   }
 
   /** Clears the finished job, the chosen source, and the per-render inputs (variation count → default, free-text
@@ -941,21 +970,16 @@ export class AiStudio {
   }
 
   // ══════════════════════════════════════════════════════════════════════
-  // ─── Before/after showcase — first-visit hook + manual reopen ───────────
+  // ─── Before/after showcase — opens on visit until dismissed ─────────────
   // ══════════════════════════════════════════════════════════════════════
   protected readonly showcaseSample = SHOWCASE_SAMPLE;
 
   protected readonly showcaseVisible = signal(false);
 
   /** "Don't show again" checkbox in the showcase footer — the single source of truth for whether the modal
-   *  auto-opens. Ticking it and closing persists the opt-out via {@link ShowcaseDismissedFlag}. Starts
-   *  reflecting whatever was persisted before, so a manual reopen shows the user's last actual choice. */
+   *  auto-opens. Ticking it and closing persists the opt-out via {@link ShowcaseDismissedFlag}. There is no
+   *  longer a header button to re-open it, so ticking this is a one-way door. */
   protected readonly showcaseDontShowAgain = signal(this.showcaseFlag.isDismissed());
-
-  /** Header button: always available so the user can re-open the showcase on demand. */
-  protected openShowcase(): void {
-    this.showcaseVisible.set(true);
-  }
 
   /** Single close path for every exit AppDialog offers — the header X, Escape and browser Back — syncing the
    *  persisted flag to the checkbox both ways, so unchecking it undoes a prior opt-out. There is no backdrop

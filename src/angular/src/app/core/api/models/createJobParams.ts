@@ -13,4 +13,5 @@ export type CreateJobParams = {
   CreativeDirectionKey?: string;
   UserDirection?: string;
   SourceRecipeAssetId?: number;
+  SourceInspirationId?: number;
 };

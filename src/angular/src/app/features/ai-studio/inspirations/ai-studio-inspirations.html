@@ -1,0 +1,182 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('aiStudio.inspirations.title')"
+    [subtitle]="t('aiStudio.inspirations.subtitle')"
+  >
+    <ng-template #actions>
+      <a routerLink="/ai-studio">
+        <button pButton>
+          <i class="pi pi-arrow-left"></i>
+          {{ t('aiStudio.backToCreate') }}
+        </button>
+      </a>
+    </ng-template>
+  </app-page-header>
+
+  <!-- One control row, no collapsible panel. This page has exactly two controls — a view switch and a scene
+       filter — and wrapping a single select in a panel that hides itself was ceremony around one dropdown.
+       Both stay visible: a control that can leave you looking at an empty grid must never be the thing that
+       disappears. The scene select clears itself (`showClear`), so nothing needed the panel's Clear button.
+       There is deliberately no creator or tenant filter — those would name where a look came from. -->
+  <div class="flex flex-wrap items-center gap-3">
+    <p-selectbutton
+      [options]="modeOptions()"
+      optionLabel="label"
+      optionValue="value"
+      size="small"
+      [ngModel]="mode()"
+      (ngModelChange)="setMode($event)"
+      [allowEmpty]="false"
+      [pt]="{ root: 'flex-wrap' }"
+    />
+
+    @if (directionsError()) {
+      <p-message severity="error" class="w-full sm:w-64">{{
+        t('aiStudio.directionsLoadError')
+      }}</p-message>
+    } @else {
+      <p-select
+        [formField]="filterForm.creativeDirectionKey"
+        [options]="directions()"
+        optionLabel="displayName"
+        optionValue="key"
+        [placeholder]="t('aiStudio.library.filterByDirection')"
+        [ariaLabel]="t('aiStudio.library.filterByDirection')"
+        [showClear]="true"
+        [filter]="true"
+        size="small"
+        class="w-full sm:w-64"
+      />
+    }
+  </div>
+
+  @if (initialLoading()) {
+    <!-- Mirrors the real tile's two boxes and nothing else, so the card cannot resize when content
+         lands — only its height could, and that is the image plus one action row. -->
+    <div class="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-5">
+      @for (_ of skeletons; track $index) {
+        <div
+          class="bg-content border-surface flex flex-col overflow-hidden rounded-xl border shadow-sm"
+        >
+          <div class="bg-page border-surface m-2 aspect-square overflow-hidden rounded-xl border">
+            <p-skeleton width="100%" height="100%" borderRadius="0.75rem" />
+          </div>
+          <div class="px-2 pb-2">
+            <p-skeleton height="2.25rem" borderRadius="0.5rem" />
+          </div>
+        </div>
+      }
+    </div>
+  } @else if (gallery.status() === 'error' && gallery.accumulatedItems().length === 0) {
+    <p-message severity="error" class="w-full">{{ t('aiStudio.inspirations.loadError') }}</p-message>
+  } @else if (gallery.accumulatedItems().length === 0) {
+    <p-card>
+      <div class="flex flex-col items-center justify-center py-20 text-center">
+        <div
+          class="bg-page border-surface mb-4 flex h-16 w-16 items-center justify-center rounded-full border"
+        >
+          <i class="pi pi-star text-muted-color text-3xl"></i>
+        </div>
+        <!-- Three empty states, because "nothing here" means three different things: you have starred
+             nothing, nothing has been added lately, or the gallery itself is empty. Only the first two have
+             a way out, so only they get a button (and the bottom margin that makes room for it). -->
+        <p class="text-muted-color max-w-sm text-sm" [class.mb-5]="mode() !== 'all'">
+          {{ emptyMessage() }}
+        </p>
+        @if (mode() !== 'all') {
+          <button pButton [outlined]="true" (click)="showAll()">
+            <i class="pi pi-images"></i>
+            {{ t('aiStudio.library.showAll') }}
+          </button>
+        }
+      </div>
+    </p-card>
+  } @else {
+    <div class="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-5">
+      @for (item of gallery.accumulatedItems(); track item.id) {
+        <div
+          class="group bg-content border-surface hover:border-primary-300 relative flex flex-col overflow-hidden rounded-xl border shadow-sm transition-all duration-200 hover:shadow-md"
+        >
+          <div
+            class="bg-page border-surface relative m-2 aspect-square overflow-hidden rounded-xl border"
+          >
+            <app-image-preview
+              [src]="item.url"
+              loading="lazy"
+              [alt]="item.title"
+              fill
+              imageClass="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
+            />
+
+            <!-- Rank, not count. The list is ordered most-used first, so "1" says which look leads without
+                 printing that it leads on three uses — the count itself is hidden on purpose, because a young
+                 gallery advertising its own numbers argues against the feature. Top three only, and only once
+                 that card has real usage: at zero uses the order comes from SortOrder, so a medal would be
+                 fiction. Today nothing renders; the badges appear on their own as usage arrives.
+                 pointer-events-none so it cannot swallow the click-to-zoom underneath. -->
+            @if ($index < 3 && item.useCount > 0) {
+              <div
+                class="bg-highlight pointer-events-none absolute top-2 left-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold"
+                [attr.aria-label]="t('aiStudio.inspirations.rank', { rank: $index + 1 })"
+              >
+                {{ $index + 1 }}
+              </div>
+            }
+
+            <button
+              type="button"
+              (click)="toggleFavorite(item)"
+              [attr.aria-pressed]="isFavorite(item)"
+              [attr.aria-label]="
+                isFavorite(item) ? t('aiStudio.library.unfavorite') : t('aiStudio.library.favorite')
+              "
+              [pTooltip]="
+                isFavorite(item) ? t('aiStudio.library.unfavorite') : t('aiStudio.library.favorite')
+              "
+              class="focus-visible:ring-primary-400 absolute right-2 top-2 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60 focus:outline-none focus-visible:ring-2"
+            >
+              <i [class]="isFavorite(item) ? 'pi pi-star-fill text-accent-warn' : 'pi pi-star'"></i>
+            </button>
+
+            @if (item.directionName) {
+              <span
+                class="pointer-events-none absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-xs font-medium text-white backdrop-blur-sm"
+              >
+                <i class="pi pi-palette text-xs"></i>
+                <span class="truncate">{{ item.directionName }}</span>
+              </span>
+            }
+          </div>
+
+          <div class="flex items-center justify-between gap-2 px-3 pb-3">
+            <span class="text-color min-w-0 truncate text-sm font-medium" [title]="item.title">
+              {{ item.title }}
+            </span>
+            <button
+              pButton
+              size="small"
+              [pTooltip]="t('aiStudio.inspirations.generateLikeHint')"
+              (click)="generateLike(item)"
+            >
+              <i class="pi pi-sparkles"></i>
+              {{ t('aiStudio.inspirations.generateLike') }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (gallery.hasMore()) {
+      <div
+        appInfiniteScroll
+        [disabled]="gallery.status() === 'loading'"
+        (scrolled)="gallery.loadMore()"
+        aria-hidden="true"
+      ></div>
+    }
+    <app-infinite-scroll-footer
+      [state]="gallery"
+      [endOfResultsLabel]="t('aiStudio.inspirations.endOfResults')"
+    />
+  }
+</div>

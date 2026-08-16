@@ -26,9 +26,28 @@ export type {
 } from './chart-card/chart-card';
 export { AppDialog } from './dialog/dialog';
 export { DecorativeLine } from './decorative-line/decorative-line';
+// The SuperAdmin/multi-tenant filter set. Moved here from `features/products/` once the AI Studio
+// library became a second feature needing them — two consumers is what earns `shared/`.
+// These add `primeng/autocomplete` and `primeng/select` to the barrel's static closure, which lands
+// on every cold page load (app.ts is eager and imports this barrel). Measured on the production
+// build before and after the move: `main` 108.29 kB → 96.67 kB, initial total 200.46 kB → 188.84 kB
+// — no cost, because only lazy features reference them and the bundler keeps them out of the entry.
+// Measure again before adding a third.
+export { EntityAutocomplete } from './entity-autocomplete/entity-autocomplete';
+export type { EntitySearchResult } from './entity-autocomplete/entity-autocomplete';
+export { TenantAutocomplete } from './tenant-autocomplete/tenant-autocomplete';
+export { UserAutocomplete } from './user-autocomplete/user-autocomplete';
+export { UserFilter } from './user-filter/user-filter';
+// `injectTenantUsers` travels with UserFilter rather than into a second shared folder: it exists to
+// decide which of that component's two widgets to show, and one function is not worth a new folder.
+export { injectTenantUsers } from './user-filter/tenant-users';
+export type { TenantUsers } from './user-filter/tenant-users';
 export { FilterPanel } from './filter-panel/filter-panel';
 export { FlagSelect } from './flag-select/flag-select';
 export { ImagePreview } from './image-preview/image-preview';
+// Only pulls primeng/button, already in the barrel's closure.
+export { InfiniteScrollFooter } from './infinite-scroll-footer/infinite-scroll-footer';
+export type { InfiniteScrollFooterState } from './infinite-scroll-footer/infinite-scroll-footer';
 export { LanguageSelect } from './language-select/language-select';
 export { PageHeader } from './page-header/page-header';
 // Plain Angular and one inline SVG — no library behind it at all.

@@ -1,0 +1,72 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('aiStudio.library.promoteTitle')"
+  icon="pi-star"
+  [busy]="busy()"
+  submitFor="promoteForm"
+  [submitLabel]="t('aiStudio.library.promote')"
+  submitIcon="pi-star"
+  width="max-w-xl"
+>
+  <div class="mb-4 flex items-start gap-3">
+    @if (asset(); as target) {
+      <img
+        [src]="target.url"
+        alt=""
+        class="border-surface h-20 w-20 shrink-0 rounded border object-cover"
+      />
+    }
+    <p class="text-muted-color text-sm">{{ t('aiStudio.library.promoteHint') }}</p>
+  </div>
+
+  <form id="promoteForm" [formRoot]="promoteForm" class="mt-2 flex flex-col gap-4">
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="promoteTitle" fluid [formField]="promoteForm.title" />
+        <label for="promoteTitle">{{ t('aiStudio.library.promoteTitleLabel') }}</label>
+      </p-floatlabel>
+      <app-field-error
+        [field]="promoteForm.title"
+        [label]="t('aiStudio.library.promoteTitleLabel')"
+      />
+    </div>
+
+    <!--
+      The disclosure guard. Reproduce replays this text into the prompts of every tenant who renders
+      from this look, so the source jeweler's own words must never ride along — a brand or store name
+      would travel straight to their competitors. Blank (the default) sends nothing; whatever the
+      curator types here replaces it outright.
+    -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="promoteDirection" fluid [formField]="promoteForm.userDirection" />
+        <label for="promoteDirection">{{
+          t('aiStudio.library.promoteUserDirectionLabel')
+        }}</label>
+      </p-floatlabel>
+      <small class="text-muted-color">{{ t('aiStudio.library.promoteUserDirectionHint') }}</small>
+      <app-field-error
+        [field]="promoteForm.userDirection"
+        [label]="t('aiStudio.library.promoteUserDirectionLabel')"
+      />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <textarea
+          pTextarea
+          id="promoteNote"
+          rows="2"
+          fluid
+          [autoResize]="true"
+          [formField]="promoteForm.note"
+        ></textarea>
+        <label for="promoteNote">{{ t('aiStudio.library.promoteNoteLabel') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="promoteForm.note" [label]="t('aiStudio.library.promoteNoteLabel')" />
+    </div>
+
+    <!-- A rejected promotion that belongs to no single field — "already promoted" lands here. -->
+    <app-field-error [field]="promoteForm" />
+  </form>
+</app-dialog>

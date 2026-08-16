@@ -1,55 +1,65 @@
 <!-- App view: fills the space below the topbar so the PAGE itself never scrolls — the settings rail and the
      result stage each scroll inside themselves. Mobile (below lg): natural single-column page flow. -->
 <div class="lg:flex lg:h-(--page-h) lg:flex-col lg:overflow-hidden" [style.--page-h]="pageHeight()">
-  <app-page-header [title]="t('aiStudio.title')" [subtitle]="t('aiStudio.subtitle')">
+  <app-page-header
+    [title]="t('aiStudio.title')"
+    [subtitle]="t('aiStudio.subtitle')"
+    stackUntil="lg"
+  >
     <ng-template #actions>
-      <!-- One flat group of 4, right-aligned; items-start keeps tops flush despite the taller credit chip. -->
-      <div class="flex w-full items-start justify-end gap-2">
-        <!-- Reopen the before/after showcase on demand. Both icon-only buttons carry `ariaLabel` as well as the
-             tooltip: PrimeNG's Tooltip writes no ARIA attribute, so the tooltip is not an accessible name. -->
+      <!-- Four items, one shape: same height, border, radius and text size. `whitespace-nowrap` is on
+           every item so a label can never break across two lines; `flex-wrap` lets the GROUP move to a
+           second row instead, which is the only wrapping this row is allowed to do. `items-center` +
+           `self-stretch` on the chip ties its height to the buttons' without hard-coding a number. -->
+      <div class="flex w-full flex-wrap items-center justify-end gap-2">
         <button
           pButton
-          iconOnly
           severity="secondary"
-          [text]="true"
-          [rounded]="true"
-          [ariaLabel]="t('aiStudio.showcase.reopen')"
-          [pTooltip]="t('aiStudio.showcase.reopen')"
-          (click)="openShowcase()"
-        >
-          <i class="pi pi-eye"></i>
-        </button>
-        <button
-          pButton
-          iconOnly
-          severity="secondary"
-          [text]="true"
-          [rounded]="true"
-          [ariaLabel]="t('aiStudio.guide.open')"
-          [pTooltip]="t('aiStudio.guide.open')"
+          [outlined]="true"
+          class="whitespace-nowrap"
           (click)="guideVisible.set(true)"
         >
           <i class="pi pi-question-circle"></i>
+          {{ t('aiStudio.guide.open') }}
         </button>
-        <button pButton severity="secondary" [outlined]="true" routerLink="/ai-studio/library">
+        <!-- Same icon and label as the library page's inspiration link — one look, one name. -->
+        <button
+          pButton
+          severity="secondary"
+          [outlined]="true"
+          class="whitespace-nowrap"
+          routerLink="/ai-studio/inspirations"
+        >
+          <i class="pi pi-star"></i>
+          {{ t('aiStudio.inspirations.open') }}
+        </button>
+        <button
+          pButton
+          severity="secondary"
+          [outlined]="true"
+          class="whitespace-nowrap"
+          routerLink="/ai-studio/library"
+        >
           <i class="pi pi-images"></i>
           {{ t('aiStudio.library.link') }}
         </button>
 
-        <!-- Credit balance — border-surface matches the outlined Library button's border exactly (both
-             resolve to PrimeNG's surface.400 token), so the two don't read as different components. -->
-        <div class="bg-page border-surface rounded-lg border px-4 py-2 text-center">
-          <div class="text-muted-color text-sm">{{ t('aiStudioCredits.balance') }}</div>
-          <!-- Skeleton ONLY on the first load — a post-job reload keeps the prior number visible, so the balance
-               never flashes to a skeleton and back on every completed render. -->
+        <!-- Not a button and deliberately iconless: it reports, it does not act. Everything else about
+             it matches the three beside it, including the text size — the balance used to be text-xl,
+             which made a read-only figure the loudest thing in the header. -->
+        <div
+          class="bg-page border-surface flex items-center gap-2 self-stretch rounded-md border px-3 text-sm whitespace-nowrap"
+        >
+          <span class="text-muted-color">{{ t('aiStudioCredits.balance') }}</span>
+          <!-- Skeleton ONLY on the first load — a post-job reload keeps the prior number visible, so the
+               balance never flashes to a skeleton and back on every completed render. -->
           @if (store.balanceFirstLoad()) {
-            <p-skeleton height="1.5rem" width="4rem" />
+            <p-skeleton height="1rem" width="2.5rem" />
           } @else {
-            <!-- Number only — the "Remaining Credits" label above already names the unit. Credits show at most
-                 one decimal (a premium spend can leave a half-credit balance, e.g. 48.5). -->
-            <div class="text-primary-600 text-xl font-bold">
+            <!-- Credits show at most one decimal (a premium spend can leave e.g. 48.5). -->
+            <span class="text-accent-primary font-semibold">
               {{ store.totalCredits() | number: '1.0-1' }}
-            </div>
+            </span>
           }
         </div>
       </div>
@@ -61,7 +71,11 @@
     <app-mode-banner
       [thumbUrl]="recipeThumb()"
       fallbackIcon="pi-sparkles"
-      [title]="t('aiStudio.reproduce.title')"
+      [title]="
+        isReproducingFromInspiration()
+          ? t('aiStudio.reproduce.fromInspiration')
+          : t('aiStudio.reproduce.title')
+      "
       [subtitle]="t('aiStudio.reproduce.hint')"
       [exitLabel]="t('aiStudio.reproduce.clear')"
       (exit)="clearReproduce()"
@@ -200,7 +214,7 @@
                 class="focus-visible:ring-primary-400 relative flex h-36 w-full cursor-pointer items-center justify-center rounded-xl border-2 border-dashed transition-colors focus:outline-none focus-visible:ring-2"
                 [class]="
                   dragOver()
-                    ? 'border-primary-400 bg-primary-50'
+                    ? 'border-primary-400 bg-highlight'
                     : 'border-surface bg-page hover:border-primary-300'
                 "
                 [disabled]="processing()"
