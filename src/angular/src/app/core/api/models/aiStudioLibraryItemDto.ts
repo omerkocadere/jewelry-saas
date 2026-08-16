@@ -16,4 +16,6 @@ export interface AiStudioLibraryItemDto {
   directionName: string;
   /** @nullable */
   sourceUrl?: string | null;
+  /** @nullable */
+  tenantName?: string | null;
 }

@@ -5,16 +5,27 @@ using KuyumSmart.Domain.AiStudio.Studio;
 namespace KuyumSmart.Application.AiStudio.Studio.Library;
 
 /// <summary>
-/// Paged render library for the current tenant (newest first), optionally filtered by creative direction,
-/// creating user, and favorites. Tenant-scoped: the global tenant filter restricts results to the caller's
-/// tenant. Not cached — the background processor adds assets outside the command pipeline, so a cached list
-/// would go stale without an invalidation hook.
+/// Paged render library (newest first), optionally filtered by creative direction, creating user, and favorites.
+/// Tenant-scoped: the global tenant filter restricts results to the caller's tenant. Not cached — the background
+/// processor adds assets outside the command pipeline, so a cached list would go stale without an invalidation
+/// hook.
+/// <para>Also the SuperAdmin's platform-wide view: their <c>TenantId</c> claim is null, which makes the global
+/// filter a no-op, so with no <see cref="TenantId"/> given they see every tenant's library at once (each row
+/// labelled by <see cref="AiStudioLibraryItemDto.TenantName"/>) and can narrow to one tenant at will.</para>
 /// </summary>
 public sealed record GetAiStudioLibraryQuery
     : QueryParamsBase,
         IQuery<PaginatedList<AiStudioLibraryItemDto>>,
         ITenantScoped
 {
+    /// <summary>Narrows to one tenant. Optional — null means "every tenant the caller may see", which is the
+    /// caller's own tenant for everyone except SuperAdmin.
+    /// <para><b>This can never widen, and that is structural rather than a trust check.</b> The global tenant
+    /// filter stays on and is ANDed with this predicate, so a TenantAdmin of tenant 7 asking for tenant 9 gets
+    /// <c>TenantId = 7 AND TenantId = 9</c> → zero rows. There is deliberately no <c>IsSuperAdmin</c> branch to
+    /// get wrong.</para></summary>
+    public int? TenantId { get; init; }
+
     public string? CreativeDirectionKey { get; init; }
 
     /// <summary>Filter to variations whose OWNING JOB was created by any of these users. Targets Job.CreatedBy,
@@ -29,7 +40,8 @@ public sealed record GetAiStudioLibraryQuery
 internal sealed class GetAiStudioLibraryQueryHandler(
     IApplicationDbContext dbContext,
     IAiStudioAssetService assets,
-    ILocalizer localizer
+    ILocalizer localizer,
+    ICurrentUser currentUser
 ) : IQueryHandler<GetAiStudioLibraryQuery, PaginatedList<AiStudioLibraryItemDto>>
 {
     public async Task<Result<PaginatedList<AiStudioLibraryItemDto>>> Handle(
@@ -42,6 +54,11 @@ internal sealed class GetAiStudioLibraryQueryHandler(
         // culture localization are not SQL-translatable and run in memory below.
         var paged = await dbContext
             .AiStudioAssets.AsNoTracking()
+            // Narrowing only — see the property's doc for why this cannot widen. No IgnoreQueryFilters: that is
+            // query-level and unqualified, so it would also drop the SOFT-DELETE filter and resurrect every
+            // deleted variation into the library. (The credits ledger gets away with that only because
+            // CreditTransaction is not soft-deletable.)
+            .WhereIf(request.TenantId, a => a.TenantId == request.TenantId!.Value)
             .WhereIf(request.CreativeDirectionKey, a => a.Job!.CreativeDirectionKey == request.CreativeDirectionKey!)
             // No null guard on CreatedBy: SQL's IN never matches NULL, so a runner-written (userless) job is
             // already excluded — an explicit IS NOT NULL would only add noise to the predicate.
@@ -61,6 +78,11 @@ internal sealed class GetAiStudioLibraryQueryHandler(
                 Url = a.AssetKey,
                 SourceUrl = a.Job!.SourceImageKey,
                 DirectionName = a.Job!.CreativeDirectionKey,
+                // Correlated subquery rather than a navigation: AiStudioAsset has no FK to Tenants and must not
+                // gain one (an FK on an existing table risks failing on any orphaned TenantId, for zero
+                // behavioural gain). Tenant is not ITenantEntity, so only the soft-delete filter applies — a
+                // deleted tenant yields null, which behaves like a LEFT JOIN and can never drop an asset row.
+                TenantName = dbContext.Tenants.Where(t => t.Id == a.TenantId).Select(t => t.Name).FirstOrDefault(),
             })
             .PageByAsync(request);
 
@@ -71,11 +93,11 @@ internal sealed class GetAiStudioLibraryQueryHandler(
                 // Defensive: a job with no source key yields null so the card hides the "source" action. Every job
                 // that produced an asset does carry one — edit/upscale included — so this should never fire.
                 SourceUrl = string.IsNullOrEmpty(item.SourceUrl) ? null : assets.GetAssetUrl(item.SourceUrl),
-                // Resolve the direction key to a localized display name (falls back to the key when untranslated,
-                // e.g. a since-removed direction on an older asset); empty stays empty so the card hides the badge.
-                DirectionName = string.IsNullOrEmpty(item.DirectionName)
-                    ? string.Empty
-                    : localizer[$"AiStudio.Direction.{item.DirectionName}.DisplayName", item.DirectionName],
+                // Empty stays empty so the card hides the badge; a since-removed direction keeps its raw key.
+                DirectionName = localizer.DirectionDisplayName(item.DirectionName),
+                // Stripped here, at the boundary, rather than branched inside the projection: the wire contract
+                // then cannot carry a field the DTO documents as SuperAdmin-only, whatever the query did.
+                TenantName = currentUser.IsSuperAdmin ? item.TenantName : null,
             }
         );
     }

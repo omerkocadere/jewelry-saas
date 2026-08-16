@@ -1033,30 +1033,10 @@
             (scrolled)="productsTable.loadMore()"
           ></div>
         }
-        <div
-          aria-live="polite"
-          class="flex items-center justify-center gap-2 py-4 text-sm text-muted-color"
-        >
-          @if (productsTable.status() === 'loading') {
-            <i class="pi pi-spinner pi-spin"></i>
-            <span>{{ t('productList.loadingMore') }}</span>
-          } @else if (productsTable.loadMoreError()) {
-            <!-- A scroll-triggered page failed; refresh() retries it and keeps loaded rows. -->
-            <span class="text-accent-error">{{ t('productList.loadMoreError') }}</span>
-            <button
-              pButton
-              size="small"
-              severity="secondary"
-              [text]="true"
-              (click)="productsTable.refresh()"
-            >
-              <i class="pi pi-refresh"></i>
-              {{ t('common.retry') }}
-            </button>
-          } @else if (!productsTable.hasMore()) {
-            <span>{{ t('productList.endOfResults') }}</span>
-          }
-        </div>
+        <app-infinite-scroll-footer
+          [state]="productsTable"
+          [endOfResultsLabel]="t('productList.endOfResults')"
+        />
       }
     </div>
   }

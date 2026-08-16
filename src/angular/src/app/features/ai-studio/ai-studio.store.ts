@@ -26,12 +26,22 @@ export type DirectionSelection =
       /** Omitted (blank) → the backend resolves "auto": it picks the direction itself. */
       creativeDirectionKey?: string;
       sourceRecipeAssetId?: never;
+      sourceInspirationId?: never;
     }
   | {
       creativeDirectionKey?: never;
       /** Recipe-reuse ("generate in this style"): the source library asset. The backend derives the direction
        * from it and reproduces its look — the direction tile above doesn't apply. */
       sourceRecipeAssetId: number;
+      sourceInspirationId?: never;
+    }
+  | {
+      creativeDirectionKey?: never;
+      sourceRecipeAssetId?: never;
+      /** Gallery reproduce ("bunun gibi üret"): a curated inspiration. Same derivation as recipe-reuse, but
+       * resolved against the platform-owned gallery — the two are mutually exclusive on the wire too, and the
+       * backend validator rejects a request carrying both. */
+      sourceInspirationId: number;
     };
 
 /** Everything the create flow needs to queue a render. */
@@ -204,6 +214,7 @@ export class AiStudioStore {
               CreativeDirectionKey: input.creativeDirectionKey,
               UserDirection: input.userDirection,
               SourceRecipeAssetId: input.sourceRecipeAssetId,
+              SourceInspirationId: input.sourceInspirationId,
             },
           )
         : this.jobs.createJobFromProduct({
@@ -213,6 +224,7 @@ export class AiStudioStore {
             creativeDirectionKey: input.creativeDirectionKey,
             userDirection: input.userDirection,
             sourceRecipeAssetId: input.sourceRecipeAssetId,
+            sourceInspirationId: input.sourceInspirationId,
           });
 
     return this.dispatch(create$, input.variationCount, false, input.channel);

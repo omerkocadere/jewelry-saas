@@ -2,7 +2,9 @@ import { Component, inject, input, model, output } from '@angular/core';
 import type { FormValueControl } from '@angular/forms/signals';
 import { UsersService } from '@core/api/users/users.service';
 import { injectT } from '@core/i18n';
-import { UserName } from '@shared/ui';
+// Relative, not '@shared/ui' — see the same note in user-filter.ts: inside the barrel, the alias is
+// a self-import.
+import { UserName } from '../user-name/user-name';
 import { Observable } from 'rxjs';
 import { EntityAutocomplete, EntitySearchResult } from '../entity-autocomplete/entity-autocomplete';
 

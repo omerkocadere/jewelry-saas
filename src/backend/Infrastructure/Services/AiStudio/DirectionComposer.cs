@@ -157,7 +157,7 @@ public sealed class DirectionComposer : ISceneComposer
         {
             JewelryIdentityRules.IdentityLock(type),
             JewelryIdentityRules.MetalColourLock(colour),
-            JewelryIdentityRules.EndGuard(type),
+            JewelryIdentityRules.EndGuard,
         };
         return string.Join(" ", parts.Where(p => !string.IsNullOrEmpty(p)));
     }

@@ -3,6 +3,7 @@ using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
+using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
@@ -78,6 +79,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<AiStudioAsset> AiStudioAssets => Set<AiStudioAsset>();
     public DbSet<AiStudioAssetEvent> AiStudioAssetEvents => Set<AiStudioAssetEvent>();
     public DbSet<CreativeDirection> CreativeDirections => Set<CreativeDirection>();
+    public DbSet<AiStudioInspiration> AiStudioInspirations => Set<AiStudioInspiration>();
+
+    public DbSet<AiStudioInspirationFavorite> AiStudioInspirationFavorites =>
+        Set<AiStudioInspirationFavorite>();
 
     /// <summary>
     /// Access to Identity Users as IQueryable<IUser>.

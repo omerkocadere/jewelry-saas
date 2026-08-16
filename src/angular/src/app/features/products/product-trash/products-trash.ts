@@ -16,9 +16,15 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { SIGNAL_FORM } from '@shared/forms';
-import { FilterPanel, PageHeader, UserName } from '@shared/ui';
+import {
+  FilterPanel,
+  injectTenantUsers,
+  PageHeader,
+  TenantAutocomplete,
+  UserFilter,
+  UserName,
+} from '@shared/ui';
 import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
-import { TenantAutocomplete } from '../tenant-autocomplete/tenant-autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -30,8 +36,6 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule, TagSeverity } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
-import { injectTenantUsers } from '../user-filter/tenant-users';
-import { UserFilter } from '../user-filter/user-filter';
 
 @Component({
   selector: 'app-products-trash',

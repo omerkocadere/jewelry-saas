@@ -3,6 +3,7 @@ using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
+using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Subscriptions;
 
@@ -29,6 +30,11 @@ namespace KuyumSmart.Application.AiStudio.Studio.Create;
 /// <param name="SourceProductImageId">Product-path source: an existing <c>ProductImage</c> copied server-side.
 /// Its category derives the job's jewelry type (<see cref="JewelryTypeResolver.FromCategoryCode"/>). The upload
 /// path has no such signal — the type stays Unknown until the vision planner's detection backfills it.</param>
+/// <param name="SourceInspirationId">Reproduce a curated GALLERY inspiration's recipe on the new source
+/// ("generate one like this"); when set, <paramref name="CreativeDirectionKey"/> is ignored. Mutually exclusive
+/// with <paramref name="SourceRecipeAssetId"/> — both name a recipe source, and the validator rejects a request
+/// carrying two. A separate parameter and not a reuse of that one because the inspiration is platform-owned:
+/// resolving it needs no cross-tenant asset lookup, so the source jeweler's asset is never touched or named.</param>
 public sealed record CreateAiStudioJobCommand(
     Stream? Source,
     int VariationCount,
@@ -36,20 +42,22 @@ public sealed record CreateAiStudioJobCommand(
     string? CreativeDirectionKey = null,
     string? UserDirection = null,
     int? SourceRecipeAssetId = null,
-    int? SourceProductImageId = null
+    int? SourceProductImageId = null,
+    int? SourceInspirationId = null
 ) : ICommand<int>, ITenantScoped, IRequiresModule
 {
     TenantModules IRequiresModule.RequiredModule => TenantModules.AiStudio;
 }
 
-internal sealed class CreateAiStudioJobCommandHandler(
+internal sealed partial class CreateAiStudioJobCommandHandler(
     IApplicationDbContext dbContext,
     IAiStudioAssetService assets,
     IAiStudioCreditService credits,
     IAiStudioJobQueue jobQueue,
     IProductImageService productImages,
     ICurrentUser currentUser,
-    AiStudioAssetEventNotifier eventNotifier
+    AiStudioAssetEventNotifier eventNotifier,
+    ILogger<CreateAiStudioJobCommandHandler> logger
 ) : ICommandHandler<CreateAiStudioJobCommand, int>
 {
     public async Task<Result<int>> Handle(CreateAiStudioJobCommand request, CancellationToken cancellationToken)
@@ -130,8 +138,51 @@ internal sealed class CreateAiStudioJobCommandHandler(
                 await eventNotifier.NotifyAsync(styleSource, AiStudioAssetEventType.ReproduceSourced);
         }
 
+        // Gallery reproduce: bump the inspiration's use counter, which is what "most used first" sorts on.
+        //
+        // Here and nowhere else. Not on a gallery READ — scrolling past a tile is not usage, and an infinite-
+        // scroll grid would inflate every counter on every visit, which is the gaming vector the counter exists
+        // to avoid. Not on job COMPLETION in the runner — that needs a second write path and leaves the counter
+        // a whole render behind the gallery the jeweler is looking at; "most used" means "most chosen", and the
+        // choice happens here. Not inside the job's transaction — a counter failure must never fail a paid job.
+        //
+        // ExecuteUpdateAsync, not read-modify-write: one atomic UPDATE with no lost updates under concurrency,
+        // no change tracker and no audit churn on a counter. Once per JOB, not per variation — picking one
+        // inspiration and rendering four variations is one use.
+        //
+        // No AiStudioAssetEvent is published: a tenant reproducing a curated image is not the SOURCE tenant's
+        // vote, and stamping their like-rate with it would corrupt /platform/ai-studio-stats the same way an
+        // unguarded curator download would.
+        if (request.SourceInspirationId is int inspirationId)
+        {
+            // Swallowed and logged, because the sentence above is only true if it is: the job is committed and
+            // already enqueued by this point, so letting a deadlock victim or a command timeout escape would
+            // return 500 for a render that runs and bills anyway — the client never learns the job id and the
+            // jeweler cannot see what they paid for. CancellationToken.None for the same reason the event
+            // notifier uses it: the action has committed, so a caller cancellation must not drop the fact.
+            try
+            {
+                await dbContext
+                    .AiStudioInspirations.Where(i => i.Id == inspirationId)
+                    .ExecuteUpdateAsync(
+                        s => s.SetProperty(i => i.UseCount, i => i.UseCount + 1),
+                        CancellationToken.None
+                    );
+            }
+            catch (Exception ex)
+            {
+                LogUseCountBumpFailed(logger, ex, inspirationId, job.Id);
+            }
+        }
+
         return job.Id;
     }
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "Failed to bump UseCount for AI Studio inspiration {InspirationId} after queuing job {JobId}"
+    )]
+    private static partial void LogUseCountBumpFailed(ILogger logger, Exception ex, int inspirationId, int jobId);
 
     /// <summary>Drops the inert AwaitingSource stub when the source can't be stored. No-op if the insert never
     /// completed. Uses <see cref="CancellationToken.None"/> since the trigger may itself be a cancellation.</summary>
@@ -189,6 +240,22 @@ internal sealed class CreateAiStudioJobCommandHandler(
         CancellationToken cancellationToken
     )
     {
+        // Gallery reproduce. No filter bypass and no tenant predicate: AiStudioInspiration is platform-owned
+        // (not ITenantEntity), so every tenant legitimately reads the same row. Like recipe-reuse below, the
+        // direction key is taken as PROVENANCE and is deliberately not re-checked against the active catalog —
+        // otherwise deactivating a direction would retroactively break every inspiration curated under it.
+        if (request.SourceInspirationId is int inspirationId)
+        {
+            var inspirationDirection = await dbContext
+                .AiStudioInspirations.AsNoTracking()
+                .Where(i => i.Id == inspirationId && i.IsActive)
+                .Select(i => i.CreativeDirectionKey)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (inspirationDirection is null)
+                return Result.Failure<string>(AiStudioInspirationErrors.NotFound(inspirationId));
+            return inspirationDirection;
+        }
+
         if (request.SourceRecipeAssetId is int sourceAssetId)
         {
             var directionKey = await dbContext
@@ -234,6 +301,7 @@ internal sealed class CreateAiStudioJobCommandHandler(
             JewelryType = jewelryType,
             UserDirection = string.IsNullOrWhiteSpace(request.UserDirection) ? null : request.UserDirection.Trim(),
             SourceRecipeAssetId = request.SourceRecipeAssetId,
+            SourceInspirationId = request.SourceInspirationId,
             Status = AiStudioJobStatus.AwaitingSource,
         };
 }

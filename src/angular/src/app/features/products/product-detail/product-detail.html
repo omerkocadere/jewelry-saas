@@ -103,9 +103,7 @@
     </button>
     @if (showAdminFeatures()) {
       <!-- AI Studio product path: render from an existing gallery photo, one-click link back.
-           Parked alongside the AI Studio menu entry and restored with it. The `@if` is inside the
-           comment rather than around it on purpose — left live it would evaluate `images()` on every
-           check to render nothing at all.
+           Gated on the gallery being non-empty — there is nothing to render from otherwise. -->
       @if (images().length > 0) {
         <button
           pButton
@@ -123,7 +121,7 @@
           <i class="pi pi-sparkles text-lg"></i>
         </button>
       }
-      -->
+
       <button
         pButton
         iconOnly

@@ -25,4 +25,10 @@ public sealed record AiStudioLibraryItemDto
     /// open what it started from. Null only if the owning job carries no source key — defensive: every job that
     /// ever produced an asset has one, edit/upscale included (those point straight at the source asset's key).</summary>
     public string? SourceUrl { get; init; }
+
+    /// <summary>Owning tenant's display name, so a SuperAdmin browsing the whole platform can tell whose image a
+    /// tile is. <b>Populated for SuperAdmin only</b> — nulled on the way out for every tenant-role caller, who by
+    /// construction only ever sees their own rows and would learn nothing from it. Also null when the tenant has
+    /// been soft-deleted, in which case the card simply hides the badge.</summary>
+    public string? TenantName { get; init; }
 }

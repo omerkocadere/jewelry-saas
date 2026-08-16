@@ -1,4 +1,4 @@
-<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+<div [class]="rowClass()">
   <div>
     <h1 class="text-xl sm:text-2xl font-semibold text-color">{{ title() }}</h1>
     @if (subtitle(); as text) {
@@ -6,7 +6,7 @@
     }
   </div>
   @if (actionsTemplate(); as actions) {
-    <div class="flex gap-2 w-full sm:w-auto mt-2 sm:mt-0">
+    <div [class]="actionsClass()">
       <ng-container [ngTemplateOutlet]="actions" />
     </div>
   }

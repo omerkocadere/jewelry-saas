@@ -3,7 +3,7 @@
 **Last Updated**: August 16, 2026
 
 The map: what exists, where it lives, and the decisions you can't read off the code. Depth lives in the
-specialist docs.
+specialist docs — this file points, it does not restate them.
 
 | Subsystem             | Doc                                                                                                 |
 | --------------------- | --------------------------------------------------------------------------------------------------- |
@@ -125,30 +125,28 @@ explicit plan).
 Two cacheable, tenant-scoped queries with an optional `StoreId`. Thresholds:
 [DASHBOARD-THRESHOLDS.md](DASHBOARD-THRESHOLDS.md).
 
-- **`GetTenantReportQuery`** (30 min) — the inventory half: active products by purity/category/store, four
-  shelf-age bands, the twenty oldest products, and a sparse daily intake series (`DailyAdded`, grouped on
-  `Created`). Store distribution only when `StoreId` is null.
-- **`GetSalesReportQuery`** (15 min) — the sales half: a 24-month trend, four month × dimension cross-tabs,
-  and the daily grain (sparse series, all-time records, seller × category leaders, hour-of-day). Eight
-  `GROUP BY` round trips; seven with a store filter.
+- **`GetTenantReportQuery`** (30 min) — inventory: active products by purity/category/store, four shelf-age
+  bands, the twenty oldest products, a sparse daily intake series. Store distribution only when `StoreId`
+  is null.
+- **`GetSalesReportQuery`** (15 min) — sales: 24-month trend, four month × dimension cross-tabs, daily
+  grain, all-time records, seller × category leaders, hour-of-day. Eight `GROUP BY` round trips.
 
 Rules both hold to:
 
-- **`SoldAt`, never `State == Sold`** — trash and restore move `State` without clearing sale metadata, so
-  a state filter would erase last March's sale the day someone trashes that product.
-- **Two weight bases everywhere**: gross (the scale reading) and pure (`NetWeight × fineness`), covering
-  the same product set so rows reconcile with totals. `TotalWeightlessProducts` counts actives outside it.
-  Gross is unrounded; pure rounds to 3.
-- **24 buckets, 12 plotted** — the older 12 exist only so each plotted month has the same month a year
-  earlier to sit against. Every scalar total covers the displayed 12.
+- **Filter on `SoldAt`, never `State == Sold`** — trash and restore move `State` without clearing sale
+  metadata, so a state filter erases last March's sale the day someone trashes that product.
+- **Two weight bases everywhere**: gross (scale reading) and pure (`NetWeight × fineness`), over the same
+  product set so rows reconcile with totals. Gross unrounded, pure rounded to 3.
+  `TotalWeightlessProducts` counts actives outside it.
+- **24 buckets, 12 plotted** — the older 12 exist only as year-ago comparators. Every scalar total covers
+  the displayed 12.
 - **Sums of days, never averages** — cells carry `SumDays` (`EF.Functions.DateDiffDay`) and divide once at
   the end; the mean of per-month means is not the mean. `(SoldAt - Created).TotalDays` doesn't translate.
 - **No localized text leaves the server** — the response is cached per tenant, not per language. Months
   travel as `{Year, Month}`, categories as `Category.Code`.
-- **Boundaries travel with the data** (`PeriodStarts`), so "sold today" and "today's top seller" can't
-  disagree. Comparisons are period-to-date. Everything buckets on UTC except `Hourly`, where the hour
-  *is* the information and the browser shifts it.
-- **`CategoryDistribution` is not a pure stock breakdown** — categories that sold out are folded back in at
+- **Boundaries travel with the data** (`PeriodStarts`), comparisons are period-to-date. Everything buckets
+  on UTC except `Hourly`, where the browser shifts it.
+- **`CategoryDistribution` is not a pure stock breakdown** — sold-out categories are folded back in at
   `ProductCount = 0`, because an empty shelf against a live selling rate is *zero* months of cover.
   Consumers reading it as stock filter to `productCount > 0`.
 - **`OldestProducts` carries `Created`, not an age** — a day count baked in at cache-write time would be
@@ -178,7 +176,8 @@ Endpoint groups implement `IEndpointGroup`; the class name becomes the prefix (`
 Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, trash, labels, bulk ops),
 `stores`, `users` (+ `users/identity/*`), `subscriptions`, `SubscriptionPlans`, `exchangerates`, `Reports`,
 `tenantcategorysettings`, `settings`, `inventorystocks`, `TransferRequests`, `Notifications`, `Dashboard`,
-`Tenants`, `CacheManagement`, `Impersonation`, `ShortCodes`, `ai-studio` (+ `/credits`, `/directions`).
+`Tenants`, `CacheManagement`, `Impersonation`, `ShortCodes`, `ai-studio` (+ `/credits`, `/directions`,
+`/inspirations`).
 
 ### Authorization
 
@@ -193,6 +192,10 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 
 > **`StockOfficer` and `StoreStaff` are store-scoped, but the tenant filter does not narrow to a store** —
 > enforce store ownership in the handler or they see the whole tenant.
+
+> **A policy is a group-wide widen; check every handler under it first.** Handlers whose only isolation is
+> the global tenant filter become cross-tenant the moment SuperAdmin is admitted, and handlers opening with
+> `currentUser.TenantId!.Value` return 500 rather than 403. Split per route instead — see AI Studio below.
 
 ### Rate limiting
 
@@ -229,6 +232,10 @@ shared/   ui (one folder, barrel at index.ts) · forms · pipes · utils · type
 Path aliases `@core/*`, `@features/*`, `@shared/*`, `@environments/*`. **`shared/` is earned** — a
 component with one consuming feature lives in that feature.
 
+Rules and traps for writing Angular here live in `.claude/rules/frontend.md`, which loads automatically —
+including the two bundle landmines (a lazy `*.routes.ts` must not import a barrel; an alias import binds
+AOT and needs the barrel export).
+
 | Pattern      | Implementation                                                                     |
 | ------------ | ---------------------------------------------------------------------------------- |
 | **Reads**    | `rxResource({ params, stream })`; `params` returning `undefined` fetches nothing    |
@@ -248,7 +255,11 @@ Public: `/login` · `/register` (never matches while the flag is false) · `/lan
 
 Behind `authGuard` + AppShell: `/home` · `/profile` · `/payment` · `/products` (+ `/trash`) ·
 `/inventory` (+ `/:id`, `/qr-scan-start`, `/qr-scan/:id`) · `/transfers` (`transferRoleGuard`) ·
-`adminGuard /admin/*` · `superAdminGuard /platform/*`.
+`/ai-studio` (+ `/library`, `/inspirations`) · `adminGuard /admin/*` · `superAdminGuard /platform/*`.
+
+> **An empty child path needs `pathMatch: 'full'` whenever a sibling exists.** Without it Angular matches
+> it as a *prefix*, so its `canMatch` runs for `/parent/child` too — and a guard returning a `UrlTree`
+> cancels the navigation and redirects instead of falling through to the sibling.
 
 > **`/home` is a role branch, not a page.** TenantAdmin gets `TenantDashboard` behind a single `@defer`,
 > so its chunk never reaches a StoreStaff cold load; everyone else gets quick-access tiles. There is no
@@ -261,10 +272,9 @@ One page over **six pure modules** — `stock-coverage.ts`, `stock-action.ts`, `
 and the inventory-to-sales join, and are unit-tested. **The components hold none of their own.**
 `sales-calendar.ts` knows no locale; wording lives in `dashboard-format.ts` one layer up.
 
-`TodoStrip` (what needs doing, ranked and uncapped) · `PulseStrip` (today/week/month vs the span before,
-rendered **above** the twelve-month gate so a new tenant sees something true) · `SalesPanel` (trend,
-rhythm, calendar) · `RankingTable` (mix, with a `Durum` verdict) · `SupplyTable` (timing, months of cover
-— same `computeCoverage` `TodoStrip` ranks on, so the two can't disagree).
+`TodoStrip` (ranked, uncapped) · `PulseStrip` (today/week/month vs the span before, rendered **above** the
+twelve-month gate so a new tenant sees something true) · `SalesPanel` · `RankingTable` · `SupplyTable`
+(months of cover — same `computeCoverage` `TodoStrip` ranks on, so the two can't disagree).
 
 ### API client
 
@@ -291,6 +301,10 @@ audit stamps, convert deletes to soft deletes, and assign `TenantId` on insert.
 > **Never trust a client-supplied tenant id.** Read `ICurrentUser.TenantId` from auth claims; it is null
 > for SuperAdmin, so SuperAdmin mutation endpoints relying on `TenantFilter` alone operate across all
 > tenants and must guard explicitly.
+
+**A client-supplied tenant id may only narrow.** An optional `TenantId` filter parameter is ANDed with the
+still-active global filter, so a tenant asking for someone else's id gets zero rows. Written that way there
+is no `IsSuperAdmin` branch to get wrong — prefer it to a trust check.
 
 ### Naming a deleted user
 
@@ -347,28 +361,12 @@ call `.IgnoreQueryFilters()` or return nothing.** Live ones: `BusinessMetricsSer
 
 ## Build & run
 
-```powershell
-.\StartKuyumSmart.ps1             # full stack (Angular + .NET + Cloudflare Tunnel)
-cd src/backend/Api && dotnet run  # backend only → http://localhost:5122
-cd src/angular && npm start       # frontend only → http://localhost:4201
-```
-
-**Verification bar:** `dotnet build src/backend/Api` · `dotnet test src/backend/Tests` · `npm run lint` ·
-`npm run build` (Angular builds into `src/backend/Api/wwwroot`).
-
-```bash
-dotnet ef migrations add {Name} --project src/backend/Infrastructure --startup-project src/backend/Api --output-dir Data/Migrations
-dotnet ef database update --project src/backend/Infrastructure --startup-project src/backend/Api
-```
-
-Secrets live in `src/backend/Api/.env` (DotNetEnv, git-ignored; real env vars override). Nested keys use
-`__`, e.g. `ConnectionStrings__ProdConnection`.
+Commands, the verification bar, migrations, secrets and the prod topology are in `.claude/CLAUDE.md` —
+not repeated here.
 
 Request pipeline: HTTPS redirect → CORS → static files → authentication → rate limiter → subscription
-middleware → authorization → endpoints → fallback `index.html`.
-
-> **Production is `app.kuyumsmart.com.tr`** — self-hosted Windows/IIS in-process, Cloudflare DNS-only.
-> The Azure Web App CI deploys to is a test site, not production.
+middleware → authorization → endpoints → fallback `index.html`. Angular builds into
+`src/backend/Api/wwwroot`.
 
 ## Subscriptions & AI Studio
 
@@ -379,14 +377,14 @@ check modules inside a handler. **Status is computed at runtime, never stored**,
 
 **AI Studio** turns a product photo into creative-direction-driven variations, sold through a prepaid
 credit wallet. **Access needs both axes**: the `TenantModules.AiStudio` flag (403 if missing) *and* a
-positive credit balance (402 if empty). Domain in `Domain/AiStudio/`; orchestration on Hangfire.
+positive credit balance (402 if empty). Domain in `Domain/AiStudio/`; renders on Hangfire behind the
+`IAiImageProvider` seam.
 
-**Two image vendors sit behind the `IAiImageProvider` seam** — fal.ai and kie.ai — selected by
-`AiStudio:Provider` and switchable **without a restart** (every implementation is registered
-unconditionally; only the scoped factory reads the config value). The pipeline exists once in
-`QueuedImageProvider`; what differs per vendor is a thin `IAiImageDialect`.
+Two audiences share it. Tenants create, edit and manage their own library. A SuperAdmin gets **read-only
+reach**: `GET library` and `GET assets/{id}/download` sit on `CanManageStoreOrSuperAdminPolicy`, every
+other route stays tenant-only, and from the library they curate the **Inspiration Gallery** — a
+platform-owned showcase (`AiStudioInspiration`, deliberately **not** `ITenantEntity`) that tenants render
+onto their own products. The source tenant is never disclosed.
 
-An in-flight render survives the client losing its state (`GET /api/ai-studio/jobs/active`), and
-`AiStudioJobSweeper` recovers jobs whose row committed but whose queue entry never did. A failed job stores
-`FailureCode` next to the developer-only `FailureReason`; **only the code leaves the server**, resolved
-through `ILocalizer` into a message in the caller's language.
+> Everything else — pipeline, credits, providers, the gallery's isolation design — is in
+> [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md).

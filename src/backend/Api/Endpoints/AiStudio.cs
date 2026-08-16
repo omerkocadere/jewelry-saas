@@ -28,11 +28,25 @@ public sealed class AiStudio : IEndpointGroup
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        // Most of the group is only tenant-scoped (jobs/library act on the caller's own tenant). The two
-        // operations that reach into a specific store — LinkAssetToProduct and the product-path create
-        // (jobs/from-product, which copies an existing product image) — additionally confine a StockOfficer to
-        // their own store inside their handlers; that's the only per-store gate the group needs.
+        // Most of the group is only tenant-scoped (jobs act on the caller's own tenant). The two operations that
+        // reach into a specific store — LinkAssetToProduct and the product-path create (jobs/from-product, which
+        // copies an existing product image) — additionally confine a StockOfficer to their own store inside their
+        // handlers; that's the only per-store gate the group needs.
         var group = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.CanManageStorePolicy);
+
+        // The two READ-ONLY routes a SuperAdmin also needs, to browse the platform's renders and pick candidates
+        // for the inspiration gallery.
+        //
+        // A second sub-group, never a widening of the one above, and the difference is data loss rather than
+        // style. The global tenant filter is a NO-OP for SuperAdmin (CurrentTenantId is null), and
+        // DeleteAsset / SetAssetFavorite / LinkAssetToProduct / RecordAssetProductChanged have zero tenant logic
+        // in their handlers — 100% of their isolation is that filter. Widening line 35 would hand a SuperAdmin
+        // delete rights over every tenant's paid images. The create/edit/upscale handlers would not even reach
+        // that far: they open on `currentUser.TenantId!.Value` and would throw, so the caller gets a 500 where a
+        // 403 is the correct answer.
+        var readAcross = groupBuilder
+            .MapGroup(string.Empty)
+            .RequireAuthorization(SecurityExtensions.CanManageStoreOrSuperAdminPolicy);
 
         group
             .MapPost(CreateJob, "jobs")
@@ -93,7 +107,11 @@ public sealed class AiStudio : IEndpointGroup
             .Produces(StatusCodes.Status204NoContent); // no in-flight job — the normal, quiet case
 
         // ===== Library (S4): browse / export / delete rendered variations =====
-        group.MapGet(GetLibrary, "library").Produces<PaginatedList<AiStudioLibraryItemDto>>(StatusCodes.Status200OK);
+        // On readAcross: a SuperAdmin sees every tenant's library (the filter no-ops for them) and can narrow
+        // with ?TenantId=. A tenant caller is unaffected — the filter still pins them to their own rows.
+        readAcross
+            .MapGet(GetLibrary, "library")
+            .Produces<PaginatedList<AiStudioLibraryItemDto>>(StatusCodes.Status200OK);
 
         // Single-asset summary (signed URL + channel): lets the iterate-edit page survive a hard refresh via
         // ?editFrom=id.
@@ -102,7 +120,9 @@ public sealed class AiStudio : IEndpointGroup
             .Produces<AiStudioAssetDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        group
+        // Also on readAcross so a curator can inspect a candidate at full size before promoting it. Its handler
+        // publishes the "Downloaded" like-signal only when the caller owns the asset — see the guard there.
+        readAcross
             .MapGet(DownloadAsset, "assets/{id:int}/download")
             // TResponse=Stream emits a binary response schema, so the generated client keeps the bytes
             // instead of parsing them as text. One content type only: declaring a second sends Orval
@@ -152,7 +172,8 @@ public sealed class AiStudio : IEndpointGroup
             CreativeDirectionKey: request.CreativeDirectionKey,
             Channel: request.Channel,
             UserDirection: request.UserDirection,
-            SourceRecipeAssetId: request.SourceRecipeAssetId
+            SourceRecipeAssetId: request.SourceRecipeAssetId,
+            SourceInspirationId: request.SourceInspirationId
         );
         var result = await mediator.Send(command, cancellationToken);
         return result.Match(CreatedJob, CustomResults.Problem);
@@ -174,7 +195,8 @@ public sealed class AiStudio : IEndpointGroup
             Channel: request.Channel,
             UserDirection: request.UserDirection,
             SourceRecipeAssetId: request.SourceRecipeAssetId,
-            SourceProductImageId: request.ProductImageId
+            SourceProductImageId: request.ProductImageId,
+            SourceInspirationId: request.SourceInspirationId
         );
         var result = await mediator.Send(command, cancellationToken);
         return result.Match(CreatedJob, CustomResults.Problem);
@@ -319,7 +341,10 @@ public sealed record CreateAiStudioJobRequest(
     string? CreativeDirectionKey = null,
     string? UserDirection = null,
     // Recipe-reuse: reproduces this asset's style; the direction is derived from the source asset when set.
-    int? SourceRecipeAssetId = null
+    int? SourceRecipeAssetId = null,
+    // Gallery reproduce ("generate one like this"): the platform-curated inspiration whose recipe to apply.
+    // Mutually exclusive with SourceRecipeAssetId — the create validator rejects a request carrying both.
+    int? SourceInspirationId = null
 );
 
 /// <summary>
@@ -335,5 +360,6 @@ public sealed record CreateAiStudioJobFromProductRequest(
     AiStudioChannel Channel,
     string? CreativeDirectionKey = null,
     string? UserDirection = null,
-    int? SourceRecipeAssetId = null
+    int? SourceRecipeAssetId = null,
+    int? SourceInspirationId = null
 );

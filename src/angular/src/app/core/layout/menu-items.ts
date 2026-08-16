@@ -213,63 +213,87 @@ export function getMenuItems(
     });
   }
 
-  // Platform Management menu for SuperAdmin only (with nested children)
+  // SuperAdmin-only sections: platform tooling, and AI Studio as its own group.
   if (session.isSuperAdmin()) {
-    items.push({
-      label: t('nav.platformManagement'),
-      icon: 'pi pi-cog',
-      key: 'platform',
-      children: [
-        {
-          label: t('nav.dashboard'),
-          icon: 'pi pi-chart-line',
-          description: t('nav.desc.dashboard'),
-          routerLink: '/platform/dashboard',
-        },
-        {
-          label: t('nav.tenantManagement'),
-          icon: 'pi pi-building',
-          description: t('nav.desc.tenantManagement'),
-          routerLink: '/platform/tenants',
-        },
-        {
-          label: t('nav.shortcodeUtility'),
-          icon: 'pi pi-key',
-          description: t('nav.desc.shortcodeUtility'),
-          routerLink: '/platform/shortcode-utility',
-        },
-        {
-          label: t('nav.cacheManagement'),
-          icon: 'pi pi-server',
-          description: t('nav.desc.cacheManagement'),
-          routerLink: '/platform/cache',
-        },
-        {
-          label: t('nav.platformUsers'),
-          icon: 'pi pi-users',
-          description: t('nav.desc.platformUsers'),
-          routerLink: '/platform/users',
-        },
-        {
-          label: t('nav.subscriptionPlans'),
-          icon: 'pi pi-id-card',
-          description: t('nav.desc.subscriptionPlans'),
-          routerLink: '/platform/subscription-plans',
-        },
-        {
-          label: t('nav.aiStudioDirections'),
-          icon: 'pi pi-sparkles',
-          description: t('nav.desc.aiStudioDirections'),
-          routerLink: '/platform/ai-studio-directions',
-        },
-        {
-          label: t('nav.aiStudioStats'),
-          icon: 'pi pi-chart-bar',
-          description: t('nav.desc.aiStudioStats'),
-          routerLink: '/platform/ai-studio-stats',
-        },
-      ],
-    });
+    items.push(
+      {
+        label: t('nav.platformManagement'),
+        icon: 'pi pi-cog',
+        key: 'platform',
+        children: [
+          {
+            label: t('nav.dashboard'),
+            icon: 'pi pi-chart-line',
+            description: t('nav.desc.dashboard'),
+            routerLink: '/platform/dashboard',
+          },
+          {
+            label: t('nav.tenantManagement'),
+            icon: 'pi pi-building',
+            description: t('nav.desc.tenantManagement'),
+            routerLink: '/platform/tenants',
+          },
+          {
+            label: t('nav.shortcodeUtility'),
+            icon: 'pi pi-key',
+            description: t('nav.desc.shortcodeUtility'),
+            routerLink: '/platform/shortcode-utility',
+          },
+          {
+            label: t('nav.cacheManagement'),
+            icon: 'pi pi-server',
+            description: t('nav.desc.cacheManagement'),
+            routerLink: '/platform/cache',
+          },
+          {
+            label: t('nav.platformUsers'),
+            icon: 'pi pi-users',
+            description: t('nav.desc.platformUsers'),
+            routerLink: '/platform/users',
+          },
+          {
+            label: t('nav.subscriptionPlans'),
+            icon: 'pi pi-id-card',
+            description: t('nav.desc.subscriptionPlans'),
+            routerLink: '/platform/subscription-plans',
+          },
+        ],
+      },
+      // AI Studio gets its own top-level group rather than more children under Platform Management.
+      // Four entries is past the point where they read as a coherent product rather than a tail on a
+      // list of unrelated platform tools — and the library link leaves /platform entirely.
+      {
+        label: t('nav.aiStudio'),
+        icon: 'pi pi-sparkles',
+        key: 'ai-studio',
+        children: [
+          {
+            label: t('nav.aiStudioLibrary'),
+            icon: 'pi pi-images',
+            description: t('nav.desc.aiStudioLibrary'),
+            routerLink: '/ai-studio/library',
+          },
+          {
+            label: t('nav.aiStudioInspirations'),
+            icon: 'pi pi-star',
+            description: t('nav.desc.aiStudioInspirations'),
+            routerLink: '/platform/ai-studio-inspirations',
+          },
+          {
+            label: t('nav.aiStudioDirections'),
+            icon: 'pi pi-palette',
+            description: t('nav.desc.aiStudioDirections'),
+            routerLink: '/platform/ai-studio-directions',
+          },
+          {
+            label: t('nav.aiStudioStats'),
+            icon: 'pi pi-chart-bar',
+            description: t('nav.desc.aiStudioStats'),
+            routerLink: '/platform/ai-studio-stats',
+          },
+        ],
+      }
+    );
   }
 
   decorate(items, badges, t);

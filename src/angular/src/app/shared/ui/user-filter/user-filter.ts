@@ -2,7 +2,9 @@ import { Component, computed, input } from '@angular/core';
 import type { FieldTree } from '@angular/forms/signals';
 import { FormField } from '@angular/forms/signals';
 import type { UserSearchDto } from '@core/api/models';
-import { UserName } from '@shared/ui';
+// Relative, not '@shared/ui': this file now lives inside that barrel, and the alias would be the
+// barrel importing itself — a circular dependency that fails confusingly rather than clearly.
+import { UserName } from '../user-name/user-name';
 import { SelectModule } from 'primeng/select';
 import { UserAutocomplete } from '../user-autocomplete/user-autocomplete';
 

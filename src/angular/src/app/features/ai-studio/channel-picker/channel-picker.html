@@ -6,7 +6,7 @@
       class="focus-visible:ring-primary-400 flex w-full cursor-pointer flex-col gap-1.5 rounded-xl bg-transparent p-2.5 text-left transition-all focus:outline-none focus-visible:ring-2"
       [class]="
         selected() === channel.channel
-          ? 'ring-2 ring-primary-500 bg-primary-50'
+          ? 'ring-2 ring-primary-500 bg-highlight'
           : 'ring-1 ring-(--p-content-border-color) hover:ring-primary-300'
       "
     >
@@ -19,7 +19,7 @@
         <!-- Solid proportional frame glyph — filled (not outlined) so the output shape reads at a glance. -->
         <span class="flex size-7 shrink-0 items-center justify-center">
           <span
-            class="rounded-[2px]"
+            class="rounded-xs"
             [class]="selected() === channel.channel ? 'bg-primary-500' : 'bg-emphasis'"
             [style.width.px]="glyphDims(channel).w"
             [style.height.px]="glyphDims(channel).h"

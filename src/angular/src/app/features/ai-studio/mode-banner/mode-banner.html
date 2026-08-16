@@ -1,4 +1,9 @@
-<div class="border-primary-200 bg-primary-50 mt-5 flex items-center gap-3 rounded-xl border p-3">
+<!-- Tinted panel via the accent tokens, never a numbered stop: `bg-primary-50` is one fixed light tone, so in
+     dark mode it stayed a cream box with `text-color` going light-on-light. The accent surface pair carries
+     `light-dark()` and flips with the scheme. -->
+<div
+  class="bg-accent-primary-surface border-accent-primary-surface-edge mt-5 flex items-center gap-3 rounded-xl border p-3"
+>
   <!-- The block (thumbnail + title + subtitle) is the clickable affordance — product mode opens the detail
        drawer. It hugs its content (me-auto eats the free space as a margin, NOT clickable area, and pushes the
        exit button right) so only the thumbnail+text is clickable, never the empty stretch or the whole banner. -->
@@ -20,7 +25,7 @@
       />
     } @else {
       <div
-        class="bg-primary-100 text-primary-600 flex h-14 w-14 shrink-0 items-center justify-center rounded-lg"
+        class="bg-content text-accent-primary flex h-14 w-14 shrink-0 items-center justify-center rounded-lg"
       >
         <i class="pi {{ fallbackIcon() }} text-xl"></i>
       </div>

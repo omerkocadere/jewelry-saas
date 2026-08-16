@@ -33,12 +33,20 @@ import { ProductLabelDialog } from '@features/products/product-list/product-labe
 import { TransferCreateDialog } from '@features/transfers/transfer-create-dialog/transfer-create-dialog';
 import { ExchangeRateBar } from './exchange-rate-bar/exchange-rate-bar';
 import { ExpandPanel } from './expand-panel/expand-panel';
-import { TenantAutocomplete } from '../tenant-autocomplete/tenant-autocomplete';
 import { MAX_MONEY_AMOUNT, PRODUCT_CODE_MAX_LENGTH } from '@core/constants';
 import { SIGNAL_FORM } from '@shared/forms';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { GramPipe } from '@shared/pipes/gram.pipe';
-import { FilterPanel, ImagePreview, PageHeader, UserName } from '@shared/ui';
+import {
+  FilterPanel,
+  ImagePreview,
+  InfiniteScrollFooter,
+  injectTenantUsers,
+  PageHeader,
+  TenantAutocomplete,
+  UserFilter,
+  UserName,
+} from '@shared/ui';
 import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
 import {
   getMetalTypeOptions,
@@ -66,8 +74,6 @@ import { ToolbarModule } from 'primeng/toolbar';
 import { Tooltip } from 'primeng/tooltip';
 import { Observable } from 'rxjs';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
-import { injectTenantUsers } from '../user-filter/tenant-users';
-import { UserFilter } from '../user-filter/user-filter';
 
 const COLUMN_STORAGE_KEY = 'ks-product-cols';
 const DEFAULT_COLUMN_KEYS: string[] = [
@@ -152,6 +158,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     TransferCreateDialog,
     TableStateDirective,
     InfiniteScroll,
+    InfiniteScrollFooter,
     FilterPanel,
     Tooltip,
     ImagePreview,

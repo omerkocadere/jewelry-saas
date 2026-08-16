@@ -50,5 +50,15 @@ export const platformRoutes: Routes = [
     loadComponent: () => import('./ai-studio-stats/ai-studio-stats').then((m) => m.AiStudioStats),
     title: 'aiStudioStats',
   },
+  {
+    // Curation for the tenant-facing gallery. The class is AiStudioInspirationAdmin, distinct from
+    // the tenant page's AiStudioInspirations, so the two never get confused at an import site.
+    path: 'ai-studio-inspirations',
+    loadComponent: () =>
+      import('./ai-studio-inspirations/ai-studio-inspiration-admin').then(
+        (m) => m.AiStudioInspirationAdmin,
+      ),
+    title: 'aiStudioInspirationsAdmin',
+  },
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
 ];

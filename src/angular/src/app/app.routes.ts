@@ -3,6 +3,7 @@ import {
   adminGuard,
   authGuard,
   canManageStoreGuard,
+  canManageStoreOrSuperAdminGuard,
   guestGuard,
   registrationEnabledGuard,
   superAdminGuard,
@@ -91,8 +92,11 @@ export const routes: Routes = [
           import('./features/products/product.routes').then((m) => m.productRoutes),
       },
       {
+        // Widened so a SuperAdmin can reach the library to curate the inspiration gallery. The
+        // narrowing moved down to the children: create and the tenant gallery keep
+        // canManageStoreGuard, so a SuperAdmin still bounces to /home on those.
         path: 'ai-studio',
-        canMatch: [canManageStoreGuard],
+        canMatch: [canManageStoreOrSuperAdminGuard],
         loadChildren: () =>
           import('./features/ai-studio/ai-studio.routes').then((m) => m.aiStudioRoutes),
       },

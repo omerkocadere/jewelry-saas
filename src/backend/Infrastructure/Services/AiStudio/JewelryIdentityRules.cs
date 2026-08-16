@@ -1,4 +1,3 @@
-using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Domain.AiStudio.Studio;
 
 namespace KuyumSmart.Infrastructure.Services.AiStudio;
@@ -37,8 +36,11 @@ public static class JewelryIdentityRules
     /// NOT belong on any image-model channel: Google's Nano Banana guidance is "describe what you want, not
     /// what you don't want", and the model has no negative vector, so a trailing "Avoid ribbons, bows, gift
     /// wrap" put those nouns INTO the scene — the exact ribbons gift-box kept rendering. The avoid list binds
-    /// one layer earlier instead, in the planner's user instruction, which plans a scene without them.</summary>
-    public static string EndGuard(JewelryType type) =>
+    /// one layer earlier instead, in the planner's user instruction, which plans a scene without them.
+    /// Type-independent by design: every one of these failures (text, hands, a prop across the piece, redrawn
+    /// geometry) reads the same on a ring as on a necklace — the type-specific half of the lock is
+    /// <see cref="IdentityLock"/>'s tail clause, and that is the only place a jewelry type belongs.</summary>
+    public const string EndGuard =
         "Do not add text, letters, logos, watermarks, people or hands; keep every prop secondary, "
         + "never covering or cutting across the piece; do not redraw the piece's geometry.";
 

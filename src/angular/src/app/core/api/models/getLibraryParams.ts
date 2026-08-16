@@ -7,6 +7,7 @@
  */
 
 export type GetLibraryParams = {
+  TenantId?: number;
   CreativeDirectionKey?: string;
   CreatedByUserIds?: number[];
   FavoritesOnly?: boolean;

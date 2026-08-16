@@ -26,6 +26,15 @@ public interface IAiStudioAssetService
         CancellationToken cancellationToken
     );
 
+    /// <summary>
+    /// Copies a finished variation into the PLATFORM-owned inspiration prefix via a server-side storage copy —
+    /// byte-exact, no decode, no second lossy generation (identical rationale to <see cref="CopySourceAsync"/>).
+    /// <para>The copy is what lets a curated inspiration outlive the source asset's deletion, and the source
+    /// tenant's. The key is freshly versioned per promotion, so a re-promotion can never be served stale from a
+    /// CDN cache. Returns the new object key; the caller owns the row that points at it.</para>
+    /// </summary>
+    Task<Result<string>> CopyToInspirationAsync(string fromAssetKey, CancellationToken cancellationToken);
+
     /// <summary>Stores one variation WebP at the job's variation key (1-based number). Returns its S3 key.</summary>
     Task<Result<string>> UploadVariationAsync(
         int tenantId,

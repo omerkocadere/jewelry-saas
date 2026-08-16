@@ -120,6 +120,17 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// this is the source asset id. Null for normal generations.</summary>
     public int? SourceRecipeAssetId { get; set; }
 
+    /// <summary>When this job reproduces a curated gallery inspiration ("generate one like this"), the
+    /// <c>AiStudioInspiration</c> id. Plain reference, no FK, like <see cref="SourceRecipeAssetId"/> — de-listing
+    /// or deleting the inspiration later must not affect job history.
+    /// <para>A PARALLEL pointer rather than a reuse of <see cref="SourceRecipeAssetId"/>, and that is the whole
+    /// tenant-isolation mechanism: the inspiration is platform-owned, so resolving it needs no cross-tenant asset
+    /// lookup. The source asset is never queried, never named in a DTO, and never reaches the client — there is
+    /// nothing to leak. Mutually exclusive with <see cref="SourceRecipeAssetId"/>; the create validator enforces
+    /// it, since two recipe sources is a contradiction the client's union type prevents but the wire does
+    /// not.</para></summary>
+    public int? SourceInspirationId { get; set; }
+
     // --- Asset-sourced kinds (Edit "Düzenle" / Upscale "Print/4K") ---
 
     /// <summary>What kind of work this job does; see <see cref="AiStudioJobKind"/>. Defaults to Render.</summary>

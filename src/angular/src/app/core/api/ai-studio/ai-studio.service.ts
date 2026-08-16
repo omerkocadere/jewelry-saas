@@ -404,49 +404,6 @@ export class AiStudioService {
     });
   }
   /**
-   * @summary List the tenant's rendered variation library (paged)
-   */
-  getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
-    params?: GetLibraryParams,
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
-    params?: GetLibraryParams,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
-    params?: GetLibraryParams,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
-    params?: GetLibraryParams,
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
-
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(`/api/ai-studio/library`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-        params: filteredParams,
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(`/api/ai-studio/library`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-        params: filteredParams,
-      });
-    }
-
-    return this.http.get<TData>(`/api/ai-studio/library`, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-      params: filteredParams,
-    });
-  }
-  /**
    * @summary Get one library asset's display summary (signed URL + channel)
    */
   getAsset<TData = AiStudioAssetDto>(
@@ -518,56 +475,6 @@ export class AiStudioService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
-  }
-  /**
-   * @summary Download a rendered variation, optionally resized (0 credits)
-   */
-  downloadAsset(
-    id: number,
-    params: DownloadAssetParams,
-    options?: HttpClientBodyOptions,
-  ): Observable<Blob>;
-  downloadAsset(
-    id: number,
-    params: DownloadAssetParams,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<Blob>>;
-  downloadAsset(
-    id: number,
-    params: DownloadAssetParams,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<Blob>>;
-  downloadAsset(
-    id: number,
-    params: DownloadAssetParams,
-    options?: HttpClientObserveOptions,
-  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
-    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
-
-    if (options?.observe === 'events') {
-      return this.http.get(`/api/ai-studio/assets/${id}/download`, {
-        responseType: 'blob',
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-        params: filteredParams,
-      }) as Observable<HttpEvent<Blob>>;
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get(`/api/ai-studio/assets/${id}/download`, {
-        responseType: 'blob',
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-        params: filteredParams,
-      }) as Observable<AngularHttpResponse<Blob>>;
-    }
-
-    return this.http.get(`/api/ai-studio/assets/${id}/download`, {
-      responseType: 'blob',
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-      params: filteredParams,
-    }) as Observable<Blob>;
   }
   /**
    * @summary Mark or unmark a rendered variation as a favorite
@@ -701,6 +608,99 @@ export class AiStudioService {
       params: filteredParams,
     });
   }
+  /**
+   * @summary List the tenant's rendered variation library (paged)
+   */
+  getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
+    params?: GetLibraryParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
+    params?: GetLibraryParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
+    params?: GetLibraryParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
+    params?: GetLibraryParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/ai-studio/library`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/ai-studio/library`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/ai-studio/library`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * @summary Download a rendered variation, optionally resized (0 credits)
+   */
+  downloadAsset(
+    id: number,
+    params: DownloadAssetParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<Blob>;
+  downloadAsset(
+    id: number,
+    params: DownloadAssetParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<Blob>>;
+  downloadAsset(
+    id: number,
+    params: DownloadAssetParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<Blob>>;
+  downloadAsset(
+    id: number,
+    params: DownloadAssetParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get(`/api/ai-studio/assets/${id}/download`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      }) as Observable<HttpEvent<Blob>>;
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get(`/api/ai-studio/assets/${id}/download`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      }) as Observable<AngularHttpResponse<Blob>>;
+    }
+
+    return this.http.get(`/api/ai-studio/assets/${id}/download`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    }) as Observable<Blob>;
+  }
 }
 
 export type CreateJobClientResult = NonNullable<number>;
@@ -710,10 +710,10 @@ export type CreateUpscaleJobClientResult = NonNullable<number>;
 export type GetChannelsClientResult = NonNullable<AiStudioChannelDto[]>;
 export type GetJobClientResult = NonNullable<AiStudioJobDto>;
 export type GetActiveJobClientResult = NonNullable<AiStudioJobDto | void>;
-export type GetLibraryClientResult = NonNullable<PaginatedListOfAiStudioLibraryItemDto>;
 export type GetAssetClientResult = NonNullable<AiStudioAssetDto>;
 export type DeleteAssetClientResult = NonNullable<void>;
-export type DownloadAssetClientResult = NonNullable<Blob>;
 export type SetAssetFavoriteClientResult = NonNullable<void>;
 export type RecordAssetProductChangedClientResult = NonNullable<void>;
 export type LinkAssetToProductClientResult = NonNullable<ProductImageDto[]>;
+export type GetLibraryClientResult = NonNullable<PaginatedListOfAiStudioLibraryItemDto>;
+export type DownloadAssetClientResult = NonNullable<Blob>;
