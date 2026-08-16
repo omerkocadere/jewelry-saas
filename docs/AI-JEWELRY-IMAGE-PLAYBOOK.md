@@ -114,8 +114,10 @@ Profesyonel kuyum fotoğrafçılığının 22 bağımsız kaynağından çıkan 
 Kaynak ürün fotoğrafı **tek referans** olarak modele verilir + yön prompt'u; model **tüm görseli (ürün dahil)
 yeniden render eder.** Ürün yeniden render edildiği için sahnenin yansımasını üstüne alır — güzelliğin kaynağı da,
 kimlik riskinin kaynağı da bu. (Motor v2 varsayılanı: cutout KAPALI → fotoğraf modele **doğrudan** gider; aşağıdaki
-cutout kararı.) Kod: [FalAiImageProvider.cs](../src/backend/Infrastructure/Services/AiStudio/FalAiImageProvider.cs),
-model-başına istek profilleri [FalEditModels.cs](../src/backend/Infrastructure/Services/AiStudio/FalEditModels.cs).
+cutout kararı.) Kod: [QueuedImageProvider.cs](../src/backend/Infrastructure/Services/AiStudio/Providers/QueuedImageProvider.cs)
+(satıcı-nötr hat) + satıcı lehçeleri [FalAiDialect.cs](../src/backend/Infrastructure/Services/AiStudio/Providers/FalAi/FalAiDialect.cs) /
+[KieAiDialect.cs](../src/backend/Infrastructure/Services/AiStudio/Providers/KieAi/KieAiDialect.cs), model-başına
+istek profilleri [IImageModelProfile.cs](../src/backend/Infrastructure/Services/AiStudio/Providers/IImageModelProfile.cs).
 
 **Kimlik ↔ yansıma dengesinin kaldıraçları** (öncelik sırasıyla):
 1. **Prompt koruma listesi** — vendor'ların kanonik kalıbı, ÖNde + sonda kısa tekrar (§4).

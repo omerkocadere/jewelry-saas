@@ -46,9 +46,10 @@ public static class DependencyInjection
         // Singleton bus for per-user notification SSE delivery (multi-tab aware).
         services.AddSingleton<INotificationEventBus, NotificationEventBus>();
 
-        // Hosted services. Note: BusinessMetricsService is registered conditionally inside
-        // OpenTelemetryExtensions (only when OTel is enabled). QrScanAutoCancelService must
-        // always run — orphaned QR sessions would otherwise permanently block their store.
+        // Registered here because QR scan has no feature extension of its own; a service whose feature does own
+        // one belongs in it (AiStudioJobSweeper lives in AddAiStudioInfrastructure). Must always run — orphaned
+        // QR sessions would otherwise permanently block their store. Note: BusinessMetricsService is registered
+        // conditionally inside OpenTelemetryExtensions, only when OTel is enabled.
         services.AddHostedService<QrScanAutoCancelService>();
 
         services.AddHangfireInfrastructure(configuration, env);

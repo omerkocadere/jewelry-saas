@@ -20,9 +20,10 @@ namespace KuyumSmart.Application.AiStudio.Studio.Rendering;
 /// <param name="Tier">Quality tier (channel-defined). The provider maps it to the model's resolution knob —
 /// e.g. Nano Banana renders Premium at <c>2K</c>, Social at <c>1K</c>.</param>
 /// <param name="SystemPrompt">Deterministic identity/protection instructions composed separately from
-/// <see cref="Prompt"/>, so the LLM-planned creative prompt never has to smuggle lock-down rules inline. Sent on
-/// a dedicated <c>system_prompt</c> channel by models that support it (Nano Banana); omitted entirely when null
-/// or blank, and never sent to a model without support (MAI-Image-2.5).</param>
+/// <see cref="Prompt"/>, so the LLM-planned creative prompt never has to smuggle lock-down rules inline. How it
+/// reaches the model is the profile's decision, and all three shapes exist: fal's Nano Banana sends it on a real
+/// <c>system_prompt</c> field, kie has no system channel at all so its profiles fold it into the single prompt
+/// identity-first, and a model with neither (MAI-Image-2.5) drops it. Omitted entirely when null or blank.</param>
 public sealed record RenderSpec(
     string Prompt,
     int Seed,
