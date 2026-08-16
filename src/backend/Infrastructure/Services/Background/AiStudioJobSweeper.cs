@@ -103,14 +103,23 @@ public sealed partial class AiStudioJobSweeper(
             //
             // In-memory, deliberately: a restart is exactly when re-delivering once more is the right answer,
             // since a queue entry lost to that restart is the fault this sweeper exists to repair.
-            var fresh = strandedIds.Where(redelivered.Add).ToList();
-            if (fresh.Count == 0)
-                return;
+            var sent = 0;
+            foreach (var jobId in strandedIds)
+            {
+                if (redelivered.Contains(jobId))
+                    continue;
 
-            foreach (var jobId in fresh)
+                // Marked only AFTER the enqueue succeeds. Marking first is what a Where(set.Add) does, and it
+                // loses the job outright if Hangfire or its SQL store hiccups mid-loop: the id is remembered as
+                // "already re-delivered" while no queue entry was ever written, so the next tick skips it and the
+                // job stays stranded forever — the exact fault this sweep exists to repair.
                 jobQueue.EnqueueRedelivery(jobId);
+                redelivered.Add(jobId);
+                sent++;
+            }
 
-            LogStrandedJobsRequeued(fresh.Count);
+            if (sent > 0)
+                LogStrandedJobsRequeued(sent);
         }
         catch (OperationCanceledException)
         {

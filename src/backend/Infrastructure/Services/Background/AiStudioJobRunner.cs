@@ -93,7 +93,7 @@ public sealed partial class AiStudioJobRunner(
                 ? (AiStudioErrors.SourceUploadIncomplete, "source-upload")
                 : (AiStudioErrors.RenderNeverStarted, "never-started");
 
-            LogJobNeverStarted(job.Id, job.TenantId, (now - job.Created).TotalMinutes);
+            LogJobNeverStarted(job.Id, job.TenantId, job.Status.ToString(), (now - job.Created).TotalMinutes);
             await FailJobAsync(jobId, stranded, AiStudioRenderException.Describe(stranded, strandedStep));
             return;
         }
@@ -762,9 +762,9 @@ public sealed partial class AiStudioJobRunner(
 
     [LoggerMessage(
         LogLevel.Warning,
-        "AiStudioJobRunner: job {JobId} (tenant {TenantId}) was still Queued {AgeMinutes:F1} minutes after creation, so it never reached the queue; failing instead of rendering (nothing charged)."
+        "AiStudioJobRunner: job {JobId} (tenant {TenantId}) was still {Status} {AgeMinutes:F1} minutes after creation, so it never reached a worker; failing instead of rendering (nothing charged)."
     )]
-    private partial void LogJobNeverStarted(int jobId, int tenantId, double ageMinutes);
+    private partial void LogJobNeverStarted(int jobId, int tenantId, string status, double ageMinutes);
 
     [LoggerMessage(
         LogLevel.Information,
