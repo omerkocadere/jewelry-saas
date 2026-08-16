@@ -94,6 +94,22 @@
   "AiStudio.Direction.NotFound": "'{0}' anahtarına sahip yaratıcı yön bulunamadı.",
   "AiStudio.Direction.Inactive": "Bu yaratıcı yön artık etkin değil.",
   "AiStudio.Direction.DuplicateKey": "'{0}' anahtarına sahip bir yaratıcı yön zaten mevcut.",
+  "AiStudio.Render.Failed": "Görsel üretimi tamamlanamadı. Kullanılan kredi iade edilir; lütfen tekrar deneyin, sorun sürerse bize bildirin.",
+  "AiStudio.Render.Unexpected": "Beklenmeyen bir hata nedeniyle görsel üretimi tamamlanamadı. Krediniz iade edildi; lütfen tekrar deneyin.",
+  "AiStudio.Render.Interrupted": "Görsel üretimi yarıda kesildi. Krediniz iade edildi; lütfen tekrar deneyin.",
+  "AiStudio.Render.NeverStarted": "Bu istek sıraya alınamadığı için iptal edildi. Kredi düşülmedi; lütfen tekrar deneyin.",
+  "AiStudio.Render.ScenePlanningFailed": "Sahne planlaması tamamlanamadı, bu yüzden üretim yapılmadı. Krediniz iade edildi; lütfen birazdan tekrar deneyin.",
+  "AiStudio.Render.SourceUploadIncomplete": "Ürün görselinin yüklenmesi tamamlanmadığı için işlem yapılamadı. Kredi düşülmedi; lütfen görseli yeniden yükleyip tekrar deneyin.",
+  "AiStudio.Render.SourceMissing": "Ürün görseli bulunamadı. Lütfen görseli yeniden yükleyip tekrar deneyin.",
+  "AiStudio.Render.DirectionMissing": "Seçtiğiniz yaratıcı yön artık kullanılamıyor. Krediniz iade edildi; lütfen başka bir yön seçip tekrar deneyin.",
+  "AiStudio.Render.EditInstructionMissing": "Düzenleme açıklaması boş olduğu için işlem tamamlanamadı. Ne yapılmasını istediğinizi yazıp tekrar deneyin.",
+  "AiStudio.Render.ProviderOutcomeMismatch": "Görsel üretimi eksik sonuç döndürdüğü için tamamlanamadı. Krediniz iade edildi; lütfen tekrar deneyin.",
+  "AiStudio.Provider.AccountUnusable": "Görsel üretim servisimizde geçici bir aksaklık var; bu sizinle ya da isteğinizle ilgili değil. Krediniz iade edildi. Kısa süre sonra tekrar deneyin, sorun sürerse bize bildirin.",
+  "AiStudio.Provider.Rejected": "Bu istek görsel üretiminde karşılanamadı. Krediniz iade edildi; yaratıcı yönü ya da açıklamanızı değiştirip tekrar deneyebilirsiniz.",
+  "AiStudio.Provider.RequestFailed": "Görsel üretim servisine ulaşılamadı. Krediniz iade edildi; lütfen tekrar deneyin.",
+  "AiStudio.Provider.TimedOut": "Görsel üretimi beklenenden uzun sürdü ve tamamlanamadı. Krediniz iade edildi; lütfen tekrar deneyin.",
+  "AiStudio.Provider.NoImage": "Görsel üretimi sonuç vermedi. Krediniz iade edildi; lütfen tekrar deneyin.",
+  "AiStudio.Storage.Failed": "Üretilen görsel kaydedilemedi. Krediniz iade edildi; lütfen tekrar deneyin.",
   "Subscription.Payment.NoPeriodToSupplement": "Ek ödeme yapılabilecek mevcut bir faturalama dönemi bulunamadı.",
   "Subscription.Payment.SupplementaryAmountRequired": "Ek ödemeler için tutar açıkça belirtilmelidir.",
   "Subscription.Limit.SeatsReached": "Koltuk limitine ulaşıldı ({0}/{1}). Daha fazla kullanıcı eklemek için koltuk sayısını artırın.",
@@ -113,6 +129,8 @@
   "TenantCategorySetting.Update.CategoryNotFound": "Belirtilen kategori bulunamadı.",
 
   "ExchangeRate.Query.GoldRateUnavailable": "Kıymetli maden fiyatı şu anda kullanılamıyor.",
+  "ExchangeRate.Query.ConversionRatesUnavailable": "Döviz kurları şu anda kullanılamıyor. Fiyat işlemi uygulanamıyor.",
+  "ExchangeRate.Query.SilverRateUnavailable": "Gümüş kuru şu anda kullanılamıyor. Fiyata göre sıralama uygulanamıyor.",
 
   "Category.YZK.Name": "Yüzük",
   "Category.KLY.Name": "Kolye",
@@ -303,13 +321,22 @@
 
   "Product.Label.EpcTenantIdOverflow": "Kiracı kimliği EPC kodlaması için izin verilen sınırı aşıyor. Lütfen destek ile iletişime geçin.",
 
+  "Notification.NotFound": "{0} ID'li bildirim bulunamadı.",
   "InventoryStock.Get.NotFound": "{0} ID'li envanter sayım oturumu bulunamadı.",
 
   "InventoryStock.Rfid.ModuleNotEnabled": "Envanter sayımı (RFID) bu kiracının abonelik planında etkin değil.",
 
   "InventoryStock.Scan.ProductCodeNotFound": "Bu koda sahip bir ürün bu mağazada bulunamadı.",
+  "InventoryStock.Scan.StoreHasActiveQrScan": "Bu mağazada zaten açık bir QR sayım oturumu var. Yenisini başlatmadan önce onu tamamlayın ya da iptal edin.",
+  "InventoryStock.Scan.CannotCancelNotOwnerOrAdmin": "Bu sayımı yalnızca oturumu başlatan kişi ya da kiracı yöneticisi iptal edebilir.",
+  "InventoryStock.Scan.CannotFinalizeNotOwnerOrAdmin": "Bu sayımı yalnızca oturumu başlatan kişi ya da kiracı yöneticisi tamamlayabilir.",
+  "InventoryStock.Scan.NotAParticipant": "Bu sayım oturumunun katılımcısı değilsiniz. Sayım yapmadan önce oturuma katılın.",
+  "InventoryStock.Scan.NotAQrScan": "Bu işlem yalnızca QR kodlu sayım oturumlarında yapılabilir.",
+  "InventoryStock.Scan.NotOpen": "Bu sayım oturumu açık değil.",
+  "InventoryStock.Scan.NotFound": "{0} ID'li envanter sayım oturumu bulunamadı.",
 
   "InventoryStock.Start.CategoryNotFound": "Seçilen kategori bulunamadı.",
+  "InventoryStock.Start.StoreNotFound": "Seçilen mağaza bulunamadı.",
 
   "Export.ProductCode": "Ürün Kodu",
   "Export.ProductName": "Ürün Adı",

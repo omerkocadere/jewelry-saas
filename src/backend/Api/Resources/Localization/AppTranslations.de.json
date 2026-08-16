@@ -94,6 +94,22 @@
   "AiStudio.Direction.NotFound": "Kreative Richtung mit dem Schlüssel '{0}' wurde nicht gefunden.",
   "AiStudio.Direction.Inactive": "Diese kreative Richtung ist nicht mehr aktiv.",
   "AiStudio.Direction.DuplicateKey": "Eine kreative Richtung mit dem Schlüssel '{0}' existiert bereits.",
+  "AiStudio.Render.Failed": "Das Bild konnte nicht erzeugt werden. Verbrauchtes Guthaben wird zurückerstattet; bitte versuchen Sie es erneut und melden Sie sich, falls es weiterhin auftritt.",
+  "AiStudio.Render.Unexpected": "Das Bild konnte wegen eines unerwarteten Fehlers nicht erzeugt werden. Ihr Guthaben wurde zurückerstattet; bitte versuchen Sie es erneut.",
+  "AiStudio.Render.Interrupted": "Die Bilderzeugung wurde unterbrochen. Ihr Guthaben wurde zurückerstattet; bitte versuchen Sie es erneut.",
+  "AiStudio.Render.NeverStarted": "Diese Anfrage konnte nicht eingereiht werden und wurde abgebrochen. Es wurde kein Guthaben belastet; bitte versuchen Sie es erneut.",
+  "AiStudio.Render.ScenePlanningFailed": "Die Szenenplanung wurde nicht abgeschlossen, daher wurde nichts erzeugt. Ihr Guthaben wurde zurückerstattet; bitte versuchen Sie es in Kürze erneut.",
+  "AiStudio.Render.SourceUploadIncomplete": "Der Upload des Produktbilds wurde nicht abgeschlossen, daher konnte der Auftrag nicht ausgeführt werden. Es wurde kein Guthaben belastet; bitte laden Sie das Bild erneut hoch.",
+  "AiStudio.Render.SourceMissing": "Das Produktbild wurde nicht gefunden. Bitte laden Sie es erneut hoch und versuchen Sie es nochmals.",
+  "AiStudio.Render.DirectionMissing": "Die gewählte Kreativrichtung ist nicht mehr verfügbar. Ihr Guthaben wurde zurückerstattet; bitte wählen Sie eine andere und versuchen Sie es erneut.",
+  "AiStudio.Render.EditInstructionMissing": "Die Bearbeitung konnte nicht ausgeführt werden, da keine Anweisung vorlag. Beschreiben Sie die gewünschte Änderung und versuchen Sie es erneut.",
+  "AiStudio.Render.ProviderOutcomeMismatch": "Die Bilderzeugung lieferte ein unvollständiges Ergebnis. Ihr Guthaben wurde zurückerstattet; bitte versuchen Sie es erneut.",
+  "AiStudio.Provider.AccountUnusable": "Unser Bilderzeugungsdienst ist vorübergehend nicht verfügbar — das liegt weder an Ihnen noch an Ihrer Anfrage. Ihr Guthaben wurde zurückerstattet. Bitte versuchen Sie es in Kürze erneut und melden Sie sich, falls es weiterhin auftritt.",
+  "AiStudio.Provider.Rejected": "Die Bilderzeugung konnte diese Anfrage nicht erfüllen. Ihr Guthaben wurde zurückerstattet; versuchen Sie eine andere Kreativrichtung oder Formulierung.",
+  "AiStudio.Provider.RequestFailed": "Unser Bilderzeugungsdienst war nicht erreichbar. Ihr Guthaben wurde zurückerstattet; bitte versuchen Sie es erneut.",
+  "AiStudio.Provider.TimedOut": "Die Bilderzeugung dauerte länger als erwartet und wurde nicht abgeschlossen. Ihr Guthaben wurde zurückerstattet; bitte versuchen Sie es erneut.",
+  "AiStudio.Provider.NoImage": "Die Bilderzeugung lieferte kein Ergebnis. Ihr Guthaben wurde zurückerstattet; bitte versuchen Sie es erneut.",
+  "AiStudio.Storage.Failed": "Das erzeugte Bild konnte nicht gespeichert werden. Ihr Guthaben wurde zurückerstattet; bitte versuchen Sie es erneut.",
   "Subscription.Payment.NoPeriodToSupplement": "Kein vorhandener Abrechnungszeitraum gefunden, dem eine Ergänzungszahlung zugeordnet werden kann.",
   "Subscription.Payment.SupplementaryAmountRequired": "Ergänzungszahlungen müssen einen ausdrücklichen Betrag enthalten.",
   "Subscription.Limit.SeatsReached": "Sitzplatzlimit erreicht ({0}/{1}). Erhöhen Sie die Sitzplatzanzahl, um weitere Benutzer hinzuzufügen.",
@@ -113,6 +129,8 @@
   "TenantCategorySetting.Update.CategoryNotFound": "Die angegebene Kategorie wurde nicht gefunden.",
 
   "ExchangeRate.Query.GoldRateUnavailable": "Der Metallkurs ist derzeit nicht verfügbar.",
+  "ExchangeRate.Query.ConversionRatesUnavailable": "Wechselkurse sind derzeit nicht verfügbar, daher kann dieser Preisvorgang nicht ausgeführt werden.",
+  "ExchangeRate.Query.SilverRateUnavailable": "Der Silberkurs ist derzeit nicht verfügbar, daher kann nicht nach Preis sortiert werden.",
 
   "Category.YZK.Name": "Ring",
   "Category.KLY.Name": "Halskette",
@@ -303,13 +321,22 @@
 
   "Product.Label.EpcTenantIdOverflow": "Die Mandanten-ID überschreitet das EPC-Kodierungslimit. Bitte kontaktieren Sie den Support.",
 
+  "Notification.NotFound": "Die Benachrichtigung mit der ID {0} wurde nicht gefunden.",
   "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden.",
 
   "InventoryStock.Rfid.ModuleNotEnabled": "Die Inventur (RFID) ist für den Abonnementplan dieses Mandanten nicht aktiviert.",
 
   "InventoryStock.Scan.ProductCodeNotFound": "Kein Produkt mit diesem Code wurde in diesem Geschäft gefunden.",
+  "InventoryStock.Scan.StoreHasActiveQrScan": "Für dieses Geschäft ist bereits eine QR-Inventur geöffnet. Schließen Sie diese ab oder brechen Sie sie ab, bevor Sie eine neue starten.",
+  "InventoryStock.Scan.CannotCancelNotOwnerOrAdmin": "Nur wer diese Inventur gestartet hat oder ein Mandanten-Administrator kann sie abbrechen.",
+  "InventoryStock.Scan.CannotFinalizeNotOwnerOrAdmin": "Nur wer diese Inventur gestartet hat oder ein Mandanten-Administrator kann sie abschließen.",
+  "InventoryStock.Scan.NotAParticipant": "Sie nehmen an dieser Inventur nicht teil. Treten Sie ihr bei, bevor Sie scannen.",
+  "InventoryStock.Scan.NotAQrScan": "Dieser Vorgang ist nur für QR-Code-Inventuren verfügbar.",
+  "InventoryStock.Scan.NotOpen": "Diese Inventur-Sitzung ist nicht geöffnet.",
+  "InventoryStock.Scan.NotFound": "Die Inventur-Sitzung mit der ID {0} wurde nicht gefunden.",
 
   "InventoryStock.Start.CategoryNotFound": "Die ausgewählte Kategorie wurde nicht gefunden.",
+  "InventoryStock.Start.StoreNotFound": "Das ausgewählte Geschäft wurde nicht gefunden.",
 
   "Export.ProductCode": "Produktcode",
   "Export.ProductName": "Produktname",

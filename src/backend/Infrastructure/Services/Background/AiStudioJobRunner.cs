@@ -12,7 +12,9 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// <summary>Background render execution for a single AI Studio job. Invoked by Hangfire (one job per enqueue).</summary>
 public interface IAiStudioJobRunner
 {
-    Task RunAsync(int jobId, CancellationToken cancellationToken);
+    /// <param name="redelivered">True only when <see cref="AiStudioJobSweeper"/> re-queued this job because
+    /// it believed the original delivery was lost. Gates the abandoned-request guard — see its comment.</param>
+    Task RunAsync(int jobId, bool redelivered, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -35,7 +37,6 @@ public sealed partial class AiStudioJobRunner(
     IAiStudioCreditService credits,
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
-    IOptionsMonitor<AiStudioOptions> options,
     AiStudioAssetEventNotifier eventNotifier,
     ILogger<AiStudioJobRunner> logger
 ) : IAiStudioJobRunner
@@ -44,7 +45,7 @@ public sealed partial class AiStudioJobRunner(
     // Entry point
     // ============================================================
 
-    public async Task RunAsync(int jobId, CancellationToken cancellationToken)
+    public async Task RunAsync(int jobId, bool redelivered, CancellationToken cancellationToken)
     {
         // Reload fresh (bypass the tenant filter — no current user on the background thread).
         var job = await dbContext
@@ -66,10 +67,37 @@ public sealed partial class AiStudioJobRunner(
         // cleanly and refund any charge.
         if (job.Status != AiStudioJobStatus.Queued)
         {
+            // AwaitingSource is not an interrupted RENDER — nothing was ever rendered. It is a create that died
+            // mid-upload, and saying "rendering was interrupted" sends the reader hunting for a render that never
+            // began. Same terminal outcome, honest reason.
+            var (error, step) = job.Status is AiStudioJobStatus.AwaitingSource
+                ? (AiStudioErrors.SourceUploadIncomplete, "source-upload")
+                : (AiStudioErrors.RenderInterrupted, "interrupted");
+
             LogJobInterrupted(job.Id, job.TenantId, job.Status.ToString());
+            await FailJobAsync(jobId, error, AiStudioRenderException.Describe(error, step));
+            return;
+        }
+
+        // Abandoned-request guard: a Queued job past AiStudioJob.UnclaimedAfter whose delivery the sweeper had to
+        // manufacture was never delivered at all — the process died between the row's commit and its enqueue.
+        // Rendering it now would be worse than dropping it: the jeweler stopped watching and has almost certainly
+        // re-submitted — and paid for — the same request, so this render would bill a second time for one intent
+        // and drop images nobody asked for into their library. Nothing was charged on this row, so failing it
+        // costs the tenant nothing.
+        //
+        // `redelivered` is what makes this safe. Age ALONE cannot distinguish a lost job from a merely queued
+        // one: Hangfire runs a bounded worker pool on one shared queue and a single render legitimately occupies
+        // a worker for up to PollTimeoutSeconds, so under load a perfectly healthy job waits past the budget and
+        // would have been cancelled here — destroying paid work that was never lost at all.
+        var now = timeProvider.GetUtcNow();
+        if (redelivered && job.IsPastBudget(now))
+        {
+            LogJobNeverStarted(job.Id, job.TenantId, (now - job.Created).TotalMinutes);
             await FailJobAsync(
                 jobId,
-                $"[interrupted] {AiStudioErrors.RenderInterrupted.Code}: {AiStudioErrors.RenderInterrupted.DeveloperMessage}"
+                AiStudioErrors.RenderNeverStarted,
+                AiStudioRenderException.Describe(AiStudioErrors.RenderNeverStarted, "never-started")
             );
             return;
         }
@@ -109,8 +137,14 @@ public sealed partial class AiStudioJobRunner(
         {
             // Business/provider failure: record it on the job and refund. Not rethrown — this is a handled
             // domain outcome, not an infrastructure error, so it should not pollute Hangfire's failed-jobs list.
-            LogJobFailed(ex, job.Id, job.TenantId);
-            await FailJobAsync(jobId, ex.Message);
+            //
+            // AiStudioRenderException carries the Error the pipeline raised, so the row stores that CODE and the
+            // jeweler reads a message written for the actual cause. Anything else reaching here is a BUG with no
+            // error of its own — it still gets a code, the generic one, because a failed job with no resolvable
+            // code would drop the frontend back to showing developer text, which is the whole defect being fixed.
+            var error = ex is AiStudioRenderException failure ? failure.Error : AiStudioErrors.RenderUnexpected;
+            LogJobFailed(ex, job.Id, job.TenantId, ex.Message);
+            await FailJobAsync(jobId, error, ex.Message);
         }
     }
 
@@ -138,34 +172,34 @@ public sealed partial class AiStudioJobRunner(
                 .CreativeDirections.AsNoTracking()
                 .FirstOrDefaultAsync(d => d.Key == AutoDirectionKey, cancellationToken);
         if (direction is null)
-            throw new InvalidOperationException(
-                $"[direction] AiStudio.Render.DirectionMissing: neither '{directionKey}' nor the fallback "
-                    + $"'{AutoDirectionKey}' creative direction exists."
+            throw new AiStudioRenderException(
+                AiStudioErrors.DirectionMissing(directionKey, AutoDirectionKey),
+                "direction"
             );
 
-        // Channel recipe (shared by every variation): output shape/size, quality tier, credit cost, per-tier fal
+        // Channel recipe (shared by every variation): output shape/size, quality tier, credit cost, per-tier
         // model — one source of truth so the charge, the provider request and the recorded asset agree.
         var channelDef = AiStudioChannels.Definition(job.Channel);
-        // Live read (IOptionsMonitor.CurrentValue): a model-id change in appsettings takes effect next render,
-        // no restart needed.
-        var modelId = options.CurrentValue.FalAi.ModelForTier(channelDef.Tier);
+        // Asked of the ACTIVE provider rather than a specific vendor's options section, so the runner stays
+        // provider-neutral and the stamped model can never disagree with the model that actually renders. Still
+        // a live read underneath: a model-id change in appsettings takes effect next render, no restart.
+        var modelId = provider.EditModelFor(channelDef.Tier);
 
         var reproduce = await LoadReproduceRecipeAsync(job, cancellationToken);
 
         // Defensive keyless-job guard, moved ahead of composing: the creative-set planner needs a real image URL
         // (vision), so the presign below must happen before the plan/brief are built, not during Validating.
         if (string.IsNullOrEmpty(job.SourceImageKey))
-            throw new InvalidOperationException(
-                $"[source-download] {AiStudioErrors.SourceImageMissing.Code}: {AiStudioErrors.SourceImageMissing.DeveloperMessage}"
-            );
+            throw new AiStudioRenderException(AiStudioErrors.SourceImageMissing, "source-download");
 
         // Presigned S3 URL (15 min TTL): fal.ai fetches the source directly — the server never downloads it. The
         // creative-set planner (vision) sees this same URL for a product-appropriate plan.
         var sourceUrl = assets.GetExternalDownloadUrl(job.SourceImageKey);
 
         // Plan N genuinely-different creative scenes for this job (the creative layer only — identity, angle and
-        // final-prompt assembly stay deterministic in the composer below). The planner is fallback-safe
-        // internally (degrades to FallbackScenePlanner on any LLM failure), so the render stays robust either way.
+        // final-prompt assembly stay deterministic in the composer below). A planning failure FAILS the render
+        // (AiStudio:Planner:ThrowOnFailure, on by default) rather than degrading to deterministic plans: the
+        // jeweler pays for and publishes whatever comes out, so a quietly weaker image is the worse outcome.
         var directionBrief = DirectionBrief.From(direction);
         var setRequest = new CreativeSetRequest(
             sourceUrl,
@@ -232,9 +266,11 @@ public sealed partial class AiStudioJobRunner(
         EnsureSuccess(job.StartBackgroundRemoval());
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        var cleaned = await provider.RemoveBackgroundAsync(sourceUrl, cancellationToken);
-        EnsureSuccess(cleaned); // DeveloperMessage already names the step; no redundant prefix needed.
-        await using var cleanedSource = cleaned.Value;
+        // The provider decides HOW the source travels: a URL straight through on the default direct-edit path
+        // (no bytes cross this server at all), or in-memory PNG bytes when the cutout actually runs.
+        var prepared = await provider.PrepareSourceAsync(sourceUrl, cancellationToken);
+        EnsureSuccess(prepared); // DeveloperMessage already names the step; no redundant prefix needed.
+        await using var preparedSource = prepared.Value;
 
         // 3. Charge credits (variationCount × per-channel cost), then enter Rendering.
         await ChargeAndStartRenderingAsync(job, job.VariationCount * channelDef.CreditCost, cancellationToken);
@@ -242,12 +278,8 @@ public sealed partial class AiStudioJobRunner(
         // 4. Render the variations concurrently — PARTIAL SUCCESS: winners are delivered, only losers are
         //    refunded, so one bad variation doesn't throw away three good images fal already billed us for.
         //    The job fails whole only when every variation failed (classic path, full refund via ledger netting).
-        //    The cutout only exists in memory (BiRefNet just produced it), so it travels as in-memory PNG bytes.
-        var renders = await provider.GenerateVariationsAsync(
-            [new ProviderImageInput.InMemory(cleanedSource, "image/png")],
-            specs,
-            cancellationToken
-        );
+        //    The prepared source already carries the right shape for this provider — see PrepareSourceAsync.
+        var renders = await provider.GenerateVariationsAsync([preparedSource], specs, cancellationToken);
         ThrowIfAllFailed(renders, $"all {renders.Count} variation(s) failed");
 
         await PersistVariationsAsync(
@@ -307,7 +339,7 @@ public sealed partial class AiStudioJobRunner(
         // Channel recipe + per-tier model, same as the render path (Channel was inherited from the source asset
         // at creation, so the edit keeps its aspect/tier/cost).
         var channelDef = AiStudioChannels.Definition(job.Channel);
-        var modelId = options.CurrentValue.FalAi.ModelForTier(channelDef.Tier);
+        var modelId = provider.EditModelFor(channelDef.Tier);
 
         // Source asset's audit fields pass through onto the edited variation: same recipe (the look is
         // unchanged), same creative direction.
@@ -317,9 +349,7 @@ public sealed partial class AiStudioJobRunner(
         // is validator-guaranteed non-blank at job creation (see CreateAiStudioEditJobCommand); reaching here
         // blank means creation was interrupted before that check landed.
         if (string.IsNullOrWhiteSpace(job.EditInstruction))
-            throw new InvalidOperationException(
-                "[edit-compose] Edit job has no instruction; creation should have validated it."
-            );
+            throw new AiStudioRenderException(AiStudioErrors.EditInstructionMissing, "edit-compose");
         var instruction = JewelryIdentityRules.NormalizeDirection(job.EditInstruction);
         var composed = composer.ComposeEdit(
             new EditBrief(job.Id, job.JewelryType, instruction, source.RecipeJson, source.Angle)
@@ -345,7 +375,7 @@ public sealed partial class AiStudioJobRunner(
         // 4. Render the single edited variation. One spec ⇒ partial success degenerates to all-or-nothing: a
         //    failure throws and FailJobAsync refunds the full charge. The stored WebP travels by URL; a model
         //    that rejects WebP input (MAI-Image) gets it PNG-normalised by the provider, so the runner stays
-        //    model-agnostic (see IFalEditModel.AcceptsWebpInput).
+        //    model-agnostic (see IImageModelProfile.AcceptsWebpInput).
         var renders = await provider.GenerateVariationsAsync(
             [new ProviderImageInput.Url(sourceUrl)],
             specs,
@@ -376,7 +406,7 @@ public sealed partial class AiStudioJobRunner(
     {
         // Channel recipe only for the audit stamps (tier) — the upscaler itself is shape-agnostic.
         var channelDef = AiStudioChannels.Definition(job.Channel);
-        var modelId = options.CurrentValue.FalAi.UpscaleModelId;
+        var modelId = provider.UpscaleModelId;
 
         // Source asset's audit fields pass through onto the 4K master: same recipe (the look is identical by
         // definition), same creative direction.
@@ -457,10 +487,7 @@ public sealed partial class AiStudioJobRunner(
             .Select(a => new SourceAssetAudit(a.RecipeJson, a.CreativeDirectionKey, a.Angle))
             .SingleOrDefaultAsync(cancellationToken);
         if (source is null)
-        {
-            var error = AiStudioErrors.AssetNotFound(job.SourceAssetId ?? 0);
-            throw new InvalidOperationException($"[{step}] {error.Code}: {error.DeveloperMessage}");
-        }
+            throw new AiStudioRenderException(AiStudioErrors.AssetNotFound(job.SourceAssetId ?? 0), step);
 
         return source;
     }
@@ -483,9 +510,7 @@ public sealed partial class AiStudioJobRunner(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         if (string.IsNullOrEmpty(job.SourceImageKey))
-            throw new InvalidOperationException(
-                $"[{step}] {AiStudioErrors.SourceImageMissing.Code}: {AiStudioErrors.SourceImageMissing.DeveloperMessage}"
-            );
+            throw new AiStudioRenderException(AiStudioErrors.SourceImageMissing, step);
         var sourceUrl = assets.GetExternalDownloadUrl(job.SourceImageKey);
 
         EnsureSuccess(job.StartBackgroundRemoval());
@@ -517,8 +542,9 @@ public sealed partial class AiStudioJobRunner(
         if (!renders.All(r => r.IsFailure))
             return;
 
-        var first = renders[0].Error;
-        throw new InvalidOperationException($"[render] {what} — {first.Code}: {first.DeveloperMessage}");
+        // The first error wins: sibling failures are the same class of fault in practice, and the jeweler's
+        // message is resolved from its CODE, so "all 4 failed" belongs in the developer text, not in the code.
+        throw new AiStudioRenderException(renders[0].Error, "render", what);
     }
 
     /// <summary>The terminal step every pipeline shares: transition to Completed and persist.</summary>
@@ -561,8 +587,9 @@ public sealed partial class AiStudioJobRunner(
             // with the specs — thrown inside the try so the finally still disposes, turning any future provider
             // drift into a clean, refunded failure rather than an IndexOutOfRange after credits are charged.
             if (renders.Count != composed.Count)
-                throw new InvalidOperationException(
-                    $"[render] provider returned {renders.Count} outcome(s) for {composed.Count} spec(s)."
+                throw new AiStudioRenderException(
+                    AiStudioErrors.ProviderOutcomeMismatch(renders.Count, composed.Count),
+                    "render"
                 );
 
             // Phase 1 — upload successful variations to S3 concurrently: N uploads finish in roughly one
@@ -638,7 +665,7 @@ public sealed partial class AiStudioJobRunner(
     /// the job stuck non-terminal — the case the re-entrancy guard would then keep re-failing on every
     /// shutdown-coincident pickup.
     /// </remarks>
-    private async Task FailJobAsync(int jobId, string reason)
+    private async Task FailJobAsync(int jobId, Error error, string reason)
     {
         try
         {
@@ -665,8 +692,10 @@ public sealed partial class AiStudioJobRunner(
             if (refund.IsFailure)
                 LogRefundFailed(fresh.Id, fresh.TenantId, fresh.CreditsCharged);
 
-            // Truncate to the column limit (1024) so an oversized exception message can't break the save.
-            var failResult = fresh.Fail(reason.Truncate(1024), timeProvider.GetUtcNow());
+            // Truncate to the column limit (1024) so an oversized exception message can't break the save. The
+            // CODE is never truncated — it is a fixed-length constant and the key the jeweler's message resolves
+            // from, so a clipped one would silently degrade every reader to the generic fallback text.
+            var failResult = fresh.Fail(error.Code, reason.Truncate(1024), timeProvider.GetUtcNow());
             if (failResult.IsSuccess)
                 await freshDb.SaveChangesAsync(CancellationToken.None);
             else
@@ -690,10 +719,7 @@ public sealed partial class AiStudioJobRunner(
     private static void EnsureSuccess(Result result, string? step = null)
     {
         if (result.IsFailure)
-        {
-            var prefix = step is null ? string.Empty : $"[{step}] ";
-            throw new InvalidOperationException($"{prefix}{result.Error.Code}: {result.Error.DeveloperMessage}");
-        }
+            throw new AiStudioRenderException(result.Error, step ?? "job");
     }
 
     // ============================================================
@@ -720,13 +746,28 @@ public sealed partial class AiStudioJobRunner(
     private partial void LogJobInterrupted(int jobId, int tenantId, string status);
 
     [LoggerMessage(
+        LogLevel.Warning,
+        "AiStudioJobRunner: job {JobId} (tenant {TenantId}) was still Queued {AgeMinutes:F1} minutes after creation, so it never reached the queue; failing instead of rendering (nothing charged)."
+    )]
+    private partial void LogJobNeverStarted(int jobId, int tenantId, double ageMinutes);
+
+    [LoggerMessage(
         LogLevel.Information,
         "AiStudioJobRunner: completed job {JobId} (tenant {TenantId}, {VariationCount} variation(s))."
     )]
     private partial void LogJobCompleted(int jobId, int tenantId, int variationCount);
 
-    [LoggerMessage(LogLevel.Warning, "AiStudioJobRunner: job {JobId} (tenant {TenantId}) failed; marking Failed.")]
-    private partial void LogJobFailed(Exception exception, int jobId, int tenantId);
+    /// <summary>Error, not Warning: this is the one outcome where a jeweler pressed Generate, waited, and got
+    /// nothing back — credits moved out and back, and no image exists. It reads as a failure to them, so it is
+    /// logged as one. The reason is repeated in the MESSAGE rather than left to the attached exception, because
+    /// the two are read differently: a log search on "failed; marking Failed" used to return a line that named
+    /// only the job, sending the reader to the stack trace to learn whether it was a bad prompt or an empty
+    /// vendor account.</summary>
+    [LoggerMessage(
+        LogLevel.Error,
+        "AiStudioJobRunner: job {JobId} (tenant {TenantId}) failed; marking Failed — {Reason}"
+    )]
+    private partial void LogJobFailed(Exception exception, int jobId, int tenantId, string reason);
 
     [LoggerMessage(
         LogLevel.Information,

@@ -13,7 +13,7 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// client owns only the wire format; the orchestrator owns the count/validation contract. Fails soft by design:
 /// any HTTP/parse/unexpected error is logged as a warning and returns null so the caller degrades to
 /// <see cref="FallbackScenePlanner"/> — a render must never block on this call. The one exception is the
-/// <c>AiStudio:Planner:ThrowOnFailure</c> diagnostic toggle, which rethrows with the real cause instead.
+/// null ALWAYS — whether that becomes a fallback plan or a failed render is CreativeSetPlanner's call.
 /// Not unit-tested for its full
 /// request/response shape; <see cref="CreativeSetPlannerTests"/> covers the orchestrator against a stubbed
 /// <see cref="IPlannerClient"/>, while <see cref="AnthropicPlannerClientTests"/> covers this client's fail-soft
@@ -33,17 +33,13 @@ public sealed class AnthropicPlannerClient(
     public async Task<string?> RequestPlansJsonAsync(CreativeSetRequest request, CancellationToken cancellationToken)
     {
         var opts = Opts;
-        var throwOnFailure = options.CurrentValue.Planner.ThrowOnFailure;
         if (string.IsNullOrWhiteSpace(opts.ApiKey))
         {
-            if (throwOnFailure)
-                throw new InvalidOperationException(
-                    "Anthropic planner: no API key configured (AiStudio:Anthropic:ApiKey). Fallback is disabled "
-                        + "(AiStudio:Planner:ThrowOnFailure=true). Set the key in src/backend/Api/.env and restart."
-                );
-            // Debug, not Warning: an unconfigured key is the expected steady state in dev/CI (fallback-safe by
-            // design), not an incident — a Warning here would spam every single planning call.
-            logger.LogDebug("AnthropicPlannerClient: no API key configured; the planner will fall back");
+            // Warning, not Debug: with fallback off by default a missing key fails EVERY render, so this is
+            // an incident, not the quiet dev/CI steady state it used to be.
+            logger.LogWarning(
+                "AnthropicPlannerClient: no API key configured (AiStudio:Anthropic:ApiKey); every render will fail scene planning"
+            );
             return null;
         }
 
@@ -65,10 +61,6 @@ public sealed class AnthropicPlannerClient(
                     (int)response.StatusCode,
                     errorBody
                 );
-                if (throwOnFailure)
-                    throw new InvalidOperationException(
-                        $"Anthropic planner: API returned {(int)response.StatusCode}: {errorBody}"
-                    );
                 return null;
             }
 
@@ -88,9 +80,7 @@ public sealed class AnthropicPlannerClient(
             // caller's token, so it must land here, not skip the catch) plus any other HTTP/parse/unexpected
             // error. Fail soft per the IPlannerClient contract: log and return null so the orchestrator
             // falls back rather than the render breaking.
-            logger.LogWarning(ex, "AnthropicPlannerClient: request failed; the planner will fall back");
-            if (throwOnFailure)
-                throw new InvalidOperationException("Anthropic planner: request failed — see inner exception.", ex);
+            logger.LogWarning(ex, "AnthropicPlannerClient: request failed; scene planning has no plans to work from");
             return null;
         }
     }

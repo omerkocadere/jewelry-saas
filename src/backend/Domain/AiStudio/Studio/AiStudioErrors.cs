@@ -33,6 +33,70 @@ public static class AiStudioErrors
         "Rendering was interrupted before completion (worker restart) and cannot be resumed; please try again."
     );
 
+    // Surfaced when a job is delivered to the runner having NEVER started — it sat Queued past
+    // AiStudioJob.UnclaimedAfter because the process died between its commit and its enqueue, and the sweeper
+    // has just re-delivered it. Distinct from RenderInterrupted: nothing ran, so nothing was charged and there is
+    // nothing to refund. It is failed rather than rendered because by now the jeweler has given up waiting and
+    // re-submitted the same request, and rendering it would bill a second time for one intent.
+    public static readonly Error RenderNeverStarted = Error.Failure(
+        "AiStudio.Render.NeverStarted",
+        "Rendering never began (the request was lost before it reached the queue); please try again."
+    );
+
+    /// <summary>The job's creative direction is gone AND so is the <c>auto</c> fallback — a seeding or migration
+    /// fault, never anything the jeweler did.</summary>
+    public static Error DirectionMissing(string requested, string fallback) =>
+        Error.Failure(
+            "AiStudio.Render.DirectionMissing",
+            $"Neither the '{requested}' creative direction nor the '{fallback}' fallback exists."
+        );
+
+    /// <summary>
+    /// The job never got past <see cref="AiStudioJobStatus.AwaitingSource"/> — its source image was still being
+    /// uploaded when the process died, so the row is an orphan no pipeline can ever process.
+    /// <para>Distinct from <see cref="RenderInterrupted"/> on purpose: that one says rendering was interrupted,
+    /// which is simply untrue here and sends whoever reads it looking for a render that never began.</para>
+    /// </summary>
+    public static readonly Error SourceUploadIncomplete = Error.Failure(
+        "AiStudio.Render.SourceUploadIncomplete",
+        "The source image upload never completed, so the job could not be processed."
+    );
+
+    /// <summary>
+    /// The creative-set planner could not produce a usable plan, and falling back to deterministic ones is
+    /// disabled (<c>AiStudio:Planner:ThrowOnFailure</c>, on by default).
+    /// <para>Its own code rather than the generic one because the cause is known and specific: the jeweler's
+    /// request was fine, the planning step was not, and a retry is genuinely likely to succeed.</para>
+    /// </summary>
+    public static readonly Error ScenePlanningFailed = Error.ServiceUnavailable(
+        "AiStudio.Render.ScenePlanningFailed",
+        "The creative planner did not return a usable plan for this set, and deterministic fallback plans are disabled."
+    );
+
+    /// <summary>An Edit job reached the runner with no instruction. Its validator guarantees one at creation, so
+    /// this means creation was interrupted after the row was written and before the check landed.</summary>
+    public static readonly Error EditInstructionMissing = Error.Failure(
+        "AiStudio.Render.EditInstructionMissing",
+        "The edit job carries no instruction; creation should have rejected it."
+    );
+
+    /// <summary>Contract breach: the provider owes exactly one outcome per requested variation, in order. Thrown
+    /// before the results are consumed so a provider-side drift fails cleanly (and refunds) instead of surfacing
+    /// as an index-out-of-range after the credits are already spent.</summary>
+    public static Error ProviderOutcomeMismatch(int returned, int expected) =>
+        Error.Failure(
+            "AiStudio.Render.ProviderOutcomeMismatch",
+            $"The image provider returned {returned} outcome(s) for {expected} requested variation(s)."
+        );
+
+    /// <summary>Last-resort code for an exception with no <see cref="Error"/> of its own — a genuine bug rather
+    /// than a handled outcome. Exists so that EVERY failed job carries a resolvable code and the frontend never
+    /// has to fall back to raw developer text.</summary>
+    public static readonly Error RenderUnexpected = Error.Failure(
+        "AiStudio.Render.Unexpected",
+        "The render failed unexpectedly."
+    );
+
     // ─── Provider (fal.ai / S5) ───────────────────────────────────────────────
     // Surfaced only in the job's failureReason (developer text) — not localized.
     public static Error ProviderRequestFailed(string step) =>
@@ -60,6 +124,23 @@ public static class AiStudioErrors
         Error.ServiceUnavailable(
             "AiStudio.Provider.Rejected",
             $"The image provider rejected the '{step}' submit (request never queued; nothing billed)."
+        );
+
+    /// <summary>
+    /// Split out of <see cref="ProviderRejected"/> because it is a different KIND of failure with a different
+    /// owner. A plain rejection is about the request — a payload the model would not take, a scene moderation
+    /// refused — and the next tenant's job is unaffected. THIS one says the vendor account itself cannot serve
+    /// anything: balance exhausted, key revoked or expired.
+    /// <para>KuyumSmart renders every tenant through ONE vendor account, so this is never a single job's bad luck.
+    /// Until an operator tops up or rotates the key, the next job of EVERY tenant fails identically — and each
+    /// one charges and refunds credits on the way. Nothing the jeweler can do fixes it, which is exactly why it
+    /// must not be reported to them, or logged by us, as an ordinary rejection.</para>
+    /// </summary>
+    public static Error ProviderAccountUnusable(string step) =>
+        Error.ServiceUnavailable(
+            "AiStudio.Provider.AccountUnusable",
+            $"The image provider account cannot serve requests (no balance, or a revoked/expired key), so '{step}' "
+                + "was refused before it entered the queue; nothing was billed by the vendor."
         );
 
     // ─── Storage ──────────────────────────────────────────────────────────────
