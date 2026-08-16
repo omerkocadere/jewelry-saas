@@ -7,7 +7,8 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 
 /// <summary>Turns the raw LLM result JSON (detected type + metal colour + plans) into a
 /// <see cref="CreativeSetResult"/> carrying exactly VariationCount validated plans. The LLM is best-effort: any
-/// failure (null, too few, a plan that fails validation) degrades to <see cref="FallbackScenePlanner"/> — with
+/// failure (null, too few, a plan that fails validation) raises AiStudio.Render.ScenePlanningFailed by default,
+/// and degrades to <see cref="FallbackScenePlanner"/> only when ThrowOnFailure is explicitly disabled — with
 /// type/colour reported as <see cref="JewelryType.Unknown"/>/<see cref="MetalColour.Unknown"/> — so the render
 /// never blocks. The client owns the HTTP call (Anthropic or OpenAI, config-selected — see
 /// <see cref="IPlannerClient"/>); this class owns the contract (count + validation + enum mapping) and is
@@ -23,9 +24,11 @@ public sealed class CreativeSetPlanner(IPlannerClient client, IOptionsMonitor<Ai
         var payload = ParsePayload(json);
         if (payload?.Plans is null || payload.Plans.Length < count)
             return throwOnFailure
-                ? throw new InvalidOperationException(
-                    $"CreativeSetPlanner: got {payload?.Plans?.Length ?? 0} plans, need {count} — fallback disabled "
-                        + "(AiStudio:Planner:ThrowOnFailure=true).")
+                ? throw new Background.AiStudioRenderException(
+                    AiStudioErrors.ScenePlanningFailed,
+                    "plan",
+                    $"got {payload?.Plans?.Length ?? 0} plans, need {count}"
+                )
                 : Fallback(request);
 
         var accepted = new List<CreativeScenePlan>(count);
@@ -38,9 +41,11 @@ public sealed class CreativeSetPlanner(IPlannerClient client, IOptionsMonitor<Ai
         }
         if (accepted.Count != count)
             return throwOnFailure
-                ? throw new InvalidOperationException(
-                    $"CreativeSetPlanner: only {accepted.Count}/{count} plans passed validation — fallback disabled. "
-                        + $"First rejection: {firstRejection}")
+                ? throw new Background.AiStudioRenderException(
+                    AiStudioErrors.ScenePlanningFailed,
+                    "plan",
+                    $"only {accepted.Count}/{count} plans passed validation; first rejection: {firstRejection}"
+                )
                 : Fallback(request);
 
         var type = JewelryTypeResolver.FromPlannerLabel(payload.JewelryType);

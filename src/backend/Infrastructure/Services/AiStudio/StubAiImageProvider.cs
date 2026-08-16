@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
+using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Infrastructure.Services.Images;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Processing;
@@ -10,7 +11,7 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// <summary>
 /// Dev/staging placeholder. Background removal is a no-op (returns the source unchanged);
 /// each variation applies a distinct hue shift so outputs are visually distinguishable.
-/// Replaced by FalAiImageProvider via config — no caller changes needed.
+/// Replaced by a real vendor (QueuedImageProvider + a dialect) via config — no caller changes needed.
 /// Registered as a typed client, so it receives a factory-managed, pooled <see cref="HttpClient"/>.
 /// </summary>
 public sealed class StubAiImageProvider(HttpClient httpClient) : IAiImageProvider
@@ -23,18 +24,32 @@ public sealed class StubAiImageProvider(HttpClient httpClient) : IAiImageProvide
     // waits on, so anything above that just wastes the developer's time.
     private static readonly TimeSpan MinimumLatency = TimeSpan.FromMilliseconds(500);
 
-    public async Task<Result<Stream>> RemoveBackgroundAsync(string imageUrl, CancellationToken cancellationToken)
+    // Honest provenance for the offline path. Previously the runner read the fal options here regardless of
+    // which provider was active, so every asset rendered by this stub was stamped "fal-ai/nano-banana-2/edit" —
+    // a model that had never run.
+    public string EditModelFor(AiImageTier tier) => $"stub/edit/{tier.ToString().ToLowerInvariant()}";
+
+    public string UpscaleModelId => "stub/upscale";
+
+    public async Task<Result<ProviderImageInput>> PrepareSourceAsync(
+        string imageUrl,
+        CancellationToken cancellationToken
+    )
     {
         var stopwatch = Stopwatch.StartNew();
 
-        // Dummy: download and return as-is — no actual background removal.
+        // Dummy: download and hand back the bytes unchanged — no actual background removal. Kept as in-memory
+        // bytes rather than passing the URL through so the stub still exercises the inline-input path locally.
         var ms = new MemoryStream();
         await using var network = await httpClient.GetStreamAsync(imageUrl, cancellationToken);
         await network.CopyToAsync(ms, cancellationToken);
         ms.Position = 0;
 
         await DelayToMinimumLatencyAsync(stopwatch, cancellationToken);
-        return Result.Success<Stream>(ms);
+        // image/webp, not image/png: these are the STORED bytes handed back unchanged, and everything this
+        // pipeline stores is WebP. InMemory's contract is that the declared mime matches the actual bytes —
+        // a real vendor behind the same seam rejects a data URI whose type lies about its payload.
+        return Result.Success<ProviderImageInput>(new ProviderImageInput.InMemory(ms, "image/webp"));
     }
 
     public async Task<IReadOnlyList<Result<Stream>>> GenerateVariationsAsync(

@@ -11,40 +11,23 @@ namespace KuyumSmart.Application.AiStudio.Studio.GetJob;
 /// </summary>
 public sealed record GetAiStudioJobQuery(int Id) : IQuery<AiStudioJobDto>, ITenantScoped;
 
-internal sealed class GetAiStudioJobQueryHandler(IApplicationDbContext dbContext, IAiStudioAssetService assets)
-    : IQueryHandler<GetAiStudioJobQuery, AiStudioJobDto>
+internal sealed class GetAiStudioJobQueryHandler(
+    IApplicationDbContext dbContext,
+    IAiStudioAssetService assets,
+    ILocalizer localizer
+) : IQueryHandler<GetAiStudioJobQuery, AiStudioJobDto>
 {
     public async Task<Result<AiStudioJobDto>> Handle(GetAiStudioJobQuery request, CancellationToken cancellationToken)
     {
-        // Project directly to DTO in SQL — AssetKey temporarily fills Url; CloudFront signing is
-        // not SQL-translatable and runs in memory via the `with` expression below.
         var dto = await dbContext
             .AiStudioJobs.AsNoTracking()
             .Where(j => j.Id == request.Id) // tenant filter applied globally
-            .Select(j => new AiStudioJobDto
-            {
-                Status = j.Status,
-                FailureReason = j.FailureReason,
-                VariationCount = j.VariationCount,
-                Assets = j
-                    .Assets.OrderBy(a => a.VariationNumber)
-                    .Select(a => new AiStudioAssetDto
-                    {
-                        Id = a.Id,
-                        VariationNumber = a.VariationNumber,
-                        Channel = a.Channel,
-                        Url = a.AssetKey,
-                    })
-                    .ToList(),
-            })
+            .Select(AiStudioJobProjection.ToDto)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (dto is null)
             return Result.Failure<AiStudioJobDto>(AiStudioErrors.NotFound(request.Id));
 
-        return dto with
-        {
-            Assets = [.. dto.Assets.Select(a => a with { Url = assets.GetAssetUrl(a.Url) })],
-        };
+        return AiStudioJobProjection.Present(dto, assets, localizer);
     }
 }

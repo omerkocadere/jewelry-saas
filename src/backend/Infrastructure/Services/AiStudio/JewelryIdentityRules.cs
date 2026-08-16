@@ -4,8 +4,10 @@ using KuyumSmart.Domain.AiStudio.Studio;
 namespace KuyumSmart.Infrastructure.Services.AiStudio;
 
 /// <summary>The hard jewelry rules that back the composer's two-channel output (spec §2, Motor v2): the product
-/// DESIGN lock and the closing geometry/no-people guard, both now emitted on the <c>system_prompt</c> channel
-/// (see <c>DirectionComposer.BuildSystemPrompt</c>) rather than folded into the creative prompt. Locks the
+/// DESIGN lock and the closing geometry/no-people guard, both emitted as their own layer (see
+/// <c>DirectionComposer.BuildSystemPrompt</c>) rather than folded into the creative prompt — whether that layer
+/// then travels as a real system field or gets merged back in front of the prompt is the model profile's call,
+/// and it differs by vendor. Locks the
 /// product's identity (metal, stones, proportions, engraving, texture, construction) but NOT its lighting,
 /// reflections or contact shadow — those are environmental and must adapt to the new scene, or the piece reads as
 /// pasted-on. No camera/pose language, and no "freeze the pixels" clause (that was the 5-dice + pasted-on root

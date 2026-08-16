@@ -134,8 +134,8 @@ public sealed class DirectionComposer : ISceneComposer
         // fragments ("Scene: X. Composition: Y. Lighting: Z."), which is the exact anti-pattern the guide opens
         // with: "a simple list of keywords won't cut it; you need to describe the scene narratively". Same six
         // values, same order of importance — only the grammar changed, so the planner contract is untouched.
-        // Aspect ratio is deliberately absent: it rides the model's own `aspect_ratio` request field (see
-        // NanoBananaEditModel), which is the documented channel for it, so repeating it here is noise.
+        // Aspect ratio is deliberately absent: every edit profile — both vendors' — sends it on the model's own
+        // `aspect_ratio` request field, which is the documented channel for it, so repeating it here is noise.
         return $"Using the provided photograph of the jewelry piece, restage it as a photorealistic {shotClause}, for a premium jewelry campaign. "
             + $"The setting is {brief.Direction.Sentence}. "
             + $"The scene is {p.Concept}, staged on {p.Surface}, framed {p.Composition}, in a palette of {p.ColorRelation}, styled with {p.PropApproach}, lit by {p.Lighting}. "
@@ -143,9 +143,14 @@ public sealed class DirectionComposer : ISceneComposer
             + $"{angleClause} {CameraClause} {Reframe}{userClause}";
     }
 
-    // system_prompt carries the identity/protection layer (higher-priority channel, NOT a guarantee). The
-    // metal-colour lock sits between identity and the end guard; it collapses to nothing (via the Where filter)
-    // for Unknown/Other colours, so no double space leaks into the joined prompt.
+    // The identity/protection layer, kept as its own string rather than inlined into the scene prose — so the
+    // model can weigh it as instruction rather than scenery (a higher-priority channel, NOT a guarantee).
+    // HOW that separation is realized is the provider's business and it differs by vendor: fal has a real
+    // `system_prompt` field, while kie exposes no system channel on any edit model, so KiePrompt.Merge folds
+    // this text into the single prompt IDENTITY FIRST — the creative half is what gets trimmed at the char cap,
+    // never the lock. Emitting it separately here is what lets both shapes exist without the composer knowing.
+    // The metal-colour lock sits between identity and the end guard; it collapses to nothing (via the Where
+    // filter) for Unknown/Other colours, so no double space leaks into the joined prompt.
     private static string BuildSystemPrompt(JewelryType type, MetalColour colour)
     {
         var parts = new[]

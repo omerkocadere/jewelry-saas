@@ -393,8 +393,14 @@
         @if (job.status === 'Failed') {
           <p-card>
             <h3 class="text-color mb-4 font-semibold">{{ t('aiStudio.step.result') }}</h3>
+            <!--
+              failureMessage is written for the jeweler and already localized by the backend, which resolves the
+              job's stored error code against the caller's language. It replaced failureReason — developer text
+              that reached shop owners as "AiStudio.Provider.AccountUnusable: The image provider account cannot
+              serve requests…" and is no longer on the contract at all.
+            -->
             <p-message severity="error" class="w-full">
-              {{ job.failureReason || t('aiStudio.renderFailed') }}
+              {{ job.failureMessage || t('aiStudio.renderFailed') }}
             </p-message>
             <button pButton [text]="true" class="mt-3" (click)="startOver()">
               <i class="pi pi-refresh"></i>

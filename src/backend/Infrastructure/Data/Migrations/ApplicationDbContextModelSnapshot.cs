@@ -313,6 +313,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("FailureReason")
                         .HasMaxLength(1024)
                         .HasColumnType("nvarchar(1024)");
@@ -360,6 +364,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Created")
+                        .HasFilter("[Status] <> 4 AND [Status] <> 5");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Created"), new[] { "Status" });
 
                     b.HasIndex("TenantId");
 

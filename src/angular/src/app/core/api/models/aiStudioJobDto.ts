@@ -6,12 +6,19 @@
  * OpenAPI spec version: v1
  */
 import type { AiStudioAssetDto } from './aiStudioAssetDto';
+import type { AiStudioChannel } from './aiStudioChannel';
+import type { AiStudioJobKind } from './aiStudioJobKind';
 import type { AiStudioJobStatus } from './aiStudioJobStatus';
 
 export interface AiStudioJobDto {
+  id: number;
   status: AiStudioJobStatus;
   /** @nullable */
-  failureReason?: string | null;
+  failureMessage?: string | null;
+  /** @nullable */
+  failureCode?: string | null;
+  channel: AiStudioChannel;
+  kind: AiStudioJobKind;
   variationCount: number;
   assets: AiStudioAssetDto[];
 }

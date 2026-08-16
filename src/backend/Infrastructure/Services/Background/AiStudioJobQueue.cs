@@ -11,5 +11,12 @@ public sealed class AiStudioJobQueue(IBackgroundJobClient backgroundJobs) : IAiS
 {
     public void Enqueue(int jobId) =>
         // Hangfire serializes the call by job id and substitutes a real CancellationToken at execution time.
-        backgroundJobs.Enqueue<IAiStudioJobRunner>(runner => runner.RunAsync(jobId, CancellationToken.None));
+        backgroundJobs.Enqueue<IAiStudioJobRunner>(runner =>
+            runner.RunAsync(jobId, false, CancellationToken.None)
+        );
+
+    public void EnqueueRedelivery(int jobId) =>
+        backgroundJobs.Enqueue<IAiStudioJobRunner>(runner =>
+            runner.RunAsync(jobId, true, CancellationToken.None)
+        );
 }

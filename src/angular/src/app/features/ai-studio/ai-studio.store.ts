@@ -132,7 +132,56 @@ export class AiStudioStore {
     this.destroyRef.onDestroy(() => {
       this.#destroyed = true;
       this.pollSub?.unsubscribe();
+      this.resumeSub?.unsubscribe();
     });
+
+    this.resumeActiveJob();
+  }
+
+  // ─── Resume ───────────────────────────────────────────────────────────────
+  private resumeSub?: Subscription;
+
+  /**
+   * Picks a render back up after the page lost its state. Everything that says "a render is running" —
+   * {@link job}, {@link busy}, {@link lastSubmitted} and the poll subscription itself — lives only in this
+   * store, and the store is component-scoped: a refresh, a new tab, or an app restart constructs a blank one
+   * while the job keeps running server-side and the credits stay spent. Worse, the job id never existed
+   * anywhere but the create response's callback, so nothing could poll for it again. The backend's
+   * `jobs/active` read is what breaks that: it hands back the caller's own in-flight job, which is enough to
+   * restore the indicators and re-enter the normal polling path.
+   *
+   * Best-effort by construction. Errors are suppressed rather than toasted (a recovery that failed leaves
+   * exactly the blank create screen the user would have seen anyway, so a red banner would only add noise),
+   * and no in-flight job simply means there is nothing to restore.
+   */
+  private resumeActiveJob(): void {
+    this.resumeSub = this.jobs
+      .getActiveJob({ context: new HttpContext().set(SUPPRESS_ERRORS, 'all') })
+      .subscribe({
+        next: (active) => {
+          // 204 → void: nothing of the caller's is running. Leave the create screen untouched.
+          if (!active) return;
+
+          // A submit fired while this read was in flight already owns the canvas — the user's fresh action
+          // outranks a restored one, and adopting here would strand that submit's poll.
+          if (this.busy() || this.job() != null) return;
+
+          this.job.set(active);
+          // Rebuilt from the job itself, not from a submit that happened in a page that no longer exists:
+          // count and channel shape the pending skeletons, kind tells the result card whether this is a
+          // Print/4K master rather than a variation set.
+          this.lastSubmitted.set({
+            count: active.variationCount,
+            isUpscale: active.kind === 'Upscale',
+            channel: active.channel,
+          });
+          this.busy.set(true);
+          this.startPolling(active.id);
+        },
+        error: () => {
+          // Deliberately silent — see the method doc.
+        },
+      });
   }
 
   /**
@@ -226,13 +275,14 @@ export class AiStudioStore {
   }
 
   /** Polls the job on a delayed schedule until terminal; clears busy and refreshes the balance when it settles.
-   *  No unsubscribe-the-prior-sub guard needed here — {@link dispatch}, this method's only caller, already
-   *  tore down any earlier poll before reaching this line. */
+   *  Two callers reach here — {@link dispatch} for a fresh submit and {@link resumeActiveJob} for a restored
+   *  one — so it tears down any earlier poll itself rather than trusting each caller to have done it. */
   private startPolling(jobId: number): void {
     // The create response outlived the page — see #destroyed. The job is queued and will finish server-side;
     // the user picks it up in the library.
     if (this.#destroyed) return;
 
+    this.pollSub?.unsubscribe();
     this.pollSub = pollJobUntilTerminal$(this.jobs, jobId).subscribe({
       next: (job) => this.job.set(job),
       // Persistent failure: the render likely succeeded server-side, so flag pollLost (UI points to library)

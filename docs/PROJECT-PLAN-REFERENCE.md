@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference
 
-**Last Updated**: August 15, 2026
+**Last Updated**: August 16, 2026
 
 The map: what exists, where it lives, and the decisions you can't read off the code. Depth lives in the
 specialist docs.
@@ -379,5 +379,14 @@ check modules inside a handler. **Status is computed at runtime, never stored**,
 
 **AI Studio** turns a product photo into creative-direction-driven variations, sold through a prepaid
 credit wallet. **Access needs both axes**: the `TenantModules.AiStudio` flag (403 if missing) *and* a
-positive credit balance (402 if empty). Domain in `Domain/AiStudio/`; orchestration on Hangfire; provider
-behind an `IAiImageProvider` seam (stub by default, fal.ai in production).
+positive credit balance (402 if empty). Domain in `Domain/AiStudio/`; orchestration on Hangfire.
+
+**Two image vendors sit behind the `IAiImageProvider` seam** — fal.ai and kie.ai — selected by
+`AiStudio:Provider` and switchable **without a restart** (every implementation is registered
+unconditionally; only the scoped factory reads the config value). The pipeline exists once in
+`QueuedImageProvider`; what differs per vendor is a thin `IAiImageDialect`.
+
+An in-flight render survives the client losing its state (`GET /api/ai-studio/jobs/active`), and
+`AiStudioJobSweeper` recovers jobs whose row committed but whose queue entry never did. A failed job stores
+`FailureCode` next to the developer-only `FailureReason`; **only the code leaves the server**, resolved
+through `ILocalizer` into a message in the caller's language.

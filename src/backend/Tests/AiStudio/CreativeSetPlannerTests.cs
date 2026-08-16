@@ -4,6 +4,8 @@ using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Infrastructure.Services.AiStudio;
 using Microsoft.Extensions.Options;
 
+using KuyumSmart.Infrastructure.Services.Background;
+
 namespace KuyumSmart.Tests.AiStudio;
 
 public class CreativeSetPlannerTests
@@ -101,10 +103,15 @@ public class CreativeSetPlannerTests
     [Fact]
     public async Task Throws_InsteadOfFallback_WhenThrowOnFailureIsSet()
     {
-        // Diagnostic mode (AiStudio:Planner:ThrowOnFailure=true): a planner failure must surface, not degrade.
+        // The DEFAULT (AiStudio:Planner:ThrowOnFailure=true): a planning failure fails the render rather than
+        // quietly shipping deterministic plans the jeweler pays for and publishes.
         var planner = new CreativeSetPlanner(new StubClient(null), StubOptions(throwOnFailure: true));
-        await Assert.ThrowsAsync<InvalidOperationException>(
+
+        var ex = await Assert.ThrowsAsync<AiStudioRenderException>(
             () => planner.PlanSetAsync(Request(count: 4), CancellationToken.None)
         );
+        // The CODE is what matters: it is stored on the job and resolved into the jeweler's own language, so a
+        // bare exception here would surface as the generic "unexpected error" card.
+        Assert.Equal(AiStudioErrors.ScenePlanningFailed.Code, ex.Error.Code);
     }
 }

@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 namespace KuyumSmart.Domain.AiStudio.Studio;
 
 /// <summary>
@@ -6,6 +8,85 @@ namespace KuyumSmart.Domain.AiStudio.Studio;
 /// </summary>
 public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
 {
+    /// <summary>
+    /// How long a job may sit <see cref="AiStudioJobStatus.Queued"/> before it counts as never delivered.
+    /// <para>
+    /// A Queued job is waiting on one thing only: a worker picking it up. The queue is notification-driven, so
+    /// that normally takes well under a second — this is already orders of magnitude past normal. What it
+    /// catches is the one failure nothing else can: when the process dies between this row's commit and its
+    /// enqueue, no queue entry exists to ever re-deliver it, so without a bound the job waits forever.
+    /// </para>
+    /// Deliberately far tighter than <see cref="StalledAfter"/>, and that distinction is the point: a job that
+    /// has never started is waiting on delivery, not on a render, so holding it to the render budget would make
+    /// the jeweler stare at a spinner for minutes over a job that was lost in the first second.
+    /// </summary>
+    public static readonly TimeSpan UnclaimedAfter = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// How long a job that HAS been claimed may go without finishing before it counts as stalled.
+    /// <para>
+    /// This one has to clear a real render: the provider poll timeout (<c>AiStudio:Queue:PollTimeoutSeconds</c>,
+    /// capped at 180s) plus source prepare, the concurrent variation downloads, re-encoding and asset uploads.
+    /// Cutting beneath that would cancel and refund work the jeweler is still waiting for, so the budget is
+    /// pinned to the poll-timeout ceiling by <c>AiStudioStalenessBudgetTests</c> — change either and that test
+    /// says which two disagree.
+    /// </para>
+    /// </summary>
+    public static readonly TimeSpan StalledAfter = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// True while nothing can have been enqueued for this job yet — it is either waiting for its source upload
+    /// to finish or has been committed but not yet picked up.
+    /// <para>
+    /// This is the ONLY set an age-based sweep may cancel. A job past these states was demonstrably delivered to
+    /// a worker, so age says nothing about whether it is stuck: it may be rendering perfectly well and merely
+    /// slow, and cancelling it destroys work the jeweler already paid for. Recovery for those belongs to
+    /// Hangfire's invisibility timeout, which fires on a worker that stopped renewing its lock rather than on a
+    /// clock.
+    /// </para>
+    /// </summary>
+    public bool IsPreQueue => Status is AiStudioJobStatus.Queued or AiStudioJobStatus.AwaitingSource;
+
+    /// <summary>
+    /// Whether this job has outlived the budget for whatever it is actually waiting on — delivery when still
+    /// <see cref="AiStudioJobStatus.Queued"/>, the render itself once claimed. Terminal jobs are not considered;
+    /// callers filter those out first.
+    /// </summary>
+    public bool IsPastBudget(DateTimeOffset now) =>
+        Created < now - (Status == AiStudioJobStatus.Queued ? UnclaimedAfter : StalledAfter);
+
+    /// <summary>
+    /// <see cref="IsPastBudget"/> as a query predicate, so the sweeper (which hunts abandoned jobs) and the
+    /// active-job query (which must not present one as running) can never disagree about where the line is —
+    /// they read the same rule rather than each rebuilding it from the constants.
+    /// </summary>
+    public static Expression<Func<AiStudioJob, bool>> PastBudget(DateTimeOffset now)
+    {
+        // Materialized outside the tree so EF sends two plain parameters instead of trying to translate the
+        // TimeSpan arithmetic itself.
+        var unclaimedCutoff = now - UnclaimedAfter;
+        var stalledCutoff = now - StalledAfter;
+
+        return job =>
+            job.Status == AiStudioJobStatus.Queued ? job.Created < unclaimedCutoff : job.Created < stalledCutoff;
+    }
+
+    /// <summary>
+    /// The complement of <see cref="PastBudget"/> — a job still plausibly progressing.
+    /// <para>Negated from that expression rather than written out with the comparisons flipped: a hand-mirrored
+    /// copy is a second place to edit when a budget changes, and the two can disagree while both still
+    /// compile.</para>
+    /// </summary>
+    public static Expression<Func<AiStudioJob, bool>> WithinBudget(DateTimeOffset now)
+    {
+        var pastBudget = PastBudget(now);
+
+        return Expression.Lambda<Func<AiStudioJob, bool>>(
+            Expression.Not(pastBudget.Body),
+            pastBudget.Parameters
+        );
+    }
+
     public int TenantId { get; set; }
 
     /// <summary>S3 key of the validated, normalized source image.</summary>
@@ -62,8 +143,21 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public decimal CreditsCharged { get; set; }
 
-    /// <summary>Developer-facing reason set when the job ends up <see cref="AiStudioJobStatus.Failed"/>.</summary>
+    /// <summary>Developer-facing reason set when the job ends up <see cref="AiStudioJobStatus.Failed"/>. Step-
+    /// tagged free text ("[render] AiStudio.Provider.TimedOut: …") for logs and support — NEVER shown to the
+    /// jeweler, and never sent to the client: it has carried raw vendor error bodies, S3 operation names and
+    /// model ids. Use <see cref="FailureCode"/> for anything user-facing.</summary>
     public string? FailureReason { get; set; }
+
+    /// <summary>
+    /// The <c>Error.Code</c> behind <see cref="FailureReason"/> ("AiStudio.Provider.AccountUnusable"), stored as
+    /// its own column so the user-facing message can be resolved at READ time, in the reader's own language.
+    /// <para>The runner cannot do that translation itself: it is a Hangfire background worker with no request and
+    /// therefore no <c>Accept-Language</c>. Freezing one language into the row at write time would also be wrong
+    /// the moment the jeweler switches languages. Storing the code and letting <c>ILocalizer</c> resolve it per
+    /// read is what makes the same row read correctly in tr, en and de.</para>
+    /// </summary>
+    public string? FailureCode { get; set; }
 
     public DateTimeOffset? CompletedAt { get; set; }
 
@@ -109,13 +203,16 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
         return result;
     }
 
-    /// <summary>Fails the job from any non-terminal state. Already-terminal jobs are rejected, so this is safe to call twice.</summary>
-    public Result Fail(string reason, DateTimeOffset now)
+    /// <summary>Fails the job from any non-terminal state. Already-terminal jobs are rejected, so this is safe to
+    /// call twice. Both halves of the diagnosis are required: <paramref name="code"/> is what the jeweler's
+    /// message is resolved from, <paramref name="reason"/> is what an engineer reads.</summary>
+    public Result Fail(string code, string reason, DateTimeOffset now)
     {
         if (Status is AiStudioJobStatus.Completed or AiStudioJobStatus.Failed)
             return Result.Failure(AiStudioErrors.InvalidStateTransition);
 
         Status = AiStudioJobStatus.Failed;
+        FailureCode = code;
         FailureReason = reason;
         CompletedAt = now;
         return Result.Success();

@@ -6,6 +6,7 @@ using KuyumSmart.Application.AiStudio.Studio.Delete;
 using KuyumSmart.Application.AiStudio.Studio.Download;
 using KuyumSmart.Application.AiStudio.Studio.Edit;
 using KuyumSmart.Application.AiStudio.Studio.Favorite;
+using KuyumSmart.Application.AiStudio.Studio.GetActiveJob;
 using KuyumSmart.Application.AiStudio.Studio.GetAsset;
 using KuyumSmart.Application.AiStudio.Studio.GetJob;
 using KuyumSmart.Application.AiStudio.Studio.ProductChanged;
@@ -81,6 +82,15 @@ public sealed class AiStudio : IEndpointGroup
             .MapGet(GetJob, "jobs/{id:int}")
             .Produces<AiStudioJobDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Recovery read: the create call hands the job id to the browser and nowhere else, so a refresh, a new
+        // tab or an app restart loses it and the studio page falls back to a blank create screen while the
+        // render is still running and already paid for. This is how the page finds its way back. Declared
+        // before "jobs/{id:int}" for readability only — the int constraint keeps the routes from colliding.
+        group
+            .MapGet(GetActiveJob, "jobs/active")
+            .Produces<AiStudioJobDto>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status204NoContent); // no in-flight job — the normal, quiet case
 
         // ===== Library (S4): browse / export / delete rendered variations =====
         group.MapGet(GetLibrary, "library").Produces<PaginatedList<AiStudioLibraryItemDto>>(StatusCodes.Status200OK);
@@ -207,6 +217,13 @@ public sealed class AiStudio : IEndpointGroup
     {
         var result = await mediator.Send(new GetAiStudioJobQuery(id), cancellationToken);
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Get the caller's in-flight render job so a reloaded page can resume polling")]
+    private static async Task<IResult> GetActiveJob(IMediator mediator, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetActiveAiStudioJobQuery(), cancellationToken);
+        return result.Match(job => job is null ? Results.NoContent() : Results.Ok(job), CustomResults.Problem);
     }
 
     [EndpointSummary("List the publishing channels (aspect, tier, credit cost) for the create flow")]

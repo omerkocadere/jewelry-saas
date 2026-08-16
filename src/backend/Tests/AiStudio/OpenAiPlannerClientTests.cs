@@ -1,12 +1,13 @@
-using System.Net;
-using System.Text;
-using System.Text.Json;
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Infrastructure.Services.AiStudio;
+using KuyumSmart.Tests.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using System.Net;
+using System.Text.Json;
+using System.Text;
 
 namespace KuyumSmart.Tests.AiStudio;
 
@@ -17,17 +18,6 @@ namespace KuyumSmart.Tests.AiStudio;
 public class OpenAiPlannerClientTests
 {
     private static CreativeSetRequest Req() => AiStudioTestData.SetRequest();
-
-    /// <summary>Always returns the same <see cref="AiStudioOptions"/> — sufficient for a unit test that never
-    /// hot-reloads config.</summary>
-    private sealed class StaticOptionsMonitor(AiStudioOptions value) : IOptionsMonitor<AiStudioOptions>
-    {
-        public AiStudioOptions CurrentValue { get; } = value;
-
-        public AiStudioOptions Get(string? name) => CurrentValue;
-
-        public IDisposable? OnChange(Action<AiStudioOptions, string?> listener) => null;
-    }
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
@@ -49,7 +39,7 @@ public class OpenAiPlannerClientTests
     private static OpenAiPlannerClient ClientWithHandler(HttpMessageHandler handler)
     {
         var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://api.openai.test") };
-        var options = new StaticOptionsMonitor(new AiStudioOptions { OpenAi = new OpenAiOptions { ApiKey = "test-key" } });
+        var options = new StaticOptionsMonitor<AiStudioOptions>(new AiStudioOptions { OpenAi = new OpenAiOptions { ApiKey = "test-key" } });
         return new OpenAiPlannerClient(httpClient, options, NullLogger<OpenAiPlannerClient>.Instance);
     }
 

@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Infrastructure.Services.AiStudio;
+using KuyumSmart.Tests.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -12,17 +13,6 @@ namespace KuyumSmart.Tests.AiStudio;
 public class AnthropicPlannerClientTests
 {
     private static CreativeSetRequest Req() => AiStudioTestData.SetRequest();
-
-    /// <summary>Always returns the same <see cref="AiStudioOptions"/> — sufficient for a unit test that never
-    /// hot-reloads config.</summary>
-    private sealed class StaticOptionsMonitor(AiStudioOptions value) : IOptionsMonitor<AiStudioOptions>
-    {
-        public AiStudioOptions CurrentValue { get; } = value;
-
-        public AiStudioOptions Get(string? name) => CurrentValue;
-
-        public IDisposable? OnChange(Action<AiStudioOptions, string?> listener) => null;
-    }
 
     /// <summary>Simulates <c>HttpClient.Timeout</c> firing: the handler throws <see cref="TaskCanceledException"/>
     /// — an <see cref="OperationCanceledException"/> — without the caller's <see cref="CancellationToken"/>
@@ -41,7 +31,7 @@ public class AnthropicPlannerClientTests
     )
     {
         var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://api.anthropic.test") };
-        var options = new StaticOptionsMonitor(
+        var options = new StaticOptionsMonitor<AiStudioOptions>(
             new AiStudioOptions
             {
                 Anthropic = new AnthropicOptions { ApiKey = apiKey! },
@@ -83,15 +73,14 @@ public class AnthropicPlannerClientTests
     }
 
     [Fact]
-    public async Task RequestPlansJsonAsync_Throws_WhenApiKeyMissing_AndThrowOnFailureSet()
+    public async Task RequestPlansJsonAsync_ReturnsNull_WhenApiKeyMissing()
     {
-        // ThrowOnFailure is the diagnostic escape hatch: it must surface the REAL cause (no key configured) from
-        // this client, not leave the orchestrator to report a generic "got 0 plans" — the whole point of the flag.
+        // The client is fail-soft ALWAYS: it reports "no plans" and never decides what that means. Whether a
+        // missing key degrades to deterministic plans or fails the render is CreativeSetPlanner's single call
+        // (AiStudio:Planner:ThrowOnFailure). Deciding it here too meant the client's own exception won the race
+        // and the jeweler got a generic "unexpected error" instead of the coded scene-planning message.
         var client = ClientWithHandler(new TimeoutHandler(), apiKey: "", throwOnFailure: true);
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            client.RequestPlansJsonAsync(Req(), CancellationToken.None)
-        );
-        Assert.Contains("AiStudio:Anthropic:ApiKey", ex.Message, StringComparison.Ordinal);
+        Assert.Null(await client.RequestPlansJsonAsync(Req(), CancellationToken.None));
     }
 }

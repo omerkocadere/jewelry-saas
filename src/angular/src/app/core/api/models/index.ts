@@ -14,6 +14,7 @@ export * from './aiStudioChannel';
 export * from './aiStudioChannelDto';
 export * from './aiStudioExportFormat';
 export * from './aiStudioJobDto';
+export * from './aiStudioJobKind';
 export * from './aiStudioJobStatus';
 export * from './aiStudioLibraryItemDto';
 export * from './aiStudioLikeStatRow';

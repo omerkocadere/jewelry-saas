@@ -145,6 +145,28 @@ export class AiStudioLibrary {
    */
   private readonly favoriteOverrides = signal(new Map<number, boolean>());
 
+  /**
+   * Ids removed from view without a `reload()`. `reload()` restarts accumulation at page 1 (see
+   * {@link TableState.accumulatedItems}) — right for an edit, but for this infinite-scroll grid it
+   * discards every page past the first and collapses the grid back down to one page's worth of
+   * tiles, which snaps the scrollbar to a position far above wherever the user had scrolled to.
+   * Hiding the row locally keeps every already-loaded page, and the scroll position, exactly where
+   * they were.
+   */
+  private readonly deletedAssetIds = linkedSignal<unknown, Set<number>>({
+    // Cleared whenever the criteria change, because that is exactly when the server re-queries from page 1 and
+    // its own `totalCount` already excludes these rows. Carrying the set across that boundary made `subtitle`
+    // subtract them a second time — and if the new filter never contained them, subtract rows that were never
+    // in the count at all. The stale count then stuck for the rest of the session.
+    source: this.criteria,
+    computation: () => new Set<number>(),
+  });
+
+  /** {@link library}'s accumulated items with locally-deleted ones filtered out. What the grid renders. */
+  protected readonly visibleItems = computed(() =>
+    this.library.accumulatedItems().filter((asset) => !this.deletedAssetIds().has(asset.id)),
+  );
+
   /** Initial page is still loading and nothing has been accumulated yet → show the skeleton grid. */
   protected readonly initialLoading = computed(
     () => this.library.status() === 'loading' && this.library.accumulatedItems().length === 0,
@@ -157,7 +179,7 @@ export class AiStudioLibrary {
    */
   protected readonly subtitle = computed(() => {
     const base = this.t('aiStudio.subtitle');
-    const total = this.library.totalCount();
+    const total = this.library.totalCount() - this.deletedAssetIds().size;
     return total > 0
       ? `${base}  ${this.t('aiStudio.library.totalGenerated', { count: total })}`
       : base;
@@ -377,12 +399,12 @@ export class AiStudioLibrary {
   }
 
   protected confirmDelete(asset: AiStudioLibraryItemDto): void {
-    // reload() restarts accumulation at page 1, so the deleted tile drops out of the grid — a
-    // page-preserving refresh would only append and leave the stale tile on screen.
-    this.confirm.confirmDelete(
-      () => this.client.deleteAsset(asset.id).pipe(tap(() => this.library.reload())),
-      { message: this.t('aiStudio.library.deleteConfirm') },
-    );
+    // Hides the tile locally instead of reload()ing — see `deletedAssetIds` for why a reload here
+    // would snap the infinite-scroll grid, and the user's scroll position, back to the top.
+    this.confirm.confirmDelete(() => this.client.deleteAsset(asset.id), {
+      message: this.t('aiStudio.library.deleteConfirm'),
+      onSuccess: () => this.deletedAssetIds.update((ids) => new Set(ids).add(asset.id)),
+    });
   }
 
   // ── Link to product ────────────────────────────────────────────────────────

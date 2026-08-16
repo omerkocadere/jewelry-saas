@@ -27,5 +27,14 @@ export class AiStudioGuide {
     injectModalHistory(this.visible);
   }
 
-  protected readonly photoTips = [1, 2, 3, 4, 5] as const;
+  // Ordered by how much each one moves the output, and every tip has to be one thing a shop owner can do while
+  // holding a phone — the ones that needed a setup (fold white card around the piece, add a black card so
+  // silver keeps its edge) were correct and got cut anyway, because a jeweler photographing stock will not
+  // build a rig per item. What survived: shoot close (a distant piece has no detail for the render to keep),
+  // shoot on white or light grey (a dark surface makes the phone raise exposure and blow the metal out; white
+  // metal mirrors a pure-white ground from every side and loses its edges, so tip 2 names grey for that case —
+  // it is the one negative-fill lesson that needs no rig), one kind of light (mixed lamps leave a cast no
+  // white balance can undo, and the metal colour detected here is locked for the whole render), and a point
+  // light for stones (a diffuse room gives facets nothing to flash from).
+  protected readonly photoTips = [1, 2, 3, 4, 5, 6] as const;
 }
