@@ -372,6 +372,38 @@ export class AiStudioService {
     });
   }
   /**
+   * @summary Get the caller's in-flight render job so a reloaded page can resume polling
+   */
+  getActiveJob<TData = AiStudioJobDto | void>(options?: HttpClientBodyOptions): Observable<TData>;
+  getActiveJob<TData = AiStudioJobDto | void>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getActiveJob<TData = AiStudioJobDto | void>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getActiveJob<TData = AiStudioJobDto | void>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/ai-studio/jobs/active`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/ai-studio/jobs/active`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/ai-studio/jobs/active`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
    * @summary List the tenant's rendered variation library (paged)
    */
   getLibrary<TData = PaginatedListOfAiStudioLibraryItemDto>(
@@ -677,6 +709,7 @@ export type CreateEditJobClientResult = NonNullable<number>;
 export type CreateUpscaleJobClientResult = NonNullable<number>;
 export type GetChannelsClientResult = NonNullable<AiStudioChannelDto[]>;
 export type GetJobClientResult = NonNullable<AiStudioJobDto>;
+export type GetActiveJobClientResult = NonNullable<AiStudioJobDto | void>;
 export type GetLibraryClientResult = NonNullable<PaginatedListOfAiStudioLibraryItemDto>;
 export type GetAssetClientResult = NonNullable<AiStudioAssetDto>;
 export type DeleteAssetClientResult = NonNullable<void>;

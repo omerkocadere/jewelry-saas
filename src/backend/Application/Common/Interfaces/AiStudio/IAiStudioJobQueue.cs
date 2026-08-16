@@ -13,4 +13,14 @@ public interface IAiStudioJobQueue
 {
     /// <summary>Schedules the render job identified by <paramref name="jobId"/> for background execution.</summary>
     void Enqueue(int jobId);
+
+    /// <summary>
+    /// Re-schedules a job the sweeper believes was never delivered — the row committed but its queue entry did
+    /// not, so nothing would ever pick it up.
+    /// <para>Separate from <see cref="Enqueue"/> because the runner MUST be able to tell the two apart. A job
+    /// sitting <c>Queued</c> past its budget looks identical whether its queue entry was lost or the worker pool
+    /// is simply saturated, and only the first deserves to be cancelled — cancelling the second destroys a
+    /// healthy render the jeweler already paid for.</para>
+    /// </summary>
+    void EnqueueRedelivery(int jobId);
 }
