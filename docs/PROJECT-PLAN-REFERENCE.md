@@ -390,4 +390,3 @@ An in-flight render survives the client losing its state (`GET /api/ai-studio/jo
 `AiStudioJobSweeper` recovers jobs whose row committed but whose queue entry never did. A failed job stores
 `FailureCode` next to the developer-only `FailureReason`; **only the code leaves the server**, resolved
 through `ILocalizer` into a message in the caller's language.
-it is derived from.

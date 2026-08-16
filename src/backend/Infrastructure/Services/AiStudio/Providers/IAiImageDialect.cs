@@ -91,7 +91,7 @@ public abstract record PollOutcome
 /// <para>
 /// It deliberately owns NO policy. Retry counts, deadlines, <see cref="Common.ResultBoundary"/> discipline,
 /// concurrency, stream ownership, image download and re-encoding all live exactly once, in
-/// <see cref="QueuedAiImageProvider"/> — which is what lets a second vendor be a few hundred lines of wire
+/// <see cref="QueuedImageProvider"/> — which is what lets a second vendor be a few hundred lines of wire
 /// dialect rather than a second copy of the pipeline.
 /// </para>
 /// </summary>

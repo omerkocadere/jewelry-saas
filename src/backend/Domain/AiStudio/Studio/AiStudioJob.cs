@@ -35,6 +35,19 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     public static readonly TimeSpan StalledAfter = TimeSpan.FromMinutes(5);
 
     /// <summary>
+    /// True while nothing can have been enqueued for this job yet — it is either waiting for its source upload
+    /// to finish or has been committed but not yet picked up.
+    /// <para>
+    /// This is the ONLY set an age-based sweep may cancel. A job past these states was demonstrably delivered to
+    /// a worker, so age says nothing about whether it is stuck: it may be rendering perfectly well and merely
+    /// slow, and cancelling it destroys work the jeweler already paid for. Recovery for those belongs to
+    /// Hangfire's invisibility timeout, which fires on a worker that stopped renewing its lock rather than on a
+    /// clock.
+    /// </para>
+    /// </summary>
+    public bool IsPreQueue => Status is AiStudioJobStatus.Queued or AiStudioJobStatus.AwaitingSource;
+
+    /// <summary>
     /// Whether this job has outlived the budget for whatever it is actually waiting on — delivery when still
     /// <see cref="AiStudioJobStatus.Queued"/>, the render itself once claimed. Terminal jobs are not considered;
     /// callers filter those out first.

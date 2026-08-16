@@ -271,9 +271,18 @@ Render işleri **Hangfire** ile yürütülür:
 
 - Job `null` → no-op (silinmiş).
 - `Completed`/`Failed` → no-op (idempotent re-delivery).
-- `Queued` **değil** (Validating/RemovingBackground/Rendering — yani worker yarı-yolda çökmüş) → `AiStudio.Render.Interrupted` ile **temiz fail + (çekildiyse) iade**. Takılı job kalmaz.
-- `Queued` ama bütçesini aşmış (`job.IsPastBudget`) → `AiStudio.Render.NeverStarted` ile fail, **çalıştırılmadan**. Bu iş hiç teslim edilmemiştir (aşağıdaki sweeper penceresi); render etmek yanlış olurdu: kuyumcu dakikalar önce vazgeçip aynı isteği yeniden göndermiş ve **onun için ödemiştir**, dolayısıyla bu render tek niyete ikinci kez fatura keser ve kimsenin istemediği görselleri kütüphaneye düşürür. Bu satırda ücret hiç çekilmediği için fail bedava — iade edilecek bir şey de yok.
-- `Queued` ve bütçe içinde → normal akış.
+**İki teslim türü ayrı değerlendirilir** — ve fark, işi fail etmenin güvenli olup olmadığını belirler.
+
+*Sweeper teslimi* (`redelivered: true`) yalnız **yaşa** bakılarak üretilmiştir:
+
+- Job `IsPreQueue` **değil** (Validating/RemovingBackground/Rendering) → **hiçbir şey yapmaz**, log'lar ve çıkar. Bu iş bir worker tarafından claim edilmiştir: ya hâlâ render ediyordur (dokunulmamalı), ya da öldüyse Hangfire kendi görünmezlik zamanaşımıyla onu `redelivered: false` olarak geri getirir.
+- `IsPreQueue` ve bütçe içinde → no-op (sweep ile pickup arasında yetişmiş).
+- `IsPreQueue` ve bütçeyi aşmış → `Queued` ise `AiStudio.Render.NeverStarted`, `AwaitingSource` ise `AiStudio.Render.SourceUploadIncomplete` ile fail. Render etmek yanlış olurdu: kuyumcu dakikalar önce vazgeçip aynı isteği yeniden göndermiş ve **onun için ödemiştir**. Bu satırda ücret hiç çekilmediği için fail bedava.
+
+*Normal teslim* (Hangfire'ın kendi dağıtımı — ilk pickup ya da çökme sonrası yeniden dağıtım):
+
+- `Queued` **değil** → `AiStudio.Render.Interrupted` ile **temiz fail + (çekildiyse) iade**. Burada güvenli, çünkü yaşa değil Hangfire'ın kilit yenilemeyi bırakmış olmasına dayanıyor.
+- `Queued` → normal akış.
 
 `OperationCanceledException` (shutdown) yukarı fırlatılır → Hangfire işi yeniden kuyruğa alır → bir sonraki pickup'ta guard onu interrupted olarak kapatır. İş hataları (provider/storage) yakalanır, domain'de `Fail`+iade edilir, **yeniden fırlatılmaz** (Hangfire failed-list'i sadece gerçek altyapı hataları için temiz kalır).
 
@@ -281,7 +290,9 @@ Render işleri **Hangfire** ile yürütülür:
 
 Guard yalnızca Hangfire işi **yeniden dağıttığında** çalışır. Bir pencerede kuyruk kaydı hiç oluşmaz: job satırının commit'i (`SaveChangesAsync`) ile `IAiStudioJobQueue.Enqueue` **iki ayrı yazma**, ve arada proses ölürse commit edilmiş bir job'a hiçbir kuyruk kaydı karşılık gelmez — kimse ona bir daha bakmaz, kullanıcının istediği render sessizce hiç olmaz.
 
-`AiStudioJobSweeper` (singleton `BackgroundService`, 1 dk tick + **açılışta bir tur**, `IgnoreQueryFilters()`) bütçesini aşmış terminal-olmayan işleri bulup **yalnızca yeniden kuyruğa atar** — fail/iade/silme yapmaz. Yapamaz da: şemada "bu iş kuyruğa ulaştı mı" diye bir bilgi yok, elindeki tek dürüst ifade "bu satır bitmemiş ve bütçesini aşmış, buna bir daha bakılsın". Sonucu runner'ın guard'ları verir — hiç başlamamış iş ücretsiz fail, hattın ortasında kalmış olan fail+iade — böylece iade ve S3 temizliği tek nüsha (`FailJobAsync`) kalır. Çift enqueue riskini `AiStudioJob.RowVersion` claim'i kapatıyor.
+`AiStudioJobSweeper` (singleton `BackgroundService`, 1 dk tick + **açılışta bir tur**, `IgnoreQueryFilters()`) bütçesini aşmış **kuyruk-öncesi** (`Queued` / `AwaitingSource`) işleri bulup **yalnızca yeniden kuyruğa atar** — fail/iade/silme yapmaz.
+
+> **Neden yalnız bu iki durum (2026-08-16 düzeltmesi).** Sweep başta *bütün* terminal-olmayan durumları tarıyordu. `StalledAfter`'ı aşan sağlıklı bir render bu yüzden yeniden kuyruğa giriyor, runner da `Queued` olmayan her işi "kesilmiş" sayıp **hâlâ render eden worker'ın altından** işi fail edip iade ediyordu. Bozuk bir şey yoktu; iş sadece yavaştı. Yaş ancak hiçbir worker'ın işi tutamayacağı durumlarda "kayıp" demektir — bu ikisinde öyledir, diğerlerinde değil. Her iş **bir kez** yeniden teslim edilir (in-memory set); aksi halde sweep her tick'te aynı id'yi tekrar kuyruğa atıp gecikmeye sebep olan doluluğu daha da artırırdı. Yapamaz da: şemada "bu iş kuyruğa ulaştı mı" diye bir bilgi yok, elindeki tek dürüst ifade "bu satır bitmemiş ve bütçesini aşmış, buna bir daha bakılsın". Sonucu runner'ın guard'ları verir — hiç başlamamış iş ücretsiz fail, hattın ortasında kalmış olan fail+iade — böylece iade ve S3 temizliği tek nüsha (`FailJobAsync`) kalır. Çift enqueue riskini `AiStudioJob.RowVersion` claim'i kapatıyor.
 
 Tarama tam tablo değil: `AiStudioJobConfiguration` bu sorgu için **filtreli** bir indeks tanımlar (`IX_AiStudioJobs_Created`, `HasFilter("[Status] <> 4 AND [Status] <> 5")`). Tablo hiç budanmadan büyürken "bitmemiş" geçici bir durum olduğundan indeks tasarım gereği neredeyse hep boş kalır — o an uçuşta olan birkaç satır. Tick'in bu kadar sık olabilmesinin sebebi bu. **Uyarı:** filtreli indeks yüzünden `AiStudioJobs`'a **ham SQL ile yazarken** `QUOTED_IDENTIFIER ON` gerekir (sqlcmd'de `-I`); EF her zaman ON gönderdiği için uygulama etkilenmez, harici script'ler etkilenir.
 

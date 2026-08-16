@@ -92,7 +92,7 @@ public sealed class FalMaiImageEditProfile : IImageModelProfile
     public bool CanHandle(string modelId) => modelId.Contains("mai-image", StringComparison.OrdinalIgnoreCase);
 
     // A WebP input trips the same misleading 422 as the unsupported knobs — the failure is the image,
-    // mis-reported on the prompt field (see the PNG-superset note in QueuedAiImageProvider).
+    // mis-reported on the prompt field (see the PNG-superset note in QueuedImageProvider).
     public bool AcceptsWebpInput => false;
 
     public bool AcceptsInlineImageData => true;

@@ -81,7 +81,14 @@ public sealed partial class AiStudioJobSweeper(
             var strandedIds = await dbContext
                 .AiStudioJobs.AsNoTracking()
                 .IgnoreQueryFilters()
-                .Where(job => job.Status != AiStudioJobStatus.Completed && job.Status != AiStudioJobStatus.Failed)
+                // ONLY the two pre-queue states. A job that reached Validating or beyond was demonstrably
+                // delivered, so its recovery belongs to Hangfire's invisibility timeout, not to an age-based
+                // sweep — and re-delivering it would ask the runner to judge a job another worker may be
+                // actively rendering. The runner refuses that anyway, but not enqueueing it keeps the recovery
+                // path from adding load to the saturated queue that usually caused the delay.
+                .Where(job =>
+                    job.Status == AiStudioJobStatus.Queued || job.Status == AiStudioJobStatus.AwaitingSource
+                )
                 .Where(AiStudioJob.PastBudget(timeProvider.GetUtcNow()))
                 .Select(job => job.Id)
                 .ToListAsync(cancellationToken);

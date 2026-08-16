@@ -62,9 +62,47 @@ public sealed partial class AiStudioJobRunner(
         if (job.Status is AiStudioJobStatus.Completed or AiStudioJobStatus.Failed)
             return;
 
-        // Re-entrancy guard: a non-Queued, non-terminal job means a previous attempt was interrupted mid-flight
-        // (worker crash/shutdown). The forward-only lifecycle can't safely resume partial state, so fail it
-        // cleanly and refund any charge.
+        var now = timeProvider.GetUtcNow();
+
+        // The two deliveries are NOT interchangeable, and the difference decides whether failing a job is safe.
+        //
+        // A sweeper delivery is manufactured from AGE alone. The sweeper cannot see Hangfire's queue, so it
+        // cannot tell a job whose queue entry was lost from one merely waiting behind a saturated worker pool —
+        // and worse, a job it swept while Queued can be claimed by a real worker in the gap before this
+        // invocation runs. So a sweeper delivery may only act on the two PRE-QUEUE states, the only ones where
+        // no Hangfire entry can exist. Anything further along already belongs to a worker: either that worker is
+        // still rendering (leave it alone) or it died, and Hangfire's own redelivery brings the job back here
+        // with redelivered:false, where the interrupted guard below is the correct answer.
+        if (redelivered)
+        {
+            if (!job.IsPreQueue)
+            {
+                LogSweptJobAlreadyClaimed(job.Id, job.Status.ToString());
+                return;
+            }
+
+            // It caught up between the sweep and this pickup — nothing was lost after all.
+            if (!job.IsPastBudget(now))
+                return;
+
+            // Abandoned request. Rendering it now would be worse than dropping it: the jeweler stopped watching
+            // and has almost certainly re-submitted — and paid for — the same request, so this render would bill
+            // a second time for one intent and drop images nobody asked for into their library. Nothing was
+            // charged on this row, so failing it costs the tenant nothing.
+            var (stranded, strandedStep) = job.Status is AiStudioJobStatus.AwaitingSource
+                ? (AiStudioErrors.SourceUploadIncomplete, "source-upload")
+                : (AiStudioErrors.RenderNeverStarted, "never-started");
+
+            LogJobNeverStarted(job.Id, job.TenantId, (now - job.Created).TotalMinutes);
+            await FailJobAsync(jobId, stranded, AiStudioRenderException.Describe(stranded, strandedStep));
+            return;
+        }
+
+        // Re-entrancy guard: on a NORMAL delivery, a non-Queued, non-terminal job means a previous attempt was
+        // interrupted mid-flight (worker crash/shutdown) and Hangfire has redelivered it after its invisibility
+        // timeout. The forward-only lifecycle can't safely resume partial state, so fail it cleanly and refund
+        // any charge. Safe here precisely because it is NOT age-based: Hangfire only redelivers once the previous
+        // worker stopped renewing its lock.
         if (job.Status != AiStudioJobStatus.Queued)
         {
             // AwaitingSource is not an interrupted RENDER — nothing was ever rendered. It is a create that died
@@ -76,29 +114,6 @@ public sealed partial class AiStudioJobRunner(
 
             LogJobInterrupted(job.Id, job.TenantId, job.Status.ToString());
             await FailJobAsync(jobId, error, AiStudioRenderException.Describe(error, step));
-            return;
-        }
-
-        // Abandoned-request guard: a Queued job past AiStudioJob.UnclaimedAfter whose delivery the sweeper had to
-        // manufacture was never delivered at all — the process died between the row's commit and its enqueue.
-        // Rendering it now would be worse than dropping it: the jeweler stopped watching and has almost certainly
-        // re-submitted — and paid for — the same request, so this render would bill a second time for one intent
-        // and drop images nobody asked for into their library. Nothing was charged on this row, so failing it
-        // costs the tenant nothing.
-        //
-        // `redelivered` is what makes this safe. Age ALONE cannot distinguish a lost job from a merely queued
-        // one: Hangfire runs a bounded worker pool on one shared queue and a single render legitimately occupies
-        // a worker for up to PollTimeoutSeconds, so under load a perfectly healthy job waits past the budget and
-        // would have been cancelled here — destroying paid work that was never lost at all.
-        var now = timeProvider.GetUtcNow();
-        if (redelivered && job.IsPastBudget(now))
-        {
-            LogJobNeverStarted(job.Id, job.TenantId, (now - job.Created).TotalMinutes);
-            await FailJobAsync(
-                jobId,
-                AiStudioErrors.RenderNeverStarted,
-                AiStudioRenderException.Describe(AiStudioErrors.RenderNeverStarted, "never-started")
-            );
             return;
         }
 
@@ -768,6 +783,15 @@ public sealed partial class AiStudioJobRunner(
         "AiStudioJobRunner: job {JobId} (tenant {TenantId}) failed; marking Failed — {Reason}"
     )]
     private partial void LogJobFailed(Exception exception, int jobId, int tenantId, string reason);
+
+    /// <summary>Information, not Warning: the sweeper re-delivering a job a worker has since claimed is the
+    /// EXPECTED outcome under load, not a fault. It is logged at all only so a flood of these points at a
+    /// saturated worker pool — the condition that makes the sweeper fire on healthy jobs in the first place.</summary>
+    [LoggerMessage(
+        LogLevel.Information,
+        "AiStudioJobRunner: swept job {JobId} was already claimed (now {Status}); leaving it to the worker that owns it."
+    )]
+    private partial void LogSweptJobAlreadyClaimed(int jobId, string status);
 
     [LoggerMessage(
         LogLevel.Information,

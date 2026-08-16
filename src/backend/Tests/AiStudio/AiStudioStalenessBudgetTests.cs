@@ -128,4 +128,46 @@ public class AiStudioStalenessBudgetTests
         Assert.Equal(job.IsPastBudget(now), pastBudget);
         Assert.NotEqual(pastBudget, withinBudget);
     }
+
+    /// <summary>
+    /// The set an age-based sweep may cancel is exactly the two PRE-QUEUE states — and this test exists because
+    /// getting it wrong is silent and expensive.
+    /// <para>
+    /// The sweep originally matched every non-terminal status. A render that legitimately ran past
+    /// <see cref="AiStudioJob.StalledAfter"/> was therefore re-delivered, and the runner — which treated any
+    /// non-Queued job as an interrupted one — failed and refunded it out from under the worker still producing
+    /// it. Nothing was broken; the job was just slow. Age can only mean "stranded" while no worker can possibly
+    /// hold the job, which is true of these two states and false of every other.
+    /// </para>
+    /// </summary>
+    [Theory]
+    [InlineData(AiStudioJobStatus.Queued, true)]
+    [InlineData(AiStudioJobStatus.AwaitingSource, true)]
+    [InlineData(AiStudioJobStatus.Validating, false)]
+    [InlineData(AiStudioJobStatus.RemovingBackground, false)]
+    [InlineData(AiStudioJobStatus.Rendering, false)]
+    public void OnlyPreQueueStates_MayBeCancelledByAnAgeBasedSweep(AiStudioJobStatus status, bool expected) =>
+        Assert.Equal(expected, new AiStudioJob { Status = status }.IsPreQueue);
+
+    /// <summary>Every non-terminal status is accounted for above, so a status added later cannot quietly inherit
+    /// "cancellable by age" — the default a bare enum member would otherwise get.</summary>
+    [Fact]
+    public void EveryNonTerminalStatus_IsClassifiedByThePreQueueRule()
+    {
+        AiStudioJobStatus[] classified =
+        [
+            AiStudioJobStatus.Queued,
+            AiStudioJobStatus.AwaitingSource,
+            AiStudioJobStatus.Validating,
+            AiStudioJobStatus.RemovingBackground,
+            AiStudioJobStatus.Rendering,
+        ];
+
+        var nonTerminal = Enum.GetValues<AiStudioJobStatus>()
+            .Where(s => s is not (AiStudioJobStatus.Completed or AiStudioJobStatus.Failed))
+            .Order()
+            .ToArray();
+
+        Assert.Equal(classified.Order().ToArray(), nonTerminal);
+    }
 }
