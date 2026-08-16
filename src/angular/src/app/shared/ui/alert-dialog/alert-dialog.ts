@@ -32,6 +32,11 @@ export class AlertDialog {
   readonly header = input.required<string>();
   readonly message = input.required<string>();
 
+  /** Forwarded to {@link AppDialog.width}. Confirm dialogs are a couple of sentences and a button
+   *  pair — the global message dialog's wider default (validation lists, dev-mode stack traces)
+   *  left every confirm ("Silinsin mi?") sitting in a panel far wider than its content. */
+  readonly width = input('max-w-md sm:max-w-lg lg:max-w-2xl');
+
   /** An explicit icon wins over the severity's own — confirm configs can override it. */
   readonly icon = input<string>();
 
