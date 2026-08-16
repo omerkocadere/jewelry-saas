@@ -113,8 +113,11 @@ export class AiStudioInspirationAdmin {
   protected confirmDelete(row: AiStudioInspirationAdminDto): void {
     this.confirm.confirmDelete(() => this.api.deleteInspiration(row.id), {
       message: this.t('aiStudioInspirations.deleteMessage'),
+      // reload(), not refresh(): the grid is lazy + paginated, so removing a row shrinks the result set.
+      // refresh() would re-request the same offset, and deleting the last row of the last page would land
+      // the curator on an empty page with no way back. TableState draws exactly this line.
       successMessage: this.t('aiStudioInspirations.deleted'),
-      onSuccess: () => this.table.refresh(),
+      onSuccess: () => this.table.reload(),
     });
   }
 

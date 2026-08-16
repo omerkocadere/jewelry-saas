@@ -34,8 +34,12 @@ public sealed class AiStudioInspirationConfiguration : IEntityTypeConfiguration<
         builder.HasIndex(i => new { i.IsActive, i.CreativeDirectionKey, i.UseCount }).IsDescending(false, false, true);
 
         // One inspiration per source asset. Makes "promote twice" a database guarantee rather than a check the
-        // handler can lose a race to. Filtered so purged-source rows (SourceAssetId null) and soft-deleted rows
-        // don't consume the slot — a curator must be able to re-promote an asset they de-listed by mistake.
+        // handler can lose a race to. Filtered so purged-source rows (SourceAssetId null) and DELETED rows don't
+        // consume the slot — a curator who removed an inspiration can promote that asset again.
+        //
+        // De-listing is NOT deletion and deliberately keeps the slot: the row still exists, still resolves for
+        // the jobs that used it, and the way back is to publish it again (SetActive) — not to promote a second
+        // copy of the same image.
         builder.HasIndex(i => i.SourceAssetId).IsUnique().HasFilter("[SourceAssetId] IS NOT NULL AND [IsDeleted] = 0");
     }
 }

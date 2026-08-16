@@ -231,10 +231,13 @@ internal sealed partial class CreateAiStudioJobCommandHandler(
             ? JewelryTypeResolver.FromCategoryCode(productSource.CategoryCode)
             : JewelryType.Unknown;
 
-    /// <summary>Recipe-reuse takes the creative direction key from the source asset's job (works even if the
-    /// direction was later deactivated). Otherwise validates the client-picked key against the catalog; blank
-    /// resolves to the hidden "auto" direction, which is exempt from the active check by design (the seeder
-    /// always creates it inactive).</summary>
+    /// <summary>
+    /// Three paths, in precedence order. <b>Gallery reproduce</b> and <b>recipe-reuse</b> both take the creative
+    /// direction key as PROVENANCE — from the inspiration, or from the source asset's job — and neither is
+    /// re-checked against the catalog, so both keep working after the direction is deactivated. Only the third
+    /// path validates: a client-picked key is checked against the catalog, and blank resolves to the hidden
+    /// "auto" direction, itself exempt from the active check by design (the seeder always creates it inactive).
+    /// </summary>
     private async Task<Result<string>> ResolveDirectionAsync(
         CreateAiStudioJobCommand request,
         CancellationToken cancellationToken

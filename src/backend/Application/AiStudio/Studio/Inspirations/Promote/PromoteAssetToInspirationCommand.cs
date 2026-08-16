@@ -107,13 +107,24 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
             dbContext.AiStudioInspirations.Add(inspiration);
             await dbContext.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException) when (inspiration.SourceAssetId is not null)
+        catch (DbUpdateException)
         {
-            // The filtered unique index on SourceAssetId rejected a promote that slipped past the pre-check
-            // above — two curators, or one double-submitted dialog. That index exists precisely to close this
-            // race, so translate it to the 409 the endpoint declares instead of letting it surface as a 500.
             await assets.DeleteAsync(inspiration.AssetKey, CancellationToken.None);
-            return Result.Failure<int>(AiStudioInspirationErrors.AlreadyPromoted(request.SourceAssetId));
+
+            // WHICH DbUpdateException was it? Ask the database rather than the exception. Sniffing SQL error
+            // numbers (2601/2627) would drag the provider into the Application layer, and an exception filter on
+            // the request cannot tell the two apart at all — SourceAssetId is a non-nullable int on the command,
+            // so any predicate over it is a constant. A row present now means the filtered unique index caught
+            // the race it exists to close (two curators, or one double-submitted dialog) and 409 is the declared
+            // answer; anything else is a real write failure and must not be dressed up as "already promoted".
+            var lostTheRace = await dbContext.AiStudioInspirations.AnyAsync(
+                i => i.SourceAssetId == request.SourceAssetId,
+                CancellationToken.None
+            );
+            if (lostTheRace)
+                return Result.Failure<int>(AiStudioInspirationErrors.AlreadyPromoted(request.SourceAssetId));
+
+            throw;
         }
         catch
         {
