@@ -1,6 +1,6 @@
-using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Reports.GetSalesReport;
 using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Tests.Reports;
@@ -25,35 +25,7 @@ namespace KuyumSmart.Tests.Reports;
 /// </remarks>
 public class SalesProjectionTests
 {
-    /// <summary>Enough of an <see cref="ICurrentUser"/> for the tenant query filter to compose.</summary>
-    private sealed class TenantUser : ICurrentUser
-    {
-        public int? UserId => 1;
-        public string? UserName => "test";
-        public string? Email => "test@example.com";
-        public string? FirstName => "Test";
-        public string? LastName => "User";
-        public string? PhoneNumber => null;
-        public IEnumerable<string> Roles => ["TenantAdmin"];
-        public bool IsAuthenticated => true;
-        public bool IsTenantAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsStoreStaff => false;
-        public bool IsStockOfficer => false;
-        public int? TenantId => 1;
-        public int? StoreId => null;
-        public int? ImpersonatorId => null;
-    }
-
-    private static ApplicationDbContext CreateContext()
-    {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            // Never connected to — ToQueryString only needs the provider to build SQL.
-            .UseSqlServer("Server=(local);Database=none;Trusted_Connection=True;TrustServerCertificate=True")
-            .Options;
-
-        return new ApplicationDbContext(options, new TenantUser());
-    }
+    private static ApplicationDbContext CreateContext() => ModelOnlyContext.Create();
 
     /// <summary>The daily grain: group by calendar day, sum the two weights.</summary>
     private static string DailySql(ApplicationDbContext db) =>
