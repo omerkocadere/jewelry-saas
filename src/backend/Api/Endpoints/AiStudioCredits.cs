@@ -8,8 +8,9 @@ using KuyumSmart.Application.AiStudio.Credits.Purchase;
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
-/// AI Studio prepaid credit wallet: package catalog (SuperAdmin CRUD), manual purchase recording,
-/// and per-tenant balance + ledger views.
+/// AI Studio prepaid credit wallet: read-only package catalog, manual purchase recording, SuperAdmin gifts,
+/// and per-tenant balance + ledger views. Packages are seeded, not managed here — there is no write endpoint
+/// for them.
 /// </summary>
 public sealed class AiStudioCredits : IEndpointGroup
 {
