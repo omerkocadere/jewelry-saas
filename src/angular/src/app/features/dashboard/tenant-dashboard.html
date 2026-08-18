@@ -19,6 +19,22 @@
         [placeholder]="t('reports.storeFilter')"
         [style]="{ minWidth: '200px' }"
       />
+
+      <!-- Reloads both halves at once — they are two requests, but one button, because "is this
+           screen current?" is a single question to the reader. Disabled while either is in flight so
+           a second click cannot stack another pair of requests on top. -->
+      <button
+        pButton
+        iconOnly
+        severity="secondary"
+        [outlined]="true"
+        [pTooltip]="t('common.refresh')"
+        tooltipPosition="bottom"
+        [disabled]="isRefreshing()"
+        (click)="refresh()"
+      >
+        <i class="pi pi-refresh" [class.pi-spin]="isRefreshing()"></i>
+      </button>
     </ng-template>
   </app-page-header>
 

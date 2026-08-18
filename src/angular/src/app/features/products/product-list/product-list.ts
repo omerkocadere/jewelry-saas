@@ -351,6 +351,8 @@ export class ProductList {
   // via infinite-scroll accumulation rather than per-page paginator clicks — fewer,
   // larger fetches reduce round-trips while scrolling. Both reload() to start clean
   // at page 1 so accumulatedItems() doesn't carry over stale pages from the other view.
+  // Explicit here, unlike the tab strips elsewhere: `params` never reads `viewMode`, so
+  // the query TableState links `first` to does not change when the view does.
   protected setView(mode: 'table' | 'grid'): void {
     if (this.viewMode() === mode) return;
     this.viewMode.set(mode);
@@ -481,7 +483,10 @@ export class ProductList {
         params: (f, page): GetProductsParams => ({ ...page, ...this.productFilters(f) }),
         fetch: (params) => this.productsClient.getProducts(params),
       })
-      .withSelection();
+      .withSelection()
+      // The grid renders accumulatedItems, the table renders items — so what the filter panel's
+      // refresh button has to do differs between the two views this one state feeds.
+      .withInfiniteScroll(() => this.viewMode() === 'grid');
   }
 
   canEditProduct(product: ProductSummaryDto): boolean {

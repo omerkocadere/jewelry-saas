@@ -388,11 +388,9 @@ export class InventoryScanReport {
   }
 
   selectCategory(category: InventoryScanProductType): void {
+    // The tab is read inside `params`, so both the refetch and the return to page one follow from
+    // this one write — TableState links `first` to the whole query, not to the filters alone.
     this.activeScanType.set(category);
-    // The tab is read inside `params`, so the refetch is automatic — but `first` is linked to the
-    // *filter* criteria, and a tab switch is not a filter change. Without this, leaving page 3 of
-    // Found for a five-row Missing list asks the server for page 3 of it and shows an empty table.
-    this.productsTable.first.set(0);
     // Clear the Surplus-only filters on the way out so they don't come back when the user returns.
     // The table still fetches once: the request this produces is unchanged, because those two
     // fields are already dropped outside Surplus.

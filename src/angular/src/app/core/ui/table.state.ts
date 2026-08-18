@@ -62,6 +62,14 @@ const DEFAULT_DEBOUNCE_MS = 500;
 const DEFAULT_PAGE_SIZE = 10;
 
 /**
+ * The paging argument `#query` hands to `params`: a constant, so what comes back varies only with
+ * *what* is being queried. Holding `OrderBy` and `PageSize` still is the point — PrimeNG already
+ * resets the page on sort (`resetPageOnSort`, on by default), and rows-per-page is not a change of
+ * question. These values are never sent anywhere.
+ */
+const FIXED_PAGE: PageParams = { PageNumber: 1, PageSize: 1 };
+
+/**
  * One definition of "no filter", shared by the comparison, by what gets sent, and — through
  * `isFilterValueActive` — by the badge count. Written separately it drifted on `[]`: the badge
  * counted a cleared multiselect as unset while the request still carried it.
@@ -125,7 +133,8 @@ type ErasedSource<TDto> = TableSource<TDto, unknown, Record<string, unknown>>;
  * Lazy table state for PrimeNG: paging, sorting, debounced filtering, selection.
  *
  * One `rxResource` reads all of it. Its `params` calls your `params` function, so signals you read
- * there are tracked too — filtering by a route id or a view-mode signal needs no manual refetch.
+ * there are tracked too — narrowing by a route id, a tab or a view-mode signal needs neither a
+ * manual refetch nor a manual page reset; see {@link TableState.first}.
  *
  * Uses the generated service methods, not the generated `get*Resource()` helpers: those own their
  * params signal, and a resource can only skip a request when `params` itself returns `undefined`.
@@ -167,9 +176,78 @@ type ErasedSource<TDto> = TableSource<TDto, unknown, Record<string, unknown>>;
 export class TableState<TDto> {
   readonly #injector = inject(Injector);
 
-  /** 0-based row offset, two-way bound to `<p-table [(first)]>`. Resets when filters change. */
+  // ── wiring: set once by connectSource / with* / attachTable ──────────────
+
+  readonly #source = signal<ErasedSource<TDto> | null>(null);
+
+  /**
+   * The consumer renders {@link accumulatedItems} rather than {@link items}. Set by
+   * {@link withInfiniteScroll} and read only by {@link refresh}, at click time — so a plain
+   * predicate is enough here, with no signal machinery behind it.
+   */
+  #infiniteScroll: () => boolean = () => false;
+
+  #idSelector: (item: TDto) => string | number = (item) =>
+    (item as Record<string, unknown>)['id'] as string | number;
+
+  #tableRef?: Table;
+
+  // ── what is being asked for ──────────────────────────────────────────────
+
+  /** Set by `connectSource`. `debounced()` resolves its first value immediately, so the initial
+   * load carries a pre-seeded form's values rather than waiting out the debounce. */
+  readonly #debouncedCriteria = signal<Resource<Record<string, unknown>> | null>(null);
+  readonly #debouncedValues = computed(() => this.#debouncedCriteria()?.value() ?? {});
+
+  /** So FilterPanel can name the threshold in its message. Read off the source rather than copied
+   *  out of it, so the two cannot disagree. */
+  readonly minLengthValue = computed(() => this.#source()?.minLength ?? 0);
+
+  /** A text filter is non-empty but below `minLength`. FilterPanel shows a chip for this. */
+  readonly shortCriteriaWarning = computed(() =>
+    hasTooShortText(this.#debouncedValues(), this.minLengthValue()),
+  );
+
+  /** How many filters are set. Reads the undebounced source so the badge updates instantly. */
+  readonly activeFilterCount = computed(() => {
+    const criteria = this.#source()?.criteria;
+    return criteria ? countActive(criteria(), this.minLengthValue()) : 0;
+  });
+
+  /**
+   * Criteria as sent to the API: debounced, with empty keys dropped. Holds the last applied values
+   * while a text filter is below `minLength`, so the list stays put instead of emptying.
+   *
+   * `equal` because the computation reads `minLengthValue` too, and that must not re-run this into
+   * a new object — {@link #query} is rebuilt, and `first` reset, whenever this changes.
+   */
+  readonly #criteria = linkedSignal<Record<string, unknown>, Record<string, unknown>>({
+    source: this.#debouncedValues,
+    computation: (values, previous) =>
+      hasTooShortText(values, this.minLengthValue()) ? (previous?.value ?? {}) : stripEmpty(values),
+    equal: deepEqual,
+  });
+
+  /**
+   * The request with its paging held still: every filter, plus every signal `params` reads on its
+   * own — a tab, a view mode, a route id. In other words, *what* is being asked for, never which
+   * page of it.
+   *
+   * {@link first} links to this rather than to the criteria alone, so narrowing the result set
+   * always starts back at page one and no screen has to remember to say so. Nothing here reads the
+   * response, so linking the offset to it closes no cycle.
+   */
+  readonly #query = computed(
+    () => this.#source()?.params(this.#criteria() as Criteria<Record<string, unknown>>, FIXED_PAGE),
+    { equal: deepEqual },
+  );
+
+  // ── which page of it ─────────────────────────────────────────────────────
+
+  /** 0-based row offset, two-way bound to `<p-table [(first)]>`. Resets whenever {@link #query}
+   *  changes — see there for why that is the right trigger and a filter change alone is not. */
   readonly first = linkedSignal<unknown, number>({
-    source: () => this.#criteria(),
+    source: this.#query,
     computation: () => 0,
   });
 
@@ -179,55 +257,22 @@ export class TableState<TDto> {
   readonly sortField = signal<string | undefined>(undefined);
   readonly sortOrder = signal(1);
 
-  readonly #source = signal<ErasedSource<TDto> | null>(null);
-
-  /** A text filter is non-empty but below `minLength`. FilterPanel shows a chip for this. */
-  readonly shortCriteriaWarning = computed(() =>
-    hasTooShortText(this.#debouncedValues(), this.minLengthValue()),
-  );
-
-  /** So FilterPanel can name the threshold in its message. Read off the source rather than copied
-   *  out of it, so the two cannot disagree. */
-  readonly minLengthValue = computed(() => this.#source()?.minLength ?? 0);
-
-  /** Set by `connectSource`. `debounced()` resolves its first value immediately, so the initial
-   * load carries a pre-seeded form's values rather than waiting out the debounce. */
-  readonly #debouncedCriteria = signal<Resource<Record<string, unknown>> | null>(null);
-  readonly #debouncedValues = computed(() => this.#debouncedCriteria()?.value() ?? {});
-
-  /**
-   * Criteria as sent to the API: debounced, with empty keys dropped. Holds the last applied values
-   * while a text filter is below `minLength`, so the list stays put instead of emptying.
-   *
-   * `equal` because the computation reads `minLengthValue` too, and that must not re-run this into
-   * a new object — `first` resets to zero whenever this changes.
-   */
-  readonly #criteria = linkedSignal<Record<string, unknown>, Record<string, unknown>>({
-    source: this.#debouncedValues,
-    computation: (values, previous) =>
-      hasTooShortText(values, this.minLengthValue()) ? (previous?.value ?? {}) : stripEmpty(values),
-    equal: deepEqual,
-  });
-  /**
-   * Bumped by `reload()` / `refresh()`. A counter rather than `ResourceRef.reload()` because that
-   * returns false and does nothing while the resource is idle or loading — a refresh fired right
-   * after a save, with the first fetch still in flight, would be dropped. A params change restarts
-   * the fetch in any state.
-   */
-  readonly #reloadTrigger = signal(0);
-
-  #idSelector: (item: TDto) => string | number = (item) =>
-    (item as Record<string, unknown>)['id'] as string | number;
-  /** Full DTOs keyed by id, so selection survives paging and reloads. */
-  readonly #selected = signal<ReadonlyMap<string | number, TDto>>(new Map());
-  #tableRef?: Table;
-
   /** `"field asc"` / `"field desc"` — what the backend's `OrderBy` expects. */
   readonly #orderBy = computed(() => {
     const field = this.sortField();
     if (!field) return undefined;
     return `${field} ${this.sortOrder() === 1 ? 'asc' : 'desc'}`;
   });
+
+  // ── the request, and what comes back ─────────────────────────────────────
+
+  /**
+   * Bumped by `reload()` / `refresh()` / `retry()`. A counter rather than `ResourceRef.reload()`
+   * because that returns false and does nothing while the resource is idle or loading — a refresh
+   * fired right after a save, with the first fetch still in flight, would be dropped. A params
+   * change restarts the fetch in any state.
+   */
+  readonly #reloadTrigger = signal(0);
 
   /**
    * The request to send, or `undefined` for "don't". Deep equality means two triggers that produce
@@ -299,15 +344,11 @@ export class TableState<TDto> {
    */
   readonly hasValue = computed(() => this.#page() !== undefined);
 
-  /** How many filters are set. Reads the undebounced source so the badge updates instantly. */
-  readonly activeFilterCount = computed(() => {
-    const criteria = this.#source()?.criteria;
-    return criteria ? countActive(criteria(), this.minLengthValue()) : 0;
-  });
-
   /**
    * Items collected across `loadMore()` calls, for infinite-scroll grids. Derived from the
-   * response, so it cannot desync: page one restarts the list, later pages append.
+   * response, so it cannot desync: page one restarts the list, later pages append. A grid that
+   * renders this must say so with {@link withInfiniteScroll} — that is what tells {@link refresh}
+   * to restart rather than re-fetch a single page.
    */
   readonly accumulatedItems = linkedSignal<Page<TDto> | undefined, TDto[]>({
     source: this.#page,
@@ -369,6 +410,19 @@ export class TableState<TDto> {
     return this;
   }
 
+  /**
+   * Declare that the consumer renders {@link accumulatedItems} — an infinite-scroll grid rather than
+   * a paginated table. {@link refresh} is the command that needs to know; everything else behaves
+   * the same either way.
+   *
+   * A predicate rather than a boolean, because one screen can be both: product-list drives a single
+   * state from a table/grid toggle, so the answer changes while the state lives.
+   */
+  withInfiniteScroll(accumulating: () => boolean = () => true) {
+    this.#infiniteScroll = accumulating;
+    return this;
+  }
+
   /** Called by `TableStateDirective` so `reset()` can clear PrimeNG's own sort and paging. */
   attachTable(table: Table): void {
     this.#tableRef = table;
@@ -382,8 +436,28 @@ export class TableState<TDto> {
     this.#reloadTrigger.update((tick) => tick + 1);
   }
 
-  /** Refetch the current page, keeping everything. Use after an in-place edit. */
+  /**
+   * What a "refresh" button means: show me the current data for what I am looking at. The two
+   * rendering modes need opposite things from that, which is why the mode has to be declared —
+   * see {@link withInfiniteScroll}.
+   *
+   * A paginated table re-fetches the page it is on: those rows *are* the view, and throwing the
+   * user back to page one to see them refreshed helps nobody. An infinite-scroll grid restarts at
+   * page one instead, because the view there is pages 1..N: one new row at the top shifts every
+   * page down by one, so re-fetching page N alone returns rows whose ids {@link accumulatedItems}
+   * has already collected, appends nothing, and leaves the click looking broken.
+   */
   refresh(): void {
+    if (this.#infiniteScroll()) this.reload();
+    else this.retry();
+  }
+
+  /**
+   * Re-run the last request exactly as it stands — the page stays, and so does everything
+   * {@link accumulatedItems} has collected. For retrying a `loadMore()` page that failed, and for
+   * picking up an in-place edit the server owns.
+   */
+  retry(): void {
     this.#reloadTrigger.update((tick) => tick + 1);
   }
 
@@ -427,6 +501,9 @@ export class TableState<TDto> {
   }
 
   // ── selection ────────────────────────────────────────────────────────────
+
+  /** Full DTOs keyed by id, so selection survives paging and reloads. */
+  readonly #selected = signal<ReadonlyMap<string | number, TDto>>(new Map());
 
   /** Every selected DTO across all pages. Use this for bulk actions. */
   readonly selection = computed<TDto[]>(() => Array.from(this.#selected().values()));

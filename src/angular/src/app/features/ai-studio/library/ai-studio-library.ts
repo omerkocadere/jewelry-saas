@@ -1,14 +1,6 @@
 import { HttpContext } from '@angular/common/http';
-import {
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  linkedSignal,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
@@ -38,19 +30,18 @@ import { SelectModule } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
-import { finalize, tap } from 'rxjs';
 import { AiStudioDirectionCatalog } from '../ai-studio-direction-catalog';
-import { DownloadMenu } from '../download-menu/download-menu';
-import { pollJobUntilTerminal$ } from '../job-polling';
+import { AiStudioDownload } from '../ai-studio-download';
 import { injectOptimisticFavorites } from '../optimistic-favorites';
 import { productDisplayLabel } from '../product-label';
 import { PromoteDialog } from './promote-dialog/promote-dialog';
+import { injectUpscaleTracker } from './upscale-tracker';
 
 const PAGE_SIZE = 24;
 
 /**
  * Rendered-variation library (S4): an infinite-scroll gallery of the tenant's generated assets with
- * per-item export (six sizes, free — via the shared {@link DownloadMenu}), delete, and link-to-product.
+ * per-item export (full-resolution JPEG, free — via {@link AiStudioDownload}), delete, and link-to-product.
  * Pages are accumulated via the shared {@link TableState} so a scroll sentinel can fetch the next page
  * without paginator clicks, and the running total is surfaced in the header. Each tile uses
  * {@link ImagePreview} so a click opens a full-size preview. Linking copies the variation into a
@@ -76,7 +67,6 @@ const PAGE_SIZE = 24;
     ImagePreview,
     InfiniteScroll,
     InfiniteScrollFooter,
-    DownloadMenu,
     Message,
     Skeleton,
     AutoComplete,
@@ -96,7 +86,6 @@ export class AiStudioLibrary {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionStore);
   protected readonly t = injectT();
 
@@ -104,12 +93,13 @@ export class AiStudioLibrary {
   // running total, and exposes hasMore()/status() to gate the scroll sentinel.
   protected readonly library = inject(TableState<AiStudioLibraryItemDto>);
 
-  /** The ONE shared download popup for the whole grid — never one per tile. The grid is unbounded
-   *  infinite-scroll (TableState accumulates every loaded page, no virtualization), so each tile's download
-   *  button calls `downloadMenu().open($event, asset.id)` against this single instance instead of the
-   *  template owning one `<app-download-menu>` per row. It also owns the saved filename — the asset id —
-   *  so every download route in AI Studio produces the same name for the same image. */
-  protected readonly downloadMenu = viewChild.required<DownloadMenu>('downloadMenuEl');
+  private readonly downloader = inject(AiStudioDownload);
+
+  /** Full-resolution JPEG, no size prompt. The shared service owns the saved filename, so every download
+   *  route in AI Studio produces the same name for the same image — see {@link AiStudioDownload}. */
+  protected download(assetId: number): void {
+    void this.downloader.download(assetId);
+  }
 
   // ── Library filters (one signal form; TableState re-queries on every change) ────────────────────
   /** Creative-direction options for the filter dropdown — the same shared, error-guarded catalog the create
@@ -211,10 +201,10 @@ export class AiStudioLibrary {
    * they were.
    */
   private readonly deletedAssetIds = linkedSignal<unknown, Set<number>>({
-    // Cleared whenever the criteria change, because that is exactly when the server re-queries from page 1 and
-    // its own `totalCount` already excludes these rows. Carrying the set across that boundary made `subtitle`
-    // subtract them a second time — and if the new filter never contained them, subtract rows that were never
-    // in the count at all. The stale count then stuck for the rest of the session.
+    // Cleared whenever the criteria change: that re-queries from page 1, so nothing hidden under the old
+    // filter can still be on screen. Purely a visual overlay — the header's total comes off the server
+    // untouched, because any subtraction here goes wrong the moment a response arrives whose own
+    // `totalCount` already excludes these rows.
     source: this.criteria,
     computation: () => new Set<number>(),
   });
@@ -240,7 +230,9 @@ export class AiStudioLibrary {
     const base = this.isSuperAdmin()
       ? this.t('aiStudio.library.platformSubtitle')
       : this.t('aiStudio.subtitle');
-    const total = this.library.totalCount() - this.deletedAssetIds().size;
+    // The server's count, untouched by the locally-hidden ids below: every response already
+    // excludes them, so subtracting here would double-count the moment the next page lands.
+    const total = this.library.totalCount();
     return total > 0
       ? `${base}  ${this.t('aiStudio.library.totalGenerated', { count: total })}`
       : base;
@@ -308,7 +300,7 @@ export class AiStudioLibrary {
   constructor() {
     // Any filter change goes back to page 1, and the accumulator restarts when page 1 arrives, so
     // infinite scroll stays correct. 200ms debounce — the toggles here have no free-text field.
-    this.library.withPageSize(PAGE_SIZE).connectSource({
+    this.library.withPageSize(PAGE_SIZE).withInfiniteScroll().connectSource({
       criteria: this.criteria,
       debounceMs: 200,
       clear: () => this.criteria.set(AiStudioLibrary.filterDefaults()),
@@ -348,64 +340,28 @@ export class AiStudioLibrary {
   }
 
   // ── Print/4K ("4K Baskı") ──────────────────────────────────────────────────
-  /** Asset whose 4K job is in flight (drives the per-tile spinner and blocks a parallel second job). */
-  protected readonly upscalingAssetId = signal<number | null>(null);
+  /** In-flight 4K state: the tile marker, the page banner and the one-job-at-a-time guard, plus recovery of a
+   *  job still running after a refresh. Reloading the grid on completion is what brings the new master into
+   *  view — it lands at the top, so this is one of the few places where {@link TableState.reload} (which
+   *  restarts accumulation at page 1) is the right call rather than a scroll-losing one. */
+  protected readonly upscale = injectUpscaleTracker(() => this.library.reload());
 
   /**
    * Print/4K in place: pixel-upscales this exact variation to a print-grade master — never a regeneration,
    * so the approved image is preserved. Charges a flat credit, hence the confirm dialog. The job runs
-   * server-side like any render; the tile shows a spinner until it settles, then the gallery reloads and
-   * the new 4K master appears at the top.
+   * server-side like any render; the tracker owns everything after the accept.
    */
   protected upscaleImage(asset: AiStudioLibraryItemDto): void {
-    if (asset.isUpscale || this.upscalingAssetId() != null) return;
+    if (asset.isUpscale || this.upscale.running()) return;
 
-    this.confirm.confirmAction(
-      () => {
-        // Arm the in-flight guard SYNCHRONOUSLY, the moment the user accepts — before the request leaves.
-        // Setting it inside the response `tap` (after the round-trip) left a latency-wide window where a
-        // second accept slipped past the guard above and queued a duplicate paid job (double-charged credit).
-        this.upscalingAssetId.set(asset.id);
-        return this.client.createUpscaleJob({ sourceAssetId: asset.id }).pipe(
-          tap({
-            next: (jobId) => this.trackUpscale(jobId),
-            // Release the guard if the create itself fails so the user can retry; on success trackUpscale's
-            // finalize owns the release once polling ends.
-            error: () => this.upscalingAssetId.set(null),
-          }),
-        );
-      },
-      {
-        header: this.t('aiStudio.upscale.confirmTitle'),
-        message: this.t('aiStudio.upscale.confirmMessage'),
-        severity: 'info',
-        acceptLabel: this.t('aiStudio.upscale.action'),
-        acceptIcon: 'pi pi-expand',
-        successMessage: this.t('aiStudio.upscale.queued'),
-      },
-    );
-  }
-
-  /** Polls the 4K job until terminal (shared poller — same cadence/retry contract as the create page's
-   * store), then reloads the gallery so the master appears. On a lost poll the job keeps running
-   * server-side — say so instead of claiming a failure. */
-  private trackUpscale(jobId: number): void {
-    pollJobUntilTerminal$(this.client, jobId)
-      .pipe(
-        finalize(() => this.upscalingAssetId.set(null)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (job) => {
-          if (job.status === 'Completed') {
-            this.toast.success(this.t('aiStudio.upscale.done'));
-            this.library.reload();
-          } else if (job.status === 'Failed') {
-            this.toast.error(this.t('aiStudio.upscale.failed'));
-          }
-        },
-        error: () => this.toast.warn(this.t('aiStudio.upscale.pollLost')),
-      });
+    this.confirm.confirmAction(() => this.upscale.start(asset.id), {
+      header: this.t('aiStudio.upscale.confirmTitle'),
+      message: this.t('aiStudio.upscale.confirmMessage'),
+      severity: 'info',
+      acceptLabel: this.t('aiStudio.upscale.action'),
+      acceptIcon: 'pi pi-expand',
+      successMessage: this.t('aiStudio.upscale.queued'),
+    });
   }
 
   protected toggleFavorite(asset: AiStudioLibraryItemDto): void {

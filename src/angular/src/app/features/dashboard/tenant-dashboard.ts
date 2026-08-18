@@ -18,9 +18,11 @@ import {
   SummaryCard,
   SummaryCardData,
 } from '@shared/ui';
+import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
+import { Tooltip } from 'primeng/tooltip';
 import { CardGrid } from './card-grid';
 import { DistributionTable } from './distribution-table/distribution-table';
 import { purityLabel } from './purity-label';
@@ -56,9 +58,11 @@ import { TodoStrip } from './todo-strip/todo-strip';
     CardGrid,
     StockAgePanel,
     SupplyTable,
+    ButtonModule,
     MessageModule,
     SelectModule,
     SkeletonModule,
+    Tooltip,
   ],
   templateUrl: './tenant-dashboard.html',
 })
@@ -140,6 +144,26 @@ export class TenantDashboard {
 
   sales = computed(() => (this.salesResource.hasValue() ? this.salesResource.value() : null));
   salesHasError = computed(() => this.salesResource.error() !== undefined);
+
+  /**
+   * Whether either half is in flight — the header's refresh button spins and disables on this.
+   * Deliberately one flag for two resources: the button reloads both, so it stays busy until the
+   * slower of them lands rather than re-enabling while half the page is still skeletons.
+   */
+  protected readonly isRefreshing = computed(
+    () => this.reportResource.isLoading() || this.salesResource.isLoading(),
+  );
+
+  /**
+   * Both reports are cached server-side under separate tags, dropped by the mutations that
+   * invalidate them — so this picks up a sale another user recorded, and otherwise re-serves the
+   * warm copy. That is the point: no cache-busting parameter, or every click would recompute the
+   * whole aggregation from the database.
+   */
+  protected refresh(): void {
+    this.reportResource.reload();
+    this.salesResource.reload();
+  }
 
   // ============================================================
   // Stock Health

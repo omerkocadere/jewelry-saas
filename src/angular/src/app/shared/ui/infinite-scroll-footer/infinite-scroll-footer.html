@@ -10,10 +10,11 @@
     <!--
       Before the end-of-list branch, and that order is the whole point: hasMore() reads false on
       error as well, so testing it first would tell the user the list had ended when a page in fact
-      failed. refresh() re-fetches that same page and keeps everything already accumulated.
+      failed. retry() re-fetches that same page and keeps everything already accumulated — which is
+      exactly what refresh() would NOT do on a grid, since there it restarts at page one.
     -->
     <span class="text-accent-error">{{ t('common.loadMoreError') }}</span>
-    <button pButton size="small" severity="secondary" [text]="true" (click)="state().refresh()">
+    <button pButton size="small" severity="secondary" [text]="true" (click)="state().retry()">
       <i class="pi pi-refresh"></i>
       {{ t('common.retry') }}
     </button>
