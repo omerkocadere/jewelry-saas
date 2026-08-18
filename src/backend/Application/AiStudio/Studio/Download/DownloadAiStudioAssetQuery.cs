@@ -6,16 +6,24 @@ using KuyumSmart.Domain.AiStudio.Studio.Events;
 namespace KuyumSmart.Application.AiStudio.Studio.Download;
 
 /// <summary>
-/// Exports one library asset at the requested size (resize is free — 0 credits). Tenant-scoped: the global
-/// filter ensures a tenant can only export its own assets. Returns the image bytes + download metadata; the
-/// endpoint streams them as a file.
+/// Exports one library asset as a full-resolution JPEG (free — 0 credits). Tenant-scoped: the global filter
+/// ensures a tenant can only export its own assets. Returns the image bytes + download metadata; the endpoint
+/// streams them as a file.
+/// <para>JPEG rather than the stored WebP for one reason: the file leaves the product. Print shops, marketplace
+/// upload validators and pre-2022 desktop editors still turn <c>.webp</c> away, and an image the jeweler cannot
+/// open is worth nothing regardless of how well it rendered. The format itself is declared once, in
+/// <see cref="AiStudioExport"/>.</para>
+/// <para>ONE size, deliberately. This offered six (Original/2048/1024/1080/512/256), which measured the export in
+/// units a developer thinks in rather than jobs a jeweler has — and every one of those jobs (an Instagram post, a
+/// WhatsApp reply, a marketplace listing, the print shop) is served by the largest file we hold, because every one
+/// of those destinations resizes on its own. On the Social tier the top four returned the identical file, and
+/// nobody has ever needed a 256px download. The event log records no format, so no member of that ladder could be
+/// defended from data either.</para>
 /// <para>Also reachable by a SuperAdmin curating the inspiration gallery, for whom the global filter is a no-op
 /// and "their own assets" therefore means any tenant's — which is the intent. See the analytics guard below for
 /// the one thing that has to change because of it.</para>
 /// </summary>
-public sealed record DownloadAiStudioAssetQuery(int AssetId, AiStudioExportFormat Format)
-    : IQuery<AiStudioFileDownload>,
-        ITenantScoped;
+public sealed record DownloadAiStudioAssetQuery(int AssetId) : IQuery<AiStudioFileDownload>, ITenantScoped;
 
 internal sealed class DownloadAiStudioAssetQueryHandler(
     IApplicationDbContext dbContext,
@@ -36,15 +44,9 @@ internal sealed class DownloadAiStudioAssetQueryHandler(
         if (asset is null)
             return Result.Failure<AiStudioFileDownload>(AiStudioErrors.AssetNotFound(request.AssetId));
 
-        var maxSize = MaxSizeFor(request.Format);
-        var download = await assets.DownloadResizedAsync(asset.AssetKey, maxSize, cancellationToken);
+        var download = await assets.ExportForDownloadAsync(asset.AssetKey, cancellationToken);
         if (download.IsFailure)
             return Result.Failure<AiStudioFileDownload>(download.Error);
-
-        // Branded prefix + the asset row id and nothing else: a jeweler can hand a downloaded file back and
-        // it resolves to exactly one library row. The Angular download menu saves under the same name, so
-        // the two routes to the same image never disagree.
-        var fileName = $"kuyumsmart-ai-{asset.Id}.webp";
 
         // Analytics fact from a QUERY handler — a deliberate exception to CQRS purity: the download IS the
         // signal ("took it to use it") and this streaming endpoint is its only observation point. Best-effort
@@ -58,28 +60,15 @@ internal sealed class DownloadAiStudioAssetQueryHandler(
         if (currentUser.TenantId == asset.TenantId)
             await eventNotifier.NotifyAsync(asset, AiStudioAssetEventType.Downloaded);
 
-        // Hand the stream straight to the endpoint — it's already a seekable, position-0 MemoryStream (S3 fetch
-        // and resize both buffer in memory). Do NOT dispose it here: ownership transfers to Results.File, which
-        // disposes it after the response is written. Buffering it into a byte[] would just hold the image in
-        // memory a second (and third) time for no benefit.
-        return new AiStudioFileDownload(download.Value, fileName, "image/webp");
+        // Hand the stream straight to the endpoint — it's already a seekable, position-0 MemoryStream (the S3
+        // fetch and the JPEG encode both buffer in memory). Do NOT dispose it here: ownership transfers to
+        // Results.File, which disposes it after the response is written. Buffering it into a byte[] would just
+        // hold the image in memory a second (and third) time for no benefit.
+        // Name and media type both come from AiStudioExport, so this handler states the export format nowhere.
+        return new AiStudioFileDownload(
+            download.Value,
+            AiStudioExport.FileNameFor(asset.Id),
+            AiStudioExport.ContentType
+        );
     }
-
-    /// <summary>
-    /// Longest-side pixel bound per format; null = original (no resize). Exhaustive over the enum: the
-    /// validator (<see cref="DownloadAiStudioAssetQueryValidator"/>) guarantees only defined members reach
-    /// here, so the default arm is unreachable for valid input — it throws to surface a future export format
-    /// that was added to the enum but not mapped here, instead of silently serving the full-size original.
-    /// </summary>
-    private static int? MaxSizeFor(AiStudioExportFormat format) =>
-        format switch
-        {
-            AiStudioExportFormat.Original => null,
-            AiStudioExportFormat.Web2048 => 2048,
-            AiStudioExportFormat.Web1024 => 1024,
-            AiStudioExportFormat.Social1080 => 1080,
-            AiStudioExportFormat.Preview512 => 512,
-            AiStudioExportFormat.Thumbnail256 => 256,
-            _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unmapped AI Studio export format."),
-        };
 }

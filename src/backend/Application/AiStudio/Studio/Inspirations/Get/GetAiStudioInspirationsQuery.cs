@@ -67,14 +67,15 @@ internal sealed class GetAiStudioInspirationsQueryHandler(
             .WhereIf(request.FavoritesOnly == true, i => favoriteIds.Any(f => f.InspirationId == i.Id))
             // Same `== true` reasoning as above.
             .WhereIf(request.RecentOnly == true, i => i.Created >= recentCutoff)
-            // Most-used first — the default the gallery is designed around. SortOrder lets the curator break ties
-            // deliberately; Id keeps the page boundary stable when everything else is equal (without a total
-            // order, two pages of an infinite scroll can repeat or skip a row).
-            .OrderBy(request.OrderBy ?? "UseCount desc, SortOrder asc, Id desc")
+            // Most-used first — the default the gallery is designed around. Id desc breaks the ties, which
+            // means newest first among equally-used looks, and it also keeps the page boundary stable: without
+            // a total order, two pages of an infinite scroll can repeat or skip a row.
+            .OrderBy(request.OrderBy ?? "UseCount desc, Id desc")
             .Select(i => new AiStudioInspirationDto
             {
                 Id = i.Id,
                 Url = i.AssetKey,
+                SourceUrl = i.SourceAssetKey,
                 Title = i.Title,
                 UseCount = i.UseCount,
                 DirectionName = i.CreativeDirectionKey,
@@ -83,11 +84,14 @@ internal sealed class GetAiStudioInspirationsQueryHandler(
             .PageByAsync(request);
 
         // CloudFront signing and culture localization are not SQL-translatable, so they run in memory here —
-        // same shape as the library query.
+        // same shape as the library query. SourceUrl carries a KEY out of SQL and a URL out of here, exactly like
+        // Url does; the null check is what keeps a row with no before-image from being handed a signed URL for the
+        // empty key.
         return paged.Map(item =>
             item with
             {
                 Url = assets.GetAssetUrl(item.Url),
+                SourceUrl = assets.GetAssetUrlOrNull(item.SourceUrl),
                 DirectionName = localizer.DirectionDisplayName(item.DirectionName),
             }
         );

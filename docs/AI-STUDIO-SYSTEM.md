@@ -62,7 +62,7 @@ Application/
     ├── Credits/     → Purchase, Grant, CreditPackages (CRUD), GetBalance, GetLedger
     ├── Stats/       → GetAiStudioLikeStatsQuery (SuperAdmin beğeni analitiği)
     └── Studio/      → Create, GetJob, GetAsset, Library, Download, Delete, Link, Favorite, ProductChanged,
-                       Channels, Directions (CRUD), Inspirations (Promote/Get/GetCuration/Favorite/…),
+                       Channels, Directions (Get/SetActive/Thumbnail), Inspirations (Promote/Get/GetCuration/Favorite/…),
                        Rendering (CreativeBrief/EditBrief/RenderRecipe/RenderVariation/RenderSpec/
                        CreativeScenePlan/AngleFreedom)
 
@@ -294,11 +294,17 @@ sebebi bu. **Uyarı:** filtreli indeks yüzünden `AiStudioJobs`'a **ham SQL ile
 Job id yalnız tarayıcı belleğinde yaşıyordu ve `AiStudioStore` component-scoped: yenileme/restart, iş
 sunucuda sürerken ve kredi çekilmişken ekranda hiçbir iz bırakmıyordu.
 
-`GET jobs/active` bunu kırar. `AiStudioJobDto` `Id` + `Channel` + `Kind` taşır — id polling için, kanal
-iskeletleri işin gerçek oranında çizmek için, kind upscale/render ayrımı için: **kurtarılmış bir sayfa taze
-submit edilmiş bir sayfadan ayırt edilemez.** `jobs/{id}` ile aynı şekli döndürdüğünden projeksiyon tek
-yerde: `AiStudioJobProjection`. Frontend'de `AiStudioStore.resumeActiveJob()` ctor'da okur; best-effort —
-hata toast'lanmaz ve okuma uçarken submit başladıysa kurtarma atlanır (taze eylem kazanır).
+`GET jobs/active` bunu kırar. `AiStudioJobDto` `Id` + `Channel` + `Kind` + `SourceAssetId` taşır — id
+polling için, kanal iskeletleri işin gerçek oranında çizmek için, kind upscale/render ayrımı için,
+`SourceAssetId` ise işin hangi görselden doğduğu için: **kurtarılmış bir sayfa taze submit edilmiş bir
+sayfadan ayırt edilemez.** `jobs/{id}` ile aynı şekli döndürdüğünden projeksiyon tek yerde:
+`AiStudioJobProjection`.
+
+İki tüketici, aynı okuma: create sayfasında `AiStudioStore.resumeActiveJob()` (kanvası geri kurar),
+kütüphanede `injectUpscaleTracker` (yalnız `Kind == Upscale` işini benimser — render create sayfasının
+kanvasına aittir). Kütüphane bir **ızgara** olduğu için `Kind` tek başına yetmez: "bir şey büyütülüyor"
+diyebilir ama işareti hangi karta koyacağını bilemez; `SourceAssetId` bu yüzden sözleşmede. İkisi de
+best-effort — hata toast'lanmaz ve okuma uçarken submit başladıysa kurtarma atlanır (taze eylem kazanır).
 
 #### Bayatlık bütçeleri
 
@@ -307,12 +313,17 @@ hata toast'lanmaz ve okuma uçarken submit başladıysa kurtarma atlanır (taze 
 | sabit | değer | neyi bekliyor | meşru süresi |
 | --- | --- | --- | --- |
 | `UnclaimedAfter` | 2 dk | kuyruktan alınmayı | saniyenin altı |
-| `StalledAfter` | 5 dk | render'ın kendisini | 180 sn sağlayıcı + ~2 dk indirme/kodlama |
+| `StalledAfter` | 7 dk | render'ın kendisini | 300 sn sağlayıcı + ~2 dk indirme/kodlama |
 
 Tek sayı ikincisini birincisine rehin ediyordu. Ayrımla kayıp bir iş **en kötü 3 dakikada** (2 dk + 1 dk
 tick) dürüst bir hata kartına döner, sağlıklı bir render'a dokunulmaz. `StalledAfter`
-`AiStudio:Queue:PollTimeoutSeconds` tavanından (180 sn) türer; ikisi `AiStudioStalenessBudgetTests` ile
-kilitlidir ve `[Range]` tavanı 180'de tutulur.
+`AiStudio:Queue:PollTimeoutSeconds` tavanından (300 sn) türer; ikisi `AiStudioStalenessBudgetTests` ile
+kilitlidir ve `[Range]` tavanı 300'de tutulur.
+
+Poll timeout 180 sn iken üretimde dardı: kayıtlı altı kısmi teslimin üçü varyasyonunu **182 / 184 / 187
+sn**'de kaybetti (duvarın kendisi, sağlayıcı hatası değil), buna karşılık hepsini teslim eden en yavaş iş
+178 sn sürdü. Sınır 300 sn'ye çıkarıldı. Yeni duvara dayanan hatalar görülürse çözüm sayıyı yine büyütmek
+değildir — sağlayıcı işi düşürüyor demektir ve doğru cevap beklemek yerine yeniden göndermektir.
 
 Kural **tek yerde**, `AiStudioJob` üzerinde: runner `IsPastBudget(now)`, sweeper ve `jobs/active` ise
 `PastBudget(now)` / `WithinBudget(now)` expression'ları. Sweeper'ın "öldü" dediği bir işi ekranın
@@ -642,26 +653,39 @@ Her yön: `DisplayName` + `Description` + gevşek `DirectionSentence` + `Avoid` 
 `AiStudio.Direction.{key}.DisplayName|Description` anahtarlarıyla 3 dilde lokalize (DB değeri İngilizce
 fallback). "10" kesin sayı değil — ilham seti, gerçek kullanımdan rafine olur.
 
-> **Yayın sonrası bir yön çıkarılacaksa `IsActive=false` ile pasifleştir, hard-delete etme.** Seeder'ın
-> `RemovedKeys` listesi açılışta hard-delete eder; string anahtar/FK-siz tasarım job **görüntülemeyi**
-> kırmaz ama reproduce yön satırını yüklemeye çalışır. `SyncExistingContent=true` iken mevcut satırlar
-> koddan içerik-senkronlanır; v1 yayınında `false`'a çekilir (insert-only, SuperAdmin düzenlemeleri
-> ezilmez).
+> **Yayın sonrası bir yön çıkarılacaksa `IsActive=false` ile pasifleştir, hard-delete etme.** String
+> anahtar/FK-siz tasarım job **görüntülemeyi** kırmaz ama reproduce yön satırını yüklemeye çalışır.
+>
+> Yine de tamamen çıkarmak gerekirse bu **bir migration işidir, seeder işi değil** — seeder her açılışta
+> koşar, dolayısıyla oraya yazılan bir silme kuralı kalıcı hale gelir ve ileride aynı anahtarla eklenen bir
+> yönü sessizce siler. Örnek: `RetireRemovedCreativeDirections`.
+
+**Sahiplik** — seeder her açılışta mevcut satırların **içeriğini** koddan senkronlar (`DisplayName`,
+`Description`, `SortOrder`, `DirectionSentence`, `Avoid`, `SurfaceMode`, `SubjectScale`); `IsActive`'e
+dokunmaz, çünkü aktiflik toggle'ı SuperAdmin'in alanı. İçeriği düzenleyen bir API yok, bu yüzden
+`CreativeDirectionCatalogTests`'in koddaki literalleri doğrulaması gerçekten prod prompt'unu doğrular.
 
 ### 5.7 Endpoint'ler — `/api/ai-studio/directions`
 
-GET `?activeOnly=` (authenticated — picker grid'i) · POST · PUT `{key}` · POST `{key}/set-active` · POST
-`{key}/thumbnail` (multipart, `.DisableAntiforgery()`) · DELETE `{key}/thumbnail` — sonuncu beşi SuperAdmin.
-**Yön anahtar bazlı** yönetilir (id değil). `DirectionDto` yalnız açıklayıcı metadata projeksiyon eder —
+GET `?activeOnly=` (authenticated — picker grid'i) · POST `{key}/set-active` · POST `{key}/thumbnail`
+(multipart, `.DisableAntiforgery()`) · DELETE `{key}/thumbnail` — sonuncu üçü SuperAdmin. **Yön anahtar
+bazlı** yönetilir (id değil). `DirectionDto` yalnız açıklayıcı metadata projeksiyon eder —
 `DirectionSentence`/`Avoid` **istemciye hiç sızmaz.** Kanal kataloğu ayrı: `GET /api/ai-studio/channels`.
 
-**Kapak sahipliği** — kapak yalnızca upload/remove endpoint'lerinin malı (versiyonlu S3 anahtarı → CDN
-bayat kapak gösteremez); Create/Update `ThumbnailKey` taşımaz. Tüm yön komutları
+> [!IMPORTANT]
+> **Create/Update endpoint'i yoktur ve olmayacak.** Katalog — anahtarlar, metinler, sıra ve prompt taşıyan
+> `DirectionSentence`/`Avoid` — `CreativeDirectionSeeder` + AppTranslations'ta yazarlanır, yani kodla
+> birlikte deploy olur ve `CreativeDirectionCatalogTests` tarafından doğrulanır. Katalogu yazabilen bir API,
+> prod prompt'unun testlerin doğruladığı metinden sessizce ayrışmasına izin verirdi.
+
+**Sahiplik ayrımı** — seeder her açılışta mevcut satırların **içeriğini** koddan yeniden senkronlar;
+`IsActive`'e **dokunmaz**, çünkü aktiflik toggle'ı SuperAdmin'in alanı (aksi halde toggle bir sonraki
+restart'ta sessizce geri alınırdı). Kapak da aynı şekilde admin'in: yalnız upload/remove endpoint'lerinin
+malı (versiyonlu S3 anahtarı → CDN bayat kapak gösteremez). Tüm yön komutları
 `CacheTags.AiStudioDirections` düşürür.
 
-**SuperAdmin ekranı** (`/platform/ai-studio-directions`): grid, kapak yükle/kaldır, aktif/pasif toggle.
-`DirectionSentence`/`Avoid` **bilerek düzenlenemez** — seeder + AppTranslations'ta yazarlanır; UI
-düzenlemesi yalnız DB fallback'ini değiştirip çevirilerden koparırdı.
+**SuperAdmin ekranı** (`/platform/ai-studio-directions`): grid, kapak yükle/kaldır, aktif/pasif toggle —
+başka hiçbir alan düzenlenmez.
 
 ### 5.8 Öncesi/Sonrası Vitrini
 
@@ -702,7 +726,7 @@ alt-gruba** bölünmüştür:
 | POST | `jobs/from-product` | Ürün yolundan kuyruğa al: kaynak = `ProductImage`'ın `_source.webp` varyantı, sunucuda kopyalanır; tip kategoriden otomatik; StockOfficer kendi mağazasına kısıtlı |
 | POST | `jobs/edit` | Iterate-edit (`{ sourceAssetId, instruction }`): bitmiş görsele TEK talimat → tek varyasyon. Kanal/tür/sahne kaynaktan miras; ücret = o kanalın 1 varyasyonu. Kaynak S3'te kopyalanmaz |
 | POST | `jobs/upscale` | Print/4K (`{ sourceAssetId }`): AYNEN piksel büyütme. Sabit 1 kredi; upscale'in upscale'i 409 |
-| GET | `channels` | Kanal kataloğu (`AiStudioChannelDto`) |
+| GET | `render-catalog` | Yeni render'ın ihtiyacı olan her şey: kanal kataloğu (`AiStudioChannelDto`) **+ izinli varyasyon aralığı** (`minVariations`/`maxVariations`). Taban `AiStudio:Render:MinVariationsPerJob`'tan gelir — prod **2**, Development **1** — ve create validator'ı da aynı değeri okur, böylece picker sunucunun reddedeceği bir sayı sunamaz. Picker'ın **varsayılanı tabandır** (tavan değil): en ucuz güvenli başlangıç seçili gelir, dört kredi harcamak açık bir tercih olur. Kanal listesi filtrelenmeden `All` döner, her satır `isSelectable` taşır — katalog aynı zamanda geçmiş bir asset'in şeklini/maliyetini çözer |
 | GET | `assets/{id}` | Tek asset özeti (imzalı URL + `Channel`) — edit modunun yenilemede kendini kurması için |
 | GET | `jobs/{id}` | İş durumu + varyasyon URL'leri; `VariationCount` da döner → FE `assets.length < variationCount` ile kısmi başarıyı gösterir |
 | GET | `jobs/active` | **Çağıranın devam eden işi**, yoksa **204**. Tenant değil **kullanıcı** kapsamlı (`CreatedBy`); terminal, `AwaitingSource` ve bütçesini aşmış işler dönmez |
@@ -792,7 +816,7 @@ gözden geçirme kayması uzaklıkta sızıntı olurdu.
 
 | Entity | Taban | Alanlar |
 | --- | --- | --- |
-| `AiStudioInspiration` | `FullAuditableEntity<int>` — **`ITenantEntity` DEĞİL**, platforma ait | `AssetKey` (platformun kendi S3 kopyası) · köken: `SourceTenantId`, `SourceAssetId` (düz skaler, **FK yok**) · tarif: `CreativeDirectionKey`, `RecipeJson`, `ComposedPrompt`, `ModelId`, `Seed`, `Channel`, `Tier`, `JewelryType`, `Angle` · küratörlük: `Title`, `Note`, `IsActive`, `SortOrder` · `UseCount` |
+| `AiStudioInspiration` | `FullAuditableEntity<int>` — **`ITenantEntity` DEĞİL**, platforma ait | `AssetKey` (platformun kendi S3 kopyası) · köken: `SourceTenantId`, `SourceAssetId` (düz skaler, **FK yok**) · tarif: `CreativeDirectionKey`, `RecipeJson`, `ComposedPrompt`, `ModelId`, `Seed`, `Channel`, `Tier`, `JewelryType`, `Angle` · küratörlük: `Title` (opsiyonel), `Note`, `IsActive` · `UseCount`. **Manuel sıra kolonu bilerek yok** — yalnızca en-çok-kullanılan sıralamasında eşitlik bozabilirdi, ki bunu `Id` zaten kimseye elle mutlak sayı saydırmadan yapıyor; kullanım biriktiği anda da tamamen etkisizleşip küratörlük ekranında hiçbir şey yapmayan bir kontrol bırakırdı |
 | `AiStudioInspirationFavorite` | Taban sınıf yok, `ITenantEntity` | Bileşik PK `(TenantId, InspirationId)` + `FavoritedAt`. Çift kimliğin kendisi → "tenant başına tek yıldız" handler kontrolü değil **DB garantisi**; yıldız kaldırma hard delete |
 
 **Görsel kopyalanır, referans verilmez.** `IAiStudioAssetService.CopyToInspirationAsync` sunucu tarafı S3
@@ -812,11 +836,11 @@ silme ya galeriyi uçururdu ya silmeyi bloklardı).
 
 | Politika | Method | Route | İş |
 | --- | --- | --- | --- |
-| `CanManageStore` | GET | `""` | Galeri (paged). Varsayılan sıra `UseCount desc, SortOrder asc, Id desc`; `creativeDirectionKey` + `favoritesOnly`; yalnız `IsActive` |
+| `CanManageStore` | GET | `""` | Galeri (paged). Varsayılan sıra `UseCount desc, Id desc` — eşitlikte en yeni önce; `creativeDirectionKey` + `favoritesOnly`; yalnız `IsActive` |
 | `CanManageStore` | PUT | `{id}/favorite` | Çağıran kiracı için yıldızla/kaldır (idempotent, hedef-durum) |
 | `SuperAdmin` | POST | `""` | **Promote** → 201 + id; 409 `AlreadyPromoted` |
 | `SuperAdmin` | GET | `curation` | Küratörlük listesi (de-liste edilenler dahil) — kaynağı adlandırmaya izinli **tek** yüzey |
-| `SuperAdmin` | PUT | `{id}` | Başlık/not/sıralama. Görsel ve tarif promote'tan sonra **değişmez** — değiştirmek, o satırdan zaten üretmiş kuyumculara gösterileni sessizce başkalaştırırdı |
+| `SuperAdmin` | PUT | `{id}` | Başlık ve iç not — ikisi de opsiyonel, boş göndermek temizler. Görsel ve tarif promote'tan sonra **değişmez** — değiştirmek, o satırdan zaten üretmiş kuyumculara gösterileni sessizce başkalaştırırdı |
 | `SuperAdmin` | POST | `{id}/set-active` | Yayınla/gizle. De-liste edilen satır galeriden düşer ama **çözülebilir kalır** — o an render eden iş ödediği görünümü alır |
 | `SuperAdmin` | DELETE | `{id}` | Soft delete. S3 objesi **bilerek bırakılır**: geri alınabilen bir satır, altından silinmiş objeyle bozuk görsel olarak geri gelirdi |
 
@@ -852,7 +876,7 @@ artış**, varyasyon başına değil.
     okumak yeniden çekmeye yeter.
   - **Kullanım sayısı kartlarda gösterilmez** — genç bir galeride sayaç, özelliğin aleyhine reklamdır. Yerine
     **ilk üç karta sıra rozeti** (1·2·3), yalnız o kartın `useCount > 0` olduğunda: sıfırdayken sıra
-    `SortOrder`'dan geldiği için madalya kurgu olurdu. Rozet sayıyı gizleyip sıralamayı gösterir — sayacı
+    sadece en-yeni-önce olduğu için madalya kurgu olurdu. Rozet sayıyı gizleyip sıralamayı gösterir — sayacı
     saklama kararıyla "en çok kullanılan başta" mesajını aynı anda tutmanın tek yolu.
 - **Küratörlük ekranı** (`/platform/ai-studio-inspirations`, sınıf `AiStudioInspirationAdmin` — tenant
   bileşeninden farklı ad, import'lar belirsizleşmesin): tablo düzeni, çünkü iş satırlar arası köken/kullanım
@@ -1049,7 +1073,7 @@ bir indeks isterdi — el küratörlüğündeki bir galeri onlarca-birkaç yüz 
     "BackgroundRemovalModelId": "fal-ai/birefnet/v2",
     "SkipBackgroundRemoval": true,   // VARSAYILAN: cutout atlanır, kaynak DİREKT edit modele gider
     "PollIntervalSeconds": 2,
-    "PollTimeoutSeconds": 180,
+    "PollTimeoutSeconds": 300,
     "SafetyTolerance": "2"           // "1" en katı – "6" en serbest
     // UpscaleModelId ("fal-ai/seedvr/upscale/image") + UpscaleTargetLongEdge (4096) = kod default'ları
   },

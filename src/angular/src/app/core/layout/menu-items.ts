@@ -213,9 +213,48 @@ export function getMenuItems(
     });
   }
 
-  // SuperAdmin-only sections: platform tooling, and AI Studio as its own group.
+  // SuperAdmin-only sections: AI Studio first, then platform tooling.
   if (session.isSuperAdmin()) {
     items.push(
+      // AI Studio gets its own top-level group rather than more children under Platform Management.
+      // Four entries is past the point where they read as a coherent product rather than a tail on a
+      // list of unrelated platform tools — and the library link leaves /platform entirely.
+      //
+      // It sits ABOVE Platform Management because it is the curator's daily work: promoting looks,
+      // tending the scene catalog, reading like rates. Everything below is occasional plumbing —
+      // tenants, cache, plans — reached a few times a week at most. The menu should open on the job,
+      // not on the tooling.
+      {
+        label: t('nav.aiStudio'),
+        icon: 'pi pi-sparkles',
+        key: 'ai-studio',
+        children: [
+          {
+            label: t('nav.aiStudioLibrary'),
+            icon: 'pi pi-images',
+            description: t('nav.desc.aiStudioLibrary'),
+            routerLink: '/ai-studio/library',
+          },
+          {
+            label: t('nav.aiStudioInspirations'),
+            icon: 'pi pi-star',
+            description: t('nav.desc.aiStudioInspirations'),
+            routerLink: '/platform/ai-studio-inspirations',
+          },
+          {
+            label: t('nav.aiStudioDirections'),
+            icon: 'pi pi-palette',
+            description: t('nav.desc.aiStudioDirections'),
+            routerLink: '/platform/ai-studio-directions',
+          },
+          {
+            label: t('nav.aiStudioStats'),
+            icon: 'pi pi-chart-bar',
+            description: t('nav.desc.aiStudioStats'),
+            routerLink: '/platform/ai-studio-stats',
+          },
+        ],
+      },
       {
         label: t('nav.platformManagement'),
         icon: 'pi pi-cog',
@@ -259,40 +298,6 @@ export function getMenuItems(
           },
         ],
       },
-      // AI Studio gets its own top-level group rather than more children under Platform Management.
-      // Four entries is past the point where they read as a coherent product rather than a tail on a
-      // list of unrelated platform tools — and the library link leaves /platform entirely.
-      {
-        label: t('nav.aiStudio'),
-        icon: 'pi pi-sparkles',
-        key: 'ai-studio',
-        children: [
-          {
-            label: t('nav.aiStudioLibrary'),
-            icon: 'pi pi-images',
-            description: t('nav.desc.aiStudioLibrary'),
-            routerLink: '/ai-studio/library',
-          },
-          {
-            label: t('nav.aiStudioInspirations'),
-            icon: 'pi pi-star',
-            description: t('nav.desc.aiStudioInspirations'),
-            routerLink: '/platform/ai-studio-inspirations',
-          },
-          {
-            label: t('nav.aiStudioDirections'),
-            icon: 'pi pi-palette',
-            description: t('nav.desc.aiStudioDirections'),
-            routerLink: '/platform/ai-studio-directions',
-          },
-          {
-            label: t('nav.aiStudioStats'),
-            icon: 'pi pi-chart-bar',
-            description: t('nav.desc.aiStudioStats'),
-            routerLink: '/platform/ai-studio-stats',
-          },
-        ],
-      }
     );
   }
 

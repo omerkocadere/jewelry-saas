@@ -26,13 +26,14 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// How long a job that HAS been claimed may go without finishing before it counts as stalled.
     /// <para>
     /// This one has to clear a real render: the provider poll timeout (<c>AiStudio:Queue:PollTimeoutSeconds</c>,
-    /// capped at 180s) plus source prepare, the concurrent variation downloads, re-encoding and asset uploads.
+    /// capped at 300s) plus source prepare, the concurrent variation downloads, re-encoding and asset uploads.
     /// Cutting beneath that would cancel and refund work the jeweler is still waiting for, so the budget is
     /// pinned to the poll-timeout ceiling by <c>AiStudioStalenessBudgetTests</c> — change either and that test
-    /// says which two disagree.
+    /// says which two disagree. It moved 5 min → 7 min when the poll ceiling moved 180s → 300s; the number is a
+    /// consequence of that ceiling, never a figure to tune on its own.
     /// </para>
     /// </summary>
-    public static readonly TimeSpan StalledAfter = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan StalledAfter = TimeSpan.FromMinutes(7);
 
     /// <summary>
     /// True while nothing can have been enqueued for this job yet — it is either waiting for its source upload
@@ -153,6 +154,18 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// saves but the job update doesn't. Refund logic reads the ledger, not this value.
     /// </summary>
     public decimal CreditsCharged { get; set; }
+
+    /// <summary>
+    /// What the image VENDOR billed for this job, in the vendor's own credit unit — the cost side of
+    /// <see cref="CreditsCharged"/>'s revenue side. Null when the vendor reports no cost (fal today, and every
+    /// row written before this column existed); deliberately not 0, which would read as a genuinely free job.
+    /// <para>Recorded because the two numbers move independently and nothing else captures it: an upscale bills
+    /// the tenant a flat credit while kie's price doubles with the factor, so the same 1.0 credit can cost us
+    /// 10 or 20 of theirs depending only on the source channel. Without this column that gap is invisible, and
+    /// answering "what does this operation cost us" means running the operation by hand and reading the
+    /// vendor's dashboard.</para>
+    /// </summary>
+    public decimal? VendorCredits { get; set; }
 
     /// <summary>Developer-facing reason set when the job ends up <see cref="AiStudioJobStatus.Failed"/>. Step-
     /// tagged free text ("[render] AiStudio.Provider.TimedOut: …") for logs and support — NEVER shown to the

@@ -21,7 +21,7 @@ public sealed class DirectionComposer : ISceneComposer
         var count = Math.Clamp(brief.VariationCount, 1, brief.Plans.Count);
         // Identity/protection is a per-SET fact: it reads only the detected jewelry type and metal colour, which
         // are the same for every variation. Built once, outside the loop, so the shape of the code says so too.
-        var system = BuildSystemPrompt(brief.JewelryType, brief.MetalColour);
+        var system = BuildSystemPrompt(brief.JewelryType, brief.MetalColour, brief.HasSceneReference);
 
         var list = new List<RenderVariation>(count);
         for (var i = 0; i < count; i++)
@@ -45,7 +45,9 @@ public sealed class DirectionComposer : ISceneComposer
         var prompt =
             $"Edit the provided image: {brief.Instruction.Trim()}. "
             + "Change nothing else — keep the existing scene, lighting and composition exactly.";
-        var system = BuildSystemPrompt(brief.JewelryType, MetalColour.Unknown); // edits never re-run vision — no colour to lock
+        // Edits never re-run vision (no colour to lock) and never carry a set reference — an edit changes one
+        // thing about an image that already exists, so there is no second scene to reproduce.
+        var system = BuildSystemPrompt(brief.JewelryType, MetalColour.Unknown, hasSceneReference: false);
         var seed = JewelryIdentityRules.StableSeed($"edit:{brief.JobId}");
         // The recipe passes through verbatim (the look is unchanged) and so does its angle — the caller reads it
         // from the source asset's own column, the same source the upscale path uses. No recipe re-parse here.
@@ -54,11 +56,18 @@ public sealed class DirectionComposer : ISceneComposer
 
     // Each clause is one unbroken line: the tests assert on exact phrases, and a wrapped literal would smuggle
     // newlines into the middle of them.
+    // Both clauses say "the piece's own photograph", never "the source". Two reasons, and the first is a bug this
+    // wording fixes: the anchored clause used to end "do not invent surfaces not visible in the source", and
+    // "surface" is a word this same prompt spends four sentences earlier on the plane the piece is staged on
+    // ("staged on black honed stone slab", "Ground the piece believably on the described surface"). So it read as
+    // "do not build the staging surface the scene just ordered" — one sentence forbidding what another commands,
+    // resolved by coin flip. Its sibling never had the problem because "hidden geometry" can only mean the piece.
+    // Second reason: with a set reference attached there are TWO photographs and "the source" names neither.
     private const string AngleAnchored =
-        "Use the source view as a geometric anchor; keep the piece's original viewing perspective, and do not invent surfaces not visible in the source.";
+        "Use the piece's own photograph as the geometric anchor; keep its original viewing perspective, and do not reveal or invent geometry of the piece that this photograph does not show.";
 
     private const string AngleSubtle =
-        "Use the source view as a geometric anchor; you may make a subtle, plausible adjustment to the piece's orientation or viewing perspective when it improves the composition, keeping the same principal visible surfaces. Do not reveal or invent hidden geometry; when uncertain, stay close to the source view.";
+        "Use the piece's own photograph as the geometric anchor; you may make a subtle, plausible adjustment to its orientation or viewing perspective when it improves the composition, keeping the same principal visible surfaces of the piece. Do not reveal or invent hidden geometry; when uncertain, stay close to that photograph.";
 
     // This clause used to end "…with restrained styling", which read as an order to strip the scene bare — one of
     // four places that independently pushed the render toward an empty backdrop. Props are kept SECONDARY here
@@ -70,7 +79,21 @@ public sealed class DirectionComposer : ISceneComposer
     // Positively framed, per Google's stated best practice ("describe what you want, not what you don't want"):
     // the old wording led with "do not keep the source photo's crop … never let the piece bleed past the edges".
     private const string Reframe =
-        "Compose the frame fresh for this scene instead of inheriting the source photograph's crop, keeping the whole piece inside the frame with clear even margin on every side.";
+        "Compose the frame fresh for this scene instead of inheriting the crop of the piece's photograph, keeping the whole piece inside the frame with clear even margin on every side.";
+
+    // The opener when a set reference rides along as a second image, shaped after Google's own high-fidelity
+    // multi-image template: "Take the first image of [DESCRIPTION]. [what the second image supplies]. Ensure
+    // [subject] remain completely unchanged." Three things in it are load-bearing and all three were missing the
+    // first time this shipped, which is why the scene reproduced beautifully and the ring came back redrawn:
+    //   * the VERB is "take", not "restage" — restage is an instruction to re-render the subject;
+    //   * the first image is DESCRIBED, not merely pointed at, so the model has something to check itself against;
+    //   * the preservation sentence sits in the PROMPT, adjacent to the composite instruction, not only on the
+    //     system channel — which on kie is not a channel at all, just a prepended block.
+    // {0} is the piece description, {1} the shot clause.
+    private const string SceneReferenceTemplate =
+        "Take the jewelry piece from the first image — {0} — and photograph it in the setting shown in the second image, as a photorealistic {1}, for a premium jewelry campaign. "
+        + "Rebuild that setting's surface, props, palette, lighting and mood around the piece, and read the scene description below as a caption of that second photograph rather than a scene to invent. "
+        + "Ensure the piece's own design, proportions, metal colours, stone count and stone layout remain completely unchanged. ";
 
     // Subject scale is the direction's call (SubjectScale), never one order shared by every world: a marketplace
     // packshot and an editorial spread need opposite answers.
@@ -95,16 +118,38 @@ public sealed class DirectionComposer : ISceneComposer
     private const string CameraClause =
         "Shoot it on a 100mm macro lens at f/8 on a tripod, holding the whole piece sharp from front to back.";
 
+    // Lighting has ONE slot in Google's photorealistic template, and the plan already fills it — "lit by
+    // {p.Lighting}", one sentence above. This clause used to fill it a second time, ordering "a large diffused
+    // softbox key with soft fill", which put a code constant on top of one of the six axes the planner is
+    // required to diverge on (contract rule 2): two authorities on one variable, and position decided it, so
+    // every render got the same key no matter what was planned.
+    //
+    // What is left is the one lighting fact that is not a creative choice: white balance. It belongs to code
+    // because it serves IDENTITY, not mood — a mixed or wrong balance shifts the metal's hue, which is the
+    // "fazla turuncu/soluk altın" failure the playbook rates 13/22 and the one lighting error a jeweler will
+    // never forgive. Everything else about the light — shape, hardness, direction, contrast — is the plan's,
+    // and is stated once, in photographic terms, where the template wants it.
+    //
+    // Deliberately NOT restored here: a sentence demanding a travelling specular so the metal reads polished.
+    // Flat, matte gold is a real failure we measured, but it was measured under the old stack, where the
+    // direction sentence, the plan AND this constant all ordered soft light at once. Removing this one is the
+    // change; whether the remaining two still flatten the metal is the thing to observe, not to pre-empt with
+    // an untested assertion. Add it only if the flatness survives, and add it alone so the answer is readable.
     private const string LightingClause =
-        "Light it with a professional jewelry lighting setup — a large diffused softbox key with soft fill and controlled speculars — that preserves the true metal colour.";
+        "Hold one consistent white balance so the metal keeps its true colour.";
 
     // Grounding is the direction's call, not the planner's prose (SurfaceMode). Keying it off the plan's free-text
     // concept — as an inline "unless it's a floating composition" escape hatch did — is a probabilistic bank shot
     // that misses entirely on the deterministic fallback path, where every plan names a surface and none mentions
     // floating. These three clauses are mutually exclusive by construction, so no prompt can order and forbid a
     // contact shadow at once.
+    // "on the described surface" pointed past whatever the plan staged, straight at the plane: by planner rule 10
+    // `surface` is what the whole SCENE stands on — the table, the floor — so a plan that put the piece on a box
+    // or a riser still had it ordered back down onto the ground beside it. Nothing in this codebase ever said
+    // "no elevation"; this clause said it by implication, and that is why every measured set came back a flat
+    // lay. The order now names what the piece actually rests on, and takes no view on what that turns out to be.
     private const string GroundedSurface =
-        "Ground the piece believably on the described surface: it rests in natural contact with it, with a soft contact shadow where they meet, and picks up only the reflections that surface would genuinely produce.";
+        "Ground the piece believably on whatever it rests on in this scene: it sits in natural contact with that, with a soft contact shadow where they meet, and picks up only the reflections its real surroundings would produce.";
 
     private const string SeamlessSurface =
         "Present the piece as a clean cutout on the seamless background: nothing beneath it, no pedestal or table, no contact shadow and no environmental reflections — only the piece's own form and the natural highlights of its own material.";
@@ -127,7 +172,7 @@ public sealed class DirectionComposer : ISceneComposer
             SubjectScale.Airy => ShotAiry,
             _ => ShotBalanced,
         };
-        var userClause = string.IsNullOrWhiteSpace(user) ? "" : $" Incorporate the jeweler's direction: {user!.Trim()}.";
+        var userClause = string.IsNullOrWhiteSpace(user) ? "" : $" Incorporate the jeweler's direction: {user.Trim()}.";
 
         // Google's photorealistic template — "[shot type] of [subject] in [setting]. [light]. Shot from [camera
         // angle] with [lens]" — assembled as continuous prose. The six plan axes used to be emitted as labelled
@@ -136,7 +181,19 @@ public sealed class DirectionComposer : ISceneComposer
         // values, same order of importance — only the grammar changed, so the planner contract is untouched.
         // Aspect ratio is deliberately absent: every edit profile — both vendors' — sends it on the model's own
         // `aspect_ratio` request field, which is the documented channel for it, so repeating it here is noise.
-        return $"Using the provided photograph of the jewelry piece, restage it as a photorealistic {shotClause}, for a premium jewelry campaign. "
+        // One image keeps the opener it has always had; a second image switches to Google's composite template.
+        // The branch is on the IMAGE being attached, never on "is this a reproduce" — a reproduce whose reference
+        // could not be presigned must not be told to look at a photograph the request does not carry.
+        var opener = brief.HasSceneReference
+            ? string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                SceneReferenceTemplate,
+                JewelryIdentityRules.PieceDescription(brief.JewelryType, brief.MetalColour),
+                shotClause
+            )
+            : $"Using the provided photograph of the jewelry piece, restage it as a photorealistic {shotClause}, for a premium jewelry campaign. ";
+
+        return opener
             + $"The setting is {brief.Direction.Sentence}. "
             + $"The scene is {p.Concept}, staged on {p.Surface}, framed {p.Composition}, in a palette of {p.ColorRelation}, styled with {p.PropApproach}, lit by {p.Lighting}. "
             + $"{SceneStyling} {surfaceClause} {LightingClause} "
@@ -151,10 +208,14 @@ public sealed class DirectionComposer : ISceneComposer
     // never the lock. Emitting it separately here is what lets both shapes exist without the composer knowing.
     // The metal-colour lock sits between identity and the end guard; it collapses to nothing (via the Where
     // filter) for Unknown/Other colours, so no double space leaks into the joined prompt.
-    private static string BuildSystemPrompt(JewelryType type, MetalColour colour)
+    private static string BuildSystemPrompt(JewelryType type, MetalColour colour, bool hasSceneReference)
     {
         var parts = new[]
         {
+            // First, and only with a set reference attached: every rule after it says "the jewelry", and with two
+            // images in the request that phrase needs a referent before anything can act on it. Leading also
+            // survives kie's merge, which folds this channel into the prompt and trims from the tail.
+            hasSceneReference ? JewelryIdentityRules.SceneReferenceGuard : string.Empty,
             JewelryIdentityRules.IdentityLock(type),
             JewelryIdentityRules.MetalColourLock(colour),
             JewelryIdentityRules.EndGuard,

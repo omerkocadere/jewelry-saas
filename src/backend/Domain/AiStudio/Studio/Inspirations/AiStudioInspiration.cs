@@ -19,6 +19,12 @@ namespace KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 /// DTO carries them, and none may be added: the promoted image already shows another jeweler's real piece, so
 /// naming its owner is the difference between "an example" and "your competitor's inventory".</para>
 ///
+/// <para><b>The source PHOTOGRAPH is disclosed, and that is why promotion is narrowed to one tenant.</b>
+/// <see cref="SourceAssetKey"/> reaches the tenant gallery, so the raw product shot behind each tile is visible to
+/// every jeweler on the platform. That is only defensible while every promotable asset is the platform's own, which
+/// <c>AiStudioInspirationOptions.ShowcaseTenantId</c> makes a precondition of promotion rather than a habit of the
+/// curator. Widen that option and this disclosure widens with it — the two move together.</para>
+///
 /// Soft-deletable (<see cref="FullAuditableEntity{T}"/>) for the same reason the assets are: a curator's misclick
 /// must be recoverable, and a de-listed inspiration must not orphan the <c>AiStudioJob.SourceInspirationId</c>
 /// rows that point back at it.
@@ -44,6 +50,21 @@ public sealed class AiStudioInspiration : FullAuditableEntity<int>
     /// <summary>Full S3 object key of the platform's copy (<c>ai-studio/inspirations/{guid}.webp</c>). A fresh
     /// versioned key per promotion, never the source asset's key — the source may be deleted at any time.</summary>
     public string AssetKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Platform copy of the PRODUCT PHOTOGRAPH the promoted render started from, shown on the gallery tile beside
+    /// the render so a jeweler can see the before/after rather than guess at it.
+    ///
+    /// <para>A copy for the same reason <see cref="AssetKey"/> is one, and it is not optional reasoning: the
+    /// original lives on the source job's <c>SourceImageKey</c>, inside a tenant's own prefix, and that job is
+    /// soft-deletable and one day purgeable. Pointing a platform-wide tile at it would break the tile the first
+    /// time a jeweler tidied their library.</para>
+    ///
+    /// <para>Null on every row promoted before this column existed, and on any row whose source job carried no
+    /// source key. The tenant DTO simply omits the thumbnail then — a missing before-image costs a tile nothing,
+    /// so there is no backfill and no migration of old rows.</para>
+    /// </summary>
+    public string? SourceAssetKey { get; set; }
 
     // ── Provenance: audit only, never on a tenant-reachable DTO ───────────────
 
@@ -96,8 +117,10 @@ public sealed class AiStudioInspiration : FullAuditableEntity<int>
 
     // ── Curation ──────────────────────────────────────────────────────────────
 
-    /// <summary>Curator-written title shown on the gallery tile.</summary>
-    public string Title { get; set; } = string.Empty;
+    /// <summary>Optional curator-written caption for this one image, shown under its gallery tile. Null when the
+    /// curator did not name it — the picture is what the tile is for, and the scene badge already labels the look,
+    /// so a made-up title would say less than no title at all.</summary>
+    public string? Title { get; set; }
 
     /// <summary>Optional curator note — internal guidance, shown on the curation screen only.</summary>
     public string? Note { get; set; }
@@ -106,8 +129,11 @@ public sealed class AiStudioInspiration : FullAuditableEntity<int>
     /// history resolvable.</summary>
     public bool IsActive { get; set; } = true;
 
-    /// <summary>Curator's manual ordering. Breaks ties in the most-used sort.</summary>
-    public int SortOrder { get; set; }
+    // There is deliberately NO manual sort column. It could only ever break ties in the most-used
+    // ordering, which is a job Id already does (newest first) without anyone maintaining absolute
+    // integers by hand — and the moment usage accrues it would stop affecting anything at all, leaving
+    // the curation screen with a control that silently does nothing. The levers that shape this gallery
+    // are UseCount, the RecentWindow view and IsActive; a fourth, hand-tended one earns nothing.
 
     // ── Usage ─────────────────────────────────────────────────────────────────
 

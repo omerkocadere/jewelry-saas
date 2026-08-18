@@ -76,8 +76,8 @@ internal sealed class GetAiStudioLibraryQueryHandler(
                 IsFavorite = a.IsFavorite,
                 IsUpscale = a.Job!.Kind == AiStudioJobKind.Upscale,
                 Url = a.AssetKey,
-                SourceUrl = a.Job!.SourceImageKey,
-                DirectionName = a.Job!.CreativeDirectionKey,
+                SourceUrl = a.Job.SourceImageKey,
+                DirectionName = a.Job.CreativeDirectionKey,
                 // Correlated subquery rather than a navigation: AiStudioAsset has no FK to Tenants and must not
                 // gain one (an FK on an existing table risks failing on any orphaned TenantId, for zero
                 // behavioural gain). Tenant is not ITenantEntity, so only the soft-delete filter applies — a
@@ -92,7 +92,7 @@ internal sealed class GetAiStudioLibraryQueryHandler(
                 Url = assets.GetAssetUrl(item.Url),
                 // Defensive: a job with no source key yields null so the card hides the "source" action. Every job
                 // that produced an asset does carry one — edit/upscale included — so this should never fire.
-                SourceUrl = string.IsNullOrEmpty(item.SourceUrl) ? null : assets.GetAssetUrl(item.SourceUrl),
+                SourceUrl = assets.GetAssetUrlOrNull(item.SourceUrl),
                 // Empty stays empty so the card hides the badge; a since-removed direction keeps its raw key.
                 DirectionName = localizer.DirectionDisplayName(item.DirectionName),
                 // Stripped here, at the boundary, rather than branched inside the projection: the wire contract

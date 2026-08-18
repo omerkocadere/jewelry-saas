@@ -31,6 +31,10 @@ public sealed class StubAiImageProvider(HttpClient httpClient) : IAiImageProvide
 
     public string UpscaleModelId => "stub/upscale";
 
+    /// <summary>Always null — nothing was billed because no vendor ran. Null rather than 0 so a stubbed job is
+    /// recorded as "no cost reported" and never averaged in as a genuine zero-cost render.</summary>
+    public decimal? VendorCreditsUsed => null;
+
     public async Task<Result<ProviderImageInput>> PrepareSourceAsync(
         string imageUrl,
         CancellationToken cancellationToken

@@ -9,7 +9,9 @@ const GLYPH_MAX = 22;
  * Presentational publishing-channel selector: answers "where will you use this image?" — the single output-shape
  * choice. Each tile shows a proportional frame glyph (the true output shape), the channel name, its aspect label,
  * and the exact per-image credit cost (read from the backend channel catalog, so the cost shown never drifts from
- * the charge). The catalog DTO also carries the quality tier, available for a Social/Premium badge — not surfaced yet.
+ * the charge). Every channel costs the same flat credit and renders the same 2K master, so the tile differs only
+ * by shape — there is no quality badge to show. The host passes the whole catalog: every channel in it is
+ * pickable, and a channel with the same aspect as another would be two tiles producing one image.
  * The selected channel is a two-way `model`; the host owns the data.
  */
 @Component({

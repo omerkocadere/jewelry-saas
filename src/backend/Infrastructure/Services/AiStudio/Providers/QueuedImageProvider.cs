@@ -61,9 +61,47 @@ public sealed partial class QueuedImageProvider(
     /// </summary>
     private int accountFaultReported;
 
+    /// <summary>
+    /// Running total of what the vendor billed across every request this instance made. Same lifetime argument as
+    /// <see cref="accountFaultReported"/>: scoped registration plus one Hangfire scope per job means this instance
+    /// spans one job, so the sum is per-job without anyone resetting it.
+    /// <para>Null until a vendor actually reports a cost — not 0, which would read as "this job was free" for a
+    /// vendor that simply never says (fal today).</para>
+    /// </summary>
+    private decimal? vendorCreditsUsed;
+
+    /// <summary>Guards <see cref="vendorCreditsUsed"/>: variations poll concurrently, and decimal is too wide for
+    /// an <see cref="Interlocked"/> add.</summary>
+    private readonly Lock vendorCreditsGate = new();
+
     // ============================================================
     // Public API
     // ============================================================
+
+    public decimal? VendorCreditsUsed
+    {
+        get
+        {
+            lock (vendorCreditsGate)
+                return vendorCreditsUsed;
+        }
+    }
+
+    /// <summary>
+    /// Books what the vendor billed for ONE finished request: into the per-job total, and into the log beside the
+    /// model and step so a single query answers what an operation costs us without a DB read. No-ops when the
+    /// vendor reports nothing, so a silent vendor never fills the log with empty cost lines.
+    /// </summary>
+    private void RecordVendorCost(PollOutcome.Completed done, string vendor, string modelId, string step, string taskId)
+    {
+        if (done.VendorCredits is not decimal credits)
+            return;
+
+        lock (vendorCreditsGate)
+            vendorCreditsUsed = (vendorCreditsUsed ?? 0m) + credits;
+
+        LogVendorCost(vendor, modelId, step, taskId, credits);
+    }
 
     public string EditModelFor(AiImageTier tier) => dialect.EditModelFor(tier);
 
@@ -242,7 +280,7 @@ public sealed partial class QueuedImageProvider(
     }
 
     /// <summary>Renders a single variation: submit, await completion, then download + re-encode the produced
-    /// image to WebP (our storage format). Returns a failure Result (never throws) for any provider-side fault
+    /// image to WebP (our storage format). Returns a failed outcome (never throws) for any provider-side fault
     /// so the concurrent fan-out can collect per-variation outcomes; only cancellation propagates.</summary>
     private async Task<Result<Stream>> RenderOneAsync(
         RenderSpec spec,
@@ -280,8 +318,8 @@ public sealed partial class QueuedImageProvider(
 
     /// <summary>
     /// Submits a request and polls until the dialect reports a terminal outcome, then returns the produced image
-    /// URLs. Vendor JSON never escapes the dialect, which is what lets the three call sites above stay identical
-    /// across vendors instead of each re-parsing a vendor-shaped response.
+    /// URLs together with what the vendor billed. Vendor JSON never escapes the dialect, which is what lets the
+    /// three call sites above stay identical across vendors instead of each re-parsing a vendor-shaped response.
     /// </summary>
     private async Task<Result<IReadOnlyList<string>>> SubmitAndAwaitAsync(
         string modelId,
@@ -357,9 +395,14 @@ public sealed partial class QueuedImageProvider(
                 switch (await dialect.PollAsync(ticket, cancellationToken))
                 {
                     case PollOutcome.Completed { ImageUrls.Count: > 0 } done:
+                        RecordVendorCost(done, vendor, modelId, step, ticket.Id);
                         return Result.Success(done.ImageUrls);
 
-                    case PollOutcome.Completed:
+                    case PollOutcome.Completed empty:
+                        // Still billed: the vendor ran the request and only the result is missing, so the cost is
+                        // recorded before the failure return. Dropping it here would understate what a job spent,
+                        // and the no-image case is exactly when we most want the number.
+                        RecordVendorCost(empty, vendor, modelId, step, ticket.Id);
                         LogCompletedWithoutImage(vendor, modelId, step, ticket.Id);
                         return Result.Failure<IReadOnlyList<string>>(AiStudioErrors.ProviderReturnedNoImage(step));
 
@@ -376,9 +419,7 @@ public sealed partial class QueuedImageProvider(
                             if (Interlocked.Exchange(ref accountFaultReported, 1) == 0)
                                 LogVendorAccountUnusable(vendor, 0, $"{code}: {message}");
 
-                            return Result.Failure<IReadOnlyList<string>>(
-                                AiStudioErrors.ProviderAccountUnusable(step)
-                            );
+                            return Result.Failure<IReadOnlyList<string>>(AiStudioErrors.ProviderAccountUnusable(step));
                         }
 
                         LogProviderFailed(vendor, modelId, step, ticket.Id, code, message);
@@ -506,6 +547,12 @@ public sealed partial class QueuedImageProvider(
     [LoggerMessage(LogLevel.Error, "{Vendor}: request to {ModelId} for {Step} was rejected with {Code}: {Body}")]
     private partial void LogRequestFailed(string vendor, string modelId, string step, int code, string body);
 
+    [LoggerMessage(
+        LogLevel.Information,
+        "{Vendor}: {ModelId} for {Step} (task {TaskId}) billed {Credits} vendor credits."
+    )]
+    private partial void LogVendorCost(string vendor, string modelId, string step, string taskId, decimal credits);
+
     /// <summary>Critical, not Error: every other entry here describes one failed request, while this one means the
     /// platform has stopped rendering for EVERY tenant until a human tops up the balance or replaces the key.
     /// Deliberately carries no model or step — neither is the cause, and naming them invites the reader to look
@@ -519,16 +566,16 @@ public sealed partial class QueuedImageProvider(
     [LoggerMessage(LogLevel.Error, "{Vendor}: request to {ModelId} for {Step} threw.")]
     private partial void LogRequestError(Exception exception, string vendor, string modelId, string step);
 
-    [LoggerMessage(LogLevel.Warning, "{Vendor}: poll for {ModelId} ({Step}, task {TaskId}) threw; retrying until deadline.")]
+    [LoggerMessage(
+        LogLevel.Warning,
+        "{Vendor}: poll for {ModelId} ({Step}, task {TaskId}) threw; retrying until deadline."
+    )]
     private partial void LogPollError(Exception exception, string vendor, string modelId, string step, string taskId);
 
     [LoggerMessage(LogLevel.Error, "{Vendor}: request to {ModelId} for {Step} (task {TaskId}) timed out.")]
     private partial void LogTimedOut(string vendor, string modelId, string step, string taskId);
 
-    [LoggerMessage(
-        LogLevel.Error,
-        "{Vendor}: {ModelId} for {Step} (task {TaskId}) failed with {Code}: {Message}"
-    )]
+    [LoggerMessage(LogLevel.Error, "{Vendor}: {ModelId} for {Step} (task {TaskId}) failed with {Code}: {Message}")]
     private partial void LogProviderFailed(
         string vendor,
         string modelId,

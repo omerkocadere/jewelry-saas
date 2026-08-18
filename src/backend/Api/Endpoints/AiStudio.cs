@@ -1,5 +1,5 @@
-using KuyumSmart.Application.AiStudio.Studio.Channels.Common;
-using KuyumSmart.Application.AiStudio.Studio.Channels.Get;
+using KuyumSmart.Application.AiStudio.Studio.Catalog.Common;
+using KuyumSmart.Application.AiStudio.Studio.Catalog.Get;
 using KuyumSmart.Application.AiStudio.Studio.Common;
 using KuyumSmart.Application.AiStudio.Studio.Create;
 using KuyumSmart.Application.AiStudio.Studio.Delete;
@@ -9,7 +9,6 @@ using KuyumSmart.Application.AiStudio.Studio.Favorite;
 using KuyumSmart.Application.AiStudio.Studio.GetActiveJob;
 using KuyumSmart.Application.AiStudio.Studio.GetAsset;
 using KuyumSmart.Application.AiStudio.Studio.GetJob;
-using KuyumSmart.Application.AiStudio.Studio.ProductChanged;
 using KuyumSmart.Application.AiStudio.Studio.Library;
 using KuyumSmart.Application.AiStudio.Studio.Link;
 using KuyumSmart.Application.AiStudio.Studio.Upscale;
@@ -39,7 +38,7 @@ public sealed class AiStudio : IEndpointGroup
         //
         // A second sub-group, never a widening of the one above, and the difference is data loss rather than
         // style. The global tenant filter is a NO-OP for SuperAdmin (CurrentTenantId is null), and
-        // DeleteAsset / SetAssetFavorite / LinkAssetToProduct / RecordAssetProductChanged have zero tenant logic
+        // DeleteAsset / SetAssetFavorite / LinkAssetToProduct have zero tenant logic
         // in their handlers — 100% of their isolation is that filter. Widening line 35 would hand a SuperAdmin
         // delete rights over every tenant's paid images. The create/edit/upscale handlers would not even reach
         // that far: they open on `currentUser.TenantId!.Value` and would throw, so the caller gets a 500 where a
@@ -90,7 +89,7 @@ public sealed class AiStudio : IEndpointGroup
             .ProducesProblem(StatusCodes.Status429TooManyRequests) // per-tenant render-rate cap
             .RequireRateLimiting(SecurityExtensions.AiGenerationRateLimitPolicy);
 
-        group.MapGet(GetChannels, "channels").Produces<IReadOnlyList<AiStudioChannelDto>>(StatusCodes.Status200OK);
+        group.MapGet(GetRenderCatalog, "render-catalog").Produces<AiStudioRenderCatalogDto>(StatusCodes.Status200OK);
 
         group
             .MapGet(GetJob, "jobs/{id:int}")
@@ -127,7 +126,8 @@ public sealed class AiStudio : IEndpointGroup
             // TResponse=Stream emits a binary response schema, so the generated client keeps the bytes
             // instead of parsing them as text. One content type only: declaring a second sends Orval
             // down its Accept-header branch, which never reads the binary schema and hands back a string.
-            .Produces<Stream>(StatusCodes.Status200OK, contentType: "image/webp")
+            // Read from AiStudioExport so this declaration cannot drift from what the handler actually streams.
+            .Produces<Stream>(StatusCodes.Status200OK, contentType: AiStudioExport.ContentType)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group
@@ -137,12 +137,6 @@ public sealed class AiStudio : IEndpointGroup
 
         group
             .MapPut(SetAssetFavorite, "assets/{id:int}/favorite")
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound);
-
-        // "The product came out wrong" — an analytics-only signal (spec §10), NOT a free re-render.
-        group
-            .MapPost(RecordAssetProductChanged, "assets/{id:int}/product-changed")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -166,14 +160,20 @@ public sealed class AiStudio : IEndpointGroup
         // Model binding already buffers the upload, so OpenReadStream is seekable without an extra copy.
         using var source = file.OpenReadStream();
 
+        var recipe = AiStudioJobRecipe.From(
+            request.CreativeDirectionKey,
+            request.SourceRecipeAssetId,
+            request.SourceInspirationId
+        );
+        if (recipe.IsFailure)
+            return CustomResults.Problem(recipe);
+
         var command = new CreateAiStudioJobCommand(
-            Source: source,
+            Source: new AiStudioJobSource.Upload(source),
+            Recipe: recipe.Value,
             VariationCount: request.VariationCount,
-            CreativeDirectionKey: request.CreativeDirectionKey,
             Channel: request.Channel,
-            UserDirection: request.UserDirection,
-            SourceRecipeAssetId: request.SourceRecipeAssetId,
-            SourceInspirationId: request.SourceInspirationId
+            UserDirection: request.UserDirection
         );
         var result = await mediator.Send(command, cancellationToken);
         return result.Match(CreatedJob, CustomResults.Problem);
@@ -188,15 +188,20 @@ public sealed class AiStudio : IEndpointGroup
     {
         // Kept as its own type rather than binding CreateAiStudioJobCommand directly: Command.Source is a
         // Stream, which has no JSON representation and would leak a bogus empty interface into the wire contract.
+        var recipe = AiStudioJobRecipe.From(
+            request.CreativeDirectionKey,
+            request.SourceRecipeAssetId,
+            request.SourceInspirationId
+        );
+        if (recipe.IsFailure)
+            return CustomResults.Problem(recipe);
+
         var command = new CreateAiStudioJobCommand(
-            Source: null,
+            Source: new AiStudioJobSource.ProductImage(request.ProductImageId),
+            Recipe: recipe.Value,
             VariationCount: request.VariationCount,
-            CreativeDirectionKey: request.CreativeDirectionKey,
             Channel: request.Channel,
-            UserDirection: request.UserDirection,
-            SourceRecipeAssetId: request.SourceRecipeAssetId,
-            SourceProductImageId: request.ProductImageId,
-            SourceInspirationId: request.SourceInspirationId
+            UserDirection: request.UserDirection
         );
         var result = await mediator.Send(command, cancellationToken);
         return result.Match(CreatedJob, CustomResults.Problem);
@@ -248,10 +253,10 @@ public sealed class AiStudio : IEndpointGroup
         return result.Match(job => job is null ? Results.NoContent() : Results.Ok(job), CustomResults.Problem);
     }
 
-    [EndpointSummary("List the publishing channels (aspect, tier, credit cost) for the create flow")]
-    private static async Task<IResult> GetChannels(IMediator mediator, CancellationToken cancellationToken)
+    [EndpointSummary("Get the create-flow catalog: publishing channels plus the allowed variation range")]
+    private static async Task<IResult> GetRenderCatalog(IMediator mediator, CancellationToken cancellationToken)
     {
-        var result = await mediator.Send(new GetAiStudioChannelsQuery(), cancellationToken);
+        var result = await mediator.Send(new GetAiStudioRenderCatalogQuery(), cancellationToken);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
@@ -266,19 +271,14 @@ public sealed class AiStudio : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Download a rendered variation, optionally resized (0 credits)")]
-    private static async Task<IResult> DownloadAsset(
-        int id,
-        AiStudioExportFormat format,
-        IMediator mediator,
-        CancellationToken cancellationToken
-    )
+    [EndpointSummary("Download a rendered variation at full resolution as JPEG (0 credits)")]
+    private static async Task<IResult> DownloadAsset(int id, IMediator mediator, CancellationToken cancellationToken)
     {
-        var result = await mediator.Send(new DownloadAiStudioAssetQuery(id, format), cancellationToken);
-        return result.Match(
-            file => Results.File(file.Content, file.ContentType, file.FileName, enableRangeProcessing: true),
-            CustomResults.Problem
-        );
+        var result = await mediator.Send(new DownloadAiStudioAssetQuery(id), cancellationToken);
+        // No range processing: every byte of this response is synthesised per request (S3 fetch → decode →
+        // JPEG re-encode), and each ranged request re-enters this handler, so a resuming client would pay the
+        // whole transcode again to collect a few KB. The client fetches it as one blob.
+        return result.Match(file => Results.File(file.Content, file.ContentType, file.FileName), CustomResults.Problem);
     }
 
     [EndpointSummary("Delete a rendered variation from the library")]
@@ -297,17 +297,6 @@ public sealed class AiStudio : IEndpointGroup
     )
     {
         var result = await mediator.Send(new SetAiStudioAssetFavoriteCommand(id, isFavorite), cancellationToken);
-        return result.Match(Results.NoContent, CustomResults.Problem);
-    }
-
-    [EndpointSummary("Record that a rendered variation broke the product (analytics signal, not a re-render)")]
-    private static async Task<IResult> RecordAssetProductChanged(
-        int id,
-        IMediator mediator,
-        CancellationToken cancellationToken
-    )
-    {
-        var result = await mediator.Send(new RecordAiStudioAssetProductChangedCommand(id), cancellationToken);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
@@ -337,7 +326,7 @@ public sealed class AiStudio : IEndpointGroup
 public sealed record CreateAiStudioJobRequest(
     int VariationCount,
     AiStudioChannel Channel,
-    // Blank/null resolves to the hidden "auto" creative direction in the handler.
+    // Required unless a reproduce source is set; nullable only so those two paths can leave it out.
     string? CreativeDirectionKey = null,
     string? UserDirection = null,
     // Recipe-reuse: reproduces this asset's style; the direction is derived from the source asset when set.

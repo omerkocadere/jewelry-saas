@@ -62,7 +62,7 @@ internal sealed class GetDeletedProductsQueryHandler(
                 Id = p.Id,
                 Code = p.Code,
                 CategoryCode = p.Category!.Code,
-                CategoryName = p.Category!.Name,
+                CategoryName = p.Category.Name,
                 // store the ImageKey for now; we'll convert to full URL after query
                 MainImageUrl = p.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImageKey).FirstOrDefault(),
                 StoreName = p.Store!.Name,

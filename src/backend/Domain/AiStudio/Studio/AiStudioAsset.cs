@@ -36,6 +36,14 @@ public sealed class AiStudioAsset : FullAuditableEntity<int>, ITenantEntity
     /// Re-used verbatim when this asset is picked as a style reference ("generate in this style").</summary>
     public string ComposedPrompt { get; set; } = string.Empty;
 
+    /// <summary>The identity/protection layer sent alongside <see cref="ComposedPrompt"/> — the design lock, the
+    /// metal-colour lock and the end guard. Stored purely so a bad render can be diagnosed from the row: without
+    /// it the audit trail holds only the creative half, and every "why did the piece change?" investigation has
+    /// to guess at the half that was supposed to stop it. Empty on assets written before this column existed.
+    /// <para>HOW it reached the model differs by vendor (fal has a real system field; kie merges it in front of
+    /// the prompt) — this records WHAT was sent, which is the part that matters after the fact.</para></summary>
+    public string SystemPrompt { get; set; } = string.Empty;
+
     /// <summary>The structured creative recipe the composer produced for THIS variation — the creative direction
     /// and the jeweler's free-text direction — as a small JSON blob (see <c>RenderRecipe</c>). Empty until the
     /// composer fills it. Channel is NOT duplicated here — it lives in its own column. Re-applied — not the flat

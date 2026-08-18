@@ -51,6 +51,48 @@ public class CreativeDirectionCatalogTests
     }
 
     [Fact]
+    public void Catalog_EditorialAndSoftStudio_HoldDistinctLightIdentities()
+    {
+        var all = CreativeDirectionSeeder.Catalog();
+        var editorial = all.Single(d => d.Key == "editorial");
+        var soft = all.Single(d => d.Key == "soft-studio");
+
+        // These two collapsed into one look twice: editorial described "one clean surface under a wide open field
+        // of light", which is soft-studio's world with a bigger margin, leaving SubjectScale as the only real
+        // difference. Light is the axis that separates them, so guard the positive identity in each Sentence…
+        Assert.Contains("raking", editorial.Sentence, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("diffused", soft.Sentence, StringComparison.OrdinalIgnoreCase);
+
+        // …and confirm each Avoid forbids the OTHER's signature, so they are pushed apart from both sides.
+        Assert.Contains("flat even fill light", editorial.Avoid, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("harsh shadows", soft.Avoid, StringComparison.OrdinalIgnoreCase);
+
+        // A raking light only reads on a surface with texture to catch it. Measured: asset 326's plan chose an
+        // "acrylic slab" and the frame came back looking like a 3D render — acrylic has nothing for the light to
+        // find. The planner picks the surface material, so this ban is aimed at the axis that owns the defect.
+        Assert.Contains("acrylic", editorial.Avoid, StringComparison.OrdinalIgnoreCase);
+
+        // A pedestal is legitimate staging (asset 325), so it stays out of Avoid — the list only the planner
+        // reads, and banning it there would punish the planner for a drift the image model committed.
+        Assert.DoesNotContain("pedestal", editorial.Avoid, StringComparison.OrdinalIgnoreCase);
+
+        // The patterned shadow is the device that earns the name "Editorial" — a gobo throwing blind slats, a
+        // window frame or leaves across the plane. Without it this row produced one plain shadow of the piece and
+        // read as ordinary product photography, so it must stay on the menu.
+        //
+        // The gobo is the planner's to choose now, not the Sentence's to order: welded in, it made one device
+        // universal — the pattern varied between frames but its presence never did. This entry is conditional and
+        // stays: it constrains WHERE a pattern falls when there is one (on the plane, never across the piece,
+        // where a stripe hides beads and flattens a tri-colour piece to two) and costs nothing when there isn't.
+        Assert.Contains("pattern falling across the piece", editorial.Avoid, StringComparison.OrdinalIgnoreCase);
+
+        // The Sentence is glued verbatim into the image prompt, where a negative seeds the noun it means to
+        // exclude — the packshot lesson. Keep this one free of them; the bans live in Avoid, which the image
+        // model never sees.
+        Assert.DoesNotContain(" no ", editorial.Sentence, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Catalog_OnlyPackshotIsSeamless_AndOnlySurpriseMeDefersToTheConcept()
     {
         var all = CreativeDirectionSeeder.Catalog();

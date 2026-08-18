@@ -60,17 +60,11 @@
         <th scope="col" class="text-right" style="width: 8rem">
           {{ t('platform.aiStats.column.deleted') }}
         </th>
-        <th scope="col" class="text-right" style="width: 8rem">
-          {{ t('platform.aiStats.column.productChanged') }}
-        </th>
-        <th scope="col" class="text-right" style="width: 10rem">
-          {{ t('platform.aiStats.column.breakRate') }}
-        </th>
       </tr>
     </ng-template>
     <ng-template #emptymessage>
       <tr>
-        <td colspan="7" class="text-center">
+        <td colspan="5" class="text-center">
           <div class="p-6">
             <i class="pi pi-chart-bar text-muted-color mb-2 text-4xl"></i>
             <p class="text-muted-color">{{ t('platform.aiStats.empty') }}</p>
@@ -98,26 +92,6 @@
         </td>
         <td class="text-right" [class.text-red-600]="row.deleted > 0">
           {{ row.deleted | number }}
-        </td>
-        <td class="text-right" [class.text-red-600]="row.productChanged > 0">
-          {{ row.productChanged | number }}
-        </td>
-        <!-- Break rate (spec §10): how often this direction/intent/type/channel distorted the product. Red when
-             there's enough data and it's non-zero — the actionable "fix this direction's prompt" signal. -->
-        <td
-          class="text-right font-medium"
-          [class.text-red-600]="row.hasEnoughData && row.productChangedRatePercent > 0"
-        >
-          @if (row.hasEnoughData) {
-            {{ row.productChangedRatePercent | number: '1.0-1' }}%
-          } @else {
-            <p-tag
-              [value]="t('platform.aiStats.notEnoughData')"
-              severity="secondary"
-              [rounded]="true"
-              [pTooltip]="t('platform.aiStats.notEnoughDataHint')"
-            />
-          }
         </td>
       </tr>
     </ng-template>

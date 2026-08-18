@@ -67,13 +67,13 @@ public class OpenAiPlannerClientTests
         var result = await client.RequestPlansJsonAsync(Req(), CancellationToken.None);
 
         Assert.NotNull(result);
-        using var doc = JsonDocument.Parse(result!);
+        using var doc = JsonDocument.Parse(result);
         Assert.Equal("ring", doc.RootElement.GetProperty("jewelryType").GetString());
         Assert.Equal("yellow gold", doc.RootElement.GetProperty("metalColour").GetString());
         var plans = CreativeScenePlan.ArrayFromJson(doc.RootElement.GetProperty("plans").GetRawText());
         Assert.NotNull(plans);
-        Assert.Single(plans!);
-        Assert.Equal("a", plans![0].Concept);
+        Assert.Single(plans);
+        Assert.Equal("a", plans[0].Concept);
     }
 
     [Fact]

@@ -40,12 +40,12 @@ internal sealed class GetAiStudioInspirationsForCurationQueryHandler(
             {
                 Id = i.Id,
                 Url = i.AssetKey,
+                SourceUrl = i.SourceAssetKey,
                 Title = i.Title,
                 Note = i.Note,
                 DirectionName = i.CreativeDirectionKey,
                 UseCount = i.UseCount,
                 IsActive = i.IsActive,
-                SortOrder = i.SortOrder,
                 SourceAssetId = i.SourceAssetId,
                 // Correlated subquery — SourceTenantId is a plain scalar with no FK by design, so there is no
                 // navigation to project through. A soft-deleted tenant yields null and the screen shows a dash.
@@ -60,6 +60,7 @@ internal sealed class GetAiStudioInspirationsForCurationQueryHandler(
             item with
             {
                 Url = assets.GetAssetUrl(item.Url),
+                SourceUrl = assets.GetAssetUrlOrNull(item.SourceUrl),
                 DirectionName = localizer.DirectionDisplayName(item.DirectionName),
             }
         );

@@ -88,13 +88,49 @@ public class AiStudioStalenessBudgetTests
         );
     }
 
+    /// <summary>
+    /// One minute either side of each budget — enough to land clear of the boundary without drifting into the
+    /// neighbouring budget's territory.
+    /// </summary>
+    private static readonly double Margin = 1.0;
+
+    /// <summary>
+    /// Ages are DERIVED from the budgets rather than written as literals. The rows used to be fixed at 1/3/6
+    /// minutes, which straddled the boundaries only for the budgets in force the day they were typed: raising
+    /// <see cref="AiStudioJob.StalledAfter"/> to 7 minutes left the "6 minutes is past budget" row simply wrong,
+    /// and would have left the other rows quietly testing nothing at all had they not been asserted. Derived ages
+    /// move with the budgets, so these cases keep testing the boundary instead of a remembered number.
+    /// </summary>
+    private static readonly (AiStudioJobStatus Status, double AgeMinutes, bool PastBudget)[] BoundaryCases =
+    [
+        // Queued waits only on delivery, so it is judged against the tight budget...
+        (AiStudioJobStatus.Queued, AiStudioJob.UnclaimedAfter.TotalMinutes - Margin, false),
+        (AiStudioJobStatus.Queued, AiStudioJob.UnclaimedAfter.TotalMinutes + Margin, true),
+        // ...while a claimed job gets the full render budget.
+        (AiStudioJobStatus.Rendering, AiStudioJob.StalledAfter.TotalMinutes - Margin, false),
+        (AiStudioJobStatus.Rendering, AiStudioJob.StalledAfter.TotalMinutes + Margin, true),
+        // And must NOT be cut at the tight one — this row is the regression that splitting the budgets fixed.
+        (AiStudioJobStatus.Rendering, AiStudioJob.UnclaimedAfter.TotalMinutes + Margin, false),
+    ];
+
+    public static TheoryData<AiStudioJobStatus, double, bool> PastBudgetCases()
+    {
+        var data = new TheoryData<AiStudioJobStatus, double, bool>();
+        foreach (var (status, ageMinutes, pastBudget) in BoundaryCases)
+            data.Add(status, ageMinutes, pastBudget);
+        return data;
+    }
+
+    public static TheoryData<AiStudioJobStatus, double> BoundaryAges()
+    {
+        var data = new TheoryData<AiStudioJobStatus, double>();
+        foreach (var (status, ageMinutes, _) in BoundaryCases)
+            data.Add(status, ageMinutes);
+        return data;
+    }
+
     [Theory]
-    // Queued waits only on delivery, so it is judged against the tight budget...
-    [InlineData(AiStudioJobStatus.Queued, 1.0, false)]
-    [InlineData(AiStudioJobStatus.Queued, 3.0, true)]
-    // ...while a claimed job gets the full render budget, and must NOT be cut at the tight one.
-    [InlineData(AiStudioJobStatus.Rendering, 3.0, false)]
-    [InlineData(AiStudioJobStatus.Rendering, 6.0, true)]
+    [MemberData(nameof(PastBudgetCases))]
     public void IsPastBudget_JudgesEachStatusAgainstWhatItIsActuallyWaitingOn(
         AiStudioJobStatus status,
         double ageMinutes,
@@ -110,10 +146,7 @@ public class AiStudioStalenessBudgetTests
     /// <summary>The sweeper hunts by the expression and the active-job query presents by its complement; if they
     /// ever disagreed, a job would be swept and failed while the screen still showed it as running.</summary>
     [Theory]
-    [InlineData(AiStudioJobStatus.Queued, 1.0)]
-    [InlineData(AiStudioJobStatus.Queued, 3.0)]
-    [InlineData(AiStudioJobStatus.Rendering, 3.0)]
-    [InlineData(AiStudioJobStatus.Rendering, 6.0)]
+    [MemberData(nameof(BoundaryAges))]
     public void PastBudgetExpression_AgreesWithTheInstanceRuleAndItsOwnComplement(
         AiStudioJobStatus status,
         double ageMinutes

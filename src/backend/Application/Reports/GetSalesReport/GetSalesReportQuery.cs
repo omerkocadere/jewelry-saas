@@ -93,10 +93,10 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         sold.Select(p => new MeasuredSale
         {
             SoldAt = p.SoldAt!.Value,
-            Year = p.SoldAt!.Value.Year,
-            Month = p.SoldAt!.Value.Month,
-            Day = p.SoldAt!.Value.Day,
-            Hour = p.SoldAt!.Value.Hour,
+            Year = p.SoldAt.Value.Year,
+            Month = p.SoldAt.Value.Month,
+            Day = p.SoldAt.Value.Day,
+            Hour = p.SoldAt.Value.Hour,
             Purity = p.Purity,
             CategoryId = p.CategoryId,
             CategoryCode = p.Category!.Code,
@@ -130,7 +130,7 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                     : 0m,
             // Translates to DATEDIFF(day, …). `(SoldAt - Created).TotalDays` does not translate at
             // all and would drag every sold row into memory.
-            DaysToSell = EF.Functions.DateDiffDay(p.Created, p.SoldAt!.Value),
+            DaysToSell = EF.Functions.DateDiffDay(p.Created, p.SoldAt.Value),
         });
 #pragma warning restore S3358
 

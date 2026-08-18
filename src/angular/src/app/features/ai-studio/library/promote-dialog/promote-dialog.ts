@@ -4,7 +4,7 @@ import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai
 import type { AiStudioLibraryItemDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
@@ -53,7 +53,8 @@ export class PromoteDialog {
   protected readonly promoteForm = form(
     this.model,
     (path) => {
-      requiredWhenTouched(path.title);
+      // Nothing here is required. What is being promoted is a picture, and a picture the curator
+      // liked enough to promote does not need a name typed over it to be worth showing.
       maxLength(path.title, 128);
       maxLength(path.note, 512);
       maxLength(path.userDirection, 500);
@@ -69,7 +70,7 @@ export class PromoteDialog {
             this.client.promoteAsset(
               {
                 sourceAssetId: target.id,
-                title: title.trim(),
+                title: title.trim() || undefined,
                 note: note.trim() || undefined,
                 // Empty clears it — the curator decided this look travels without the original words.
                 userDirection: userDirection.trim() || undefined,

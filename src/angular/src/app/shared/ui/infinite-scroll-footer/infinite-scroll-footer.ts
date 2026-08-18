@@ -16,7 +16,7 @@ export interface InfiniteScrollFooterState {
   loadMoreError: Signal<boolean>;
   hasMore: Signal<boolean>;
   /** Re-fetches the failed page, keeping everything already accumulated. */
-  refresh(): void;
+  retry(): void;
 }
 
 /**

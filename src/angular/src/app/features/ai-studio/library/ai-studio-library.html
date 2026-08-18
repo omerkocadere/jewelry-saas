@@ -92,6 +92,16 @@
     </div>
   </app-filter-panel>
 
+  <!-- A Print/4K job is running. The tile marker below says WHICH image; this says that something is running
+       at all, which a 16px glyph inside one button of a 24-tile grid could not. It also survives a reload:
+       the tracker rediscovers the job from `jobs/active`, so a refresh no longer wipes the whole in-progress
+       state (and with it the guard that stops a second paid job on the same image). -->
+  @if (upscale.running()) {
+    <p-message severity="info" icon="pi pi-spin pi-spinner" class="w-full">
+      {{ t('aiStudio.upscale.inProgress') }}
+    </p-message>
+  }
+
   @if (initialLoading()) {
     <!-- The card must not resize when real tiles land, and only its HEIGHT can do that: the aspect-square
          image plus one action row as tall as its tallest child (the 2.25rem source thumb). So the skeleton
@@ -246,6 +256,21 @@
                 <span class="truncate">{{ asset.directionName }}</span>
               </span>
             }
+
+            <!-- THIS tile's 4K job is running. Over the badges (z-20) and over the zoom image, so the photo
+                 being worked on is unmistakable and can't be clicked into a preview mid-job. The banner above
+                 cannot name an image; this is the half that does — and it is redrawn after a refresh too,
+                 because the job carries its source asset id on the resume contract. -->
+            @if (upscale.pendingAssetId() === asset.id) {
+              <div
+                class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-black/50 text-white backdrop-blur-sm"
+              >
+                <i class="pi pi-spin pi-spinner text-2xl"></i>
+                <span class="px-3 text-center text-xs font-medium">{{
+                  t('aiStudio.upscale.inProgressTile')
+                }}</span>
+              </div>
+            }
           </div>
 
           <!-- Action Row: the source photo it started from (click-to-zoom), download (with size menu), edit,
@@ -262,7 +287,7 @@
                   imageClass="h-9 w-9 cursor-pointer rounded-md border border-surface object-cover"
                 />
               }
-              <button pButton size="small" [text]="true" (click)="downloadMenu().open($event, asset.id)">
+              <button pButton size="small" [text]="true" (click)="download(asset.id)">
                 <i class="pi pi-download"></i>
                 {{ t('aiStudio.library.download') }}
               </button>
@@ -312,14 +337,16 @@
                     size="small"
                     [text]="true"
                     [rounded]="true"
-                    [disabled]="upscalingAssetId() !== null"
+                    [disabled]="upscale.running()"
                     [ariaLabel]="t('aiStudio.upscale.action')"
                     [pTooltip]="t('aiStudio.upscale.tooltip')"
                     (click)="upscaleImage(asset)"
                   >
                     <i
                       [class]="
-                        upscalingAssetId() === asset.id ? 'pi pi-spin pi-spinner' : 'pi pi-expand'
+                        upscale.pendingAssetId() === asset.id
+                          ? 'pi pi-spin pi-spinner'
+                          : 'pi pi-expand'
                       "
                     ></i>
                   </button>
@@ -368,10 +395,6 @@
         </div>
       }
     </div>
-
-    <!-- ONE shared download popup for the whole grid (never one per tile — see DownloadMenu's docs).
-         Each tile's download button calls downloadMenu().open($event, asset.id) against this instance. -->
-    <app-download-menu #downloadMenuEl />
 
     <!-- Infinite-scroll sentinel: fires loadMore() when scrolled near the bottom.
          [disabled] gates emissions during a fetch and lets the directive auto-continue

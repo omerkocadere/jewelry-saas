@@ -47,10 +47,11 @@ export class FilterPanel {
    */
   readonly exportFileName = input<string | (() => string)>('export.xlsx');
 
-  protected onReloadClick(e: Event): void {
+  protected onRefreshClick(e: Event): void {
     e.stopPropagation();
-    // refresh(), not reload(): the button says "refresh" and keeps the filters, so it should keep
-    // the page too. reload() jumps back to page one.
+    // `refresh()` and not `reload()` or `retry()`: what this button should do depends on how the
+    // screen renders, and only the state knows that. It keeps the page on a paginated table and
+    // restarts an infinite-scroll grid at page one — see TableState.refresh.
     this.tableState.refresh();
   }
 

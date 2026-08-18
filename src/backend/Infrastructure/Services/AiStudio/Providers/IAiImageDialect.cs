@@ -71,8 +71,14 @@ public abstract record PollOutcome
         public static readonly Pending Instance = new();
     }
 
-    /// <summary>Finished. <paramref name="ImageUrls"/> are externally fetchable result URLs, in result order.</summary>
-    public sealed record Completed(IReadOnlyList<string> ImageUrls) : PollOutcome;
+    /// <summary>
+    /// Finished. <paramref name="ImageUrls"/> are externally fetchable result URLs, in result order.
+    /// <para><paramref name="VendorCredits"/> is what THE VENDOR billed for this one request, in the vendor's own
+    /// credit unit — never our tenant-facing credit (<c>AiStudioJob.CreditsCharged</c>), which is a separate
+    /// price list. Null when the vendor does not report a cost on its status read, which is why it is optional:
+    /// only kie returns one today, and a dialect that has nothing to say simply omits it.</para>
+    /// </summary>
+    public sealed record Completed(IReadOnlyList<string> ImageUrls, decimal? VendorCredits = null) : PollOutcome;
 
     /// <summary>A TERMINAL vendor-side failure (kie's <c>state=="fail"</c>, or a non-retriable status on the
     /// read). Fails the call immediately instead of burning the rest of the poll window and then mis-reporting a

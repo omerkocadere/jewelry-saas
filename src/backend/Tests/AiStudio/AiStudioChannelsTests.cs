@@ -3,9 +3,8 @@ using KuyumSmart.Domain.AiStudio.Studio;
 namespace KuyumSmart.Tests.AiStudio;
 
 /// <summary>
-/// The channel table is the single source of truth for the credit charge (spec §13: Social = 1.0, Premium
-/// (2K) = 1.5, Upscale = 1.0). Locking the exact decimals here guards against a silent pricing drift and
-/// proves the charge is a plain decimal credit — no internal "unit" conversion.
+/// The channel table is the single source of truth for the credit charge. Every channel renders a 2K master
+/// for 1.0 credit, so these tests lock the flat price, the flat tier, and the four distinct shapes.
 /// </summary>
 public class AiStudioChannelsTests
 {
@@ -14,18 +13,9 @@ public class AiStudioChannelsTests
     [InlineData(AiStudioChannel.StoryReels)]
     [InlineData(AiStudioChannel.Square)]
     [InlineData(AiStudioChannel.Website)]
-    public void SocialChannels_Cost_OneCredit(AiStudioChannel channel)
+    public void EveryChannel_Costs_OneCredit_AtTheSameTier(AiStudioChannel channel)
     {
         Assert.Equal(1.0m, AiStudioChannels.CreditCost(channel));
-        Assert.Equal(AiImageTier.Social, AiStudioChannels.Tier(channel));
-    }
-
-    [Theory]
-    [InlineData(AiStudioChannel.Ecommerce)]
-    [InlineData(AiStudioChannel.Magazine)]
-    public void PremiumChannels_Cost_OneAndAHalfCredits(AiStudioChannel channel)
-    {
-        Assert.Equal(1.5m, AiStudioChannels.CreditCost(channel));
         Assert.Equal(AiImageTier.Premium, AiStudioChannels.Tier(channel));
     }
 
@@ -41,6 +31,17 @@ public class AiStudioChannelsTests
         var channels = AiStudioChannels.All.Select(d => d.Channel).ToArray();
 
         Assert.Equal(Enum.GetValues<AiStudioChannel>(), channels);
+    }
+
+    [Fact]
+    public void EveryChannel_HasADistinctShape()
+    {
+        // Two channels with the same aspect differ in nothing the jeweler can see, so they would be two tiles
+        // producing one image. Every channel now renders the same 2K master at the same price, which makes the
+        // shape the only thing separating them.
+        var aspects = AiStudioChannels.All.Select(d => (double)d.Width / d.Height).ToArray();
+
+        Assert.Equal(aspects.Length, aspects.Distinct().Count());
     }
 
     [Fact]

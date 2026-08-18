@@ -145,7 +145,7 @@ public sealed class KieAiDialect(HttpClient httpClient, IOptionsMonitor<AiStudio
         // intermediate state can never turn a healthy render into a hard failure.
         return state switch
         {
-            "success" => new PollOutcome.Completed(ExtractResultUrls(data)),
+            "success" => new PollOutcome.Completed(ExtractResultUrls(data), Credits(data)),
             "fail" => new PollOutcome.Failed(
                 Text(data, "failCode") ?? "fail",
                 Text(data, "failMsg") ?? "kie.ai reported the task as failed without a message."
@@ -205,6 +205,17 @@ public sealed class KieAiDialect(HttpClient httpClient, IOptionsMonitor<AiStudio
     private static string? Text(JsonElement element, string property) =>
         element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
+            : null;
+
+    /// <summary>
+    /// What kie actually billed for this task, from the record's <c>creditsConsumed</c>. Best-effort: a missing
+    /// or non-numeric field yields null rather than failing a render that has already succeeded — this is an
+    /// accounting fact, and losing it must never cost the jeweler their image.
+    /// </summary>
+    private static decimal? Credits(JsonElement data) =>
+        data.TryGetProperty("creditsConsumed", out var value) && value.ValueKind == JsonValueKind.Number
+        && value.TryGetDecimal(out var credits)
+            ? credits
             : null;
 
     private static JsonDocument? ParseOrNull(string json)

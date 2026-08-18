@@ -64,7 +64,7 @@ internal static class AiStudioServiceExtensions
         // hot-reloadable from options while a default header is fixed when the client is built.
         // 30s, NOT the IO client's 120s: every call these two make is a small JSON exchange — a submit that
         // returns a queue ticket, a status read that returns one word. Neither transfers an image. The ceiling
-        // has to stay well under AiStudio:Queue:PollTimeoutSeconds (180s), because that is the budget for the
+        // has to stay well under AiStudio:Queue:PollTimeoutSeconds (300s), because that is the budget for the
         // WHOLE job and a single stalled poll spends this much of it before the loop can even retry: at 120s one
         // hung status read burned two thirds of the window and the job then died as a timeout. At 30s the loop
         // absorbs the stall and still has most of its window left.

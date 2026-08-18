@@ -3,8 +3,10 @@ using KuyumSmart.Application.AiStudio.Credits.Common;
 namespace KuyumSmart.Application.AiStudio.Credits.CreditPackages.Get;
 
 /// <summary>
-/// Returns the prepaid credit package catalog. Global (not tenant-scoped) and cached; the cache is
-/// invalidated by package create/update/activate commands.
+/// Returns the prepaid credit package catalog. Global (not tenant-scoped) and cached under
+/// <see cref="CacheTags.CreditPackages"/>. Nothing invalidates that tag today because nothing writes the
+/// table at runtime — packages are seeded, and there is no admin surface yet. Any future package
+/// create/update/activate command must declare the tag, or the catalog will serve stale prices.
 /// </summary>
 public sealed record GetCreditPackagesQuery(bool ActiveOnly = false)
     : IQuery<IReadOnlyList<CreditPackageDto>>,

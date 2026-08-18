@@ -8,8 +8,8 @@
 
 export interface UpdateAiStudioInspirationCommand {
   id: number;
-  title: string;
+  /** @nullable */
+  title: string | null;
   /** @nullable */
   note: string | null;
-  sortOrder: number;
 }

@@ -18,21 +18,22 @@ namespace KuyumSmart.Application.AiStudio.Studio.Inspirations.Promote;
 /// has no tenant and no subscription plan to gate on.</para>
 /// </summary>
 /// <param name="SourceAssetId">The library variation to promote.</param>
-/// <param name="Title">Curator-written gallery title.</param>
+/// <param name="Title">Optional caption for this image. Blank is a normal answer, not a missing one.</param>
 /// <param name="Note">Optional internal note; never shown to tenants.</param>
 /// <param name="UserDirection">The curator's free-text direction, stored on the inspiration's OWN recipe. It
 /// REPLACES the source jeweler's words rather than adding to them, and omitting it (the default) strips them —
 /// see the handler for why carrying them over would be a disclosure.</param>
 public sealed record PromoteAssetToInspirationCommand(
     int SourceAssetId,
-    string Title,
+    string? Title = null,
     string? Note = null,
     string? UserDirection = null
 ) : ICommand<int>;
 
 internal sealed class PromoteAssetToInspirationCommandHandler(
     IApplicationDbContext dbContext,
-    IAiStudioAssetService assets
+    IAiStudioAssetService assets,
+    IOptions<AiStudioInspirationOptions> inspirationOptions
 ) : ICommandHandler<PromoteAssetToInspirationCommand, int>
 {
     public async Task<Result<int>> Handle(
@@ -60,11 +61,21 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
                 a.JewelryType,
                 a.Angle,
                 a.CreativeDirectionKey,
+                // The product photograph this variation was rendered from, read through the owning job exactly as
+                // the library's own tile does. Null for a job that carried no source key.
+                SourceImageKey = a.Job!.SourceImageKey,
             })
             .SingleOrDefaultAsync(cancellationToken);
 
         if (source is null)
             return Result.Failure<int>(AiStudioErrors.AssetNotFound(request.SourceAssetId));
+
+        // A gallery tile publishes the SOURCE photograph, so only the showcase tenant's own renders may enter.
+        // Checked here rather than in a validator for the reason the create command's direction key is: the answer
+        // needs a database read, and this handler is already making it. Null config blocks everything by design —
+        // see AiStudioInspirationOptions.
+        if (source.TenantId != inspirationOptions.Value.ShowcaseTenantId)
+            return Result.Failure<int>(AiStudioInspirationErrors.NotShowcaseTenant(request.SourceAssetId));
 
         var alreadyPromoted = await dbContext.AiStudioInspirations.AnyAsync(
             i => i.SourceAssetId == request.SourceAssetId,
@@ -77,9 +88,22 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
         if (copy.IsFailure)
             return Result.Failure<int>(copy.Error);
 
+        // The before-image is a SECOND platform copy, and its failure must not sink the promotion: a tile without a
+        // thumbnail is a complete tile, while losing the render over a missing source photo would be the tail
+        // wagging the dog. So a failed copy degrades to null — and the render copy above, whose failure DOES abort,
+        // is deliberately not treated the same way.
+        string? sourceCopyKey = null;
+        if (!string.IsNullOrEmpty(source.SourceImageKey))
+        {
+            var sourceCopy = await assets.CopyToInspirationAsync(source.SourceImageKey, cancellationToken);
+            if (sourceCopy.IsSuccess)
+                sourceCopyKey = sourceCopy.Value;
+        }
+
         var inspiration = new AiStudioInspiration
         {
             AssetKey = copy.Value,
+            SourceAssetKey = sourceCopyKey,
             SourceTenantId = source.TenantId,
             SourceAssetId = request.SourceAssetId,
             CreativeDirectionKey = source.CreativeDirectionKey,
@@ -91,17 +115,16 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
             Tier = source.Tier,
             JewelryType = source.JewelryType,
             Angle = source.Angle,
-            Title = request.Title.Trim(),
+            Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(),
             Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
             IsActive = true,
-            SortOrder = 0,
             UseCount = 0,
         };
 
-        // Every exit below deletes the copied object first. It was copied before the row existed (the key is a
-        // fresh GUID, not derived from the id), so cleaning up is a plain delete — no insert-stub-then-update
-        // dance like the job path needs. Best effort with CancellationToken.None, since the trigger may itself
-        // be a cancellation.
+        // Every exit below deletes the copied objects first — BOTH of them, render and before-image. They were
+        // copied before the row existed (each key is a fresh GUID, not derived from the id), so cleaning up is a
+        // plain delete — no insert-stub-then-update dance like the job path needs. Best effort with
+        // CancellationToken.None, since the trigger may itself be a cancellation.
         try
         {
             dbContext.AiStudioInspirations.Add(inspiration);
@@ -109,7 +132,7 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
         }
         catch (DbUpdateException)
         {
-            await assets.DeleteAsync(inspiration.AssetKey, CancellationToken.None);
+            await DiscardCopiesAsync(inspiration);
 
             // WHICH DbUpdateException was it? Ask the database rather than the exception. Sniffing SQL error
             // numbers (2601/2627) would drag the provider into the Application layer, and an exception filter on
@@ -128,11 +151,21 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
         }
         catch
         {
-            await assets.DeleteAsync(inspiration.AssetKey, CancellationToken.None);
+            await DiscardCopiesAsync(inspiration);
             throw;
         }
 
         return inspiration.Id;
+    }
+
+    /// <summary>Removes both platform copies made for a promotion that did not commit. Best effort and
+    /// uncancellable: the caller is already on a failure path, and an orphaned S3 object is worse than a slow one.
+    /// The source copy is optional, so its key is only deleted when one was actually made.</summary>
+    private async Task DiscardCopiesAsync(AiStudioInspiration inspiration)
+    {
+        await assets.DeleteAsync(inspiration.AssetKey, CancellationToken.None);
+        if (!string.IsNullOrEmpty(inspiration.SourceAssetKey))
+            await assets.DeleteAsync(inspiration.SourceAssetKey, CancellationToken.None);
     }
 
     /// <summary>

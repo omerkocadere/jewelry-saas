@@ -15,6 +15,9 @@ public class AiStudioAssetConfiguration : IEntityTypeConfiguration<AiStudioAsset
         // navigation/FK) — a self-referential FK would add a cascade path for no behavioral gain here.
         builder.Property(a => a.ModelId).HasMaxLength(128);
         builder.Property(a => a.ComposedPrompt).HasMaxLength(2000);
+        // The identity layer is short and code-owned (design lock + colour lock + end guard, ~600 chars today),
+        // but it shares ComposedPrompt's cap so a future rule can be added without a second migration.
+        builder.Property(a => a.SystemPrompt).HasMaxLength(2000);
         builder.Property(a => a.CreativeDirectionKey).HasMaxLength(64).IsRequired();
 
         // RecipeJson is a small JSON blob (no fixed cap) → leave it nvarchar(max) by convention; the composer

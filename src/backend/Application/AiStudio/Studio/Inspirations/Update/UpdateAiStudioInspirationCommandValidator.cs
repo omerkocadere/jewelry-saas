@@ -5,8 +5,7 @@ public sealed class UpdateAiStudioInspirationCommandValidator : AbstractValidato
     public UpdateAiStudioInspirationCommandValidator()
     {
         RuleFor(x => x.Id).GreaterThan(0);
-        RuleFor(x => x.Title).NotEmpty().MaximumLength(128);
+        RuleFor(x => x.Title).MaximumLength(128);
         RuleFor(x => x.Note).MaximumLength(512);
-        RuleFor(x => x.SortOrder).GreaterThanOrEqualTo(0);
     }
 }

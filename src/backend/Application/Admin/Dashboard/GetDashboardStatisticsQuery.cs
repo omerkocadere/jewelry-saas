@@ -78,7 +78,7 @@ internal sealed class GetDashboardStatisticsQueryHandler(
         // Plan distribution — group in-memory over already-loaded entities
         var planCountsDto = subscriptions
             .Where(s => s.Plan is not null)
-            .GroupBy(s => new { s.Plan!.Id, s.Plan!.Name })
+            .GroupBy(s => new { s.Plan!.Id, s.Plan.Name })
             .Select(g => new PlanCountDto
             {
                 PlanId = g.Key.Id,

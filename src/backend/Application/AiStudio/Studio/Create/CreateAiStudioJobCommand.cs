@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
@@ -14,39 +15,86 @@ namespace KuyumSmart.Application.AiStudio.Studio.Create;
 /// stores the source image, and persists the job as <see cref="AiStudioJobStatus.Queued"/>. The background
 /// processor performs the actual render. Returns the new job id.
 /// </summary>
-/// <param name="Source">Upload-path source stream, supplied by the endpoint. Null on the product path. Exactly
-/// one of this and <paramref name="SourceProductImageId"/> must be set (validator-enforced). Stays a raw
-/// <c>Stream</c> rather than an <c>IFormFile</c> property because a file nested inside a bound record does not
-/// survive client generation as multipart (same limitation <c>CreateProductCommand.Images</c> hit) —
-/// not that it matters here, since this command is never bound directly; both endpoints construct it manually.</param>
+/// <param name="Source">Where the source photo comes from.</param>
+/// <param name="Recipe">What the job renders against — a picked scene, or a recipe it reproduces.</param>
 /// <param name="Channel">Publish target — drives aspect ratio, quality tier, and per-variation credit cost
 /// (<see cref="AiStudioChannels"/>).</param>
-/// <param name="CreativeDirectionKey">The creative direction (spec §4) to render against. Blank/null resolves
-/// to the hidden "auto" direction. Ignored when <paramref name="SourceRecipeAssetId"/> is set — recipe-reuse
-/// takes the direction from the source asset instead.</param>
 /// <param name="UserDirection">Optional free-text creative direction, folded into every variation's prompt.</param>
-/// <param name="SourceRecipeAssetId">Reproduce this library asset's recipe on the new source; when set,
-/// <paramref name="CreativeDirectionKey"/> is ignored.</param>
-/// <param name="SourceProductImageId">Product-path source: an existing <c>ProductImage</c> copied server-side.
-/// Its category derives the job's jewelry type (<see cref="JewelryTypeResolver.FromCategoryCode"/>). The upload
-/// path has no such signal — the type stays Unknown until the vision planner's detection backfills it.</param>
-/// <param name="SourceInspirationId">Reproduce a curated GALLERY inspiration's recipe on the new source
-/// ("generate one like this"); when set, <paramref name="CreativeDirectionKey"/> is ignored. Mutually exclusive
-/// with <paramref name="SourceRecipeAssetId"/> — both name a recipe source, and the validator rejects a request
-/// carrying two. A separate parameter and not a reuse of that one because the inspiration is platform-owned:
-/// resolving it needs no cross-tenant asset lookup, so the source jeweler's asset is never touched or named.</param>
 public sealed record CreateAiStudioJobCommand(
-    Stream? Source,
+    AiStudioJobSource Source,
+    AiStudioJobRecipe Recipe,
     int VariationCount,
     AiStudioChannel Channel,
-    string? CreativeDirectionKey = null,
-    string? UserDirection = null,
-    int? SourceRecipeAssetId = null,
-    int? SourceProductImageId = null,
-    int? SourceInspirationId = null
+    string? UserDirection = null
 ) : ICommand<int>, ITenantScoped, IRequiresModule
 {
     TenantModules IRequiresModule.RequiredModule => TenantModules.AiStudio;
+}
+
+/// <summary>
+/// Where the source photo comes from. Closed: the private constructor means only the two cases below can
+/// exist, so "both set" and "neither set" are not states this command can be in. They used to be — two
+/// nullable parameters and two validator rules that did nothing but forbid what the type allowed.
+/// </summary>
+public abstract record AiStudioJobSource
+{
+    private AiStudioJobSource() { }
+
+    /// <summary>Upload path: untrusted client bytes, still to run the full ingest. A raw <c>Stream</c> and not
+    /// an <c>IFormFile</c> because a file nested inside a bound record does not survive client generation as
+    /// multipart (same limitation <c>CreateProductCommand.Images</c> hit) — moot here, since this command is
+    /// never bound directly; both endpoints construct it manually.</summary>
+    public sealed record Upload(Stream Stream) : AiStudioJobSource;
+
+    /// <summary>Product path: an existing <c>ProductImage</c>, copied server-side. Its category gives the job
+    /// a reliable jewelry type (<see cref="JewelryTypeResolver.FromCategoryCode"/>); the upload path has no
+    /// such signal, so the type stays Unknown until the vision planner backfills it.</summary>
+    public sealed record ProductImage(int ProductImageId) : AiStudioJobSource;
+}
+
+/// <summary>
+/// What the job renders against. Closed, for the same reason as <see cref="AiStudioJobSource"/>: the three
+/// cases were three nullable parameters, and picking two of them at once was a real request the wire could
+/// send. Now it cannot be built, so the handler has one case to resolve instead of a precedence order.
+/// </summary>
+public abstract record AiStudioJobRecipe
+{
+    private AiStudioJobRecipe() { }
+
+    /// <summary>Builds the recipe from the three optional fields the wire carries. JSON has no unions, so the
+    /// request shape stays flat and THIS is the one place it becomes a real one — which makes it the one place
+    /// a malformed combination has to be rejected instead of silently resolved. Everything downstream, handler
+    /// and validator alike, then works with a choice that is already known to be well formed.</summary>
+    public static Result<AiStudioJobRecipe> From(string? sceneKey, int? reuseAssetId, int? inspirationId)
+    {
+        if (reuseAssetId is not null && inspirationId is not null)
+            return Result.Failure<AiStudioJobRecipe>(AiStudioErrors.ConflictingRecipeSources);
+
+        if (inspirationId is int id)
+            return id > 0 ? new Inspiration(id) : Result.Failure<AiStudioJobRecipe>(AiStudioErrors.InvalidRecipeSource);
+
+        if (reuseAssetId is int assetId)
+            return assetId > 0
+                ? new ReuseAsset(assetId)
+                : Result.Failure<AiStudioJobRecipe>(AiStudioErrors.InvalidRecipeSource);
+
+        return string.IsNullOrWhiteSpace(sceneKey)
+            ? Result.Failure<AiStudioJobRecipe>(AiStudioErrors.SceneRequired)
+            : new Scene(sceneKey);
+    }
+
+    /// <summary>The jeweler picked a scene (spec §4). Required, and that is the whole point: an unpicked tile
+    /// used to fall through to the hidden "auto" row, whose sentence names no surface, no light and no palette.
+    /// Choosing nothing bought the dullest render the system makes, and no screen said so.</summary>
+    public sealed record Scene(string CreativeDirectionKey) : AiStudioJobRecipe;
+
+    /// <summary>Reproduce a library asset's recipe on a new source. The scene comes from that asset.</summary>
+    public sealed record ReuseAsset(int AssetId) : AiStudioJobRecipe;
+
+    /// <summary>Reproduce a curated gallery inspiration ("generate one like this"). Its own case and not a
+    /// reuse of <see cref="ReuseAsset"/> because an inspiration is platform-owned: resolving it needs no
+    /// cross-tenant asset lookup, so the source jeweler's asset is never touched or named.</summary>
+    public sealed record Inspiration(int InspirationId) : AiStudioJobRecipe;
 }
 
 internal sealed partial class CreateAiStudioJobCommandHandler(
@@ -64,15 +112,15 @@ internal sealed partial class CreateAiStudioJobCommandHandler(
     {
         var tenantId = currentUser.TenantId!.Value;
 
-        var direction = await ResolveDirectionAsync(request, cancellationToken);
+        var direction = await ResolveDirectionAsync(request.Recipe, cancellationToken);
         if (direction.IsFailure)
             return Result.Failure<int>(direction.Error);
 
         // Product path: resolve the gallery image up front so a bad id fails before any side effect.
         ProductSource? productSource = null;
-        if (request.SourceProductImageId is int productImageId)
+        if (request.Source is AiStudioJobSource.ProductImage productImage)
         {
-            var resolved = await ResolveProductSourceAsync(productImageId, cancellationToken);
+            var resolved = await ResolveProductSourceAsync(productImage.ProductImageId, cancellationToken);
             if (resolved.IsFailure)
                 return Result.Failure<int>(resolved.Error);
             productSource = resolved.Value;
@@ -97,14 +145,23 @@ internal sealed partial class CreateAiStudioJobCommandHandler(
             // via a SERVER-SIDE storage copy — no download through the app, no pixel decode, and no second lossy
             // re-encode eating a quality generation. The upload path runs the full ingest on the untrusted
             // client bytes (the validator guarantees Source when no product image id is given).
-            upload = productSource is not null
-                ? await assets.CopySourceAsync(
+            upload = (request.Source, productSource) switch
+            {
+                (AiStudioJobSource.Upload source, _) => await assets.UploadSourceAsync(
                     tenantId,
                     job.Id,
-                    productImages.SourceObjectKey(productSource.ImageKey),
+                    source.Stream,
                     cancellationToken
-                )
-                : await assets.UploadSourceAsync(tenantId, job.Id, request.Source!, cancellationToken);
+                ),
+                (_, { } product) => await assets.CopySourceAsync(
+                    tenantId,
+                    job.Id,
+                    productImages.SourceObjectKey(product.ImageKey),
+                    cancellationToken
+                ),
+                // ProductImage source always yields a productSource above, or returns early.
+                _ => throw new UnreachableException(),
+            };
         }
         catch
         {
@@ -129,7 +186,7 @@ internal sealed partial class CreateAiStudioJobCommandHandler(
         // Post-commit analytics: being picked as a style source ("generate in this style") is a like-signal
         // for the SOURCE asset. Loaded fresh (rare path) — no Job include needed, the event reads only the
         // asset's own denormalized columns (JewelryType/CreativeDirectionKey/Channel/RecipeJson).
-        if (request.SourceRecipeAssetId is int styleSourceId)
+        if (request.Recipe is AiStudioJobRecipe.ReuseAsset { AssetId: var styleSourceId })
         {
             var styleSource = await dbContext
                 .AiStudioAssets.AsNoTracking()
@@ -153,7 +210,7 @@ internal sealed partial class CreateAiStudioJobCommandHandler(
         // No AiStudioAssetEvent is published: a tenant reproducing a curated image is not the SOURCE tenant's
         // vote, and stamping their like-rate with it would corrupt /platform/ai-studio-stats the same way an
         // unguarded curator download would.
-        if (request.SourceInspirationId is int inspirationId)
+        if (request.Recipe is AiStudioJobRecipe.Inspiration { InspirationId: var inspirationId })
         {
             // Swallowed and logged, because the sentence above is only true if it is: the job is committed and
             // already enqueued by this point, so letting a deadlock victim or a command timeout escape would
@@ -231,49 +288,53 @@ internal sealed partial class CreateAiStudioJobCommandHandler(
             ? JewelryTypeResolver.FromCategoryCode(productSource.CategoryCode)
             : JewelryType.Unknown;
 
-    /// <summary>
-    /// Three paths, in precedence order. <b>Gallery reproduce</b> and <b>recipe-reuse</b> both take the creative
-    /// direction key as PROVENANCE — from the inspiration, or from the source asset's job — and neither is
-    /// re-checked against the catalog, so both keep working after the direction is deactivated. Only the third
-    /// path validates: a client-picked key is checked against the catalog, and blank resolves to the hidden
-    /// "auto" direction, itself exempt from the active check by design (the seeder always creates it inactive).
-    /// </summary>
-    private async Task<Result<string>> ResolveDirectionAsync(
-        CreateAiStudioJobCommand request,
-        CancellationToken cancellationToken
-    )
+    /// <summary>The creative direction (spec §4) the job renders against. One case applies, never two — the
+    /// recipe is a closed choice — so there is no precedence to get wrong.</summary>
+    private Task<Result<string>> ResolveDirectionAsync(AiStudioJobRecipe recipe, CancellationToken cancellationToken) =>
+        recipe switch
+        {
+            AiStudioJobRecipe.Inspiration i => FromInspirationAsync(i.InspirationId, cancellationToken),
+            AiStudioJobRecipe.ReuseAsset a => FromSourceAssetAsync(a.AssetId, cancellationToken),
+            AiStudioJobRecipe.Scene s => FromCatalogAsync(s.CreativeDirectionKey, cancellationToken),
+            _ => throw new UnreachableException(),
+        };
+
+    /// <summary>Gallery reproduce. No filter bypass and no tenant predicate: AiStudioInspiration is
+    /// platform-owned (not ITenantEntity), so every tenant legitimately reads the same row. The key is taken as
+    /// PROVENANCE and deliberately not re-checked against the active catalog — otherwise deactivating a
+    /// direction would retroactively break every inspiration curated under it.</summary>
+    private async Task<Result<string>> FromInspirationAsync(int inspirationId, CancellationToken cancellationToken)
     {
-        // Gallery reproduce. No filter bypass and no tenant predicate: AiStudioInspiration is platform-owned
-        // (not ITenantEntity), so every tenant legitimately reads the same row. Like recipe-reuse below, the
-        // direction key is taken as PROVENANCE and is deliberately not re-checked against the active catalog —
-        // otherwise deactivating a direction would retroactively break every inspiration curated under it.
-        if (request.SourceInspirationId is int inspirationId)
-        {
-            var inspirationDirection = await dbContext
-                .AiStudioInspirations.AsNoTracking()
-                .Where(i => i.Id == inspirationId && i.IsActive)
-                .Select(i => i.CreativeDirectionKey)
-                .SingleOrDefaultAsync(cancellationToken);
-            if (inspirationDirection is null)
-                return Result.Failure<string>(AiStudioInspirationErrors.NotFound(inspirationId));
-            return inspirationDirection;
-        }
+        var direction = await dbContext
+            .AiStudioInspirations.AsNoTracking()
+            .Where(i => i.Id == inspirationId && i.IsActive)
+            .Select(i => i.CreativeDirectionKey)
+            .SingleOrDefaultAsync(cancellationToken);
 
-        if (request.SourceRecipeAssetId is int sourceAssetId)
-        {
-            var directionKey = await dbContext
-                .AiStudioAssets.AsNoTracking()
-                .Where(a => a.Id == sourceAssetId)
-                .Select(a => a.CreativeDirectionKey)
-                .SingleOrDefaultAsync(cancellationToken);
-            if (directionKey is null)
-                return Result.Failure<string>(AiStudioErrors.AssetNotFound(sourceAssetId));
-            return directionKey;
-        }
+        return direction is null
+            ? Result.Failure<string>(AiStudioInspirationErrors.NotFound(inspirationId))
+            : direction;
+    }
 
-        var key = string.IsNullOrWhiteSpace(request.CreativeDirectionKey)
-            ? "auto"
-            : request.CreativeDirectionKey.Trim().ToLowerInvariant();
+    /// <summary>Recipe-reuse. Provenance too, and not re-checked against the catalog for the same reason.</summary>
+    private async Task<Result<string>> FromSourceAssetAsync(int assetId, CancellationToken cancellationToken)
+    {
+        var direction = await dbContext
+            .AiStudioAssets.AsNoTracking()
+            .Where(a => a.Id == assetId)
+            .Select(a => a.CreativeDirectionKey)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return direction is null ? Result.Failure<string>(AiStudioErrors.AssetNotFound(assetId)) : direction;
+    }
+
+    /// <summary>A jeweler-picked scene — the only case checked against the live catalog, because it is the only
+    /// one that is a choice rather than a record of one. "auto" is exempt from the active check: the seeder
+    /// always creates that row inactive, and the runner still degrades to it when a job's scene was removed
+    /// after the job was created.</summary>
+    private async Task<Result<string>> FromCatalogAsync(string sceneKey, CancellationToken cancellationToken)
+    {
+        var key = sceneKey.Trim().ToLowerInvariant();
 
         var direction = await dbContext
             .CreativeDirections.AsNoTracking()
@@ -303,8 +364,8 @@ internal sealed partial class CreateAiStudioJobCommandHandler(
             Channel = request.Channel,
             JewelryType = jewelryType,
             UserDirection = string.IsNullOrWhiteSpace(request.UserDirection) ? null : request.UserDirection.Trim(),
-            SourceRecipeAssetId = request.SourceRecipeAssetId,
-            SourceInspirationId = request.SourceInspirationId,
+            SourceRecipeAssetId = (request.Recipe as AiStudioJobRecipe.ReuseAsset)?.AssetId,
+            SourceInspirationId = (request.Recipe as AiStudioJobRecipe.Inspiration)?.InspirationId,
             Status = AiStudioJobStatus.AwaitingSource,
         };
 }

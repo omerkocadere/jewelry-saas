@@ -14,14 +14,13 @@ import { Observable } from 'rxjs';
 
 import type {
   AiStudioAssetDto,
-  AiStudioChannelDto,
   AiStudioJobDto,
+  AiStudioRenderCatalogDto,
   CreateAiStudioEditJobCommand,
   CreateAiStudioJobFromProductRequest,
   CreateAiStudioUpscaleJobCommand,
   CreateJobBody,
   CreateJobParams,
-  DownloadAssetParams,
   GetLibraryParams,
   LinkAssetToProductParams,
   PaginatedListOfAiStudioLibraryItemDto,
@@ -305,33 +304,35 @@ export class AiStudioService {
     });
   }
   /**
-   * @summary List the publishing channels (aspect, tier, credit cost) for the create flow
+   * @summary Get the create-flow catalog: publishing channels plus the allowed variation range
    */
-  getChannels<TData = AiStudioChannelDto[]>(options?: HttpClientBodyOptions): Observable<TData>;
-  getChannels<TData = AiStudioChannelDto[]>(
+  getRenderCatalog<TData = AiStudioRenderCatalogDto>(
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getRenderCatalog<TData = AiStudioRenderCatalogDto>(
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  getChannels<TData = AiStudioChannelDto[]>(
+  getRenderCatalog<TData = AiStudioRenderCatalogDto>(
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  getChannels<TData = AiStudioChannelDto[]>(
+  getRenderCatalog<TData = AiStudioRenderCatalogDto>(
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(`/api/ai-studio/channels`, {
+      return this.http.get<TData>(`/api/ai-studio/render-catalog`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(`/api/ai-studio/channels`, {
+      return this.http.get<TData>(`/api/ai-studio/render-catalog`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       });
     }
 
-    return this.http.get<TData>(`/api/ai-studio/channels`, {
+    return this.http.get<TData>(`/api/ai-studio/render-catalog`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
@@ -524,44 +525,6 @@ export class AiStudioService {
     });
   }
   /**
-   * @summary Record that a rendered variation broke the product (analytics signal, not a re-render)
-   */
-  recordAssetProductChanged<TData = void>(
-    id: number,
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  recordAssetProductChanged<TData = void>(
-    id: number,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  recordAssetProductChanged<TData = void>(
-    id: number,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  recordAssetProductChanged<TData = void>(
-    id: number,
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.post<TData>(`/api/ai-studio/assets/${id}/product-changed`, undefined, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.post<TData>(`/api/ai-studio/assets/${id}/product-changed`, undefined, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.post<TData>(`/api/ai-studio/assets/${id}/product-changed`, undefined, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
-  }
-  /**
    * @summary Copy a rendered variation into a product's image gallery (0 credits)
    */
   linkAssetToProduct<TData = ProductImageDto[]>(
@@ -652,36 +615,23 @@ export class AiStudioService {
     });
   }
   /**
-   * @summary Download a rendered variation, optionally resized (0 credits)
+   * @summary Download a rendered variation at full resolution as JPEG (0 credits)
    */
+  downloadAsset(id: number, options?: HttpClientBodyOptions): Observable<Blob>;
+  downloadAsset(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<Blob>>;
   downloadAsset(
     id: number,
-    params: DownloadAssetParams,
-    options?: HttpClientBodyOptions,
-  ): Observable<Blob>;
-  downloadAsset(
-    id: number,
-    params: DownloadAssetParams,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<Blob>>;
-  downloadAsset(
-    id: number,
-    params: DownloadAssetParams,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<Blob>>;
   downloadAsset(
     id: number,
-    params: DownloadAssetParams,
     options?: HttpClientObserveOptions,
   ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
-    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
-
     if (options?.observe === 'events') {
       return this.http.get(`/api/ai-studio/assets/${id}/download`, {
         responseType: 'blob',
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-        params: filteredParams,
       }) as Observable<HttpEvent<Blob>>;
     }
 
@@ -690,7 +640,6 @@ export class AiStudioService {
         responseType: 'blob',
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-        params: filteredParams,
       }) as Observable<AngularHttpResponse<Blob>>;
     }
 
@@ -698,7 +647,6 @@ export class AiStudioService {
       responseType: 'blob',
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
-      params: filteredParams,
     }) as Observable<Blob>;
   }
 }
@@ -707,13 +655,12 @@ export type CreateJobClientResult = NonNullable<number>;
 export type CreateJobFromProductClientResult = NonNullable<number>;
 export type CreateEditJobClientResult = NonNullable<number>;
 export type CreateUpscaleJobClientResult = NonNullable<number>;
-export type GetChannelsClientResult = NonNullable<AiStudioChannelDto[]>;
+export type GetRenderCatalogClientResult = NonNullable<AiStudioRenderCatalogDto>;
 export type GetJobClientResult = NonNullable<AiStudioJobDto>;
 export type GetActiveJobClientResult = NonNullable<AiStudioJobDto | void>;
 export type GetAssetClientResult = NonNullable<AiStudioAssetDto>;
 export type DeleteAssetClientResult = NonNullable<void>;
 export type SetAssetFavoriteClientResult = NonNullable<void>;
-export type RecordAssetProductChangedClientResult = NonNullable<void>;
 export type LinkAssetToProductClientResult = NonNullable<ProductImageDto[]>;
 export type GetLibraryClientResult = NonNullable<PaginatedListOfAiStudioLibraryItemDto>;
 export type DownloadAssetClientResult = NonNullable<Blob>;

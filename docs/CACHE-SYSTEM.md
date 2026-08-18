@@ -72,7 +72,7 @@ it must invalidate the tag, or edits stay stale.
 | Tenant settings                                           | `TenantSettings`                        |
 | Tenant category settings                                  | `TenantCategorySettings`                |
 | Subscription plan                                         | `SubscriptionPlans`                     |
-| AI Studio direction (CRUD, thumbnail)                     | `AiStudioDirections`                    |
+| AI Studio direction (set-active, thumbnail)               | `AiStudioDirections`                    |
 | AI Studio asset → product link                            | `TenantReport`                          |
 | QR scan close (`FinalizeQrScan`)                          | `TenantReport`                          |
 | TransferRequest approve / reject                          | `TenantReport`, `SalesReport`           |

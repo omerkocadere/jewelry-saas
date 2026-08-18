@@ -12,6 +12,29 @@ public static class AiStudioErrors
         "AI Studio is not enabled for this tenant's subscription plan."
     );
 
+    /// <summary>Both reproduce sources named at once. A contradiction rather than a preference: each names a
+    /// different recipe, so honouring one means silently dropping the other. The frontend models them as a
+    /// union and cannot send both — nothing on the wire enforces that, which is why this exists.</summary>
+    public static readonly Error ConflictingRecipeSources = Error.Problem(
+        "AiStudio.Create.ConflictingRecipeSources",
+        "A render job can reproduce a library asset or a gallery inspiration, but not both."
+    );
+
+    /// <summary>No scene picked, and no reproduce source to take one from. It used to fall through to the
+    /// hidden "auto" row, whose sentence names no surface, no light and no palette — so choosing nothing
+    /// bought the dullest render the system makes, and no screen said so.</summary>
+    public static readonly Error SceneRequired = Error.Problem(
+        "AiStudio.Create.SceneRequired",
+        "Pick a scene, or reproduce a library asset or gallery inspiration to take one from."
+    );
+
+    /// <summary>A reproduce source id that cannot name a row. Rejected here rather than as a not-found later,
+    /// because it says the request is malformed, not that the row is gone.</summary>
+    public static readonly Error InvalidRecipeSource = Error.Problem(
+        "AiStudio.Create.InvalidRecipeSource",
+        "The reproduce source id must be a positive number."
+    );
+
     // ─── Retrieval ────────────────────────────────────────────────────────────
     public static Error NotFound(int id) =>
         Error.NotFound("AiStudio.Get.NotFound", "AI Studio job with ID {0} was not found.", id);

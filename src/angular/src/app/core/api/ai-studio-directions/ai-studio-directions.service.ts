@@ -13,11 +13,9 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import type {
-  CreateCreativeDirectionCommand,
   DirectionDto,
   GetDirectionsParams,
   SetActiveRequest,
-  UpdateCreativeDirectionCommand,
   UploadDirectionThumbnailBody,
 } from '../models';
 
@@ -162,98 +160,6 @@ export class AiStudioDirectionsService {
       observe: 'body',
       params: filteredParams,
     });
-  }
-  /**
-   * @summary Create a creative direction
-   */
-  createDirection(
-    createCreativeDirectionCommand: CreateCreativeDirectionCommand,
-    options?: HttpClientBodyOptions,
-  ): Observable<string>;
-  createDirection(
-    createCreativeDirectionCommand: CreateCreativeDirectionCommand,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<string>>;
-  createDirection(
-    createCreativeDirectionCommand: CreateCreativeDirectionCommand,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<string>>;
-  createDirection(
-    createCreativeDirectionCommand: CreateCreativeDirectionCommand,
-    options?: HttpClientObserveOptions,
-  ): Observable<string | HttpEvent<string> | AngularHttpResponse<string>> {
-    if (options?.observe === 'events') {
-      return this.http.post<string>(`/api/ai-studio/directions`, createCreativeDirectionCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.post<string>(`/api/ai-studio/directions`, createCreativeDirectionCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.post<string>(`/api/ai-studio/directions`, createCreativeDirectionCommand, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
-  }
-  /**
-   * @summary Update a creative direction
-   */
-  updateDirection<TData = void>(
-    key: string,
-    updateCreativeDirectionCommand: UpdateCreativeDirectionCommand,
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  updateDirection<TData = void>(
-    key: string,
-    updateCreativeDirectionCommand: UpdateCreativeDirectionCommand,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  updateDirection<TData = void>(
-    key: string,
-    updateCreativeDirectionCommand: UpdateCreativeDirectionCommand,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  updateDirection<TData = void>(
-    key: string,
-    updateCreativeDirectionCommand: UpdateCreativeDirectionCommand,
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.put<TData>(
-        `/api/ai-studio/directions/${key}`,
-        updateCreativeDirectionCommand,
-        {
-          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-          observe: 'events',
-        },
-      );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.put<TData>(
-        `/api/ai-studio/directions/${key}`,
-        updateCreativeDirectionCommand,
-        {
-          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-          observe: 'response',
-        },
-      );
-    }
-
-    return this.http.put<TData>(
-      `/api/ai-studio/directions/${key}`,
-      updateCreativeDirectionCommand,
-      {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      },
-    );
   }
   /**
    * @summary Activate or deactivate a creative direction

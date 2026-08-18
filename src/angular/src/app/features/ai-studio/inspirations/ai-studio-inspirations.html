@@ -100,10 +100,12 @@
           <div
             class="bg-page border-surface relative m-2 aspect-square overflow-hidden rounded-xl border"
           >
+            <!-- The caption is optional, so the scene name is what describes the picture when there
+                 is none — an empty alt would leave the zoom trigger unlabelled. -->
             <app-image-preview
               [src]="item.url"
               loading="lazy"
-              [alt]="item.title"
+              [alt]="item.title || item.directionName"
               fill
               imageClass="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
             />
@@ -111,7 +113,7 @@
             <!-- Rank, not count. The list is ordered most-used first, so "1" says which look leads without
                  printing that it leads on three uses — the count itself is hidden on purpose, because a young
                  gallery advertising its own numbers argues against the feature. Top three only, and only once
-                 that card has real usage: at zero uses the order comes from SortOrder, so a medal would be
+                 that card has real usage: at zero uses the order is just newest-first, so a medal would be
                  fiction. Today nothing renders; the badges appear on their own as usage arrives.
                  pointer-events-none so it cannot swallow the click-to-zoom underneath. -->
             @if ($index < 3 && item.useCount > 0) {
@@ -148,13 +150,37 @@
             }
           </div>
 
+          <!-- An untitled inspiration is normal, not a gap to fill: the scene badge on the image
+               already says what the look is. The button takes the whole row rather than sitting
+               alone against a blank half, so the footer reads the same either way.
+               The before-image and the caption share the left side, so the row keeps its two-column
+               shape whether it carries one of them, both, or neither. -->
           <div class="flex items-center justify-between gap-2 px-3 pb-3">
-            <span class="text-color min-w-0 truncate text-sm font-medium" [title]="item.title">
-              {{ item.title }}
-            </span>
+            <div class="flex min-w-0 items-center gap-2">
+              <!-- The product photo this look started from — same click-to-zoom thumbnail the library
+                   tile carries, and the same label, because it is the same thing. Only present when the
+                   row was curated with one (see AiStudioInspiration.SourceAssetKey); a tile without it is
+                   complete, which is why nothing here reserves its space. -->
+              @if (item.sourceUrl) {
+                <app-image-preview
+                  [src]="item.sourceUrl"
+                  loading="lazy"
+                  [alt]="t('aiStudio.library.sourceTooltip')"
+                  [pTooltip]="t('aiStudio.library.sourceTooltip')"
+                  triggerClass="shrink-0"
+                  imageClass="h-9 w-9 cursor-pointer rounded-md border border-surface object-cover"
+                />
+              }
+              @if (item.title) {
+                <span class="text-color min-w-0 truncate text-sm font-medium" [title]="item.title">
+                  {{ item.title }}
+                </span>
+              }
+            </div>
             <button
               pButton
               size="small"
+              [class.grow]="!item.title && !item.sourceUrl"
               [pTooltip]="t('aiStudio.inspirations.generateLikeHint')"
               (click)="generateLike(item)"
             >

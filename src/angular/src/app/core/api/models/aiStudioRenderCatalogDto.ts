@@ -5,8 +5,10 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { AiStudioExportFormat } from './aiStudioExportFormat';
+import type { AiStudioChannelDto } from './aiStudioChannelDto';
 
-export type DownloadAssetParams = {
-  format: AiStudioExportFormat;
-};
+export interface AiStudioRenderCatalogDto {
+  channels: AiStudioChannelDto[];
+  minVariations: number;
+  maxVariations: number;
+}

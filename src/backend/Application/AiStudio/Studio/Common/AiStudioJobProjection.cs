@@ -27,6 +27,7 @@ internal static class AiStudioJobProjection
         FailureCode = job.FailureCode,
         Channel = job.Channel,
         Kind = job.Kind,
+        SourceAssetId = job.SourceAssetId,
         VariationCount = job.VariationCount,
         Assets = job
             .Assets.OrderBy(asset => asset.VariationNumber)

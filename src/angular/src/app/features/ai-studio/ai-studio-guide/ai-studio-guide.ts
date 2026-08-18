@@ -5,12 +5,18 @@ import { DrawerModule } from 'primeng/drawer';
 
 /**
  * The "?" help drawer of the create page — a compact, always-reachable guide instead of an onboarding tour
- * (tours interrupt and get skipped; a drawer is read on demand and never blocks work). Four short sections:
- * how it works, how to shoot a good source photo (the single biggest output-quality lever — the A/B-1
- * lesson), what a generated set of variations gives you, and how credits behave. There is no
- * "variety mode" section any more — the engine always plans a purpose-built set itself (design spec §6);
- * the user only ever chooses a creative direction and, optionally, a free-text sentence. Pure presentation;
- * all copy lives in i18n.
+ * (tours interrupt and get skipped; a drawer is read on demand and never blocks work). Pure presentation; all
+ * copy lives in i18n.
+ *
+ * <para>The "how it works" section is deliberately gone: three steps that restate the three visible controls
+ * on the page behind them earned nothing, and every line it occupied pushed the shooting advice — the only
+ * part a jeweler cannot work out by looking — below the fold.</para>
+ *
+ * <para>Order is by how much each one moves the output AND by whether it can be fixed later. Angle leads
+ * because it is the one thing that cannot: both angle clauses in <c>DirectionComposer</c> anchor every frame
+ * to the piece's own photograph and forbid inventing geometry it does not show, so the shot angle IS the
+ * output angle for every render and every variation, forever. A bad background can be reshot in a minute; a
+ * bad angle is baked into everything that piece will ever produce.</para>
  */
 @Component({
   selector: 'app-ai-studio-guide',
@@ -27,14 +33,42 @@ export class AiStudioGuide {
     injectModalHistory(this.visible);
   }
 
-  // Ordered by how much each one moves the output, and every tip has to be one thing a shop owner can do while
-  // holding a phone — the ones that needed a setup (fold white card around the piece, add a black card so
-  // silver keeps its edge) were correct and got cut anyway, because a jeweler photographing stock will not
-  // build a rig per item. What survived: shoot close (a distant piece has no detail for the render to keep),
-  // shoot on white or light grey (a dark surface makes the phone raise exposure and blow the metal out; white
-  // metal mirrors a pure-white ground from every side and loses its edges, so tip 2 names grey for that case —
-  // it is the one negative-fill lesson that needs no rig), one kind of light (mixed lamps leave a cast no
-  // white balance can undo, and the metal colour detected here is locked for the whole render), and a point
-  // light for stones (a diffuse room gives facets nothing to flash from).
-  protected readonly photoTips = [1, 2, 3, 4, 5, 6] as const;
+  // Deliberately NOT a per-type prescription list. An earlier version named a shot angle for rings, necklaces,
+  // earrings and bracelets, which reads as "any other angle is wrong" — and that is false: a ring shot upright
+  // is the standard hero for a solitaire, it just trades the band for the stone's face. Nothing downstream
+  // breaks at any angle. What IS true, and what a jeweler cannot guess, is that the angle is permanent: the
+  // composer anchors every frame to the piece's own photograph and will not invent geometry it does not show.
+  // So the section states the consequence and leaves the choice alone, with 45° offered only as a default for
+  // whoever has no opinion.
+  // Three parallel facts, so three bullets. The first one used to be a lead paragraph, which read as a second
+  // heading under the section title — it is not a general rule the others specialise (contrast the metal
+  // section, where the intro genuinely governs the three lines beneath it), just the most important fact.
+  protected readonly angleTips = ['Permanent', 'Hidden', 'Default'] as const;
+
+  // The boundary is SATURATION, not a colour name. This listed "white or light grey", then "white, off-white,
+  // warm grey, light grey" — both send a jeweler hunting for a specific surface, and beige or pale sand are
+  // perfectly fine. The background is removed anyway; its only two jobs are separating the piece cleanly and
+  // not tinting the metal. A vivid ground does tint it (the piece is a mirror, and the metal colour read from
+  // this photo is locked for the whole render — the reason white balance is code-owned), a dark one makes the
+  // phone raise exposure and blows the metal out. Everything pale and muted is in.
+  //
+  // One metal-specific fact survives as the single bullet, because it is the one that actually bit: white gold
+  // and silver sit at the same tonal value as paper white, so their edges and the chain vanish on it. Yellow
+  // gold is darker than white and has no such problem — which is why a per-metal list of three was two lines
+  // of noise around one real exception.
+  protected readonly metalTips = ['White'] as const;
+
+  // Light HARDNESS was the rule this guide never had, and its absence is what produced blown-out silver in
+  // daylight: polished metal is a mirror, so direct sun records as clipped white hotspots no matter what the
+  // background is. Softness first, then colour (mixed sources leave a cast no white balance can undo, and the
+  // metal colour detected from this photo is locked for the whole render).
+  protected readonly lightTips = [1, 2, 3] as const;
+
+  // What is left of the original list. Every tip has to be something a shop owner can do while holding a phone
+  // — the ones that needed a rig (fold a white card around the piece, add a black card so silver keeps its
+  // edge) are correct and stay cut, because a jeweler photographing stock will not build a setup per item. The
+  // light box is the one purchase worth naming: it replaces all of them at once. "One piece in the frame" is
+  // folded into the framing tip rather than standing alone — same subject, and length is what stops this
+  // drawer being read.
+  protected readonly photoTips = [1, 2, 3] as const;
 }

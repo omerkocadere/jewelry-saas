@@ -1,17 +1,19 @@
 using KuyumSmart.Application.AiStudio.Studio.Directions.Common;
-using KuyumSmart.Application.AiStudio.Studio.Directions.Create;
 using KuyumSmart.Application.AiStudio.Studio.Directions.Get;
 using KuyumSmart.Application.AiStudio.Studio.Directions.RemoveThumbnail;
 using KuyumSmart.Application.AiStudio.Studio.Directions.SetActive;
-using KuyumSmart.Application.AiStudio.Studio.Directions.Update;
 using KuyumSmart.Application.AiStudio.Studio.Directions.UploadThumbnail;
 
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
 /// AI Studio creative direction catalog: list directions for the picker grid (any authenticated user) and
-/// manage them (SuperAdmin CRUD). A direction is a loose "world" the composer reinterprets on every
-/// generation — not a rigid scene recipe (see <c>CreativeDirection</c>).
+/// operate them — thumbnail and active flag — as SuperAdmin. A direction is a loose "world" the composer
+/// reinterprets on every generation, not a rigid scene recipe (see <c>CreativeDirection</c>).
+/// <para>There is no create or update endpoint. The catalog itself — keys, wording, ordering, and the
+/// prompt-bearing <c>DirectionSentence</c>/<c>Avoid</c> — is authored in <c>CreativeDirectionSeeder</c> and
+/// AppTranslations, so it ships with the code and is covered by <c>CreativeDirectionCatalogTests</c>. An API
+/// that could rewrite it would let prod prompts drift away from what the tests assert.</para>
 /// </summary>
 public sealed class AiStudioDirections : IEndpointGroup
 {
@@ -25,27 +27,16 @@ public sealed class AiStudioDirections : IEndpointGroup
             .Produces<IReadOnlyList<DirectionDto>>(StatusCodes.Status200OK)
             .RequireAuthorization();
 
-        // ===== SuperAdmin only — catalog management =====
+        // ===== SuperAdmin only — the two operational knobs the catalog leaves to the admin =====
         var superAdmin = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
-
-        superAdmin
-            .MapPost(CreateDirection)
-            .Produces<string>(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status409Conflict);
-
-        superAdmin
-            .MapPut(UpdateDirection, "{key}")
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound);
 
         superAdmin
             .MapPost(SetDirectionActive, "{key}/set-active")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // Its own endpoint rather than folded into Update: the thumbnail is a binary upload (multipart), while
-        // Update is a plain JSON body — bundling them would force every metadata-only save (rename, reorder,
-        // re-word the direction sentence) to re-send the image bytes too. Split keeps each save minimal.
+        // The thumbnail is the one part of a direction the seeder does not own: it is a real photo an admin
+        // picks, not text that belongs in code. Hence an endpoint for it even though the rest is code-owned.
         superAdmin
             .MapPost(UploadDirectionThumbnail, "{key}/thumbnail")
             .Produces<string>(StatusCodes.Status200OK)
@@ -65,27 +56,6 @@ public sealed class AiStudioDirections : IEndpointGroup
     {
         var result = await mediator.Send(new GetCreativeDirectionsQuery(activeOnly));
         return result.Match(Results.Ok, CustomResults.Problem);
-    }
-
-    [EndpointSummary("Create a creative direction")]
-    private static async Task<IResult> CreateDirection(CreateCreativeDirectionCommand command, IMediator mediator)
-    {
-        var result = await mediator.Send(command);
-        return result.Match(key => Results.Created($"/api/ai-studio/directions/{key}", key), CustomResults.Problem);
-    }
-
-    [EndpointSummary("Update a creative direction")]
-    private static async Task<IResult> UpdateDirection(
-        string key,
-        UpdateCreativeDirectionCommand command,
-        IMediator mediator
-    )
-    {
-        if (!string.Equals(key, command.Key, StringComparison.OrdinalIgnoreCase))
-            return Results.BadRequest();
-
-        var result = await mediator.Send(command);
-        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     [EndpointSummary("Upload or replace a creative direction's thumbnail")]

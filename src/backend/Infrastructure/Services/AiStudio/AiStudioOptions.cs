@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using KuyumSmart.Domain.AiStudio.Studio;
 
 namespace KuyumSmart.Infrastructure.Services.AiStudio;
 
@@ -100,23 +101,48 @@ public sealed class ImageQueueOptions
     [Range(1, 60)]
     public int PollIntervalSeconds { get; init; } = 2;
 
-    /// <summary>Maximum seconds to wait for a single queued request to complete before giving up.
+    /// <summary>Maximum seconds to wait for a single queued request to complete before giving up. Measured per
+    /// VARIATION, from that variation's own submit — a four-variation job does not get four times this.
     /// <para>
     /// The upper bound is not arbitrary: this wait is the dominant term in a job's runtime, and a job that
     /// outlives <see cref="Domain.AiStudio.Studio.AiStudioJob.StalledAfter"/> is swept and failed mid-render.
     /// Raising it past that budget would make the platform cancel and refund healthy renders, so the ceiling is
     /// pinned to it by <c>AiStudioStalenessBudgetTests</c> — move either and that test names the conflict.
-    /// The ceiling equals the shipped value on purpose: a single image generation that has not returned in three
-    /// minutes is not going to, and waiting longer only lengthens the spinner.
+    /// </para>
+    /// <para>
+    /// This was 180s and production said that was too tight. Of the six partially-delivered jobs on record, three
+    /// lost their variation at 182s, 184s and 187s — the wall itself, not a vendor error — while the slowest job
+    /// that DID deliver everything took 178s, clearing it by seconds. The comment here used to argue that a
+    /// generation which has not returned in three minutes never will; the render-time distribution has too long a
+    /// tail for that to hold. What the data cannot say is how much longer those three needed, because we killed
+    /// them — so if failures reappear pressed against the NEW wall, the answer is not a bigger number. It means
+    /// the vendor is dropping tasks, and the fix is to resubmit rather than to keep waiting.
     /// </para></summary>
-    [Range(10, 180)]
-    public int PollTimeoutSeconds { get; init; } = 180;
+    [Range(10, 300)]
+    public int PollTimeoutSeconds { get; init; } = 300;
 
     /// <summary>Long-edge pixel target for the Print/4K master; the dialect derives its model's upscale factor
     /// from the actual source size (clamped ×1–×4) and encodes it however that vendor expects. 4096px ≈ 300 DPI
     /// at catalog/poster size.</summary>
     [Range(2048, 8192)]
     public int UpscaleTargetLongEdge { get; init; } = 4096;
+
+    /// <summary>Forces every render to one quality tier, ignoring the one its channel resolves to. Null — the
+    /// base value, and what every deployed environment inherits — means the channel decides, which is the only
+    /// correct answer in production: <see cref="Domain.AiStudio.Studio.AiStudioChannels"/> declares master
+    /// dimensions per channel and a 1K bucket cannot produce them (Website promises 2048 wide and would ship
+    /// ~1024).
+    /// <para>It exists because local iteration on prompts burns real vendor money: a 1K variation costs $0.04
+    /// against 2K's $0.06. Set it to <c>Social</c> in Development only. The declared channel dimensions are NOT
+    /// adjusted to match — they reach the provider as an aspect RATIO, which is unchanged, but a dev render will
+    /// be smaller than the number the picker shows. Also note a 1K master makes the print upscale a ×4 job where
+    /// 2K needs ×2, and the vendor bills ×4 at double — so an image rendered under this override is the wrong
+    /// one to upscale.</para>
+    /// <para>Here rather than in the Application <c>AiStudioRenderOptions</c>: that class shapes what the client
+    /// may REQUEST and the create validator reads it, while this changes how a render EXECUTES and only
+    /// <c>AiStudioJobRunner</c> reads it — the same layer that already reads every other knob in this
+    /// section.</para></summary>
+    public AiImageTier? TierOverride { get; init; }
 
     /// <summary>A/B-1 switch (playbook §2, decision 2026-07-24): skips the cutout model and edits the source
     /// image directly. Default TRUE — direct-edit is the standard pipeline; set to <c>false</c> to opt back into

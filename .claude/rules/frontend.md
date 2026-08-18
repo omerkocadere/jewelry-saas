@@ -94,8 +94,11 @@ this.table.connectSource({
 
 - `defaults()` is a **factory, not a constant** — `clear` hands its result straight to the model, so a
   shared object would let one screen's cleared arrays alias the next one's.
-- `params` runs in a reactive computed, so a route id or view-mode signal read there needs no manual
-  `reload()`. Return `undefined` to fetch nothing.
+- `params` runs in a reactive computed, so a route id, tab or view-mode signal read there needs no
+  manual `reload()` **and no manual page reset** — `first` is linked to the whole query, not to the
+  filter model alone, so narrowing the result set returns to page one on its own. A signal the screen
+  keeps *outside* `params` (product-list's table/grid toggle changes only the page size) still needs
+  its own `reload()`. Return `undefined` to fetch nothing.
 - `clear` backs the "clear filters" button — put the filters back to their **defaults**, not to empty.
 - Two filter fields that must move together (tenant → user) go in **one model write**; two writes mean
   two debounced requests. Bind that control with `(valueChange)`, not `[formField]`.

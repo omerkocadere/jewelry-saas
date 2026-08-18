@@ -265,7 +265,15 @@ public sealed partial class SubscriptionStatusMiddleware(
             Instance: context.Request.Path.Value ?? string.Empty
         );
 
-        await context.Response.WriteAsJsonAsync(response, SubscriptionJsonContext.Default.SubscriptionErrorResponse);
+        // RequestAborted, not None: if the caller has already disconnected there is nobody left to read this
+        // error body, so the write should stop rather than hold the response open to finish it.
+        // contentType null because it is already set above; the JsonTypeInfo overload takes it before the token.
+        await context.Response.WriteAsJsonAsync(
+            response,
+            SubscriptionJsonContext.Default.SubscriptionErrorResponse,
+            contentType: null,
+            cancellationToken: context.RequestAborted
+        );
     }
 
     private static bool IsReadOnlyAllowed(HttpContext context)

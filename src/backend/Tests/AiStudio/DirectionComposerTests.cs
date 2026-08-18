@@ -26,16 +26,54 @@ public class DirectionComposerTests
 {
     private static readonly CreativeScenePlan[] DefaultPlans =
     [
-        new("clean presentation", "a simple believable surface", "close and product-dominant", "soft even light", "neutral premium tones", "no competing props"),
-        new("styled arrangement", "a complementary surface", "wider with generous negative space", "soft directional light", "harmonious tones", "one restrained supporting prop"),
-        new("atmospheric mood", "a reflective surface", "asymmetric and cinematic", "controlled points of light", "rich balanced tones", "minimal atmospheric props"),
-        new("graphic statement", "a bold seamless surface", "central and graphic", "clean directional highlights", "confident tonal contrast", "no props"),
+        new(
+            "clean presentation",
+            "a simple believable surface",
+            "close and product-dominant",
+            "soft even light",
+            "neutral premium tones",
+            "no competing props"
+        ),
+        new(
+            "styled arrangement",
+            "a complementary surface",
+            "wider with generous negative space",
+            "soft directional light",
+            "harmonious tones",
+            "one restrained supporting prop"
+        ),
+        new(
+            "atmospheric mood",
+            "a reflective surface",
+            "asymmetric and cinematic",
+            "controlled points of light",
+            "rich balanced tones",
+            "minimal atmospheric props"
+        ),
+        new(
+            "graphic statement",
+            "a bold seamless surface",
+            "central and graphic",
+            "clean directional highlights",
+            "confident tonal contrast",
+            "no props"
+        ),
     ];
 
     /// <summary>The archived plan the reproduce/edit tests pin — deliberately unlike <see cref="DefaultPlans"/>
     /// so "the recipe won, not a fresh sample" is unambiguous in an assertion.</summary>
-    private static readonly CreativeScenePlan PinnedPlan =
-        new("archived", "marble", "centred", "hard light", "monochrome", "no props");
+    private static readonly CreativeScenePlan PinnedPlan = new(
+        "archived",
+        "marble",
+        "centred",
+        "hard light",
+        "monochrome",
+        "no props"
+    );
+
+    /// <summary>That plan as a whole recipe, for tests that only need "this is a reproduce" and have no opinion
+    /// about the user direction.</summary>
+    private static readonly RenderRecipe Pinned = new("dark-luxury", PinnedPlan, AngleFreedom.Subtle, null);
 
     /// <summary>Wording measured against real renders and found harmful. A regression guard, nothing more: it
     /// says only that we never return to phrasing we proved bad, never that the current phrasing is good.
@@ -43,8 +81,19 @@ public class DirectionComposerTests
     ///   <item><c>restrained styling</c> — read as "strip the scene bare"; the planner's props stopped rendering.</item>
     ///   <item><c>of the frame's long edge</c> — subject size as a fraction; three rounds came back at ~50% regardless.</item>
     ///   <item><c>Avoid </c> — a bare negative noun-list. The model has no negative vector, so it reads the nouns.</item>
+    ///   <item><c>softbox</c> — a code constant naming the KEY LIGHT, one sentence after the plan's own
+    ///     <c>lighting</c> axis. It overruled an axis the planner must diverge on, so every render got the same
+    ///     flat key: of five plans on one necklace, the only one whose gold read as metal was the lone
+    ///     "directional" plan, and it won against this clause. Craft stays code-owned; light shape is the
+    ///     plan's.</item>
     /// </list></summary>
-    private static readonly string[] MeasuredHarmful = ["restrained styling", "of the frame's long edge", "Avoid "];
+    private static readonly string[] MeasuredHarmful =
+    [
+        "restrained styling",
+        "of the frame's long edge",
+        "Avoid ",
+        "softbox",
+    ];
 
     private static CreativeBrief Brief(
         int count,
@@ -61,7 +110,7 @@ public class DirectionComposerTests
             // exists to stop — adding SubjectScale otherwise meant the same edit in both places, and a future
             // axis added to only one would leave these tests silently exercising its default.
             Direction: AiStudioTestData.Direction(surface, scale),
-            Channel: AiStudioChannel.Ecommerce,
+            Channel: AiStudioChannel.Square,
             VariationCount: count,
             JewelryType: JewelryType.Ring,
             MetalColour: metalColour,
@@ -71,7 +120,10 @@ public class DirectionComposerTests
         );
 
     private static CreativeBrief Brief(JewelryType type, MetalColour metalColour) =>
-        Brief(1, metalColour: metalColour) with { JewelryType = type };
+        Brief(1, metalColour: metalColour) with
+        {
+            JewelryType = type,
+        };
 
     private readonly DirectionComposer _composer = new();
 
@@ -83,7 +135,17 @@ public class DirectionComposerTests
         var prompt = _composer.Compose(Brief(1))[0].Prompt;
         var plan = DefaultPlans[0];
 
-        foreach (var axis in new[] { plan.Concept, plan.Surface, plan.Composition, plan.Lighting, plan.ColorRelation, plan.PropApproach })
+        foreach (
+            var axis in new[]
+            {
+                plan.Concept,
+                plan.Surface,
+                plan.Composition,
+                plan.Lighting,
+                plan.ColorRelation,
+                plan.PropApproach,
+            }
+        )
             Assert.Contains(axis, prompt);
 
         Assert.Contains(AiStudioTestData.Direction().Sentence, prompt);
@@ -142,7 +204,10 @@ public class DirectionComposerTests
         // prompt ordered the shadow its avoid list forbade. A contact shadow is a physical rendering order, not
         // authored prose — asserting it is asserting a domain fact.
         Assert.Contains("contact shadow", _composer.Compose(Brief(1))[0].Prompt);
-        Assert.DoesNotContain("contact shadow where they meet", _composer.Compose(Brief(1, surface: SurfaceMode.Seamless))[0].Prompt);
+        Assert.DoesNotContain(
+            "contact shadow where they meet",
+            _composer.Compose(Brief(1, surface: SurfaceMode.Seamless))[0].Prompt
+        );
     }
 
     [Fact]
@@ -189,8 +254,10 @@ public class DirectionComposerTests
     public void Compose_NeverReturnsToWordingMeasuredHarmful()
     {
         foreach (var v in _composer.Compose(Brief(4)))
+        {
             foreach (var phrase in MeasuredHarmful)
                 Assert.DoesNotContain(phrase, v.Prompt);
+        }
     }
 
     [Fact]
@@ -247,12 +314,53 @@ public class DirectionComposerTests
         // would silently pin default(AngleFreedom) = SourceClose instead of drawing from the budget.
         var legacy = RenderRecipe.FromJson("""{"DirectionKey":"dark-luxury","Intent":0,"UserDirection":null}""");
         Assert.NotNull(legacy);
-        Assert.Null(legacy!.Plan);
+        Assert.Null(legacy.Plan);
 
         Assert.Equal(
             [AngleFreedom.SourceClose, AngleFreedom.Subtle, AngleFreedom.SourceClose, AngleFreedom.Subtle],
             _composer.Compose(Brief(4, reproduce: legacy)).Select(v => v.Angle)
         );
+    }
+
+    // ── A set reference is a second image, and the prompt is the only thing that labels it ───────────────
+
+    [Fact]
+    public void Compose_WithSceneReference_NamesTheImages_AndDescribesThePiece_OnBothChannels()
+    {
+        // Gemini has no API field for an image's role, so the prompt text is the whole labelling mechanism, and
+        // Google's high-fidelity template DESCRIBES the first image rather than merely pointing at it. Detected
+        // type + colour are what that description is made of, so this asserts they reach it — a domain fact, not
+        // a sentence we like. The system channel must lead with the guard: kie has no system channel and folds
+        // this text in ahead of the prompt, trimming from the tail.
+        var brief = Brief(1, reproduce: Pinned, metalColour: MetalColour.TwoTone) with
+        {
+            JewelryType = JewelryType.Bracelet,
+            HasSceneReference = true,
+        };
+
+        var v = _composer.Compose(brief)[0];
+
+        Assert.Contains("first image", v.Prompt);
+        Assert.Contains("second image", v.Prompt);
+        Assert.Contains("two-tone bracelet", v.Prompt);
+        Assert.StartsWith(JewelryIdentityRules.SceneReferenceGuard, v.SystemPrompt);
+        // The metal-colour lock is the rule that broke when reproduce skipped vision — a two-tone piece came back
+        // in three different metal colours across three renders.
+        Assert.Contains(JewelryIdentityRules.MetalColourLock(MetalColour.TwoTone), v.SystemPrompt);
+    }
+
+    [Fact]
+    public void Compose_WithoutSceneReference_NeverPointsAtASecondImage()
+    {
+        // A pinned recipe can carry no reference key — an older recipe, or a source that never had one — and the
+        // runner then leaves the flag false. Prose pointing at an image the request does not carry is worse than
+        // prose that never mentions one.
+        foreach (var v in _composer.Compose(Brief(4, reproduce: Pinned)))
+        {
+            Assert.DoesNotContain("first image", v.Prompt);
+            Assert.DoesNotContain("second image", v.Prompt);
+            Assert.DoesNotContain(JewelryIdentityRules.SceneReferenceGuard, v.SystemPrompt);
+        }
     }
 
     // ── An edit changes one thing ────────────────────────────────────────────────────────────────────────

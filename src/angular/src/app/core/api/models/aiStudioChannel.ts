@@ -13,6 +13,4 @@ export const AiStudioChannel = {
   StoryReels: 'StoryReels',
   Square: 'Square',
   Website: 'Website',
-  Ecommerce: 'Ecommerce',
-  Magazine: 'Magazine',
 } as const;

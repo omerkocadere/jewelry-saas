@@ -8,7 +8,8 @@
 
 export interface PromoteAssetToInspirationCommand {
   sourceAssetId: number;
-  title: string;
+  /** @nullable */
+  title?: string | null;
   /** @nullable */
   note?: string | null;
   /** @nullable */

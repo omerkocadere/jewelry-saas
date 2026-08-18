@@ -43,6 +43,14 @@ public sealed record AiStudioJobDto
     /// produces one master, not a variation set).</summary>
     public AiStudioJobKind Kind { get; init; }
 
+    /// <summary>The library asset this job works FROM — set for Edit and Upscale, null for a plain Render.
+    /// <para>On the resume contract because an Edit/Upscale job's progress belongs to a specific image, and the
+    /// page showing it is a grid: the library marks the tile being upscaled, and after a refresh
+    /// <see cref="Kind"/> alone can only say "something is upscaling" — leaving the mark off the one tile it
+    /// applies to, while the tile still carried it before the refresh. The id is the only thing that closes
+    /// that gap, and it is already on the job row.</para></summary>
+    public int? SourceAssetId { get; init; }
+
     /// <summary>How many variations the job REQUESTED. A Completed job may deliver fewer (partial success —
     /// the failed slots were refunded per-variation); the frontend compares this against
     /// <see cref="Assets"/>.Count to show the "X/Y delivered, rest refunded" notice and a retry action.</summary>

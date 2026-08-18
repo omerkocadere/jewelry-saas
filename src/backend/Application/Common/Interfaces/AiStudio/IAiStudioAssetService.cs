@@ -51,14 +51,34 @@ public interface IAiStudioAssetService
     /// URL, so CDN caches can never serve a stale image. Returns the new S3 key; the caller owns pointing the
     /// direction at it and disposing of the previous object.
     /// </summary>
-    Task<Result<string>> UploadDirectionCoverAsync(string directionKey, Stream source, CancellationToken cancellationToken);
+    Task<Result<string>> UploadDirectionCoverAsync(
+        string directionKey,
+        Stream source,
+        CancellationToken cancellationToken
+    );
 
     /// <summary>
-    /// Downloads a stored asset, optionally resized so its longest side fits within
-    /// <paramref name="maxSize"/> px (aspect ratio preserved, re-encoded WebP). A null <paramref name="maxSize"/>
-    /// returns the stored bytes untouched. Returns a seekable, caller-owned stream positioned at 0.
+    /// Fetches a stored object's bytes exactly as they sit in storage — WebP, no decode, no re-encode, no
+    /// second lossy generation. For internal pipelines that hand the bytes to another of our own services
+    /// (e.g. copying a variation into a product's gallery). Anything leaving for a human uses
+    /// <see cref="ExportForDownloadAsync"/>. Returns a seekable, caller-owned stream positioned at 0.
     /// </summary>
-    Task<Result<Stream>> DownloadResizedAsync(string key, int? maxSize, CancellationToken cancellationToken);
+    Task<Result<Stream>> FetchAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Exports a stored asset at full resolution for a human to download, encoded in
+    /// <see cref="AiStudioExport.ContentType"/> — the format is that constant's to decide, not this method
+    /// name's, so a caller never has to restate it to build a file name or a response header.
+    /// <para>It re-encodes rather than serving the stored WebP because the file leaves our world: print shops,
+    /// marketplace upload validators and older desktop editors still reject <c>.webp</c>, while every one of them
+    /// takes JPEG — and on a photograph the two are visual equals. Costs one final re-encode, which is the price
+    /// of the file being openable at all.</para>
+    /// <para>Full resolution and nothing else: every destination a jeweler sends this to resizes on its own, so
+    /// a smaller export would only ever throw away detail they might have needed. See
+    /// <c>DownloadAiStudioAssetQuery</c> for why the old six-size ladder went.</para>
+    /// Returns a seekable, caller-owned stream positioned at 0.
+    /// </summary>
+    Task<Result<Stream>> ExportForDownloadAsync(string key, CancellationToken cancellationToken);
 
     /// <summary>Deletes a stored object by key. Treated as success if the object is already absent.</summary>
     Task<Result> DeleteAsync(string key, CancellationToken cancellationToken);
@@ -74,6 +94,15 @@ public interface IAiStudioAssetService
 
     /// <summary>Public URL for a stored asset key (signed CloudFront when configured, else direct S3).</summary>
     string GetAssetUrl(string assetKey);
+
+    /// <summary>
+    /// <see cref="GetAssetUrl"/> for a key that is legitimately absent — a library row whose job source was
+    /// swept, an inspiration curated before the gallery kept one, a direction with no cover art yet. Returns
+    /// null so the DTO carries "there is no image" rather than a signed URL for the empty key.
+    /// <para>Exists so the four projections that face an optional key stop each spelling the same
+    /// null-or-empty ternary: what an absent key resolves to is this service's decision, not four callers'.</para>
+    /// </summary>
+    string? GetAssetUrlOrNull(string? assetKey);
 
     /// <summary>
     /// Returns a short-lived presigned S3 GET URL (15-minute TTL) for use by external services (fal.ai).

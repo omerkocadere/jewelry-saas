@@ -96,6 +96,161 @@ cutout yanlış kesti). NB2 in-context editing ürünü zaten yerinde korur ve c
 şeffaf-taş kenarını yanlış kesip **kendisi bozulma sebebi** olabiliyor. Kod duruyor, `false` ile opt-in
 yedek. **Asıl ders: girdi kalitesi belirleyici** (§3).
 
+**Girdinin sahnelemesi plana sızıyordu — planner kuralı 11 (2026-08-17).** Ölçüm: tek bir kolye, kuyumcunun
+yeşil süet dükkân büstünde çekilmiş; 3 job / 5 varyasyonun **3'ünde** plan büst ya da kaide istedi
+(`"...vignette with display bust"`, `"low-profile suede bust only"`, `"minimal pedestal bust display"`), ve
+biri paleti de kopyaladı (`"desaturated greens"`) — konsept, aksesuar **ve** renk, fotoğrafın çekildiği
+tezgâhtan aktarılmış. Render'lar planlara sadıktı; **kusur plandaydı.** Bu doğrudan §1'in kendi kanıtını
+çiğniyor: kolyede doğal drape 5/22, büst 2/22 → **büst opsiyon, default değil.** Düzeltme kaynağı silmek
+değil (cutout kararı yukarıda duruyor): `CreativePlannerContract` kuralı 11, girdideki büst/stand/tepsi/
+el/kumaş/tezgâhı **çekim aksesuarı** ilan edip plana taşınmasını yasaklıyor. **Büst yasak değil** — yönün ve
+takı tipinin seçimi olarak kalıyor (on-model yasağının ikamesi, §5.5), yalnız kaynağın yankısı olarak değil.
+Doğrulama: aynı kaynakla birkaç job koşup `RecipeJson`'daki `concept`/`propApproach` dağılımına bakmak;
+taban 5/3.
+
+**Kumaş kat kat biniyor — tek yönün derdi, motorun değil (ölçüm 2026-08-17).** Prod'da 116 plan, yalnız
+planın kendi dilimi sayıldı (prompt yön cümlesini birebir taşıdığı için tüm prompt üzerinden sayım
+**totoloji** verir — `fabric-silk`'in "%100 kumaş"ı böyle bir yanılgıydı). Plan başına tekstil ifadesi:
+
+| Yön | Plan | 0 | 1 | 2 | 3+ | Ort. |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `fabric-silk` | 14 | 1 | 0 | 4 | **9** | **3.00** |
+| `gift-box` | 4 | 0 | 1 | 2 | 1 | 2.00 |
+| `dark-luxury` | 22 | 1 | 3 | 17 | 1 | 1.82 |
+| `soft-studio` | 35 | 13 | 17 | 1 | 4 | 0.94 |
+| `marble-stone` | 14 | 12 | 1 | 1 | 0 | 0.21 |
+| `white-packshot` · `bold-color` · `editorial` · `natural-organic` | 17 | 17 | 0 | 0 | 0 | 0.00 |
+
+Örnek plan (asset 305): `"elegant silk drape cradle, staged on smooth silk sweep, … styled with low-profile
+silk cushion"` — tek sahnede **üç ayrı ipek nesne**, her biri başka eksenden
+(`concept`/`surface`/`propApproach`). Kural 4 bunu yakalayamaz: o bir set İÇİNDEKİ planlar arası tekrarı
+yasaklıyor, tek planın EKSENLERİ arası tekrarını değil. Kod ayrıca prop'u zorunlu kılıyor — *"the planned
+props **belong in frame**"* — yani `propApproach` kumaş dediğinde model onu sessizce atlayamıyor.
+
+**Ve üstüne yön cümlesinin MENÜSÜ biniyor — asıl kusur bu.** `fabric-silk`'in cümlesi aynen:
+*"softly draped **silk, satin or velvet** fabric in warm neutral tones"*. Yazan "biri" demek istedi, ama bu
+cümle prompt'a birebir giriyor ve **görüntü modeli "or" işletmiyor** — gördüğü üç malzeme adını sahneye
+koyuyor. Bu, §5.4'teki negatif-liste dersinin aynı sınıfı: modelin negatif vektörü yok, *"Avoid ribbons"*
+kurdeleyi sahneye **sokuyordu**; aynı şekilde **menü, alışveriş listesine dönüyor**. Asset 305 bunu kanıtlıyor:
+plan üç eksende de **tek** malzeme (ipek) seçmiş, kararsız değil — ama karede saten ve kadife **de** var,
+yani fazladan malzemeler planın değil, cümlenin.
+
+Aynı "or menüsü" kusuru şu cümlelerde de duruyor (**henüz dokunulmadı**, sıra `fabric-silk` düzelip ölçülünce):
+`dark-luxury` = *black stone, glass **or** velvet* · `gift-box` = *suede **or** velvet* + ikinci bir menü
+(*on its lid, beside the box, **or** set inside it* — açık ve kapalı kutuyu aynı anda sipariş edebilir) ·
+`marble-stone` = *marble **or** natural stone* · `natural-organic` = *wood, greenery **or** raw stone*.
+
+Render'lar planlara sadıktı; **kusur plan + cümlede.**
+
+**Ama çözüm planner sözleşmesi DEĞİL.** Sahne başına tek-tekstil kuralı yazıldı ve **bilerek geri alındı**:
+11 yönü bağlayıp 1 yönün derdini çözüyor, ve iki doğru şeyi bozuyordu — `gift-box` süet kutuyu kumaş masada
+tutamazdı, `dark-luxury` kadife fonun yanına kadife bir not koyamazdı. 11 yönün 7'si zaten 0.0–0.2 bandında.
+Sebep de yerel: diğer her yönün cümlesi bir **nesne** adlandırıyor (`"polished marble slab"`,
+`"premium suede or velvet jewelry box"`, `"bold single-colour sweep"`), bu yüzden eksenlere farklı şeyler
+kalıyor. `fabric-silk`'in cümlesi yalnız bir **malzeme** adlandırıyor — o zaman ipek hem `surface`'in hem
+`concept`'in hem `propApproach`'ın en bariz cevabı oluyor. Düzeltmenin yeri o yönün **kendi cümlesi**; paylaşılan
+altyapıya özel durum koymak yanlış kat.
+
+**Planlanan düzeltme** (tek satır, tek yön, `CreativeDirections` satırı): menüyü cümleden çıkar, malzeme
+seçimini plana bırak — *"one soft fall of draped textile in warm neutral tones"*. Görüntü modeli tek kumaş
+görür; hangisi olduğunu planın `surface` ekseni söyler ve o eksen varyasyon başına zaten ayrışmak zorunda
+(sözleşme kuralı 2). Çeşitlilik kaybolmaz, **katmanın içinden kareler arasına** taşınır. Doğrulama: aynı
+kaynakla bir job koşup plan başına tekstil sayısını ölçmek; **taban 3.0**.
+
+> Bu, ürünün karedeki payıyla (`SubjectScale`) da karıştırılmamalı: şikâyet "ürün küçük" değil, "kumaş çok
+> katlı"ydı. `ShotBalanced`'a bilerek dokunulmadı.
+
+### Aynı sınıfın ikinci kusuru: cümlenin YANLIŞ ŞEYİ adlandırması — `editorial`
+
+`fabric-silk`'te cümle doğru şeyi (bir dünyayı) yanlış biçimde (menü olarak) adlandırıyordu.
+`editorial`'de cümle **yanlış şeyi** adlandırıyordu, iki kez. İlk hâli bir **kompozisyon** yazıyordu
+(*"a styled editorial composition with generous negative space"*) — o planner'ın kendi ekseni, bir yer değil,
+yani görüntü modeline kuracak bir mekân verilmiyordu. Düzeltilmiş hâli bir yer yazdı ama **yanlış yeri**:
+*"a spare, gallery-like set — one clean surface under a wide open field of light"* = `soft-studio`'nun dünyası,
+daha geniş kenar boşluğuyla. İki cümle yan yana konduğunda aralarındaki tek fark `SubjectScale` kalıyordu —
+"Editoryal" seçen kuyumcu, uzaklaşmış Soft Studio satın alıyordu.
+
+**Ölçüm — 2026-08-17'nin 6 üretim planı (asset 322-327, job 178-180):**
+
+- **6 planın 4'ü zaten "no props" demiş** (323, 324, 326, 327). Yani composer'ın `SceneStyling` maddesinin bu
+  yöne aksesuar dayattığı şüphesi **yanlıştı**; planner burada doğru davranıyor, paylaşılan hiçbir maddeye
+  dokunmak gerekmedi.
+- Yükseltilmiş blok görüntüsü planın `surface` ekseninde **tek kelimeden** geldi: **"slab"**. 326'da
+  (*matte white acrylic slab*) ve 327'de (*pale honed marble slab*) **yükseltilmiş blok**, 323'te
+  (*pale polished concrete slab*) **düz zemin** oldu — "sweep" diyen iki plan (322, 324) ise düz geldi.
+- **Ama fail planlayıcı değil.** Sözleşme kuralı 10 geçerli düzlemler arasında *"a slab"*ı zaten sayıyor ve iki
+  planın ikisi de `propApproach = "no props"` demiş, yani **kaide sipariş etmemiş**. Bloğu **görüntü modeli
+  uydurdu**. Bu yüzden çözüm, görüntü modelinin okuduğu **cümlede** (*"broad… across it"* = geniş bir düzlem);
+  yalnız planlayıcının okuduğu `Avoid`'da **değil**. İlk taslak kaideyi orada yasaklıyordu — planlayıcıyı
+  işlemediği bir kusurdan cezalandırmak olurdu.
+- **Kaide düşman değil:** kural 10 kaideyi açıkça meşru sayıyor, yeter ki `surface` **onun üstünde durduğu şeyi**
+  adlandırsın. Asset **325** bunun kanıtı: cilalı taş masa + üstünde krem kutu, düzgün zeminlenmiş bir editoryal
+  kare. 326/327'nin kusuru, yükseltilmiş şeyin **bütün dünya** olması, altında hiçbir şey olmamasıydı.
+- 326'nın planı **akrilik** istemiş ve kare 3D render gibi çıktı: akriliğin, yandan gelen ışığın yakalayacağı
+  dokusu yok. Yüzey malzemesini planlayıcı seçtiği için bu yasak `Avoid`'da doğru yerde.
+- 322, planının sipariş etmediği bir cam levha ile bir taş üretti (planı *tek* alçak kaide demişti).
+
+**Kök sebep:** editoryalin sattığı şey **hava**, taşıyıcısı da **ışık** — alçak, tek yönden, şekli olan bir
+gölge bırakan. Boşluk, mecranın yan etkisi (dergi başlığı oraya biner), vaadin kendisi değil. Boşlukla
+başlayan cümle her seferinde katalog karesi üretti.
+
+**Düzeltme** (tek satır, tek yön): cümle artık *"a **broad** matte surface of raw hand-finished material, under
+one low raking light from a single side that throws a long soft-edged shadow across it"*. **Malzeme menüsü yok**
+— `fabric-silk` deseni: kategori cümlede, somut malzeme planın `surface` ekseninde, o eksen varyasyon başına
+ayrışmak zorunda olduğu için malzeme **kareler arasında** değişiyor.
+
+`Avoid` yalnız **planlayıcının sahip olduğu eksenlerdeki** ölçülmüş yanlış cevapları taşıyor: akrilik/parlak
+makine yüzeyi, gölgesiz düz dolgu ışığı, ürünün üstüne düşen gölge, ve "clutter" olarak yazılmış kalabalık
+maddesi (çıplak `props` jetonu asla, `gift-box` ölçümü). Görüntü modelinin uydurduğu kusurlar buraya
+**girmiyor** — kanal ayrımı bu listenin tek disiplini.
+`CreativeDirectionCatalogTests` artık iki şeyi birlikte tutuyor: `editorial` ile `soft-studio` ışık ekseninde
+ayrı, ve `Avoid` içine kaide yasağı geri sızmıyor.
+
+**`Scale` bilerek `Airy` kaldı:** etkisi cümlenin etkisini okunamaz hale getirecek tek koldu, ayrıca bir katalog
+testi `Airy`'yi bu satıra ayırıyor. Ama 327 izlenmeli — orada `Airy` ürünü karenin ~1/5'ine indirdi ve boncuk
+kesimleri yumuşamaya başladı. Tekrarlarsa **sıradaki kol `Scale`**, tek başına.
+
+**Bilerek yapılmayan:** editoryalin diğer yarısı **ölçek zıtlığı** (geniş karenin yanında makro kare) ve
+**tek tarafa yığılmış** boşluk. İkisi de paylaşılan composer maddelerinde — açı bütçesi her kareyi ürünün
+kendi fotoğrafına çakıyor, `Reframe` ise "her kenarda eşit boşluk" emrediyor. Değiştirmek, 1 yönü düzeltmek
+için 11 yönü bağlamak olurdu: yukarıda geri alınan tekstil kuralıyla aynı yanlış kat.
+
+**1. tur ölçümü — asset 332-337 (job 183-185), yeni cümleyle:** yönlü ışık planlayan **6/6** (önce 0/6),
+yükseltilmiş blok **0/6** (önce 2/6), akrilik **0** (önce 1), düz/yayılmış ışık **0/6**. Altı planın altısında
+zemin `hand-` ile başlıyor (alçı ↔ meşe kareler arasında dönüyor), yani kategori deseni tuttu. `Airy` taşmadı.
+**"slab" kelimesi 2/6'da hâlâ var ve ikisi de düz zemin olarak render oldu** — kelime masumdu, kusur cümledeydi;
+`Avoid`'a kaide yasağı koymamak doğru karardı.
+
+### 2. tur: desenli gölge — "havalı ürün fotoğrafı" ile editoryal arasındaki fark
+
+332-337 teknik olarak istediğini verdi ama kuyumcunun altı kare için verdiği hüküm **"sade"** oldu. Sebep
+cümlenin kendi kelimesiydi: *"a long **soft-edged** shadow"*. Yönlü ışık geldi, ama ortaya çıkan şey ürünün
+kendi tek gölgesi — dram yok.
+
+Editoryal still-life'ın nasıl kurulduğuna dair kaynak taraması (§7.6) listenin başına **gobo**'yu koyuyor:
+ışıkla sahne arasına konan herhangi bir şeyin zemine **desen** düşürmesi (panjur çizgisi, pencere kafesi,
+yaprak). Eksik listemizde 10 araçtan 8'i yoktu; ama **desenli gölge, hem eksik hem yalnızca editoryale ait
+hem de bizim yapabileceğimiz tek araç**:
+
+| Eksik araç | Neden bu satıra eklenmiyor |
+| ---------- | -------------------------- |
+| Renk kararı (jel, monokrom) | `bold-color`'ın **bütün vaadi** bu — eklemek, editoryali soft-studio'ya benzetme hatasının bold-color sürümü |
+| Malzeme gerilimi (kum, çakıl, kırık karo) | `natural-organic` + `marble-stone` alanı, ayrıca ölçülmüş menü tuzağı |
+| Makro / ölçek zıtlığı | Açı bütçesi her kareyi ürünün fotoğrafına çakıyor — paylaşılan kod |
+| Tek tarafa yığılmış boşluk | `Reframe` "her kenarda eşit boşluk" emrediyor — paylaşılan kod |
+| Su, ayna, kasıtlı kusur | Her biri ayrı bir yön olacak büyüklükte |
+
+**Yeni cümle:** *"a broad surface of raw hand-finished material under a single hard low raking light, **filtered
+through something just out of frame so its pattern falls in crisp-edged shadow across the plane**"*. Somut gobo
+adlandırılmıyor — "panjur, pencere ya da yaprak" üç deseni tek kareye yığardı; kategori cümlede, somut desen
+planın `lighting` ekseninde, o eksen varyasyon başına ayrıştığı için **desen kareler arasında değişiyor.**
+
+`Avoid`'a tek ekleme: desenin **ürünün üstüne düşüp onu karartması**. Çizgi bilekliğin üstünden geçerse
+boncukları gizler ve üç renkli bir parçayı ikiye düşürür — desen zeminde kalmalı, ürün temiz ışıkta.
+
+**Doğrulama bekliyor:** yeni bir `editorial` job'ı — (1) zeminde gerçekten **desen** var mı, (2) desen ürünün
+üstünden geçmiyor mu, (3) kuyumcu artık "sade" diyor mu.
+
 **Determinizm gerçeği:** Gemini/Nano Banana ailesinde **seed mimari olarak yoktur** (autoregressive üretim;
 Google'ın kendi forumunda sabit-seed'in bile non-deterministik olduğu raporlu). Aynı prompt iki kez
 üretilse aynı görüntü çıkmaz. Tutarlılık ihtiyacı **saklı Recipe** (§5.6) + referans-rol tekniğiyle
@@ -122,20 +277,50 @@ Sık kuyum hataları (FormaNova benchmark, 200+ kodlanmış talep): **ölçek %2
 ürün) %21 · kimlik %16.** Jenerik modeller geometride kayar — hendeğimiz kısıt sistemi + doğrulama, model
 değil.
 
-### 3.1 Kusursuz karenin 6 kuralı
+### 3.1 Kusursuz karenin 7 kuralı
+
+> [!IMPORTANT]
+> **Cilalı metal bir AYNADIR.** Kendi rengi yoktur; çevresinde ne varsa onu geri verir. Yani ürünü değil,
+> **ürünün gördüğü her şeyi** aydınlatıyorsun. Aşağıdaki 2. ve 3. kurallar bunun sonucu, ve bu ikisi
+> zeminden daha belirleyici.
 
 | Kural | Neden | Nasıl |
 |---|---|---|
 | **Keskin & net** | Bulanık girdi → model prong/taş sayısını uydurur | f/8–f/11, tripod, ISO 100–200; master için focus-stacking |
 | **Yumuşak/difüz ana ışık** (18/22) | Sert parlama kimliğe bulaşır | Softbox/ışık çadırı veya tül perdeli pencere, 45°; V-flat ile gölge doldur |
+| **Aydan-siyaha TONAL GEÇİŞ** | Difüz ışık tek başına yetmez: **düz** ışık + **düz** zemin = ayna düz bir ton görür, metal gri macuna döner. Metalin parlak görünmesi için görebileceği bir **aydınlık bölge + karanlık bölge** şart | Ürünün bir yanına yakın mesafede **beyaz kart** (geçişi o yaratır), diğer yanına kare dışında **siyah kart/flag** (kenar keskinliğini o geri verir). Telefonla da olur: bir A4 beyaz + bir koyu karton |
 | **Taşlıysa küçük yönlü aksan** (3/22 pro) | Metal difüzü sever, taş fire/sparkle için nokta ışık ister | Ana difüzün yanında düşük-açılı vurgu; polarize filtre yansımayı keser |
 | **Doğru beyaz dengesi** (13/22) | Yanlış WB → model metal tonunu kaydırır | Tek tutarlı kaynak, karışık ışık yasak; gri kart |
-| **Temiz ürün & sade zemin** | Parmak izi/toz çıktıya taşar | Ürünü parlat; mat, tek renk, yansımasız zemin |
-| **Yüksek çözünürlük** | 2048 uzun-kenar tavanını doldur | Sıkı kadraj ama kenarda pay bırak (reframe için) |
+| **Temiz ürün & METALE GÖRE zemin** | Parmak izi/toz çıktıya taşar; **zemin ürünle aynı tonda olursa parça kaybolur** | Ürünü parlat; mat, tek renk, yansımasız zemin — tonu metale göre seç (tablo aşağıda) |
+| **Kadrajı DOLDUR** | 2048 uzun-kenar tavanını doldur; ürün karenin küçük bir parçasıysa detay hiç doğmaz | Ürün karenin **ağırlığını** kaplasın, kenarda sadece reframe payı kalsın |
 
-**Girdi arka planı atılacaktır** — estetikle işi yok, tek görevi ürünü **temiz ve renk-nötr kesmek.** İste:
-mat, tek renkli, üründen kontrastlı zemin (parlak beyaz/gümüş parça için orta-gri). Kaçın: desenli yüzey,
-renkli zemin (metale renk sıçratır), parlak/yansıtıcı yüzey.
+**Zeminin tonu metalin rengine bağlıdır — tek doğru cevap yok:**
+
+Sınır **renk adı değil, doygunluk ve ton.** Açık ve soluk her yüzey geçerlidir — beyaz, kırık beyaz, bej,
+kum, açık gri. Yasak olan iki şey var: **canlı/doygun renk** (ayna metale o rengi geçirir ve o renk render'ın
+tamamına kilitlenir) ve **parlak/yansıtıcı yüzey**. Kuyumcuyu belirli bir renk aramaya zorlamak yanlış.
+
+| Metal | Zemin | Neden |
+|---|---|---|
+| **Sarı / rose altın** | Açık ve soluk, beyaz dahil | Sarı altın beyazdan koyu ve sıcak; açık zeminde kendiliğinden ayrışır |
+| **Beyaz altın · gümüş · rodyum · platin** | Açık ama **bir tık koyu** — açık grinin koyu ucu | Parlak gümüş, kâğıt beyazının **aynı ton değerinde** — üstünde kenarları ve zincir kaybolur |
+| **Karışık / üç renkli** | Nötr açık-orta gri | Hiçbir metale renk sıçratmaz, üçüne de ton farkı bırakır |
+
+> [!IMPORTANT]
+> **Antrasit/siyah zemin yalnızca beyaz kartla birlikte önerilir.** Bir kartın gradyanı yoksa koyu zemin
+> telefonu pozlamayı açmaya zorlar ve metal patlamış beyaz lekeye döner — ölçülmüş: gün ışığında siyah üstüne
+> gümüş. Ve tek başına koyu zemin çamurlaşır, yansımalar karanlıkta kaybolur. Yani koyu zemin **profesyonel
+> kurulumun** cevabı, telefonun değil. Uygulama içi rehber (`ai-studio-guide`) bu yüzden kuyumcuya siyahı hiç
+> önermiyor: kartı olmayan bir kullanıcıya doğru cevap "açık ve soluk, beyaz altında bir tık koyu"dur.
+
+**Girdi arka planı atılacaktır** — estetikle işi yok, tek görevi ürünü **temiz ve renk-nötr kesmek.**
+Kaçın: desenli yüzey, renkli zemin (metale renk sıçratır), parlak/yansıtıcı yüzey.
+
+> [!WARNING]
+> **Ölçülmüş hata — beyaz altın kar tanesi kolye, açık gri zemin, düz ışık.** Sonuç: metal gri macun,
+> zincir zeminde kaybolmuş, mil grain boncukları yumuşak, ürün karenin ~%10'u. Dört kural birden ihlal:
+> tonal geçiş yok (3), zemin metalle aynı tonda (6), kadraj boş (7), asılı çekimde salınım netliği
+> düşürmüş (§3.2). Zemini koyulaştırmak tek başına **yetmezdi** — asıl eksik beyaz karttı.
 
 ### 3.2 Ürün tipine göre en iyi çekim açısı
 
@@ -146,6 +331,20 @@ renkli zemin (metale renk sıçratır), parlak/yansıtıcı yüzey.
 | **Küpe** | Asılı (tek ince telle) ya da simetrik çift-düz | (4/22 · 2/22) |
 | **Bilezik/kelepçe** | Doğal kavis/yarım-daire ya da top-down düz kavis | (hedefli tarama) |
 | **Evrensel hero** | **45°** — derinlik + en iyi yansıma/sparkle | (çıkarım) |
+
+> [!NOTE]
+> **Bu tablo öneridir, kural değil — ve kuyumcuya kural olarak sunulmamalı.** Dik çekilmiş bir yüzük tek taşın
+> klasik hero karesidir; taşı ve montürü tam karşıdan verir, karşılığında gövdeyi göstermez. Asılı kolye de
+> meşru ve yaygın bir karedir. Hiçbir açı boru hattını bozmaz.
+>
+> Kuyumcunun bilmesi gereken **tek** şey, açının **kalıcı** olduğu: composer her kareyi ürünün kendi
+> fotoğrafına çapalar ve fotoğrafın göstermediği tarafı uydurmaz, yani seçilen açı o ürünün bütün
+> görsellerinde aynı kalır ve bir yeri gizleyen açı gizli kalır. Uygulama içi rehber (`ai-studio-guide`) bu
+> yüzden tip bazında açı **yazmıyor**: sonucu söylüyor, seçimi kuyumcuya bırakıyor, 45°'yi yalnızca fikri
+> olmayan için varsayılan olarak öneriyor.
+>
+> Asılı çekimin tek pratik riski netlik ve kadraj: salınan parça yumuşar, zincir kareyi boydan boya bölerek
+> ürüne kalan alanı yer. Çaresi "asma" değil — **durmasını bekle ve yakın çek.**
 
 **Kanal başına ayrı çekim gerekmez.** Tek master → AI aspect + bedava küçültme her kanalı üretir.
 **4:5 dikey Instagram default'udur**; Story/Reels 1080×1920, güvenli merkez 1080×1350. Master'ı **merkezli
@@ -299,34 +498,58 @@ güvencesi her prompt'ta cümle olarak yaşar; canlı insan/el yasak.
 Kısa ve yapılandırılmış (fal: 1-3 cümle tatlı noktası; Google: sahneyi anlat). Somut sahne **plandan**
 gelir — donmuş havuz da yok, serbest model-doldurma da yok:
 
+Etiketli parçalar (`Scene: … Lighting: …`) bilinçle **bırakıldı** — Google'ın kendi rehberi "anahtar kelime
+listesi yetmez, sahneyi anlatı olarak betimle" diyor. Aynı altı plan ekseni, aynı önem sırası, yalnız gramer
+değişti; planlayıcı sözleşmesi aynı kaldı.
+
 ```
 ANA PROMPT (yaratıcı — fal'ın "prompt" alanı):
-1. FİİL+YÖN:     "Edit the provided image into a premium jewelry campaign photo
-                 set in [yönün gevşek dünya cümlesi]."
-2. SAHNE (plan):  "Scene: [concept], on [surface]. Composition: [composition].
-                 Lighting: [lighting]. Colour: [colorRelation]. Props: [propApproach]."
-3. AÇI (kod):     SourceClose → "Use the source view as a geometric anchor; keep the
-                 piece's original viewing perspective, and do not invent surfaces not
-                 visible in the source."
-                 Subtle → "...you may make a subtle, plausible adjustment to the piece's
-                 orientation or viewing perspective when it improves the composition,
-                 keeping the same principal visible surfaces..."
-4. ENTEGRASYON:   "Integrate the piece into the scene with restrained styling: position
-                 and scale it naturally in frame, let it rest on a believable surface and
-                 pick up the scene's lighting, environmental reflections and a realistic
-                 contact shadow, under professional jewelry lighting that preserves the
-                 true metal colour. Render for a [oran] composition."
-5. [USER]:       sanitize edilmiş serbest metin (varsa) + yöne-özel avoid
+1. AÇILIŞ+KADRAJ: "Using the provided photograph of the jewelry piece, restage it as a
+                 photorealistic [SubjectScale çekim tipi], for a premium jewelry campaign."
+                 (sahne referanslı iş → Google'ın çoklu-görsel kalıbı, §4.4)
+2. YÖN:          "The setting is [yönün dünya cümlesi]."
+3. SAHNE (plan):  "The scene is [concept], staged on [surface], framed [composition], in a
+                 palette of [colorRelation], styled with [propApproach], lit by [lighting]."
+4. ENTEGRASYON:   "Integrate the piece into the scene as a fully styled campaign shot rather
+                 than a bare object on an empty background: the planned props belong in
+                 frame, arranged with intent and always secondary to the piece."
+5. YÜZEY (kod):   SurfaceMode → Grounded / Seamless / ConceptLed, üçü birbirini dışlar
+                 (hiçbir prompt temas gölgesini aynı anda emredip yasaklayamaz).
+6. IŞIK (kod):    "Hold one consistent white balance so the metal keeps its true colour."
+                 ← ışığın şekli/sertliği/yönü burada YOK; o planın ekseni (3). Kod yalnız
+                 beyaz ayarını tutar, çünkü o yaratıcı bir tercih değil KİMLİK meselesidir.
+7. AÇI (kod):     SourceClose → "Use the piece's own photograph as the geometric anchor; keep
+                 its original viewing perspective, and do not reveal or invent geometry of
+                 the piece that this photograph does not show."
+                 Subtle → "...you may make a subtle, plausible adjustment to its orientation
+                 or viewing perspective when it improves the composition..."
+8. KAMERA (kod):  "Shoot it on a 100mm macro lens at f/8 on a tripod, holding the whole piece
+                 sharp from front to back."
+9. KADRAJ (kod):  "Compose the frame fresh for this scene instead of inheriting the crop of
+                 the piece's photograph..."
+10. [USER]:      sanitize edilmiş serbest metin (varsa)
 
 SYSTEM PROMPT (kimlik/koruma — fal'ın ayrı "system_prompt" alanı, deterministik kod):
-6. TASARIM KİLİDİ: "Keep the jewelry's design unchanged — preserve its exact metal colour,
+11. SAHNE-REF:   [yalnız ikinci görsel varken, EN ÖNDE] "Take the jewelry only from the first
+                 image..."
+12. TASARIM KİLİDİ: "Keep the jewelry's design unchanged — preserve its exact metal colour,
                  stone count and layout, proportions, engraving and texture,
                  [tip-özel kuyruk §5.2]."
-7. METAL RENGİ:  "[tespit edildiyse] The piece is yellow gold — keep the metal a warm
+13. METAL RENGİ: "[tespit edildiyse] The piece is yellow gold — keep the metal a warm
                  yellow-gold hue; do not shift it toward rose, copper, or white/silver."
-8. KISA KAPANIŞ: "Do not add text, letters, logos, watermarks, people or hands; keep every
-                 prop secondary, never covering the piece; do not redraw the piece's geometry."
+14. KISA KAPANIŞ: "Do not add text, letters, logos, watermarks, people or hands; keep every
+                 prop secondary, never covering or cutting across the piece; do not redraw
+                 the piece's geometry."
 ```
+
+**En/boy oranı prompt'ta bilerek YOK** — her iki vendor'ın edit profili de onu modelin kendi `aspect_ratio`
+alanında yolluyor; prompt'ta tekrarlamak gürültü.
+
+> **Düşen ifadeler** (regresyon koruması `DirectionComposerTests.MeasuredHarmful`): `restrained styling`
+> (sahneyi boşaltıyordu, planın aksesuarları çizilmiyordu) · `of the frame's long edge` (kesirli boyut
+> emri; model her seferinde ~%50 döndü) · `Avoid ` (çıplak olumsuz isim listesi — modelin negatif vektörü
+> yok, isimleri sahneye sokuyor) · `softbox` (kod ışığın şeklini emrediyordu ve planın `lighting` eksenini
+> eziyordu — bkz. §2).
 
 **İki kanalın ayrılışı bilinçli:** kimlik dili yaratıcı prompt'a hiç karışmaz — set içindeki her varyasyon
 aynı `system_prompt`'u paylaşır (yön-agnostik), yalnız ana prompt planla değişir. Bu, planlayıcının dilinin
@@ -340,10 +563,22 @@ kilit-dilini asla görmemesini garanti eder (enjeksiyon savunması).
 > (tek yerde, ana promptta, kod-sahipli — "Farklı açı" edit'iyle çelişmesin diye `system_prompt`'ta
 > DEĞİL) · ışık/yansıma/gölge sahneye entegre.**
 
-Işık tamamen serbest **değil** — "metalin gerçek rengini koruyan profesyonel kuyum ışığı" kimlik lehine
-sınırlar; yumuşak/difüz ışık (18/22), doğru beyaz ayarı (13/22) ve kontrollü yansıma (16/22) konsensüsü
-varsayılan dili besler ama sabit çekiliş dayatmaz. Canlı insan/el, yazı/logo **yasak** (AI metni bozuk
-çıkar).
+**Işıkta iş bölümü:** ışığın *şekli, sertliği, yönü, kontrastı* planın işi (`lighting` ekseni — set içinde
+ayrışması gereken altı eksenden biri, ve Google'ın şablonunda ışığın **tek** yeri). Kodun tuttuğu tek şey
+**beyaz ayarı** — çünkü o yaratıcı bir tercih değil, kimlik meselesi: karışık/yanlış ayar metalin tonunu
+kaydırır ("fazla turuncu/soluk altın", 13/22), ve kuyumcunun affetmediği tek ışık hatası budur.
+
+Eskiden bu sabit ana ışığı da emrediyordu ("large diffused softbox key with soft fill") — planın kendi ışık
+cümlesinin bir satır altında. Tek değişken üzerinde iki otorite, ve pozisyon kazandırıyordu: ne planlanırsa
+planlansın her render aynı ışığı alıyordu (§2).
+
+> **Bilerek eklenmedi:** "metal mat değil parlak okunsun, formu boyunca koşan specular" cümlesi. Düz/ölü
+> altın gerçek bir gözlem, ama **eski yığın altında** ölçüldü — yön cümlesi, plan ve bu sabit, üçü birden
+> yumuşak ışık emrediyordu. Değişiklik bu sabitin kalkması; kalan ikisi metali hâlâ düzleştiriyor mu, önce
+> **gözlenecek**, doğrulanmamış bir iddiayla peşinen kapatılmayacak. Sürerse eklenir — tek başına, ki cevap
+> okunabilsin.
+
+Canlı insan/el, yazı/logo **yasak** (AI metni bozuk çıkar).
 
 ### 5.5 Yaratıcı yön kataloğu — 10 somut sunum + gizli auto
 
@@ -566,6 +801,47 @@ $0.08 ≤24MP).
   [Photigy](https://www.photigy.com/school/jewelry-photography-3-lighting-setups-for-your-inspiration/) ·
   [B&H macro](https://www.bhphotovideo.com/explora/photography/tips-and-solutions/macro-week-tips-for-photographing-jewelry) ·
   [Adorama](https://www.adorama.com/alc/how-to-photograph-jewelry/) — f-stop, focus stacking, softbox.
+
+### 7.5 Yansıtıcı metal & zemin tonu — §3.1'in gövdesi
+
+Bu tarama, beyaz altın bir pandantifin açık gri zeminde "gri macun" çıkması üzerine yapıldı — rehber o an
+gümüş parça için "orta-gri" diyordu ve yetmedi.
+
+- [Nightjar — yansıtıcı ürünleri yansımaları öldürmeden çekmek](https://nightjar.so/blog/how-to-photograph-glossy-and-reflective-products-without-killing-reflections) ·
+  [Replica Surfaces — yansıtıcı/metal ürünler](https://www.replicasurfaces.com/blogs/q-as/how-do-i-photograph-products-that-are-highly-reflective-like-metals) ·
+  [Photigy — kuyum ışık kurulumu](https://www.photigy.com/school/photographing-jewelry-the-lighting-setup-tips-and-tricks-plus-bonus-video/) —
+  **"Cilalı metal bir aynadır; açı ailesinin tamamını lense geri verir."** Yansıtıcı yüzeyde ürünü değil
+  **ürünün gördüğü her şeyi** aydınlatıyorsun. Çözüm: geniş yumuşak beyaz düzlem + dışındaki her şey
+  kontrollü siyah = beyazdan siyaha **tonal geçiş**; kenar keskinliğini kare dışındaki **siyah flag** verir.
+  §3.1'in 3. kuralının kaynağı.
+- [Picup Media — siyah zeminde kuyum](https://blog.picupmedia.com/how-to-photograph-jewelry-on-a-black-background/) ·
+  [Grasigner — zemin karşılaştırması](https://grasigner.com/10-best-background-for-jewelry-photography/) ·
+  [PictureCorrect — gümüş çekmek](https://www.picturecorrect.com/jewellery-photography-taking-photos-of-silver/) ·
+  [Orbitvu](https://orbitvu.com/blog/how-photograph-jewelry-10-tips-make-your-pictures-pro) — **zemin ürünle
+  aynı ton değerindeyse parça kaybolur**; gümüş/platin beyazda ve açık gride erir. Koyu zeminin tuzağı
+  "çamurlaşma", çaresi kenar dolgusu. §3.1'deki metal→zemin tablosunun kaynağı.
+
+### 7.6 Editoryal still-life sözlüğü — §2'deki "desenli gölge" kararının gövdesi
+
+Bu tarama, `editorial` yönünün ürettiği kareler "sade" bulunduğunda yapıldı: editoryal still-life'ı katalog
+karesinden ayıran araçların gerçekte neler olduğunu bulmak için.
+
+- [V-Flat World — gobo ile gölge desenleri](https://vflatworld.com/blogs/behind-the-scenes/creative-shadow-patterns-using-light-gobos-food-photography-hudi-greenberger) ·
+  [DIY Photography — sert vs yumuşak ışık, still-life](https://www.diyphotography.net/hard-light-vs-soft-light-and-how-it-applies-to-still-life-food-and-product-photography/) ·
+  [Click Love Grow — sert ışıkla 10 still-life fikri](https://clicklovegrow.com/10-still-life-photo-ideas/) —
+  **gobo = listenin 1 numarası**; sert ışık dokuyu ve dramı taşıyan şey. §2'deki cümle değişikliğinin kaynağı.
+- [Great Big Photography World — 2026 trendleri](https://greatbigphotographyworld.com/photography-trends/) —
+  stüdyoda jel+gobo ile "altın saat"; direct flash; hiper-gerçek makro.
+- [Timothy Hogan Studio — kuyum fotoğrafının geleceği](https://www.timothy-hogan.com/resources/future-of-jewelry-photography) —
+  **ne YAPILMAMALI:** aşırı cilalı/steril görüntü. "Altın altın gibi, elmas elmas gibi okunsun"; el emeğinin izi
+  kalsın. Kuzey yıldızımızla birebir örtüşüyor.
+- [Lenflash](https://lenflash.com/blog/creative-jewelry-photography-ideas.html) ·
+  [Welpix](https://welpix.com/creative-jewellery-photography-ideas/) ·
+  [Clipping Path Zone](https://clippingpathzone.com/creative-jewelry-photography-ideas-you-must-try-now/) ·
+  [Photta — atmosferik editoryal](https://www.photta.app/resources/jewelry-lifestyle-photography) — malzeme
+  gerilimi (cilalı metal ↔ kum/beton/kırık karo/arduvaz), ayna, kontrollü su/buz, **mat kumaş — saten asla**.
+  Bunların hiçbiri `editorial` satırına girmedi; gerekçesi §2'deki tabloda (başka yönlerin alanı ya da açı
+  kilidi).
 
 ---
 

@@ -40,7 +40,7 @@
     <ng-template #header>
       <tr>
         <th class="w-24">{{ t('common.image') }}</th>
-        <th pSortableColumn="Title">{{ t('aiStudioInspirations.editTitle') }}</th>
+        <th pSortableColumn="Title">{{ t('common.title') }}</th>
         <th>{{ t('aiStudio.library.filterByDirection') }}</th>
         <th pSortableColumn="UseCount" class="w-28">
           {{ t('aiStudioInspirations.useCount') }}
@@ -54,16 +54,36 @@
     <ng-template #body let-row>
       <tr>
         <td>
-          <app-image-preview
-            [src]="row.url"
-            loading="lazy"
-            [alt]="row.title"
-            imageClass="h-14 w-14 cursor-pointer rounded-md border border-surface object-cover"
-          />
+          <!-- Before → after, in that order and with the arrow spelling it out: the curator's actual job on
+               this row is judging the render against the photograph it came from, and a bare pair of squares
+               leaves which-is-which to guesswork. The source is absent on rows curated before the gallery
+               kept one, and the cell then holds the render alone. -->
+          <div class="flex items-center gap-1.5">
+            @if (row.sourceUrl) {
+              <app-image-preview
+                [src]="row.sourceUrl"
+                loading="lazy"
+                [alt]="t('aiStudio.library.sourceTooltip')"
+                [pTooltip]="t('aiStudio.library.sourceTooltip')"
+                triggerClass="shrink-0"
+                imageClass="h-14 w-14 cursor-pointer rounded-md border border-surface object-cover"
+              />
+              <i class="pi pi-arrow-right text-muted-color text-xs" aria-hidden="true"></i>
+            }
+            <app-image-preview
+              [src]="row.url"
+              loading="lazy"
+              [alt]="row.title || row.directionName"
+              triggerClass="shrink-0"
+              imageClass="h-14 w-14 cursor-pointer rounded-md border border-surface object-cover"
+            />
+          </div>
         </td>
         <td>
+          <!-- A dash, same as the source column: the caption is optional and an untitled row is a
+               valid one, not a row missing its data. -->
           <div class="flex flex-col">
-            <span class="text-color font-medium">{{ row.title }}</span>
+            <span class="text-color font-medium">{{ row.title || '—' }}</span>
             @if (row.note) {
               <span class="text-muted-color text-xs">{{ row.note }}</span>
             }
@@ -114,7 +134,7 @@
               pButton
               iconOnly
               size="small"
-              severity="secondary"
+              severity="info"
               [text]="true"
               [rounded]="true"
               [ariaLabel]="t('common.edit')"
@@ -185,17 +205,6 @@
         [formField]="editForm.note"
       ></textarea>
       <app-field-error [field]="editForm.note" [label]="t('aiStudio.library.promoteNoteLabel')" />
-    </div>
-
-    <div class="flex flex-col gap-2">
-      <label for="inspirationSortOrder" class="text-color text-sm font-medium">
-        {{ t('aiStudioInspirations.sortOrder') }}
-      </label>
-      <p-inputnumber inputId="inspirationSortOrder" fluid [formField]="editForm.sortOrder" />
-      <app-field-error
-        [field]="editForm.sortOrder"
-        [label]="t('aiStudioInspirations.sortOrder')"
-      />
     </div>
 
     <app-field-error [field]="editForm" />
