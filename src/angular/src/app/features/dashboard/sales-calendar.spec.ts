@@ -1,10 +1,9 @@
 import type { SalesDayDto, SalesHourDto, SalesPeriodStartsDto } from '@core/api/models';
 import {
   calendarGrid,
-  daysInMonth,
   densify,
+  daysInMonth,
   localHours,
-  monthlyBuckets,
   percentChange,
   pulseWindow,
   salesPoints,
@@ -124,12 +123,12 @@ describe('percentChange', () => {
 });
 
 describe('densify', () => {
-  it('zero-fills the gaps a sparse series leaves', () => {
-    const points = salesPoints([day('2026-08-10', 3), day('2026-08-13', 4)]);
+  it('zero-fills every day in the range, oldest first', () => {
+    const points = salesPoints([day('2026-08-11', 4)]);
 
     const dense = densify(points, { from: toDayNumber('2026-08-10'), to: toDayNumber('2026-08-13') });
 
-    expect(dense.map((p) => p.count)).toEqual([3, 0, 0, 4]);
+    expect(dense.map((d) => d.count)).toEqual([0, 4, 0, 0]);
   });
 
   it('is empty for an inverted range rather than throwing', () => {
@@ -154,34 +153,6 @@ describe('weeklyBuckets', () => {
     const points = salesPoints([day('2026-01-05', 99)]);
 
     expect(weeklyBuckets(points, THURSDAY, 4).reduce((sum, w) => sum + w.count, 0)).toBe(0);
-  });
-});
-
-describe('monthlyBuckets', () => {
-  it('returns every month zero-filled, oldest first, including the current partial one', () => {
-    const points = salesPoints([day('2026-08-11', 4), day('2026-06-30', 9)]);
-
-    const months = monthlyBuckets(points, THURSDAY, 4);
-
-    expect(months.map((m) => m.start)).toEqual(
-      ['2026-05-01', '2026-06-01', '2026-07-01', '2026-08-01'].map(toDayNumber),
-    );
-    expect(months.map((m) => m.count)).toEqual([0, 9, 0, 4]);
-  });
-
-  it('walks the calendar backwards, so February and a year boundary come out right', () => {
-    const march = toDayNumber('2026-03-05');
-
-    // Four months back from March reaches December of the previous year, not "March minus 120 days".
-    expect(monthlyBuckets([], march, 4).map((m) => m.start)).toEqual(
-      ['2025-12-01', '2026-01-01', '2026-02-01', '2026-03-01'].map(toDayNumber),
-    );
-  });
-
-  it('drops months older than the window', () => {
-    const points = salesPoints([day('2025-01-05', 99)]);
-
-    expect(monthlyBuckets(points, THURSDAY, 4).reduce((sum, m) => sum + m.count, 0)).toBe(0);
   });
 });
 

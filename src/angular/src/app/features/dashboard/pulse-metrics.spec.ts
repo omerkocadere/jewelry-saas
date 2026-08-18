@@ -1,15 +1,14 @@
 import type { PulseLeaderRowDto } from '@core/api/models';
 import {
-  expectedSoFar,
+  expectedForPeriod,
   LeaderEntry,
-  periodAverage,
   pickLeader,
   RATE_DAYS,
   rankTotals,
   rateAtGrain,
   sellingRate,
 } from './pulse-metrics';
-import { salesPoints, toDayNumber } from './sales-calendar';
+import { toDayNumber } from './sales-calendar';
 
 /** 2026-08-13, a Thursday — the same anchor `sales-calendar.spec.ts` uses. */
 const THURSDAY = toDayNumber('2026-08-13');
@@ -24,69 +23,59 @@ function run(length: number, endingDaysAgo: number, count = 1) {
   }));
 }
 
-describe('periodAverage', () => {
-  it('is null before the shop has sold anything', () => {
-    expect(periodAverage([], THURSDAY, 'day')).toBeNull();
+describe('expectedForPeriod', () => {
+  /** Thirty days of trading at 10 a day, all of it before `from`. */
+  function history(from: number, perDay = 10) {
+    return run(RATE_DAYS + 1, THURSDAY - from + 1, perDay);
+  }
+
+  it('is the daily rate at day grain — the figure the rate tile prints', () => {
+    const points = history(THURSDAY);
+    const window = { range: { from: THURSDAY, to: THURSDAY }, periodDays: 1 };
+    const tile = rateAtGrain(sellingRate(points, THURSDAY).current, 'day', 'count');
+
+    // 300 over the thirty completed days, so a normal day is 10 -- and so is the tile.
+    expect(expectedForPeriod(points, window)?.count).toBeCloseTo(10, 10);
+    expect(expectedForPeriod(points, window)?.count).toBeCloseTo(tile, 10);
   });
 
-  it('excludes today, whose figure is the one being judged', () => {
-    // Today alone. Averaging it into its own baseline would make every day exactly average.
-    const points = salesPoints([
-      { date: '2026-08-13', saleCount: 40, pureGoldGrams: 0, pureSilverGrams: 0 },
-    ]);
+  it('grows with the days elapsed, not with the calendar', () => {
+    // Thirteen days into a month, a steady shop should be judged against thirteen normal days --
+    // never against a 28-day February or a 31-day August, which moved the answer by up to 7%.
+    const from = THURSDAY - 12;
+    const points = history(from);
 
-    expect(periodAverage(points, THURSDAY, 'day')).toBeNull();
+    for (const periodDays of [28, 30, 31]) {
+      const expected = expectedForPeriod(points, { range: { from, to: THURSDAY }, periodDays });
+
+      expect(expected?.count).toBeCloseTo(130, 10);
+    }
   });
 
-  it('drops the leading empty stretch instead of averaging a shop into its own past', () => {
-    // Four trading days, all in the last week — a shop that opened last week. Dividing by 365
-    // would report a baseline of 0.01 sales a day and call every day a triumph.
-    const points = run(4, 1, 3);
+  it('never counts the period it is judging', () => {
+    // Sales inside the period must not raise the bar they are measured against: by the 31st the
+    // trailing thirty days ARE this month, and a month that collapsed reported a gain.
+    const from = THURSDAY - 29;
+    const points = [...history(from), ...run(30, 0, 999)];
 
-    expect(periodAverage(points, THURSDAY, 'day')).toEqual({ count: 3, gold: 0, silver: 0 });
+    const expected = expectedForPeriod(points, { range: { from, to: THURSDAY }, periodDays: 31 });
+
+    expect(expected?.count).toBeCloseTo(300, 10);
   });
 
-  it('counts a quiet stretch between trading days, which is a real quiet day', () => {
-    // Sales 4 and 1 days ago; the two silent days between them are genuine zeros.
-    const points = [...run(1, 4, 8), ...run(1, 1, 4)];
+  it('is null until the shop was already trading when the window opened', () => {
+    // Three days old with six sales: dividing them by thirty reported +900% on an ordinary day.
+    const young = expectedForPeriod(run(3, 1, 2), {
+      range: { from: THURSDAY, to: THURSDAY },
+      periodDays: 1,
+    });
 
-    // Four days from the first sale to yesterday: (8 + 0 + 0 + 4) / 4.
-    expect(periodAverage(points, THURSDAY, 'day')?.count).toBe(3);
-  });
-
-  it('drops the current partial period at week and month grain', () => {
-    // One sale in the current (partial) week, one in the completed week before it. Only the
-    // completed week may set the baseline — otherwise a Monday would always look like a collapse.
-    const points = [...run(1, 0, 50), ...run(1, 7, 10)];
-
-    expect(periodAverage(points, THURSDAY, 'week')?.count).toBe(10);
-  });
-});
-
-describe('expectedSoFar', () => {
-  const average = { count: 31, gold: 620, silver: 0 };
-
-  it('is null without a baseline', () => {
-    expect(expectedSoFar(null, { range: { from: 0, to: 0 }, periodDays: 31 })).toBeNull();
-  });
-
-  it('scales the baseline by the elapsed share, so a mid-month reading is not a shortfall', () => {
-    // The 13th of a 31-day month: 13 days of trading measured against a whole average month would
-    // report a 57% collapse on the 13th of every month and a recovery on the 31st.
-    const scaled = expectedSoFar(average, { range: { from: 0, to: 12 }, periodDays: 31 });
-
-    expect(scaled?.count).toBeCloseTo(13, 10);
-    expect(scaled?.gold).toBeCloseTo(260, 10);
-  });
-
-  it('never scales above a whole period, however the window is cut', () => {
-    expect(expectedSoFar(average, { range: { from: 0, to: 40 }, periodDays: 31 })?.count).toBe(31);
+    expect(young).toBeNull();
   });
 });
 
 describe('sellingRate', () => {
   it('measures both windows against completed days, never today', () => {
-    // A sale today must not enter the current window — it would read low all morning.
     const points = [...run(1, 0, 99), ...run(1, 1, 5), ...run(1, RATE_DAYS + 1, 7)];
 
     const rate = sellingRate(points, THURSDAY);
@@ -95,18 +84,20 @@ describe('sellingRate', () => {
     expect(rate.previous.count).toBe(7);
   });
 
-  it('refuses the comparison while the earlier window predates the first sale', () => {
-    // A shop trading for five weeks: its "previous 30 days" is mostly a stub, and dividing by it
-    // reports a triple-digit rise on a flat month.
-    const young = sellingRate(run(35, 0), THURSDAY);
+  it('divides a young shop by the whole window rather than by its own age', () => {
+    // Three days old, six sales. Dividing by three would headline "Aylık hız 60 adet".
+    const rate = sellingRate(run(3, 1, 2), THURSDAY);
 
-    expect(young.comparable).toBe(false);
+    expect(rate.current.count).toBe(6);
+    expect(rateAtGrain(rate.current, 'month', 'count')).toBe(6);
   });
 
-  it('offers the comparison once the shop was already trading when the earlier window opened', () => {
-    const established = sellingRate(run(RATE_DAYS * 2 + 1, 0), THURSDAY);
+  it('refuses the comparison while the earlier window predates the first sale', () => {
+    expect(sellingRate(run(35, 0), THURSDAY).comparable).toBe(false);
+  });
 
-    expect(established.comparable).toBe(true);
+  it('offers the comparison once the shop was trading when the earlier window opened', () => {
+    expect(sellingRate(run(RATE_DAYS * 2 + 1, 0), THURSDAY).comparable).toBe(true);
   });
 });
 
@@ -124,13 +115,11 @@ describe('rateAtGrain', () => {
   });
 
   it('keeps a piece count fractional rather than rounding a rate into existence', () => {
-    // Two pieces a day, not "2" because it happens to divide — the card's own formatter is what
-    // decides precision, and it must be handed the real quotient to do that.
     expect(rateAtGrain(current, 'day', 'count')).toBe(2);
     expect(rateAtGrain({ count: 20, gold: 0, silver: 0 }, 'day', 'count')).toBeCloseTo(0.667, 3);
   });
 
-  it('scales every grain by the same factor, so the percentage between two windows is unchanged', () => {
+  it('scales every grain the same way, so a percentage between two windows is unchanged', () => {
     const previous = { count: 50, gold: 4000, silver: 0 };
 
     for (const period of ['day', 'week', 'month'] as const) {

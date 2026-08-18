@@ -6,9 +6,8 @@ import { deltaBadge, StatCard, StatIcon, SummaryCard, SummaryCardData, UserName 
 import { CardGrid } from '../card-grid';
 import { categoryLabel, metricText, sellerLabel, valueKindOf } from '../dashboard-format';
 import {
-  expectedSoFar,
+  expectedForPeriod,
   LeaderEntry,
-  periodAverage,
   pickLeader,
   RATE_DAYS,
   rateAtGrain,
@@ -130,16 +129,13 @@ export class PulseStrip {
 
   private readonly today = computed(() => toDayNumber(this.sales().periodStarts.day));
 
-  /** @see periodAverage — the baseline this period's figure is read against. */
-  private readonly average = computed(() =>
-    periodAverage(this.soldPoints(), this.today(), this.period()),
-  );
-
-  /** @see expectedSoFar — that baseline, scaled to the elapsed share of the current period. */
-  private readonly expected = computed(() => expectedSoFar(this.average(), this.window()));
-
   /** @see sellingRate — the last thirty completed days, and the thirty before them. */
   private readonly rate = computed(() => sellingRate(this.soldPoints(), this.today()));
+
+  /** @see expectedForPeriod — what a normal period would have reached by this point in it. */
+  private readonly expected = computed(() =>
+    expectedForPeriod(this.soldPoints(), this.window()),
+  );
 
   /**
    * Everything on the wire, summed — a shop-level reading that does not move with the selector.
@@ -168,8 +164,7 @@ export class PulseStrip {
     ): SummaryCardData => {
       const value = valueOf(sumRange(points, range), metric);
       const expected = compare ? this.expected() : null;
-      const change =
-        expected === null ? null : percentChange(value, valueOf(expected, metric));
+      const change = expected && percentChange(value, valueOf(expected, metric));
 
       return {
         // The period rides in the title, so nothing under the figure repeats it. It used to sit in
@@ -195,10 +190,9 @@ export class PulseStrip {
       // what a month weighs, so under the count metric the weight tile stays and falls back to
       // whichever metal this shop actually holds.
       //
-      // Gated on whether the shop has ever traded, not on `average`: that baseline is period-scoped,
-      // so a three-week-old shop has one at day grain and none at week grain, while these two tiles
-      // measure the same thirty days at every grain. Reading them off the baseline made them appear
-      // and vanish on a control that only renames their unit.
+      // Gated on whether the shop has ever traded, not on anything period-scoped: these two tiles
+      // measure the same thirty days at every grain, and a control that only renames their unit
+      // must not make them appear and vanish.
       ...(lifetime.count === 0
         ? []
         : [this.rateCard(this.weightMetric(lifetime)), this.rateCard('count')]),
@@ -223,7 +217,8 @@ export class PulseStrip {
    *
    * **The selector picks the unit; the window stays at {@link RATE_DAYS}.** So the percentage is
    * taken on the unscaled totals — the grain divides both sides and cancels, and computing it after
-   * the scaling would only invite a rounding difference between the three grains of one measurement.
+   * the scaling would only invite a rounding difference between the three grains of one
+   * measurement.
    * The subtitle is what stops "Günlük hız 123 gr" being read as today: it names the window the
    * figure came out of, every time.
    *

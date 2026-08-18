@@ -135,13 +135,6 @@ export function startOfWeek(day: number): number {
   return day - weekdayIndex(day);
 }
 
-/** The first of the month containing `day`. */
-export function startOfMonth(day: number): number {
-  const date = toDate(day);
-
-  return Math.round(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / DAY_MS);
-}
-
 export function salesPoints(days: readonly SalesDayDto[]): DailyPoint[] {
   return days.map((d) => ({ day: toDayNumber(d.date), ...measuresOf(d) }));
 }
@@ -168,21 +161,19 @@ export function sumRange(points: readonly DailyPoint[], range: DayRange): Totals
   );
 }
 
+/** The days a pulse card covers so far, and how long the whole period is once it closes. */
+export interface PulseWindow {
+  range: DayRange;
+  periodDays: number;
+}
+
 /**
- * The window a pulse card covers, and how many days the period will hold once it closes.
- *
- * **The second number is what lets a half-finished period be judged fairly.** Thirteen days into a
- * month, "this month" is thirteen days of trading; measured against a whole average month it would
- * report a shortfall on the 13th and a recovery on the 31st, every month, forever. The baseline is
- * scaled by the elapsed share instead — see `PulseStrip.expected`.
+ * Where the selected period starts and ends.
  *
  * @param starts The three boundaries as the server cut them (`SalesReportDto.periodStarts`), so the
  * totals here and the leaders on the same response cannot disagree about where today began.
  */
-export function pulseWindow(
-  period: PulsePeriod,
-  starts: SalesPeriodStartsDto,
-): { range: DayRange; periodDays: number } {
+export function pulseWindow(period: PulsePeriod, starts: SalesPeriodStartsDto): PulseWindow {
   const today = toDayNumber(starts.day);
 
   if (period === 'day') return { range: { from: today, to: today }, periodDays: 1 };
@@ -230,76 +221,39 @@ export function densify(points: readonly DailyPoint[], range: DayRange): DailyPo
   });
 }
 
-/** One bucket of a rolled-up series — a week here, but the shape is grain-agnostic. */
+/** One bucket of a rolled-up series. */
 export interface Bucket extends Totals {
   /** First day of the bucket, for labelling. */
   start: number;
 }
 
 /**
- * Folds a daily series into the given buckets, oldest first, zero-filled.
+ * The last `weeks` ISO weeks, oldest first, zero-filled — including the current partial one.
  *
- * Zero-filled rather than sparse because a gap in a trend line is a lie: a period with no sales is a
- * point on the baseline, not a segment drawn straight over it as if the shop had been closed. Points
- * whose bucket is not in `starts` fall outside the window and are dropped rather than folded into
- * the nearest edge.
- *
- * The grain is entirely in the two arguments — the boundaries to fill and the function that maps a
- * day to its own — so a week and a month roll up through the same code instead of two copies of it.
+ * Zero-filled rather than sparse because a gap in a trend line is a lie: a week with no sales is a
+ * point on the baseline, not a segment drawn straight over it as if the shop had been closed. Days
+ * older than the window are dropped rather than folded into the oldest bucket.
  */
-function rollUp(
-  points: readonly DailyPoint[],
-  starts: readonly number[],
-  startOf: (day: number) => number,
-): Bucket[] {
-  const buckets = new Map<number, Bucket>(starts.map((start) => [start, { start, ...EMPTY }]));
-
-  for (const point of points) {
-    const bucket = buckets.get(startOf(point.day));
-
-    if (bucket) addInto(bucket, point);
-  }
-
-  return [...buckets.values()];
-}
-
-/** The last `weeks` ISO weeks, oldest first, zero-filled — including the current partial one. */
 export function weeklyBuckets(
   points: readonly DailyPoint[],
   today: number,
   weeks: number,
 ): Bucket[] {
   const oldest = startOfWeek(today) - (weeks - 1) * 7;
-
-  return rollUp(
-    points,
-    Array.from({ length: weeks }, (_, index) => oldest + index * 7),
-    startOfWeek,
+  const buckets = new Map<number, Bucket>(
+    Array.from({ length: weeks }, (_, index) => oldest + index * 7).map((start) => [
+      start,
+      { start, ...EMPTY },
+    ]),
   );
-}
 
-/**
- * The last `months` calendar months, oldest first, zero-filled — including the current partial one.
- *
- * Walked on the calendar rather than by subtracting a fixed span, so February and a year boundary
- * come out right.
- */
-export function monthlyBuckets(
-  points: readonly DailyPoint[],
-  today: number,
-  months: number,
-): Bucket[] {
-  const date = toDate(today);
+  for (const point of points) {
+    const bucket = buckets.get(startOfWeek(point.day));
 
-  return rollUp(
-    points,
-    Array.from({ length: months }, (_, index) =>
-      Math.round(
-        Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - (months - 1 - index), 1) / DAY_MS,
-      ),
-    ),
-    startOfMonth,
-  );
+    if (bucket) addInto(bucket, point);
+  }
+
+  return [...buckets.values()];
 }
 
 /** Totals per weekday, Monday first. Seven entries, always. */

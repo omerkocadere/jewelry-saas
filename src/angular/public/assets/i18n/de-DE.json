@@ -1143,7 +1143,7 @@
   "reports.pulse.scopedTitle": "{{title}} ({{period}})",
   "reports.pulse.topCategory": "Top-Kategorie",
   "reports.pulse.topSeller": "Top-Verkäufer",
-  "reports.pulse.vsAverage": "ggü. Durchschnitt",
+  "reports.pulse.vsAverage": "ggü. Ihrem üblichen Tempo",
   "reports.pulse.vsPreviousWindow": "ggü. den {{days}} Tagen davor",
   "reports.pulse.week": "Diese Woche",
   "reports.purityLabelGold": "{{value}} Karat",
