@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using KuyumSmart.Domain.Products;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -373,10 +373,10 @@ public static class LabelDocumentFactory
 
                         face1.ConstantItem(1f, Unit.Millimetre); // gap
 
-                        // RotateLeft(): text runs bottom-to-top; AlignTop pushes it flush against the gap (QR side).
+                        // RotateLayoutCounterclockwise(): text runs bottom-to-top; AlignTop pushes it flush against the gap (QR side).
                         face1
                             .RelativeItem()
-                            .RotateLeft()
+                            .RotateLayoutCounterclockwise()
                             .AlignCenter()
                             .AlignTop()
                             .Text((product.Store?.Name).Truncate(Typography.MaxStoreNameLength))
@@ -438,7 +438,7 @@ public static class LabelDocumentFactory
 
                                 upper
                                     .RelativeItem()
-                                    .RotateLeft()
+                                    .RotateLayoutCounterclockwise()
                                     .AlignCenter()
                                     .AlignTop()
                                     .Text((product.Store?.Name).Truncate(Typography.MaxStoreNameLength))

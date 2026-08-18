@@ -87,7 +87,7 @@ internal sealed class GetQrScanLiveQueryHandler(
         var recentItems = recentRaw
             .Select(r => new QrScanItemDto(
                 r.ProductCode,
-                string.IsNullOrEmpty(r.ImageKey) ? null : cfSigningService.GetSignedImageUrls(r.ImageKey!).Small,
+                string.IsNullOrEmpty(r.ImageKey) ? null : cfSigningService.GetSignedImageUrls(r.ImageKey).Small,
                 IsDuplicate: false,
                 r.IsSurplus,
                 names.GetOrNull(r.CreatedBy),

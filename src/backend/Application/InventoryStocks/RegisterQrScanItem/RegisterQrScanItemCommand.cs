@@ -138,7 +138,7 @@ internal sealed class RegisterQrScanItemCommandHandler(
 
         var imageUrl = string.IsNullOrEmpty(product.ImageKey)
             ? null
-            : cfSigningService.GetSignedImageUrls(product.ImageKey!).Small;
+            : cfSigningService.GetSignedImageUrls(product.ImageKey).Small;
 
         // 5. Push real-time SSE event so connected clients do not need to poll.
         // Same display-name rule as every query, from claims rather than a row.

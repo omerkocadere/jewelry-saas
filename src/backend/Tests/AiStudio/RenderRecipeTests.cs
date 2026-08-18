@@ -14,7 +14,7 @@ public class RenderRecipeTests
         var recipe = new RenderRecipe("dark-luxury", Plan, AngleFreedom.Subtle, "snowy backdrop");
         var back = RenderRecipe.FromJson(recipe.ToJson());
         Assert.NotNull(back);
-        Assert.Equal("dark-luxury", back!.DirectionKey);
+        Assert.Equal("dark-luxury", back.DirectionKey);
         Assert.Equal(Plan, back.Plan);
         Assert.Equal(AngleFreedom.Subtle, back.Angle);
         Assert.Equal("snowy backdrop", back.UserDirection);

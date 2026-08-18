@@ -228,7 +228,7 @@ internal sealed class UpdateProductCommandHandler(
         {
             var uploadResult = await ProductHandlerHelpers.UploadImagesAsync(
                 ProductImageService,
-                currentUser.TenantId!.Value,
+                currentUser.TenantId.Value,
                 product.Id,
                 request.NewImages,
                 cancellationToken

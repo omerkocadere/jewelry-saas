@@ -79,7 +79,7 @@ internal sealed partial class MarkAsSoldCommandHandler(
         LogProductSold(
             LogCodes.ProductSold,
             product.Id,
-            currentUser.TenantId!.Value,
+            currentUser.TenantId.Value,
             request.SalePrice,
             request.CurrencyCode
         );

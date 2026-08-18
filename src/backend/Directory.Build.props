@@ -11,11 +11,9 @@
                      SixLabors' ValidateLicenseTask reads. Semicolons in the value are safe
                      here (property-to-property assignment, not command-line parsing). -->
     <SixLaborsLicenseFile Condition="Exists('$(MSBuildThisFileDirectory)sixlabors.lic')"
-      >$(MSBuildThisFileDirectory)sixlabors.lic</SixLaborsLicenseFile
-    >
+      >$(MSBuildThisFileDirectory)sixlabors.lic</SixLaborsLicenseFile>
     <SixLaborsLicenseKey Condition="'$(SixLaborsLicenseFile)' == '' AND '$(SIXLABORS_LICENSE_KEY)' != ''"
-      >$(SIXLABORS_LICENSE_KEY)</SixLaborsLicenseKey
-    >
+      >$(SIXLABORS_LICENSE_KEY)</SixLaborsLicenseKey>
   </PropertyGroup>
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

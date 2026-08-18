@@ -71,7 +71,7 @@ public sealed class UpdateSubscriptionCommandHandler(
         }
 
         if (planCycleChanged)
-            subscription.UpdatePlan(newPlan!, newCycle);
+            subscription.UpdatePlan(newPlan, newCycle);
         if (overridesChanged)
             subscription.SetMonthlyDiscountAndProductLimit(newDiscount, newProductLimitOverride);
 
