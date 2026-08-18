@@ -1,6 +1,5 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Webp;
-using SixLabors.ImageSharp.Processing;
 
 namespace KuyumSmart.Infrastructure.Services.Images;
 
@@ -67,40 +66,23 @@ public static class WebpEncoding
     /// Encodes <paramref name="source"/> as lossy WebP without resizing. Returns a seekable
     /// <see cref="MemoryStream"/> positioned at 0; the caller owns and disposes it.
     /// </summary>
-    public static async Task<MemoryStream> EncodeAsync(
+    public static Task<MemoryStream> EncodeAsync(
         Image source,
         int quality,
         CancellationToken cancellationToken = default
-    )
-    {
-        var ms = new MemoryStream();
-        await source.SaveAsWebpAsync(ms, Encoder(quality), cancellationToken);
-        ms.Position = 0;
-        return ms;
-    }
+    ) => ImageEncoding.EncodeResizedAsync(source, maxSize: null, Encoder(quality), cancellationToken);
 
     /// <summary>
     /// Resizes a copy of <paramref name="source"/> so its longest side fits within <paramref name="maxSize"/> px
-    /// (<see cref="ResizeMode.Max"/> — aspect ratio preserved, no crop/pad), encodes it as lossy WebP, and
-    /// returns a seekable stream positioned at 0. Never upscales: if the source already fits, it is encoded
-    /// untouched (avoids wasted bytes and an unnecessary clone). Caller disposes the result.
+    /// (aspect ratio preserved, no crop/pad), encodes it as lossy WebP, and returns a seekable stream positioned
+    /// at 0. Never upscales: if the source already fits, it is encoded untouched. Caller disposes the result.
     /// </summary>
-    public static async Task<MemoryStream> EncodeResizedAsync(
+    public static Task<MemoryStream> EncodeResizedAsync(
         Image source,
         int maxSize,
         int quality,
         CancellationToken cancellationToken = default
-    )
-    {
-        // ResizeMode.Max would upscale a smaller image to the bound; guard so we only ever shrink.
-        if (Math.Max(source.Width, source.Height) <= maxSize)
-            return await EncodeAsync(source, quality, cancellationToken);
-
-        using var clone = source.Clone(x =>
-            x.Resize(new ResizeOptions { Size = new Size(maxSize, maxSize), Mode = ResizeMode.Max })
-        );
-        return await EncodeAsync(clone, quality, cancellationToken);
-    }
+    ) => ImageEncoding.EncodeResizedAsync(source, maxSize, Encoder(quality), cancellationToken);
 
     private static WebpEncoder Encoder(int quality) =>
         new() { Quality = quality, FileFormat = WebpFileFormatType.Lossy };
