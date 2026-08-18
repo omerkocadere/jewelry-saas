@@ -1,7 +1,7 @@
 # Generated API Client — Reference
 
-**Last Updated**: August 8, 2026
-**Orval** 8.23.0 · **Angular** 22.1 · **TypeScript** 6.0 · **.NET** 10
+**Last Updated**: August 18, 2026
+**Orval** 8.24.0 · **Angular** 22.1 · **TypeScript** 6.0 · **.NET** 10
 
 The frontend talks to the backend through a client generated from the running API's OpenAPI
 document. Nothing under `src/angular/src/app/core/api/` is hand-edited — it is overwritten on every
@@ -66,8 +66,8 @@ Angular only leaves a resource `idle` when that callback returns `undefined`
 skip a fetch. Every conditional read in this app needs exactly that — `TableState` before a tenant
 resolves, the transfer badge without permission, a lookup before login. Orval has the concept
 internally (`@orval/angular`: `supportsIdleGuard`) but applies it only to request **bodies**, never
-to query params, and no config option exposes it (checked across all of `AngularOptions`, Orval
-8.23.0).
+to query params, and no config option exposes it (re-checked across all of `AngularOptions` —
+`provideIn`, `retrievalClient` and its deprecated alias — on Orval 8.24.0).
 
 So there is one read idiom: `rxResource` over the service method.
 
@@ -205,7 +205,10 @@ cd src/angular && npm run api
 
 Rules:
 
-1. The backend must be listening — Orval reads the live OpenAPI document.
+1. The backend must be listening — Orval reads the live OpenAPI document. Orval performs the
+   `clean: true` wipe **before** it fetches that document, so a run against a stopped backend would
+   empty `core/api/` and then fail. The `preapi` hook (`scripts/require-backend.mjs`) probes
+   `localhost:5122/openapi/v1.json` first and aborts the run instead.
 2. Regenerate yourself after any backend contract change; never ask the user to.
 3. Nothing under `core/api/` is ever hand-edited.
 

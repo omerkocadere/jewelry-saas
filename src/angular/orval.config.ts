@@ -23,6 +23,8 @@ export default defineConfig({
       client: 'angular',
       // Everything under the target folder is generated now that the retired `api-client.ts` is
       // gone, so wiping it each run is what keeps a renamed tag from leaving a stale service behind.
+      // Orval wipes before it fetches, so the `preapi` hook (`scripts/require-backend.mjs`) refuses
+      // to start the run while the backend is down — otherwise a stopped backend empties the folder.
       clean: true,
       formatter: 'prettier',
       override: {
