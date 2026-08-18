@@ -160,14 +160,20 @@ public sealed class AiStudio : IEndpointGroup
         // Model binding already buffers the upload, so OpenReadStream is seekable without an extra copy.
         using var source = file.OpenReadStream();
 
+        var recipe = AiStudioJobRecipe.From(
+            request.CreativeDirectionKey,
+            request.SourceRecipeAssetId,
+            request.SourceInspirationId
+        );
+        if (recipe.IsFailure)
+            return CustomResults.Problem(recipe);
+
         var command = new CreateAiStudioJobCommand(
-            Source: source,
+            Source: new AiStudioJobSource.Upload(source),
+            Recipe: recipe.Value,
             VariationCount: request.VariationCount,
-            CreativeDirectionKey: request.CreativeDirectionKey,
             Channel: request.Channel,
-            UserDirection: request.UserDirection,
-            SourceRecipeAssetId: request.SourceRecipeAssetId,
-            SourceInspirationId: request.SourceInspirationId
+            UserDirection: request.UserDirection
         );
         var result = await mediator.Send(command, cancellationToken);
         return result.Match(CreatedJob, CustomResults.Problem);
@@ -182,15 +188,20 @@ public sealed class AiStudio : IEndpointGroup
     {
         // Kept as its own type rather than binding CreateAiStudioJobCommand directly: Command.Source is a
         // Stream, which has no JSON representation and would leak a bogus empty interface into the wire contract.
+        var recipe = AiStudioJobRecipe.From(
+            request.CreativeDirectionKey,
+            request.SourceRecipeAssetId,
+            request.SourceInspirationId
+        );
+        if (recipe.IsFailure)
+            return CustomResults.Problem(recipe);
+
         var command = new CreateAiStudioJobCommand(
-            Source: null,
+            Source: new AiStudioJobSource.ProductImage(request.ProductImageId),
+            Recipe: recipe.Value,
             VariationCount: request.VariationCount,
-            CreativeDirectionKey: request.CreativeDirectionKey,
             Channel: request.Channel,
-            UserDirection: request.UserDirection,
-            SourceRecipeAssetId: request.SourceRecipeAssetId,
-            SourceProductImageId: request.ProductImageId,
-            SourceInspirationId: request.SourceInspirationId
+            UserDirection: request.UserDirection
         );
         var result = await mediator.Send(command, cancellationToken);
         return result.Match(CreatedJob, CustomResults.Problem);
@@ -315,7 +326,7 @@ public sealed class AiStudio : IEndpointGroup
 public sealed record CreateAiStudioJobRequest(
     int VariationCount,
     AiStudioChannel Channel,
-    // Blank/null resolves to the hidden "auto" creative direction in the handler.
+    // Required unless a reproduce source is set; nullable only so those two paths can leave it out.
     string? CreativeDirectionKey = null,
     string? UserDirection = null,
     // Recipe-reuse: reproduces this asset's style; the direction is derived from the source asset when set.

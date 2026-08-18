@@ -6,6 +6,9 @@ using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Tests.AiStudio;
 
+/// <summary>What the validator still owns. The combination rules it used to carry — one source, one recipe —
+/// are gone from here because they are gone from the type; <see cref="AiStudioJobRecipeTests"/> covers the
+/// recipe's own well-formedness at the boundary where the flat wire fields become a choice.</summary>
 public class CreateAiStudioJobCommandValidatorTests
 {
     /// <param name="minVariations">The configured floor. Defaults to the production value so every test that
@@ -13,83 +16,19 @@ public class CreateAiStudioJobCommandValidatorTests
     private static CreateAiStudioJobCommandValidator Validator(int minVariations = 2) =>
         new(Options.Create(new AiStudioRenderOptions { MinVariationsPerJob = minVariations }));
 
-    /// <param name="creativeDirectionKey">Defaults to a real scene key, so every test that is not about the
-    /// scene rule exercises a command the flow would actually send. Pass null to drop the choice.</param>
-    private static CreateAiStudioJobCommand UploadCommand(
-        int? sourceRecipeAssetId = null,
-        int? sourceInspirationId = null,
-        int variationCount = 4,
-        string? creativeDirectionKey = "soft-studio"
-    ) =>
+    private static CreateAiStudioJobCommand UploadCommand(int variationCount = 4) =>
         new(
-            Source: new MemoryStream([1]),
+            Source: new AiStudioJobSource.Upload(new MemoryStream([1])),
+            Recipe: new AiStudioJobRecipe.Scene("soft-studio"),
             VariationCount: variationCount,
-            Channel: AiStudioChannel.Square,
-            CreativeDirectionKey: creativeDirectionKey,
-            SourceRecipeAssetId: sourceRecipeAssetId,
-            SourceInspirationId: sourceInspirationId
+            Channel: AiStudioChannel.Square
         );
 
     [Fact]
-    public void Valid_UploadCommand_WithoutJewelryType_Passes()
+    public void Valid_UploadCommand_Passes()
     {
         var result = Validator().TestValidate(UploadCommand());
         result.ShouldNotHaveAnyValidationErrors();
-    }
-
-    /// <summary>The scene is a required choice on the plain path. An unpicked tile used to fall through to the
-    /// hidden "auto" row — the weakest sentence in the catalog — so choosing nothing bought the dullest render
-    /// the system makes, silently. This is the rule that closes that door.</summary>
-    [Fact]
-    public void NoScene_OnThePlainPath_Fails()
-    {
-        var result = Validator().TestValidate(UploadCommand(creativeDirectionKey: null));
-        result.ShouldHaveValidationErrorFor(x => x.CreativeDirectionKey);
-    }
-
-    /// <summary>Blank is still blank: a whitespace key must not slip past NotEmpty and reach the handler's
-    /// catalog lookup, where it would degrade to the same "auto" fallback the rule above exists to prevent.</summary>
-    [Fact]
-    public void WhitespaceScene_OnThePlainPath_Fails()
-    {
-        var result = Validator().TestValidate(UploadCommand(creativeDirectionKey: "   "));
-        result.ShouldHaveValidationErrorFor(x => x.CreativeDirectionKey);
-    }
-
-    /// <summary>Reproducing a library asset's recipe derives the scene from that asset, so requiring a tile here
-    /// would block a flow that never shows one. The exemption is the rule's other half, not an oversight.</summary>
-    [Fact]
-    public void NoScene_WhenReproducingARecipe_Passes()
-    {
-        var result = Validator().TestValidate(UploadCommand(sourceRecipeAssetId: 3, creativeDirectionKey: null));
-        result.ShouldNotHaveAnyValidationErrors();
-    }
-
-    /// <summary>Same exemption via the curated gallery — "alone" meaning no scene tile alongside it.</summary>
-    [Fact]
-    public void ReproducingFromAnInspirationAlone_Passes()
-    {
-        var result = Validator().TestValidate(UploadCommand(sourceInspirationId: 7, creativeDirectionKey: null));
-        result.ShouldNotHaveAnyValidationErrors();
-    }
-
-    /// <summary>
-    /// Two recipe sources is a contradiction: the handler's direction resolution checks the inspiration first, so
-    /// the asset recipe would be silently dropped. The frontend models these as a union and cannot send both —
-    /// which is exactly why the wire needs its own guard.
-    /// </summary>
-    [Fact]
-    public void BothRecipeSourcesTogether_Fails()
-    {
-        var result = Validator().TestValidate(UploadCommand(sourceRecipeAssetId: 3, sourceInspirationId: 7));
-        result.ShouldHaveValidationErrorFor(x => x.SourceRecipeAssetId);
-    }
-
-    [Fact]
-    public void NonPositiveInspirationId_Fails()
-    {
-        var result = Validator().TestValidate(UploadCommand(sourceInspirationId: 0));
-        result.ShouldHaveValidationErrorFor(x => x.SourceInspirationId);
     }
 
     /// <summary>Production floor: one frame is a coin flip, so a new render must ask for at least two.</summary>
