@@ -18,7 +18,8 @@ public sealed record GetCreativeDirectionsQuery(bool ActiveOnly = false)
     // Current UI culture partitions the cache — each language gets its own entry with pre-resolved display
     // strings (see the handler's localizer calls). Read directly here rather than threading Language through
     // the query, since it is a cache-key concern only, not an input the caller decides.
-    string ICacheableQuery.CacheKey => $"{nameof(GetCreativeDirectionsQuery)}:{ActiveOnly}:{CultureInfo.CurrentUICulture.Name}";
+    string ICacheableQuery.CacheKey =>
+        $"{nameof(GetCreativeDirectionsQuery)}:{ActiveOnly}:{CultureInfo.CurrentUICulture.Name}";
 
     // Each cached DTO carries a CloudFront *signed* ThumbnailUrl valid only until the next UTC midnight
     // (mirrors CloudFrontSigningService.DailyExpiry). Bind the cache lifetime to that same boundary so an
@@ -86,7 +87,7 @@ internal sealed class GetCreativeDirectionsQueryHandler(
                 localizer.DirectionDescription(d.Key, d.Description),
                 d.SortOrder,
                 d.IsActive,
-                string.IsNullOrEmpty(d.ThumbnailKey) ? null : assets.GetAssetUrl(d.ThumbnailKey)
+                assets.GetAssetUrlOrNull(d.ThumbnailKey)
             )),
         ];
 

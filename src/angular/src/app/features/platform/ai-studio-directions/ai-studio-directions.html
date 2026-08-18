@@ -4,11 +4,30 @@
     [subtitle]="t('aiStudioDirections.subtitle')"
   />
 
-  <!-- Loading skeleton -->
+  <!-- Loading skeleton. It reproduces the real card's BOXES rather than guessing one total height:
+       the cover is aspect-ratio driven now, so its pixel height follows the column width and no fixed
+       `height` can track it across breakpoints — the old flat 16rem was already ~6rem short of the
+       real card, and the taller cover would have widened that jump. Same shape as the library and
+       inspiration skeletons, for the same reason. -->
   @if (directionsResource.isLoading() && !directionsResource.hasValue()) {
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      @for (_ of [1, 2, 3, 4, 5, 6, 7, 8]; track $index) {
-        <p-skeleton height="16rem" borderRadius="0.75rem" />
+      @for (_ of skeletons; track $index) {
+        <div
+          class="bg-content ring-(--p-content-border-color) flex flex-col gap-3 rounded-xl p-4 ring-1"
+        >
+          <div class="aspect-4/3 w-full">
+            <p-skeleton width="100%" height="100%" borderRadius="0.5rem" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <p-skeleton width="60%" height="1.25rem" />
+            <p-skeleton width="40%" height="0.75rem" />
+          </div>
+          <p-skeleton width="100%" height="2.5rem" />
+          <div class="border-surface mt-auto flex items-center justify-between gap-2 border-t pt-3">
+            <p-skeleton width="6rem" height="2rem" borderRadius="0.5rem" />
+            <p-skeleton width="2.5rem" height="1.5rem" borderRadius="9999px" />
+          </div>
+        </div>
       }
     </div>
   }
@@ -40,23 +59,29 @@
             class="bg-content ring-(--p-content-border-color) flex flex-col gap-3 rounded-xl p-4 ring-1"
             [class.opacity-60]="!direction.isActive"
           >
-            <!-- Thumbnail -->
-            @if (hasThumbnail) {
-              <img
-                [src]="direction.thumbnailUrl"
-                [alt]="direction.displayName"
-                class="h-40 w-full rounded-lg object-cover"
-              />
-            } @else {
-              <div
-                class="bg-emphasis text-muted-color flex h-40 w-full flex-col items-center justify-center gap-2 rounded-lg"
-              >
-                <i class="pi pi-image text-3xl"></i>
-                <span class="text-muted-color text-xs">{{
-                  t('aiStudioDirections.noThumbnail')
-                }}</span>
-              </div>
-            }
+            <!-- Cover, framed at aspect-4/3 — the SAME box the jeweler's <app-direction-picker> tile
+                 uses. That parity is the point, not the styling: this screen exists to approve a cover,
+                 so it has to crop the way the real picker crops. It was a fixed `h-40` whose width
+                 followed the column, which at xl came out near 1.9:1 — so a tall render lost its top
+                 and bottom here and kept them there, and the curator was judging a letterbox that
+                 exists on no other screen. Keep the two in step if either one changes. -->
+            <div class="bg-emphasis aspect-4/3 w-full overflow-hidden rounded-lg">
+              @if (hasThumbnail) {
+                <img
+                  [src]="direction.thumbnailUrl"
+                  [alt]="direction.displayName"
+                  loading="lazy"
+                  class="h-full w-full object-cover"
+                />
+              } @else {
+                <div
+                  class="text-muted-color flex h-full w-full flex-col items-center justify-center gap-2"
+                >
+                  <i class="pi pi-image text-3xl"></i>
+                  <span class="text-xs">{{ t('aiStudioDirections.noThumbnail') }}</span>
+                </div>
+              }
+            </div>
 
             <!-- Identity -->
             <div class="flex items-start justify-between gap-2">
@@ -68,7 +93,21 @@
                   direction.key
                 }}</span>
               </div>
-              <p-tag [value]="'#' + direction.sortOrder" severity="secondary" />
+              <!-- Sort order — where the scene sits in the jeweler's picker. Not an id and not a use
+                   count, which is what a bare "#10" reads as; that ambiguity is the first question
+                   anyone asks on opening this screen. The number now carries its meaning as BOTH a
+                   tooltip and an accessible name: a tooltip is not a name, and "#10" announced on its
+                   own is exactly as opaque as it looks. The values are spaced by ten (0, 10, 20 …) so
+                   a new scene can be slotted between two without renumbering the catalog. -->
+              <p-tag
+                [value]="'#' + direction.sortOrder"
+                severity="secondary"
+                [pTooltip]="t('aiStudioDirections.sortOrder', { order: direction.sortOrder })"
+                tooltipPosition="left"
+                [attr.aria-label]="
+                  t('aiStudioDirections.sortOrder', { order: direction.sortOrder })
+                "
+              />
             </div>
             <p class="text-muted-color line-clamp-2 min-h-10 text-sm leading-snug">
               {{ direction.description }}

@@ -7,7 +7,4 @@ public static class CreativeDirectionErrors
 
     public static readonly Error Inactive =
         Error.Conflict("AiStudio.Direction.Inactive", "This creative direction is not active.");
-
-    public static Error DuplicateKey(string key) =>
-        Error.Conflict("AiStudio.Direction.DuplicateKey", "A creative direction with key '{0}' already exists.", key);
 }

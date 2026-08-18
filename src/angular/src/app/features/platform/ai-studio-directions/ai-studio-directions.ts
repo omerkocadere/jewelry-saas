@@ -71,6 +71,10 @@ export class AiStudioDirections {
       : [],
   );
 
+  /** Placeholder cards for the first load. A field, not an array literal in the template — that
+   *  allocated a fresh array on every change detection just to be thrown away. */
+  protected readonly skeletons = Array.from({ length: 8 });
+
   /** Direction key with an in-flight call (upload/toggle) — drives its spinner and disables its controls. */
   readonly busyKey = signal<string | null>(null);
   /** Any direction busy at all — every OTHER tile's controls disable too (one mutation in flight at a time). */
