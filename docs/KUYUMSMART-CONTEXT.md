@@ -137,9 +137,9 @@ Kuyumcunun telefonla çektiği tek ürün fotoğrafından, yapay zekâ ile kanal
 
 Her sahne karosunun uyumlu olduğu bir **ışık ruhu** havuzu vardır (Yumuşak Stüdyo / Sert Gölge / Sıcak Altın Işık); kuyumcuya sorulmaz, sistem varyasyon başına bu havuzdan birini otomatik seçer — istenirse serbest metinle yönlendirilir ("arkaya palmiye ekle").
 
-**Yayın kanalları — 6 format:** Instagram Feed (4:5), Story & Reels (9:16), Kare (1:1), Web Sitesi (16:9), E-ticaret (1:1, 2K), Dergi (4:5, 2K).
+**Yayın kanalları — 4 format:** Instagram Feed (4:5), Story & Reels (9:16), Kare (1:1), Web Sitesi (16:9) — hepsi 2K.
 
-**Diğer:** her üretimde 6 export boyutu (ek ücret yok) · kütüphane (saklama/favori/ürüne bağlama/indirme) · "Bu tarzda üret" (beğenilen görselin sahne tarifini yeni ürüne uygula) · tek talimatla düzeltme ("kurdeleyi kaldır") ve 4K baskıya büyütme · prepaid kredi (abonelikten bağımsız; 1 kredi = 1 standart, 2 kredi = 1 yüksek çözünürlük varyasyonu).
+**Diğer:** indirme (ek ücret yok) · kütüphane (saklama/favori/ürüne bağlama/indirme) · "Bu tarzda üret" (beğenilen görselin sahne tarifini yeni ürüne uygula) · tek talimatla düzeltme ("kurdeleyi kaldır") ve 4K baskıya büyütme · prepaid kredi (abonelikten bağımsız; 1 kredi = 1 varyasyon).
 
 ### Raporlama & Analiz
 

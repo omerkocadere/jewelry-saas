@@ -9,7 +9,7 @@ ve küratörlü İlham Galerisi.
 > [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md). **Bu doküman o standardın
 > implementasyonudur.** Değişiklik tarihçesi git log'unda — burada yalnız bugünkü hâl yazılıdır.
 
-**Hedef:** .NET 10 / C# 14 / Angular 22 · **Son güncelleme:** 2026-08-16
+**Hedef:** .NET 10 / C# 14 / Angular 22
 
 ## İçindekiler
 
@@ -18,8 +18,7 @@ ve küratörlü İlham Galerisi.
 [6 Kütüphane & Export](#6-kütüphane--export) · [6.1 İlham Galerisi](#61-i̇lham-galerisi) ·
 [7 Görsel Sağlayıcı](#7-görsel-sağlayıcı) · [8 Depolama & CDN](#8-depolama--cdn) ·
 [9 Cross-Cutting](#9-cross-cutting) · [10 Veritabanı](#10-veritabanı) · [11 Konfigürasyon](#11-konfigürasyon) ·
-[12 Kapsam Dışı Kararlar](#12-kapsam-dışı-kararlar) · [13 Dosya Haritası](#13-dosya-haritası) ·
-[14 Ticari Model](#14-ticari-model)
+[12 Kapsam Dışı Kararlar](#12-kapsam-dışı-kararlar) · [13 Ticari Model](#13-ticari-model)
 
 ---
 
@@ -34,8 +33,8 @@ ve küratörlü İlham Galerisi.
 | Kalite doğrulama | `AiStudioAssetService.UploadSourceAsync` (paylaşılan `ImageDecoder` + `WebpEncoding` Q90/EXIF-strip) |
 | Yaratıcı yön | `CreativeDirection` kataloğu (10 somut sunum + gizli `auto`) — donmuş sahne değil, gevşek bir "dünya" |
 | Arka plan temizleme | `IAiImageProvider.PrepareSourceAsync` (BiRefNet — **varsayılan KAPALI**) |
-| Çoklu varyasyon | `GenerateVariationsAsync` (1–4, `ICreativeSetPlanner`'ın job-başına planı) |
-| Export | 6 boyut, **0 kredi** (`AiStudioExportFormat`) |
+| Çoklu varyasyon | `GenerateVariationsAsync` (taban–4, `ICreativeSetPlanner`'ın job-başına planı) |
+| İndirme | Tek JPEG, **0 kredi** (`AiStudioExport`) — biçim seçimi yok |
 | Kredi | Lot + ledger cüzdanı (**decimal**), FIFO tüketim/iade/expiry |
 
 **Kapsam dışı (sonraki fazlar):** içerik/caption üretimi, batch üretim, marka kiti, kampanya motoru, reel/video.
@@ -44,13 +43,20 @@ ve küratörlü İlham Galerisi.
 
 ## 2. Mimari
 
+Kökler: [Domain/AiStudio/](../src/backend/Domain/AiStudio/) ·
+[Application/AiStudio/](../src/backend/Application/AiStudio/) +
+[Common/Interfaces/AiStudio/](../src/backend/Application/Common/Interfaces/AiStudio/) ·
+[Infrastructure/Services/AiStudio/](../src/backend/Infrastructure/Services/AiStudio/) ·
+[Api/Endpoints/](../src/backend/Api/Endpoints/) ·
+[features/ai-studio/](../src/angular/src/app/features/ai-studio/)
+
 ```
 Domain/AiStudio/
 ├── Credits/          → CreditPackage, CreditLot, CreditTransaction (decimal), CreditGrant, CreditErrors
 └── Studio/
-    ├── AiStudioJob, AiStudioJobStatus, AiStudioJobKind, AiStudioAsset, AiStudioExportFormat, AiStudioErrors
+    ├── AiStudioJob, AiStudioJobStatus, AiStudioJobKind, AiStudioAsset, AiStudioErrors
     ├── AiStudioChannel (+AiStudioChannels tablosu), AiImageTier, JewelryType, MetalColour, AngleFreedom
-    ├── Directions/     → CreativeDirection, CreativeDirectionErrors
+    ├── Directions/     → CreativeDirection, SurfaceMode, SubjectScale, CreativeDirectionErrors
     ├── Inspirations/   → AiStudioInspiration, AiStudioInspirationFavorite, AiStudioInspirationErrors
     └── Events/         → AiStudioAssetEvent(+Type), AiStudioAssetEventOccurred
 
@@ -59,12 +65,13 @@ Application/
 │                                  IAiStudioJobQueue, ICreditExpirySweeper, ISceneComposer,
 │                                  ICreativeSetPlanner, IPlannerClient
 └── AiStudio/
-    ├── Credits/     → Purchase, Grant, CreditPackages (CRUD), GetBalance, GetLedger
+    ├── Credits/     → Purchase, Grant, CreditPackages (Get), GetBalance, GetLedger
     ├── Stats/       → GetAiStudioLikeStatsQuery (SuperAdmin beğeni analitiği)
-    └── Studio/      → Create, GetJob, GetAsset, Library, Download, Delete, Link, Favorite, ProductChanged,
-                       Channels, Directions (Get/SetActive/Thumbnail), Inspirations (Promote/Get/GetCuration/Favorite/…),
-                       Rendering (CreativeBrief/EditBrief/RenderRecipe/RenderVariation/RenderSpec/
-                       CreativeScenePlan/AngleFreedom)
+    └── Studio/      → Create, Edit, Upscale, GetJob, GetActiveJob, GetAsset, Library, Download,
+                       Delete, Link, Favorite, Catalog,
+                       Directions (Get/SetActive/Thumbnail), Inspirations (Promote/Get/GetCuration/Favorite/…),
+                       Rendering (CreativeBrief/EditBrief/DirectionBrief/RenderRecipe/RenderVariation/
+                       RenderSpec/CreativeScenePlan/CreativeSetResult)
 
 Infrastructure/
 ├── Services/AiStudio/           → CreditWalletService, AiStudioAssetService,
@@ -74,7 +81,8 @@ Infrastructure/
 │                                  StubAiImageProvider, AiStudioOptions
 ├── Services/AiStudio/Providers/ → QueuedImageProvider (satıcı-nötr hat) + IAiImageDialect;
 │                                  FalAi/, KieAi/, IImageModelProfile + ImageModelCatalog
-├── Services/Images/             → ImageDecoder, WebpEncoding (product ile paylaşılan çekirdek)
+├── Services/Images/             → ImageDecoder, ImageEncoding, WebpEncoding, JpegEncoding
+│                                  (product ile paylaşılan çekirdek)
 ├── Services/Background/         → AiStudioJobRunner, AiStudioJobQueue (Hangfire), AiStudioJobSweeper,
 │                                  CreditExpirySweeper
 └── Data/                        → Configurations/, Seeders/ (CreditPackageSeeder, CreativeDirectionSeeder)
@@ -82,7 +90,7 @@ Infrastructure/
 Api/Endpoints/    → AiStudio.cs, AiStudioCredits.cs, AiStudioDirections.cs, AiStudioInspirations.cs
 
 Angular/features/ai-studio/                      → create flow, channel/direction-picker, guide, store,
-                                                   library (+promote-dialog), inspirations, download-menu
+                                                   library (+promote-dialog), inspirations, download
 Angular/features/platform/ai-studio-directions/  → SuperAdmin yön kataloğu
 Angular/features/platform/ai-studio-inspirations/→ SuperAdmin küratörlük ekranı
 Angular/features/admin/subscription/…/credit-wallet/ → bakiye kartı + defter + satın alma
@@ -94,8 +102,8 @@ Erişim **iki bağımsız eksenin kesişimidir** — ikisi de gerekir:
 
 1. **Modül flag'i** — `TenantModules.AiStudio = 1 << 5`. Planın `EnabledModules`'ünde yoksa
    `AiStudio.Create.ModuleNotEnabled` / 403.
-2. **Kredi bakiyesi** — modül açık olsa bile üretim kredi ister (standart 1.0 · premium 2K 1.5 ·
-   4K upscale 1.0). Cüzdan abonelikten **tamamen bağımsızdır**.
+2. **Kredi bakiyesi** — modül açık olsa bile üretim kredi ister (varyasyon başına 1.0, kanaldan
+   bağımsız · 4K upscale 1.0). Cüzdan abonelikten **tamamen bağımsızdır**.
 
 ---
 
@@ -103,15 +111,15 @@ Erişim **iki bağımsız eksenin kesişimidir** — ikisi de gerekir:
 
 ### Entity'ler ([Domain/AiStudio/Credits/](../src/backend/Domain/AiStudio/Credits/))
 
-| Entity | Tip | Sorumluluk |
-| --- | --- | --- |
-| `CreditPackage` | `BaseAuditableEntity<int>` (tenant'a bağlı **değil**) | Katalog şablonu: `Name`, `Credits`, `ValidityDays` (365), `Price` (USD, `HasPrecision(18,2)`), `IsActive`. `EffectivePricePerCredit` runtime hesaplanır. SuperAdmin CRUD + soft-deactivate. |
-| `CreditLot` | `BaseAuditableEntity<int>`, `ITenantEntity` | **Bakiyenin kaynağı** — bir satın alma/promo/iade partisi. `RemainingCredits` **`decimal(9,2)`**, asla < 0 (premium 1.5 kesirli bakiye bırakır). `ExpiresAt`, `Status`, `Source`, snapshot alanları, opsiyonel `PaymentId`. **`RowVersion`** ile lost-update koruması. Davranış: `ConsumeUpTo`, `Refund`, `Expire`. |
-| `CreditTransaction` | `BaseAuditableEntity<int>`, `ITenantEntity` | **Değişmez hareket defteri.** `LotId?`, `Type`, `Amount` (signed `decimal(9,2)`), `Reference`, `Description`. Tüketim/iade akışlarında `Reference` korelasyon taşır; grant akışlarında bilerek null (ekranda `LotId` fallback). Tek mantıksal işlem birden çok lota dokunursa lot başına bir kayıt. |
+Üç satır, üç sorumluluk. **`CreditPackage`** katalog şablonudur, tenant'a bağlı değildir ve
+**seeder-sahiplidir** — düzenleyen API yok. **`CreditLot`** bakiyenin tek kaynağıdır: bir
+satın alma/promo/iade partisi, `ConsumeUpTo`/`Refund`/`Expire` davranışıyla, **`RowVersion`** ile
+lost-update koruması. **`CreditTransaction`** değişmez hareket defteridir; `Reference` tüketim/iade
+akışlarında korelasyon taşır ama grant akışlarında **bilerek null**'dır (ekran `LotId`'ye düşer), ve tek
+mantıksal işlem birden çok lota dokunursa **lot başına bir kayıt** yazılır.
 
-**Enum'lar:** `CreditLotStatus { Active, Depleted, Expired }` · `CreditSource { Purchase, Promo,
-ManualAdjustment, Refund }` · `CreditTransactionType { Purchase, Consumption, Refund, Expiry, PromoGrant,
-ManualAdjustment }`.
+Para uçtan uca **`decimal(9,2)`** — bugün her kanal tam 1.0 çekiyor, kesirli tip kesirli bir ücretin
+şema değişikliği istememesi için.
 
 **`CreditGrant.Create`** — yeni `CreditLot` + eşleşen `CreditTransaction`'ı birlikte üretir; hoşgeldin
 kredisi, SuperAdmin hediyesi ve paket satın almanın paylaştığı tek şekil. İkisi tek `SaveChangesAsync` ile
@@ -143,20 +151,17 @@ consume/refund lot rowversion'ını değiştirirse bounded retry (3 deneme, `Cha
 `CreditExpirySweepConcurrencyException` ile run failed işaretlenir. Sweep idempotent → Hangfire retry
 çift-forfeit yapamaz.
 
-### Endpoint'ler — `/api/ai-studio/credits`
+### Endpoint'ler — [AiStudioCredits.cs](../src/backend/Api/Endpoints/AiStudioCredits.cs) (`/api/ai-studio/credits`)
 
-| Method | Route | Policy |
-| --- | --- | --- |
-| GET | `packages?activeOnly=` | `.RequireAuthorization()` |
-| POST/PUT | `packages` · `packages/{id}` · `packages/{id}/set-active` | SuperAdmin |
-| POST | `purchases` | SuperAdmin (manuel kayıt) |
-| GET | `balance/{tenantId}` | `CanManageStoreOrSuperAdmin` — render edebilen herkes create sayfasındaki bakiyeyi okumalı; handler SuperAdmin dışındakileri kendi tenant'ına sabitler |
-| GET | `ledger` (paged) | TenantAdmin **veya** SuperAdmin — defter idari konu, create akışının ihtiyacı yok |
+`balance/{tenantId}` `CanManageStoreOrSuperAdmin` — render edebilen herkes create sayfasındaki bakiyeyi
+okumalı; handler SuperAdmin dışındakileri kendi tenant'ına sabitler. `ledger` (paged) TenantAdmin **veya**
+SuperAdmin — defter idari konu, create akışının ihtiyacı yok.
 
 ### Seed & hoş-geldin kredisi
 
-`CreditPackageSeeder` (düzenlenebilir): **Starter 50/365g/$25 · Plus 200/$80 · Pro 500/$175.** Paket
-adları DB değeri → lokalize edilmez.
+`CreditPackageSeeder` (**insert-only** — mevcut satırları güncellemez, yalnız yeni kurulumları
+belirler): **Studio Starter 100/365g/$35 · Studio Plus 300/$90 · Studio Pro 1000/$250.** Paket adları
+DB değeri → lokalize edilmez.
 
 `WelcomeCreditOptions` (`AiStudio:WelcomeCredit`): her yeni **trial** tenant'a tek seferlik promo lot,
 **100 kredi / 30 gün**, provisioning transaction'ı içinde `CreditGrant.Create` ile. Kısa ömür bilinçli —
@@ -192,6 +197,12 @@ KULLANICI "ÜRET"  →  createJob (SENKRON)              →  HANGFIRE (ARKA PLA
 render'dan hemen önce olur. Render patlarsa iade edilir; varyasyonların yalnız bir kısmı patlarsa
 başarılılar teslim edilir ve **sadece patlayanların** kredisi iade edilir. Export/resize **0 kredi**.
 
+**Maliyet tarafı ayrı kolonda:** `AiStudioJob.VendorCredits` satıcının bu iş için faturaladığını **satıcının
+kendi biriminde** tutar (`IAiImageProvider.VendorCreditsUsed`, iş bitince okunur; raporlamayan satıcıda —
+bugün fal — **null**, 0 değil). `CreditsCharged` gelir, bu gider, ve ikisi bağımsız hareket eder: upscale
+kuyumcuya sabit 1 kredi yazar ama kie'nin fiyatı faktörle katlanır, yani aynı 1.0 kredi kaynağın kanalına
+göre bize 10 ya da 20'ye mal olur. Kolon olmasaydı bu fark yalnız satıcı panelinden elle okunabilirdi.
+
 **Poll kopması ≠ render başarısız.** Render tarayıcıdan bağımsız sürer; poll kalıcı koparsa (`pollLost`)
 UI "bağlantı koptu, kütüphaneni kontrol et" der — kullanıcı çift-tahsilatlı yeniden gönderime itilmez.
 
@@ -212,27 +223,40 @@ AwaitingSource(6) ─MarkQueued→ Queued(0) ─StartValidating→ Validating(1)
 
 ### Create — `CreateAiStudioJobCommand`
 
-`ICommand<int>, ITenantScoped, IRequiresModule`. Zorunlu: `VariationCount`, **`Channel`** + **tam bir
-kaynak** (`Source` stream **veya** `SourceProductImageId` — validator tam birini zorlar). Opsiyonel:
-`CreativeDirectionKey?` (blank → gizli `auto`), `UserDirection?` (≤500), `SourceRecipeAssetId?`,
-`SourceInspirationId?` (son ikisi **karşılıklı dışlayıcı**). **`JewelryType` komutta YOK** — ürün yolunda
+`ICommand<int>, ITenantScoped, IRequiresModule`. **İki kapalı tip taşır, beş opsiyonel alan değil:**
+`AiStudioJobSource` (`Upload` | `ProductImage`) ve `AiStudioJobRecipe` (`Scene` | `ReuseAsset` |
+`Inspiration`). "Kaynak yok", "iki kaynak" ve "sahnesiz düz yol" böylece **kurulamaz** — validator'da
+kombinasyon kuralı yok, handler'da `!` yok. Ayrıca `VariationCount`, `Channel`, `UserDirection?` (≤500).
+
+JSON'da union olmadığı için tel düz kalır; `AiStudioJobRecipe.From(sceneKey, reuseAssetId,
+inspirationId)` **tek çeviri noktasıdır** ve bozuk bileşimi orada reddeder: iki reçete kaynağı birden
+(`ConflictingRecipeSources`), sahnesiz düz yol (`SceneRequired`), pozitif olmayan id
+(`InvalidRecipeSource`) — üçü de 400.
+
+**`JewelryType` komutta YOK** — ürün yolunda
 kategoriden (`JewelryTypeResolver.FromCategoryCode`), upload yolunda `Unknown` başlar ve planlayıcının
 vision tespitiyle geri-doldurulur.
 
 Sıra:
 
 1. **Modül gate** (`IRequiresModule`).
-2. **Yaratıcı yön çözümleme** (`ResolveDirectionAsync`, üç dal, sırayla):
-   - **İlham** (`SourceInspirationId`) — anahtar ilham satırından okunur; tenant yüklemi gerekmez
-     (`AiStudioInspiration` `ITenantEntity` değil) ve **aktiflik kontrolü atlanır**.
-   - **Recipe-reuse** (`SourceRecipeAssetId`) — anahtar kaynak asset'in `CreativeDirectionKey`
-     kolonundan; yön sonradan pasifleşse bile çalışır. Asset yoksa `AssetNotFound` (404).
-   - **Normal** — katalogda var mı (yoksa 404), pasif mi (409). `auto` aktiflik kontrolünden **muaftır**.
+2. **Yaratıcı yön çözümleme** (`ResolveDirectionAsync`) — reçete kapalı bir seçim olduğundan **tek
+   dal koşar, öncelik sırası yoktur**:
+   - **`Inspiration`** — anahtar ilham satırından okunur; tenant yüklemi gerekmez
+     (`AiStudioInspiration` `ITenantEntity` değil). Satırın kendisi `IsActive` süzülür (yoksa 404), ama
+     taşıdığı yön anahtarı katalogla **doğrulanmaz** — yoksa bir yönü pasifleştirmek onun altında
+     küratörlenmiş her ilhamı geriye dönük kırardı.
+   - **`ReuseAsset`** — anahtar kaynak asset'in `CreativeDirectionKey` kolonundan; yön sonradan
+     pasifleşse bile çalışır. Asset yoksa `AssetNotFound` (404).
+   - **`Scene`** — katalogda var mı (yoksa 404), pasif mi (409). Yalnız bu dal katalogla doğrulanır,
+     çünkü yalnız o bir *seçim*; diğer ikisi bir seçimin *kaydı*. `auto` aktiflik kontrolünden
+     **muaftır** — kullanıcı adıyla isterse alır, ama artık hiçbir şey onu ihmalle seçmez.
 3. **Bakiye ön-kontrolü** — maliyet = `VariationCount × AiStudioChannels.CreditCost(Channel)`; yetmezse
    `InsufficientBalance` (402). Tek doğruluk kaynağı `AiStudioChannels` — premium job'un Social maliyetiyle
    kontrol edilmesini de engeller.
 4. Job'u **`AwaitingSource`** ekle → SaveChanges (id kaynak key'ine gömülür).
-5. `UploadSourceAsync`. Başarısızsa job'u sil (orphan yok).
+5. Kaynağı yaz — `Upload`'da `UploadSourceAsync` (istemci baytını kodlar), `ProductImage`'da
+   `CopySourceAsync` (var olan `_source.webp`'yi sunucu içi kopyalar). Başarısızsa job'u sil (orphan yok).
 6. `SourceImageKey` + `MarkQueued()` → tek SaveChanges.
 7. `IAiStudioJobQueue.Enqueue(job.Id)` — commit'ten **sonra**.
 8. **Commit sonrası:** `SourceInspirationId` varsa `UseCount` atomik +1 (§6.1).
@@ -276,12 +300,11 @@ hiçbir kuyruk kaydı karşılık gelmez ve kimse ona bir daha bakmaz. Sweeper (
 1 dk tick + açılışta bir tur, `IgnoreQueryFilters()`) bütçesini aşmış **kuyruk-öncesi** (`Queued` /
 `AwaitingSource`) işleri bulup **yalnızca yeniden kuyruğa atar** — fail/iade/silme yapmaz.
 
-> **Neden yalnız bu iki durum.** Sweep başta bütün terminal-olmayan durumları tarıyordu; `StalledAfter`'ı
-> aşan **sağlıklı** bir render yeniden kuyruğa giriyor, runner da onu "kesilmiş" sayıp hâlâ render eden
-> worker'ın altından fail+iade ediyordu. Yaş ancak hiçbir worker'ın işi tutamayacağı durumlarda "kayıp"
-> demektir. Şemada "bu iş kuyruğa ulaştı mı" bilgisi yok; sweeper'ın elindeki tek dürüst ifade "bu satır
-> bitmemiş ve bütçesini aşmış". Sonucu runner'ın guard'ları verir, böylece iade ve S3 temizliği tek nüsha
-> (`FailJobAsync`) kalır. Her iş **bir kez** yeniden teslim edilir (in-memory set); çift enqueue riskini
+> **Neden yalnız bu iki durum.** Yaş, ancak hiçbir worker'ın işi tutamayacağı durumlarda "kayıp"
+> demektir — sağlıklı bir render'ı yaşına bakıp geri atmak, hâlâ render eden worker'ın altından
+> fail+iade etmektir. Şemada "bu iş kuyruğa ulaştı mı" bilgisi yok; sweeper'ın tek dürüst ifadesi
+> "bitmemiş ve bütçesini aşmış", sonucu runner'ın guard'ları verir — iade ve S3 temizliği tek nüsha
+> (`FailJobAsync`) kalır. Her iş **bir kez** yeniden teslim edilir (in-memory set); çift enqueue'yu
 > `AiStudioJob.RowVersion` claim'i kapatır.
 
 Tarama tam tablo değil: `IX_AiStudioJobs_Created` filtreli (`HasFilter("[Status] <> 4 AND [Status] <> 5")`),
@@ -291,39 +314,25 @@ sebebi bu. **Uyarı:** filtreli indeks yüzünden `AiStudioJobs`'a **ham SQL ile
 
 #### Devam eden işin kurtarılması
 
-Job id yalnız tarayıcı belleğinde yaşıyordu ve `AiStudioStore` component-scoped: yenileme/restart, iş
-sunucuda sürerken ve kredi çekilmişken ekranda hiçbir iz bırakmıyordu.
-
-`GET jobs/active` bunu kırar. `AiStudioJobDto` `Id` + `Channel` + `Kind` + `SourceAssetId` taşır — id
-polling için, kanal iskeletleri işin gerçek oranında çizmek için, kind upscale/render ayrımı için,
-`SourceAssetId` ise işin hangi görselden doğduğu için: **kurtarılmış bir sayfa taze submit edilmiş bir
-sayfadan ayırt edilemez.** `jobs/{id}` ile aynı şekli döndürdüğünden projeksiyon tek yerde:
+`AiStudioStore` component-scoped, yani job id yalnız tarayıcı belleğinde yaşar: yenileme, kredi çekilmiş
+bir işi ekranda izsiz bırakırdı. `GET jobs/active` bunu kırar — **kurtarılmış bir sayfa taze submit
+edilmiş bir sayfadan ayırt edilemez.** `AiStudioJobDto` bunun için dört alan taşır: `Id` (polling),
+`Channel` (iskeletleri işin gerçek oranında çizmek), `Kind` (upscale/render ayrımı) ve `SourceAssetId`
+— kütüphane bir **ızgara** olduğundan `Kind` tek başına "bir şey büyütülüyor" der ama işareti hangi
+karta koyacağını bilemez. `jobs/{id}` ile aynı şekli döndürür, projeksiyon tek yerde:
 `AiStudioJobProjection`.
 
-İki tüketici, aynı okuma: create sayfasında `AiStudioStore.resumeActiveJob()` (kanvası geri kurar),
-kütüphanede `injectUpscaleTracker` (yalnız `Kind == Upscale` işini benimser — render create sayfasının
-kanvasına aittir). Kütüphane bir **ızgara** olduğu için `Kind` tek başına yetmez: "bir şey büyütülüyor"
-diyebilir ama işareti hangi karta koyacağını bilemez; `SourceAssetId` bu yüzden sözleşmede. İkisi de
-best-effort — hata toast'lanmaz ve okuma uçarken submit başladıysa kurtarma atlanır (taze eylem kazanır).
+İki tüketici: create'te `AiStudioStore.resumeActiveJob()`, kütüphanede `injectUpscaleTracker` (yalnız
+`Kind == Upscale`; render create sayfasının kanvasına aittir). İkisi de best-effort — hata toast'lanmaz,
+okuma uçarken submit başladıysa kurtarma atlanır (taze eylem kazanır).
 
 #### Bayatlık bütçeleri
 
-İki eşik var, çünkü bir işin neyi beklediği durumuna göre değişir:
-
-| sabit | değer | neyi bekliyor | meşru süresi |
-| --- | --- | --- | --- |
-| `UnclaimedAfter` | 2 dk | kuyruktan alınmayı | saniyenin altı |
-| `StalledAfter` | 7 dk | render'ın kendisini | 300 sn sağlayıcı + ~2 dk indirme/kodlama |
-
-Tek sayı ikincisini birincisine rehin ediyordu. Ayrımla kayıp bir iş **en kötü 3 dakikada** (2 dk + 1 dk
-tick) dürüst bir hata kartına döner, sağlıklı bir render'a dokunulmaz. `StalledAfter`
-`AiStudio:Queue:PollTimeoutSeconds` tavanından (300 sn) türer; ikisi `AiStudioStalenessBudgetTests` ile
-kilitlidir ve `[Range]` tavanı 300'de tutulur.
-
-Poll timeout 180 sn iken üretimde dardı: kayıtlı altı kısmi teslimin üçü varyasyonunu **182 / 184 / 187
-sn**'de kaybetti (duvarın kendisi, sağlayıcı hatası değil), buna karşılık hepsini teslim eden en yavaş iş
-178 sn sürdü. Sınır 300 sn'ye çıkarıldı. Yeni duvara dayanan hatalar görülürse çözüm sayıyı yine büyütmek
-değildir — sağlayıcı işi düşürüyor demektir ve doğru cevap beklemek yerine yeniden göndermektir.
+İki eşik (`UnclaimedAfter` / `StalledAfter`), çünkü bir işin **neyi** beklediği durumuna göre değişir:
+kuyruktan alınmayı bekleyen bir iş saniyenin altında alınır, render eden bir iş dakikalarca meşru çalışır.
+Tek eşik ya sağlıklı render'ı keserdi ya kayıp işi gereksiz yere bekletirdi. `StalledAfter`
+`AiStudio:Queue:PollTimeoutSeconds` tavanından türer — **ikisi birbirine bağlıdır** ve birini oynatan
+`AiStudioStalenessBudgetTests`'te çatışmayı görür.
 
 Kural **tek yerde**, `AiStudioJob` üzerinde: runner `IsPastBudget(now)`, sweeper ve `jobs/active` ise
 `PastBudget(now)` / `WithinBudget(now)` expression'ları. Sweeper'ın "öldü" dediği bir işi ekranın
@@ -335,15 +344,26 @@ Kural **tek yerde**, `AiStudioJob` üzerinde: runner `IsPastBudget(now)`, sweepe
 
 0. **Plan kur** — yön çözülür (`job.CreativeDirectionKey`, blank/silinmiş → `auto`; hard-fail yok).
    `AiStudioChannels.Definition(job.Channel)` kanal reçetesini bir kez verir (oran, tier, kredi, per-tier
-   model). Reproduce ise (`SourceRecipeAssetId` / `SourceInspirationId`) kaynağın `RecipeJson`'ı
-   `RenderRecipe.FromJson` ile yüklenir (tolerant; bozuk → taze render) ve **planlayıcı hiç çağrılmaz**.
-   Aksi halde `ICreativeSetPlanner.PlanSetAsync` tek çağrıda `VariationCount` kadar `CreativeScenePlan` +
-   set-seviyesi `jewelryType`/`metalColour` tespitini üretir; hata → **iş `Render.ScenePlanningFailed` ile
-   düşer ve kredi iade edilir** (fallback yalnız `ThrowOnFailure=false` ile). Tip kategori-önceliklidir:
+   model). Keyless guard (`Render.SourceMissing`) ve kaynağın 15 dk'lık presigned URL'i **burada**, plandan
+   önce koşar — planlayıcı vision'dır, gerçek bir URL ister.
+   **Planlayıcı HER render'da çağrılır, reproduce dahil.** `ICreativeSetPlanner.PlanSetAsync` tek çağrıda
+   `VariationCount` kadar `CreativeScenePlan` + set-seviyesi `jewelryType`/`metalColour` tespitini üretir;
+   hata → **iş `Render.ScenePlanningFailed` ile düşer ve kredi iade edilir** (fallback yalnız
+   `ThrowOnFailure=false` ile). Reproduce'de (`SourceRecipeAssetId` / `SourceInspirationId`) **planlar
+   atılır** — onları kaynağın `RecipeJson`'ı pinler (`RenderRecipe.FromJson`, tolerant; bozuk → taze
+   render) — ama **tespit atılmaz ve atılamaz**: tip ile metal rengi **yeni ürünü** tarif eder, reçete
+   başka bir parçanındır; atlandığında `MetalColourLock` boş kalır. Tip kategori-önceliklidir:
    `job.JewelryType` hâlâ `Unknown` ise planlayıcının tespiti job'a geri yazılır (asset'ler persist
-   edilmeden önce, stats bozulmaz). Sonra `CreativeBrief` → `composer.Compose` → N `RenderVariation` →
-   `RenderSpec`.
-1. `StartValidating` → keyless guard (`Render.SourceMissing`) → 15 dk'lık S3 presigned URL (sunucu indirmez).
+   edilmeden önce, stats bozulmaz); metal rengi ise **her zaman** taze tespittir. Sonra `CreativeBrief`
+   → `composer.Compose` → N `RenderVariation` → `RenderSpec`.
+   > **Reproduce ikinci bir görsel taşır.** Kaynak render'ın kendisi (asset ya da ilham satırının
+   > `AssetKey`'i) ürün fotoğrafının yanında **ikinci image input** olarak presign edilip gönderilir:
+   > reçetenin altı serbest-metin ekseni sahnenin kelimelerini sabitler ama **okunuşunu** sabitlemez, yani
+   > aynı prompt aynı sahneyi her seferinde başka türlü kurar.
+   > `CreativeBrief.HasSceneReference` composer'a hangi durumda olduğunu söyler — prompt asla istekte
+   > olmayan bir görseli işaret etmez. Anahtarı olmayan eski reçeteler yalnız prozdan render eder; **objesi
+   > silinmiş bir anahtar ise render'ı düşürür** (degrade etmek her reproduce'a bir S3 HEAD'i olurdu).
+1. `StartValidating` (kaynak zaten presign edilmiştir; sunucu tek bayt indirmez).
 2. `StartBackgroundRemoval` → `provider.PrepareSourceAsync(sourceUrl)`. **Varsayılan
    `SkipBackgroundRemoval=true`**: cutout çağrılmaz, presigned URL **aynen** taşınır — tek bayt sunucudan
    geçmez. Durum makinesi yine bu durumdan geçer. `false` = BiRefNet cutout'u; o zaman temiz görüntü
@@ -435,9 +455,11 @@ getirilebilmeli ve analitik silinen satırları saymaya devam etmeli). Temel: `J
 `VariationNumber` (1-based).
 
 **Per-varyasyon provenance** (job'da değil asset'te, çünkü her varyasyonun kendi prompt/seed'i var):
-`ModelId`, `Seed` (iç/teknik, kuyumcuya gösterilmez), `ComposedPrompt` (≤2000), `RecipeJson`
-(`RenderRecipe` — recipe-reuse'in kaynağı), `CreativeDirectionKey`, `Channel` + `Tier` + `JewelryType` +
-`Angle` (asset kendi satırından okunur, job'a join gerekmez), `SourceRecipeAssetId?`, `IsFavorite`.
+`ModelId`, `Seed` (iç/teknik, kuyumcuya gösterilmez), `ComposedPrompt` (≤2000) + `SystemPrompt` (kimlik
+kanalı ayrı kolonda — iki kanal ayrı derlendiği için tek metinde birleştirmek provenance'ı kaybederdi),
+`RecipeJson` (`RenderRecipe` — recipe-reuse'in kaynağı), `CreativeDirectionKey`, `Channel` + `Tier` +
+`JewelryType` + `Angle` (asset kendi satırından okunur, job'a join gerekmez), `SourceRecipeAssetId?`,
+`IsFavorite`.
 Planlayıcının `CreativeScenePlan`'i analitiğe **girmez** — yalnız `RecipeJson` içinde saklanır.
 
 ---
@@ -464,11 +486,13 @@ sunumu** adlandırır.
 - **`DirectionSentence`** — prompt'a düşen tek cümlelik gevşek dünya cümlesi (katı reçete değil)
 - **`Avoid`** — yöne-özel negatifler (evrensel kurallar composer'da)
 - **`SurfaceMode`** (`Grounded` | `Seamless` | `ConceptLed`) — ürünün altında somut bir yüzey olup
-  olmadığı; composer temas-gölgesi/yansıma cümlesini bundan seçer. Serbest metinden çıkarılamayacak tek
-  fiziksel gerçek ve yanlışı pahalı: `white-packshot` bir dönem hem "yumuşak temas gölgesi" emrediyor hem
-  `Avoid`'inde temas gölgesini yasaklıyordu. Katalogda `Seamless` yalnız `white-packshot`, `ConceptLed`
-  yalnız `surprise-me`, kalan hepsi `Grounded` (`CreativeDirectionCatalogTests` kilitler).
-  `DirectionSentence`/`Avoid`/`SurfaceMode` **DTO'ya sızmaz.**
+  olmadığı; composer temas-gölgesi/yansıma cümlesini bundan seçer. Serbest metinden çıkarılamayacak
+  fiziksel bir gerçek — yanlış değeri, `Avoid`'i ile çelişen bir prompt üretir. Katalogda `Seamless` yalnız
+  `white-packshot`, `ConceptLed` yalnız `surprise-me`, kalan hepsi `Grounded`
+  (`CreativeDirectionCatalogTests` kilitler).
+- **`SubjectScale`** — ürünün kareyi ne kadar dolduracağı; `SurfaceMode` gibi serbest metinden
+  çıkarılamayacak fiziksel bir karar ve kanaldan bağımsızdır (pazaryeri ana görseli ~%85 doluluk ister).
+  `DirectionSentence`/`Avoid`/`SurfaceMode`/`SubjectScale` **DTO'ya sızmaz.**
 
 **Gizli `auto` yönü:** kullanıcı seçmezse `CreativeDirectionKey` yine dolar → her job/asset/analitik olayın
 bir künyesi olur. Seeder onu `IsActive=false` üretir (picker'da görünmez) ama aktiflik kontrolünden muaftır.
@@ -480,18 +504,22 @@ eksen**. `AiStudioChannels` static tablosu **tek doğruluk kaynağıdır**: ön-
 isteği aynı tabloyu okur. (fal edit modellerinin piksel boyut alanı yoktur — W×H yalnız orana ve tier'a
 çevrilir.)
 
-| Kanal | Master | Oran | Tier | Kredi/var. |
-| --- | --- | --- | --- | --- |
-| InstagramFeed | 1080×1350 | 4:5 | Social | 1.0 |
-| StoryReels | 1080×1920 | 9:16 | Social | 1.0 |
-| Square | 1080×1080 | 1:1 | Social | 1.0 |
-| Website | 1920×1080 | 16:9 | Social | 1.0 |
-| Ecommerce | 2048×2048 | 1:1 | Premium | 1.5 |
-| Magazine | 2048×2560 | 4:5 | Premium | 1.5 |
+**Tier bir eksen değil — her kanal 2K master / `Premium` / 1.0 kredi.** `AiImageTier` tipte duruyor, ayrımı
+**modelin kendi `resolution` kovası** taşıyor; 1K kovası kanalların ilan ettiği boyutları üretemez ve ucuz
+render'ı pahalı upscale ile geri öder. Bir kanal ancak yeni bir **oran** getiriyorsa eklenir: Ecommerce ile
+Magazine, Square ve InstagramFeed'in birebir kopyaları oldukları için kaldırıldı
+(`RetireDuplicateAiStudioChannels` eski satırları eşliyor).
 
-Ayrıca `UpscaleCreditCost = 1.0` (kanaldan bağımsız sabit). Tier → model:
-`AiStudioOptions.FalAi.ModelForTier(tier)`. `AiStudioChannels.All` picker'a `GET channels` ile servis edilir
-→ frontend gösterimi tahsilattan sapamaz.
+> **`AiStudio:Queue:TierOverride` yalnız Development'ındır** — her render'ı tek tier'e sabitler, prompt
+> iterasyonu ucuzlasın diye. Kanalın ilan ettiği boyutlar **düzeltilmez**: sağlayıcıya oran olarak
+> gittikleri için kadraj doğru kalır ama çıktı picker'ın gösterdiği sayıdan küçüktür — ve bu görsel
+> **upscale edilecek yanlış görseldir**. Base değer `null` (= kanal karar verir) ve dağıtılan her ortam
+> onu miras alır.
+
+Ayrıca `UpscaleCreditCost = 1.0` (kanaldan bağımsız sabit) ve `MaxVariationsPerJob = 4` (tavan; taban
+config'ten — §6). Tier → model: aktif sağlayıcının `EditModelFor(tier)`'i, bir satıcının options bölümü
+değil. `AiStudioChannels.All` picker'a `GET render-catalog` ile servis edilir → frontend gösterimi
+tahsilattan sapamaz.
 
 ### 5.3 `ICreativeSetPlanner` — plan-güdümlü çeşitlilik
 
@@ -504,31 +532,23 @@ Task<CreativeSetResult> PlanSetAsync(CreativeSetRequest request, CancellationTok
 // record CreativeSetResult(JewelryType JewelryType, MetalColour MetalColour, IReadOnlyList<CreativeScenePlan> Plans);
 ```
 
-**İki katman, zıt sorumluluk:**
+> **`CreativeScenePlan`'in altı alanı, katmanların paylaşımı ve planlayıcının sabit kuralları**
+> [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md) §5.3'ün malıdır. Burada yalnız hattın
+> kuralları var.
 
-| Katman | Sahibi | İçerik |
-| --- | --- | --- |
-| Yaratıcı (sahne, kompozisyon, ışık atmosferi, prop yaklaşımı) | **LLM planlayıcı** | Değişken, yön-ruhuna bağlı |
-| Güvenlik / kimlik / açı / entegrasyon / assembly | **Deterministik kod** | Sabit, kelimesi kelimesine, LLM ezemez |
+**Brief tek yerdedir** (`CreativePlannerContract.SystemPrompt`) ve iki client de kelimesi kelimesine aynısını
+gönderir — yoksa sağlayıcı karşılaştırması iki farklı brief'i kıyaslardı. Brief'i düzenlerken üç kural, üçü
+de ölçülmüş hatalara karşılık gelir:
 
-**`CreativeScenePlan`** — kısa, yapılandırılmış, saklanabilir kayıt; **nihai prompt değil**:
-
-```jsonc
-{
-  "concept":       "intimate premium gifting",   // baskın sahne fikri
-  "surface":       "open velvet jewelry case",   // yüzey/ortam
-  "composition":   "close and product-dominant",
-  "lighting":      "warm restrained glow",
-  "colorRelation": "deep green with warm gold",
-  "propApproach":  "minimal, one supporting prop"
-}
-```
-
-**Açı planın parçası DEĞİL** — kod tarafından yönetilir (§5.4). System-instruction kuralları koddan sabit
-verilir: (1) tüm planlar aynı yön ruhunda, (2) planlar en az **3 eksende** ayrışır, (3) aynı baskın
-sahne/prop düzeni sette tekrar etmez, (4) ürün tipine uygun sunum, (5) kimlik/geometri/açıya **asla
-dokunmaz**, (6) yalnız yapılandırılmış JSON, (7) `colorRelation` **yalnız sahne/prop paletini** tarif eder,
-ürünün metal rengini asla adlandıramaz.
+- **`surface`, sahnenin tamamının üzerinde durduğu düzlemdir** — masa, levha, zemin, sweep. Sahnede kutu,
+  tepsi, kılıf ya da kaide varsa `surface` **onun** üzerinde durduğu şeydir, içi değil: iç astarı yazmak
+  kabı hiçbir şeyin üstünde bırakır ve yerleştirilemez render eder. Kap `concept`/`propApproach`'ta.
+- **Fotoğrafın kendi kurulumu brief'in parçası değildir.** Ürünün üzerinde/yanında ne varsa — teşhir büstü,
+  stand, tepsi, kart, el, bez, tezgâh — o çekim anının kurulumudur; planlayıcı fotoğrafın nerede çekildiğini
+  hiç görmemiş gibi planlar, yoksa kaynak karenin propu setin her eksenine sızar. Büst yasak değil — yönün
+  ve ürün tipinin seçimi olarak kalır, kaynak karenin yankısı olarak değil.
+- **Örnek alan değeri yazılmaz.** Bir alanın kendi kelime dağarcığındaki örnek, o alanın **cevabı** olur.
+  Kuralı söyle, ekseni adlandır, içeriği planlayıcı seçsin.
 
 **Set-seviyesi tespit:** `jewelryType` (`ring|necklace|earring|bracelet|set|unknown`) ve `metalColour`
 (`yellow gold|white gold|rose gold|two-tone|other`) `plans` dizisinin **üstünde** durur — ürün tüm
@@ -537,25 +557,25 @@ vermediğinde kullanılır; `metalColour` `system_prompt`'taki pozitif metal-kil
 
 **Implementasyon:** `CreativeSetPlanner` provider-agnostic orkestratör, wire-format'ı `IPlannerClient`
 arkasındaki client'a bırakır (test'te sahte istemci). İki somut client, ikisi de her zaman kayıtlı,
-`AiStudio:Planner:Provider` ile seçilir (varsayılan `Anthropic`): **`AnthropicPlannerClient`** (Claude
-Haiku 4.5, vision + zorlanmış tool-call) ve **`OpenAiPlannerClient`** (gpt-5-mini, vision + strict
-`json_schema`; `reasoning_effort` yalnız gpt-5* modellerde). Planner ham JSON'u tam `VariationCount` kadar
-**doğrulanmış** plana indirger; tanınmayan tip/renk sessizce `Unknown`'a düşer, ama sayı yetersizse veya
-bir plan doğrulamadan geçmezse **iş başarısız olur** — kısmi/karışık set asla dönmez.
+`AiStudio:Planner:Provider` ile seçilir — **kod default'u YOK**, alan `[Required]`: değeri olmayan bir
+dağıtım `ValidateOnStart`'ta patlar, sessizce bir satıcıya düşmez (bugün commit'li değer `OpenAi`).
+**`AnthropicPlannerClient`** (zorlanmış tool-call) ve **`OpenAiPlannerClient`** (strict `json_schema`;
+`reasoning_effort` yalnız gpt-5* modellerde). Planner ham JSON'u tam `VariationCount` kadar **doğrulanmış**
+plana indirger; tanınmayan tip/renk sessizce `Unknown`'a düşer, ama sayı yetersizse veya bir plan
+doğrulamadan geçmezse **iş başarısız olur** — kısmi/karışık set asla dönmez.
 
-**`CreativeScenePlanValidator`** boş/120 karakterden uzun alanları ve enjeksiyon riski taşıyan ifadeleri
-(açı komutları, insan/el referansları, "ignore"/"disregard" gibi talimat-ezme dili) reddeder. Talimat
-hiyerarşisi: system-instruction otoritedir, kullanıcının serbest metni yalnız yaratıcı tercihtir — kimlik
-kuralları zaten planlayıcı tarafından yazılmadığı için enjeksiyon kimlik katmanına ulaşamaz.
+**`CreativeScenePlanValidator`** boş/**160** karakterden uzun alanları ve enjeksiyon riski taşıyan ifadeleri
+(açı komutları, insan/el referansları, "ignore"/"disregard" gibi talimat-ezme dili) reddeder. Brief 100 der;
+aradaki fark kaçak değil **saçmalık** eşiğidir — bir cümlelik alan reddedilir, bir kelime taşan reddedilmez.
 
-**`FallbackScenePlanner`** — **varsayılan KAPALI.** İki yerde çalışır: reproduce (planlayıcının çıktısı
-zaten atılacağı için vision çağrısı hiç yapılmaz) ve `ThrowOnFailure=false` ile açıkça istendiğinde.
-Yön-agnostik dört sabit yapısal kompozisyon (temiz/ürün-baskın · stilize/bol negatif alan ·
-atmosferik/sinematik · grafik/merkezi); yön ruhu yine `DirectionSentence`'tan geldiğinden çelişmez.
+**`FallbackScenePlanner`** — **varsayılan KAPALI**, ve **tek** yerde çalışır: `ThrowOnFailure=false` ile
+açıkça istendiğinde. Yön-agnostik dört sabit kompozisyon, ve bu sayı `MaxVariationsPerJob`'ı sınırlar —
+tavanı büyütmek buraya da güvenli plan eklemek demektir.
 
 > **Sağlayıcı notu:** planlayıcı Anthropic ve/veya OpenAI'ı **yeni alt-işleyici** olarak ekler — tenant
 > ürün görselleri fal.ai'nin yanında config'te seçili sağlayıcıya da gider. Anahtarlar
-> `AiStudio__Anthropic__ApiKey` / `AiStudio__OpenAi__ApiKey`; eksikse **startup'ı engellemez.**
+> `AiStudio__Anthropic__ApiKey` / `AiStudio__OpenAi__ApiKey`; eksikse startup'ı engellemez ama
+> `ThrowOnFailure=true` altında her render'ı düşürür (§11).
 
 ### 5.4 Composer — `DirectionComposer` + `JewelryIdentityRules`
 
@@ -564,47 +584,61 @@ tüketen saf/deterministik bir "sanat yönetmeni". `Compose(CreativeBrief)` → 
 `ComposeEdit(EditBrief)` → 1. Aynı brief → aynı çıktı.
 
 **İki kanal.** Kimlik/koruma dili yaratıcı prompt'a **karışmaz** — `RenderVariation.SystemPrompt` üzerinden
-fal'ın ayrı `system_prompt` alanına gider (`IdentityLock(type) + MetalColourLock(colour) + EndGuard(type)`,
-boş dönen kilit elenir). Planlayıcının dili kilit-dilini hiç görmez.
+fal'ın ayrı `system_prompt` alanına gider (`SceneReferenceGuard` [yalnız ikinci görsel varken, en önde] +
+`IdentityLock(type)` + `MetalColourLock(colour)` + `EndGuard`, boş dönen kilit elenir). Planlayıcının dili
+kilit-dilini hiç görmez. Sistem kanalı **sette paylaşılır** (yön-agnostik); varyasyondan varyasyona yalnız
+ana prompt değişir.
 
-**Ana prompt formülü** (`BuildPrompt`): `Edit the provided image into a premium jewelry campaign photo set
-in {DirectionSentence}.` → **plan cümlesi** (`Scene: {concept}, on {surface}. Composition: … Lighting: …
-Colour: … Props: …`) → **kod-sahipli açı cümlesi** → `restrained styling` → **kadraj cümlesi** → **yüzey/
-temas cümlesi** (`SurfaceMode`'a göre) → `professional jewelry lighting` (metalin gerçek rengini koruyan)
-→ {oran} kompozisyon → [kullanıcı yönü] → `EndGuardMainPrompt(avoid)`.
+> **Nihai prompt'un cümle sırası ve tam metinleri [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md)
+> §5.4'ün malıdır** — orada hangi cümlenin neden orada olduğu kanıtıyla durur ve düşen ifadeler kayıtlıdır.
+> Burada yalnız implementasyon kuralı var: composer o şablonu **derler**, yazmaz.
 
-> **Kritik:** yansıma/ışık/gölge kimlik kilidinde **değil** bu cümlelerdedir — ürünün sahneye oturması
-> (yapıştırılmış-görüntü panzehiri) buna bağlı. Cümleler `+` ile birleştirilen serbest parçalar değil,
-> **adlandırılmış sabitler** (`AngleAnchored`/`AngleSubtle`/`Reframe`/`GroundedSurface`/`SeamlessSurface`/
-> `ConceptLedSurface`) — testler tam ifade üzerinden assert eder.
+Derleme kuralları:
 
-- **Kadraj (`Reframe`)** — edit modeli kaynağın kadrajını miras alıyordu; dar bir yakın çekim kareyi
-  kenardan kenara dolduran bir ürün üretiyordu. Prompt artık açıkça yeniden kadrajlamayı, dengeli marj
-  bırakmayı ve kenara taşmamayı emreder.
+- **Cümleler adlandırılmış sabitlerdir**, `+` ile birleştirilen serbest parçalar değil. Testler **tam
+  ifade** üzerinden assert eder, ve `DirectionComposerTests.MeasuredHarmful` ölçülerek düşürülmüş
+  ifadelerin geri sızmasını ayrıca kilitler.
+- **Bir eksende iki otorite olamaz.** Planın altı ekseninden birini kod da emrederse konum kazanır ve plan
+  hiç okunmaz — sabit bir ışık cümlesi eklemek her render'ı aynı ışığa düşürür. Kodun ışıkta tuttuğu tek
+  şey **beyaz ayarı**, o da yaratıcı bir tercih değil kimlik meselesi. Aynı sebeple **en/boy oranı
+  prompt'ta yoktur**: her iki satıcının profili de onu modelin kendi `aspect_ratio` alanında yollar.
+- **Yansıma/ışık/gölge kimlik kilidinde DEĞİL** ana promptta — ürünün sahneye oturması
+  (yapıştırılmış-görüntü panzehiri) buna bağlı.
+- **Yöne-özel `Avoid` hiçbir görsel-model kanalına girmez.** Modelin negatif vektörü yok — yasaklanan propu
+  adıyla anmak onu sahneye sokar. Liste bir katman önce, planlayıcının talimatında bağlar (§5.3) — sahne o
+  proplarsız **planlanır**.
+- **Kadraj (`Reframe`)** — prompt yeniden kadrajlamayı, dengeli marj bırakmayı ve kenara taşmamayı
+  açıkça emreder; yoksa edit modeli kaynağın dar kadrajını miras alıp kareyi kenardan kenara doldurur.
+- **Doluluk — `SubjectScale` → çekim türü, kesir değil.** `Balanced`/`Fill`/`Airy` birer **fotoğrafçı
+  terimi**ne çevrilir (medium-wide · tight close-up · wide editorial). Sayısal oran bir görsel modelin
+  görsel dağarcığında yok — kesir emri "biraz büyük yap"a bozulur.
 - **Yüzey/temas — `SurfaceMode`.** Üç cümle karşılıklı dışlayıcıdır, dolayısıyla bir prompt temas gölgesini
   aynı anda hem emredip hem yasaklayamaz. `Grounded` → tanımlı yüzey + yumuşak temas gölgesi + yalnız o
   yüzeyin üreteceği yansımalar · `Seamless` → temiz cutout, altında hiçbir şey yok · `ConceptLed` → konsept
   ne gerektiriyorsa.
 - **Açı — "çapa, hapishane değil" (`AngleFreedom`).** Planlayıcı **asla** açıya karar vermez;
-  `AngleBudget.For(index)` **çapa-önce katı almaşık** dağıtır (`SourceClose, Subtle, SourceClose, …`).
-  Birincil kare ve **her tek-varyasyonlu job** her zaman sadık `SourceClose`'tur; yeniden açılandırma
-  yalnız azınlık bir alternatif slotta belirir — ince bir açı değişimi bile edit modelini parçayı yeniden
-  kurgulamaya zorlar ve sade parçalarda (düz alyans, ince gravür) sadakati düşürür. `SourceClose` = kaynak
-  görüş açısını koru, görünmeyen yüzey uydurma; `Subtle` = kaynağı çıpa al, kompozisyonu iyileştirdiğinde
-  ince/inandırıcı bir yönelim ayarı yap, aynı ana yüzeyleri koru. **Büyük açı dönüşümü yok** — o ayrı
-  "Farklı açı" eylemine kalır (tek fotoğraftan büyük açı under-constrained). `AngleFreedom` + `AngleBudget`
-  **Domain**'de durur; enum `AiStudioAsset.Angle` olarak int persist edilir, **sıralaması asla değişmez**.
+  `AngleBudget.For(index)` çapa-önce almaşık dağıtır (`SourceClose, Subtle, SourceClose, …`), yani
+  birincil kare ve **her tek-varyasyonlu job** sadık `SourceClose`'tur — ince bir açı değişimi bile edit
+  modelini parçayı yeniden kurgulamaya zorlar ve sade parçalarda (düz alyans) sadakati düşürür.
+  `SourceClose` = kaynak görüş açısını koru, görünmeyen yüzey uydurma; `Subtle` = kaynağı çıpa al, ince
+  bir yönelim ayarı yap, aynı ana yüzeyleri koru. **Büyük açı dönüşümü yok** (tek fotoğraftan
+  under-constrained) — o ayrı "Farklı açı" eylemine kalır. `AngleFreedom` + `AngleBudget` **Domain**'de;
+  `AiStudioAsset.Angle` olarak int persist edilir, **sıralaması asla değişmez**.
 - **Seed** — `StableSeed($"{jobId}:{i}")` (FNV-1a), model-seed'i değil (NB2'de determinizm yok); provenance.
 - **Reproduce** — `CreativeBrief.Reproduce` set ise composer taze plan atamak yerine kaynak `RenderRecipe`'in
   yön + plan + açı + kullanıcı yönünü yeni ürüne pinler (kullanıcı yeni yön yazdıysa o kazanır); plan
-  ürün-bağımsız olduğundan prompt **yeni ürünün** kimlik kurallarıyla yeniden derlenir, LLM çağrılmaz.
+  ürün-bağımsız olduğundan prompt **yeni ürünün** kimlik kurallarıyla yeniden derlenir. Planlayıcı yine de
+  çağrılır — tespit için (§4). `HasSceneReference` ise açılış Google'ın çoklu-görsel kalıbına geçer: fiil
+  "take"tir ("restage" öznenin yeniden üretilmesi emridir), ilk görsel **tarif edilir**
+  (`PieceDescription`) ki modelin kendini denetleyeceği bir şey olsun, ve koruma cümlesi **prompt'ta**
+  durur — kie'de sistem kanalı diye bir şey olmadığı için yalnız system'de olması yetmez.
 
 **Record'lar:**
 
 | Record | İçerik |
 | --- | --- |
-| `DirectionBrief` | `{ Key, Sentence, Avoid, Surface }` — yönün hattın ihtiyaç duyduğu kadarı, **tek parametre**. EF aggregate'i geçirilmez; `DirectionBrief.From(direction)` runner'da bir kez map'ler. |
-| `CreativeBrief` | `{ JobId, Direction, Channel, VariationCount, JewelryType, MetalColour, UserDirection?, Plans, Reproduce? }`. `MetalColour` **saklanmaz**, transient. |
+| `DirectionBrief` | `{ Key, Sentence, Avoid, Surface, Scale }` — yönün hattın ihtiyaç duyduğu kadarı, **tek parametre**. EF aggregate'i geçirilmez; `DirectionBrief.From(direction)` runner'da bir kez map'ler. |
+| `CreativeBrief` | `{ JobId, Direction, Channel, VariationCount, JewelryType, MetalColour, UserDirection?, Plans, Reproduce?, HasSceneReference }`. `MetalColour` **saklanmaz**, transient. `HasSceneReference` istekte gerçekten ikinci bir görsel olup olmadığıdır — "bu bir reproduce mu" değil: presign edilemeyen bir referans varken prompt olmayan bir fotoğrafı işaret etmemeli. |
 | `RenderRecipe` | Saklanan "görünüm": `{ DirectionKey, Plan, Angle, UserDirection? }` → asset'in `RecipeJson`'ı. Kanal/metal rengi saklanmaz (reproduce'de yeni job'dan gelir). |
 | `EditBrief` | `{ JobId, JewelryType, Instruction, RecipeJson, Angle }`. `Angle` kaynak asset'in **kendi kolonundan** okunur — `ComposeEdit` reçete JSON'unu yeniden parse etmez. |
 | `RenderVariation` | `{ Prompt, SystemPrompt, Seed, RecipeJson, Angle }` — `Angle` `AiStudioAsset.Angle`'a akar, DTO/UI'a **hiç** çıkmaz. |
@@ -618,40 +652,37 @@ temas cümlesi** (`SurfaceMode`'a göre) → `professional jewelry lighting` (me
   bilezik→kapama+bakla, set→her parçanın kimliği). **Yansıma, ışık ve temas gölgesi kilide GİRMEZ** —
   ortamsaldır; yeni sahneye uyarlanmazsa ürün "yapıştırılmış" görünür. Açı-koruma da burada değil, ana
   promptta ("Farklı açı" edit'iyle çelişmesin diye).
-- **`MetalColourLock(colour)`** — genel "gerçek metal rengini koru" cümlesinin **üstüne** somut ve pozitif
-  bir kilit (sarı altın → *"keep the metal a warm yellow-gold hue; do not shift it toward rose, copper, or
-  white/silver"*). `Unknown`/`Other` için boş döner. **Kanıt:** canlı bir sarı-altın yüzük bakır çıktı;
-  kök neden planlayıcının metal tonunu `colorRelation`'a yazması ve genel kilidin buna karşı zayıf
-  kalmasıydı. Çözüm iki parçalı — `colorRelation` artık metal adı taşıyamaz (§5.3 kural 7) **ve** bu
-  pozitif kilit gerçek tonu isim vererek savunur.
-- **`EndGuard(type)`** — kapanış: yazı/harf/logo/filigran/insan/el yok + prop ikincil + **ürünün
-  geometrisini yeniden çizme yok**. Yöne-özel `avoid` burada değil, ana promptta — `system_prompt` bilerek
-  yön-agnostik/sette yeniden kullanılabilir kalır.
+- **`MetalColourLock(colour)`** — genel "gerçek metal rengini koru" cümlesinin **üstüne** tonu **ismiyle**
+  sabitleyen ve kayacağı yönleri sayan pozitif bir kilit; `Unknown`/`Other` için boş döner. Savunma iki
+  parçalı ve ikisi de gerekli: planın `colorRelation`'ı metal adı taşıyamaz (playbook §5.3) **ve** bu kilit
+  gerçek tonu adlandırır — genel cümle tek başına metali kaydırmayı engellemiyor.
+- **`EndGuard`** — kapanış: yazı/harf/logo/filigran/insan/el yok + prop ikincil + **ürünün geometrisini
+  yeniden çizme yok**. **Tip-bağımsız bir sabit**, metot değil: bu dört hata yüzükte de kolyede de aynı
+  okunur; kilidin tipe bakan yarısı `IdentityLock`'ın kuyruğudur ve ürün tipi yalnız oraya girer. Bunlar
+  masrafını hak eden birkaç negatiftir — hiçbir olumlu ifadeyle söylenemeyen hataları adlandırırlar.
+- **`SceneReferenceGuard`** — yalnız ikinci görsel varken ve **her şeyden önce**: kanaldaki diğer her kural
+  "the jewelry" der, iki görselle o ifadenin iki karşılığı olur. Cümle hangisini kastettiğini kimse
+  davranmadan önce sabitler; yoksa referans karenin kendi takısı sahnelenir ve kuyumcunun ürünü onun
+  kimliğine kayar.
 - **`StableSeed`** (FNV-1a) + **`NormalizeDirection`** (yalnız whitespace; kelime filtresi yok — savunma
   `IdentityLock` + `EndGuard` + `safety_tolerance`).
 
 ### 5.6 Yön kataloğu — `CreativeDirectionSeeder` (idempotent)
 
-Her yön **somut bir sunumdur** — gerçek bir yüzey/kurulum adlandırır; ruh hali yönün doğal sıcaklığından +
-açıklamasından + serbest metinden gelir, ayrı bir "romantik/festif" karo olarak değil.
+> Kataloğun **ne olduğu** (her yön somut bir sunumdur, "10" kesin sayı değil, hangi fikirler bilerek elendi)
+> [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md) §5.5'in malıdır.
 
-| Anahtar | Ad | SortOrder | Aktif |
-| --- | --- | --- | --- |
-| `auto` | (gizli otomatik yön) | 0 | pasif — yalnız provenance |
-| `white-packshot` | Beyaz Packshot | 10 | aktif |
-| `soft-studio` | Yumuşak Stüdyo | 20 | aktif |
-| `marble-stone` | Mermer & Taş | 30 | aktif |
-| `fabric-silk` | Kadife & Kumaş | 40 | aktif |
-| `gift-box` | Hediye Kutusu | 50 | aktif |
-| `dark-luxury` | Karanlık & Dramatik | 60 | aktif |
-| `bold-color` | Cesur Renk | 70 | aktif |
-| `natural-organic` | Doğal & Botanik | 80 | aktif |
-| `editorial` | Editoryal | 90 | aktif |
-| `surprise-me` | Beni Şaşırt | 100 | aktif |
+Katalogun kendisi `CreativeDirectionSeeder.Catalog()`'tadır (public, DbContext'siz test edilebilir) ve
+`CreativeDirectionCatalogTests` doğrular — buraya kopyalanmaz. Satırların taşıdığı kurallar:
 
-Her yön: `DisplayName` + `Description` + gevşek `DirectionSentence` + `Avoid` + `SurfaceMode`. Adlar
-`AiStudio.Direction.{key}.DisplayName|Description` anahtarlarıyla 3 dilde lokalize (DB değeri İngilizce
-fallback). "10" kesin sayı değil — ilham seti, gerçek kullanımdan rafine olur.
+- Her yön: `DisplayName` + `Description` + gevşek `DirectionSentence` + `Avoid` + `SurfaceMode` +
+  `SubjectScale`. Adlar `AiStudio.Direction.{key}.DisplayName|Description` anahtarlarıyla 3 dilde lokalize
+  (DB değeri İngilizce fallback).
+- `auto` **`SortOrder = 0` ve pasif** — picker'da görünmez, yalnız provenance taşır. Aktif yönler 10'ar
+  atlar; boşluk araya yön sokabilmek içindir. `SortOrder` düz grid'in **tek** sıralamasıdır.
+- `DirectionSentence` prompt'a **kelimesi kelimesine** girer, dolayısıyla **olumlu yazılır**: negatif
+  isimler modelin negatif vektörü olmadığı için sahneye girer. Yokluk bir kez, `SurfaceMode`'un seçtiği
+  cümleyle söylenir.
 
 > **Yayın sonrası bir yön çıkarılacaksa `IsActive=false` ile pasifleştir, hard-delete etme.** String
 > anahtar/FK-siz tasarım job **görüntülemeyi** kırmaz ama reproduce yön satırını yüklemeye çalışır.
@@ -660,17 +691,12 @@ fallback). "10" kesin sayı değil — ilham seti, gerçek kullanımdan rafine o
 > koşar, dolayısıyla oraya yazılan bir silme kuralı kalıcı hale gelir ve ileride aynı anahtarla eklenen bir
 > yönü sessizce siler. Örnek: `RetireRemovedCreativeDirections`.
 
-**Sahiplik** — seeder her açılışta mevcut satırların **içeriğini** koddan senkronlar (`DisplayName`,
-`Description`, `SortOrder`, `DirectionSentence`, `Avoid`, `SurfaceMode`, `SubjectScale`); `IsActive`'e
-dokunmaz, çünkü aktiflik toggle'ı SuperAdmin'in alanı. İçeriği düzenleyen bir API yok, bu yüzden
-`CreativeDirectionCatalogTests`'in koddaki literalleri doğrulaması gerçekten prod prompt'unu doğrular.
-
 ### 5.7 Endpoint'ler — `/api/ai-studio/directions`
 
 GET `?activeOnly=` (authenticated — picker grid'i) · POST `{key}/set-active` · POST `{key}/thumbnail`
 (multipart, `.DisableAntiforgery()`) · DELETE `{key}/thumbnail` — sonuncu üçü SuperAdmin. **Yön anahtar
 bazlı** yönetilir (id değil). `DirectionDto` yalnız açıklayıcı metadata projeksiyon eder —
-`DirectionSentence`/`Avoid` **istemciye hiç sızmaz.** Kanal kataloğu ayrı: `GET /api/ai-studio/channels`.
+`DirectionSentence`/`Avoid` **istemciye hiç sızmaz.** Kanal kataloğu ayrı: `GET /api/ai-studio/render-catalog`.
 
 > [!IMPORTANT]
 > **Create/Update endpoint'i yoktur ve olmayacak.** Katalog — anahtarlar, metinler, sıra ve prompt taşıyan
@@ -678,11 +704,13 @@ bazlı** yönetilir (id değil). `DirectionDto` yalnız açıklayıcı metadata 
 > birlikte deploy olur ve `CreativeDirectionCatalogTests` tarafından doğrulanır. Katalogu yazabilen bir API,
 > prod prompt'unun testlerin doğruladığı metinden sessizce ayrışmasına izin verirdi.
 
-**Sahiplik ayrımı** — seeder her açılışta mevcut satırların **içeriğini** koddan yeniden senkronlar;
+**Sahiplik ayrımı** — seeder her açılışta mevcut satırların **içeriğini** koddan yeniden senkronlar
+(`DisplayName`, `Description`, `SortOrder`, `DirectionSentence`, `Avoid`, `SurfaceMode`, `SubjectScale`);
 `IsActive`'e **dokunmaz**, çünkü aktiflik toggle'ı SuperAdmin'in alanı (aksi halde toggle bir sonraki
 restart'ta sessizce geri alınırdı). Kapak da aynı şekilde admin'in: yalnız upload/remove endpoint'lerinin
-malı (versiyonlu S3 anahtarı → CDN bayat kapak gösteremez). Tüm yön komutları
-`CacheTags.AiStudioDirections` düşürür.
+malı (versiyonlu S3 anahtarı → CDN bayat kapak gösteremez). İçeriği düzenleyen API olmadığı için
+`CreativeDirectionCatalogTests`'in koddaki literalleri doğrulaması gerçekten prod prompt'unu doğrular.
+Tüm yön komutları `CacheTags.AiStudioDirections` düşürür.
 
 **SuperAdmin ekranı** (`/platform/ai-studio-directions`): grid, kapak yükle/kaldır, aktif/pasif toggle —
 başka hiçbir alan düzenlenmez.
@@ -699,8 +727,8 @@ görseller **yılda en fazla bir kez** değişiyor → YAGNI. Yerine:
   yazma, kod/deploy yok. `Cache-Control: public, max-age=3600`.
 - **Frontend** — iki sabit public URL taşıyan bir signal; PrimeNG `p-compare` içinde `<app-dialog>` ile.
   `position="before"` **solda** render edilir, sıra ters çevrilmez. Otomatik açılma yalnız kullanıcı "bir
-  daha gösterme"yi işaretlemediyse (`ShowcaseDismissedFlag` + `injectLocalStorage()`); header'daki buton
-  her zaman yeniden açar.
+  daha gösterme"yi işaretlemediyse (`ShowcaseDismissedFlag` + `injectLocalStorage()`). Yeniden açan bir
+  kontrol **yok** — kutuyu işaretlemek tek yönlü kapıdır.
 
 ---
 
@@ -714,28 +742,35 @@ alt-gruba** bölünmüştür:
 - **`CanManageStoreOrSuperAdminPolicy`** — yalnız **`GET library`** ve **`GET assets/{id}/download`**.
 
 > **Grup politikası topluca genişletilemez — bu bir veri kaybı riskidir.** `DeleteAiStudioAssetCommand`,
-> `SetAiStudioAssetFavoriteCommand`, `LinkAiStudioAssetToProductCommand` ve
-> `RecordAiStudioAssetProductChangedCommand` handler'larında **sıfır** tenant mantığı vardır — izolasyonun
+> `SetAiStudioAssetFavoriteCommand` ve `LinkAiStudioAssetToProductCommand` handler'larında **sıfır**
+> tenant mantığı vardır — izolasyonun
 > tamamı global tenant filtresidir ve o filtre SuperAdmin için no-op'tur. Tek satırlık bir genişletme
 > SuperAdmin'e her kiracının ücretli görselini silme yetkisi verir. Create/edit/upscale handler'ları ise
 > `currentUser.TenantId!.Value` ile açıldığından 403 yerine **500** döner. Bölme bu yüzden rota bazındadır.
 
-| Method | Route | İş |
-| --- | --- | --- |
-| POST | `jobs` | Render işi kuyruğa al (multipart `file` + query skalerleri) — `.DisableAntiforgery()` |
-| POST | `jobs/from-product` | Ürün yolundan kuyruğa al: kaynak = `ProductImage`'ın `_source.webp` varyantı, sunucuda kopyalanır; tip kategoriden otomatik; StockOfficer kendi mağazasına kısıtlı |
-| POST | `jobs/edit` | Iterate-edit (`{ sourceAssetId, instruction }`): bitmiş görsele TEK talimat → tek varyasyon. Kanal/tür/sahne kaynaktan miras; ücret = o kanalın 1 varyasyonu. Kaynak S3'te kopyalanmaz |
-| POST | `jobs/upscale` | Print/4K (`{ sourceAssetId }`): AYNEN piksel büyütme. Sabit 1 kredi; upscale'in upscale'i 409 |
-| GET | `render-catalog` | Yeni render'ın ihtiyacı olan her şey: kanal kataloğu (`AiStudioChannelDto`) **+ izinli varyasyon aralığı** (`minVariations`/`maxVariations`). Taban `AiStudio:Render:MinVariationsPerJob`'tan gelir — prod **2**, Development **1** — ve create validator'ı da aynı değeri okur, böylece picker sunucunun reddedeceği bir sayı sunamaz. Picker'ın **varsayılanı tabandır** (tavan değil): en ucuz güvenli başlangıç seçili gelir, dört kredi harcamak açık bir tercih olur. Kanal listesi filtrelenmeden `All` döner, her satır `isSelectable` taşır — katalog aynı zamanda geçmiş bir asset'in şeklini/maliyetini çözer |
-| GET | `assets/{id}` | Tek asset özeti (imzalı URL + `Channel`) — edit modunun yenilemede kendini kurması için |
-| GET | `jobs/{id}` | İş durumu + varyasyon URL'leri; `VariationCount` da döner → FE `assets.length < variationCount` ile kısmi başarıyı gösterir |
-| GET | `jobs/active` | **Çağıranın devam eden işi**, yoksa **204**. Tenant değil **kullanıcı** kapsamlı (`CreatedBy`); terminal, `AwaitingSource` ve bütçesini aşmış işler dönmez |
-| GET | `library` (paged) | Varyasyon kütüphanesi (`favoritesOnly`, `creativeDirectionKey`, `createdByUserIds`, **`tenantId`** filtreleri). **`CanManageStoreOrSuperAdminPolicy`** — aşağı bak |
-| GET | `assets/{id}/download?format=` | Varyasyonu (opsiyonel resize) indir — **0 kredi**. **`CanManageStoreOrSuperAdminPolicy`.** `Downloaded` beğeni sinyali yalnız **çağıran görselin sahibiyse** yazılır (`currentUser.TenantId == asset.TenantId`) — küratör aday tararken kaynak kiracının beğeni oranına sahte oy basmasın diye |
-| DELETE | `assets/{id}` | Kütüphaneden sil (soft) |
-| PUT | `assets/{id}/favorite?isFavorite=` | Favori (hedef-durum, toggle değil → retry/sıra-bağımsız) |
-| POST | `assets/{id}/product-changed` | "Ürün bozuk çıktı" — yalnız analitik sinyal; bedava re-render YOK |
-| POST | `assets/{id}/link?productId=&replaceProductImageId=` | Varyasyonu ürün galerisine kopyala — **0 kredi**. Varsayılan ekleme (galeri doluysa 409); `replaceProductImageId` = "değiştir": yeni görsel seçilen slotu (aynı `DisplayOrder`) devralır, eski satır aynı SaveChanges'te silinir, eski S3 objeleri commit **sonrası** best-effort temizlenir. Sistem asla kendiliğinden silmez |
+Rotaların tam listesi [AiStudio.cs](../src/backend/Api/Endpoints/AiStudio.cs)'te. Yol adından
+çıkmayan kurallar:
+
+- **`GET render-catalog`** — yeni render'ın ihtiyacı olan her şey tek okumada: kanal kataloğu
+  (`AiStudioChannelDto`) **+ izinli varyasyon aralığı**. Taban `AiStudio:Render:MinVariationsPerJob`'tan
+  gelir (prod **2**, Development **1**) ve create validator'ı **aynı değeri** okur — picker sunucunun
+  reddedeceği bir sayı sunamaz. Picker'ın **varsayılanı tabandır, tavan değil**: en ucuz güvenli
+  başlangıç seçili gelir, dört kredi harcamak açık bir tercih olur. Kanal listesi filtrelenmeden `All`
+  döner (her satır `isSelectable` taşır) — katalog aynı zamanda geçmiş bir asset'in şeklini/maliyetini
+  çözer.
+- **`GET jobs/active`** — tenant değil **kullanıcı** kapsamlıdır (`CreatedBy`); iş yoksa **204**.
+  Terminal, `AwaitingSource` ve bütçesini aşmış işler dönmez.
+- **`GET jobs/{id}`** — `VariationCount`'u da döndürür; FE kısmi başarıyı `assets.length <
+  variationCount` ile gösterir.
+- **`GET assets/{id}/download`** — `Downloaded` beğeni sinyali yalnız **çağıran görselin sahibiyse**
+  yazılır (`currentUser.TenantId == asset.TenantId`): küratör aday tararken kaynak kiracının beğeni
+  oranına sahte oy basamaz.
+- **`PUT assets/{id}/favorite`** — hedef-durum, toggle **değil** → retry ve sıra bağımsız.
+- **`POST assets/{id}/link`** — varsayılan ekleme (galeri doluysa 409); `replaceProductImageId` ile
+  "değiştir": yeni görsel seçilen slotu (aynı `DisplayOrder`) devralır, eski satır aynı SaveChanges'te
+  silinir, eski S3 objeleri commit **sonrası** best-effort temizlenir. **Sistem asla kendiliğinden
+  silmez.**
+- **`POST jobs`** multipart olduğu için `.DisableAntiforgery()` taşır (§9).
 
 > **`library`'nin `tenantId` filtresi yalnız daraltır.** SuperAdmin için global filtre no-op olduğundan
 > tenant seçilmemişken tüm kiracıların satırları döner. İki yüklem AND'lenir
@@ -743,9 +778,6 @@ alt-gruba** bölünmüştür:
 > gönderirse **sıfır satır** alır. `IsSuperAdmin` dalı yoktur — kural **yapısal** olarak sağlanır.
 > `TenantName` de handler'ın `paged.Map` sınırında SuperAdmin dışında `null`'lanır: kablo sözleşmesi alanı
 > taşıyamaz bile.
-
-**Export formatları** — `Original`, `Web2048`, `Web1024`, `Social1080`, `Preview512`, `Thumbnail256`
-(6 boyut, resize 0 kredi).
 
 **Recipe-reuse ("bu tarzda üret")** — library item → `recipeFrom` query + thumb state ile create sayfası →
 `SourceRecipeAssetId`. Ekstra endpoint yok, mevcut create akışını kullanır.
@@ -768,23 +800,17 @@ onayından geçer. `Kind=Upscale` + `SourceAssetId` (edit'in kolonları paylaş�
 model `AiStudio:FalAi:UpscaleModelId` (default `fal-ai/seedvr/upscale/image`, ≈$0.001/MP), hedef
 `UpscaleTargetLongEdge` (4096 px ≈ 300 DPI'da ~34 cm). DTO `IsUpscale` taşır (rozet + buton gizleme).
 
-**Create sayfası — galeri-öncelikli düzen.** Üç bölge: **üst şerit** (kaynak · kanal · adet 1-4 — ürün tipi
-seçici YOK), **merkez galeri** (büyük kapaklı yaratıcı yön galerisi) ve **yapışkan alt eylem çubuğu**
-(serbest metin + maliyet + Üret). İş yaşarken merkez galeri sonuçlara döner: kanal-oranlı iskelet kartlar →
-sonuç kartları. Sonuç kartında **"Yeniden üret" menüsü** — dört preset (Benzerini üret / Daha cesur / Daha
-sade / Farklı açı), her biri kimlik-kilitli ve **ücretli**, `jobs/edit`'ten geçer — ayrı **"Ürün bozuk
-çıktı"** yalnız analitik. Başlıktaki "?" rehber drawer'ını açar. Edit modu tek talimat kartına iner;
-reproduce modunda galeri gizlenir.
+**Create sayfası — iki bölme (`ai-studio.html`), ve dördü de bilinçli:** **sayfanın kendisi asla kaymaz**,
+iki bölme kendi içinde ayrı ayrı kayar · maliyet + "Üret" ayar rayının **dibine sabitlenmiştir**, çünkü
+ayar gövdesi kaysa da ödeme yapan eylem kaybolmamalı · mobilde tek sütuna inerken **yaratıcı sahne öne
+alınır** (`order-1`), çünkü yaratıcı seçim ekranın kendisidir ve form alanları sonra gelir · **ürün tipi
+seçici yoktur** — tipi kategori ya da planlayıcı belirler (§4). Kısmi teslimde uyarı bandı doğru manuel
+yolu adlandırır; tek tıklık bir "kalanları tekrar dene" bilerek yok (§12).
 
-**Kütüphane frontend'i** — paged galeri, per-item indirme menüsü, sil, ürüne bağla, favori yıldız overlay'i
-(optimistic `favoriteOverrides` Map signal'i, `groupBy → debounceTime → switchMap` per-item debounce),
-"bu tarzda üret" + "Düzenle" + "4K". İndirme `HttpClient` blob ile yapılır (auth cookie taşınsın diye;
-üretilen istemci binary yanıtı metin olarak tipler — bkz. [API-CLIENT.md](API-CLIENT.md)).
-
-**İndirme menüsü** paylaşılan bir bileşendir (`features/ai-studio/download-menu`): sayfa başına **tek
-örnek**, tetikleyici `downloadMenu().open(event, assetId, filenameStem?)` çağırır — sonsuz kaydırmada kart
-başına ayrı popup DOM'u şişirmesin diye. `AiStudioClient`'a doğrudan bağımlı olduğu için `shared/ui/`
-değil `features/ai-studio/` altında.
+**Kütüphane frontend'i** — paged galeri. Yıldız hem burada hem İlham Galerisi'nde
+`injectOptimisticFavorites` üzerinden gider: yazımlar **satır başına** gruplanır, yoksa bir karonun
+tıklaması komşusunun debounce sayacını sıfırlar. İndirme `HttpClient` blob ile yapılır (auth cookie
+taşınsın diye; üretilen istemci binary yanıtı metin olarak tipler — bkz. [API-CLIENT.md](API-CLIENT.md)).
 
 ### Kütüphanenin ikinci kitlesi — SuperAdmin küratör
 
@@ -792,9 +818,8 @@ Aynı sayfa, iki rol. `/ai-studio/library` `canManageStoreOrSuperAdminGuard` ile
 genişledi, daraltma çocuklara indi — create ve ilham galerisi `canManageStoreGuard`'da kaldığından
 **SuperAdmin create sayfasına asla ulaşamaz** (guard `UrlTree` döndürür → `/home`). Küratör modunda:
 
-- **Filtreler:** `<app-tenant-autocomplete>` + `<app-user-filter>` (ürün listesindeki desenin aynısı).
-  Tenant değişimi kullanıcı filtresini **tek model yazımında** temizler. Bu beş bileşen `features/products/`
-  altından `shared/ui/`'ye taşındı — ikinci tüketici `shared/`'ı hak ettirdi.
+- **Filtreler:** `<app-tenant-autocomplete>` + `<app-user-filter>`, ürün listesiyle paylaşılan `shared/ui/`
+  bileşenleri. Tenant değişimi kullanıcı filtresini **tek model yazımında** temizler.
 - **Rozetler:** asset id (`#123`) + tenant adı, sol-üst `pointer-events-none` yığınında (zoom tıklamasını
   yutmasınlar diye).
 - **Kart aksiyonları:** görüntüle + indir + **"İlhama ekle"**. Favori/düzenle/4K/bu-stilde-üret/
@@ -809,14 +834,28 @@ SuperAdmin'in kütüphaneden seçip tüm kiracılara sunduğu görseller. Kuyumc
 üret" der, tarif **kendi ürün fotoğrafına** uygulanır — recipe-reuse yolunun platform-sahipli ikizi, normal
 kredi ücretiyle.
 
-**Kaynak asla açıklanmaz, ve bu bir kural değil tip sistemidir.** Tenant'ın eriştiği
-`AiStudioInspirationDto`'da kaynak alanı **hiç yoktur** — ne tenant, ne asset id, ne kaynak fotoğraf URL'i.
+**Kaynağın KİMLİĞİ asla açıklanmaz, ve bu bir kural değil tip sistemidir.** Tenant'ın eriştiği
+`AiStudioInspirationDto`'da kimlik alanı **hiç yoktur** — ne kaynak tenant, ne tenant adı, ne asset id.
 Küratörlük ekranı ayrı bir `AiStudioInspirationAdminDto` okur. Tek DTO'da koşullu null'lanan bir alan, bir
-gözden geçirme kayması uzaklıkta sızıntı olurdu.
+gözden geçirme kayması uzaklıkta sızıntı olurdu. **Oraya kimlik alanı eklenmez.**
+
+> [!IMPORTANT]
+> **Kaynak FOTOĞRAF ise açıklanır — ve bedeli yukarıda ödenir.** `SourceUrl` tenant galerisine ulaşır:
+> kuyumcu "bu görünümü alabilir miyim" sorusunu ancak neyden başladığını görerek yanıtlar. Ham ürün karesi
+> tezgâh, komşu stok, el ya da etiket taşıyabildiği için bu yalnız **her promote edilebilir asset bizimken**
+> savunulabilir — ve o, `AiStudioInspirationOptions.ShowcaseTenantId` ile promote'un **önkoşuludur**
+> (`AiStudioInspirationErrors.NotShowcaseTenant`, 409), küratörün doğru satıra tıklama alışkanlığı değil.
+> **`null` kapalı düşer:** yapılandırılmamış bir dağıtım hiçbir şeyi promote edemez — "unset = herkes"
+> olsaydı unutulmuş bir config satırı tam da bu özelliğin engellemek için var olduğu şeyi yapardı. Liste
+> değil **tek** tenant: ikincisi tek kural altında iki set kaynak fotoğraf yayınlamak olurdu ve galeride
+> hiçbir şey ikisini ayırmaz.
+>
+> **İkisi tek mekanizmadır.** Seçeneği genişletmek, yabancıların ham fotoğraflarını sessizce ve
+> platform çapında yeniden yayınlar. Biri diğeri olmadan değiştirilemez.
 
 | Entity | Taban | Alanlar |
 | --- | --- | --- |
-| `AiStudioInspiration` | `FullAuditableEntity<int>` — **`ITenantEntity` DEĞİL**, platforma ait | `AssetKey` (platformun kendi S3 kopyası) · köken: `SourceTenantId`, `SourceAssetId` (düz skaler, **FK yok**) · tarif: `CreativeDirectionKey`, `RecipeJson`, `ComposedPrompt`, `ModelId`, `Seed`, `Channel`, `Tier`, `JewelryType`, `Angle` · küratörlük: `Title` (opsiyonel), `Note`, `IsActive` · `UseCount`. **Manuel sıra kolonu bilerek yok** — yalnızca en-çok-kullanılan sıralamasında eşitlik bozabilirdi, ki bunu `Id` zaten kimseye elle mutlak sayı saydırmadan yapıyor; kullanım biriktiği anda da tamamen etkisizleşip küratörlük ekranında hiçbir şey yapmayan bir kontrol bırakırdı |
+| `AiStudioInspiration` | `FullAuditableEntity<int>` — **`ITenantEntity` DEĞİL**, platforma ait | `AssetKey` (platformun kendi S3 kopyası) + `SourceAssetKey?` (kaynak ürün fotoğrafının **ikinci** platform kopyası; orijinali kiracının kendi prefix'inde ve silinebilir olduğu için işaret edilmez. Bu kolondan önce promote edilmiş satırlarda ve kaynak job'ın key'i yoksa null — kart onsuz da tamdır, backfill yok) · köken: `SourceTenantId`, `SourceAssetId` (düz skaler, **FK yok**) · tarif: `CreativeDirectionKey`, `RecipeJson`, `ComposedPrompt`, `ModelId`, `Seed`, `Channel`, `Tier`, `JewelryType`, `Angle` · küratörlük: `Title` (opsiyonel), `Note`, `IsActive` · `UseCount`. **Manuel sıra kolonu bilerek yok** — sıralamayı `UseCount` + `Id` belirler, elle bir sayı kullanım biriktiği anda etkisizleşip küratörlük ekranında ölü bir kontrol bırakırdı |
 | `AiStudioInspirationFavorite` | Taban sınıf yok, `ITenantEntity` | Bileşik PK `(TenantId, InspirationId)` + `FavoritedAt`. Çift kimliğin kendisi → "tenant başına tek yıldız" handler kontrolü değil **DB garantisi**; yıldız kaldırma hard delete |
 
 **Görsel kopyalanır, referans verilmez.** `IAiStudioAssetService.CopyToInspirationAsync` sunucu tarafı S3
@@ -832,24 +871,25 @@ silme ya galeriyi uçururdu ya silmeyi bloklardı).
 > **düzenlenebilir alan** olarak gösterilir, komut (temizlenmiş olabilecek) değeri ilhamın **kendi**
 > `RecipeJson`'ına yazar, runner asla kaynak asset'in tarifine geri düşmez.
 
-**Endpoint'ler** — `/api/ai-studio/inspirations`, iki politika alt-grubu:
+**Endpoint'ler** — `/api/ai-studio/inspirations`
+([AiStudioInspirations.cs](../src/backend/Api/Endpoints/AiStudioInspirations.cs)), iki politika alt-grubu:
+okuma ve yıldız `CanManageStore`, küratörlüğün tamamı `SuperAdmin`. Yol adından çıkmayan kurallar:
 
-| Politika | Method | Route | İş |
-| --- | --- | --- | --- |
-| `CanManageStore` | GET | `""` | Galeri (paged). Varsayılan sıra `UseCount desc, Id desc` — eşitlikte en yeni önce; `creativeDirectionKey` + `favoritesOnly`; yalnız `IsActive` |
-| `CanManageStore` | PUT | `{id}/favorite` | Çağıran kiracı için yıldızla/kaldır (idempotent, hedef-durum) |
-| `SuperAdmin` | POST | `""` | **Promote** → 201 + id; 409 `AlreadyPromoted` |
-| `SuperAdmin` | GET | `curation` | Küratörlük listesi (de-liste edilenler dahil) — kaynağı adlandırmaya izinli **tek** yüzey |
-| `SuperAdmin` | PUT | `{id}` | Başlık ve iç not — ikisi de opsiyonel, boş göndermek temizler. Görsel ve tarif promote'tan sonra **değişmez** — değiştirmek, o satırdan zaten üretmiş kuyumculara gösterileni sessizce başkalaştırırdı |
-| `SuperAdmin` | POST | `{id}/set-active` | Yayınla/gizle. De-liste edilen satır galeriden düşer ama **çözülebilir kalır** — o an render eden iş ödediği görünümü alır |
-| `SuperAdmin` | DELETE | `{id}` | Soft delete. S3 objesi **bilerek bırakılır**: geri alınabilen bir satır, altından silinmiş objeyle bozuk görsel olarak geri gelirdi |
+- **Galeri sorgusu** — varsayılan sıra `UseCount desc, Id desc` (eşitlikte en yeni önce), yalnız `IsActive`.
+  `creativeDirectionKey` + `favoritesOnly` + `recentOnly` **birleşir**, birbirinin yerine geçmez.
+- **`curation`** kaynağı adlandırmaya izinli **tek** yüzeydir; de-liste edilenleri de listeler.
+- **Güncelleme yalnız başlık ve iç nottur** (boş göndermek temizler). Görsel ve tarif promote'tan sonra
+  **değişmez** — değiştirmek, o satırdan zaten üretmiş kuyumculara gösterileni sessizce başkalaştırırdı.
+- **De-liste edilen satır galeriden düşer ama çözülebilir kalır** — o an render eden iş ödediği görünümü alır.
+- **Silme soft'tur ve S3 objesi bilerek bırakılır**: geri alınabilen bir satır, altından silinmiş objeyle
+  bozuk görsel olarak geri gelirdi.
 
 **"Bunun gibi üret" paralel bir işaretçidir.** `?recipeFrom=` bir `AiStudioAsset` id'sini tenant kapsamlı
 çözer, yani bir kiracı başkasının asset'ini çözemez. İlham yolu kendi işaretçisini alır:
 `AiStudioJob.SourceInspirationId` (düz skaler, FK yok). Yön çözümlemenin ve
-`LoadReproduceRecipeAsync`'in **ilk** dalı ilhamdan okur; kaynak asset hiç sorgulanmaz, hiçbir DTO'ya
-girmez. Validator ikisini **karşılıklı dışlar** — istemci birleşim tipiyle engelliyor, telde bunu
-engelleyen tek yer burasıdır.
+`LoadReproduceSourceAsync`'in **ilk** dalı ilhamdan okur; kaynak asset hiç sorgulanmaz, hiçbir DTO'ya
+girmez. İkisini `AiStudioJobRecipe.From` **karşılıklı dışlar** (`ConflictingRecipeSources`, §4) — telde
+bunu engelleyen tek yer orası, validator'da böyle bir kural yok.
 
 **`UseCount`** `CreateAiStudioJobCommandHandler`'da **commit sonrası** blokta `ExecuteUpdateAsync` ile
 atomik artırılır. Başka hiçbir noktada değil: galeri okumasında artırmak sonsuz kaydırmada her ziyarette
@@ -866,28 +906,28 @@ artış**, varyasyon başına değil.
 **Frontend, üç yüzey:**
 
 - **Tenant galerisi** (`/ai-studio/inspirations`) — kütüphaneyle aynı iskelet (`TableState` + sonsuz
-  kaydırma + `ImagePreview`), iyimser favori, kart başına iki aksiyon (yıldız + "Bunun gibi üret"). Asset id,
+  kaydırma + `ImagePreview`), iyimser favori, kart başına iki aksiyon (yıldız + "Bunun gibi üret") ve
+  altında kaynak fotoğrafın küçük resmi (kütüphane kartındakiyle **aynı** bileşen ve aynı etiket). Asset id,
   tenant adı, oluşturan, sil, 4K, ürüne-bağla **yok**.
+  - **"Yeni eklenenler" kayan bir penceredir** (`AiStudioInspiration.RecentWindow`, 30 gün), takvim ayı
+    değil — ay bazlı bir görünüm ayın 1'inde kendini boşaltır ve tam da yeni ziyaretçiler gelirken boş
+    kalır. Var olma sebebi: en-çok-kullanılan sıralaması kemikleşir (üstteki üstte olduğu için kullanılır),
+    yani yeni küratörlenen bir görünüm sıfır kullanımla en sona düşer ve hiç görülmez. Yeniliğin
+    popülerliği geçtiği **tek** yüzey burasıdır.
   - **Tek kontrol satırı, filtre paneli yok:** görünüm anahtarı (`Tümü · Yeni eklenenler · Favorilerim`,
-    `p-selectbutton`) + sahne seçici. Açılır-kapanır panel bilerek kaldırıldı — tek bir seçiciyi gizleyebilen
-    bir panelin içine koymak tören, ve seni boş bir görünümde bırakabilen kontrol kaybolan şey olamaz.
-    Görünüm **filtre kriterlerinde değil kendi signal'inde**: "Temizle" seni başka bir görünüme atmamalı ve
-    görünüm seçmek aktif-filtre rozetini yakmamalı. `params` reaktif bir computed olduğundan signal'i orada
-    okumak yeniden çekmeye yeter.
-  - **Kullanım sayısı kartlarda gösterilmez** — genç bir galeride sayaç, özelliğin aleyhine reklamdır. Yerine
-    **ilk üç karta sıra rozeti** (1·2·3), yalnız o kartın `useCount > 0` olduğunda: sıfırdayken sıra
-    sadece en-yeni-önce olduğu için madalya kurgu olurdu. Rozet sayıyı gizleyip sıralamayı gösterir — sayacı
-    saklama kararıyla "en çok kullanılan başta" mesajını aynı anda tutmanın tek yolu.
+    `p-selectbutton`) + sahne seçici. Seni boş bir görünümde bırakabilen bir kontrol açılır-kapanır panelin
+    içine saklanamaz. Görünüm **filtre kriterlerinde değil kendi signal'inde**: "Temizle" seni başka bir
+    görünüme atmamalı ve görünüm seçmek aktif-filtre rozetini yakmamalı. `params` reaktif bir computed
+    olduğundan signal'i orada okumak yeniden çekmeye yeter.
+  - **Kullanım sayısı kartlarda gösterilmez** — genç bir galeride sayaç, özelliğin aleyhine reklamdır.
+    Yerine **ilk üç karta sıra rozeti** (1·2·3), yalnız o kartın `useCount > 0` olduğunda: sıfırdayken sıra
+    sadece en-yeni-öncedir, madalya kurgu olurdu.
 - **Küratörlük ekranı** (`/platform/ai-studio-inspirations`, sınıf `AiStudioInspirationAdmin` — tenant
   bileşeninden farklı ad, import'lar belirsizleşmesin): tablo düzeni, çünkü iş satırlar arası köken/kullanım
   taramaktır. Küçük resim, başlık, sahne, kullanım sayısı, kaynak kiracı + asset id, yayın anahtarı,
   düzenle/sil.
 - **Promote diyaloğu** (`library/promote-dialog`) — tek tüketicisi olduğu için `shared/` değil kütüphanenin
   yanında. Başlık + iç not + **serbest metin gözden geçirme alanı**.
-
-**Menü:** SuperAdmin'in AI Studio girişleri "Platform Yönetimi"nden çıkıp kendi üst düzey **"AI Studio"**
-grubuna toplandı (`key: 'ai-studio'`): Kütüphane · İlham Galerisi · Yönlendirmeler · İstatistikler. Tenant
-navigasyonu değişmedi.
 
 ---
 
@@ -905,8 +945,9 @@ sabitlenir — ortada yapılan bir config değişikliği tek işi iki satıcıya
 | --- | --- |
 | `EditModelFor(tier)` · `UpscaleModelId` | Aktif sağlayıcının model id'si. Runner bunu **sağlayıcıya sorar**, bir satıcının options bölümüne uzanmaz — damgalanan model ile çalışan model ayrışamaz |
 | `PrepareSourceAsync(imageUrl)` | Kaynağın **hangi biçimde seyahat edeceğine sağlayıcı karar verir**: varsayılan yolda presigned URL aynen geçer (tek bayt sunucudan geçmez), cutout açıksa bellekteki PNG. Dönen `ProviderImageInput` `IAsyncDisposable` |
-| `GenerateVariationsAsync(inputs, specs)` | Spec başına bir çıktı, **spec sırasında**; kısmi başarı çağıranın |
+| `GenerateVariationsAsync(inputs, specs)` | Spec başına bir çıktı, **spec sırasında**; kısmi başarı çağıranın. `inputs` modelin image-input **dizisi**: bugün ürün fotoğrafı + (reproduce'de) sahne referansı; aynı seam ileride çoklu ürünü de taşır |
 | `UpscaleAsync(imageUrl)` | Print/4K piksel büyütme — içerik birebir korunur |
+| `VendorCreditsUsed` | Bu **instance**'ın satıcıya yaptırdığı harcama, satıcının kendi biriminde; raporlamayan satıcıda null. Instance toplamı olabilmesinin sebebi scoped olması — Hangfire iş başına bir scope açar, yani instance işten uzun yaşamaz. İş bitince okunur (`AiStudioJob.VendorCredits`) |
 
 ### Üç implementasyon
 
@@ -922,15 +963,9 @@ tutar: eşzamanlı fan-out ve throw'da kardeş stream'lerin dispose'u, çift fat
 data URI, ranged header probe. Satıcıya özel olan **yalnız** `IAiImageDialect`: model id'leri, üç
 operasyonun gövdeleri, submit ve poll.
 
-| | fal.ai | kie.ai |
-| --- | --- | --- |
-| Auth | `Authorization: Key <k>` | `Authorization: Bearer <k>` |
-| Submit | `POST {BaseUrl}/{modelId}` — model **URL yolunda** | `POST /api/v1/jobs/createTask`, model **body'de** |
-| Handle | `{status_url, response_url}` | `{data:{taskId}}` |
-| Poll | `GET status_url` → `COMPLETED` → **ikinci hop** `GET response_url` | `GET /api/v1/jobs/recordInfo?taskId=` — tek okuma |
-| Durumlar | `IN_QUEUE`/`IN_PROGRESS`/`COMPLETED` | `waiting`/`queuing`/`generating`/`success`/**`fail`** |
-| Sonuç | `{images:[{url}]}` veya `{image:{url}}` | `resultJson` — **çift kodlanmış JSON string** |
-| Hata sinyali | HTTP status | **HTTP hep 200**; gerçek durum gövdedeki `code` |
+İki lehçenin tel biçimleri (`FalAiDialect` / `KieAiDialect`) neredeyse hiçbir eksende örtüşmez — auth
+şeması, modelin nerede taşındığı, handle, poll'ün kaç hop olduğu, durum sözlüğü, sonucun şekli. Ortak
+varsayım aramak yerine her birini kendi dosyasında oku.
 
 > **kie'nin üç tuzağı**, üçü de canlı API'ye karşı doğrulandı ve `KieAiDialectTests` ile sabitlendi:
 > **(1)** hatalar HTTP 200 ile gelir (geçersiz key `200` + `{"code":401}`), yani `IsSuccessStatusCode`
@@ -945,20 +980,17 @@ raporlanıyor ve kredi o süre boyunca tutuluyordu. Artık kesin statüler (400/
 
 ### Model-başına istek profilleri
 
-`ImageModelCatalog` **(vendor, modelId)** çiftine göre çözer. **Nano Banana 2 her iki satıcıda da tek edit
-modelidir ve iki tier'i de karşılar** — ayrım kendi `resolution` kovasında (2K/1K), iki farklı modelde
-değil. Bu yüzden DI'a satıcı başına **tek** profil kayıtlı:
+Gövdenin model-özel yarısı (girdi alanının adı, boyut kovası, prompt tavanı, seed/güvenlik alanları)
+`IImageModelProfile` implementasyonlarındadır; `ImageModelCatalog` **(vendor, modelId)** çiftine göre çözer.
+**Nano Banana 2 her iki satıcıda da tek edit modelidir ve iki tier'i de karşılar** — ayrım kendi
+`resolution` kovasında (2K/1K), iki farklı modelde değil, dolayısıyla DI'a satıcı başına **tek** profil
+kayıtlıdır.
 
-| Profil | DI | Girdi anahtarı | Boyut | Ekstra |
-| --- | --- | --- | --- | --- |
-| `FalNanoBananaEditProfile` (`nano-banana*`) | **kayıtlı** | `image_urls` | `resolution` 2K/1K | `seed`, `safety_tolerance`, ayrı `system_prompt` |
-| `KieNanoBanana2Profile` (`nano-banana-2`) | **kayıtlı** | **`image_input`** | `resolution` 2K/1K | prompt ≤20000 |
-| `FalMaiImageEditProfile` (`mai-image*`) | rafta | `image_urls` | model seçer | 4:5 yok → 3:4 |
-| `KieNanoBananaEditProfile` (`google/nano-banana-edit`) | rafta | `image_urls` | **yok** | prompt ≤5000 |
-
-> **"Rafta"** = sınıf ağaçta duruyor ve testleri koşuyor ama DI'a **kayıtlı değil**. Şeması canlı API'ye
-> karşı doğrulanmış, geri dönmek tek satır kayıt + config demek. Kayıtlı olmadığı için `Resolve` o id'de
-> `null` döner ve sağlayıcı yanlış gövde kurmak yerine **temiz hata** verir.
+> **Ağaçtaki her profil kayıtlı değildir.** Emekliye ayrılmış modellerin profilleri (MAI, eski
+> `google/nano-banana-edit`) sınıf olarak duruyor ve testleri koşuyor ama DI'a **kayıtlı değil** — şemaları
+> canlı API'ye karşı doğrulanmış, geri dönmek tek satır kayıt + config. Kayıtlı olmadığı için `Resolve` o
+> id'de `null` döner ve sağlayıcı yanlış gövde kurmak yerine **temiz hata** verir. Ekleyen, kaydı
+> `AiStudioServiceExtensions`'a yazmayı unutursa sessiz bir bozulma değil bu hatayı görür.
 
 > **Çakışma tuzağı.** İki satıcının da id'si "nano-banana" içerir; yalnız aileye bakan bir eşleşme kie'nin
 > modeline **fal şeklinde gövde** kurardı. Profiller bu yüzden `Vendor` etiketi taşır
@@ -969,16 +1001,11 @@ değil. Bu yüzden DI'a satıcı başına **tek** profil kayıtlı:
 
 ### Konfig
 
-| Bölüm | İçerik |
-| --- | --- |
-| `AiStudio:Provider` | `Stub` / `FalAi` / `KieAi` — **hot-reload**, sonraki işte geçerli |
-| `AiStudio:Queue` | `PollIntervalSeconds`, `PollTimeoutSeconds`, `UpscaleTargetLongEdge`, `SkipBackgroundRemoval` |
-| `AiStudio:FalAi` | `BaseUrl`, `ApiKey`, `SocialModelId`, `PremiumModelId`, `BackgroundRemovalModelId`, `UpscaleModelId`, `SafetyTolerance` |
-| `AiStudio:KieAi` | aynı alanlar |
-
-`Queue` bölümü **satıcı-nötrdür ve bilinçli olarak paylaşılır**: bunlar bizim hattımızı tarif eder, bir
-satıcının wire protokolünü değil. Her satıcıya kopyalansaydı `Provider`'ı çevirmek özenle ayarlanmış bir
-timeout'u sessizce değiştirebilirdi.
+`AiStudio:Provider` **hot-reload**'dur — değişiklik sonraki işte geçerli olur, koşan işi bölmez (sağlayıcı
+scoped). Her satıcının kendi bölümü yalnız kendi bağlantısını, model id'lerini ve satıcıya özel knob'larını
+taşır; `Queue` bölümü ise **satıcı-nötrdür ve bilinçli olarak paylaşılır**: bunlar bizim hattımızı tarif
+eder, bir satıcının wire protokolünü değil. Her satıcıya kopyalansaydı `Provider`'ı çevirmek özenle
+ayarlanmış bir timeout'u sessizce değiştirebilirdi.
 
 **API anahtarları client-default header DEĞİLDİR** — her lehçe kendi anahtarını istek-başına ekler (options
 sıcak okunur; default header client kurulurken sabitlenir). İndirme/probe **ayrı, kimliksiz** bir
@@ -1001,16 +1028,21 @@ ayırma bunu yapısal garanti hâline getirir.
 
 `IAiStudioAssetService` → `AiStudioAssetService`, S3-backed.
 
-- **Key şeması:** `{prefix}/{tenantId}/{jobId}/source.webp` ve `.../{index}.webp`; ilham kopyaları
-  `{prefix}/inspirations/{guidv7}.webp`. Prefix `aws.S3.AiStudioKeyPrefix` (default `ai-studio`) —
-  `inspirations/` öneki iş anahtarlarıyla çakışamaz (onlar sayısal tenantId ile başlar).
+- **Key şeması:** işler `{prefix}/{tenantId}/{jobId}/source.webp` ve `.../{index}.webp`; platformun kendi
+  kopyaları `{prefix}/inspirations/…` ve `{prefix}/scenes/{directionKey}/…`. Prefix
+  `aws.S3.AiStudioKeyPrefix` (default `ai-studio`) — platform önekleri iş anahtarlarıyla **çakışamaz**,
+  çünkü iş anahtarları sayısal tenantId ile başlar.
 - `UploadSourceAsync` — paylaşılan `ImageDecoder` ile validate + normalize (EXIF-strip), Q90 + 2048px cap
-  (product source ile birebir aynı standart). `UploadVariationAsync`, `DownloadResizedAsync` (Q85),
-  `PutAsync`, `CopySourceAsync`, `CopyToInspirationAsync`. `DownloadAsync` **private**.
+  (product source ile birebir aynı standart). `UploadVariationAsync`, `ExportForDownloadAsync` (indirmenin
+  tek JPEG'i), `CopySourceAsync`, `CopyToInspirationAsync`, `UploadDirectionCoverAsync`, `DeleteAsync`.
+  **İki okuma yolu ayrıdır:** `FetchAsync` baytları depodaki hâliyle verir (WebP, decode yok, ikinci
+  kayıplı nesil yok) ve yalnız kendi servislerimize uzanan iç hatlar içindir — ürün galerisine kopyalama
+  gibi; insana giden her şey `ExportForDownloadAsync`'ten geçer.
 - **Paylaşılan görsel çekirdeği:** decode/validate/encode `Infrastructure/Services/Images/` altında —
   `ProductImageService` ile bire bir aynı kod yolu.
-- **Hata teşhisi:** `PutAsync` hataları `AiStudioErrors.StorageFailed(operation, exception)` döner → S3
-  nedeni job'un `FailureReason`'ına ve log'a yazılır, **API cevabına çıkmaz.**
+- **Hata teşhisi:** `PutAsync` hataları `AiStudioErrors.StorageFailed(operation)` döner — kod yalnız hangi
+  adımın düştüğünü taşır; ham SDK istisnası (bucket adı, ARN, request id) depolama adaptörünün yapısal
+  log'unda kalır, **API cevabına çıkmaz.**
 - **URL'ler:** `GetAssetUrl` → CloudFront imzalı URL (browser teslimi, CDN caching);
   `GetExternalDownloadUrl` → 15 dk TTL'li S3 presigned GET (harici servisler için, CF'ten bağımsız).
 
@@ -1018,12 +1050,16 @@ ayırma bunu yapısal garanti hâline getirir.
 
 ## 9. Cross-Cutting
 
-- **Güvenlik:** job/channels/favorite/link → `CanManageStorePolicy`; `library` + `download` →
-  `CanManageStoreOrSuperAdminPolicy` (§6); paket/yön/ilham CRUD → `SuperAdminPolicy`; bakiye/defter →
-  `TenantAdminOrSuperAdminPolicy`. Tenant izolasyonu global query filter ile otomatik. `[FromForm]` create
-  endpoint'i `.DisableAntiforgery()`. `/hangfire` sadece SuperAdmin.
-- **Cache:** `CacheTags`'te `CreditWallet`, `CreditPackages`, `AiStudioDirections` (dil-bazlı partition +
-  imzalı thumbnail URL'i nedeniyle UTC gece-yarısına bağlı TTL). Kütüphane ve İlham Galerisi
+- **Güvenlik:** tenant izolasyonu global query filter ile otomatiktir — handler'larda tenant mantığı
+  aramayın, **yoktur** (rota bazlı politika bölmesinin sebebi de bu: §6). `[FromForm]` taşıyan her endpoint
+  `.DisableAntiforgery()` ister. `/hangfire` sadece SuperAdmin.
+- **Hız limiti:** iş yaratan **dört** rota da (`jobs`, `jobs/from-product`, `jobs/edit`, `jobs/upscale`)
+  `AiGenerationRateLimitPolicy` taşır → dakikada 15, aşınca **429**. Partition **tenant'tır** (faturalama
+  birimi; bu rotalar `CanManageStore` olduğu için claim'de her zaman tenant var), IP değil. Bakiye tek
+  başına yeterli fren değil: bir script mevcut bakiyeyi kredi-maliyetli, GPU'lu kuyruğa dakikalar içinde
+  boşaltabilir.
+- **Cache:** `CacheTags`'te yalnız `CreditPackages` ve `AiStudioDirections` (dil-bazlı partition + imzalı
+  thumbnail URL'i nedeniyle UTC gece-yarısına bağlı TTL). Cüzdan, kütüphane ve İlham Galerisi
   **önbelleklenmez** (§6.1).
 - **Lokalizasyon:** hata kodları + statik UI etiketleri 6 dosyada (`AppTranslations.{tr,en,de}.json` +
   `i18n/{tr-TR,en-US,de-DE}.json`). Yön adları backend'de `AiStudio.Direction.{key}.*` ile lokalize.
@@ -1040,10 +1076,8 @@ DbSet'ler: `CreditPackages`, `CreditLots`, `CreditTransactions`, `AiStudioJobs`,
 Konfigürasyonlar [Data/Configurations/](../src/backend/Infrastructure/Data/Configurations/); seeder'lar
 `DatabaseSeeder`'da kayıtlı.
 
-Şemayı bugünkü hâline getiren migration'lar [Data/Migrations/](../src/backend/Infrastructure/Data/Migrations/)
-altında (`AiStudioDirectionEngine` · `AiStudioCreditRepricing` · `AiStudioCreditsDecimalBalance` ·
-`AiStudioDropVariationIntent` · `AiStudioIterateEdit` · `AiStudioInspirationGallery`). Not edilmeye değer
-tek şey **`AiStudioInspirationGallery`**: `SourceTenantId`/`SourceAssetId`/`SourceInspirationId` için
+Migration'lar [Data/Migrations/](../src/backend/Infrastructure/Data/Migrations/) altında. Şemada
+koddan okunamayan tek karar ilham galerisininki: `SourceTenantId`/`SourceAssetId`/`SourceInspirationId` için
 **FK üretilmez** (bilerek — tenant silme galeriyi uçurmasın, asset purge ilhamı kırmasın) ve iki indeks
 kurar: galerinin tek sıcak sorgusu için `{IsActive, CreativeDirectionKey, UseCount DESC}` ve "iki kez
 promote"yi DB garantisine çeviren filtreli unique `{SourceAssetId}`
@@ -1061,29 +1095,18 @@ bir indeks isterdi — el küratörlüğündeki bir galeri onlarca-birkaç yüz 
 
 ## 11. Konfigürasyon
 
-```jsonc
-// appsettings.json (commit edilebilir, secret YOK)
-"AiStudio": {
-  "Provider": "Stub",                 // "FalAi" | "KieAi"
-  "WelcomeCredit": { "Enabled": true, "Credits": 100, "ValidityDays": 30 },
-  "FalAi": {
-    "BaseUrl": "https://queue.fal.run",
-    "SocialModelId": "fal-ai/nano-banana-2/edit",
-    "PremiumModelId": "fal-ai/nano-banana-2/edit",
-    "BackgroundRemovalModelId": "fal-ai/birefnet/v2",
-    "SkipBackgroundRemoval": true,   // VARSAYILAN: cutout atlanır, kaynak DİREKT edit modele gider
-    "PollIntervalSeconds": 2,
-    "PollTimeoutSeconds": 300,
-    "SafetyTolerance": "2"           // "1" en katı – "6" en serbest
-    // UpscaleModelId ("fal-ai/seedvr/upscale/image") + UpscaleTargetLongEdge (4096) = kod default'ları
-  },
-  "Anthropic": { "BaseUrl": "https://api.anthropic.com", "Model": "claude-haiku-4-5-20251001", "MaxTokens": 2048 },
-  "OpenAi":    { "BaseUrl": "https://api.openai.com", "Model": "gpt-5-mini", "MaxTokens": 2048,
-                 "ReasoningEffort": "low" },   // yalnız gpt-5* modellerde gönderilir
-  "Planner":   { "Provider": "Anthropic" }     // "Anthropic" | "OpenAi"
-},
-"aws": { "S3": { "AiStudioKeyPrefix": "ai-studio" } }
-```
+Ağaç `AiStudio:` altındadır — `Provider` · `Queue` (satıcı-nötr hat politikası, §7) · `Render` ·
+`Inspirations` · `WelcomeCredit` · `FalAi`/`KieAi` · `Planner` + `Anthropic`/`OpenAi`. `Render`,
+`Inspirations` ve `WelcomeCredit` kendi ayrı sınıflarıdır (`AiStudioOptions.cs`'in içine gömülü değil);
+geri kalanın şekli ve kod default'u `AiStudioOptions.cs`'te. Dağıtılan değerler `appsettings*.json`'da.
+
+**Üç bölüm Application katmanındadır** — `Render` (`AiStudioRenderOptions`), `Inspirations`
+(`AiStudioInspirationOptions`) ve `WelcomeCredit` (`WelcomeCreditOptions`) — çünkü onları sırasıyla create
+validator'ı, promote handler'ı ve `TenantProvisioningService` okur, Application ise Infrastructure'a
+referans veremez. `AiStudio` ağacının geri kalanı Infrastructure'da.
+
+**Yazılmayan alan kod default'unu alır**: `appsettings.json`'da bir satır görmemek "bu kapalı" demek
+değildir. Tek istisna `Planner:Provider` — `[Required]` ve kod default'u yok (§5.3).
 
 **Secret'lar** `src/backend/Api/.env` (git-ignored; prod'da gerçek env override eder), `__` = nested:
 
@@ -1096,7 +1119,10 @@ AiStudio__Planner__Provider=Anthropic
 ```
 
 `ApiKey` **asla** `appsettings.json`'a yazılmaz. `Provider=FalAi` iken fal anahtarı yoksa uygulama açılışta
-hata verir; planlayıcı anahtarlarının eksikliği ise **startup'ı engellemez** — bilinçli asimetri.
+hata verir (`AiStudioOptions.Validate`). Planlayıcı
+**anahtarının** eksikliği ise startup'ı engellemez — ama `ThrowOnFailure` varsayılan `true` olduğundan
+**her render'ı düşürür**, sessizce zayıflatmaz. Asimetri bilinçli: eksik anahtar boot'u değil işi durdurur,
+ve gürültülü durdurur.
 
 **Hangfire** ayrı konfig gerektirmez: uygulama bağlantısını paylaşır, şemasını otomatik kurar, dashboard
 `/hangfire`, worker sayısı varsayılan (`ProcessorCount * 5`).
@@ -1110,7 +1136,8 @@ Bilerek yapılmayanlar — **bekleyen iş değildir.** Yeniden önermeden önce 
 - **Ürün-only; on-model/try-on ayrı hat.** Gerçek mm ölçü + takma noktası + anatomi/izin ister.
 - **Cutout (BiRefNet) varsayılan KAPALI.** NB2 in-context editing ürünü yerinde korur; cutout ince
   zincir/tırnak kenarını yanlış kesip kendisi bozulma sebebi olabiliyor. Kod duruyor, `false` ile açılır.
-- **Bedava re-render YOK.** "Ürün bozuk çıktı" yalnız analitik sinyaldir — bedava re-render suistimale açık.
+- **Bedava re-render YOK.** Suistimale açık. Bunu ölçmek için konan "Ürün bozuk çıktı" sinyali de
+  kaldırıldı — kuyumcular doldurmadı, ve sinyal motor hatasını kötü kaynak fotoğraftan ayıramıyordu.
 - **Ağır kimlik QA (DINO/LPIPS/Delta-E) hard-gate YOK.** LPIPS hizalamaya duyarlı, DINO "aynı yüzük mü?"
   ölçmez, Delta-E kontrollü ışık ister. Savunma: güçlü kimlik-lock + açıyı zorla değiştirmemek + iyi kaynak.
 - **Çoklu-model router YOK.** Seam açık, ama router/benchmark/karmaşık fallback yapılmadı.
@@ -1132,8 +1159,10 @@ Bilerek yapılmayanlar — **bekleyen iş değildir.** Yeniden önermeden önce 
   getirirdi.
 - **Kimlik QA hakemi / style-lock — kanıt bekliyor.** Hakem de hata yapan bir modeldir (pavé taş sayımı
   zayıf) ve yanlış alarm sapmadan çok yıpratır. Geri gelme şartı: bozuk görseller düzenli çıkarsa.
-- **"Kalanları tekrar dene" butonu kaldırıldı** — eksikleri değil listenin ilkini üretiyordu. Kısmi teslim +
-  varyasyon-bazlı iade duruyor; sıklık `LogPartialSuccess` ile ölçülür.
+- **"Kalanları tekrar dene" butonu ve dört preset'li "Yeniden üret" menüsü kaldırıldı** — taze bir job setin
+  varyasyon sırasını ilk slottan başlattığı için eksikleri değil listenin **ilkini** üretiyordu. Kısmi teslim
+  + varyasyon-bazlı iade duruyor; sıklık `LogPartialSuccess` ile ölçülür. Ücretli yeniden üretimin tek yolu
+  serbest-metinli "Düzenle" (tek talimat, `jobs/edit`).
 - **Asset silme soft-delete.** Kredi ödenmiş görselin kalıcı silinmesi telafisizdi ve "beğenilmedi"
   kanıtını siliyordu. S3 baytları korunur; çöp kutusu ekranı ileriye bırakıldı.
 
@@ -1143,39 +1172,19 @@ doğum künyesinin (yön/kanal/tip) kopyasıyla yazılır; analitik asset ömrü
 (mercek = Direction/Channel/JewelryType; planlayıcının `Concept`'i kasıtlı olarak eksen **değil** — yüksek
 kardinaliteli).
 
-> **Sayım semantiği:** `Produced`/`Deleted` yapısal olarak görsel-başına-bir → düz `COUNT`. `Liked` ve
-> `ProductChanged` kuyumcu-tetiklemeli, yani tekrarlanabilir → **görsel bazında `DISTINCT`**. Düz
-> sayılsalardı `ProductChangedRatePercent` %100'ü aşabilirdi.
-
-**Çıktı-kalitesi değerlendirme döngüsü — future.** Kuzey-yıldızı yalnız gerçek render kalitesi ölçülürse
-kanıtlanır; pipeline'ın yeşil olması yetmez. Sırayla: (a) favori/indir/ürüne-bağla sinyallerini kalite
-skoruna bağla, (b) yön/kanal/model başına kazanan-varyasyon istatistiği, (c) model A/B'yi bu metrikle sür.
+> **Sayım semantiği:** `Produced`/`Deleted` yapısal olarak görsel-başına-bir → düz `COUNT`. `Liked`
+> kuyumcu-tetiklemeli, yani tekrarlanabilir → **görsel bazında `DISTINCT`**; düz sayılsaydı oran
+> %100'ü aşabilirdi. **Enum int olarak persist edilir: emekliye ayrılan numara yeniden kullanılmaz**
+> (bugün 9, eski `ProductChanged`) — yoksa yeni üye eski satırları sessizce devralır.
 
 ---
 
-## 13. Dosya Haritası
+## 13. Ticari Model
 
-**Backend** — Domain: [Credits/](../src/backend/Domain/AiStudio/Credits/) ·
-[Studio/](../src/backend/Domain/AiStudio/Studio/) · Application:
-[AiStudio/](../src/backend/Application/AiStudio/) + seam'ler
-[Common/Interfaces/AiStudio/](../src/backend/Application/Common/Interfaces/AiStudio/) · Servisler:
-[Services/AiStudio/](../src/backend/Infrastructure/Services/AiStudio/) · Orchestration:
-[Services/Background/](../src/backend/Infrastructure/Services/Background/) · Endpoint'ler:
-[Api/Endpoints/](../src/backend/Api/Endpoints/) (`AiStudio.cs`, `AiStudioCredits.cs`,
-`AiStudioDirections.cs`, `AiStudioInspirations.cs`)
+**KuyumSmart AI+** tüm AI destekli içerik/görsel/kampanya kabiliyetlerinin çatı adıdır; **AI Studio** ilk
+ve şu an tek modülüdür.
 
-**Frontend** — [features/ai-studio/](../src/angular/src/app/features/ai-studio/) ·
-[features/platform/](../src/angular/src/app/features/platform/) (ai-studio-directions,
-ai-studio-inspirations, ai-studio-stats) ·
-[credit-wallet/](../src/angular/src/app/features/admin/subscription/subscription-view/credit-wallet/)
-
----
-
-## 14. Ticari Model
-
-**KuyumSmart AI+** tüm AI destekli içerik/görsel/kampanya kabiliyetlerinin çatı adıdır; **AI Studio** ilk ve
-şu an tek modülüdür. Planlanan sıra: AI Content Assistant (caption/hashtag/açıklama) → AI Campaign Engine →
-AI Brand Kit → AI Reel Engine (compute maliyeti + tutarlılık zorluğu nedeniyle bilinçli en sona).
+> Ürün konumlandırması ve müşteriye dönük özellik seti: [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md).
 
 **Neden prepaid kredi — neden seat veya aylık abonelik değil** ("abonelik yapsak mı?" tartışması yeniden
 açılırsa buradan başla):
@@ -1189,6 +1198,3 @@ açılırsa buradan başla):
 - **Satılan birim kredi, "görsel sayısı" değil** — kullanıcı yalnız seçtiği görseli sayar, sistem maliyeti
   üretilen TÜM varyasyonlarda oluşur. "1 kredi = 1 standart görsel" maliyeti doğru temsil eder.
 
-**Başarı ölçütleri** (hedef tanımları, henüz ölçülmüyor): ilk varyasyona ulaşma < 20 sn · varyasyon seçme
-oranı (favori/indir/bağla) %25+ · "ürün bozulmuş" oranı < %5 · ilk 90 gün paket satın alma oranında anlamlı
-büyüme. Ölçüm altyapısı §12'deki değerlendirme döngüsüne bağlanır.

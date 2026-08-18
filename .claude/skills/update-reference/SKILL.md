@@ -1,196 +1,112 @@
 ---
 name: update-reference
-description: Updates PROJECT-PLAN-REFERENCE.md and relevant specialist docs under docs/ whenever a new feature is added to KuyumSmart. Invoke this skill immediately after implementing any new domain entity, CQRS handler, API endpoint group, infrastructure service, or frontend feature/component. Also use when completing the "New Feature Checklist" from the coding instructions, when running migrations for new entities, or when any new NuGet/npm package is added. If the user says "update the reference", "sync the docs", "document this feature", or "add this to the reference", this skill should run. Do not skip this skill after implementing features — keeping the reference accurate is critical for future coding sessions.
+description: Keeps docs/ in sync after a feature lands in KuyumSmart. Run it after adding or changing a domain entity, CQRS handler, endpoint group, infrastructure service, config option, or frontend feature — and after any migration or new NuGet/npm package. Also triggers on "update the reference", "sync the docs", "document this feature". Also run it when one or more doc filenames are named on their own — that means auditing those files against today's code, with no diff involved. Do not skip it: these files are what a future session reads instead of the whole codebase.
 ---
 
-# Update Reference Skill
+# Update Reference
 
-This skill keeps `docs/PROJECT-PLAN-REFERENCE.md` accurate after new features are added to KuyumSmart. The file is the authoritative architectural reference and must reflect the live codebase at all times.
+`docs/` is a map, not a copy of the code. **Never move text out of the code or its comments into a
+doc.** The project has a rule, and then everything built by applying it — only the rule belongs here.
 
-## Files to Maintain
+**Most changes need no doc edit.** If nothing in `docs/` is now false or missing, say so and stop.
+That is the usual and correct answer.
 
-All documentation lives in `docs/`. Two types of files need updating:
+## What belongs in a doc
 
-### 1. `PROJECT-PLAN-REFERENCE.md` (always)
+**One test: could the reader learn this by opening one file?** If yes it does not go in — the filename
+does. Every line of code implements some rule, so "what is the rule" on its own lets the whole codebase
+back in, restated and rule-shaped. What survives is only what no single file shows:
 
-The top-level architectural overview. Every new feature touches this file.
+- **How the parts fit** — the picture the code never states in one place
+- **A rule that binds many files** — the invariant every case obeys, and where that kind of thing goes
+  (`Domain/{Entity}/`), not what happens to sit there today
+- **A trap** — something true the code does not say; it reads fine and is wrong to touch
+- **A decision that is not in the code at all** — what was deliberately not built
 
-### 2. Specialist docs (when relevant)
+Everything else is out. Interesting is not enough; useful next session is.
 
-Each specialist doc owns a specific subsystem in depth. Update the relevant one(s) when a feature touches that subsystem:
+**Never write:** registers — endpoint tables, migration names, entity field dumps, rosters of what
+implements an interface · example payloads, prompt strings, transcripts · a paragraph re-explaining a
+method body · screen layouts, which control sits where. Name the file that holds the list and stop.
+Keep only what the register hid: a route's auth rule, an index's reason to exist, a behaviour the name
+does not imply.
 
-| File                                | Update when...                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------- |
-| `AI-STUDIO-SYSTEM.md`               | AI Studio credit wallet, render pipeline, scene catalog, composer, library/export changed |
-| `AI-JEWELRY-IMAGE-PLAYBOOK.md`      | AI image generation standard: model selection, prompt recipe, creative rules changed |
-| `CACHE-SYSTEM.md`                   | New cacheable query or `CacheTags` constant added                         |
-| `SUBSCRIPTION-BILLING-SYSTEM.md`    | Subscription plans, limits, billing logic, or `TenantModules` changed     |
-| `INVENTORY-SCAN.md`                 | `InventoryStock` / RFID or QR scan workflow changed                       |
-| `DESIGN-SYSTEM.md`                  | New shared UI pattern, token, component layout rule added                 |
-| `I18N-GUIDE.md`                     | i18n setup, language detection, or `injectT()` behavior changed           |
-| `PRICING-MODES.md`                  | `GramBased`/`FixedCost` pricing, `PricingMode` enum, or karat constants changed |
-| `IMAGE-MANAGEMENT.md`               | Image pipeline, size variants, S3 keys, or CloudFront signed URLs changed |
-| `COOKIE-AUTH-MIGRATION.md`          | Cookie auth, SameSite, CSRF policy, identity endpoint, or logout flow changed |
-| `IMPERSONATION.md`                  | SuperAdmin impersonation flow changed                                     |
-| `CONCURRENT-SESSION-LIMIT.md`       | Session version logic or last-login-wins behavior changed                 |
-| `API-CLIENT.md`                     | Orval config, generated client structure, or tag → service mapping changed |
-| `EF-GLOBAL-QUERY-FILTER-WARNING.md` | EF query filter edge cases or soft-delete filter logic changed            |
-| `PWA-SETUP.md`                      | PWA manifest, icons, or service worker policy changed                     |
-| `CROSS-TAB-AUTH-SYNC.md`            | Cross-tab auth sync (`BroadcastChannel`) changed                          |
-| `SSE-SCALING.md`                    | SSE push architecture or scaling strategy changed                         |
-| `TRANSFER-REQUESTS.md`              | Inter-store transfer workflow changed                                     |
-| `ZPL.md`                            | ZPL label generation added or changed                                     |
-| `KUYUMSMART-CONTEXT.md`             | Product positioning, brand tone, or customer-facing feature set changed   |
+**State the rule; do not defend it.** How a decision was reached is not the decision: its date, its
+measurement, the bug that proved it, the alternative that lost. A reason earns a place only when it
+changes what the reader would do, and then it is one clause — never a paragraph, never the story. This
+is the single biggest source of length, because every sentence of it is true.
 
-**Rule:** `PROJECT-PLAN-REFERENCE.md` always gets updated. Specialist docs only when their area is directly touched. If something is genuinely new and doesn't fit any existing specialist doc, document it fully in `PROJECT-PLAN-REFERENCE.md` instead.
+**Edit, do not append.** Before adding a paragraph, delete the stale one it replaces. There is no line
+count to hit — a doc is too long when it carries lines that fail the test. Cut, then report what you cut.
 
-Always work from the repository root.
+## Which file
 
-## Step 1 — Understand What Changed
+`PROJECT-PLAN-REFERENCE.md` is the index: which subsystems exist and where. A new subsystem changes
+it; another entity or endpoint inside an existing one does not.
 
-Before touching the file, gather facts from the actual code. Do NOT rely on the user's description alone — read the source.
+One doc owns a subject — point at it (`> For X, see FILENAME.md`) instead of explaining it twice.
+**Do not split a long doc**; cut what fails the test instead. Only a subsystem no doc owns gets a new
+file, and it goes in the index **and in this table**, or the next run will never open it. Where a doc
+carries its own maintenance rules, those govern **what counts as proof and when to re-check — never how
+long it may be**: a rule required to carry an evidence tag keeps the tag, the write-up behind it still
+goes. Verify what the code backs, say plainly what you could not. Finished migrations and one-off plans
+are not references — propose deleting them.
 
-**If git changes are available**, run:
+| Doc | Owns |
+| --- | --- |
+| `AI-STUDIO-SYSTEM.md` | AI Studio implementation: credits, pipeline, entities, composer, library/export |
+| `AI-JEWELRY-IMAGE-PLAYBOOK.md` | Image-quality standard: model choice, prompt recipe, creative rules |
+| `CACHE-SYSTEM.md` | Cacheable queries, `CacheTags`, invalidation |
+| `SUBSCRIPTION-BILLING-SYSTEM.md` | Plans, limits, billing, `TenantModules` |
+| `INVENTORY-SCAN.md` | `InventoryStock`, RFID/QR scan workflow |
+| `PRICING-MODES.md` | `PricingMode`, karat constants, gram vs fixed |
+| `IMAGE-MANAGEMENT.md` | Image pipeline, size variants, S3 keys, signed URLs |
+| `COOKIE-AUTH-MIGRATION.md` | Cookie auth, SameSite, CSRF, identity endpoints |
+| `IMPERSONATION.md` | SuperAdmin assuming a tenant user's identity; cookie-claim session lifecycle |
+| `CONCURRENT-SESSION-LIMIT.md` | Session version, last-login-wins eviction |
+| `CROSS-TAB-AUTH-SYNC.md` | `BroadcastChannel` auth sync between tabs (`core/auth/`) |
+| `I18N-GUIDE.md` | i18n setup, language detection, `injectT()` |
+| `API-CLIENT.md` | Orval config, generated client structure, tag → service mapping |
+| `DESIGN-SYSTEM.md` | PrimeNG-first rule, design tokens, layout patterns |
+| `RFID-DEVICE-PRODUCT-IMAGE.md` | RFID device pairing and its product-image flow |
+| `DASHBOARD-THRESHOLDS.md` | The numbers on `/home` that decide what the reader is told |
+| `ZPL.md` | Zebra ZD621R RFID label printing |
+| `PWA-SETUP.md` | Manifest, icons, service worker policy |
+| `SSE-SCALING.md` | The two SSE buses and how far they scale |
+| `TRANSFER-REQUESTS.md` | Inter-store transfer lifecycle, SSE notifications, audit trail |
+| `EF-GLOBAL-QUERY-FILTER-WARNING.md` | `PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning` |
+| `KUYUMSMART-CONTEXT.md` | Product positioning and customer-facing feature set |
 
-```bash
-git --no-pager diff --name-only HEAD
-git --no-pager diff --stat HEAD
-```
+## After a change
 
-Then read the relevant new/changed files to understand their exact shape.
+1. **Read the code first.** `git diff --stat HEAD`, then open what changed. Wrong names in a reference
+   are worse than no reference.
+2. **Read the docs that own the area, end to end.** Grep only to chase a name you renamed or deleted
+   across all of `docs/`; a stale line names what you did not touch, and a missing rule leaves nothing
+   to search for. Ask: is any line false today, and does the code carry a rule or trap no doc states?
+   **If nothing is false and nothing is missing, stop and say so** — the usual answer.
+3. **Fix only what step 2 found**, stale lines first. Keep heading text stable, anchors link to it.
+4. **Check.** Every name, route and path you wrote must exist in source; then read your own diff.
 
-**If the user describes a specific feature**, locate the files yourself:
+**Never prune here.** Asked on every commit it turns each one into a rewrite — the loop this skill
+exists to break.
 
-- New entity → `src/backend/Domain/{EntityName}/`
-- New handlers → `src/backend/Application/{EntityName}/`
-- New endpoints → `src/backend/Api/Endpoints/{EntityName}.cs`
-- New EF config → `src/backend/Infrastructure/Data/Configurations/`
-- New frontend feature → `src/angular/src/app/features/{featureName}/`
-- New infrastructure service → `src/backend/Infrastructure/Services/`
+## Audit — a doc named on its own
 
-Read the actual files before writing anything. Accuracy matters — wrong field names or missing routes erode trust in the reference.
+Not the procedure above with an extra question. **Judge each paragraph; do not rewrite it** — turning a
+bloated paragraph into a better-written bloated one is neither keeping nor cutting. If your diff adds
+roughly as many lines as it removes, you proofread instead of auditing.
 
-## Step 2 — Map Changes to Docs
+Work **section by section, front to back**. Every paragraph gets one of three verdicts: it passes the
+test and is left alone · it fails and goes · **it is a story with a rule inside — lift the rule out as
+one line, then delete the story.** Never keep a passage because a rule is buried in it, and never delete
+one before lifting that rule out. Then verify the names, routes and paths still standing exist in
+source, and **report the section: what went, what stayed.** A section you passed over without a verdict
+is one you did not audit; a section with nothing to cut is a normal outcome — say that.
 
-Use this table to decide which files and sections need updating:
+**When unsure, keep.** Excess costs lines and the next run can still cut it; a trap or a rejected
+decision cut by mistake is gone — nothing in the code can re-derive it. Audits erode in one direction
+only, so a paragraph you cannot separate from its defense stays, and goes in the report instead.
 
-| What was added/changed          | Reference section(s) to update                                               |
-| ------------------------------- | ---------------------------------------------------------------------------- |
-| New domain entity class         | **Domain Layer** → add entity subsection with fields, navigation, base class |
-| New enum                        | **Domain Layer** → add to the relevant entity or create its own subsection   |
-| New CQRS Query handler          | **Application Layer** → Queries table for the feature                        |
-| New CQRS Command handler        | **Application Layer** → Commands table for the feature                       |
-| New DTO class                   | **Application Layer** → DTOs table for the feature                           |
-| New API endpoint group          | **API Endpoints** → add new endpoint group table                             |
-| Routes added to existing group  | **API Endpoints** → update the existing table                                |
-| New infrastructure service      | **Infrastructure Services** → add subsection                                 |
-| New NuGet package               | **Technology Stack** → Backend table                                         |
-| New npm package                 | **Technology Stack** → Frontend table                                        |
-| New Angular feature/component   | **Frontend** → Directory Structure, Routes                                   |
-| New `ITenantEntity` implementer | **Domain Layer** → Core Interfaces table (ISoftDeletable, ITenantEntity row) |
-| New cacheable query             | **Caching Strategy** section (if present)                                    |
-| New configuration option        | **Infrastructure Services** → Configuration section                          |
-
-A single feature typically touches **multiple sections across multiple files** (entity + handlers + endpoints + frontend in `PROJECT-PLAN-REFERENCE.md`, plus a specialist doc like `CACHE-SYSTEM.md` or `SUBSCRIPTION-BILLING-SYSTEM.md`). Update all of them in one pass.
-
-## Step 3 — Write the Updates
-
-### Rules for editing
-
-**Preserve the document structure.** The ToC links use markdown anchors — do not rename sections or change heading levels.
-
-**Use the existing style.** Every section has an established style (tables, bullet lists, code blocks). Match it exactly. Do not introduce new formatting patterns.
-
-**Be precise.** For endpoint tables, include Method, Route, Auth policy, and Return type. For entity tables, include field name, type, and purpose. For handler tables, include handler name, return type, and a brief "Notes" column.
-
-**Update the "Last Updated" date** at the top of the file to today's date (use the date from the current context).
-
-**Update the Table of Contents** if you add a new top-level section. Do not add new ToC entries for subsections — those are navigated by scrolling.
-
-**When adding a new entity:**
-
-- State what base class it inherits
-- State which interfaces it implements (`ITenantEntity`, `ISoftDeletable`, etc.)
-- List all domain fields with types (not EF mapping details)
-- List navigation properties
-
-**When adding new handlers:**
-
-- If this is the first feature with handlers, create a new subsection like `### {Feature} Handlers` inside Application Layer
-- Use the same two-table format: Queries table + Commands table
-- If only commands or only queries exist, use only that table
-
-**When adding new endpoints:**
-
-- Add a new row to the "Other Endpoint Groups" table if it's a new group with a brief summary
-- OR add a new table section like `### {Feature} (\`/api/{feature}\`)` if there are many routes worth detailing
-- Include the auth policy (Anonymous, Required, TenantAdmin, TenantAdminOrSuperAdmin, SuperAdmin)
-
-**When adding new frontend features:**
-
-- Update the directory structure tree (add the new folder under `features/` or `shared/`)
-- Add routes to the Routes section
-
-### What NOT to add
-
-- Do not add EF Core configuration details (column types, indexes) — those belong in the code
-- Do not add implementation details that change frequently (specific method bodies, internal helper logic)
-- Do not add speculative or "planned" content — only document what is actually implemented
-- Do not duplicate content that is already covered by a separate `docs/` file; instead add a `> For X, see [FILENAME.md](FILENAME.md)` callout like the existing ones
-
-## Step 4 — Verify
-
-After making edits, do a final check:
-
-1. Read back every section you changed and confirm it matches the actual code
-2. Verify that any new entity or handler name matches the exact class name in the source
-3. Confirm that route strings match the `EndpointGroupBase` implementation exactly
-4. Confirm the "Last Updated" date was updated in `PROJECT-PLAN-REFERENCE.md`
-5. For each specialist doc updated: confirm the change is accurate and consistent with the code — do not leave stale information from the old state of the subsystem
-
-## Reference: Document Structure
-
-The file has these top-level sections (in order):
-
-1. Terminology
-2. Technology Stack
-3. Architecture Overview
-4. Domain Layer
-5. Application Layer
-6. Infrastructure Services
-7. API Endpoints
-8. Frontend
-9. Pricing System
-10. Image Management (S3)
-11. Label Generation
-12. Product Lifecycle & Trash
-13. Public Product Access
-14. Multi-Tenancy & Data Isolation
-15. Authentication & Security
-16. Impersonation
-17. Caching Strategy
-18. Build & Run
-19. Future Considerations
-
-Most new features touch sections 4 (Domain), 5 (Application), 7 (API Endpoints), and 8 (Frontend). Infrastructure-only changes touch section 6.
-
-## Reference: Existing Entity Coverage
-
-The following entities are already documented. **Do not re-document them** — only amend if their fields or behavior changed:
-
-`Product`, `ProductImage`, `ProductState`, `Category`, `TenantCategorySetting`, `Tenant`, `TenantSettings`, `Store`, `ExchangeRate`, `Subscription`, `SubscriptionPeriod`, `Payment`, `OrphanedS3Image`
-
-Any entity not in this list is new and needs a new subsection.
-
-## Example: Adding a New Entity + Handlers + Endpoints
-
-Suppose a `Notification` entity was added. Here is the expected workflow:
-
-1. Read `src/backend/Domain/Notifications/Notification.cs` — note base class, interfaces, fields
-2. Read `src/backend/Application/Notifications/` — list all Query and Command handlers
-3. Read `src/backend/Api/Endpoints/Notifications.cs` — list all routes, methods, auth policies
-4. In **Domain Layer**: add a `### Notification Entity` subsection after the last entity subsection
-5. In **Application Layer**: add a `### Notification Handlers` subsection with Queries and Commands tables
-6. In **API Endpoints**: add a new row to "Other Endpoint Groups" table or a full table if routes warrant it
-7. In **Frontend** (if applicable): update directory tree and routes
-8. Update the "Last Updated" date
+**You cannot grep for excess** — it is accurate, it reads well, it has no signature. Reading end to end
+IS the method.

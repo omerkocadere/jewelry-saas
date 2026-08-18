@@ -4,7 +4,7 @@
 > buna göre yargılanır. Kanıt tabanı, girdi çekimi, vendor prompt reçetesi, yaratıcı standart ve model seçimi.
 > **İmplementasyon:** [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) (kredi, pipeline, entity, composer, config).
 > **Bugünkü model:** **Nano Banana 2** (`fal-ai/nano-banana-2/edit`, sosyal + premium) — gerekçe §6.
-> **Son güncelleme:** 2026-08-16. Tarihçe git log'unda; burada yalnız bugünkü standart yazılıdır.
+> **Son güncelleme:** 2026-08-17. Tarihçe git log'unda; burada yalnız bugünkü standart yazılıdır.
 
 **Kanıt disiplini:** fotoğraf kuralları `(n/22)` etiketiyle (22 bağımsız fotoğraf kaynağındaki görülme
 sayısı), diğer iddialar `(kaynak)` etiketiyle yazılır. **Etiketsiz yaratıcı kural bu dokümana giremez.**
@@ -96,160 +96,49 @@ cutout yanlış kesti). NB2 in-context editing ürünü zaten yerinde korur ve c
 şeffaf-taş kenarını yanlış kesip **kendisi bozulma sebebi** olabiliyor. Kod duruyor, `false` ile opt-in
 yedek. **Asıl ders: girdi kalitesi belirleyici** (§3).
 
-**Girdinin sahnelemesi plana sızıyordu — planner kuralı 11 (2026-08-17).** Ölçüm: tek bir kolye, kuyumcunun
-yeşil süet dükkân büstünde çekilmiş; 3 job / 5 varyasyonun **3'ünde** plan büst ya da kaide istedi
-(`"...vignette with display bust"`, `"low-profile suede bust only"`, `"minimal pedestal bust display"`), ve
-biri paleti de kopyaladı (`"desaturated greens"`) — konsept, aksesuar **ve** renk, fotoğrafın çekildiği
-tezgâhtan aktarılmış. Render'lar planlara sadıktı; **kusur plandaydı.** Bu doğrudan §1'in kendi kanıtını
-çiğniyor: kolyede doğal drape 5/22, büst 2/22 → **büst opsiyon, default değil.** Düzeltme kaynağı silmek
-değil (cutout kararı yukarıda duruyor): `CreativePlannerContract` kuralı 11, girdideki büst/stand/tepsi/
-el/kumaş/tezgâhı **çekim aksesuarı** ilan edip plana taşınmasını yasaklıyor. **Büst yasak değil** — yönün ve
-takı tipinin seçimi olarak kalıyor (on-model yasağının ikamesi, §5.5), yalnız kaynağın yankısı olarak değil.
-Doğrulama: aynı kaynakla birkaç job koşup `RecipeJson`'daki `concept`/`propApproach` dağılımına bakmak;
-taban 5/3.
+**Girdinin sahnelemesi plana sızıyordu — planner kuralı 11.** Ölçüm: tek kaynak, kuyumcunun kendi tezgâhında
+çekilmiş; 3 job / 5 varyasyonun 3'ünde plan kaynağın büst/kaide/paletini kopyaladı — bu doğrudan §1'in kendi
+kanıtını çiğniyordu (kolyede doğal drape 5/22, büst 2/22 → büst opsiyon, default değil). Düzeltme kaynağı
+silmek değil: `CreativePlannerContract` kuralı 11, girdideki büst/stand/tepsi/el/kumaş/tezgâhı **çekim
+aksesuarı** ilan edip plana taşınmasını yasaklıyor — büst yasak değil, yalnız kaynağın yankısı olmaktan çıkıyor.
 
-**Kumaş kat kat biniyor — tek yönün derdi, motorun değil (ölçüm 2026-08-17).** Prod'da 116 plan, yalnız
-planın kendi dilimi sayıldı (prompt yön cümlesini birebir taşıdığı için tüm prompt üzerinden sayım
-**totoloji** verir — `fabric-silk`'in "%100 kumaş"ı böyle bir yanılgıydı). Plan başına tekstil ifadesi:
+**"Or" menüsü cümlede alışveriş listesine dönüyor — görüntü modeli mantıksal OR işletmiyor.** Bir yön cümlesi
+*"silk, satin **or** velvet"* gibi bir malzeme menüsü yazınca model üçünü birden sahneye koyuyor (asset 305:
+planın üç ekseni de tek malzeme — ipek — seçmişti, karede saten ve kadife **de** vardı). Düzeltme deseni:
+kategori cümlede kalır, somut malzeme planın `surface` ekseninde seçilir — o eksen varyasyon başına zaten
+ayrışmak zorunda (sözleşme kuralı 2), çeşitlilik katmandan karelere taşınır. `fabric-silk` düzeltildi (bugünkü
+cümle: *"one soft fall of draped textile in warm neutral tones"*). Aynı kusur `dark-luxury` (*black stone,
+glass or velvet*), `gift-box` (*suede or velvet* + *on its lid, beside the box, or set inside it*),
+`marble-stone` (*marble or natural stone*), `natural-organic` (*wood, greenery or raw stone*) cümlelerinde
+**hâlâ duruyor** — sıra bunlara henüz gelmedi. Paylaşılan bir kuralla (sahne başına tek-tekstil) düzeltmek
+denendi ve **bilerek geri alındı**: 11 yönün 7'si zaten tek-malzemeli, kuralı hepsine bağlamak `gift-box`'ın
+süet kutuyu kumaş masada tutmasını, `dark-luxury`'nin kadife fon yanına kadife not koymasını bozardı —
+düzeltmenin yeri her yönün **kendi cümlesi**, paylaşılan altyapı değil.
 
-| Yön | Plan | 0 | 1 | 2 | 3+ | Ort. |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `fabric-silk` | 14 | 1 | 0 | 4 | **9** | **3.00** |
-| `gift-box` | 4 | 0 | 1 | 2 | 1 | 2.00 |
-| `dark-luxury` | 22 | 1 | 3 | 17 | 1 | 1.82 |
-| `soft-studio` | 35 | 13 | 17 | 1 | 4 | 0.94 |
-| `marble-stone` | 14 | 12 | 1 | 1 | 0 | 0.21 |
-| `white-packshot` · `bold-color` · `editorial` · `natural-organic` | 17 | 17 | 0 | 0 | 0 | 0.00 |
+**Cümle bir DEVICE LIST değil bir DÜNYA anlatmalı — `editorial` (kuyumcuya görünen adı "Magazine Shot") üç
+turda öğrenildi.** 1. tur: cümle bir kompozisyon yazıyordu (*"generous negative space"*), görüntü modeline
+kuracak bir yer vermiyordu; düzeltilince bu kez **yanlış yeri** yazdı (`soft-studio`'nun dünyası, daha geniş
+boşlukla) — tek ayıran eksen `SubjectScale` kalmıştı. 2. tur: yer doğruydu ama ışık "sade" bulundu — editoryal
+still-life'ı katalog karesinden ayıran şey (kaynak taraması §7.6) **desenli gölge** (gobo): ışıkla sahne
+arasına giren bir şeyin zemine desen düşürmesi. 3. tur: iki cihaz (ham mat yüzey + tek alçak ışık) + desen üst
+üste yığılınca cümle bir **DEVICE LIST**'e döndü — planlayıcıya karar verecek hiçbir eksen bırakmıyordu, her
+`editorial` seti dört farklı sahne değil aynı karenin dört çekimi gibi çıkıyordu. Bugünkü cümle: *"a magazine
+editorial still-life under hard raking light"* — hayatta kalan tek kelime "raking", çünkü `editorial`'i
+`soft-studio`'dan ayıran ölçülmüş tek eksen ışıktı (`CreativeDirectionCatalogTests` "raking"i burada,
+"diffused"i `soft-studio`'da kilitler). Desen kayıp değil, **taşındı**: `Avoid`'a koşullu bir korumaya döndü
+("desen varsa, üründen değil zeminden geçsin") — `Avoid` yalnız planlayıcıya görünür, görüntü modeline asla
+(`DirectionComposerTests` kilitler), yani orada koşullu negatif güvenlidir; `Sentence`'ta olsaydı görüntü
+modeli deseni her karede zorunlu sanırdı.
 
-Örnek plan (asset 305): `"elegant silk drape cradle, staged on smooth silk sweep, … styled with low-profile
-silk cushion"` — tek sahnede **üç ayrı ipek nesne**, her biri başka eksenden
-(`concept`/`surface`/`propApproach`). Kural 4 bunu yakalayamaz: o bir set İÇİNDEKİ planlar arası tekrarı
-yasaklıyor, tek planın EKSENLERİ arası tekrarını değil. Kod ayrıca prop'u zorunlu kılıyor — *"the planned
-props **belong in frame**"* — yani `propApproach` kumaş dediğinde model onu sessizce atlayamıyor.
+**Scale bilerek `Airy` kaldı** — bir katalog testi onu bu satıra ayırıyor, ama asset 327'de ürünü karenin
+~1/5'ine küçültüp boncuk kesimini yumuşatmıştı; tekrarlarsa sıradaki kol tek başına `Scale`. Ölçek zıtlığı ve
+tek tarafa yığılmış boşluk (editoryalin diğer yarısı) **bilerek eklenmedi** — composer'ın paylaşılan açı
+bütçesini ve `Reframe` maddesini değiştirmek, 1 yönü düzeltmek için 11 yönü bağlamak olurdu.
 
-**Ve üstüne yön cümlesinin MENÜSÜ biniyor — asıl kusur bu.** `fabric-silk`'in cümlesi aynen:
-*"softly draped **silk, satin or velvet** fabric in warm neutral tones"*. Yazan "biri" demek istedi, ama bu
-cümle prompt'a birebir giriyor ve **görüntü modeli "or" işletmiyor** — gördüğü üç malzeme adını sahneye
-koyuyor. Bu, §5.4'teki negatif-liste dersinin aynı sınıfı: modelin negatif vektörü yok, *"Avoid ribbons"*
-kurdeleyi sahneye **sokuyordu**; aynı şekilde **menü, alışveriş listesine dönüyor**. Asset 305 bunu kanıtlıyor:
-plan üç eksende de **tek** malzeme (ipek) seçmiş, kararsız değil — ama karede saten ve kadife **de** var,
-yani fazladan malzemeler planın değil, cümlenin.
-
-Aynı "or menüsü" kusuru şu cümlelerde de duruyor (**henüz dokunulmadı**, sıra `fabric-silk` düzelip ölçülünce):
-`dark-luxury` = *black stone, glass **or** velvet* · `gift-box` = *suede **or** velvet* + ikinci bir menü
-(*on its lid, beside the box, **or** set inside it* — açık ve kapalı kutuyu aynı anda sipariş edebilir) ·
-`marble-stone` = *marble **or** natural stone* · `natural-organic` = *wood, greenery **or** raw stone*.
-
-Render'lar planlara sadıktı; **kusur plan + cümlede.**
-
-**Ama çözüm planner sözleşmesi DEĞİL.** Sahne başına tek-tekstil kuralı yazıldı ve **bilerek geri alındı**:
-11 yönü bağlayıp 1 yönün derdini çözüyor, ve iki doğru şeyi bozuyordu — `gift-box` süet kutuyu kumaş masada
-tutamazdı, `dark-luxury` kadife fonun yanına kadife bir not koyamazdı. 11 yönün 7'si zaten 0.0–0.2 bandında.
-Sebep de yerel: diğer her yönün cümlesi bir **nesne** adlandırıyor (`"polished marble slab"`,
-`"premium suede or velvet jewelry box"`, `"bold single-colour sweep"`), bu yüzden eksenlere farklı şeyler
-kalıyor. `fabric-silk`'in cümlesi yalnız bir **malzeme** adlandırıyor — o zaman ipek hem `surface`'in hem
-`concept`'in hem `propApproach`'ın en bariz cevabı oluyor. Düzeltmenin yeri o yönün **kendi cümlesi**; paylaşılan
-altyapıya özel durum koymak yanlış kat.
-
-**Planlanan düzeltme** (tek satır, tek yön, `CreativeDirections` satırı): menüyü cümleden çıkar, malzeme
-seçimini plana bırak — *"one soft fall of draped textile in warm neutral tones"*. Görüntü modeli tek kumaş
-görür; hangisi olduğunu planın `surface` ekseni söyler ve o eksen varyasyon başına zaten ayrışmak zorunda
-(sözleşme kuralı 2). Çeşitlilik kaybolmaz, **katmanın içinden kareler arasına** taşınır. Doğrulama: aynı
-kaynakla bir job koşup plan başına tekstil sayısını ölçmek; **taban 3.0**.
-
-> Bu, ürünün karedeki payıyla (`SubjectScale`) da karıştırılmamalı: şikâyet "ürün küçük" değil, "kumaş çok
-> katlı"ydı. `ShotBalanced`'a bilerek dokunulmadı.
-
-### Aynı sınıfın ikinci kusuru: cümlenin YANLIŞ ŞEYİ adlandırması — `editorial`
-
-`fabric-silk`'te cümle doğru şeyi (bir dünyayı) yanlış biçimde (menü olarak) adlandırıyordu.
-`editorial`'de cümle **yanlış şeyi** adlandırıyordu, iki kez. İlk hâli bir **kompozisyon** yazıyordu
-(*"a styled editorial composition with generous negative space"*) — o planner'ın kendi ekseni, bir yer değil,
-yani görüntü modeline kuracak bir mekân verilmiyordu. Düzeltilmiş hâli bir yer yazdı ama **yanlış yeri**:
-*"a spare, gallery-like set — one clean surface under a wide open field of light"* = `soft-studio`'nun dünyası,
-daha geniş kenar boşluğuyla. İki cümle yan yana konduğunda aralarındaki tek fark `SubjectScale` kalıyordu —
-"Editoryal" seçen kuyumcu, uzaklaşmış Soft Studio satın alıyordu.
-
-**Ölçüm — 2026-08-17'nin 6 üretim planı (asset 322-327, job 178-180):**
-
-- **6 planın 4'ü zaten "no props" demiş** (323, 324, 326, 327). Yani composer'ın `SceneStyling` maddesinin bu
-  yöne aksesuar dayattığı şüphesi **yanlıştı**; planner burada doğru davranıyor, paylaşılan hiçbir maddeye
-  dokunmak gerekmedi.
-- Yükseltilmiş blok görüntüsü planın `surface` ekseninde **tek kelimeden** geldi: **"slab"**. 326'da
-  (*matte white acrylic slab*) ve 327'de (*pale honed marble slab*) **yükseltilmiş blok**, 323'te
-  (*pale polished concrete slab*) **düz zemin** oldu — "sweep" diyen iki plan (322, 324) ise düz geldi.
-- **Ama fail planlayıcı değil.** Sözleşme kuralı 10 geçerli düzlemler arasında *"a slab"*ı zaten sayıyor ve iki
-  planın ikisi de `propApproach = "no props"` demiş, yani **kaide sipariş etmemiş**. Bloğu **görüntü modeli
-  uydurdu**. Bu yüzden çözüm, görüntü modelinin okuduğu **cümlede** (*"broad… across it"* = geniş bir düzlem);
-  yalnız planlayıcının okuduğu `Avoid`'da **değil**. İlk taslak kaideyi orada yasaklıyordu — planlayıcıyı
-  işlemediği bir kusurdan cezalandırmak olurdu.
-- **Kaide düşman değil:** kural 10 kaideyi açıkça meşru sayıyor, yeter ki `surface` **onun üstünde durduğu şeyi**
-  adlandırsın. Asset **325** bunun kanıtı: cilalı taş masa + üstünde krem kutu, düzgün zeminlenmiş bir editoryal
-  kare. 326/327'nin kusuru, yükseltilmiş şeyin **bütün dünya** olması, altında hiçbir şey olmamasıydı.
-- 326'nın planı **akrilik** istemiş ve kare 3D render gibi çıktı: akriliğin, yandan gelen ışığın yakalayacağı
-  dokusu yok. Yüzey malzemesini planlayıcı seçtiği için bu yasak `Avoid`'da doğru yerde.
-- 322, planının sipariş etmediği bir cam levha ile bir taş üretti (planı *tek* alçak kaide demişti).
-
-**Kök sebep:** editoryalin sattığı şey **hava**, taşıyıcısı da **ışık** — alçak, tek yönden, şekli olan bir
-gölge bırakan. Boşluk, mecranın yan etkisi (dergi başlığı oraya biner), vaadin kendisi değil. Boşlukla
-başlayan cümle her seferinde katalog karesi üretti.
-
-**Düzeltme** (tek satır, tek yön): cümle artık *"a **broad** matte surface of raw hand-finished material, under
-one low raking light from a single side that throws a long soft-edged shadow across it"*. **Malzeme menüsü yok**
-— `fabric-silk` deseni: kategori cümlede, somut malzeme planın `surface` ekseninde, o eksen varyasyon başına
-ayrışmak zorunda olduğu için malzeme **kareler arasında** değişiyor.
-
-`Avoid` yalnız **planlayıcının sahip olduğu eksenlerdeki** ölçülmüş yanlış cevapları taşıyor: akrilik/parlak
-makine yüzeyi, gölgesiz düz dolgu ışığı, ürünün üstüne düşen gölge, ve "clutter" olarak yazılmış kalabalık
-maddesi (çıplak `props` jetonu asla, `gift-box` ölçümü). Görüntü modelinin uydurduğu kusurlar buraya
-**girmiyor** — kanal ayrımı bu listenin tek disiplini.
-`CreativeDirectionCatalogTests` artık iki şeyi birlikte tutuyor: `editorial` ile `soft-studio` ışık ekseninde
-ayrı, ve `Avoid` içine kaide yasağı geri sızmıyor.
-
-**`Scale` bilerek `Airy` kaldı:** etkisi cümlenin etkisini okunamaz hale getirecek tek koldu, ayrıca bir katalog
-testi `Airy`'yi bu satıra ayırıyor. Ama 327 izlenmeli — orada `Airy` ürünü karenin ~1/5'ine indirdi ve boncuk
-kesimleri yumuşamaya başladı. Tekrarlarsa **sıradaki kol `Scale`**, tek başına.
-
-**Bilerek yapılmayan:** editoryalin diğer yarısı **ölçek zıtlığı** (geniş karenin yanında makro kare) ve
-**tek tarafa yığılmış** boşluk. İkisi de paylaşılan composer maddelerinde — açı bütçesi her kareyi ürünün
-kendi fotoğrafına çakıyor, `Reframe` ise "her kenarda eşit boşluk" emrediyor. Değiştirmek, 1 yönü düzeltmek
-için 11 yönü bağlamak olurdu: yukarıda geri alınan tekstil kuralıyla aynı yanlış kat.
-
-**1. tur ölçümü — asset 332-337 (job 183-185), yeni cümleyle:** yönlü ışık planlayan **6/6** (önce 0/6),
-yükseltilmiş blok **0/6** (önce 2/6), akrilik **0** (önce 1), düz/yayılmış ışık **0/6**. Altı planın altısında
-zemin `hand-` ile başlıyor (alçı ↔ meşe kareler arasında dönüyor), yani kategori deseni tuttu. `Airy` taşmadı.
-**"slab" kelimesi 2/6'da hâlâ var ve ikisi de düz zemin olarak render oldu** — kelime masumdu, kusur cümledeydi;
-`Avoid`'a kaide yasağı koymamak doğru karardı.
-
-### 2. tur: desenli gölge — "havalı ürün fotoğrafı" ile editoryal arasındaki fark
-
-332-337 teknik olarak istediğini verdi ama kuyumcunun altı kare için verdiği hüküm **"sade"** oldu. Sebep
-cümlenin kendi kelimesiydi: *"a long **soft-edged** shadow"*. Yönlü ışık geldi, ama ortaya çıkan şey ürünün
-kendi tek gölgesi — dram yok.
-
-Editoryal still-life'ın nasıl kurulduğuna dair kaynak taraması (§7.6) listenin başına **gobo**'yu koyuyor:
-ışıkla sahne arasına konan herhangi bir şeyin zemine **desen** düşürmesi (panjur çizgisi, pencere kafesi,
-yaprak). Eksik listemizde 10 araçtan 8'i yoktu; ama **desenli gölge, hem eksik hem yalnızca editoryale ait
-hem de bizim yapabileceğimiz tek araç**:
-
-| Eksik araç | Neden bu satıra eklenmiyor |
-| ---------- | -------------------------- |
-| Renk kararı (jel, monokrom) | `bold-color`'ın **bütün vaadi** bu — eklemek, editoryali soft-studio'ya benzetme hatasının bold-color sürümü |
-| Malzeme gerilimi (kum, çakıl, kırık karo) | `natural-organic` + `marble-stone` alanı, ayrıca ölçülmüş menü tuzağı |
-| Makro / ölçek zıtlığı | Açı bütçesi her kareyi ürünün fotoğrafına çakıyor — paylaşılan kod |
-| Tek tarafa yığılmış boşluk | `Reframe` "her kenarda eşit boşluk" emrediyor — paylaşılan kod |
-| Su, ayna, kasıtlı kusur | Her biri ayrı bir yön olacak büyüklükte |
-
-**Yeni cümle:** *"a broad surface of raw hand-finished material under a single hard low raking light, **filtered
-through something just out of frame so its pattern falls in crisp-edged shadow across the plane**"*. Somut gobo
-adlandırılmıyor — "panjur, pencere ya da yaprak" üç deseni tek kareye yığardı; kategori cümlede, somut desen
-planın `lighting` ekseninde, o eksen varyasyon başına ayrıştığı için **desen kareler arasında değişiyor.**
-
-`Avoid`'a tek ekleme: desenin **ürünün üstüne düşüp onu karartması**. Çizgi bilekliğin üstünden geçerse
-boncukları gizler ve üç renkli bir parçayı ikiye düşürür — desen zeminde kalmalı, ürün temiz ışıkta.
-
-**Doğrulama bekliyor:** yeni bir `editorial` job'ı — (1) zeminde gerçekten **desen** var mı, (2) desen ürünün
-üstünden geçmiyor mu, (3) kuyumcu artık "sade" diyor mu.
+Render'lar her turda planlara sadıktı — **kusur plan + cümledeydi, planlayıcı motorunda değil.** Doğrulama
+bekliyor: `fabric-silk`'in ve henüz dokunulmamış yönlerin (`dark-luxury`, `gift-box`, `marble-stone`,
+`natural-organic`) aynı düzeltmeyi alması + `editorial`'in son cümlesiyle bir zeminde gerçekten desen çıkıp
+çıkmadığının ölçümü.
 
 **Determinizm gerçeği:** Gemini/Nano Banana ailesinde **seed mimari olarak yoktur** (autoregressive üretim;
 Google'ın kendi forumunda sabit-seed'in bile non-deterministik olduğu raporlu). Aynı prompt iki kez
@@ -404,10 +293,13 @@ gelir, kompozisyona kod çevirir.** Saklanan görünüm (`RenderRecipe`):
     "colorRelation": "deep green with warm gold",
     "propApproach": "minimal, one supporting prop"
   },
-  "angle": "Subtle",
+  "angle": 1,
   "userDirection": null
 }
 ```
+
+`angle` bir `AngleFreedom` enum'u — `JsonStringEnumConverter` kayıtlı değil, yani gerçek serileşme
+`"Subtle"` değil düz int'tir (`1`).
 
 > `RenderRecipe` yalnız yön anahtarı + plan + açı + kullanıcı yönü taşır (reproduce'in kaynağı); kanal
 > saklanmaz, yeni job'dan gelir.
@@ -466,11 +358,15 @@ eder (§5.2); ikisi `plans` dizisinin **üstünde** duran set-seviyesi, katı-en
 
 **`CreativeScenePlan`** altı kısa alan taşır: `concept` · `surface` · `composition` · `lighting` ·
 `colorRelation` · `propApproach`. **Kimlik/geometri/açı planın parçası DEĞİL** (açı bütçesi kod-sahiplidir,
-§5.6). Planlayıcının sabit kuralları: (1) tüm planlar aynı yön ruhunda kalır, (2) planlar birbirinden **en
-az 3 eksende** ayrışır, (3) aynı baskın sahne/prop düzeni sette **tekrar etmez** (4 hediye karesi 4 kez
-kutu-kurdele olamaz), (4) ürün tipine uygun sunum, (5) kimlik/geometri/açıya **asla dokunmaz**, (6) yalnız
-yapılandırılmış JSON, (7) `colorRelation` **yalnız sahne/prop paletini** tarif eder — ürünün metal rengini
-asla adlandıramaz.
+§5.6). Planlayıcının sabit kuralları (`CreativePlannerContract`): (1) tüm planlar aynı yön ruhunda kalır,
+(2) planlar birbirinden **en az 3 eksende** ayrışır, (3) aynı baskın sahne/prop düzeni sette **tekrar
+etmez** (4 hediye karesi 4 kez kutu-kurdele olamaz), (4) ürün tipine uygun sunum, (5) kimlik/geometri/açıya
+**asla dokunmaz**, (6) yalnız yapılandırılmış JSON, (7) her alan **kısa bir öbek** — cümle değil, 100
+karakter tavanı, (8) `colorRelation` **yalnız sahne/prop paletini** tarif eder — ürünün metal rengini asla
+adlandıramaz, (9) yönün `Avoid` listesine uyar (prop yasaklıyorsa her planın `propApproach`'ı "no props"
+olmak zorunda), (10) `surface` sahnenin **durduğu düzlemdir** — kutu/tepsi/kaide varsa onun içi değil
+**altındaki** düzlem, (11) kaynak fotoğrafın kendi çekim aksesuarını (büst/stand/tepsi/el/kumaş/tezgâh)
+**asla plana taşımaz** (§2'nin planner kuralı 11 ölçümü).
 
 **Model:** Claude **Haiku 4.5** (vision + zorlanmış tool-call), config ile OpenAI gpt-5-mini'ye
 çevrilebilir. Anthropic/OpenAI yeni **alt-işleyicilerdir**; tenant ürün görselleri fal.ai'nin yanında
@@ -663,7 +559,7 @@ prompt kısa ve ürün-sıkı.
 |---|---|--:|--:|--:|--:|--:|---|
 | 1 | [Nano Banana 2](https://fal.ai/models/fal-ai/nano-banana-2/edit) | 0.12 | 14 | 6 | **2** | 4 | **Öneri (iki katman).** 1K=$0.08, 4K=$0.16. Seed YOK (§4.5). |
 | 2 | [Nano Banana Pro](https://fal.ai/models/fal-ai/nano-banana-pro/edit) | 0.15 | 14 | 5 | 4 | 5 | NB2 ile eş A/B; prim ödemeye değmeyebilir. |
-| 3 | [MAI-Image-2.5](https://fal.ai/models/microsoft/mai-image-2.5/edit) | ~.05 | evet | **2** | — | **3** | **Pasif fallback adayı.** İki sert kısıt: `aspect_ratio`'yu yok sayar; WebP girdiyi reddeder. Çok-aspect ana yol olamaz. |
+| 3 | [MAI-Image-2.5](https://fal.ai/models/microsoft/mai-image-2.5/edit) | ~.05 | evet | **2** | — | **3** | **Fallback adayı, DI'a kayıtlı değil (aktif değil).** İki sert kısıt: `aspect_ratio`'yu yok sayar; WebP girdiyi reddeder. Çok-aspect ana yol olamaz. |
 | 4 | [GPT Image 2](https://fal.ai/models/fal-ai/gpt-image-2/edit) | 0.078ᵐ | 1+ | **1** | **1** | 2ʰ | Arena #1 (medium); high 2K=$0.234. Renk-sapması riski. |
 | 5 | [GPT Image 1.5](https://fal.ai/models/fal-ai/gpt-image-1.5/edit) | 0.20 | 1+ | 8 | 6 | **1** | Maks 1536 px → 2K için upscale gerekir. |
 | 6 | [Seedream 4.5](https://fal.ai/models/fal-ai/bytedance/seedream/v4.5/edit) | **0.04** | 10 | 15 | 9 | 19 | **A/B adayı: gerçek seed + ucuz.** Kalite NB2'nin altında. |
@@ -685,11 +581,12 @@ prompt kısa ve ürün-sıkı.
 göründüğünden pahalı.
 
 **Rol dağılımı:** Render = nano-banana-2 1K/2K · A/B = Seedream v4.5/v5-lite, Qwen, FLUX.2 (gerçek seed) ·
-Fallback = MAI $0.05 (pasif; yalnız fatura-oluşmamış hata sınıfı) · BG = BiRefNet v2 ·
+Fallback adayı = MAI $0.05 (şema doğrulanmış, sınıf olarak duruyor ama **DI'a kayıtlı değil** — bugün aktif
+fallback YOK, bkz. [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) §12) · BG = BiRefNet v2 ·
 **Print/4K = SeedVR2 $0.001/MP (4K≈1¢)** veya Topaz $0.08 — **piksel upscale, asla regenerate.**
 
-**Yardımcı araçlar:** arka plan silme
-[`fal-ai/birefnet/v2`](https://fal.ai/models/fal-ai/birefnet/v2) ·
+**Yardımcı araçlar:** arka plan silme kullanımda olan
+[`fal-ai/birefnet/v2`](https://fal.ai/models/fal-ai/birefnet/v2); henüz hiçbir yerde bağlanmamış aday
 [`fal-ai/sam-3/image`](https://fal.ai/models/fal-ai/sam-3/image); upscale
 [`fal-ai/seedvr/upscale/image`](https://fal.ai/models/fal-ai/seedvr/upscale/image) ($0.001/MP) ·
 [`fal-ai/topaz/upscale/image`](https://fal.ai/models/fal-ai/topaz/upscale/image) (en yüksek kalite,
