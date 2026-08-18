@@ -24,6 +24,30 @@ public static class CreativePlannerContract
     // come from outside the direction's own world, replaced the planner's own tasteful picks (silk ribbon,
     // brand card, camellia bud — read from the piece in the image) with imported junk: a jeweler's loupe, a
     // brass key, a leather bookmark. State the RULE, name the axis, and let the planner choose the content.
+    //
+    // Rule 11 NAMES the staging it excludes, which looks like the trap above but is not: that trap belongs to
+    // the IMAGE model, which has no negative vector, and this brief goes to an LLM that negates fine — rule 8
+    // already spells out the metal words it forbids and they do not leak. It names them because the failure it
+    // answers was measured: one necklace shot on the jeweler's green suede shop bust produced, across three
+    // jobs, plans reading "single-piece quiet studio vignette with display bust" / "low-profile suede bust
+    // only" / "desaturated greens" — concept, prop AND palette transcribed off the counter the photo was taken
+    // on. The renders were faithful to those plans; the plans were the defect. Note what the rule does NOT say:
+    // busts are not banned. A vertical form is the sanctioned stand-in for the on-model shot we forbid
+    // (playbook §5.5) and it is what shows a necklace's drop, so it must stay reachable — as the direction's
+    // and the type's choice, never as an echo of the source frame.
+    //
+    // A rule capping textile LAYERS per scene was drafted here and deliberately not kept. The measurement is
+    // real — across 116 production plans fabric-silk averaged 3.0 textile mentions per plan (9 of 14 named
+    // three or more), one reading "elegant silk drape cradle, staged on smooth silk sweep, … styled with
+    // low-profile silk cushion": three silk objects in one scene, one per axis. But the pile-up is ONE
+    // direction's, not the planner's: gift-box (2.0) is a suede box on a cloth table and dark-luxury (1.8) is
+    // a velvet backdrop plus a velvet note — both correct, and a global rule would have forbidden them to fix
+    // a problem neither has. Seven of eleven directions sit at 0.0-0.2.
+    // The cause is local too: every other direction's sentence names an OBJECT ("a polished marble slab", "a
+    // premium suede or velvet jewelry box", "a bold single-colour sweep"), so the axes have different things
+    // to name. fabric-silk's names only a MATERIAL, so silk is the obvious answer for surface AND concept AND
+    // propApproach. The fix belongs in that direction's own sentence — the per-direction knob — not in the
+    // rules every direction obeys. A special case in shared infrastructure is the wrong altitude.
     public const string SystemPrompt = """
         You are the creative-set planner for a jewelry product photography studio. You plan the CREATIVE LAYER
         only: concept, surface, composition, lighting, color relation, and prop approach. You never decide
@@ -55,6 +79,11 @@ public static class CreativePlannerContract
            contains a box, tray, case or pedestal, `surface` is what THAT object stands on, never the inside of
            it: naming an interior lining leaves the container itself resting on nothing, so it renders skewed and
            unplaceable. The container belongs in `concept` or `propApproach`; the plane beneath it belongs here.
+        11. The photograph shows the piece only as it happened to be captured. Whatever it rests on or against
+           there — a display bust, stand, tray, card, hand, cloth or shop counter — is capture staging: not a
+           feature of the piece, and not part of your brief. Plan the staging your direction and the jewelry
+           type call for, as if you had never seen where the photograph was taken, and never carry that
+           photograph's own props, surfaces or palette into a plan.
         """;
 
     /// <summary>The <c>jewelryType</c> enum the model must choose from — literally the vocabulary

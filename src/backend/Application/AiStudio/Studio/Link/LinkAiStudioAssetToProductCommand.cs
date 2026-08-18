@@ -82,8 +82,11 @@ internal sealed class LinkAiStudioAssetToProductCommandHandler(
                 );
         }
 
-        // ── 3. Fetch the stored variation bytes (original, full quality) ────────
-        var download = await assets.DownloadResizedAsync(asset.AssetKey, maxSize: null, cancellationToken);
+        // ── 3. Fetch the stored variation bytes (byte-exact WebP, no re-encode) ─
+        //      Deliberately NOT the JPEG export path: these bytes go straight into the product-image
+        //      pipeline, which re-encodes to WebP itself — routing them through JPEG on the way would
+        //      spend a whole lossy generation to arrive at the same place.
+        var download = await assets.FetchAsync(asset.AssetKey, cancellationToken);
         if (download.IsFailure)
             return Result.Failure<IReadOnlyList<ProductImageDto>>(download.Error);
 

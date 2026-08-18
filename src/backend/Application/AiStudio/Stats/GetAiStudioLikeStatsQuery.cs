@@ -20,22 +20,22 @@ public enum StatsDimension
 /// <param name="LikedAssets">Distinct images that received at least one positive signal.</param>
 /// <param name="LikeRatePercent">LikedAssets / Produced × 100 (0 when nothing produced).</param>
 /// <param name="Deleted">Delete events — the negative signal, shown alongside.</param>
-/// <param name="ProductChanged">Distinct images the jeweler flagged as "product came out wrong" (spec §10) —
-/// the negative-fidelity signal. Counted per image, not per click: the report is a repeatable menu action, so
-/// two reports on one image are one broken image.</param>
-/// <param name="ProductChangedRatePercent">ProductChanged / Produced × 100 (0 when nothing produced) — the
-/// actionable "break rate" this signal exists to measure; a high value means the direction/intent/type/channel
-/// tends to distort the product and needs prompt/direction work.</param>
 /// <param name="HasEnoughData">False below the minimum sample (30 produced) — the UI shows a
 /// "not enough data" tag instead of a misleading percentage.</param>
+/// <remarks>
+/// There was a "product came out wrong" break-rate pair here, fed by a per-image report button. Both are gone:
+/// in three weeks of production the button was never once pressed, and the signal it collected could not
+/// separate "the engine distorted the piece" from "the jeweler uploaded a bad photograph" — which is most of
+/// them. A self-reported metric nobody files and nobody could act on is worse than no metric, because the
+/// button promises someone is reading. Fidelity problems are found the way the ones this month were found:
+/// by looking at the renders.
+/// </remarks>
 public sealed record AiStudioLikeStatRow(
     string Value,
     int Produced,
     int LikedAssets,
     double LikeRatePercent,
     int Deleted,
-    int ProductChanged,
-    double ProductChangedRatePercent,
     bool HasEnoughData
 );
 
@@ -100,17 +100,15 @@ internal sealed class GetAiStudioLikeStatsQueryHandler(IApplicationDbContext dbC
     )
         where TKey : notnull
     {
-        // One grouped query with four conditional aggregates (COUNT(CASE WHEN...) / COUNT(DISTINCT CASE
-        // WHEN...)) instead of four separate round-trips merged in memory — EF Core 10 translates all four
-        // shapes, including the conditional-distinct counts, to a single SQL Server GROUP BY. Every key
+        // One grouped query with three conditional aggregates (COUNT(CASE WHEN...) / COUNT(DISTINCT CASE
+        // WHEN...)) instead of three separate round-trips merged in memory — EF Core 10 translates all three
+        // shapes, including the conditional-distinct count, to a single SQL Server GROUP BY. Every key
         // with ANY event (produced, liked, or deleted) falls out of the one GroupBy for free, so no separate
         // key-union step is needed either.
         //
         // Produced/Deleted are counted raw because they are structurally once-per-asset (the system writes
-        // them on birth and on delete). "Liked" and "ProductChanged" are counted DISTINCT BY ASSET because
-        // both are jeweler-triggered and therefore repeatable — ProductChanged is a plain menu action with
-        // no server-side dedup key, so a double-click appends a second row. Counting those raw would let
-        // ProductChangedRatePercent exceed 100% and overstate the break rate that drives prompt work.
+        // them on birth and on delete). "Liked" is counted DISTINCT BY ASSET because it is jeweler-triggered
+        // and therefore repeatable — one image downloaded twice is one liked image, not two.
         var results = await events
             .GroupBy(key)
             .Select(g => new
@@ -118,10 +116,6 @@ internal sealed class GetAiStudioLikeStatsQueryHandler(IApplicationDbContext dbC
                 g.Key,
                 Produced = g.Count(e => e.EventType == AiStudioAssetEventType.Produced),
                 Deleted = g.Count(e => e.EventType == AiStudioAssetEventType.Deleted),
-                ProductChanged = g.Where(e => e.EventType == AiStudioAssetEventType.ProductChanged)
-                    .Select(e => e.AssetId)
-                    .Distinct()
-                    .Count(),
                 Liked = g.Where(e => PositiveTypes.Contains(e.EventType)).Select(e => e.AssetId).Distinct().Count(),
             })
             .ToListAsync(cancellationToken);
@@ -135,8 +129,6 @@ internal sealed class GetAiStudioLikeStatsQueryHandler(IApplicationDbContext dbC
                     r.Liked,
                     r.Produced == 0 ? 0 : Math.Round(r.Liked * 100.0 / r.Produced, 1),
                     r.Deleted,
-                    r.ProductChanged,
-                    r.Produced == 0 ? 0 : Math.Round(r.ProductChanged * 100.0 / r.Produced, 1),
                     r.Produced >= MinSample
                 ))
                 .OrderByDescending(r => r.Produced),

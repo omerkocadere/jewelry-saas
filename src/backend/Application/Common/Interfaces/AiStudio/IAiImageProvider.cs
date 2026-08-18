@@ -23,6 +23,16 @@ public interface IAiImageProvider
     /// </summary>
     string EditModelFor(AiImageTier tier);
 
+    /// <summary>
+    /// What the vendor has billed across every request this instance made, in the vendor's own credit unit —
+    /// not our tenant-facing credit, which is a separate price list. Null when the vendor reports no cost
+    /// (not 0, which would read as "this job was free").
+    /// <para>An instance total rather than a per-call return value: the provider is registered scoped and
+    /// Hangfire opens one scope per job, so an instance never outlives the job that reads it. Read it after the
+    /// work completes.</para>
+    /// </summary>
+    decimal? VendorCreditsUsed { get; }
+
     /// <summary>The pixel-upscale model id this provider will use. Same provenance contract as
     /// <see cref="EditModelFor"/>.</summary>
     string UpscaleModelId { get; }

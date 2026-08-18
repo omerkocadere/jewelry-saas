@@ -213,7 +213,7 @@ public sealed partial class AiStudioAssetService(
     // Download
     // ============================================================
 
-    private async Task<Result<Stream>> DownloadAsync(string key, CancellationToken cancellationToken)
+    public async Task<Result<Stream>> FetchAsync(string key, CancellationToken cancellationToken)
     {
         // This is the Result boundary for storage faults: catch the SDK exception, log it (full technical
         // detail, server-side) and surface a clean domain error that never leaks bucket names / ARNs.
@@ -230,36 +230,27 @@ public sealed partial class AiStudioAssetService(
         }
     }
 
-    public async Task<Result<Stream>> DownloadResizedAsync(
-        string key,
-        int? maxSize,
-        CancellationToken cancellationToken
-    )
+    // JpegEncoding is the concrete half of AiStudioExport.ContentType — change one and the other must follow.
+    public async Task<Result<Stream>> ExportForDownloadAsync(string key, CancellationToken cancellationToken)
     {
-        var download = await DownloadAsync(key, cancellationToken);
+        var download = await FetchAsync(key, cancellationToken);
         if (download.IsFailure)
             return download;
 
-        // Original: return the stored bytes untouched (no re-encode). Caller owns and must dispose the stream.
-        if (maxSize is null or <= 0)
-            return download;
-
+        // Always a re-encode, never a passthrough of the stored WebP: the point of an export is a file the
+        // recipient can actually open, and that is exactly what the full-resolution master a jeweler takes to
+        // a print shop has to be.
         await using var stored = download.Value;
         try
         {
             using var image = await Image.LoadAsync(ImageDecoder.DecodeOptions, stored, cancellationToken);
-            var ms = await WebpEncoding.EncodeResizedAsync(
-                image,
-                maxSize.Value,
-                WebpEncoding.SourceQuality,
-                cancellationToken
-            );
+            var ms = await JpegEncoding.EncodeAsync(image, cancellationToken);
             return Result.Success<Stream>(ms);
         }
         catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
         {
-            LogStorageFailed(ex, $"resize:{key}");
-            return Result.Failure<Stream>(AiStudioErrors.StorageFailed($"resize:{key}"));
+            LogStorageFailed(ex, $"export:{key}");
+            return Result.Failure<Stream>(AiStudioErrors.StorageFailed($"export:{key}"));
         }
     }
 
@@ -322,6 +313,8 @@ public sealed partial class AiStudioAssetService(
         // Signed CloudFront URL when a distribution is configured (the production distribution is private
         // and rejects unsigned requests), else direct S3. Delegated to the shared signer for one code path.
         urlSigner.GetSignedUrl(assetKey);
+
+    public string? GetAssetUrlOrNull(string? assetKey) => string.IsNullOrEmpty(assetKey) ? null : GetAssetUrl(assetKey);
 
     public string GetExternalDownloadUrl(string key) =>
         // Presigned GET URL: accessible to external services (fal.ai) without our storage credentials.

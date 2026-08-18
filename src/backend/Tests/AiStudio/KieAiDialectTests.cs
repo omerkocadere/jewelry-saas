@@ -147,6 +147,46 @@ public class KieAiDialectTests
     }
 
     [Fact]
+    public async Task Poll_CarriesWhatTheVendorBilled()
+    {
+        // creditsConsumed is the only place the vendor's own price appears. It is what makes "an upscale of a 1K
+        // master costs twice an upscale of a 2K one" answerable from data instead of by running both by hand.
+        var (dialect, _) = Build(_ =>
+            Ok(
+                """
+                {"code":200,"msg":"success","data":{"taskId":"t-1","state":"success",
+                 "resultJson":"{\"resultUrls\":[\"https://tempfile.aiquickdraw.com/a.png\"]}",
+                 "creditsConsumed":20,"failCode":null,"failMsg":null}}
+                """
+            )
+        );
+
+        var outcome = await dialect.PollAsync(new KieQueueTicket("t-1"), default);
+
+        Assert.Equal(20m, Assert.IsType<PollOutcome.Completed>(outcome).VendorCredits);
+    }
+
+    [Fact]
+    public async Task Poll_ReportsNoCost_WhenTheVendorOmitsIt()
+    {
+        // Null, never 0: a missing price means "unknown", and folding it to zero would report the job as free
+        // and drag every cost average down with it.
+        var (dialect, _) = Build(_ =>
+            Ok(
+                """
+                {"code":200,"msg":"success","data":{"taskId":"t-1","state":"success",
+                 "resultJson":"{\"resultUrls\":[\"https://tempfile.aiquickdraw.com/a.png\"]}",
+                 "failCode":null,"failMsg":null}}
+                """
+            )
+        );
+
+        var outcome = await dialect.PollAsync(new KieQueueTicket("t-1"), default);
+
+        Assert.Null(Assert.IsType<PollOutcome.Completed>(outcome).VendorCredits);
+    }
+
+    [Fact]
     public async Task Poll_ReportsTerminalFailure_WithTheVendorsReason()
     {
         var (dialect, _) = Build(_ =>

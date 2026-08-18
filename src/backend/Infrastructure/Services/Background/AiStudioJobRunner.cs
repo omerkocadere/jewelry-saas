@@ -38,9 +38,18 @@ public sealed partial class AiStudioJobRunner(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
     AiStudioAssetEventNotifier eventNotifier,
+    IOptionsMonitor<AiStudioOptions> aiStudioOptions,
     ILogger<AiStudioJobRunner> logger
 ) : IAiStudioJobRunner
 {
+    /// <summary>The tier this render actually runs at. Normally the channel's own; configuration can force one
+    /// for every render, which is a Development-only knob for keeping prompt iteration cheap — see
+    /// <see cref="ImageQueueOptions.TierOverride"/> for what it costs and why production leaves it null.
+    /// <para>Read through <c>CurrentValue</c>, so flipping it in appsettings takes effect on the next render
+    /// with no restart — the same live-read behaviour the model id already has.</para></summary>
+    private AiImageTier EffectiveTier(AiStudioChannelDefinition channelDef) =>
+        aiStudioOptions.CurrentValue.Queue.TierOverride ?? channelDef.Tier;
+
     // ============================================================
     // Entry point
     // ============================================================
@@ -89,9 +98,10 @@ public sealed partial class AiStudioJobRunner(
             // and has almost certainly re-submitted — and paid for — the same request, so this render would bill
             // a second time for one intent and drop images nobody asked for into their library. Nothing was
             // charged on this row, so failing it costs the tenant nothing.
-            var (stranded, strandedStep) = job.Status is AiStudioJobStatus.AwaitingSource
-                ? (AiStudioErrors.SourceUploadIncomplete, "source-upload")
-                : (AiStudioErrors.RenderNeverStarted, "never-started");
+            var (stranded, strandedStep) =
+                job.Status is AiStudioJobStatus.AwaitingSource
+                    ? (AiStudioErrors.SourceUploadIncomplete, "source-upload")
+                    : (AiStudioErrors.RenderNeverStarted, "never-started");
 
             LogJobNeverStarted(job.Id, job.TenantId, job.Status.ToString(), (now - job.Created).TotalMinutes);
             await FailJobAsync(jobId, stranded, AiStudioRenderException.Describe(stranded, strandedStep));
@@ -108,9 +118,10 @@ public sealed partial class AiStudioJobRunner(
             // AwaitingSource is not an interrupted RENDER — nothing was ever rendered. It is a create that died
             // mid-upload, and saying "rendering was interrupted" sends the reader hunting for a render that never
             // began. Same terminal outcome, honest reason.
-            var (error, step) = job.Status is AiStudioJobStatus.AwaitingSource
-                ? (AiStudioErrors.SourceUploadIncomplete, "source-upload")
-                : (AiStudioErrors.RenderInterrupted, "interrupted");
+            var (error, step) =
+                job.Status is AiStudioJobStatus.AwaitingSource
+                    ? (AiStudioErrors.SourceUploadIncomplete, "source-upload")
+                    : (AiStudioErrors.RenderInterrupted, "interrupted");
 
             LogJobInterrupted(job.Id, job.TenantId, job.Status.ToString());
             await FailJobAsync(jobId, error, AiStudioRenderException.Describe(error, step));
@@ -198,9 +209,24 @@ public sealed partial class AiStudioJobRunner(
         // Asked of the ACTIVE provider rather than a specific vendor's options section, so the runner stays
         // provider-neutral and the stamped model can never disagree with the model that actually renders. Still
         // a live read underneath: a model-id change in appsettings takes effect next render, no restart.
-        var modelId = provider.EditModelFor(channelDef.Tier);
+        var tier = EffectiveTier(channelDef);
+        var modelId = provider.EditModelFor(tier);
 
-        var reproduce = await LoadReproduceRecipeAsync(job, cancellationToken);
+        var reproduceSource = await LoadReproduceSourceAsync(job, cancellationToken);
+        var reproduce = reproduceSource?.Recipe;
+
+        // The reference render travels as a SECOND image input beside the product photo: the recipe's prose fixes
+        // the scene's vocabulary, the picture fixes its reading. Presigned exactly like the source (15-min TTL,
+        // the vendor fetches it, no bytes cross this server), and well inside both vendors' image-array caps
+        // (kie 14, fal 10). A recipe that carries no reference key at all — an older one, or a reproduce from a
+        // source that never had one — renders from prose alone, and the composer is told which case it is so the
+        // prompt never points at an image the request does not carry.
+        //
+        // NOTE: this presigns without checking the object is still there, so a key whose object was deleted
+        // fails the render rather than degrading. Making that degrade would cost an S3 HEAD on every reproduce.
+        var referenceUrl = reproduceSource?.ReferenceAssetKey is { Length: > 0 } referenceKey
+            ? assets.GetExternalDownloadUrl(referenceKey)
+            : null;
 
         // Defensive keyless-job guard, moved ahead of composing: the creative-set planner needs a real image URL
         // (vision), so the presign below must happen before the plan/brief are built, not during Validating.
@@ -223,27 +249,28 @@ public sealed partial class AiStudioJobRunner(
             job.UserDirection,
             job.Channel
         );
-        // Reproduce ("generate in this style") pins the source recipe's plan/angle in the composer, so the planner's
-        // output is discarded — skip the paid vision LLM call entirely (no cost, no latency, no tenant image sent to
-        // the sub-processor) and use cheap deterministic plans, which also correctly cover a legacy recipe with no
-        // stored Plan (the composer degrades to these). Fresh renders call the real planner. Reproduce never ran
-        // vision, so it has no DETECTED metal colour — Unknown is honest there. JewelryType is different: it is
-        // not a vision-only fact, so the job's already-resolved type (category-derived, or carried from the
-        // source) is passed through rather than thrown away. The backfill just below is deliberately gated on
-        // `reproduce is null` — there is no detection result to backfill from on this branch.
-        var result =
-            reproduce is null
-                ? await planner.PlanSetAsync(setRequest, cancellationToken)
-                : new CreativeSetResult(job.JewelryType, MetalColour.Unknown, FallbackScenePlanner.Plan(setRequest));
+        // The planner runs on EVERY render, reproduce included. On a reproduce its PLANS are thrown away — the
+        // recipe pins those — but the same call also carries the vision DETECTION, and that half is not optional.
+        // Jewelry type and metal colour describe the NEW product, which nothing else on this path can see: the
+        // recipe belongs to a different piece, and copying its type onto this one would be worse than Unknown
+        // (a bracelet's "preserve the clasp and links" aimed at a ring).
+        //
+        // This deliberately gives up the saving the old shape took — one LLM call and 1-3s per reproduce — and
+        // it was the wrong trade at the wrong layer: skipping detection left MetalColourLock empty, so three
+        // reproductions of one two-tone ring came back in three different metal colours. A fresh render already
+        // sends the same image to the same sub-processor, so this widens cost and latency, not disclosure.
+        // A planner failure now fails a reproduce too, exactly as it already fails a fresh render (and refunds).
+        var result = await planner.PlanSetAsync(setRequest, cancellationToken);
 
-        // Category-first: a product-path type (or explicit) already resolved wins; the planner's vision detection
-        // only fills an upload-path Unknown. Backfilling the tracked job persists it before PersistVariationsAsync
-        // snapshots the asset, so stats (grouped by JewelryType) keep working.
-        if (reproduce is null && job.JewelryType == JewelryType.Unknown && result.JewelryType != JewelryType.Unknown)
+        // Category-first: a product-path type (or one carried from the source) already resolved wins; vision only
+        // fills an Unknown. Backfilling the tracked job persists it before PersistVariationsAsync snapshots the
+        // asset, so stats (grouped by JewelryType) keep working.
+        if (job.JewelryType == JewelryType.Unknown && result.JewelryType != JewelryType.Unknown)
             job.JewelryType = result.JewelryType;
 
-        // Metal colour is transient and product-specific: never reuse an old recipe's colour on a reproduce.
-        var metalColour = reproduce is null ? result.MetalColour : MetalColour.Unknown;
+        // Always the freshly detected colour, never a stored one: it describes THIS product, and on a reproduce
+        // the recipe's product is a different piece entirely.
+        var metalColour = result.MetalColour;
 
         // Compose N genuinely-different variation prompts. JobId seeds the recipe draws (playbook §5.6) — two
         // jobs on the same direction draw different combinations.
@@ -256,7 +283,8 @@ public sealed partial class AiStudioJobRunner(
             metalColour,
             job.UserDirection,
             result.Plans,
-            reproduce
+            reproduce,
+            HasSceneReference: referenceUrl is not null
         );
         var composed = composer.Compose(brief);
 
@@ -267,7 +295,7 @@ public sealed partial class AiStudioJobRunner(
                 modelId,
                 channelDef.Width,
                 channelDef.Height,
-                channelDef.Tier,
+                tier,
                 v.SystemPrompt
             ))
             .ToList();
@@ -294,14 +322,23 @@ public sealed partial class AiStudioJobRunner(
         //    refunded, so one bad variation doesn't throw away three good images fal already billed us for.
         //    The job fails whole only when every variation failed (classic path, full refund via ledger netting).
         //    The prepared source already carries the right shape for this provider — see PrepareSourceAsync.
-        var renders = await provider.GenerateVariationsAsync([preparedSource], specs, cancellationToken);
+        //    The set reference rides SECOND — the prompt says "the first image"/"the second image" and order is
+        //    the only thing binding those words to inputs — and always as a URL: it is a stored object, so
+        //    PrepareSourceAsync's cutout branch would be actively wrong for it, and a Url input disposes to
+        //    nothing. The array is shared by every spec, so a reproduce carries the reference on all its
+        //    variations, which is what pinning one look across a set means.
+        ProviderImageInput[] imageInputs = referenceUrl is null
+            ? [preparedSource]
+            : [preparedSource, new ProviderImageInput.Url(referenceUrl)];
+
+        var renders = await provider.GenerateVariationsAsync(imageInputs, specs, cancellationToken);
         ThrowIfAllFailed(renders, $"all {renders.Count} variation(s) failed");
 
         await PersistVariationsAsync(
             job,
             renders,
             composed,
-            new VariationStamp(modelId, direction.Key, channelDef.Tier),
+            new VariationStamp(modelId, direction.Key, tier),
             cancellationToken
         );
 
@@ -354,7 +391,8 @@ public sealed partial class AiStudioJobRunner(
         // Channel recipe + per-tier model, same as the render path (Channel was inherited from the source asset
         // at creation, so the edit keeps its aspect/tier/cost).
         var channelDef = AiStudioChannels.Definition(job.Channel);
-        var modelId = provider.EditModelFor(channelDef.Tier);
+        var tier = EffectiveTier(channelDef);
+        var modelId = provider.EditModelFor(tier);
 
         // Source asset's audit fields pass through onto the edited variation: same recipe (the look is
         // unchanged), same creative direction.
@@ -377,7 +415,7 @@ public sealed partial class AiStudioJobRunner(
                 modelId,
                 channelDef.Width,
                 channelDef.Height,
-                channelDef.Tier,
+                tier,
                 composed.SystemPrompt
             ),
         };
@@ -402,7 +440,7 @@ public sealed partial class AiStudioJobRunner(
             job,
             renders,
             [composed],
-            new VariationStamp(modelId, source.CreativeDirectionKey, channelDef.Tier),
+            new VariationStamp(modelId, source.CreativeDirectionKey, tier),
             cancellationToken
         );
 
@@ -446,6 +484,9 @@ public sealed partial class AiStudioJobRunner(
             job,
             [upscaled],
             [composed],
+            // The channel's own tier, NOT EffectiveTier: an upscale never calls EditModelFor, so the render-tier
+            // override cannot reach it, and Topaz produces a 4K master whatever the source was. Stamping this row
+            // Social because a dev override happened to be on would record a quality this asset does not have.
             new VariationStamp(modelId, source.CreativeDirectionKey, channelDef.Tier),
             cancellationToken
         );
@@ -470,7 +511,7 @@ public sealed partial class AiStudioJobRunner(
     /// user direction the curator reviewed. Reading the source asset's recipe would replay the original
     /// jeweler's free text (brand, store name) into this tenant's prompt.</para>
     /// </summary>
-    private async Task<RenderRecipe?> LoadReproduceRecipeAsync(AiStudioJob job, CancellationToken cancellationToken)
+    private async Task<ReproduceSource?> LoadReproduceSourceAsync(AiStudioJob job, CancellationToken cancellationToken)
     {
         if (job.SourceInspirationId is int inspirationId)
         {
@@ -478,40 +519,49 @@ public sealed partial class AiStudioJobRunner(
             // there is no tenant filter to lift. The job was created while the inspiration was live; if a curator
             // de-lists or deletes it mid-render, the tenant has already paid for that look and must still get it.
             // Falling back to a generic render on a paid job is the quality miss the north-star rules out.
-            var inspirationRecipeJson = await dbContext
+            var inspiration = await dbContext
                 .AiStudioInspirations.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(i => i.Id == inspirationId)
-                .Select(i => i.RecipeJson)
+                .Select(i => new { i.RecipeJson, i.AssetKey })
                 .SingleOrDefaultAsync(cancellationToken);
 
-            var inspirationRecipe = RenderRecipe.FromJson(inspirationRecipeJson);
+            var inspirationRecipe = RenderRecipe.FromJson(inspiration?.RecipeJson);
             if (inspirationRecipe is null)
                 LogReproduceRecipeUnavailable(job.Id, job.TenantId, inspirationId);
-            return inspirationRecipe;
+            return inspirationRecipe is null ? null : new ReproduceSource(inspirationRecipe, inspiration!.AssetKey);
         }
 
         if (job.SourceRecipeAssetId is not int sourceAssetId)
             return null;
 
-        var sourceRecipeJson = await dbContext
+        var source = await dbContext
             .AiStudioAssets.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.Id == sourceAssetId && a.TenantId == job.TenantId)
-            .Select(a => a.RecipeJson)
+            .Select(a => new { a.RecipeJson, a.AssetKey })
             .SingleOrDefaultAsync(cancellationToken);
 
-        var recipe = RenderRecipe.FromJson(sourceRecipeJson);
+        var recipe = RenderRecipe.FromJson(source?.RecipeJson);
         // Reproduce was explicitly requested but the recipe is gone or unreadable (asset deleted between create
         // and render, or garbage RecipeJson). Degrade to a fresh sample so the render still succeeds, but log it
         // — the tenant paid expecting the source's look, so a silent generic render is a quality miss (north-star).
         if (recipe is null)
             LogReproduceRecipeUnavailable(job.Id, job.TenantId, sourceAssetId);
-        return recipe;
+        return recipe is null ? null : new ReproduceSource(recipe, source!.AssetKey);
     }
 
+    /// <summary>What "generate in this style" inherits: the recipe that pins the look, AND the stored key of the
+    /// reference render itself so it can ride along as a second image input. Both, because they fix different
+    /// halves of the same failure — the recipe's six free-text axes fix the scene's vocabulary but not its
+    /// reading ("small black velvet pad" came back as a background prop, as a cushion under the piece, and not at
+    /// all, from one byte-identical prompt), and the photograph fixes the reading without being expressible in
+    /// words. Gemini exposes no API field for an image's role, so the prompt does that labelling — see
+    /// <c>CreativeBrief.HasSceneReference</c>.</summary>
+    private sealed record ReproduceSource(RenderRecipe Recipe, string? ReferenceAssetKey);
+
     /// <summary>The source asset's audit fields a derived pipeline (edit, upscale) passes through onto its
-    /// result: recipe, creative direction key. Same tenant re-scoping as <see cref="LoadReproduceRecipeAsync"/>.
+    /// result: recipe, creative direction key. Same tenant re-scoping as <see cref="LoadReproduceSourceAsync"/>.
     /// Throws when the asset vanished between create and render — no credits charged yet, so nothing to refund.</summary>
     private async Task<SourceAssetAudit> LoadSourceAssetAsync(
         AiStudioJob job,
@@ -589,6 +639,10 @@ public sealed partial class AiStudioJobRunner(
     /// <summary>The terminal step every pipeline shares: transition to Completed and persist.</summary>
     private async Task CompleteJobAsync(AiStudioJob job, CancellationToken cancellationToken)
     {
+        // What the vendor billed for this job, read once the work is done. The provider is scoped and Hangfire
+        // gives each job its own scope, so this instance's running total is exactly this job's cost.
+        job.VendorCredits = provider.VendorCreditsUsed;
+
         EnsureSuccess(job.Complete(timeProvider.GetUtcNow()));
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -668,6 +722,7 @@ public sealed partial class AiStudioJobRunner(
                         ModelId = stamp.ModelId,
                         Seed = v.Seed,
                         ComposedPrompt = v.Prompt.Truncate(2000),
+                        SystemPrompt = v.SystemPrompt.Truncate(2000),
                         RecipeJson = v.RecipeJson,
                         CreativeDirectionKey = stamp.DirectionKey,
                         Channel = job.Channel,
@@ -730,6 +785,12 @@ public sealed partial class AiStudioJobRunner(
             );
             if (refund.IsFailure)
                 LogRefundFailed(fresh.Id, fresh.TenantId, fresh.CreditsCharged);
+
+            // A failed job is not a free job: the vendor may have billed for variations that succeeded before a
+            // later step failed, or for a request that completed with no image. The tenant is refunded above;
+            // what WE spent still happened and is recorded, or the cost side quietly under-reports every
+            // partial failure.
+            fresh.VendorCredits = provider.VendorCreditsUsed;
 
             // Truncate to the column limit (1024) so an oversized exception message can't break the save. The
             // CODE is never truncated — it is a fixed-length constant and the key the jeweler's message resolves

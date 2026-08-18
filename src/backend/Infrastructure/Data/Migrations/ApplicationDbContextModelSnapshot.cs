@@ -17,7 +17,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "10.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -260,6 +260,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("SourceRecipeAssetId")
                         .HasColumnType("int");
 
+                    b.Property<string>("SystemPrompt")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
@@ -365,6 +370,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int>("VariationCount")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("VendorCredits")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("decimal(12,4)");
 
                     b.HasKey("Id");
 
@@ -564,11 +573,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<long>("Seed")
                         .HasColumnType("bigint");
 
-                    b.Property<int>("SortOrder")
-                        .HasColumnType("int");
-
                     b.Property<int?>("SourceAssetId")
                         .HasColumnType("int");
+
+                    b.Property<string>("SourceAssetKey")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
                     b.Property<int>("SourceTenantId")
                         .HasColumnType("int");
@@ -577,7 +587,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Title")
-                        .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 

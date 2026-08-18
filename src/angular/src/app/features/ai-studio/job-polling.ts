@@ -1,5 +1,7 @@
+import { HttpContext } from '@angular/common/http';
 import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
 import type { AiStudioJobDto, AiStudioJobStatus } from '@core/api/models';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { exhaustMap, Observable, retry, takeWhile, timer } from 'rxjs';
 
 /** Minimum wait before the first poll — AI jobs always take several seconds, so polling at t=0 is a guaranteed wasted request. */
@@ -27,4 +29,22 @@ export function pollJobUntilTerminal$(
     exhaustMap(() => client.getJob(jobId).pipe(retry({ count: 2, delay: POLL_INTERVAL_MS }))),
     takeWhile((job) => !TERMINAL.has(job.status), true),
   );
+}
+
+/**
+ * Reads the caller's own in-flight job, once. A `void` emission is the endpoint's 204 — nothing of theirs is
+ * running.
+ *
+ * Two screens resume a job after the page lost its state: the create canvas (`AiStudioStore`) and the library's
+ * Print/4K tracker. They ask the same QUESTION and answer it with different rules — the canvas adopts any kind,
+ * the tracker only an Upscale — so the question lives here, beside the poll it always leads into, and the rules
+ * stay with the screen that owns them. Previously each spelled out the suppression context for itself, which is
+ * how the two could have drifted on what "nothing is running" even means.
+ *
+ * Failures are suppressed at the interceptor (`'all'`, not just `'fields'`) rather than toasted: a recovery that
+ * failed leaves exactly the screen the user would have seen anyway, so a banner would add noise and no options.
+ * The error still reaches the subscriber, which is expected to ignore it.
+ */
+export function activeJob$(client: AiStudioService): Observable<AiStudioJobDto | void> {
+  return client.getActiveJob({ context: new HttpContext().set(SUPPRESS_ERRORS, 'all') });
 }

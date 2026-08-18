@@ -19,6 +19,8 @@ export interface AiStudioJobDto {
   failureCode?: string | null;
   channel: AiStudioChannel;
   kind: AiStudioJobKind;
+  /** @nullable */
+  sourceAssetId?: number | null;
   variationCount: number;
   assets: AiStudioAssetDto[];
 }

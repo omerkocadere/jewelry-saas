@@ -12,7 +12,5 @@ export interface AiStudioLikeStatRow {
   likedAssets: number;
   likeRatePercent: number;
   deleted: number;
-  productChanged: number;
-  productChangedRatePercent: number;
   hasEnoughData: boolean;
 }

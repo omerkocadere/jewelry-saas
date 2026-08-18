@@ -17,6 +17,10 @@ public class AiStudioJobConfiguration : IEntityTypeConfiguration<AiStudioJob>
         // Credits charged at render start (recorded for audit; refunds read the ledger, not this). Decimal so a
         // premium job's 1.5-credit charge is stored exactly.
         builder.Property(j => j.CreditsCharged).HasPrecision(9, 2);
+        // What the vendor billed us for the same job. Wider than CreditsCharged on purpose: our credits are
+        // single digits, a vendor's own unit is its own scale (kie bills 10/20 per upscale) and a future vendor
+        // may price in something finer still.
+        builder.Property(j => j.VendorCredits).HasPrecision(12, 4);
         // The creative direction (spec §4) this job renders against — stable key, not an FK (see
         // AiStudioJob.CreativeDirectionKey), so a later direction rename/removal never breaks job history.
         builder.Property(j => j.CreativeDirectionKey).HasMaxLength(64).IsRequired();
