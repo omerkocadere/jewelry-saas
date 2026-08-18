@@ -2,14 +2,6 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { injectScanner, type ScannerOptions, type ScanSource } from './scanner';
 
-// A detector is built with every Scanner but never opened here; the real one reaches for a ZXing
-// WASM binary on a CDN just by existing.
-vi.mock('barcode-detector/ponyfill', () => ({
-  BarcodeDetector: class {
-    detect = vi.fn();
-  },
-}));
-
 /** Types a code the way a HID reader does — character by character, then Enter. */
 function scan(code: string, target: EventTarget = document): void {
   for (const char of code) {

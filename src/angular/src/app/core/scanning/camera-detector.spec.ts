@@ -8,6 +8,11 @@ const { detectMock } = vi.hoisted(() => ({ detectMock: vi.fn() }));
 // The real BarcodeDetector lazily fetches a ZXing WASM binary from a CDN — never let a test
 // anywhere near that. Replacing the whole module keeps the detection loop under test without
 // touching the real (polyfilled) decoder at all.
+//
+// This must stay the *only* `vi.mock('barcode-detector/ponyfill')` in the suite. Angular's
+// unit-test builder runs Vitest with `isolate: false`, so spec files share one module registry and
+// the first factory to run wins for the whole worker — a second stub elsewhere would silently
+// replace this one, and `detect()` would return whatever that file happened to define.
 vi.mock('barcode-detector/ponyfill', () => ({
   BarcodeDetector: class {
     detect = detectMock;
