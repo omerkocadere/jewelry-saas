@@ -150,7 +150,7 @@ export class PulseStrip {
   // ============================================================
 
   protected readonly cards = computed<SummaryCardData[]>(() => {
-    const { range } = this.window();
+    const range = this.window();
     const metric = this.metric();
     const vsAverage = this.t('reports.pulse.vsAverage');
 

@@ -2,7 +2,6 @@ import type { SalesDayDto, SalesHourDto, SalesPeriodStartsDto } from '@core/api/
 import {
   calendarGrid,
   densify,
-  daysInMonth,
   localHours,
   percentChange,
   pulseWindow,
@@ -52,39 +51,22 @@ describe('startOfWeek', () => {
 });
 
 describe('pulseWindow', () => {
-  it('covers today alone, one day long', () => {
-    expect(pulseWindow('day', STARTS)).toEqual({
-      range: { from: THURSDAY, to: THURSDAY },
-      periodDays: 1,
-    });
+  it('covers today alone', () => {
+    expect(pulseWindow('day', STARTS)).toEqual({ from: THURSDAY, to: THURSDAY });
   });
 
-  it('covers the week to date, against a seven-day period', () => {
-    // Monday-to-Thursday is four days of a seven-day week — the badge scales its baseline by that
-    // share, which is what keeps a Wednesday from reporting a collapse every week.
+  it('covers the week to date, from the Monday the server cut', () => {
     expect(pulseWindow('week', STARTS)).toEqual({
-      range: { from: toDayNumber('2026-08-10'), to: toDayNumber('2026-08-13') },
-      periodDays: 7,
+      from: toDayNumber('2026-08-10'),
+      to: toDayNumber('2026-08-13'),
     });
   });
 
-  it('covers the month to date, against the length of that actual month', () => {
+  it('covers the month to date', () => {
     expect(pulseWindow('month', STARTS)).toEqual({
-      range: { from: toDayNumber('2026-08-01'), to: toDayNumber('2026-08-13') },
-      periodDays: 31,
+      from: toDayNumber('2026-08-01'),
+      to: toDayNumber('2026-08-13'),
     });
-  });
-});
-
-describe('daysInMonth', () => {
-  it.each([
-    ['2026-01-01', 31],
-    ['2026-02-01', 28],
-    ['2024-02-01', 29], // a leap year, which no fixed 30-day assumption survives
-    ['2026-04-01', 30],
-    ['2026-12-01', 31], // December has to reach into the next year to find its own length
-  ])('%s has %i days', (monthStart, expected) => {
-    expect(daysInMonth(toDayNumber(monthStart))).toBe(expected);
   });
 });
 
@@ -97,9 +79,7 @@ describe('sumRange', () => {
   ]);
 
   it('adds only the days inside the range, both bounds inclusive', () => {
-    const { range } = pulseWindow('week', STARTS);
-
-    expect(sumRange(points, range)).toEqual({ count: 7, gold: 50, silver: 0 });
+    expect(sumRange(points, pulseWindow('week', STARTS))).toEqual({ count: 7, gold: 50, silver: 0 });
   });
 
   it('is zero for a range the sparse series never reaches', () => {

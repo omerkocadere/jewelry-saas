@@ -161,42 +161,18 @@ export function sumRange(points: readonly DailyPoint[], range: DayRange): Totals
   );
 }
 
-/** The days a pulse card covers so far, and how long the whole period is once it closes. */
-export interface PulseWindow {
-  range: DayRange;
-  periodDays: number;
-}
-
 /**
- * Where the selected period starts and ends.
+ * The days a pulse card covers so far — the period start through today, both ends inclusive.
  *
  * @param starts The three boundaries as the server cut them (`SalesReportDto.periodStarts`), so the
  * totals here and the leaders on the same response cannot disagree about where today began.
  */
-export function pulseWindow(period: PulsePeriod, starts: SalesPeriodStartsDto): PulseWindow {
+export function pulseWindow(period: PulsePeriod, starts: SalesPeriodStartsDto): DayRange {
   const today = toDayNumber(starts.day);
 
-  if (period === 'day') return { range: { from: today, to: today }, periodDays: 1 };
+  if (period === 'day') return { from: today, to: today };
 
-  if (period === 'week') {
-    return { range: { from: toDayNumber(starts.week), to: today }, periodDays: 7 };
-  }
-
-  const from = toDayNumber(starts.month);
-
-  return { range: { from, to: today }, periodDays: daysInMonth(from) };
-}
-
-/**
- * How many days the month containing `monthStart` holds — 28 through 31, leap years included.
- *
- * Day zero of the *next* month is the last day of this one, which is how `Date` is asked for a
- * month's length without a table of them or a leap-year rule of our own.
- */
-export function daysInMonth(monthStart: number): number {
-  const date = toDate(monthStart);
-
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  return { from: toDayNumber(period === 'week' ? starts.week : starts.month), to: today };
 }
 
 /**

@@ -31,24 +31,22 @@ describe('expectedForPeriod', () => {
 
   it('is the daily rate at day grain — the figure the rate tile prints', () => {
     const points = history(THURSDAY);
-    const window = { range: { from: THURSDAY, to: THURSDAY }, periodDays: 1 };
+    const period = { from: THURSDAY, to: THURSDAY };
     const tile = rateAtGrain(sellingRate(points, THURSDAY).current, 'day', 'count');
 
     // 300 over the thirty completed days, so a normal day is 10 -- and so is the tile.
-    expect(expectedForPeriod(points, window)?.count).toBeCloseTo(10, 10);
-    expect(expectedForPeriod(points, window)?.count).toBeCloseTo(tile, 10);
+    expect(expectedForPeriod(points, period)?.count).toBeCloseTo(10, 10);
+    expect(expectedForPeriod(points, period)?.count).toBeCloseTo(tile, 10);
   });
 
-  it('grows with the days elapsed, not with the calendar', () => {
-    // Thirteen days into a month, a steady shop should be judged against thirteen normal days --
-    // never against a 28-day February or a 31-day August, which moved the answer by up to 7%.
-    const from = THURSDAY - 12;
-    const points = history(from);
+  it('grows with the days elapsed', () => {
+    // A steady shop is judged against as many normal days as it has traded this period -- never
+    // against the calendar month, which read every February 7% low and every August 3% high.
+    for (const elapsed of [7, 13, 28]) {
+      const from = THURSDAY - elapsed + 1;
+      const expected = expectedForPeriod(history(from), { from, to: THURSDAY });
 
-    for (const periodDays of [28, 30, 31]) {
-      const expected = expectedForPeriod(points, { range: { from, to: THURSDAY }, periodDays });
-
-      expect(expected?.count).toBeCloseTo(130, 10);
+      expect(expected?.count).toBeCloseTo(elapsed * 10, 10);
     }
   });
 
@@ -58,19 +56,25 @@ describe('expectedForPeriod', () => {
     const from = THURSDAY - 29;
     const points = [...history(from), ...run(30, 0, 999)];
 
-    const expected = expectedForPeriod(points, { range: { from, to: THURSDAY }, periodDays: 31 });
+    const expected = expectedForPeriod(points, { from, to: THURSDAY });
 
     expect(expected?.count).toBeCloseTo(300, 10);
   });
 
   it('is null until the shop was already trading when the window opened', () => {
     // Three days old with six sales: dividing them by thirty reported +900% on an ordinary day.
-    const young = expectedForPeriod(run(3, 1, 2), {
-      range: { from: THURSDAY, to: THURSDAY },
-      periodDays: 1,
-    });
+    const young = expectedForPeriod(run(3, 1, 2), { from: THURSDAY, to: THURSDAY });
 
     expect(young).toBeNull();
+  });
+
+  it('counts a shop that opened on the first day of the window', () => {
+    // The boundary the guard above must not swallow: thirty days of trading starting exactly when
+    // the window opens is a full baseline, not the stub the guard exists to reject.
+    const points = run(RATE_DAYS, 1, 10);
+
+    expect(points.at(-1)?.day).toBe(THURSDAY - RATE_DAYS);
+    expect(expectedForPeriod(points, { from: THURSDAY, to: THURSDAY })?.count).toBeCloseTo(10, 10);
   });
 });
 

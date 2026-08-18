@@ -2,9 +2,9 @@ import type { PulseLeaderRowDto } from '@core/api/models';
 import {
   addTotals,
   DailyPoint,
+  DayRange,
   EMPTY,
   PulsePeriod,
-  PulseWindow,
   RankingMetric,
   scaleTotals,
   sumRange,
@@ -75,18 +75,16 @@ export function rateAtGrain(
  * February 7% high and every August 3% low on a shop that never changed its pace.
  *
  * Null rather than a number when the shop was not yet trading when the window opened: dividing by
- * a stub of empty days reported +900% on a three-day-old tenant's ordinary Tuesday.
+ * a stub of empty days reported +900% on a three-day-old tenant's ordinary Tuesday. Trading *on*
+ * the opening day counts — that window is thirty real days, so it is a baseline, not a stub.
  */
-export function expectedForPeriod(
-  points: readonly DailyPoint[],
-  window: PulseWindow,
-): Totals | null {
-  const opened = window.range.from - RATE_DAYS;
+export function expectedForPeriod(points: readonly DailyPoint[], period: DayRange): Totals | null {
+  const opened = period.from - RATE_DAYS;
 
-  if (!points.some((point) => point.day < opened)) return null;
+  if (!points.some((point) => point.day <= opened)) return null;
 
-  const before = sumRange(points, { from: opened, to: window.range.from - 1 });
-  const elapsed = window.range.to - window.range.from + 1;
+  const before = sumRange(points, { from: opened, to: period.from - 1 });
+  const elapsed = period.to - period.from + 1;
 
   return scaleTotals(before, elapsed / RATE_DAYS);
 }
