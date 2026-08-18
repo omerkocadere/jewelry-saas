@@ -20,8 +20,7 @@
     optionLabel="label"
     optionValue="value"
     size="small"
-    [ngModel]="dimension()"
-    (ngModelChange)="dimension.set($event)"
+    [(ngModel)]="dimension"
     [allowEmpty]="false"
     [pt]="{ root: 'flex-wrap' }"
   />
@@ -32,8 +31,7 @@
     optionLabel="label"
     optionValue="value"
     size="small"
-    [ngModel]="jewelryType()"
-    (ngModelChange)="jewelryType.set($event)"
+    [(ngModel)]="jewelryType"
     [allowEmpty]="false"
     [pt]="{ root: 'flex-wrap' }"
   />

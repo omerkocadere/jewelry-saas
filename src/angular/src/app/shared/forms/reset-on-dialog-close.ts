@@ -9,8 +9,6 @@ import { AppDialog } from '@shared/ui';
  * outlive the dialog — so without this, cancelling an empty submit and reopening shows "required" on
  * blank inputs. A directive rather than a per-dialog method because forgetting it fails silently;
  * `onHide` rather than Cancel because a save, Escape and a backdrop click all close the dialog too.
- *
- * @see docs/SIGNAL-FORMS-MIGRATION.md §3 — the measurements behind this, including the focus race.
  */
 @Directive({
   // The `app` prefix the lint rule wants would mean an attribute each form has to remember to add,

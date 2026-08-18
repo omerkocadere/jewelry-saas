@@ -98,8 +98,7 @@
                 fluid
                 [maxlength]="maxCodeLength"
                 class="pr-8"
-                [ngModel]="scanCode()"
-                (ngModelChange)="scanCode.set($event)"
+                [(ngModel)]="scanCode"
                 (keydown)="onScanKeydown($event)"
                 [placeholder]="t('productMove.codeScanPlaceholder')"
                 [attr.aria-label]="t('productMove.codeScanLabel')"

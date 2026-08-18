@@ -132,8 +132,7 @@
             id="transfer-review-note"
             pTextarea
             [rows]="3"
-            [ngModel]="reviewNote()"
-            (ngModelChange)="reviewNote.set($event)"
+            [(ngModel)]="reviewNote"
             [placeholder]="t('transferRequest.reviewNotePlaceholder')"
             [maxlength]="500"
             fluid

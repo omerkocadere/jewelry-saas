@@ -132,8 +132,7 @@
             id="aiStudioEditInstruction"
             rows="3"
             maxlength="500"
-            [ngModel]="editInstruction()"
-            (ngModelChange)="editInstruction.set($event)"
+            [(ngModel)]="editInstruction"
             [placeholder]="t('aiStudio.edit.instructionPlaceholder')"
             class="w-full"
           ></textarea>
@@ -293,8 +292,7 @@
               [options]="variationCountOptions()"
               optionLabel="label"
               optionValue="value"
-              [ngModel]="variationCount()"
-              (ngModelChange)="variationCount.set($event)"
+              [(ngModel)]="variationCount"
               [allowEmpty]="false"
               size="small"
             />
@@ -311,8 +309,7 @@
                 id="aiStudioDirection"
                 rows="2"
                 maxlength="500"
-                [ngModel]="userDirection()"
-                (ngModelChange)="userDirection.set($event)"
+                [(ngModel)]="userDirection"
                 [placeholder]="t('aiStudio.direction.placeholder')"
                 class="w-full"
               ></textarea>
@@ -670,8 +667,7 @@
       <p-checkbox
         inputId="showcaseDontShowAgain"
         [binary]="true"
-        [ngModel]="showcaseDontShowAgain()"
-        (ngModelChange)="showcaseDontShowAgain.set($event)"
+        [(ngModel)]="showcaseDontShowAgain"
       />
       <label for="showcaseDontShowAgain" class="cursor-pointer text-sm font-medium select-none">
         {{ t('aiStudio.showcase.dontShowAgain') }}

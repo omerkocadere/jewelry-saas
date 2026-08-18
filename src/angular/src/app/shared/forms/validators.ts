@@ -26,8 +26,6 @@ function isEmpty(value: unknown): boolean {
  * page: both inputs reported `required === false` until blurred, so assistive technology announced
  * every field as optional and native constraint UI stayed off. The metadata is unconditional here;
  * only the error waits.
- *
- * @see docs/SIGNAL-FORMS-MIGRATION.md §2 — the evidence, and why the fix belongs in the rule.
  */
 export function requiredWhenTouched<T>(path: SchemaPath<T>): void {
   metadata(path, REQUIRED, () => true);
