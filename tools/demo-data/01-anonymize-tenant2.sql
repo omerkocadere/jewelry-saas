@@ -763,7 +763,55 @@ JOIN #Sellers s ON s.rn = CASE
 
 PRINT CONCAT(N'Bugunun satisi saticilara dagitildi: ', @@ROWCOUNT);
 
-/* --- 8f. Turev tarihler tutarli kalsin ------------------------------------ */
+/* --- 8f. Gunun henuz gelmemis saatlerini simdiye cek -----------------------
+   Iki adim ileri saat uretebiliyor ve ikisi de bugune denk gelebiliyor:
+     - 8c: #Days bugunu de kapsiyor, #Hours 09-19 arasi  -> SoldAt
+     - 8d: satilmamis stok girisi 09-16 arasi            -> Created
+   Script gun icinde kosunca bu satirlar henuz gelmemis bir saate dusuyor ve
+   asagidaki 50011 degismezi butun kosuyu geri aliyordu. Yani script pratikte
+   yalnizca 19:00'dan sonra calisabiliyordu; 2026-08-18 17:50'de tam bu yuzden
+   dustu. Saat sinirini kaldirmak yerine bugunu simdiye kadar sikistiriyoruz.
+
+   Iki kume ayrik: Created'i ileri kacan satirlarin SoldAt'i NULL, SoldAt'i ileri
+   kacanlarin Created'i ise en az bir gun once (ShelfDays >= 1, saat 10:00). Bu
+   yuzden ikisini bagimsiz sikistirmak SoldAt >= Created degismezini bozmuyor.
+
+   Yerlesim yine Id hash'inden turedigi icin determinizm korunuyor: ayni dakika
+   icinde tekrar kosmak ayni sonucu verir.                                      */
+DECLARE @NowLocal datetime2(7) = CAST(SWITCHOFFSET(@Now, @Tz) AS datetime2(7));
+DECLARE @WinEnd   datetime2(7) = DATEADD(minute, -1, @NowLocal);
+DECLARE @WinStart datetime2(7) = DATEADD(hour, 9, CAST(@Today AS datetime2(7)));
+
+/* 09:00'dan once kosulursa is saatleri penceresi hic yok: gun basindan simdiye al. */
+IF @WinStart >= @WinEnd
+    SET @WinStart = CAST(@Today AS datetime2(7));
+
+DECLARE @WinMinutes int  = DATEDIFF(minute, @WinStart, @WinEnd);
+/* Gece yarisindan hemen sonra kosuldu: yayacak dakika yok, hepsi @WinEnd'e duser. */
+DECLARE @ClampBase datetime2(7) = CASE WHEN @WinMinutes > 0 THEN @WinStart ELSE @WinEnd END;
+DECLARE @ClampSpan int          = CASE WHEN @WinMinutes > 0 THEN @WinMinutes ELSE 1 END;
+
+UPDATE p
+SET p.SoldAt = TODATETIMEOFFSET(
+        DATEADD(minute,
+            (CHECKSUM(HASHBYTES('MD5', CONCAT(CAST(p.Id AS varchar(20)), '|tc'))) & 0x7FFFFFFF) % @ClampSpan,
+            @ClampBase), @Tz)
+FROM Products p
+WHERE p.TenantId = @TenantId AND p.SoldAt > @Now;
+
+PRINT CONCAT(N'Simdiye cekilen satis: ', @@ROWCOUNT);
+
+UPDATE p
+SET p.Created = TODATETIMEOFFSET(
+        DATEADD(minute,
+            (CHECKSUM(HASHBYTES('MD5', CONCAT(CAST(p.Id AS varchar(20)), '|cc'))) & 0x7FFFFFFF) % @ClampSpan,
+            @ClampBase), @Tz)
+FROM Products p
+WHERE p.TenantId = @TenantId AND p.Created > @Now;
+
+PRINT CONCAT(N'Simdiye cekilen stok girisi: ', @@ROWCOUNT);
+
+/* --- 8g. Turev tarihler tutarli kalsin ------------------------------------ */
 UPDATE Products
 SET LastModified = CASE WHEN LastModified IS NULL THEN NULL ELSE ISNULL(SoldAt, Created) END,
     DeletedAt    = CASE WHEN DeletedAt    IS NULL THEN NULL ELSE ISNULL(SoldAt, Created) END
