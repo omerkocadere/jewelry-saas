@@ -290,7 +290,7 @@
             >
             <p-selectbutton
               ariaLabelledBy="aiStudioVariationCountLabel"
-              [options]="variationCountOptions"
+              [options]="variationCountOptions()"
               optionLabel="label"
               optionValue="value"
               [ngModel]="variationCount()"
@@ -519,21 +519,12 @@
                         <i class="pi pi-expand text-sm"></i> 4K
                       </button>
                     }
-                    <!-- "Yeniden üret" menu: one-click variation presets (benzerini / daha cesur / daha sade /
-                         farklı açı — paid identity-locked edits) + the "product came out wrong" signal (§10). -->
+                    <!-- A real download (browser save) — not a raw <a href> to the CloudFront URL, which just
+                         opens the WebP in a new tab instead of saving the exported JPEG. -->
                     <button
                       type="button"
                       class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
-                      (click)="openVariationMenu($event, asset)"
-                    >
-                      <i class="pi pi-sparkles text-sm"></i> {{ t('aiStudio.regenerate.menu') }}
-                    </button>
-                    <!-- Real "download as…" (format menu + browser save) — not a raw <a href> to the
-                         CloudFront URL, which just opens the image in a new tab with no format choice. -->
-                    <button
-                      type="button"
-                      class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
-                      (click)="downloadMenu().open($event, asset.id)"
+                      (click)="download(asset.id)"
                     >
                       <i class="pi pi-download text-sm"></i> {{ t('aiStudio.download') }}
                     </button>
@@ -542,14 +533,6 @@
               }
             </div>
 
-            <!-- ONE shared download popup for the whole result grid (never one per card — see
-                 DownloadMenu's docs). Each card's download button calls
-                 downloadMenu().open($event, asset.id) against this instance. -->
-            <app-download-menu #downloadMenuEl />
-
-            <!-- ONE shared "Yeniden üret" popup for the whole grid — openVariationMenu($event, asset) sets the
-                 target asset, then the menu's commands act on it. -->
-            <p-menu #variationMenuEl [model]="variationMenuItems()" [popup]="true" />
           </p-card>
         }
       } @else if (isEditing()) {

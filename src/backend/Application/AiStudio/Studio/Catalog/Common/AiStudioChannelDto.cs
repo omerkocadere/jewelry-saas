@@ -1,6 +1,6 @@
 using KuyumSmart.Domain.AiStudio.Studio;
 
-namespace KuyumSmart.Application.AiStudio.Studio.Channels.Common;
+namespace KuyumSmart.Application.AiStudio.Studio.Catalog.Common;
 
 /// <summary>
 /// Catalog view of a publishing channel for the create-flow picker. Mirrors the immutable
@@ -18,9 +18,10 @@ public sealed record AiStudioChannelDto
     /// <summary>Master output height in pixels.</summary>
     public int Height { get; init; }
 
-    /// <summary>Quality/cost tier implied by this channel (drives the Social/Premium badge).</summary>
+    /// <summary>Quality tier. Every channel is <see cref="AiImageTier.Premium"/> (a 2K master) now that the tier
+    /// split is gone; kept because it is persisted on historical assets.</summary>
     public AiImageTier Tier { get; init; }
 
-    /// <summary>Credits consumed per variation on this channel (social 1.0, premium 1.5).</summary>
+    /// <summary>Credits consumed per variation. Flat 1.0 across every channel.</summary>
     public decimal CreditCost { get; init; }
 }

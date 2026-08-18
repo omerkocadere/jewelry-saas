@@ -7,7 +7,7 @@ import type { AiStudioChannel, AiStudioJobDto } from '@core/api/models';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { map, Observable, Subscription, tap } from 'rxjs';
 import { AiStudioDirectionCatalog } from './ai-studio-direction-catalog';
-import { pollJobUntilTerminal$ } from './job-polling';
+import { activeJob$, pollJobUntilTerminal$ } from './job-polling';
 
 /** Exactly one render source: the upload path (browser-compressed file) or the product path ("üründen üret" —
  * an existing product gallery image, copied server-side, no re-upload). Neither path sends a jewelry type: the
@@ -73,21 +73,39 @@ export class AiStudioStore {
   readonly directionsLoading = this.directionCatalog.loading;
   readonly directionsError = this.directionCatalog.error;
 
-  // ─── Channels ───────────────────────────────────────────────────────────
-  // Static publishing-channel catalog (aspect/tier/credit cost). Served from the backend so the cost the picker
-  // shows is exactly what the create handler charges — no hardcoded, drift-prone copy on the client.
+  // ─── Render catalog ─────────────────────────────────────────────────────
+  // Everything the create flow may ask for: the publishing channels (aspect/tier/credit cost) AND the
+  // variation range the create validator enforces. Both come from the backend for one reason — whatever this
+  // page offers, the server has to accept. A hardcoded copy of either drifts silently and the jeweler meets
+  // the drift as a rejected render.
   // Toast suppressed on the same contract as the direction catalog: the create page renders this failure
   // inline off `channelsError`, so without it one failed request hits the user twice.
-  private readonly channelsResource = rxResource({
+  private readonly catalogResource = rxResource({
     stream: () =>
-      this.jobs.getChannels({ context: new HttpContext().set(SUPPRESS_ERRORS, 'all') }),
+      this.jobs.getRenderCatalog({ context: new HttpContext().set(SUPPRESS_ERRORS, 'all') }),
   });
 
-  readonly channels = computed(() =>
-    this.channelsResource.hasValue() ? this.channelsResource.value() : [],
+  /** The loaded catalog, or undefined. GUARDED: reading the value of an errored resource throws, and the
+   *  template reads the channels on render — so an unguarded read turns a failed catalog request into a dead
+   *  create page instead of the inline `channelsError` message this resource suppresses its toast for. */
+  private readonly catalog = computed(() =>
+    this.catalogResource.hasValue() ? this.catalogResource.value() : undefined,
   );
-  readonly channelsLoading = computed(() => this.channelsResource.isLoading());
-  readonly channelsError = computed(() => this.channelsResource.error() != null);
+
+  /** The channel catalog: one entry per distinct shape. Drives the picker, and also resolves an existing
+   *  asset's shape and cost (an iterate-edit inherits both from its source). */
+  readonly channels = computed(() => this.catalog()?.channels ?? []);
+  readonly channelsLoading = computed(() => this.catalogResource.isLoading());
+  readonly channelsError = computed(() => this.catalogResource.error() != null);
+
+  /** Variation counts a new render may request. Empty until the catalog lands, so the picker renders nothing
+   *  rather than guessing a range — the same reason the channel tiles wait for their costs. */
+  readonly variationChoices = computed(() => {
+    const catalog = this.catalog();
+    if (!catalog) return [];
+    const { minVariations, maxVariations } = catalog;
+    return Array.from({ length: maxVariations - minVariations + 1 }, (_, i) => minVariations + i);
+  });
 
   // ─── Balance ────────────────────────────────────────────────────────────
   private readonly balanceResource = rxResource({
@@ -165,33 +183,31 @@ export class AiStudioStore {
    * and no in-flight job simply means there is nothing to restore.
    */
   private resumeActiveJob(): void {
-    this.resumeSub = this.jobs
-      .getActiveJob({ context: new HttpContext().set(SUPPRESS_ERRORS, 'all') })
-      .subscribe({
-        next: (active) => {
-          // 204 → void: nothing of the caller's is running. Leave the create screen untouched.
-          if (!active) return;
+    this.resumeSub = activeJob$(this.jobs).subscribe({
+      next: (active) => {
+        // 204 → void: nothing of the caller's is running. Leave the create screen untouched.
+        if (!active) return;
 
-          // A submit fired while this read was in flight already owns the canvas — the user's fresh action
-          // outranks a restored one, and adopting here would strand that submit's poll.
-          if (this.busy() || this.job() != null) return;
+        // A submit fired while this read was in flight already owns the canvas — the user's fresh action
+        // outranks a restored one, and adopting here would strand that submit's poll.
+        if (this.busy() || this.job() != null) return;
 
-          this.job.set(active);
-          // Rebuilt from the job itself, not from a submit that happened in a page that no longer exists:
-          // count and channel shape the pending skeletons, kind tells the result card whether this is a
-          // Print/4K master rather than a variation set.
-          this.lastSubmitted.set({
-            count: active.variationCount,
-            isUpscale: active.kind === 'Upscale',
-            channel: active.channel,
-          });
-          this.busy.set(true);
-          this.startPolling(active.id);
-        },
-        error: () => {
-          // Deliberately silent — see the method doc.
-        },
-      });
+        this.job.set(active);
+        // Rebuilt from the job itself, not from a submit that happened in a page that no longer exists:
+        // count and channel shape the pending skeletons, kind tells the result card whether this is a
+        // Print/4K master rather than a variation set.
+        this.lastSubmitted.set({
+          count: active.variationCount,
+          isUpscale: active.kind === 'Upscale',
+          channel: active.channel,
+        });
+        this.busy.set(true);
+        this.startPolling(active.id);
+      },
+      error: () => {
+        // Deliberately silent — see the method doc.
+      },
+    });
   }
 
   /**
