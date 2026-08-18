@@ -653,11 +653,17 @@ Her yön: `DisplayName` + `Description` + gevşek `DirectionSentence` + `Avoid` 
 `AiStudio.Direction.{key}.DisplayName|Description` anahtarlarıyla 3 dilde lokalize (DB değeri İngilizce
 fallback). "10" kesin sayı değil — ilham seti, gerçek kullanımdan rafine olur.
 
-> **Yayın sonrası bir yön çıkarılacaksa `IsActive=false` ile pasifleştir, hard-delete etme.** Seeder'ın
-> `RemovedKeys` listesi açılışta hard-delete eder; string anahtar/FK-siz tasarım job **görüntülemeyi**
-> kırmaz ama reproduce yön satırını yüklemeye çalışır. `SyncExistingContent=true` iken mevcut satırlar
-> koddan içerik-senkronlanır; v1 yayınında `false`'a çekilir (insert-only, SuperAdmin düzenlemeleri
-> ezilmez).
+> **Yayın sonrası bir yön çıkarılacaksa `IsActive=false` ile pasifleştir, hard-delete etme.** String
+> anahtar/FK-siz tasarım job **görüntülemeyi** kırmaz ama reproduce yön satırını yüklemeye çalışır.
+>
+> Yine de tamamen çıkarmak gerekirse bu **bir migration işidir, seeder işi değil** — seeder her açılışta
+> koşar, dolayısıyla oraya yazılan bir silme kuralı kalıcı hale gelir ve ileride aynı anahtarla eklenen bir
+> yönü sessizce siler. Örnek: `RetireRemovedCreativeDirections`.
+
+**Sahiplik** — seeder her açılışta mevcut satırların **içeriğini** koddan senkronlar (`DisplayName`,
+`Description`, `SortOrder`, `DirectionSentence`, `Avoid`, `SurfaceMode`, `SubjectScale`); `IsActive`'e
+dokunmaz, çünkü aktiflik toggle'ı SuperAdmin'in alanı. İçeriği düzenleyen bir API yok, bu yüzden
+`CreativeDirectionCatalogTests`'in koddaki literalleri doğrulaması gerçekten prod prompt'unu doğrular.
 
 ### 5.7 Endpoint'ler — `/api/ai-studio/directions`
 

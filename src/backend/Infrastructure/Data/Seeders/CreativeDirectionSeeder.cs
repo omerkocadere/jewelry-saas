@@ -4,9 +4,9 @@ namespace KuyumSmart.Infrastructure.Data.Seeders;
 
 /// <summary>
 /// Seeds the AI Studio creative direction catalog: 10 jeweler-facing concrete-presentation directions plus
-/// the hidden <c>auto</c> provenance record. Directions dropped from the catalog (see
-/// <see cref="RemovedKeys"/>) are hard-deleted on seed — safe pre-launch, no production assets depend on
-/// them. Idempotent by <c>Key</c>.
+/// the hidden <c>auto</c> provenance record. Idempotent by <c>Key</c>. Insert and update only — dropping a
+/// direction from the catalog is a one-time cleanup, so it happens in a migration
+/// (<c>RetireRemovedCreativeDirections</c>) rather than on every startup.
 /// <para><b>Content is code-owned, the active flag is admin-owned.</b> There is no API to edit a direction's
 /// wording, so every run re-syncs the content of existing rows from this file — that is what lets
 /// <c>CreativeDirectionCatalogTests</c> assert the literals here and still be asserting what production
@@ -15,7 +15,6 @@ namespace KuyumSmart.Infrastructure.Data.Seeders;
 /// </summary>
 public static partial class CreativeDirectionSeeder
 {
-
     /// <summary>One row of the catalog. A named record rather than the 9-wide tuple this used to be: five of the
     /// nine members are strings, so the compiler could only ever catch a wrong TYPE, never a wrong ORDER — two
     /// adjacent strings (Desc/Sentence/Avoid) were silently transposable in every new entry. Constructed with
@@ -313,20 +312,8 @@ public static partial class CreativeDirectionSeeder
             ),
         ];
 
-    // Direction keys dropped from the catalog entirely. Hard-deleted from the DB on seed (pre-launch — no
-    // production assets depend on them for reproduce, so provenance is not a concern). Idempotent: a no-op
-    // once they're gone. Remove this list once every environment is known-clean.
-    private static readonly string[] RemovedKeys = ["clean-studio", "soft-romantic", "gift-celebration"];
-
     public static async Task SeedAsync(ApplicationDbContext context, ILogger logger)
     {
-        // Hard-delete directions removed from the catalog (pre-launch cleanup; no reproduce provenance to keep).
-        var removed = await context
-            .CreativeDirections.Where(d => RemovedKeys.Contains(d.Key))
-            .ExecuteDeleteAsync();
-        if (removed > 0)
-            LogDirectionsRemoved(logger, removed);
-
         var existing = await context.CreativeDirections.ToDictionaryAsync(d => d.Key, StringComparer.Ordinal);
 
         var added = 0;
@@ -361,12 +348,12 @@ public static partial class CreativeDirectionSeeder
         }
     }
 
-    [LoggerMessage(LogLevel.Information, "Seeded AI Studio creative directions: {Added} added, {Updated} content-synced")]
+    [LoggerMessage(
+        LogLevel.Information,
+        "Seeded AI Studio creative directions: {Added} added, {Updated} content-synced"
+    )]
     private static partial void LogDirectionsSeeded(ILogger logger, int added, int updated);
 
     [LoggerMessage(LogLevel.Information, "AI Studio creative directions already seeded; skipping")]
     private static partial void LogDirectionsAlreadyExist(ILogger logger);
-
-    [LoggerMessage(LogLevel.Information, "Removed {Count} superseded AI Studio creative directions")]
-    private static partial void LogDirectionsRemoved(ILogger logger, int count);
 }
