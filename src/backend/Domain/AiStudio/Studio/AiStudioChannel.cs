@@ -11,23 +11,17 @@ namespace KuyumSmart.Domain.AiStudio.Studio;
 /// </summary>
 public enum AiStudioChannel
 {
-    /// <summary>Instagram feed post — 4:5 portrait, social tier.</summary>
+    /// <summary>Instagram feed post — 4:5 portrait.</summary>
     InstagramFeed = 0,
 
-    /// <summary>Instagram Story / Reels cover — 9:16 portrait, social tier.</summary>
+    /// <summary>Instagram Story / Reels cover — 9:16 portrait.</summary>
     StoryReels = 1,
 
-    /// <summary>Square share (WhatsApp / Facebook / general) — 1:1, social tier.</summary>
+    /// <summary>Square share (WhatsApp / Facebook / general) — 1:1.</summary>
     Square = 2,
 
-    /// <summary>Website / banner — 16:9 landscape, social tier.</summary>
+    /// <summary>Website / banner — 16:9 landscape.</summary>
     Website = 3,
-
-    /// <summary>E-commerce / marketplace product page — 1:1, premium tier (sharp, faithful).</summary>
-    Ecommerce = 4,
-
-    /// <summary>Magazine / print — 4:5 portrait, premium tier (2K master).</summary>
-    Magazine = 5,
 }
 
 /// <summary>
@@ -52,28 +46,31 @@ public sealed record AiStudioChannelDefinition(
 );
 
 /// <summary>
-/// Canonical channel → (aspect/size, credit cost, tier) table. Single source of truth so the credit
-/// pre-check, the wallet charge, and the provider's <c>aspect_ratio</c>/<c>resolution</c> mapping all read the
-/// same numbers. Credit costs — Social = 1.0, Premium = 1.5 (spec §13) — are a starting business decision;
-/// revisit alongside real fal pricing. Decimal so premium is simply 1.5 credits, no internal unit trick.
+/// Canonical channel → (aspect/size, credit cost, tier) table. Single source of truth so the credit pre-check,
+/// the wallet charge, and the provider's <c>aspect_ratio</c>/<c>resolution</c> mapping all read the same numbers.
+/// <para>
+/// EVERY channel renders a 2K master at 1.0 credit. The old Social (1K) / Premium (2K) split is gone, for three
+/// measured reasons. The 1K bucket could not produce the sizes the channels declared — Website promised 1920
+/// wide and shipped ~1024. 2K costs $0.06 a variation against 1K's $0.04, which over every image ever generated
+/// here came to about five dollars. And a 1K master forces the print upscale to ×4 where 2K needs ×2, which the
+/// vendor bills at double — so the cheaper render made the upscale dearer.
+/// </para>
 /// </summary>
 public static class AiStudioChannels
 {
     private static readonly IReadOnlyDictionary<AiStudioChannel, AiStudioChannelDefinition> Definitions =
         new Dictionary<AiStudioChannel, AiStudioChannelDefinition>
         {
-            // Social tier — ≤1080 short edge, 1.0 credit/variation.
-            [AiStudioChannel.InstagramFeed] = new(AiStudioChannel.InstagramFeed, 1080, 1350, AiImageTier.Social, 1.0m),
-            [AiStudioChannel.StoryReels] = new(AiStudioChannel.StoryReels, 1080, 1920, AiImageTier.Social, 1.0m),
-            [AiStudioChannel.Square] = new(AiStudioChannel.Square, 1080, 1080, AiImageTier.Social, 1.0m),
-            [AiStudioChannel.Website] = new(AiStudioChannel.Website, 1920, 1080, AiImageTier.Social, 1.0m),
-            // Premium tier — 2K master, 1.5 credits/variation.
-            [AiStudioChannel.Ecommerce] = new(AiStudioChannel.Ecommerce, 2048, 2048, AiImageTier.Premium, 1.5m),
-            [AiStudioChannel.Magazine] = new(AiStudioChannel.Magazine, 2048, 2560, AiImageTier.Premium, 1.5m),
+            // ONE quality for every channel: a 2K master at 1.0 credit. See the class summary for why.
+            [AiStudioChannel.InstagramFeed] = new(AiStudioChannel.InstagramFeed, 2048, 2560, AiImageTier.Premium, 1.0m),
+            [AiStudioChannel.StoryReels] = new(AiStudioChannel.StoryReels, 1152, 2048, AiImageTier.Premium, 1.0m),
+            [AiStudioChannel.Square] = new(AiStudioChannel.Square, 2048, 2048, AiImageTier.Premium, 1.0m),
+            [AiStudioChannel.Website] = new(AiStudioChannel.Website, 2048, 1152, AiImageTier.Premium, 1.0m),
         };
 
-    /// <summary>All channel definitions ordered by enum value (social tier first, then premium). The create-flow
-    /// channel picker reads this via the API so the frontend's aspect/cost display never drifts from the charge.</summary>
+    /// <summary>Every channel, ordered by enum value. Serves both jobs at once: it is what the create-flow picker
+    /// offers, and what resolves an old job's shape and cost. The frontend reads it through the API so its
+    /// aspect/cost display can never drift from the charge.</summary>
     public static IReadOnlyList<AiStudioChannelDefinition> All { get; } =
     [.. Definitions.Values.OrderBy(d => d.Channel)];
 
