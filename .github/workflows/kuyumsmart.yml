@@ -68,6 +68,10 @@ jobs:
           name: api-publish
           path: src/publish
           if-no-files-found: error
+          # The artifact exists only to hand the publish output to the deploy job in the same run.
+          # The default 90-day retention piled up ~1 GB of dead build output and eventually blew the
+          # account's artifact storage quota, which fails the upload step outright.
+          retention-days: 1
 
   deploy:
     runs-on: windows-latest
