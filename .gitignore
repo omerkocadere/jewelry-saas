@@ -23,3 +23,6 @@ obj/
 
 # Playwright MCP output (browser screenshots, console/page dumps from local UI checks)
 .playwright-mcp/
+
+# Demo veri kopyalama aracinin geri-alma durumu (prod'daki Id araligini tasir)
+tools/demo-data/.clone-tenant1-state.json

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tenant 2'nin (KuyumSmartTest, anonimlestirilmis) urunlerini prod'daki tenant 1'e kopyalar.
+    Bilerek src/backend disinda: oradaki Directory.Build.props ve merkezi paket yonetimi
+    backend'in derleme grafigi icin; bu tek seferlik bir operasyon araci, urun kodu degil.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>KuyumSmart.Tools.CloneToTenant1</RootNamespace>
+    <AssemblyName>clone-to-tenant1</AssemblyName>
+    <!-- InvariantGlobalization ACILMAZ: Microsoft.Data.SqlClient acilisa "Globalization
+         Invariant Mode is not supported" ile dusuyor (collation cozumu ICU'ya bagli).
+         Turkce kultur tuzagi (I -> noktasiz ı) yerine su iki kuralla kapatiliyor:
+         baglanti dizesi SqlConnectionStringBuilder ile ayristiriliyor ve butun string
+         karsilastirmalari StringComparison.Ordinal. -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Surumler backend'deki src/backend/Directory.Packages.props ile ayni tutuldu. -->
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.6" />
+    <PackageReference Include="Sqids" Version="3.2.1" />
+  </ItemGroup>
+
+</Project>

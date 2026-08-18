@@ -68,6 +68,12 @@ sqlcmd'yi doğru bayraklarla çağırır. Elle bağlantı dizesi girilmez.
 - **Raf süresi** sağa çarpık, üst sınırı kategoriye göre 55–205 gün.
 - **Eldeki en eski parça tam olarak `@MaxStockAge` gün** (şu an 383). Bir güç dağılımının en büyük
   örneği sınıra hiç değmediği için en eski satır ayrıca sabitleniyor.
+- **Günün henüz gelmemiş saatleri geriye çekilir.** Gün listesi bugünü de kapsıyor ve saatler
+  09–19 arasına yayılıyor; script gün içinde koşunca bugüne düşen birkaç satır henüz gelmemiş bir
+  saate denk gelip `50011 — geleceğe tarihli satır var` ile bütün koşuyu geri alıyordu. Yani script
+  pratikte yalnızca 19:00'dan sonra çalışabiliyordu. Adım **8f** bunları bugünün geçmiş bölümüne
+  yeniden yerleştirir — **artık günün her saatinde koşabilir.** Yerleşim yine `Product.Id`
+  hash'inden türediği için determinizm bozulmuyor.
 - **Satır silinmez, eklenmez.** Yalnızca `State` 1 → 4 olur. `InventoryStocks` ürüne FK ile bağlı
   değil (sayım özeti tutuyor), o yüzden bir yeri kırmaz. Çevrilen ürüne satıcı, para birimi ve
   mevcut satışların gram başı ortalamasından türetilmiş bir fiyat yazılır.
@@ -131,3 +137,76 @@ SELECT Name, UNICODE(SUBSTRING(Name, 4, 1)) FROM Stores WHERE TenantId = 2;  -- 
 sessizce Windows kimlik doğrulamasına düşüp "Cannot generate SSPI context" veriyor.
 (SQL tarafı etkilenmiyor: veritabanı `Turkish_CI_AS` olduğu hâlde `UPPER('i')` = `'I'` üretiyor,
 yani `NormalizedEmail` Identity'nin `ToUpperInvariant`'ıyla uyuşuyor. Ölçüldü.)
+
+---
+
+## Tenant 1'e kopyalama — `CloneToTenant1`
+
+Bu anonimleştirilmiş veriyi **prod'daki tenant 1'e** ekler. Müşteri adayına canlı demo için.
+
+```powershell
+dotnet run --project tools/demo-data/CloneToTenant1                # planı basar, YAZMAZ
+dotnet run --project tools/demo-data/CloneToTenant1 -- --commit    # yazar (EVET onayı sorar)
+dotnet run --project tools/demo-data/CloneToTenant1 -- --undo      # son koşuyu geri alır
+```
+
+Önce bu klasördeki `run-anonymize.ps1`'i çalıştır: kopyalanan tarihler kaynaktaki ne ise odur, o
+gün "Bugün" kartlarının dolu gelmesi buna bağlı.
+
+**Neden ayrı bir .NET aracı, neden tek bir SQL script değil.** İki bağımsız sebep:
+
+- Prod login'i (`KuyumSmartAdmin`) `KuyumSmartTest`'i göremiyor, yani üç parçalı adla
+  `INSERT … SELECT` mümkün değil. Bu doğru bir sınır; açmak yerine kopyalamayı istemci tarafına
+  aldık.
+- `ShortCode` Sqids ile `(TenantId, ProductId)` çiftinden üretiliyor — T-SQL'de yeniden
+  üretilemez, ve hedefte Id'ler yeni.
+
+### Ne değişir, ne değişmez
+
+| Kolon | Ne olur |
+| --- | --- |
+| `TenantId` | 2 → 1 |
+| `Id` | Yeniden atanır. Aralık, `DBCC CHECKIDENT` ile **önceden rezerve edilir** — `ShortCode` Id'yi yazmadan önce bilmek zorunda ve prod canlı |
+| `Code` | **Yeniden üretilir.** `{Kategori.Code}-{sıra:D5}`, tenant 1'in mevcut sırasından devam. `UNIQUE(TenantId, Code)` filtresiz ve iki tenant da `YZK-00001` taşıyor — bu adım atlanamaz |
+| `ShortCode` | Sqids ile `(1, yeniId)` |
+| `StoreId` | Sırayla eşlenir; kaynakta fazla mağaza varsa hedefte açılır |
+| `SoldByUserId` + `SoldByUserFullName` | Kaynak satıcılar **satış sayısına göre** hedef kullanıcılara. Düz Id sırası en çok satan kişiyi bir cihaz hesabına bağlıyordu |
+| `CreatedBy` / `LastModifiedBy` / `DeletedBy` | Aynı eşleme — kaynak tenant'ın user id'leri prod'a sızmasın |
+| `CustomBarcode` | `null`'lanır |
+| Kalan 25 kolon | Birebir. İki şema 34/34 kolon, fark yok |
+
+`Categories` **global** ve iki veritabanında Id/Code/Name birebir aynı — kategori eşlemesi yok.
+
+### Güvenlik
+
+- Bağlantılar `.env`'den; hedef DB adı `KuyumSmart` değilse durur. Kaynak bağlantıya tek bir yazma
+  ifadesi gitmez.
+- **Salt ekleme.** Mevcut hiçbir satır `UPDATE`/`DELETE` edilmez.
+- Tek transaction + commit öncesi 11 değişmez: eklenen satır sayısı, aralıkta başka tenant yok,
+  **diğer tenantların ürün sayısı değişmemiş**, tenant içi kod tekrarı yok, `ShortCode` tekrarı yok,
+  her ürün hedef tenant'ın mağazasında, her satıcı hedef tenant'ın kullanıcısı, `SoldAt >= Created`,
+  geleceğe tarih yok, `State` ile `SoldAt` tutarlı. Biri tutmazsa hiçbir değişiklik kalmaz.
+- `SqlBulkCopy` `CheckConstraints` ile koşar — varsayılan olarak FK kontrollerini **atlar**, açık
+  bırakmak yanlış bir `StoreId`/`CategoryId`'nin sessizce yazılmasını önler.
+- **Geri alınabilir.** Yazılan Id aralığı `.clone-tenant1-state.json`'a (git-ignored) kaydedilir;
+  `--undo` tam olarak onları siler, açılan mağazayı kaldırır ve sayaçları eski değerine döndürür.
+
+### Koşudan sonra
+
+Önbellek. Doğrudan SQL yazmak `CacheTags`'i düşürmez, ama **backend'i yeniden başlatmaya gerek
+yok** — SuperAdmin'in etiket bazlı temizliği yeter ve diğer tenantlara dokunmaz:
+
+```
+DELETE /api/CacheManagement/tags/t:1:tenant-report
+DELETE /api/CacheManagement/tags/t:1:sales-report
+DELETE /api/CacheManagement/tags/t:1:stores
+```
+
+SuperAdmin yetkisi gerekiyor (`SuperAdminPolicy`). Panelin SuperAdmin > önbellek ekranından da
+aynı üç etiket temizlenebilir.
+
+### Kapsam dışı
+
+Ürün görselleri (`ProductImages` satırları + S3 nesneleri) ve `InventoryStocks`. S3 anahtarı
+`product-images/{tenantId}/{productId}/{imageId}` biçiminde, yani satırları kopyalamak tenant 1
+ürünlerini tenant 2'nin nesnelerine bağlardı — gerçek bir S3 kopyası gerekiyor.
