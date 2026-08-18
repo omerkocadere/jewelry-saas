@@ -5,7 +5,8 @@
          Community license is valid as long as annual gross revenue stays below $1M USD.
          If revenue exceeds $1M USD, upgrade to a Commercial license before that threshold.
          Local dev : sixlabors.lic file (gitignored) is read via SixLaborsLicenseFile.
-         CI        : SIXLABORS_LICENSE_KEY env var is set on the publish step.
+         CI        : SIXLABORS_LICENSE_KEY env var is set on every step that compiles the
+                     backend — the test step as well as the publish step.
                      MSBuild exposes all env vars as properties, so $(SIXLABORS_LICENSE_KEY)
                      is the raw string. We bridge it into $(SixLaborsLicenseKey) which
                      SixLabors' ValidateLicenseTask reads. Semicolons in the value are safe

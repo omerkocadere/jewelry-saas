@@ -50,6 +50,10 @@ jobs:
       # Quality gate: run the backend unit tests before publishing. Fails the pipeline on any red test.
       - name: Run backend tests
         working-directory: ./src/backend
+        # Tests references Infrastructure, so this compiles ImageSharp's license check too — not
+        # only the publish step does.
+        env:
+          SIXLABORS_LICENSE_KEY: ${{ secrets.SIXLABORS_LICENSE_KEY }}
         run: dotnet test Tests/Tests.csproj --configuration Release
 
       - name: Publish .NET backend
