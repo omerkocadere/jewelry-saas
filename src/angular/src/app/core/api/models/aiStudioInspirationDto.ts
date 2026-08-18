@@ -9,7 +9,10 @@
 export interface AiStudioInspirationDto {
   id: number;
   url: string;
-  title: string;
+  /** @nullable */
+  sourceUrl?: string | null;
+  /** @nullable */
+  title?: string | null;
   directionName: string;
   useCount: number;
   isFavorite: boolean;

@@ -19,4 +19,15 @@ public static class AiStudioInspirationErrors
             "Asset with ID {0} is already in the inspiration gallery.",
             assetId
         );
+
+    /// <summary>The asset belongs to a tenant other than the configured showcase one. A gallery tile publishes the
+    /// SOURCE photograph alongside the render, so only the platform's own images may enter — see
+    /// <c>AiStudioInspirationOptions</c>. <c>Conflict</c> rather than <c>Forbidden</c>: the caller (a SuperAdmin)
+    /// is fully authorized, it is the chosen ROW that is ineligible.</summary>
+    public static Error NotShowcaseTenant(int assetId) =>
+        Error.Conflict(
+            "AiStudio.Inspiration.NotShowcaseTenant",
+            "Asset with ID {0} belongs to another tenant and cannot be published to the gallery.",
+            assetId
+        );
 }

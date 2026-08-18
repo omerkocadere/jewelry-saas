@@ -12,7 +12,12 @@ public sealed record AiStudioInspirationAdminDto
 
     public string Url { get; init; } = string.Empty;
 
-    public string Title { get; init; } = string.Empty;
+    /// <summary>The before-image, same field the tenant gallery now carries — the curator judges a render against
+    /// what it started from, and reviewing the pair is the whole point of having it here.</summary>
+    public string? SourceUrl { get; init; }
+
+    /// <summary>Optional curator-written caption. Null when the image travels without one.</summary>
+    public string? Title { get; init; }
 
     /// <summary>Curator's internal note. Never shown to a tenant.</summary>
     public string? Note { get; init; }
@@ -24,8 +29,6 @@ public sealed record AiStudioInspirationAdminDto
     public int UseCount { get; init; }
 
     public bool IsActive { get; init; }
-
-    public int SortOrder { get; init; }
 
     /// <summary>Name of the tenant whose render was promoted. Audit trail for the curator — never crosses into
     /// any tenant-reachable response. Null when that tenant has since been soft-deleted.</summary>

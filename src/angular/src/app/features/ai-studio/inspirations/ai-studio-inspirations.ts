@@ -122,7 +122,7 @@ export class AiStudioInspirations {
   protected readonly skeletons = Array.from({ length: 8 });
 
   constructor() {
-    this.gallery.withPageSize(PAGE_SIZE).connectSource({
+    this.gallery.withPageSize(PAGE_SIZE).withInfiniteScroll().connectSource({
       criteria: this.criteria,
       debounceMs: 200,
       clear: () => this.criteria.set(AiStudioInspirations.filterDefaults()),
@@ -157,15 +157,13 @@ export class AiStudioInspirations {
   }
 
   /**
-   * Switch view. `reload()` and not a bare `mode.set()`: {@link TableState.first} resets only when the
-   * CRITERIA change, and the view is deliberately not one of them (see {@link GalleryMode}). Without it
-   * a user who has scrolled three pages fetches the new view at `PageNumber=3`, and `accumulatedItems`
-   * appends to — rather than replaces — the tiles from the view they just left.
+   * Switch view. The bare `set` is enough: the view is read inside `params`, and {@link TableState}
+   * links `first` to the whole query, so changing it refetches *and* returns to page one — which is
+   * what makes `accumulatedItems` replace the tiles of the view just left rather than append to them.
    */
   protected setMode(next: GalleryMode): void {
     if (next === this.mode()) return;
     this.mode.set(next);
-    this.gallery.reload();
   }
 
   /** The way out of an empty `recent` or `favorites` view. */

@@ -6,10 +6,9 @@ import type { AiStudioInspirationAdminDto, GetInspirationsForCurationParams } fr
 import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
-import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog, FilterPanel, ImagePreview, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
-import { InputNumber } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
@@ -49,7 +48,6 @@ import { lastValueFrom } from 'rxjs';
     SelectModule,
     InputTextModule,
     TextareaModule,
-    InputNumber,
   ],
   providers: [TableState],
 })
@@ -133,14 +131,14 @@ export class AiStudioInspirationAdmin {
     computation: ({ row }) => ({
       title: row?.title ?? '',
       note: row?.note ?? '',
-      sortOrder: row?.sortOrder ?? 0,
     }),
   });
 
   protected readonly editForm = form(
     this.editModel,
     (path) => {
-      requiredWhenTouched(path.title);
+      // Caption and note are both optional — see the promote dialog. Clearing the title here is a
+      // deliberate edit, not an incomplete form.
       maxLength(path.title, 128);
       maxLength(path.note, 512);
     },
@@ -150,13 +148,13 @@ export class AiStudioInspirationAdmin {
           const row = this.editTarget();
           if (!row) return undefined;
 
-          const { title, note, sortOrder } = this.editModel();
+          const { title, note } = this.editModel();
           const failure = await submitToApi(field, (o) =>
             this.api.updateInspiration(
               row.id,
-              // `null`, not `undefined`: the generated command types note as `string | null`, and
-              // the backend reads a blank note as "cleared".
-              { id: row.id, title: title.trim(), note: note.trim() || null, sortOrder },
+              // `null`, not `undefined`: the generated command types both as `string | null`, and
+              // the backend reads a blank value as "cleared".
+              { id: row.id, title: title.trim() || null, note: note.trim() || null },
               o,
             ),
           );

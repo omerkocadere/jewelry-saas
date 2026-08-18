@@ -9,16 +9,21 @@ public sealed class AiStudioInspirationConfiguration : IEntityTypeConfiguration<
     {
         builder.Property(i => i.AssetKey).HasMaxLength(512).IsRequired();
 
+        // Nullable, unlike AssetKey: rows promoted before this column existed have no before-image, and neither
+        // does a row whose source job carried no source key. A tile without a thumbnail is a complete tile.
+        builder.Property(i => i.SourceAssetKey).HasMaxLength(512);
+
         // Mirrors AiStudioAssetConfiguration's caps — these columns hold copies of exactly those values.
         builder.Property(i => i.CreativeDirectionKey).HasMaxLength(64).IsRequired();
         builder.Property(i => i.ComposedPrompt).HasMaxLength(2000);
         builder.Property(i => i.ModelId).HasMaxLength(128);
 
-        builder.Property(i => i.Title).HasMaxLength(128).IsRequired();
+        // Both nullable: a curated image needs no caption to be worth showing.
+        builder.Property(i => i.Title).HasMaxLength(128);
         builder.Property(i => i.Note).HasMaxLength(512);
 
         // RecipeJson stays nvarchar(max) by convention (same as AiStudioAsset.RecipeJson) — the composer bounds
-        // the content. Channel/Tier/JewelryType/Angle/Seed/UseCount/SortOrder/IsActive map by EF convention.
+        // the content. Channel/Tier/JewelryType/Angle/Seed/UseCount/IsActive map by EF convention.
         //
         // SourceTenantId and SourceAssetId are deliberately plain scalars with NO foreign key. An FK on
         // SourceTenantId would make deleting a tenant either cascade the platform gallery away or block the
