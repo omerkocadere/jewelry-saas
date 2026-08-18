@@ -1,10 +1,8 @@
 import type { SalesDayDto, SalesHourDto, SalesPeriodStartsDto } from '@core/api/models';
 import {
   calendarGrid,
-  daysInMonth,
   densify,
   localHours,
-  monthlyBuckets,
   percentChange,
   pulseWindow,
   salesPoints,
@@ -53,39 +51,22 @@ describe('startOfWeek', () => {
 });
 
 describe('pulseWindow', () => {
-  it('covers today alone, one day long', () => {
-    expect(pulseWindow('day', STARTS)).toEqual({
-      range: { from: THURSDAY, to: THURSDAY },
-      periodDays: 1,
-    });
+  it('covers today alone', () => {
+    expect(pulseWindow('day', STARTS)).toEqual({ from: THURSDAY, to: THURSDAY });
   });
 
-  it('covers the week to date, against a seven-day period', () => {
-    // Monday-to-Thursday is four days of a seven-day week — the badge scales its baseline by that
-    // share, which is what keeps a Wednesday from reporting a collapse every week.
+  it('covers the week to date, from the Monday the server cut', () => {
     expect(pulseWindow('week', STARTS)).toEqual({
-      range: { from: toDayNumber('2026-08-10'), to: toDayNumber('2026-08-13') },
-      periodDays: 7,
+      from: toDayNumber('2026-08-10'),
+      to: toDayNumber('2026-08-13'),
     });
   });
 
-  it('covers the month to date, against the length of that actual month', () => {
+  it('covers the month to date', () => {
     expect(pulseWindow('month', STARTS)).toEqual({
-      range: { from: toDayNumber('2026-08-01'), to: toDayNumber('2026-08-13') },
-      periodDays: 31,
+      from: toDayNumber('2026-08-01'),
+      to: toDayNumber('2026-08-13'),
     });
-  });
-});
-
-describe('daysInMonth', () => {
-  it.each([
-    ['2026-01-01', 31],
-    ['2026-02-01', 28],
-    ['2024-02-01', 29], // a leap year, which no fixed 30-day assumption survives
-    ['2026-04-01', 30],
-    ['2026-12-01', 31], // December has to reach into the next year to find its own length
-  ])('%s has %i days', (monthStart, expected) => {
-    expect(daysInMonth(toDayNumber(monthStart))).toBe(expected);
   });
 });
 
@@ -98,9 +79,7 @@ describe('sumRange', () => {
   ]);
 
   it('adds only the days inside the range, both bounds inclusive', () => {
-    const { range } = pulseWindow('week', STARTS);
-
-    expect(sumRange(points, range)).toEqual({ count: 7, gold: 50, silver: 0 });
+    expect(sumRange(points, pulseWindow('week', STARTS))).toEqual({ count: 7, gold: 50, silver: 0 });
   });
 
   it('is zero for a range the sparse series never reaches', () => {
@@ -124,12 +103,12 @@ describe('percentChange', () => {
 });
 
 describe('densify', () => {
-  it('zero-fills the gaps a sparse series leaves', () => {
-    const points = salesPoints([day('2026-08-10', 3), day('2026-08-13', 4)]);
+  it('zero-fills every day in the range, oldest first', () => {
+    const points = salesPoints([day('2026-08-11', 4)]);
 
     const dense = densify(points, { from: toDayNumber('2026-08-10'), to: toDayNumber('2026-08-13') });
 
-    expect(dense.map((p) => p.count)).toEqual([3, 0, 0, 4]);
+    expect(dense.map((d) => d.count)).toEqual([0, 4, 0, 0]);
   });
 
   it('is empty for an inverted range rather than throwing', () => {
@@ -154,34 +133,6 @@ describe('weeklyBuckets', () => {
     const points = salesPoints([day('2026-01-05', 99)]);
 
     expect(weeklyBuckets(points, THURSDAY, 4).reduce((sum, w) => sum + w.count, 0)).toBe(0);
-  });
-});
-
-describe('monthlyBuckets', () => {
-  it('returns every month zero-filled, oldest first, including the current partial one', () => {
-    const points = salesPoints([day('2026-08-11', 4), day('2026-06-30', 9)]);
-
-    const months = monthlyBuckets(points, THURSDAY, 4);
-
-    expect(months.map((m) => m.start)).toEqual(
-      ['2026-05-01', '2026-06-01', '2026-07-01', '2026-08-01'].map(toDayNumber),
-    );
-    expect(months.map((m) => m.count)).toEqual([0, 9, 0, 4]);
-  });
-
-  it('walks the calendar backwards, so February and a year boundary come out right', () => {
-    const march = toDayNumber('2026-03-05');
-
-    // Four months back from March reaches December of the previous year, not "March minus 120 days".
-    expect(monthlyBuckets([], march, 4).map((m) => m.start)).toEqual(
-      ['2025-12-01', '2026-01-01', '2026-02-01', '2026-03-01'].map(toDayNumber),
-    );
-  });
-
-  it('drops months older than the window', () => {
-    const points = salesPoints([day('2025-01-05', 99)]);
-
-    expect(monthlyBuckets(points, THURSDAY, 4).reduce((sum, m) => sum + m.count, 0)).toBe(0);
   });
 });
 

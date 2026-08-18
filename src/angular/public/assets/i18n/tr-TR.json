@@ -1143,7 +1143,7 @@
   "reports.pulse.scopedTitle": "{{title}} ({{period}})",
   "reports.pulse.topCategory": "En çok satan kategori",
   "reports.pulse.topSeller": "En çok satan kişi",
-  "reports.pulse.vsAverage": "ortalamaya göre",
+  "reports.pulse.vsAverage": "normal temponuza göre",
   "reports.pulse.vsPreviousWindow": "önceki {{days}} güne göre",
   "reports.pulse.week": "Bu hafta",
   "reports.purityLabelGold": "{{value}} Ayar",

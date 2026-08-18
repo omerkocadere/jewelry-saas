@@ -1143,7 +1143,7 @@
   "reports.pulse.scopedTitle": "{{title}} ({{period}})",
   "reports.pulse.topCategory": "Top category",
   "reports.pulse.topSeller": "Top salesperson",
-  "reports.pulse.vsAverage": "vs. average",
+  "reports.pulse.vsAverage": "vs your usual pace",
   "reports.pulse.vsPreviousWindow": "vs the {{days}} days before",
   "reports.pulse.week": "This week",
   "reports.purityLabelGold": "{{value}}K",
