@@ -16,6 +16,18 @@
     even, so the rail is always even + 18, which is never a whole multiple of Tailwind's 4px unit.
     A whole step would put the icons half a pixel off.
   -->
+  <!--
+    The drawer's type scale, and the third thing `variant` decides after the scroll container and the
+    row padding. The rail is the app's inherited 14px; the drawer steps to 16px, where every other
+    touch control already reads.
+
+    It moves two things. The label's size — `text-base`, toggled. And the icon's *line box*, never
+    the icon's size: `text-lg` brings Tailwind's paired 28px leading, and since the glyph is the
+    tallest thing in the row that line box, not the padding, is what sets the row height. An icon has
+    no baseline to align to a paragraph, so `leading-6` pins it to the 24px the 16px label already
+    occupies and the drawer row lands on 48px. The rail keeps the paired value, so its rows do not
+    move.
+  -->
   <ul class="flex flex-col gap-1">
     @for (item of menuItems(); track itemId(item)) {
       <!-- shrink-0 rides on the <li> now that it, not the button/anchor, is the flex child —
@@ -34,9 +46,14 @@
             tooltipPosition="right"
           >
             <div class="flex items-center gap-3 min-w-0 flex-1">
-              <i class="text-lg shrink-0" [class]="item.icon" aria-hidden="true"></i>
+              <i
+                class="shrink-0 text-lg"
+                [class]="item.icon"
+                [class.leading-6]="isDrawer()"
+                aria-hidden="true"
+              ></i>
               @if (!collapsed()) {
-                <span class="font-medium truncate" [class.text-sm]="isDrawer()">{{
+                <span class="font-medium truncate" [class.text-base]="isDrawer()">{{
                   item.label
                 }}</span>
               }
@@ -68,9 +85,12 @@
                     [class]="childRowPadding() + ' ' + rowState(childActive.isActive)"
                   >
                     <i class="text-base shrink-0" [class]="child.icon" aria-hidden="true"></i>
-                    <span class="text-sm truncate" [class.font-medium]="isDrawer()">
-                      {{ child.label }}
-                    </span>
+                    <span
+                      class="truncate"
+                      [class.text-base]="isDrawer()"
+                      [class.font-medium]="isDrawer()"
+                      >{{ child.label }}</span
+                    >
                   </a>
                 </li>
               }
@@ -97,9 +117,14 @@
             tooltipEvent="both"
             tooltipPosition="right"
           >
-            <i class="text-lg shrink-0" [class]="item.icon" aria-hidden="true"></i>
+            <i
+              class="shrink-0 text-lg"
+              [class]="item.icon"
+              [class.leading-6]="isDrawer()"
+              aria-hidden="true"
+            ></i>
             @if (!collapsed()) {
-              <span class="font-medium truncate flex-1" [class.text-sm]="isDrawer()">
+              <span class="font-medium truncate flex-1" [class.text-base]="isDrawer()">
                 {{ item.label }}
               </span>
               @if (item.locked && !item.disabled) {
@@ -122,7 +147,12 @@
             tooltipPosition="right"
           >
             <span class="relative flex shrink-0">
-              <i class="text-lg" [class]="item.icon" aria-hidden="true"></i>
+              <i
+                class="text-lg"
+                [class]="item.icon"
+                [class.leading-6]="isDrawer()"
+                aria-hidden="true"
+              ></i>
               <!-- Collapsed sidebar hides the label and the badge with it, so the unread signal
                    survives as a dot on the icon. The count itself moves to the sr-only text below —
                    a bare coloured dot would make colour the only carrier of meaning. -->
@@ -134,7 +164,7 @@
               }
             </span>
             @if (!collapsed()) {
-              <span class="font-medium truncate" [class.text-sm]="isDrawer()">{{
+              <span class="font-medium truncate" [class.text-base]="isDrawer()">{{
                 item.label
               }}</span>
               @if (item.badgeCount) {

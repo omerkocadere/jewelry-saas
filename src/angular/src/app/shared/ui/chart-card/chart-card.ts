@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { ThemeManager } from '@core/theme';
-import { mediaQuerySignal } from '@core/utils/media-query.signal';
+import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 // Type-only, so it is erased at build and pulls nothing into this module's graph — see below.
 import type { ApexChart, ApexOptions, default as ApexCharts } from 'apexcharts';
 import { ButtonDirective } from 'primeng/button';
@@ -249,8 +249,24 @@ const isHeatmap = (config: ChartCardConfig): config is HeatmapConfig => config.t
  * measured on the month × dimension chart, where two lines came out the same blue and two the same
  * green. A stacked column hides that (position tells them apart); a line chart does not.
  */
-const CATEGORICAL_LIGHT = ['#1447e6', '#ca3500', '#0092b8', '#d08700', '#fb64b6', '#008236', '#7008e7'];
-const CATEGORICAL_DARK = ['#2b7fff', '#ca3500', '#0092b8', '#d08700', '#f6339a', '#00a63e', '#8e51ff'];
+const CATEGORICAL_LIGHT = [
+  '#1447e6',
+  '#ca3500',
+  '#0092b8',
+  '#d08700',
+  '#fb64b6',
+  '#008236',
+  '#7008e7',
+];
+const CATEGORICAL_DARK = [
+  '#2b7fff',
+  '#ca3500',
+  '#0092b8',
+  '#d08700',
+  '#f6339a',
+  '#00a63e',
+  '#8e51ff',
+];
 
 /**
  * The heatmap ramp: an empty cell, then four steps of the trend chart's blue.
@@ -420,7 +436,7 @@ export class ChartCard {
    * wherever it matters. A chart squeezed into a narrow column of a wide window is the case this
    * misses, and there is none on the dashboard — every grid holding charts is one column by `lg`.
    */
-  private readonly narrow = mediaQuerySignal('(max-width: 639px)');
+  private readonly narrow = mediaQuerySignal(BREAKPOINT.belowSm);
 
   /**
    * Formats every number the chart prints, because ApexCharts' own output is locale-blind and these
@@ -809,7 +825,10 @@ export class ChartCard {
         // 3px: thin enough that seven crossing lines don't read as a solid ribbon, thick enough
         // to stay visible next to the 2px grid lines. 2px measured too close to the grid weight —
         // a crossing was hard to tell from the gridline under it.
-        stroke: { width: 3, ...(area && { dashArray: cfg.series.map((s) => (s.comparison ? 6 : 0)) }) },
+        stroke: {
+          width: 3,
+          ...(area && { dashArray: cfg.series.map((s) => (s.comparison ? 6 : 0)) }),
+        },
         // Per series rather than one setting for the card, and that is not a refinement: a
         // *gradient* fill on a line series gradients its **stroke**, so a single global
         // `type: 'gradient'` would fade the comparison line out along its own length instead of
@@ -819,7 +838,12 @@ export class ChartCard {
             type: cfg.series.map((s) => (s.comparison ? 'solid' : 'gradient')),
             // Near-transparent by the axis. The fill exists to give the line a body — an opaque
             // wedge under it would bury the grid, the comparison line and its own data labels.
-            gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0.02, stops: [0, 90, 100] },
+            gradient: {
+              shadeIntensity: 1,
+              opacityFrom: 0.45,
+              opacityTo: 0.02,
+              stops: [0, 90, 100],
+            },
           },
         }),
         series: area

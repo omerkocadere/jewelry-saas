@@ -1,6 +1,6 @@
-import { signal, Service } from '@angular/core';
+import { linkedSignal, signal, Service } from '@angular/core';
 import { injectLocalStorage } from '@core/utils/local-storage';
-import { mediaQuerySignal } from '@core/utils/media-query.signal';
+import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 
 /** Persists compact mode across refreshes. */
 const COMPACT_MODE_KEY = 'ks-layout-compact';
@@ -13,7 +13,22 @@ const COMPACT_MODE_KEY = 'ks-layout-compact';
  * rail. 768px leaves 544px of content beside the 224px rail, and the rail collapses to 58px when
  * that is not enough, so the drawer is only needed on genuinely narrow screens.
  */
-const MOBILE_QUERY = '(max-width: 767px)';
+const MOBILE_QUERY = BREAKPOINT.belowMd;
+
+/**
+ * Below this the rail starts collapsed.
+ *
+ * The 768-1023px band is the worst layout in the app without this: the desktop rail snaps on at
+ * 768px and takes 224px — 29% of the screen — so a 768px tablet is left 496px of content, less than
+ * the 592px a 640px phone gets. Two call sites already work around it by hand (`ai-studio.html` and
+ * `transfer-list.html` both reach for `lg` and say why). Collapsed, the rail costs 58px and the same
+ * tablet keeps 662px.
+ *
+ * A `linkedSignal` rather than a plain default: it follows the breakpoint when the window crosses
+ * it, and still lets the user expand the rail on a tablet — that choice just does not outlive the
+ * next crossing.
+ */
+const RAIL_COLLAPSED_QUERY = BREAKPOINT.belowLg;
 
 /**
  * NavigationStore — the layout facts more than one feature needs, built with signals.
@@ -30,7 +45,11 @@ const MOBILE_QUERY = '(max-width: 767px)';
  * `sidebarCollapsed` stays, even though only AppShell reads it: lifetime decides scope, not
  * readership. `/kiosk`, `/login` and the public short-code routes sit outside the shell's route
  * group, so the shell is destroyed on the way there — and a rail the user deliberately collapsed
- * must still be collapsed when they come back, exactly like `topbarHidden`.
+ * must still be collapsed when they come back.
+ *
+ * It is not saved the way `topbarHidden` is, and deliberately so: it is a `linkedSignal` on the
+ * breakpoint, so the choice outlives every navigation and only a window that crosses 1024px resets
+ * it — see {@link RAIL_COLLAPSED_QUERY} for why that crossing is allowed to win.
  */
 @Service()
 export class NavigationStore {
@@ -39,6 +58,9 @@ export class NavigationStore {
   /** True when the viewport is narrower than 768px (Tailwind's `md` breakpoint). */
   readonly isMobile = mediaQuerySignal(MOBILE_QUERY);
 
+  /** True below 1024px, where the full-width rail costs more than it gives. */
+  private readonly railStartsCollapsed = mediaQuerySignal(RAIL_COLLAPSED_QUERY);
+
   /**
    * Desktop sidebar state.
    * - false → full width, labels visible
@@ -46,7 +68,7 @@ export class NavigationStore {
    * The two widths belong to AppShell (`railWidth`), not here. Ignored on mobile, which uses the
    * drawer.
    */
-  readonly sidebarCollapsed = signal(false);
+  readonly sidebarCollapsed = linkedSignal(() => this.railStartsCollapsed());
 
   /**
    * Compact mode: hides the horizontal topbar to save vertical space.

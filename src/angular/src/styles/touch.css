@@ -1,0 +1,161 @@
+/*
+ * The touch tier.
+ *
+ * Every rule in this file sits inside `@media (pointer: coarse)`, and that is the file's whole
+ * reason to exist: it is the one place a size changes for a finger, so "did this move the desktop?"
+ * is answered by opening it and seeing that nothing here can. `styles.css` keeps the theme bridge,
+ * the base layer and the unconditional overrides; sizing for touch lives here.
+ *
+ * **Target size never keys on width.** It follows the finger — the `(width < 48rem)` limb this used
+ * to carry answered a different question and got it wrong both ways: a tapped 1280px tablet matched
+ * nothing, a moused desktop window dragged narrow matched everything.
+ *
+ * A width may still appear, but only ANDed onto `pointer: coarse` and only for a rule about fitting
+ * a row into the space it has rather than about how big a target is — the two paginator blocks at
+ * the bottom of this file are the only such rules today. The invariant that holds for the whole file
+ * is the `and`: nothing here can match a mouse.
+ *
+ * Unlayered on purpose. PrimeNG is registered in its own `primeng` cascade layer (`app.config.ts`),
+ * and unlayered CSS outranks every layered rule regardless of specificity — which is what lets a
+ * plain `:root` here beat the theme's own token declarations.
+ *
+ * Dokunmatik katman. Buradaki her kural `pointer: coarse` altinda; masaustu etkilenmez.
+ */
+
+@media (pointer: coarse) {
+  :root {
+    /* Every input, button, select, textarea, datepicker, inputnumber and autocomplete resolves its
+     * own padding token to these three, so moving them moves all of them. Heights land at 44 / 48 /
+     * 52px. All three tiers sit at 16px because that is iOS Safari's zoom-on-focus threshold, and
+     * `size="small"` is on real inputs in six places. */
+    --p-form-field-sm-font-size: 1rem;
+    --p-form-field-sm-padding-y: 0.5625rem;
+    --p-form-field-sm-padding-x: 0.75rem;
+
+    --p-form-field-font-size: 1rem;
+    --p-form-field-padding-y: 0.6875rem;
+    --p-form-field-padding-x: 0.875rem;
+
+    --p-form-field-lg-font-size: 1rem;
+    --p-form-field-lg-padding-y: 0.8125rem;
+    --p-form-field-lg-padding-x: 1rem;
+
+    /* The single token behind every glyph in the app. PrimeNG's base stylesheet feeds both
+     * `.pi { font-size }` and `.p-icon { width/height }` from it, so the icon font and the library's
+     * own SVG icons grow together. Without it a button grew its padding while the glyph inside
+     * stayed at 14px — nothing else scales them, because the `.p-button-sm .p-button-icon` rule
+     * fires only for the `[pButtonIcon]` directive and every button here writes a plain `<i>`. */
+    --p-icon-size: 1.125rem;
+
+    /*
+     * Popup rows: the profile menu's items, and the options inside every select and autocomplete.
+     *
+     * Aura gives both `0.25rem 0.625rem` — a 29px row, the smallest tap target left in the app once
+     * the fields and the buttons had moved, and the reason the avatar menu still read as a desktop
+     * menu on a phone. They are two separate semantic groups with no shared parent — `navigation`
+     * for anything menu-shaped, `list` for anything select-shaped — so both have to be said; every
+     * popup in the app resolves to one of the two, so saying both is all of them.
+     *
+     * 10 + 24 + 10 = 44px, with the label at 16px so an open option matches the value the closed
+     * select is already showing at that size. The 14px inline padding is the fields' own
+     * `padding-x`, so a dropdown's text sits on the same left edge as the input that opened it.
+     */
+    --p-navigation-item-padding: 0.625rem 0.875rem;
+    --p-navigation-item-label-font-size: 1rem;
+    --p-list-option-padding: 0.625rem 0.875rem;
+    --p-list-option-font-size: 1rem;
+
+    /* These carry literals instead of the shared padding, so each has to be said out loud. */
+    --p-button-sm-icon-only-width: 2.75rem;
+    --p-button-icon-only-width: 3rem;
+    --p-button-lg-icon-only-width: 3.25rem;
+    --p-paginator-nav-button-width: 2.75rem;
+    --p-paginator-nav-button-height: 2.75rem;
+    --p-datepicker-date-width: 2.75rem;
+    --p-datepicker-date-height: 2.75rem;
+
+    /* ToggleButton — and so SelectButton — is the one control Aura gives the *same* padding at every
+     * size, so `size` moves nothing but its font. That is why the login language switcher stood
+     * shorter than the button beside it. Its inner box carries the tier; the 4px outer frame is
+     * PrimeNG's and stays. */
+    --p-togglebutton-content-sm-padding: 0.3125rem 0.75rem;
+    --p-togglebutton-content-padding: 0.4375rem 0.875rem;
+    --p-togglebutton-content-lg-padding: 0.5625rem 1rem;
+  }
+
+  /*
+   * An icon-only button has no label to sit beside, so the glyph has to carry the whole 48px box on
+   * its own. `--p-icon-size` above is sized for a glyph next to text and lands at 37% of that box —
+   * visibly lost in it, where Material and iOS both put a touch icon near half its target. Labelled
+   * buttons are left alone: there the icon is proportional to the label, not to the button.
+   */
+  .p-button-icon-only .pi {
+    font-size: 1.375rem;
+  }
+
+  /*
+   * Checkbox, radio and switch keep their box and grow only the target: a box widened to a thumb
+   * stops reading as a checkbox, and WCAG 2.5.5 measures the target, not the ink. Each already
+   * stretches an invisible `<input>` over itself, so sizing that input to 44px and centring it is
+   * the whole change. `100%` resolves against the control's own box, so `max()` leaves the switch —
+   * already 36px wide — exactly as it was.
+   *
+   * The switch needs `position: relative` first: PrimeNG leaves it `static`, so its absolutely
+   * positioned input escapes to whichever ancestor is not.
+   */
+  .p-toggleswitch {
+    position: relative;
+  }
+
+  .p-checkbox-input,
+  .p-radiobutton-input,
+  .p-toggleswitch-input {
+    inline-size: max(100%, 2.75rem);
+    block-size: max(100%, 2.75rem);
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+  }
+
+  /* A paginator arrow holds a glyph and nothing else, so it carries its 44px target on the glyph
+   * alone — same reasoning as an icon-only button. `--px-icon-size` is PrimeNG's own hook: its base
+   * rule reads `.p-icon { width: var(--px-icon-size, …) }`, so setting it needs no selector
+   * override. */
+  .p-paginator-prev,
+  .p-paginator-next {
+    --px-icon-size: 1.375rem;
+  }
+}
+
+/*
+ * The paginator, on a touch screen with no room for all of it.
+ *
+ * PrimeNG gives page links the same `min-width` as the arrows, so at touch size the whole row —
+ * report, four arrows, five page links, page-size select — measures 652px and wraps into three and
+ * four ragged lines wherever it does not fit. Page links and the jump-to-end arrows go; the
+ * previous/next arrows and the report stay, and that measures 288px.
+ *
+ * **The width limb is load-bearing, not a shortcut for `coarse`.** Hiding a control is only allowed
+ * here because the row does not fit — never because a finger is pointing at it — and a tablet with
+ * the room keeps its page links. Measured against this layout: at 1024px the paginator gets 701px
+ * and fits; at 768px it gets 611px and does not. 64rem is also where the rail stops starting
+ * collapsed, so "too narrow" means one thing on both sides of the app.
+ *
+ * Dokunmatik ve dar ekranda paginator. Sayfa numaralari ve uc-a-git oklari gidiyor, ileri/geri
+ * kaliyor; tablet genisliginde hepsi geri gelir.
+ */
+@media (pointer: coarse) and (width < 64rem) {
+  .p-paginator-pages,
+  .p-paginator-first,
+  .p-paginator-last {
+    display: none;
+  }
+}
+
+/* On the narrowest phones the remaining paginator items are within a few pixels of the width, so
+ * the report takes its own row rather than wrapping unpredictably. */
+@media (pointer: coarse) and (width < 25rem) {
+  .p-paginator-current {
+    flex-basis: 100%;
+    text-align: center;
+  }
+}

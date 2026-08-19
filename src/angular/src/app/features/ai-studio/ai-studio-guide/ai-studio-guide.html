@@ -5,8 +5,15 @@
   [header]="t('aiStudio.guide.title')"
   [blockScroll]="true"
   styleClass="w-full sm:w-2xl"
+  [closeButtonProps]="closeButtonProps"
 >
+  <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
   <div class="flex flex-col gap-6 pb-4 leading-relaxed">
+    <!-- 0 · The ceiling, stated before any rule. This is reference-guided edit: the piece is read out of the
+         jeweler's own frame, so no amount of scene work recovers a detail the photograph never held. Without
+         this line the tips below read as optional polish rather than the thing that decides the output. -->
+    <p class="text-color font-medium">{{ t('aiStudio.guide.intro') }}</p>
+
     <!-- 1 · Angle, first and unmuted: it is the only decision here the render cannot undo. Both angle clauses
          in DirectionComposer anchor every frame to the piece's own photograph, so the shot angle IS the output
          angle. Everything below it can be retaken; this one has to be right the first time. -->

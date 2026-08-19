@@ -129,9 +129,7 @@
         }
 
         @if (encodedShortCode(); as shortCode) {
-          <div
-            class="bg-accent-help-surface border border-accent-help-surface-edge rounded-lg p-4"
-          >
+          <div class="bg-accent-help-surface border border-accent-help-surface-edge rounded-lg p-4">
             <div class="flex items-start gap-3">
               <i class="pi pi-check-circle text-2xl text-accent-help"></i>
               <div class="flex-1">
@@ -150,6 +148,7 @@
                     iconOnly
                     [text]="true"
                     severity="secondary"
+                    [attr.aria-label]="t('shortcode.encodeCopyTooltip')"
                     [pTooltip]="t('shortcode.encodeCopyTooltip')"
                     (click)="copyToClipboard(shortCode)"
                   >

@@ -39,8 +39,15 @@ means the wrong name.
 
 ## Type
 
-**Outfit** (`font-sans`). Titles `text-xl sm:text-2xl font-semibold` · body and cells `text-sm` ·
-captions `text-xs`. Dense screens use the component's `size="small"`.
+**Outfit** (`font-sans`). Titles `text-xl sm:text-2xl font-semibold` · body, cells and captions
+`text-sm`. Dense screens use the component's `size="small"`.
+
+**`text-sm` is the floor for anything read.** `text-xs` is for icon glyphs only — a `pi` sitting one
+step under its own line. Body is 14px, so a caption at `text-xs` reads below the page's own baseline.
+
+**Never `text-xs sm:text-sm`.** It looks like "compact on small screens" and does the opposite of
+what it promises: the smallest type lands on the smallest screen, held at arm's length in a shop.
+Sizes that move with the viewport move **up** (`text-sm sm:text-base`), never down.
 
 **Never rescale globally** — not the root, not `--spacing`. Root is 16px and body 14px deliberately:
 PrimeNG and Tailwind size in `rem` against the root, so moving it rescales hit areas and borders too.
@@ -54,9 +61,20 @@ PrimeNG and Tailwind size in `rem` against the root, so moving it rescales hit a
 Busy = `[disabled]` + `pi pi-spin pi-spinner`. **Never `[loading]`** — it only adds `p-disabled`
 (`pointer-events: none`), so the button stays focusable and Enter still fires it.
 
+**A button that drops its label on small screens uses `[iconOnly]`, never `hidden lg:inline`.**
+PrimeNG reads `p-button-icon-only` off its own inputs and never off computed style, so a label that
+is merely `display: none` leaves the button believing it still has one: no square width, and its
+height collapses to whatever the bare icon dictates. `display: none` also removes the label from the
+accessibility tree, so the button announces nothing. Bind `[iconOnly]` to a `mediaQuerySignal`, put
+the label behind the same `@if` so it actually leaves the DOM, and give the button an `aria-label`
+carrying the same words — never a hand-written `min-h-*`/`min-w-*` to fake the missing square.
+
+The **icon** is the opposite case and `hidden lg:inline` is right for it: the button keeps its label,
+so it never wanted `p-button-icon-only`, and a decorative glyph has no accessible name to lose.
+
 | Component            | Use for                                                    |
 | -------------------- | ---------------------------------------------------------- |
-| `<app-alert-body>`   | Accent line, icon, title, message of alert/confirm dialogs |
+| `<app-alert-dialog>` | The two global dialogs — message and confirm — as one layout |
 | `<app-flag-select>`  | Any picker whose options carry a flag                      |
 | `<app-user-name>`    | A person's name where it is *reported*, not acted on       |
 | `<app-summary-card>` | A dashboard metric tile — one figure                       |
@@ -77,6 +95,9 @@ Busy = `[disabled]` + `pi pi-spin pi-spinner`. **Never `[loading]`** — it only
   `pt.pcToggleButton.root['aria-label']`, not `toggleButtonProps`.
 - **In-page jumps are a button + `scrollIntoView`, never `href="#id"`** — the fragment routes,
   `withViewTransitions` re-renders, and a target inside an `@if` is gone before the browser finds it.
+- **A Tailwind utility reaches a `pi` only because `styles.css` imports PrimeIcons into a `primeicons`
+  layer declared ahead of everything else.** Imported bare, `.pi` is unlayered and silently beats
+  `display`, `line-height`, `font-style`, `font-weight` and `text-transform` from any utility.
 
 **Colour marks what needs doing, not what differs.** A verdict column names the state and the panel behind
 it lists the ways out. An explanation panel quotes only figures in the row — never a cause.
@@ -99,6 +120,11 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
 - **`busy` means in flight and nothing else.** Validity and quota guards go in `submitDisabled`, which
   reaches only the submit; sharing one flag disables Cancel and traps the user.
 - Anything not that shape uses `<ng-template #dialogFooter>` — not `#footer`, which a `p-table` claims.
+- **Every `p-drawer` takes `[blockScroll]="true"` and `appScrollBlocker`.** PrimeNG defaults
+  `blockScroll` to **false**, so a drawer that omits it lets the page scroll under the open panel and
+  nothing errors. The directive is not optional either: Dialog decides whether it may release the body
+  lock by counting `data-p-scrollblocker-active` markers, and Drawer sets none — so a dialog closing
+  inside a drawer takes the drawer's lock with it.
 - `REQUEST_TIMEOUT_MS` (120s of silence) is the **only timeout in the system**; neither IIS nor Kestrel
   caps handler time. Re-measure before changing it.
 
@@ -127,21 +153,37 @@ Icon names what ran out (`pi-images`, `pi-star`); `pi-inbox` is the default. A s
 
 ## Never do
 
-| ❌                                               | ✅                                    |
-| ----------------------------------------------- | ------------------------------------ |
-| A hand-built div where a PrimeNG component fits | the component                        |
-| `bg-white`, `bg-slate-50`, `text-slate-800`     | a semantic name                      |
-| `bg-surface-0`, `text-surface-500`              | `bg-content`, `text-muted-color`     |
-| `dark:` anywhere                                | the name alone — tokens already flip |
-| `text-amber-700`, `bg-orange-50` in a template  | an `accent-*` name                   |
-| `#hex` / `rgba()` in a template or component    | a palette name or `color-mix()`      |
-| Raw palette colours on a button                 | the `severity` prop                  |
-| A destructive action without confirmation       | `severity="danger"` behind a confirm |
-| `[loading]` on a `pButton`                      | `[disabled]` + `pi-spin pi-spinner`  |
-| `bg-accent-warn/10`                             | `bg-accent-warn-surface`             |
+Only what no section above already states — the rest of this doc is the rule, not a checklist.
 
-Motion 200–300ms for layout, 400ms+ only for modals. Colour alone never carries meaning. Touch targets
-24×24 px (WCAG 2.2 AA) — PrimeNG's `small` icon button is 28px.
+| ❌                                            | ✅                                   |
+| -------------------------------------------- | ----------------------------------- |
+| `#hex` / `rgba()` in a template or component | a palette name or `color-mix()`     |
+| Raw palette colours on a button              | the `severity` prop                 |
+| A destructive action without confirmation    | `severity="danger"` behind a confirm |
+
+Motion 200–300ms for layout, 400ms+ only for modals. Colour alone never carries meaning.
+
+**A target is never smaller than 24×24 px** (WCAG 2.2 AA, SC 2.5.8) — that floor holds for a mouse
+and a pen too, so it is the one size rule no media query gets to answer. PrimeNG's `small` icon
+button is 28px and clears it; anything hand-built has to be measured against it.
+
+**On a touch screen every control steps up to 44px, and it is already done for you.** The tier lives
+in `src/styles/touch.css`, every rule in it under `(pointer: coarse)` — it follows the finger, not
+the viewport, so a moused window dragged narrow stays exactly as it is. A width may only be ANDed
+onto `coarse` to narrow a rule about *fitting a row*, never to stand in for it: hiding a control
+because a finger is pointing at it takes it from a tablet that had the room.
+**Never hand a control a bigger `size` for mobile**: write the size the desktop layout wants and let
+the media query do the rest. Checkbox, radio and switch keep their box and take a 44×44 hit area from
+an overflowing input instead — WCAG 2.5.5 measures the target, not the ink.
+
+**A component that writes inline styles is out of the stylesheet's reach**, and Toast is the one in
+this app — it binds `position`/`top`/`right` to its host, so `touch.css` cannot touch it and its own
+`[breakpoints]` input (which emits `!important`) is the only way in. Check the host bindings before
+assuming a rule landed.
+
+For the rare thing the tokens can't reach — an icon standing in for a label, say — use Tailwind's
+`pointer-coarse:` variant at the call site (`theme-switcher.html`). It compiles to the same media
+query, so it cannot leak to the desktop either.
 
 ## Dark mode
 

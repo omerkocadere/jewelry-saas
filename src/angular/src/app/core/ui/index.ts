@@ -1,9 +1,11 @@
 /**
- * UI State Stores - Barrel Export
+ * core/ui — Barrel Export
  *
- * Signal-based state management stores for UI concerns
+ * The cross-cutting UI pieces: the helpers that front PrimeNG's global services, the directives that
+ * go with them, and the shared props behind a control every screen renders the same way.
  */
 
+export * from './close-button';
 export * from './confirm-dialog.helper';
 export * from './drawer-scroll-blocker.directive';
 export * from './file-download.helper';

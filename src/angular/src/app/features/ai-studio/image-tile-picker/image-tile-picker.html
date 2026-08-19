@@ -1,4 +1,6 @@
-<div [class]="columns() === 3 ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-5 gap-2'">
+<!-- Three across is the phone floor either way; the five-column layout only ever adds itself back
+     from `sm` up, so the grid is stated once and the wide step is a toggle. -->
+<div class="grid grid-cols-3 gap-2" [class]="columns() === 5 ? 'sm:grid-cols-5' : ''">
   @for (img of images(); track img.id) {
     <button
       type="button"

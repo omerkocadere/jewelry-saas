@@ -1,9 +1,29 @@
 /* Global stylesheet. Colour belongs in the theme preset (`core/theme/kuyum-preset.ts`), not here —
  * see `docs/DESIGN-SYSTEM.md` for the vocabulary this file exposes. */
 
+/*
+ * Declared before the imports so `primeicons` is registered first, which makes it the *weakest*
+ * layer — everything below, and every Tailwind utility, outranks it.
+ *
+ * It has to be a layer at all because PrimeIcons ships `.pi` with far more than a glyph:
+ * `display: inline-block`, `line-height: 1`, `font-style`, `font-weight`, `text-transform`. Imported
+ * bare, those land unlayered, and unlayered CSS beats every layered rule regardless of specificity —
+ * so `hidden`, `leading-*`, `italic` and `uppercase` were all silently inert on any `pi` icon in the
+ * app. Not a theoretical loss: hiding a button's icon below a breakpoint is how the AI Studio header
+ * fits its row, and the class simply did nothing. `.pi` keeps the one thing it is for, the
+ * `font-family`, because nothing else claims that property on these elements.
+ */
+@layer primeicons;
+
 @import 'tailwindcss';
 @import 'tailwindcss-primeui';
-@import 'primeicons/primeicons.css';
+@import 'primeicons/primeicons.css' layer(primeicons);
+
+/* The touch tier. Split out because it is the only place a size changes for a finger: keeping it
+ * in one file makes "can this reach the desktop?" a question you answer by opening it. Imported
+ * rather than added as a second `styles` entry in `angular.json`, so its position in the cascade
+ * stays visible here, next to the layer statement it has to outrank. */
+@import './styles/touch.css';
 
 /*
  * Class-based dark mode, aligned with PrimeNG's `darkModeSelector: '.dark'`. ThemeManager puts the
@@ -152,6 +172,19 @@
  */
 .p-dialog-mask {
   padding-inline: 1rem;
+}
+
+/*
+ * A row of segments wraps instead of running off the edge.
+ *
+ * PrimeNG gives SelectButton `display: inline-flex` and no `flex-wrap`, so four segments push past
+ * the container rather than falling to a second line — and there is no width at which overflowing is
+ * the better answer, which is why this is unconditional rather than part of the touch tier. Four call
+ * sites had each found it separately and pinned `flex-wrap` through `pt`; this is that one
+ * declaration said once, for the five that had not been found yet. Aura carries no token for it.
+ */
+.p-selectbutton {
+  flex-wrap: wrap;
 }
 
 /* Nothing else overrides a third party here. The drawer scroll-lock bug that used to need one is

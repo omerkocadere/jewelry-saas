@@ -1,0 +1,13 @@
+# Markdown is hand-written and stays that way.
+#
+# Every .md in the repo — `docs/`, the agent rules under `.claude/`, the READMEs — is wrapped at 100
+# columns by hand, with tables aligned by eye and emphasis markers picked to read in a plain-text
+# editor. Prettier undoes all three: `*text*` becomes `_text_`, a one-line code sample breaks across
+# three, and tables are re-padded on character count, which puts the emoji columns visibly out of
+# line. None of it is an improvement, and it buries a one-line doc change in thirty lines of churn.
+#
+# Nothing in the repo formats markdown today: `npm run format` is globbed to
+# `src/**/*.{ts,html,css,json}`, and `.vscode/settings.json` declares formatters per language and
+# never lists markdown. This file guards the one gap left — `prettier --write` run by hand with a
+# wider glob than the scripts use.
+*.md

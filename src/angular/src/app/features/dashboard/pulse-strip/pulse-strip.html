@@ -28,7 +28,7 @@
          padding, and the same title-over-everything layout — only the content differs. -->
     @for (entry of leaders(); track entry.icon) {
       <app-stat-card #sc="statCard" [color]="entry.color">
-        <p class="text-xs sm:text-sm font-medium mb-2">{{ entry.title }}</p>
+        <p class="text-sm font-medium mb-2">{{ entry.title }}</p>
 
         <!-- Top-aligned, matching `SummaryCard` — these two sit in the same row as four of them and
              would be the only tiles left hanging at the bottom. That file carries the reasoning. -->
@@ -42,7 +42,7 @@
               </p>
               <!-- Both readings, because "en çok satan" is heard as a piece count and the headline
                    figure follows the page metric — which is grams by default. -->
-              <p class="text-xs sm:text-sm mt-1 tabular-nums">
+              <p class="text-sm mt-1 tabular-nums">
                 {{ leader.quantity }}
                 @if (leader.alternate) {
                   <span class="opacity-60">· {{ leader.alternate }}</span>

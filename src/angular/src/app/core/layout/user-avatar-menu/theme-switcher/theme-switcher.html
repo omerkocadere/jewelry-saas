@@ -15,10 +15,15 @@
     (ngModelChange)="theme.set($event)"
   >
     <!-- Icon-only: the visible label is dropped, so each segment carries its name for screen
-         readers and a tooltip for everyone else. -->
+         readers and a tooltip for everyone else.
+         `leading-6` is what makes the glyph stand in for the label it replaced: PrimeIcons ships
+         `line-height: 1`, so a segment with no text is a whole text line shorter than its labelled
+         siblings — 38px against their 42px. Only on touch, where that difference is a tap target;
+         on a mouse the tighter box is the intended look. -->
     <ng-template #item let-option>
       <i
         [class]="option.icon"
+        class="pointer-coarse:leading-6"
         [pTooltip]="option.label"
         tooltipPosition="top"
         aria-hidden="true"

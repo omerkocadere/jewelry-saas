@@ -6,7 +6,7 @@ import { AuthManager, ImpersonationManager } from '@core/auth';
 import { injectT } from '@core/i18n';
 import { NavigationStore, SessionStore, SubscriptionStore, TransferAlertsStore } from '@core/state';
 import { injectViewTransition } from '@core/utils/view-transition';
-import { injectModalHistory } from '@core/ui';
+import { CLOSE_BUTTON_PROPS, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
 import { WhatsappButton } from '@shared/ui';
 import type { MenuItem } from 'primeng/api';
 // The declarable, not `DrawerModule`: this is the eagerly-bundled shell, so anything the module
@@ -73,6 +73,7 @@ const RAIL_WIDTH = {
     RouterLink,
     NgOptimizedImage,
     Drawer,
+    DrawerScrollBlocker,
     NavToggle,
     LogoutButton,
     SubscriptionBanner,
@@ -89,6 +90,8 @@ const RAIL_WIDTH = {
   },
 })
 export class AppShell {
+  protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
+
   protected readonly impersonation = inject(ImpersonationManager);
   protected readonly t = injectT();
   /** Drives the Transfers menu badge (pending approvals awaiting this user). */

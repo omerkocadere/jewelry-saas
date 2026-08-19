@@ -75,17 +75,17 @@
           <div class="grid grid-cols-3 gap-2">
             @for (record of records(); track record.label) {
               <div class="rounded-border border border-surface bg-emphasis px-2 sm:px-3 py-2">
-                <p class="text-xs text-muted-color m-0">{{ record.label }}</p>
+                <p class="text-sm text-muted-color m-0">{{ record.label }}</p>
                 <!-- The brand accent, and the one place on this card it appears: these are the
                      figures the section is named after. Not a `category-*` hue — the three tiles
                      are one kind of thing, and three colours would say they were not.
                      The unit rides a step down, as `SummaryCard` prints its own. -->
                 <p class="text-sm sm:text-lg font-bold text-accent-primary m-0 tabular-nums">
-                  {{ record.value }}<span class="text-xs sm:text-sm font-medium opacity-70">
+                  {{ record.value }}<span class="text-sm font-medium opacity-70">
                     {{ record.unit }}</span
                   >
                 </p>
-                <p class="text-xs text-muted-color m-0">{{ record.when }}</p>
+                <p class="text-sm text-muted-color m-0">{{ record.when }}</p>
               </div>
             }
           </div>

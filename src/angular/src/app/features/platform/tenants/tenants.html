@@ -203,6 +203,7 @@
                 size="small"
                 severity="help"
                 (click)="openSubscriptionDialog(tenant)"
+                [attr.aria-label]="t('tenantList.subscriptionAction')"
                 [pTooltip]="t('tenantList.subscriptionAction')"
               >
                 <i class="pi pi-credit-card"></i>
@@ -217,6 +218,7 @@
                 size="small"
                 severity="info"
                 (click)="openTenantUsersDialog(tenant)"
+                [attr.aria-label]="t('tenantList.usersAction')"
                 [pTooltip]="t('tenantList.usersAction')"
               >
                 <i class="pi pi-users"></i>
@@ -231,6 +233,7 @@
                 size="small"
                 severity="secondary"
                 (click)="openEditDialog(tenant)"
+                [attr.aria-label]="t('tenantList.editAction')"
                 [pTooltip]="t('tenantList.editAction')"
               >
                 <i class="pi pi-pencil"></i>
@@ -245,6 +248,7 @@
                 size="small"
                 severity="danger"
                 (click)="deleteTenant(tenant)"
+                [attr.aria-label]="t('tenantList.deleteAction')"
                 [pTooltip]="t('tenantList.deleteAction')"
               >
                 <i class="pi pi-trash"></i>

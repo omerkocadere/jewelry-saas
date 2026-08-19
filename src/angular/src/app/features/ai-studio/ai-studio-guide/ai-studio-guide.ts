@@ -1,6 +1,6 @@
 import { Component, model } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { DrawerScrollBlocker, injectModalHistory } from '@core/ui';
+import { CLOSE_BUTTON_PROPS, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
 import { DrawerModule } from 'primeng/drawer';
 
 /**
@@ -24,6 +24,8 @@ import { DrawerModule } from 'primeng/drawer';
   templateUrl: './ai-studio-guide.html',
 })
 export class AiStudioGuide {
+  protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
+
   /** Two-way visibility — the host's "?" header button opens it. */
   readonly visible = model(false);
   protected readonly t = injectT();

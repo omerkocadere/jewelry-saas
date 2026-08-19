@@ -1,6 +1,26 @@
 import { DestroyRef, DOCUMENT, inject, Signal, signal } from '@angular/core';
 
 /**
+ * Tailwind's stops, spelled once.
+ *
+ * Five literals had accumulated across five files, in three syntaxes, and two of them were exact
+ * complements of the same stop written in opposite directions — nothing told a reader that
+ * `(width >= 40rem)` and `(max-width: 639px)` are the two sides of `sm`. Naming them puts the pair
+ * in view; the *reason* a call site wants that edge stays at the call site, where it belongs.
+ *
+ * The strings are preserved verbatim rather than normalised to one syntax. `767px` and `639px` are
+ * the deliberate one-under form their callers documented, and rewriting them as `< 48rem` / `< 40rem`
+ * would move each boundary by a pixel.
+ */
+export const BREAKPOINT = {
+  belowSm: '(max-width: 639px)',
+  atLeastSm: '(width >= 40rem)',
+  belowMd: '(max-width: 767px)',
+  belowLg: '(width < 64rem)',
+  atLeastLg: '(width >= 64rem)',
+} as const;
+
+/**
  * Tracks a CSS media query as a signal, kept live for as long as the injector that created it.
  *
  * Two services had grown their own copy of this — the layout breakpoint in `NavigationStore` and the
