@@ -187,6 +187,7 @@
   flex-wrap: wrap;
 }
 
-/* Nothing else overrides a third party here. The drawer scroll-lock bug that used to need one is
- * fixed at its source by `DrawerScrollBlocker` (`core/ui`), which registers a Drawer in the count
- * PrimeNG's Dialog consults before releasing the lock. */
+/* Those two are the whole list — nothing else in this file reaches into a third party. The drawer
+ * scroll-lock bug that used to need a third is fixed at its source by `DrawerScrollBlocker`
+ * (`core/ui`), which registers a Drawer in the count PrimeNG's Dialog consults before releasing the
+ * lock. */
