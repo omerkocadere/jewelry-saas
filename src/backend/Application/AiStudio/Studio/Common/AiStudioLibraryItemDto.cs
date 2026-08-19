@@ -31,4 +31,10 @@ public sealed record AiStudioLibraryItemDto
     /// construction only ever sees their own rows and would learn nothing from it. Also null when the tenant has
     /// been soft-deleted, in which case the card simply hides the badge.</summary>
     public string? TenantName { get; init; }
+
+    /// <summary>Id of this asset's row in <c>AiStudioInspirations</c>, or null if it has never been promoted.
+    /// Drives the library tile's promote/remove toggle so a curator sees accurate state across page loads and
+    /// sessions instead of only what they promoted just now. <b>Populated for SuperAdmin only</b> — the same rule
+    /// as <see cref="TenantName"/>, since promoting is a SuperAdmin-only action to begin with.</summary>
+    public int? InspirationId { get; init; }
 }

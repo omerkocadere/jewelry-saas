@@ -18,4 +18,6 @@ export interface AiStudioLibraryItemDto {
   sourceUrl?: string | null;
   /** @nullable */
   tenantName?: string | null;
+  /** @nullable */
+  inspirationId?: number | null;
 }

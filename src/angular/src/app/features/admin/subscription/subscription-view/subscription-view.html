@@ -511,7 +511,7 @@
                       [options]="paymentMethods()"
                       optionLabel="label"
                       optionValue="value"
-                      class="min-w-60"
+                      class="w-full sm:min-w-60"
                     ></p-select>
                     <label id="paymentMethodLabel" for="paymentMethod">{{
                       t('subscriptionView.paymentMethodLabel')
@@ -616,7 +616,7 @@
                       [options]="planOptions()"
                       optionLabel="label"
                       optionValue="value"
-                      class="min-w-100"
+                      class="w-full sm:min-w-100"
                     >
                       <ng-template let-option #item>
                         <div class="flex flex-col">
@@ -644,7 +644,7 @@
                       [options]="billingCycleOptions()"
                       optionLabel="label"
                       optionValue="value"
-                      class="min-w-100"
+                      class="w-full sm:min-w-100"
                     ></p-select>
                     <label id="newBillingCycleLabel" for="newBillingCycle">{{
                       t('subscriptionView.newBillingLabel')
@@ -773,7 +773,9 @@
 
               @if (subscription()?.cancelAtPeriodEnd) {
                 <!-- Already scheduled for cancellation -->
-                <div class="p-4 border border-accent-warn-surface-edge bg-accent-warn-surface rounded">
+                <div
+                  class="p-4 border border-accent-warn-surface-edge bg-accent-warn-surface rounded"
+                >
                   <div class="flex items-center gap-2 mb-2">
                     <i class="pi pi-clock text-accent-warn"></i>
                     <h4 class="font-semibold text-accent-warn">

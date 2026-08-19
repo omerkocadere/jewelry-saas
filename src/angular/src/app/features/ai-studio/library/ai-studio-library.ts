@@ -4,6 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
+import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai-studio-inspirations.service';
 import type { AiStudioLibraryItemDto, GetLibraryParams, ProductSearchDto } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { injectT } from '@core/i18n';
@@ -86,6 +87,7 @@ export class AiStudioLibrary {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);
+  private readonly inspirations = inject(AiStudioInspirationsService);
   private readonly session = inject(SessionStore);
   protected readonly t = injectT();
 
@@ -159,17 +161,23 @@ export class AiStudioLibrary {
     this.criteria.update((c) => ({ ...c, tenantId, createdByUserIds: [] }));
   }
 
-  // ── Promote to the inspiration gallery (SuperAdmin) ─────────────────────────────────────────────
+  // ── Promote to / remove from the inspiration gallery (SuperAdmin) ───────────────────────────────
   protected readonly promoteDialogVisible = signal(false);
   protected readonly promoteTarget = signal<AiStudioLibraryItemDto | null>(null);
 
-  /** Ids promoted this session. Purely a UI affordance — the tile's button goes disabled so a curator
-   *  doesn't re-open a dialog the server would answer with "already promoted". The unique index is
-   *  what actually prevents a duplicate. */
-  private readonly promotedAssetIds = signal(new Set<number>());
+  /** Promote/remove actions taken this session, keyed by asset id, overriding the server's own
+   *  `inspirationId` so a tile flips state the instant a curator acts instead of waiting on a reload.
+   *  `null` means "removed this session" even if the server value (stale, from before the removal)
+   *  still says otherwise. */
+  private readonly inspirationOverrides = signal(new Map<number, number | null>());
+
+  private inspirationIdFor(asset: AiStudioLibraryItemDto): number | null {
+    const overrides = this.inspirationOverrides();
+    return overrides.has(asset.id) ? (overrides.get(asset.id) ?? null) : (asset.inspirationId ?? null);
+  }
 
   protected isPromoted(asset: AiStudioLibraryItemDto): boolean {
-    return this.promotedAssetIds().has(asset.id);
+    return this.inspirationIdFor(asset) !== null;
   }
 
   protected openPromoteDialog(asset: AiStudioLibraryItemDto): void {
@@ -177,9 +185,23 @@ export class AiStudioLibrary {
     this.promoteDialogVisible.set(true);
   }
 
-  protected onPromoted(): void {
+  protected onPromoted(inspirationId: number): void {
     const target = this.promoteTarget();
-    if (target) this.promotedAssetIds.update((ids) => new Set(ids).add(target.id));
+    if (target) this.inspirationOverrides.update((m) => new Map(m).set(target.id, inspirationId));
+  }
+
+  /** Un-promotes a tile already in the gallery. Same soft-delete the curation admin page's row action
+   *  uses (`AiStudioInspirationsService.deleteInspiration`) — this is the same underlying row, reached
+   *  from the other side. */
+  protected removeFromInspiration(asset: AiStudioLibraryItemDto): void {
+    const inspirationId = this.inspirationIdFor(asset);
+    if (inspirationId === null) return;
+
+    this.confirm.confirmDelete(() => this.inspirations.deleteInspiration(inspirationId), {
+      message: this.t('aiStudioInspirations.deleteMessage'),
+      successMessage: this.t('aiStudioInspirations.deleted'),
+      onSuccess: () => this.inspirationOverrides.update((m) => new Map(m).set(asset.id, null)),
+    });
   }
 
   /** Optimistic star state + the debounced per-asset write — the same helper the inspiration grid uses. */

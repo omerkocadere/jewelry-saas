@@ -48,9 +48,10 @@ export class WhatsappButton {
     // `relative` keeps the icon above the absolute pulse ring (which paints after non-positioned
     // siblings), so the ring emanates around it instead of washing over it.
     //
-    // `text-lg` inline, matching `pi-bell` and `pi-chevron-left` beside it in the topbar. It was
-    // `text-lg` from the component's first commit; a `text-xl` slipped in during the move to
-    // `shared/ui` with no rationale, which left this icon a step larger than its neighbours.
-    this.floating() ? 'relative pi pi-whatsapp text-3xl' : 'pi pi-whatsapp text-lg',
+    // Two steps above `pi-bell` and `pi-chevron-left` beside it, and deliberately so: those two open
+    // something inside the app, this one hands the conversation to WhatsApp, and it is the control
+    // people reach for from a phone. The glyph is the whole target — the button paints no fill until
+    // hover — so it is sized as a target rather than to match the topbar's rhythm.
+    this.floating() ? 'relative pi pi-whatsapp text-3xl' : 'pi pi-whatsapp text-2xl',
   );
 }

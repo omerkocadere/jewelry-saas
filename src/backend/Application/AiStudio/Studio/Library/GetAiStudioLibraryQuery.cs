@@ -83,6 +83,13 @@ internal sealed class GetAiStudioLibraryQueryHandler(
                 // behavioural gain). Tenant is not ITenantEntity, so only the soft-delete filter applies — a
                 // deleted tenant yields null, which behaves like a LEFT JOIN and can never drop an asset row.
                 TenantName = dbContext.Tenants.Where(t => t.Id == a.TenantId).Select(t => t.Name).FirstOrDefault(),
+                // Same shape: a correlated subquery rather than a navigation, since AiStudioInspiration.SourceAssetId
+                // is a plain scalar with no FK (see its own doc — the inspiration must outlive the source asset).
+                // EF turns this into a correlated EXISTS-style scalar subquery, one query, no join fan-out.
+                InspirationId = dbContext
+                    .AiStudioInspirations.Where(i => i.SourceAssetId == a.Id)
+                    .Select(i => (int?)i.Id)
+                    .FirstOrDefault(),
             })
             .PageByAsync(request);
 
@@ -98,6 +105,7 @@ internal sealed class GetAiStudioLibraryQueryHandler(
                 // Stripped here, at the boundary, rather than branched inside the projection: the wire contract
                 // then cannot carry a field the DTO documents as SuperAdmin-only, whatever the query did.
                 TenantName = currentUser.IsSuperAdmin ? item.TenantName : null,
+                InspirationId = currentUser.IsSuperAdmin ? item.InspirationId : null,
             }
         );
     }

@@ -1,0 +1,24 @@
+# Line endings are settled here, not per machine.
+#
+# `text=auto` makes git store LF in the repository whatever the contributor's `core.autocrlf` says,
+# so a Windows checkout and a Linux CI run produce the same blobs and a diff never turns into a
+# whole-file rewrite. The working copy keeps whatever `core.autocrlf` hands it — on Windows that is
+# CRLF — and Prettier is set to `endOfLine: "auto"` (`src/angular/.prettierrc`) so it preserves each
+# file's existing endings instead of forcing LF and marking hundreds of untouched files modified.
+#
+# Those two settings are a pair. Changing one without the other brings the churn straight back.
+* text=auto
+
+# Binary — never converted, never diffed as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.gif binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.zip binary

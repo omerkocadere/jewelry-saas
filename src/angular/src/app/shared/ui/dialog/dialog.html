@@ -18,6 +18,7 @@
   [resizable]="false"
   [closable]="closable()"
   [closeOnEscape]="escapable()"
+  [closeButtonProps]="closeButtonProps"
   [showHeader]="!headerless()"
   [styleClass]="panelClass()"
   [contentStyleClass]="headerless() ? 'p-0' : ''"
@@ -26,6 +27,11 @@
   (onShow)="opened.emit()"
   (onHide)="closed.emit()"
 >
+  <!-- The glyph half of `CLOSE_BUTTON_PROPS`: a 16px cross inside an invisible 42px circle reads as
+       a much smaller target than it is, so the box and the glyph are sized together. A template
+       cannot be hoisted into the constant, so this line is repeated at the four call sites. -->
+  <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
+
   <ng-template #header>
     <app-dialog-header
       [title]="title()"

@@ -28,6 +28,7 @@ import {
   stripEmpty,
 } from '@core/ui';
 import { injectLocalStorage } from '@core/utils/local-storage';
+import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ProductLabelDialog } from '@features/products/product-list/product-label-dialog/product-label-dialog';
 import { TransferCreateDialog } from '@features/transfers/transfer-create-dialog/transfer-create-dialog';
@@ -185,6 +186,16 @@ export class ProductList {
   readonly lookupService = inject(LookupData);
   readonly productsTable = inject(TableState<ProductSummaryDto>);
   protected readonly t = injectT();
+
+  /**
+   * Tailwind's `lg`, as a signal rather than a `hidden lg:inline` class on each label — why a signal
+   * and not the class is one rule for the whole app, and DESIGN-SYSTEM.md owns it.
+   *
+   * What is this screen's alone is the threshold: these labels wrap a button to 56px tall at 390px
+   * and still overflow the header row by 27px at 768px. 1024px is where every label finally fits
+   * beside the title.
+   */
+  protected readonly actionLabelsVisible = mediaQuerySignal(BREAKPOINT.atLeastLg);
 
   private readonly filters = signal(defaultFilters(this.sessionStore.storeId()));
 

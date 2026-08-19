@@ -181,16 +181,26 @@
             />
 
             <!-- Badges (top-left): the variation number and the "4K" mark for Print/4K masters.
-                 pointer-events-none so they never block the click-to-zoom on the image beneath them. -->
-            <div class="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1">
+                 pointer-events-none so they never block the click-to-zoom on the image beneath them.
+
+                 Capped and wrapping, the same way the scene badge below is capped: an absolutely
+                 positioned flex row sizes to max-content, so without the cap it grows past the tile
+                 and the tile's overflow-hidden simply cuts the last badges off. A curator sees five
+                 of these at once — measured at 333px against a 264px badge box on a phone — and the
+                 two that would be lost are the asset id and the tenant name, which are the whole
+                 reason the curator badges exist. A second line costs nothing; a silent clip costs
+                 the provenance. -->
+            <div
+              class="pointer-events-none absolute left-2 top-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-1"
+            >
               <span
-                class="rounded-full bg-black/40 px-2 py-1 text-xs font-medium text-white backdrop-blur-sm"
+                class="rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
               >
                 {{ t('aiStudio.library.variationShort', { index: asset.variationNumber }) }}
               </span>
               @if (asset.isUpscale) {
                 <span
-                  class="rounded-full bg-black/40 px-2 py-1 text-xs font-semibold text-white backdrop-blur-sm"
+                  class="rounded-full bg-black/40 px-2 py-1 text-sm font-semibold text-white backdrop-blur-sm"
                 >
                   4K
                 </span>
@@ -201,16 +211,24 @@
                    tenantName arrives null for every tenant-role caller — the server strips it. -->
               @if (isSuperAdmin()) {
                 <span
-                  class="rounded-full bg-black/40 px-2 py-1 font-mono text-xs text-white backdrop-blur-sm"
+                  class="rounded-full bg-black/40 px-2 py-1 font-mono text-sm text-white backdrop-blur-sm"
                 >
                   {{ t('aiStudio.library.assetId', { id: asset.id }) }}
                 </span>
                 @if (asset.tenantName) {
                   <span
-                    class="flex max-w-36 items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-xs text-white backdrop-blur-sm"
+                    class="flex max-w-36 items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-sm text-white backdrop-blur-sm"
                   >
                     <i class="pi pi-building text-xs"></i>
                     <span class="truncate">{{ asset.tenantName }}</span>
+                  </span>
+                }
+                @if (isPromoted(asset)) {
+                  <span
+                    class="flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-sm font-semibold text-white backdrop-blur-sm"
+                  >
+                    <i class="pi pi-star-fill text-accent-warn text-xs"></i>
+                    {{ t('aiStudio.library.inspirationBadge') }}
                   </span>
                 }
               }
@@ -250,7 +268,7 @@
                  as the top-left badges: never swallow the click-to-zoom. -->
             @if (asset.directionName) {
               <span
-                class="pointer-events-none absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-xs font-medium text-white backdrop-blur-sm"
+                class="pointer-events-none absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
               >
                 <i class="pi pi-palette text-xs"></i>
                 <span class="truncate">{{ asset.directionName }}</span>
@@ -266,7 +284,7 @@
                 class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-black/50 text-white backdrop-blur-sm"
               >
                 <i class="pi pi-spin pi-spinner text-2xl"></i>
-                <span class="px-3 text-center text-xs font-medium">{{
+                <span class="px-3 text-center text-sm font-medium">{{
                   t('aiStudio.upscale.inProgressTile')
                 }}</span>
               </div>
@@ -298,21 +316,32 @@
                  tooltip — the trash glyph already says "delete" to anyone who can see it. -->
             <div class="flex items-center gap-1">
               @if (isSuperAdmin()) {
-                <!-- The curator's only write. Everything else on this row spends the owning tenant's
+                <!-- The curator's only writes. Everything else on this row spends the owning tenant's
                      credits or edits their data, and their endpoints stay on the tenant-only policy —
                      hiding them is the honest UI, not the security boundary. -->
-                <button
-                  pButton
-                  size="small"
-                  severity="warn"
-                  [text]="true"
-                  [disabled]="isPromoted(asset)"
-                  [ariaLabel]="t('aiStudio.library.promote')"
-                  (click)="openPromoteDialog(asset)"
-                >
-                  <i [class]="isPromoted(asset) ? 'pi pi-check' : 'pi pi-star'"></i>
-                  {{ t('aiStudio.library.promote') }}
-                </button>
+                @if (isPromoted(asset)) {
+                  <button
+                    pButton
+                    size="small"
+                    severity="danger"
+                    [text]="true"
+                    (click)="removeFromInspiration(asset)"
+                  >
+                    <i class="pi pi-star-fill"></i>
+                    {{ t('aiStudio.library.removeFromInspiration') }}
+                  </button>
+                } @else {
+                  <button
+                    pButton
+                    size="small"
+                    severity="warn"
+                    [text]="true"
+                    (click)="openPromoteDialog(asset)"
+                  >
+                    <i class="pi pi-star"></i>
+                    {{ t('aiStudio.library.promote') }}
+                  </button>
+                }
               } @else {
                 <button
                   pButton
@@ -321,7 +350,7 @@
                   size="small"
                   [text]="true"
                   [rounded]="true"
-                  [ariaLabel]="t('aiStudio.library.edit')"
+                  [attr.aria-label]="t('aiStudio.library.edit')"
                   [pTooltip]="t('aiStudio.library.edit')"
                   (click)="editImage(asset)"
                 >
@@ -338,7 +367,7 @@
                     [text]="true"
                     [rounded]="true"
                     [disabled]="upscale.running()"
-                    [ariaLabel]="t('aiStudio.upscale.action')"
+                    [attr.aria-label]="t('aiStudio.upscale.action')"
                     [pTooltip]="t('aiStudio.upscale.tooltip')"
                     (click)="upscaleImage(asset)"
                   >
@@ -358,7 +387,7 @@
                   size="small"
                   [text]="true"
                   [rounded]="true"
-                  [ariaLabel]="t('aiStudio.library.useStyle')"
+                  [attr.aria-label]="t('aiStudio.library.useStyle')"
                   [pTooltip]="t('aiStudio.library.useStyle')"
                   (click)="useStyle(asset)"
                 >
@@ -371,7 +400,7 @@
                   size="small"
                   [text]="true"
                   [rounded]="true"
-                  [ariaLabel]="t('aiStudio.library.linkToProduct')"
+                  [attr.aria-label]="t('aiStudio.library.linkToProduct')"
                   [pTooltip]="t('aiStudio.library.linkToProduct')"
                   (click)="openLinkDialog(asset)"
                 >
@@ -384,7 +413,7 @@
                   size="small"
                   [text]="true"
                   [rounded]="true"
-                  [ariaLabel]="t('common.delete')"
+                  [attr.aria-label]="t('common.delete')"
                   (click)="confirmDelete(asset)"
                 >
                   <i class="pi pi-trash"></i>
@@ -420,7 +449,7 @@
   <app-promote-dialog
     [(visible)]="promoteDialogVisible"
     [asset]="promoteTarget()"
-    (promoted)="onPromoted()"
+    (promoted)="onPromoted($event)"
   />
 }
 

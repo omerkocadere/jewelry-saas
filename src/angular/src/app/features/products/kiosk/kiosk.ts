@@ -3,6 +3,7 @@ import { Component, DestroyRef, inject, isDevMode, signal, viewChild } from '@an
 import { Router } from '@angular/router';
 import { injectT } from '@core/i18n';
 import { injectScanner } from '@core/scanning';
+import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ButtonModule } from 'primeng/button';
 
@@ -26,14 +27,23 @@ export class Kiosk {
   private readonly router = inject(Router);
 
   /**
-   * The header buttons style their own hover, so PrimeNG's must not paint over it. A field and not
-   * an inline literal in the template: a new object each change detection re-runs the theme's
-   * design-token pass on every button it's bound to.
+   * The header buttons style their own hover, so PrimeNG's must not paint over it. A field rather
+   * than an inline literal because both buttons bind the same object — Angular hoists a constant
+   * literal into a cached slot either way, so this is about saying it once, not change detection.
    */
   protected readonly noHoverFill = {
     'text.primary.hover.background': 'transparent',
     'text.primary.active.background': 'transparent',
   };
+
+  /**
+   * Tailwind's `sm`, deciding whether the exit button carries its word or just its glyph. A signal
+   * rather than the `hidden sm:block` it used to hang on — DESIGN-SYSTEM.md owns why.
+   *
+   * `sm` and not `lg` like the product list: this header holds two buttons, not four, so the word
+   * fits as soon as the phone does. The camera toggle beside it had `iconOnly` all along.
+   */
+  protected readonly exitLabelVisible = mediaQuerySignal(BREAKPOINT.atLeastSm);
 
   protected readonly selectedProductShortCode = signal<string | null>(null);
   protected readonly detailDrawerVisible = signal(false);

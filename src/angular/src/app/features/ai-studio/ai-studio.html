@@ -10,7 +10,22 @@
       <!-- Four items, one shape: same height, border, radius and text size. `whitespace-nowrap` is on
            every item so a label can never break across two lines; `flex-wrap` lets the GROUP move to a
            second row instead, which is the only wrapping this row is allowed to do. `items-center` +
-           `self-stretch` on the chip ties its height to the buttons' without hard-coding a number. -->
+           `self-stretch` on the chip ties its height to the buttons' without hard-coding a number.
+
+           The icons come off below `lg`, and that is what makes the row fit. Each one costs 22px — a
+           14px glyph plus the 8px button `gap` — so the three buttons go 385.5px to 319.5px and the
+           whole four-item row 533.2px to 483.2px. Dropping them loses nothing: the label already says
+           what the button does and the icon carries no name of its own. Hiding a *label* this way
+           would be a different matter — see DESIGN-SYSTEM.md, it is what stops PrimeNG applying
+           `p-button-icon-only` and takes the accessible name with it.
+
+           `lg`, not something smaller, because the tightest width is not the narrowest one — the
+           sidebar is what competes for it, not the viewport. Re-measured now that the rail starts
+           collapsed below 1024px (`NavigationStore.sidebarCollapsed`): at 768px the rail is 58px and
+           this row has 647px, comfortably clear. The tight case is 1024px itself, where the rail
+           expands to 224px and the row drops to 402px — the one width where it wraps to two lines.
+           It wraps rather than overflows, so nothing breaks; if that second line ever matters, the
+           number to change is this breakpoint, not the icon budget above. -->
       <div class="flex w-full flex-wrap items-center justify-end gap-2">
         <button
           pButton
@@ -19,7 +34,7 @@
           class="whitespace-nowrap"
           (click)="guideVisible.set(true)"
         >
-          <i class="pi pi-question-circle"></i>
+          <i class="pi pi-question-circle hidden lg:inline"></i>
           {{ t('aiStudio.guide.open') }}
         </button>
         <!-- Same icon and label as the library page's inspiration link — one look, one name. -->
@@ -30,7 +45,7 @@
           class="whitespace-nowrap"
           routerLink="/ai-studio/inspirations"
         >
-          <i class="pi pi-star"></i>
+          <i class="pi pi-star hidden lg:inline"></i>
           {{ t('aiStudio.inspirations.open') }}
         </button>
         <button
@@ -40,7 +55,7 @@
           class="whitespace-nowrap"
           routerLink="/ai-studio/library"
         >
-          <i class="pi pi-images"></i>
+          <i class="pi pi-images hidden lg:inline"></i>
           {{ t('aiStudio.library.link') }}
         </button>
 
@@ -529,7 +544,6 @@
                 </div>
               }
             </div>
-
           </p-card>
         }
       } @else if (isEditing()) {
@@ -634,12 +648,12 @@
        The component supplies its own overflow:hidden and img width/height:100%; we add only
        object-cover (square container, non-square sources must not distort), the rounding, and the sizing.
        The square is width-driven, so its height tracks its width, and each min() term caps one axis:
-       `100%` keeps it inside the dialog's content box, `calc(90vh - 10rem)` reserves ~10rem for the
+       `100%` keeps it inside the dialog's content box, `calc(90dvh - 10rem)` reserves ~10rem for the
        header/footer/padding so a short landscape viewport can't push chrome off-screen, and `40rem` is the
        plain "big enough" cap on a large display. -->
   <p-compare
     class="mx-auto block rounded-2xl shadow-lg"
-    style="width: min(100%, 40rem, calc(90vh - 10rem)); aspect-ratio: 1 / 1"
+    style="width: min(100%, 40rem, calc(90dvh - 10rem)); aspect-ratio: 1 / 1"
   >
     <p-compare-item position="before">
       <img

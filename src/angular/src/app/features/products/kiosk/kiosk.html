@@ -50,19 +50,24 @@
         <i class="pi pi-camera text-lg"></i>
       </button>
 
-      <!-- Exit kiosk -->
+      <!-- Exit kiosk. One `@let` for the word so the accessible name and the visible label cannot
+           drift apart — the button shows the label only above `sm`, but announces it at every width. -->
+      @let closeLabel = t('common.close');
       <button
         pButton
         variant="text"
         size="large"
-        [pt]="{ label: { class: 'tracking-widest uppercase hidden sm:block' } }"
-        class="text-muted-color hover:text-color! pl-2"
+        [iconOnly]="!exitLabelVisible()"
+        class="text-muted-color hover:text-color!"
+        [class.pl-2]="exitLabelVisible()"
         [dt]="noHoverFill"
-        [attr.aria-label]="t('common.close')"
+        [attr.aria-label]="closeLabel"
         (click)="exitKiosk()"
       >
         <i class="pi pi-times text-xl"></i>
-        {{ t('common.close') }}
+        @if (exitLabelVisible()) {
+          <span class="tracking-widest uppercase">{{ closeLabel }}</span>
+        }
       </button>
     </div>
   </header>

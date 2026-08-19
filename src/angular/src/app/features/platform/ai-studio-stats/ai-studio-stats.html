@@ -5,6 +5,7 @@
       iconOnly
       severity="secondary"
       [outlined]="true"
+      [attr.aria-label]="t('common.refresh')"
       [pTooltip]="t('common.refresh')"
       (click)="reload()"
     >
@@ -22,7 +23,6 @@
     size="small"
     [(ngModel)]="dimension"
     [allowEmpty]="false"
-    [pt]="{ root: 'flex-wrap' }"
   />
 
   <!-- Type filter — mandatory on the Pose lens (poses are type-scoped lists) -->
@@ -33,7 +33,6 @@
     size="small"
     [(ngModel)]="jewelryType"
     [allowEmpty]="false"
-    [pt]="{ root: 'flex-wrap' }"
   />
 </div>
 

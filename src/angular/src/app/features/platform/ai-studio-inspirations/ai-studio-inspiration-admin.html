@@ -20,9 +20,7 @@
   </app-filter-panel>
 
   @if (table.status() === 'error') {
-    <p-message severity="error" class="w-full">{{
-      t('aiStudioInspirations.loadError')
-    }}</p-message>
+    <p-message severity="error" class="w-full">{{ t('aiStudioInspirations.loadError') }}</p-message>
   }
 
   <p-table
@@ -39,15 +37,19 @@
   >
     <ng-template #header>
       <tr>
-        <th class="w-24">{{ t('common.image') }}</th>
-        <th pSortableColumn="Title">{{ t('common.title') }}</th>
-        <th>{{ t('aiStudio.library.filterByDirection') }}</th>
-        <th pSortableColumn="UseCount" class="w-28">
+        <th scope="col" class="w-40">{{ t('common.image') }}</th>
+        <!-- The curation screen is the only place a title and a note are ever read: the note is
+             internal and goes nowhere else at all, and the title reaches a tenant on the gallery
+             tile but never back to the curator who typed it. Both are still written by the edit
+             dialog below, so this column is what keeps that dialog from writing into the dark. -->
+        <th scope="col" pSortableColumn="Title">{{ t('common.title') }}</th>
+        <th scope="col">{{ t('aiStudio.library.filterByDirection') }}</th>
+        <th scope="col" pSortableColumn="UseCount" class="w-28">
           {{ t('aiStudioInspirations.useCount') }}
         </th>
-        <th>{{ t('aiStudioInspirations.sourceTenant') }}</th>
-        <th class="w-32">{{ t('common.status') }}</th>
-        <th class="w-28">{{ t('common.actions') }}</th>
+        <th scope="col">{{ t('aiStudioInspirations.sourceTenant') }}</th>
+        <th scope="col" class="w-32">{{ t('common.status') }}</th>
+        <th scope="col" class="w-28">{{ t('common.actions') }}</th>
       </tr>
     </ng-template>
 
@@ -68,7 +70,7 @@
                 triggerClass="shrink-0"
                 imageClass="h-14 w-14 cursor-pointer rounded-md border border-surface object-cover"
               />
-              <i class="pi pi-arrow-right text-muted-color text-xs" aria-hidden="true"></i>
+              <i class="pi pi-arrow-right text-muted-color shrink-0 text-xs" aria-hidden="true"></i>
             }
             <app-image-preview
               [src]="row.url"
@@ -85,7 +87,7 @@
           <div class="flex flex-col">
             <span class="text-color font-medium">{{ row.title || '—' }}</span>
             @if (row.note) {
-              <span class="text-muted-color text-xs">{{ row.note }}</span>
+              <span class="text-muted-color text-sm">{{ row.note }}</span>
             }
           </div>
         </td>
@@ -99,7 +101,7 @@
           <div class="flex flex-col">
             <span>{{ row.sourceTenantName ?? '—' }}</span>
             @if (row.sourceAssetId) {
-              <span class="text-muted-color font-mono text-xs">#{{ row.sourceAssetId }}</span>
+              <span class="text-muted-color font-mono text-sm">#{{ row.sourceAssetId }}</span>
             }
           </div>
         </td>
@@ -110,6 +112,11 @@
             [text]="true"
             [severity]="row.isActive ? 'success' : 'secondary'"
             [disabled]="busyId() !== null"
+            [attr.aria-label]="
+              row.isActive
+                ? t('aiStudioInspirations.activeTooltip')
+                : t('aiStudioInspirations.inactiveTooltip')
+            "
             [pTooltip]="
               row.isActive
                 ? t('aiStudioInspirations.activeTooltip')
@@ -137,7 +144,7 @@
               severity="info"
               [text]="true"
               [rounded]="true"
-              [ariaLabel]="t('common.edit')"
+              [attr.aria-label]="t('common.edit')"
               [pTooltip]="t('common.edit')"
               (click)="openEdit(row)"
             >
@@ -150,7 +157,7 @@
               severity="danger"
               [text]="true"
               [rounded]="true"
-              [ariaLabel]="t('common.delete')"
+              [attr.aria-label]="t('common.delete')"
               (click)="confirmDelete(row)"
             >
               <i class="pi pi-trash"></i>
@@ -186,10 +193,7 @@
         {{ t('aiStudio.library.promoteTitleLabel') }}
       </label>
       <input pInputText id="inspirationTitle" fluid [formField]="editForm.title" />
-      <app-field-error
-        [field]="editForm.title"
-        [label]="t('aiStudio.library.promoteTitleLabel')"
-      />
+      <app-field-error [field]="editForm.title" [label]="t('aiStudio.library.promoteTitleLabel')" />
     </div>
 
     <div class="flex flex-col gap-2">

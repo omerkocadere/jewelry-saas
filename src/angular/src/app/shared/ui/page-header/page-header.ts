@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, contentChild, input, TemplateRef } from '@angular/core';
 
 const ROW_BASE = 'flex flex-col items-start justify-between gap-3';
-const ACTIONS_BASE = 'flex gap-2 w-full mt-2';
+const ACTIONS_BASE = 'flex flex-wrap gap-2 w-full mt-2';
 
 @Component({
   selector: 'app-page-header',
@@ -32,6 +32,7 @@ export class PageHeader {
   );
 
   protected readonly actionsClass = computed(
-    () => `${ACTIONS_BASE} ${this.stackUntil() === 'lg' ? 'lg:w-auto lg:mt-0' : 'sm:w-auto sm:mt-0'}`,
+    () =>
+      `${ACTIONS_BASE} ${this.stackUntil() === 'lg' ? 'lg:w-auto lg:mt-0' : 'sm:w-auto sm:mt-0'}`,
   );
 }

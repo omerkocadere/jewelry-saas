@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { injectT } from '@core/i18n';
-import { injectModalHistory } from '@core/ui';
+import { CLOSE_BUTTON_PROPS, injectModalHistory } from '@core/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import type { ButtonSeverity } from 'primeng/types/button';
@@ -60,6 +60,8 @@ import { DialogHeader } from './dialog-header';
   templateUrl: './dialog.html',
 })
 export class AppDialog {
+  protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
+
   protected readonly t = injectT();
 
   readonly visible = model.required<boolean>();
@@ -198,7 +200,9 @@ export class AppDialog {
 
   /** The standard footer serves both shapes: a form dialog (`submitFor`) and an action dialog, which is
    *  identified by having a label but no form. */
-  protected readonly showStandardFooter = computed(() => !!this.submitFor() || !!this.submitLabel());
+  protected readonly showStandardFooter = computed(
+    () => !!this.submitFor() || !!this.submitLabel(),
+  );
 
   /** `submit` only associates with a form; without one the button must not submit an enclosing form. */
   protected readonly submitType = computed(() => (this.submitFor() ? 'submit' : 'button'));

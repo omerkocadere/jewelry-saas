@@ -9,25 +9,36 @@
         <!-- The move dialog is pre-seeded from the table selection, so the same
              mixed/unauthorized-store guard that disables "move to store" must apply here too. -->
         <span class="inline-flex" [pTooltip]="moveBlockedReason()" tooltipPosition="bottom">
+          <!-- Icon alone until `lg`, label beside it after. The three parts move together and none of
+               them is optional — `[iconOnly]`, the label behind the same `@if`, and an `aria-label`
+               carrying the same words. DESIGN-SYSTEM.md says why; `actionLabelsVisible` says when. -->
+          @let scanTransferLabel = t('productMove.scanTransfer');
           <button
             pButton
             severity="secondary"
-            class="min-h-9 min-w-9"
+            [iconOnly]="!actionLabelsVisible()"
+            [attr.aria-label]="scanTransferLabel"
             [disabled]="hasUnauthorizedStoreProducts() || hasMixedStores()"
             (click)="showMoveDialog.set(true)"
           >
             <i class="pi pi-qrcode"></i>
-            <!-- Mobile-first: the icon is the base, `lg:` adds the label. A button label never
-                 wraps — measured, these buttons wrapped to 56px tall at 390px and still overflowed
-                 the row by 27px at 768px. `lg` is where every label finally fits beside the title. -->
-            <span class="hidden whitespace-nowrap lg:inline">{{
-              t('productMove.scanTransfer')
-            }}</span>
+            @if (actionLabelsVisible()) {
+              <span class="whitespace-nowrap">{{ scanTransferLabel }}</span>
+            }
           </button>
         </span>
-        <button pButton severity="success" class="min-h-9 min-w-9" (click)="openCreateDialog()">
+        @let newProductLabel = t('productList.newProduct');
+        <button
+          pButton
+          severity="success"
+          [iconOnly]="!actionLabelsVisible()"
+          [attr.aria-label]="newProductLabel"
+          (click)="openCreateDialog()"
+        >
           <i class="pi pi-plus"></i>
-          <span class="hidden whitespace-nowrap lg:inline">{{ t('productList.newProduct') }}</span>
+          @if (actionLabelsVisible()) {
+            <span class="whitespace-nowrap">{{ newProductLabel }}</span>
+          }
         </button>
       </ng-template>
     }
@@ -66,16 +77,19 @@
           </ng-template>
         </p-select>
       }
+      @let trashLabel = t('productList.trash');
       <button
         pButton
         severity="secondary"
         [text]="true"
-        class="min-h-9 min-w-9"
+        [iconOnly]="!actionLabelsVisible()"
         routerLink="/products/trash"
-        [attr.aria-label]="t('productList.trash')"
+        [attr.aria-label]="trashLabel"
       >
         <i class="pi pi-trash"></i>
-        <span class="hidden whitespace-nowrap lg:inline">{{ t('productList.trash') }}</span>
+        @if (actionLabelsVisible()) {
+          <span class="whitespace-nowrap">{{ trashLabel }}</span>
+        }
       </button>
       <p-buttongroup>
         <button

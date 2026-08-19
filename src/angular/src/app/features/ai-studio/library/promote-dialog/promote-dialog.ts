@@ -9,6 +9,7 @@ import { AppDialog } from '@shared/ui';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
+import { tap } from 'rxjs';
 
 /**
  * SuperAdmin-only: promote a library variation into the platform's inspiration gallery.
@@ -41,7 +42,9 @@ export class PromoteDialog {
   /** The variation being promoted. Null while the dialog is closed. */
   readonly asset = input<AiStudioLibraryItemDto | null>(null);
 
-  readonly promoted = output<void>();
+  /** Emits the id of the newly-created inspiration, so the caller can flip that tile straight to the
+   *  "remove" state without waiting for a page reload — see {@link AiStudioLibraryItemDto.inspirationId}. */
+  readonly promoted = output<number>();
 
   /** Re-seeded on every open so the last promotion's text never greets the next asset. `linkedSignal`
    *  rather than an effect — Angular asks outright to avoid effects for state propagation. */
@@ -66,23 +69,34 @@ export class PromoteDialog {
           if (!target) return undefined;
 
           const { title, note, userDirection } = this.model();
+          // submitToApi discards the response body, but the caller needs the new inspiration's id — so
+          // it's captured here as a side effect rather than changing that shared helper's return shape.
+          let inspirationId: number | undefined;
           const failure = await submitToApi(field, (o) =>
-            this.client.promoteAsset(
-              {
-                sourceAssetId: target.id,
-                title: title.trim() || undefined,
-                note: note.trim() || undefined,
-                // Empty clears it — the curator decided this look travels without the original words.
-                userDirection: userDirection.trim() || undefined,
-              },
-              o,
-            ),
+            this.client
+              .promoteAsset(
+                {
+                  sourceAssetId: target.id,
+                  title: title.trim() || undefined,
+                  note: note.trim() || undefined,
+                  // Empty clears it — the curator decided this look travels without the original words.
+                  userDirection: userDirection.trim() || undefined,
+                },
+                o,
+              )
+              .pipe(tap((id) => (inspirationId = id))),
           );
           if (failure) return failure;
 
           this.toast.success(this.t('aiStudio.library.promoteSuccess'));
           this.visible.set(false);
-          this.promoted.emit();
+          // Guarded rather than asserted. `submitToApi` reports success by returning no errors, not
+          // by handing back a body, so nothing in its type says the id arrived — and an emit of
+          // `undefined` would go straight into the caller's override map, where it reads as "not
+          // promoted" and flips the tile back to the button that now 409s. In practice a body-less
+          // 2xx makes `lastValueFrom` throw and comes back as a failure above, so this holds; the
+          // guard is what makes that a fact about the code rather than about today's endpoint.
+          if (inspirationId !== undefined) this.promoted.emit(inspirationId);
           return undefined;
         },
       },

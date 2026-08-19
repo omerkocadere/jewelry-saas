@@ -28,6 +28,7 @@
         iconOnly
         severity="secondary"
         [outlined]="true"
+        [attr.aria-label]="t('common.refresh')"
         [pTooltip]="t('common.refresh')"
         tooltipPosition="bottom"
         [disabled]="isRefreshing()"
@@ -51,16 +52,19 @@
        ============================================================ -->
   <div id="sales-section" class="scroll-mt-4">
     @if (salesResource.isLoading()) {
-    <div class="space-y-4">
-      <p-skeleton height="28px" width="180px" />
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <p-skeleton height="120px" />
-        <p-skeleton height="120px" />
-        <p-skeleton height="120px" />
-        <p-skeleton height="120px" />
+      <div class="space-y-4">
+        <p-skeleton height="28px" width="180px" />
+        <!-- The same directive the real row uses, so the skeleton reserves the columns the cards
+             will actually land in — a hand-written `lg:grid-cols-4` previewed four where
+             `splitColumns(4)` gives two, and the row jumped when the data arrived. -->
+        <div [appCardGrid]="4">
+          <p-skeleton height="120px" />
+          <p-skeleton height="120px" />
+          <p-skeleton height="120px" />
+          <p-skeleton height="120px" />
+        </div>
+        <p-skeleton height="320px" />
       </div>
-      <p-skeleton height="320px" />
-    </div>
     } @else if (salesHasError()) {
       <p-message severity="error" class="w-full">
         <span class="font-medium">{{ t('reports.salesErrorTitle') }}</span>
@@ -106,7 +110,7 @@
     <div class="flex flex-col items-center justify-center py-12 gap-3">
       <i class="pi pi-inbox text-5xl text-muted-color"></i>
       <p class="text-muted-color font-medium text-sm">{{ t('reports.noData') }}</p>
-      <p class="text-muted-color text-xs">{{ t('reports.noDataSubtitle') }}</p>
+      <p class="text-muted-color text-sm">{{ t('reports.noDataSubtitle') }}</p>
     </div>
   }
 
@@ -128,7 +132,7 @@
 
       <!-- Weightless products note — only when the gap actually exists -->
       @if (weightlessProducts() > 0) {
-        <p class="text-xs text-muted-color flex items-center gap-1.5">
+        <p class="text-sm text-muted-color flex items-center gap-1.5">
           <i class="pi pi-info-circle text-xs"></i>
           {{ t('reports.weightlessNote', { count: weightlessProductsLabel() }) }}
         </p>

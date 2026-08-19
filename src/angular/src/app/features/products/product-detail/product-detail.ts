@@ -16,7 +16,12 @@ import { ProductsService } from '@core/api/products/products.service';
 import { injectT } from '@core/i18n';
 import { injectScanner } from '@core/scanning';
 import { SessionStore } from '@core/state';
-import { ConfirmDialogHelper, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
+import {
+  CLOSE_BUTTON_PROPS,
+  ConfirmDialogHelper,
+  DrawerScrollBlocker,
+  injectModalHistory,
+} from '@core/ui';
 import { MarkAsSoldDialog } from '@features/products/mark-as-sold-dialog/mark-as-sold-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { UserName, WhatsappButton } from '@shared/ui';
@@ -88,6 +93,8 @@ type DetailItem =
   ],
 })
 export class ProductDetail {
+  protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
+
   /**
    * Product code supplied by the parent or the Angular router.
    *   - Drawer mode: product-list / kiosk updates this input when a product is selected.

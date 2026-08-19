@@ -1,7 +1,7 @@
 <app-stat-card #sc="statCard" [color]="data().iconColor">
   <!-- Header row: title + icon -->
   <div class="flex items-start justify-between mb-2">
-    <p class="text-xs sm:text-sm font-medium leading-snug">
+    <p class="text-sm font-medium leading-snug">
       {{ data().title }}
     </p>
     <app-stat-icon [icon]="data().icon" [classes]="sc.classes()" class="w-9 h-9 ml-2 self-start" />

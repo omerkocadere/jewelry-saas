@@ -136,6 +136,7 @@
                     severity="danger"
                     [text]="true"
                     [disabled]="busy()"
+                    [attr.aria-label]="t('aiStudioDirections.removeThumbnail')"
                     [pTooltip]="t('aiStudioDirections.removeThumbnail')"
                     tooltipPosition="top"
                     (click)="removeThumbnail(direction)"

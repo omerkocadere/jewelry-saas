@@ -16,11 +16,21 @@
   </ng-template>
 </app-alert-dialog>
 
-<!-- 2. Toast messages (driven by ToastHelper). Placement is PrimeNG's own — `top-right`, with the
-     library's own responsive rules. A `bottom-right` position plus a `breakpoints` override that set
-     `bottom: 0` under 640px used to live here, and that is what pinned the toast flush against the
-     bottom edge of a phone screen. -->
-<p-toast />
+<!-- 2. Toast messages (driven by ToastHelper). `top-right` is PrimeNG's own default and the library
+     has no responsive rule of its own to go with it: a toast is 400px wide at `top: 20px` at every
+     width, so on a phone it overhangs the left edge and lands squarely on the fixed 56px topbar,
+     covering the notification bell and the avatar — the two controls someone reaches for while a
+     toast is up. 64px clears the bar with a gap and the side insets let it size to the screen.
+
+     `[breakpoints]` and not a rule in `touch.css`, which is where every other size for a phone
+     lives: Toast writes `position`/`top`/`right` as **inline styles** on its host, so no stylesheet
+     rule can reach them without `!important` — and this input is the supported way to get it, since
+     it emits `!important` itself. Keyed on width rather than pointer for once because the thing
+     being avoided is the mobile topbar, and that is a width decision too (`BREAKPOINT.belowMd`).
+
+     A `bottom-right` position plus a `breakpoints` override that set `bottom: 0` under 640px used to
+     live here, and that is what pinned the toast flush against the bottom edge of a phone screen. -->
+<p-toast [breakpoints]="{ '767px': { top: '4rem', left: '1rem', right: '1rem', width: 'auto' } }" />
 
 <!-- 3. Confirm dialog (driven by ConfirmDialogHelper).
 
