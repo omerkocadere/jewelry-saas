@@ -394,7 +394,7 @@
 
   "AiStudio.Direction.white-packshot.DisplayName": "Beyaz Fon",
   "AiStudio.Direction.white-packshot.Description": "Saf beyaz zemin, hiç aksesuar yok — pazaryeri ve e-ticaret ilanları için.",
-  "AiStudio.Direction.soft-studio.DisplayName": "Yumuşak Stüdyo",
+  "AiStudio.Direction.soft-studio.DisplayName": "Sakin Stüdyo",
   "AiStudio.Direction.soft-studio.Description": "Nötr stüdyo, yumuşak ışık ve hafif gölge — premium ama sade.",
   "AiStudio.Direction.marble-stone.DisplayName": "Mermer & Taş",
   "AiStudio.Direction.marble-stone.Description": "Ürün mermer ya da taş podyumda — mimari ve premium.",
@@ -413,7 +413,7 @@
   "AiStudio.Direction.natural-organic.DisplayName": "Doğal & Botanik",
   "AiStudio.Direction.natural-organic.Description": "Ahşap, yeşillik ya da ham taş — gerçek sıcaklıkta organik dokular.",
   "AiStudio.Direction.editorial.DisplayName": "Dergi Karesi",
-  "AiStudio.Direction.editorial.Description": "Dergi sayfası: ham mat yüzey, sert yandan ışık, zemine düşen desenli gölge.",
+  "AiStudio.Direction.editorial.Description": "Dergi sayfası: sert yandan ışık ve şekli olan gölgeler; sahne kareden kareye değişir.",
   "AiStudio.Direction.gift-celebration.DisplayName": "Hediye & Kutlama",
   "AiStudio.Direction.gift-celebration.Description": "Şenlikli, premium stil — paylaşılası hale gelen hediye anı.",
   "AiStudio.Direction.surprise-me.DisplayName": "Beni Şaşırt",

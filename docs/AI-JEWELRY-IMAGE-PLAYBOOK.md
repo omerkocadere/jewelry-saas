@@ -115,30 +115,36 @@ denendi ve **bilerek geri alındı**: 11 yönün 7'si zaten tek-malzemeli, kural
 süet kutuyu kumaş masada tutmasını, `dark-luxury`'nin kadife fon yanına kadife not koymasını bozardı —
 düzeltmenin yeri her yönün **kendi cümlesi**, paylaşılan altyapı değil.
 
-**Cümle bir DEVICE LIST değil bir DÜNYA anlatmalı — `editorial` (kuyumcuya görünen adı "Magazine Shot") üç
-turda öğrenildi.** 1. tur: cümle bir kompozisyon yazıyordu (*"generous negative space"*), görüntü modeline
-kuracak bir yer vermiyordu; düzeltilince bu kez **yanlış yeri** yazdı (`soft-studio`'nun dünyası, daha geniş
-boşlukla) — tek ayıran eksen `SubjectScale` kalmıştı. 2. tur: yer doğruydu ama ışık "sade" bulundu — editoryal
-still-life'ı katalog karesinden ayıran şey (kaynak taraması §7.6) **desenli gölge** (gobo): ışıkla sahne
-arasına giren bir şeyin zemine desen düşürmesi. 3. tur: iki cihaz (ham mat yüzey + tek alçak ışık) + desen üst
-üste yığılınca cümle bir **DEVICE LIST**'e döndü — planlayıcıya karar verecek hiçbir eksen bırakmıyordu, her
-`editorial` seti dört farklı sahne değil aynı karenin dört çekimi gibi çıkıyordu. Bugünkü cümle: *"a magazine
-editorial still-life under hard raking light"* — hayatta kalan tek kelime "raking", çünkü `editorial`'i
-`soft-studio`'dan ayıran ölçülmüş tek eksen ışıktı (`CreativeDirectionCatalogTests` "raking"i burada,
-"diffused"i `soft-studio`'da kilitler). Desen kayıp değil, **taşındı**: `Avoid`'a koşullu bir korumaya döndü
-("desen varsa, üründen değil zeminden geçsin") — `Avoid` yalnız planlayıcıya görünür, görüntü modeline asla
-(`DirectionComposerTests` kilitler), yani orada koşullu negatif güvenlidir; `Sentence`'ta olsaydı görüntü
-modeli deseni her karede zorunlu sanırdı.
+**Cümle bir DEVICE LIST değil bir DÜNYA anlatmalı.** `editorial` satırı dört kez yeniden yazıldı; dördü de
+ayrı bir kural bıraktı — yeni bir yön cümlesi yazan bunları okusun:
+
+- **Kompozisyon cümleye yazılmaz** — o planın kendi eksenidir, ve cümle bir *yer* vermezse görüntü
+  modelinin kuracak bir şeyi olmaz.
+- **Başka bir yönün dünyasını yazma.** İki satır yalnız `SubjectScale`'de ayrılıyorsa biri fazladır.
+- **Cihaz üstüne cihaz yığma.** Her biri ölçülmüş bir kusuru tek başına düzeltir, ama toplamları
+  planlayıcıya ayrışacak eksen bırakmaz: set dört sahne değil aynı karenin dört çekimi olur.
+- **Bir türün tamamını adlandıran kelime modeli o türün merkezine çeker.** "still life" sektörde
+  paketshot'u da kapsayan üst kategoridir; "page" mecrayı adlandırır.
+
+Bugünkü cümle: *"a fashion magazine's editorial page under hard raking light"*. "raking" `editorial`'i
+`soft-studio`'dan ayıran ölçülmüş tek eksendir — `CreativeDirectionCatalogTests` onu burada, "diffused"i
+`soft-studio`'da kilitler. Desenli gölge (gobo, §7.6) cümleden **`Avoid`'a taşındı**, koşullu koruma
+olarak: `Avoid` yalnız planlayıcıya görünür, görüntü modeline asla (`DirectionComposerTests` kilitler),
+yani koşullu negatif orada güvenlidir — `Sentence`'ta olsaydı model deseni her karede zorunlu sanırdı.
 
 **Scale bilerek `Airy` kaldı** — bir katalog testi onu bu satıra ayırıyor, ama asset 327'de ürünü karenin
-~1/5'ine küçültüp boncuk kesimini yumuşatmıştı; tekrarlarsa sıradaki kol tek başına `Scale`. Ölçek zıtlığı ve
-tek tarafa yığılmış boşluk (editoryalin diğer yarısı) **bilerek eklenmedi** — composer'ın paylaşılan açı
-bütçesini ve `Reframe` maddesini değiştirmek, 1 yönü düzeltmek için 11 yönü bağlamak olurdu.
+~1/5'ine küçültüp boncuk kesimini yumuşatmıştı; tekrarlarsa sıradaki kol tek başına `Scale`.
+
+**Tek tarafa yığılmış boşluk artık mümkün** — `Reframe`'in marj emri kalktı (§5.4) ve yerine zıt bir emir
+**konmadı**: dergi sayfası ortalanmış da olur bankalanmış da, seçim planın `composition` ekseninindir.
+Emrin kalkması 11 yönü bağlamadı, çünkü ifade silinmedi **taşındı** — `ShotBalanced`'a, yani 9 yön ve
+`white-packshot` modele birebir aynı metni okuyor. Ölçek zıtlığı (editoryalin diğer yarısı) hâlâ **bilerek
+eklenmedi**: onu tutan paylaşılan açı bütçesi ve gevşetmek gerçekten 11 yönü birden bağlar.
 
 Render'lar her turda planlara sadıktı — **kusur plan + cümledeydi, planlayıcı motorunda değil.** Doğrulama
-bekliyor: `fabric-silk`'in ve henüz dokunulmamış yönlerin (`dark-luxury`, `gift-box`, `marble-stone`,
-`natural-organic`) aynı düzeltmeyi alması + `editorial`'in son cümlesiyle bir zeminde gerçekten desen çıkıp
-çıkmadığının ölçümü.
+bekliyor: henüz dokunulmamış yönlerin (`dark-luxury`, `gift-box`, `marble-stone`, `natural-organic`) aynı
+"menü değil dünya" düzeltmesini alması + `editorial` setinin kareleri artık gerçekten farklı kompozisyonda
+gelip gelmediği (marj emri kalktığından beri).
 
 **Determinizm gerçeği:** Gemini/Nano Banana ailesinde **seed mimari olarak yoktur** (autoregressive üretim;
 Google'ın kendi forumunda sabit-seed'in bile non-deterministik olduğu raporlu). Aynı prompt iki kez
@@ -202,8 +208,10 @@ tamamına kilitlenir) ve **parlak/yansıtıcı yüzey**. Kuyumcuyu belirli bir r
 > kurulumun** cevabı, telefonun değil. Uygulama içi rehber (`ai-studio-guide`) bu yüzden kuyumcuya siyahı hiç
 > önermiyor: kartı olmayan bir kullanıcıya doğru cevap "açık ve soluk, beyaz altında bir tık koyu"dur.
 
-**Girdi arka planı atılacaktır** — estetikle işi yok, tek görevi ürünü **temiz ve renk-nötr kesmek.**
-Kaçın: desenli yüzey, renkli zemin (metale renk sıçratır), parlak/yansıtıcı yüzey.
+**Girdi arka planı render'da yerini sahneye bırakır — ama kesilerek değil.** Cutout varsayılan kapalı
+(§2), yani kare modele olduğu gibi gider ve zeminin rengiyle parlaklığı çıktıya sızabilir. Zeminin tek
+görevi ürünü **temiz ve renk-nötr** vermek; güzel olması gerekmez. Kaçın: desenli yüzey, renkli zemin
+(metale renk sıçratır), parlak/yansıtıcı yüzey.
 
 > [!WARNING]
 > **Ölçülmüş hata — beyaz altın kar tanesi kolye, açık gri zemin, düz ışık.** Sonuç: metal gri macun,
@@ -336,8 +344,10 @@ yellow-gold hue; do not shift it toward rose, copper, or white/silver"*).
 > sahne metal-adına karşı yeterince güçlü olmamasıydı. Çözüm iki parçalı: `colorRelation` artık kuralla
 > metal rengini adlandıramaz (§5.3) **VE** bu pozitif kilit gerçek tonu isim vererek savunur.
 
-Metal rengi **hiç saklanmaz** — yalnız o job'un promptuna akar; reproduce vision'ı tekrar çağırmadığından
-her zaman `Unknown`/genel kilit kullanır, eski ürünün rengi yeni ürüne asla sızmaz.
+Metal rengi **hiç saklanmaz** — yalnız o job'un promptuna akar. **Reproduce'de de taze tespit edilir**:
+reçete başka bir parçanındır, tip ve metal rengi ise **yeni** ürünü tarif eder. Reproduce'de planlar atılır
+ama tespit atılamaz — atlandığı dönemde tek bir iki-tonlu yüzüğün üç reproduce'u üç farklı metal renginde
+döndü.
 
 ### 5.3 `ICreativeSetPlanner` — plan-güdümlü set çeşitliliği
 
@@ -368,8 +378,10 @@ olmak zorunda), (10) `surface` sahnenin **durduğu düzlemdir** — kutu/tepsi/k
 **altındaki** düzlem, (11) kaynak fotoğrafın kendi çekim aksesuarını (büst/stand/tepsi/el/kumaş/tezgâh)
 **asla plana taşımaz** (§2'nin planner kuralı 11 ölçümü).
 
-**Model:** Claude **Haiku 4.5** (vision + zorlanmış tool-call), config ile OpenAI gpt-5-mini'ye
-çevrilebilir. Anthropic/OpenAI yeni **alt-işleyicilerdir**; tenant ürün görselleri fal.ai'nin yanında
+**Model:** iki client de her zaman kayıtlıdır ve `AiStudio:Planner:Provider` seçer — **kod default'u yok,
+alan `[Required]`**, yani değeri olmayan bir dağıtım açılışta patlar. Commit'li değer **OpenAI gpt-5-mini**
+(strict `json_schema`); alternatif Claude **Haiku 4.5** (vision + zorlanmış tool-call).
+Anthropic/OpenAI yeni **alt-işleyicilerdir**; tenant ürün görselleri fal.ai'nin yanında
 seçili sağlayıcıya da gider (kullanıcı bilerek kabul etti). **`system_prompt` bir garanti DEĞİLDİR** —
 fal'da "yüksek öncelikli talimat kanalı" olarak tanımlanır; asıl savunma kimlik kilidinin prompt'a
 zorlanması + iyi kaynak görsel + `safety_tolerance`.
@@ -483,8 +495,8 @@ açıklamasından + serbest metinden gelir, ayrı bir "romantik/festif" karo ola
 ruh-hali karolarının (Yumuşak & Romantik, Hediye & Kutlama) yarattığı iki sorunu kapatır: yüksek-değerli
 somut bir bakış (hediye kutusunda kuyum) bir ruh halinin içine gömülü kalıyor ve iki yön örtüşüyordu.
 
-1. Beyaz Packshot · 2. Yumuşak Stüdyo · 3. Mermer & Taş · 4. Kadife & Kumaş · 5. Hediye Kutusu ·
-6. Karanlık & Dramatik · 7. Cesur Renk · 8. Doğal & Botanik · 9. Editoryal · 10. Beni Şaşırt
+Yönlerin kendisi `CreativeDirectionSeeder.Catalog()`'ta, kuyumcuya görünen adları
+`AppTranslations.*.json`'daki `AiStudio.Direction.{key}.DisplayName` anahtarlarında — buraya kopyalanmaz.
 
 Örnek — **"Karanlık & Dramatik"** her seferinde aynı siyah zemini üretmez; model bu yön içinde koyu mermer
 / siyah cam / kadife / chiaroscuro / metalik gölge / minimal podyum arasından yaratıcı seçim yapar.
@@ -524,7 +536,8 @@ açı değişimine izin verir = **v-next**.
 
 **Recipe-reuse ("bu tarzda üret"):** `RenderRecipe` yön + plan + açı + **kullanıcı yönünü** saklar.
 Reproduce bu boyutları yeni ürüne pinler — plan ürün-bağımsız yaratıcı yön olduğundan prompt yeni ürünün
-kimlik kurallarıyla **yeniden derlenir**; kanal/oran yeni job'dan gelir; planlayıcı **tekrar çağrılmaz**.
+kimlik kurallarıyla **yeniden derlenir**; kanal/oran yeni job'dan gelir. Planlayıcı yine de çağrılır —
+planları atılır ama **tip ve metal rengi tespiti atılamaz** (§5.2).
 Ham `ComposedPrompt` replay reddedildi (2000-char truncate + şablon evrimi); JSON tolerant okunur.
 
 Tarifin **ikinci kaynağı** küratörlü İlham Galerisi'dir (`SourceInspirationId`) ve orada kullanıcı yönü bir
@@ -585,7 +598,7 @@ Fallback adayı = MAI $0.05 (şema doğrulanmış, sınıf olarak duruyor ama **
 fallback YOK, bkz. [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) §12) · BG = BiRefNet v2 ·
 **Print/4K = SeedVR2 $0.001/MP (4K≈1¢)** veya Topaz $0.08 — **piksel upscale, asla regenerate.**
 
-**Yardımcı araçlar:** arka plan silme kullanımda olan
+**Yardımcı araçlar:** arka plan silme için yapılandırılmış ama **varsayılan olarak kapalı** (§2)
 [`fal-ai/birefnet/v2`](https://fal.ai/models/fal-ai/birefnet/v2); henüz hiçbir yerde bağlanmamış aday
 [`fal-ai/sam-3/image`](https://fal.ai/models/fal-ai/sam-3/image); upscale
 [`fal-ai/seedvr/upscale/image`](https://fal.ai/models/fal-ai/seedvr/upscale/image) ($0.001/MP) ·

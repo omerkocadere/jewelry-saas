@@ -394,7 +394,7 @@
 
   "AiStudio.Direction.white-packshot.DisplayName": "White Background",
   "AiStudio.Direction.white-packshot.Description": "Pure white, nothing else in frame — for marketplace and e-commerce listings.",
-  "AiStudio.Direction.soft-studio.DisplayName": "Soft Studio",
+  "AiStudio.Direction.soft-studio.DisplayName": "Quiet Studio",
   "AiStudio.Direction.soft-studio.Description": "Neutral studio with soft light and a subtle shadow — premium but simple.",
   "AiStudio.Direction.marble-stone.DisplayName": "Marble & Stone",
   "AiStudio.Direction.marble-stone.Description": "The piece resting on a marble or stone slab — architectural and premium.",
@@ -413,7 +413,7 @@
   "AiStudio.Direction.natural-organic.DisplayName": "Natural & Botanical",
   "AiStudio.Direction.natural-organic.Description": "Wood, greenery or raw stone — organic textures with real warmth.",
   "AiStudio.Direction.editorial.DisplayName": "Magazine Shot",
-  "AiStudio.Direction.editorial.Description": "Magazine page: a raw matte surface, hard side light, a patterned shadow across it.",
+  "AiStudio.Direction.editorial.Description": "Magazine page: hard side light and shadows with shape; the set changes from frame to frame.",
   "AiStudio.Direction.gift-celebration.DisplayName": "Gift & Celebration",
   "AiStudio.Direction.gift-celebration.Description": "Festive, premium styling — the moment of giving, made shareable.",
   "AiStudio.Direction.surprise-me.DisplayName": "Surprise Me",

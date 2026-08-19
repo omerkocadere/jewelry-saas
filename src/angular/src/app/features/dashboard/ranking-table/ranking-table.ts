@@ -197,7 +197,7 @@ export class RankingTable {
    * **The reading is two sentences with separate keys, not one sentence per verdict.** Each states
    * one measurement, so each is true on its own terms — the single-sentence form had to describe a
    * *band* of shelf lives in one clause and ended up calling everything below the slow threshold
-   * "faster than the shop average", which is false for the whole stretch between the mean and
+   * "faster than the overall average", which is false for the whole stretch between the mean and
    * 1.25× it. Splitting them also keeps a wrong phrase from spreading: it can only ever reach the
    * one clause it belongs to.
    */

@@ -139,7 +139,15 @@ if (-not $Force) {
 }
 
 # --- Calistir ----------------------------------------------------------------
-$runArgs = $common + @('-f', '65001', '-W', '-s', '|', '-i', $sqlFile)
+# `-f 65001` yalnizca klasik ODBC sqlcmd icin. Go tabanli sqlcmd (`sqlcmd` v1.x, `--version`
+# destekler) `-f`'i hic tanimiyor ve `'f': Unknown Option` ile duser; girdiyi zaten UTF-8 okudugu
+# icin bayraga ihtiyaci da yok — olcduk, `ÇĞİÖŞÜ` bayraksiz bozulmadan gidip geliyor.
+$null = & $sqlcmd '--version' 2>&1
+$isGoSqlcmd = $LASTEXITCODE -eq 0
+$global:LASTEXITCODE = 0
+
+$codepage = if ($isGoSqlcmd) { @() } else { @('-f', '65001') }
+$runArgs = $common + $codepage + @('-W', '-s', '|', '-i', $sqlFile)
 & $sqlcmd @runArgs
 $code = $LASTEXITCODE
 
