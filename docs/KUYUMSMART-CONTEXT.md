@@ -136,7 +136,7 @@ Sahne **donmuş bir şablon değildir**: her üretimde model o sahneyi yeniden y
 
 **Diğer:** indirme (ek ücret yok) · kütüphane (saklama/favori/ürüne bağlama/indirme) · "Bu tarzda üret" (beğenilen görselin sahne tarifini yeni ürüne uygula) · tek talimatla düzeltme ("kurdeleyi kaldır") ve 4K baskıya büyütme (1 kredi) · her yeni hesaba bir kez 100 ücretsiz AI Studio kredisi · devamında prepaid kredi (abonelikten bağımsız, süresiz; 1 kredi = 1 varyasyon, kredi yalnızca teslim edilen görsel için düşer).
 
-**Sınırlar:** sonuç yüklenen fotoğrafa bağlıdır — ışık yetersizse, açı yanlışsa ya da ürün çok detaylıysa çıktı bozulabilir. Görseller çekilen açıya çok yakın açılarda üretilir, **açı sonradan değiştirilemez** ve fotoğrafta görünmeyen taraf uydurulmaz. Uygulama içinde çekim rehberi bulunur (açı, zemin, ışık, netlik).
+**Sınırlar:** sonuç yüklenen fotoğrafa bağlıdır — ışık yetersizse, açı yanlışsa ya da ürün çok detaylıysa çıktı bozulabilir. Girdi kusursuz olduğunda da model her seferinde aynı isabette çalışmaz; **çok varyasyonlu üretim ve yayımlanacak kareyi kuyumcunun seçmesi bu gerçeğin tasarım karşılığıdır.** Görseller çekilen açıya çok yakın açılarda üretilir ve fotoğrafta görünmeyen taraf uydurulmaz. Uygulama içinde çekim rehberi bulunur (açı, zemin, ışık, netlik).
 
 ### Raporlama & Analiz
 
