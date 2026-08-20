@@ -2,8 +2,10 @@
 
      Every option in this control carries a flag *and* a word, which no other SelectButton in the
      app does, so Aura's `0.125rem 0.625rem` plus a `0.5rem` gap is spending 28px per segment on
-     air. Three segments then measured 295px against the 294px the login card offers at 360px, and
-     one press of that single missing pixel dropped the last option onto a second line — where a
+     air. Three segments then measured 295px against the 277px the login card offers at 360px (360
+     less the shell's `p-2`, then `max-w-[95%]`, the card border and its `p-6` — see
+     `auth-card.html`, which carries the same arithmetic), and that overflow dropped the last option
+     onto a second line — where a
      SelectButton does not simply take two rows: the joined pill is built from
      `border-width: 1px 1px 1px 0` and `:first-child`/`:last-child` radii, so whatever starts the
      second row loses its left border and its corner. Trimmed, the group measures 265px.

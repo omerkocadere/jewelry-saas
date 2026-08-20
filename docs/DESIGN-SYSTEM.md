@@ -93,8 +93,8 @@ so it never wanted `p-button-icon-only`, and a decorative glyph has no accessibl
 - **`p-panel` + `toggler="header"` traps** — a `#header` template renders *in addition to* the `header`
   string; `#headericons` renders *inside* the 36px toggle button; use
   `pt.pcToggleButton.root['aria-label']`, not `toggleButtonProps`.
-- **In-page jumps are a button + `scrollIntoView`, never `href="#id"`** — the fragment routes,
-  `withViewTransitions` re-renders, and a target inside an `@if` is gone before the browser finds it.
+- **In-page jumps are a button + `scrollIntoView`, never `href="#id"`** — the fragment routes, the
+  route re-renders, and a target inside an `@if` is gone before the browser finds it.
 - **A Tailwind utility reaches a `pi` only because `styles.css` imports PrimeIcons into a `primeicons`
   layer declared ahead of everything else.** Imported bare, `.pi` is unlayered and silently beats
   `display`, `line-height`, `font-style`, `font-weight` and `text-transform` from any utility.

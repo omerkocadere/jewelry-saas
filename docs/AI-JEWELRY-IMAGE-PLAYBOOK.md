@@ -137,8 +137,12 @@ yani koşullu negatif orada güvenlidir — `Sentence`'ta olsaydı model deseni 
 
 **Tek tarafa yığılmış boşluk artık mümkün** — `Reframe`'in marj emri kalktı (§5.4) ve yerine zıt bir emir
 **konmadı**: dergi sayfası ortalanmış da olur bankalanmış da, seçim planın `composition` ekseninindir.
-Emrin kalkması 11 yönü bağlamadı, çünkü ifade silinmedi **taşındı** — `ShotBalanced`'a, yani 9 yön ve
-`white-packshot` modele birebir aynı metni okuyor. Ölçek zıtlığı (editoryalin diğer yarısı) hâlâ **bilerek
+Emrin kalkması 11 yönü bağlamadı, çünkü ifade silinmedi **taşındı** — `ShotBalanced`'a, yani `Balanced`
+ölçekli 9 yön modele birebir aynı metni okuyor. `white-packshot` o 9'un içinde **değil**: ölçeği
+`Fill`, dolayısıyla `ShotFill`'e gidiyor (bir katalog testi bunu tek başına ona sabitliyor). Onun için
+değişen şey bir kayıp değil bir düzelme — eskiden `Reframe`'in "clear even margin on every side" emrini
+`ShotFill`'in "only a slim even margin"ıyla birlikte alıyor, yani iki zıt marj emri okuyordu; artık
+yalnız kendi ölçeğininkini okuyor. Ölçek zıtlığı (editoryalin diğer yarısı) hâlâ **bilerek
 eklenmedi**: onu tutan paylaşılan açı bütçesi ve gevşetmek gerçekten 11 yönü birden bağlar.
 
 Render'lar her turda planlara sadıktı — **kusur plan + cümledeydi, planlayıcı motorunda değil.** Doğrulama

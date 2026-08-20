@@ -62,20 +62,21 @@ export class NavigationStore {
   private readonly railStartsCollapsed = mediaQuerySignal(RAIL_COLLAPSED_QUERY);
 
   /**
-   * Desktop sidebar state.
+   * The user's rail choice, and only that.
    * - false → full width, labels visible
    * - true  → the icon-only rail, labels hidden
    * The two widths belong to AppShell (`railWidth`), not here.
    *
-   * False on mobile, and that is the definition rather than a guard: below 768px there is no rail
-   * to collapse, only the drawer, so "the rail is collapsed" has no truth value there. It used to
-   * read *true* on every phone — `railStartsCollapsed` is a below-lg query and a phone is below lg
-   * — which made every consumer responsible for remembering that the answer was meaningless.
-   * `AppShell.toggleMenuItem` did not, and tapping a section inside the drawer ran the rail-opening
-   * branch on a device with no rail. Saying it once here is what removes that `isMobile()` check
-   * from the component instead of adding one.
+   * Deliberately says nothing about mobile. Below 768px there is no rail to collapse, only the
+   * drawer, so the question has no answer there — but that masking belongs to the reader, not to
+   * this signal, and `AppShell.sidebarCollapsed` is where it happens. Folding `isMobile()` into the
+   * computation here was tried and is wrong: a `linkedSignal` discards the user's write whenever any
+   * signal it *reads* changes, so tracking the 768px query made a trip down to a phone width and
+   * back throw away a rail the user had deliberately expanded — measured, 224px → 58px on a
+   * 900 → 700 → 900 resize that never touches 1024px. The only crossing allowed to win is the one
+   * {@link RAIL_COLLAPSED_QUERY} describes.
    */
-  readonly sidebarCollapsed = linkedSignal(() => !this.isMobile() && this.railStartsCollapsed());
+  readonly sidebarCollapsed = linkedSignal(() => this.railStartsCollapsed());
 
   /**
    * Compact mode: hides the horizontal topbar to save vertical space.
