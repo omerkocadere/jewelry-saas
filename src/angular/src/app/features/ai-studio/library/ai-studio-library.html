@@ -8,8 +8,7 @@
       @if (!isSuperAdmin()) {
         <button
           pButton
-          severity="warn"
-          [outlined]="!favoritesOnly()"
+          [severity]="favoritesOnly() ? 'warn' : 'secondary'"
           [attr.aria-pressed]="favoritesOnly()"
           (click)="toggleFavoritesFilter()"
         >
@@ -17,7 +16,7 @@
           {{ t('aiStudio.library.favoritesOnly') }}
         </button>
         <a routerLink="/ai-studio/inspirations">
-          <button pButton [outlined]="true">
+          <button pButton severity="secondary">
             <i class="pi pi-star"></i>
             {{ t('aiStudio.inspirations.open') }}
           </button>

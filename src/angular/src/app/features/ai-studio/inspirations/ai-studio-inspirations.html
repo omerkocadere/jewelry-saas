@@ -4,12 +4,12 @@
     [subtitle]="t('aiStudio.inspirations.subtitle')"
   >
     <ng-template #actions>
-      <a routerLink="/ai-studio">
-        <button pButton>
-          <i class="pi pi-arrow-left"></i>
-          {{ t('aiStudio.backToCreate') }}
-        </button>
-      </a>
+      <!-- Reached from both the create page and the library — a plain routerLink back to one of them
+           would strand a jeweler coming from the other, so this returns to wherever they came from. -->
+      <button pButton (click)="goBack()">
+        <i class="pi pi-arrow-left"></i>
+        {{ t('common.back') }}
+      </button>
     </ng-template>
   </app-page-header>
 
