@@ -100,13 +100,10 @@
    * the whole change. `100%` resolves against the control's own box, so `max()` leaves the switch —
    * already 36px wide — exactly as it was.
    *
-   * The switch needs `position: relative` first: PrimeNG leaves it `static`, so its absolutely
-   * positioned input escapes to whichever ancestor is not.
+   * All three are already positioned ancestors, so the input's `inset` resolves against the control
+   * itself: checkbox and radio get `position: relative` from the theme stylesheet, and the switch
+   * gets it as an inline style from `ToggleSwitchStyle.inlineStyles`.
    */
-  .p-toggleswitch {
-    position: relative;
-  }
-
   .p-checkbox-input,
   .p-radiobutton-input,
   .p-toggleswitch-input {
