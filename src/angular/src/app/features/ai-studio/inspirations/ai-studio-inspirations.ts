@@ -1,8 +1,9 @@
+import { Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai-studio-inspirations.service';
 import type { AiStudioInspirationDto, GetInspirationsParams } from '@core/api/models';
 import { injectT } from '@core/i18n';
@@ -50,7 +51,6 @@ type GalleryMode = 'all' | 'recent' | 'favorites';
 @Component({
   selector: 'app-ai-studio-inspirations',
   imports: [
-    RouterLink,
     SIGNAL_FORM,
     ButtonModule,
     PageHeader,
@@ -71,6 +71,7 @@ type GalleryMode = 'all' | 'recent' | 'favorites';
 export class AiStudioInspirations {
   private readonly client = inject(AiStudioInspirationsService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   protected readonly t = injectT();
 
   protected readonly gallery = inject(TableState<AiStudioInspirationDto>);
@@ -169,6 +170,20 @@ export class AiStudioInspirations {
   /** The way out of an empty `recent` or `favorites` view. */
   protected showAll(): void {
     this.setMode('all');
+  }
+
+  /**
+   * This page is reached both from the create page and from the library, so the header action can't
+   * hardcode a destination — it has to return wherever the jeweler actually came from. SPA history
+   * back when there is any; otherwise (a bookmark, a refresh with no history) falls back to the
+   * create page.
+   */
+  protected goBack(): void {
+    if (globalThis.history.length > 1) {
+      this.location.back();
+    } else {
+      this.router.navigate(['/ai-studio']);
+    }
   }
 
   /**

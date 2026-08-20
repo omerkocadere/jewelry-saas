@@ -5,7 +5,6 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { AuthManager, ImpersonationManager } from '@core/auth';
 import { injectT } from '@core/i18n';
 import { NavigationStore, SessionStore, SubscriptionStore, TransferAlertsStore } from '@core/state';
-import { injectViewTransition } from '@core/utils/view-transition';
 import { CLOSE_BUTTON_PROPS, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
 import { WhatsappButton } from '@shared/ui';
 import type { MenuItem } from 'primeng/api';
@@ -102,7 +101,6 @@ export class AppShell {
   private readonly auth = inject(AuthManager);
   private readonly router = inject(Router);
   private readonly navStore = inject(NavigationStore);
-  private readonly runViewTransition = injectViewTransition();
 
   // ── Layout signals ───────────────────────────────────────────────────────────
 
@@ -112,10 +110,22 @@ export class AppShell {
   /**
    * Desktop sidebar icon-only rail. Also drives the toggle chevron's rotation.
    *
-   * Store-owned: it has to survive the shell being destroyed on the way to a route outside the
-   * shell's group (`/kiosk`, `/login`, the public short-code pages).
+   * The choice is store-owned: it has to survive the shell being destroyed on the way to a route
+   * outside the shell's group (`/kiosk`, `/login`, the public short-code pages). What is read here
+   * is that choice masked by the breakpoint, because below 768px there is no rail — only the
+   * drawer — so a collapsed rail is not a state the layout can be in.
+   *
+   * The mask lives here rather than in the store because the store's signal is writable and a
+   * `linkedSignal` throws the user's write away whenever anything it reads changes: masking there
+   * made the 768px query a reset trigger, and a resize down to phone width and back discarded a rail
+   * the user had expanded. A `computed` masks the answer without touching the stored choice.
+   *
+   * Every reader goes through this — the template, {@link railWidth}, {@link toggleMenuItem} — while
+   * writes go to `navStore.sidebarCollapsed` directly, and only from the desktop branch.
    */
-  protected readonly sidebarCollapsed = this.navStore.sidebarCollapsed;
+  protected readonly sidebarCollapsed = computed(
+    () => !this.isMobile() && this.navStore.sidebarCollapsed(),
+  );
 
   /**
    * The rail's current width, published as the `--rail` custom property on the host.
@@ -284,19 +294,10 @@ export class AppShell {
     return items;
   });
 
-  /**
-   * Mobile: opens/closes the drawer. Desktop: collapses/expands the sidebar.
-   *
-   * Wrapped in a View Transition because collapsing also flips the compact footer row between a
-   * horizontal and a vertical layout, and `flex-direction` is not animatable by CSS — the browser
-   * cross-fades a before/after snapshot instead. The rail's own width animates via `transition-*`
-   * either way, so this is purely about the parts CSS cannot reach.
-   */
+  /** Mobile: opens/closes the drawer. Desktop: collapses/expands the sidebar. */
   protected toggleSidebar(): void {
-    this.runViewTransition(() => {
-      if (this.isMobile()) this.drawerVisible.update((v) => !v);
-      else this.navStore.sidebarCollapsed.update((v) => !v);
-    });
+    if (this.isMobile()) this.drawerVisible.update((v) => !v);
+    else this.navStore.sidebarCollapsed.update((v) => !v);
   }
 
   /** Expand or collapse a parent menu item. Leaf items have no key and never reach here. */
@@ -310,12 +311,12 @@ export class AppShell {
     // dead click: the only entries with children are Management and Platform Management, which
     // means every /admin/* and /platform/* page was unreachable from the nav until the user
     // happened to re-open the rail from the header chevron. Opening a section opens the rail with
-    // it — the same View Transition the chevron uses, since this flips the footer row too.
+    // it. No mobile guard is needed: `sidebarCollapsed` above is already masked by the breakpoint, so
+    // it reads false wherever there is no rail, and a tap inside the drawer falls through to the
+    // plain accordion below.
     if (this.sidebarCollapsed()) {
-      this.runViewTransition(() => {
-        this.navStore.sidebarCollapsed.set(false);
-        this.expandedKey.set(key);
-      });
+      this.navStore.sidebarCollapsed.set(false);
+      this.expandedKey.set(key);
       return;
     }
 

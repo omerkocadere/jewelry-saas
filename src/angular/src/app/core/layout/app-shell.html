@@ -234,10 +234,10 @@
              page). Row↔column is a single binary toggle on sidebarCollapsed() — NOT
              flex-wrap: wrap reflows continuously as the sidebar's own width animates,
              which crosses several intermediate line-break thresholds (2 lines, then
-             3, then 4) and reads as flicker. A clean one-shot toggle lets the
-             view-transition-name below cross-fade a single before/after swap instead. -->
+             3, then 4) and reads as flicker. A clean one-shot toggle swaps once and
+             settles. -->
         <div
-          class="p-2 flex items-center justify-center gap-1 [view-transition-name:sidebar-footer-actions]"
+          class="p-2 flex items-center justify-center gap-1"
           [class.flex-col]="sidebarCollapsed()"
         >
           <!-- Last in the rail's column, so the profile sits at the very bottom of the sidebar the

@@ -67,7 +67,7 @@ public static partial class CreativeDirectionSeeder
             ),
             new(
                 Key: "soft-studio",
-                Name: "Soft Studio",
+                Name: "Quiet Studio",
                 Desc: "Neutral studio, soft light, subtle shadow — premium but simple.",
                 Active: true,
                 Sort: 20,
@@ -237,16 +237,20 @@ public static partial class CreativeDirectionSeeder
                 // roughly a fifth of the frame there and the bead facets began to soften. If that repeats, Scale
                 // is the NEXT lever, moved alone.
                 //
-                // Not attempted here, deliberately: editorial's other half is scale contrast (a macro frame beside
-                // a wide one) and negative space banked to ONE side for type. Both live in shared composer clauses
-                // — the angle budget anchors every frame to the piece's own photograph, and Reframe orders "clear
-                // even margin on every side". Either change would bind all eleven directions to fix one.
+                // Half of editorial's toolkit is now reachable and half is not. Banked negative space is: Reframe
+                // stopped ordering an even margin globally and ShotAiry does NOT order the opposite — a magazine
+                // page is centred as often as it is banked, so the choice belongs to the plan's composition axis.
+                // Scale contrast (a macro frame beside a wide one) still is not: the angle budget anchors every
+                // frame to the piece's own photograph, and freeing that would bind all eleven directions.
                 Key: "editorial",
                 // The KEY stays `editorial` — it is provenance on every asset already rendered with it, and the
                 // playbook, the catalog tests and the composer all speak it. Only the NAME is plain language:
                 // "editorial" is a photographer's word, and a jeweler reading a scene picker is not one.
                 Name: "Magazine Shot",
-                Desc: "Magazine page: a raw matte surface, hard side light, a patterned shadow across it.",
+                // Promises only what the Sentence orders. It used to promise a raw matte surface and a patterned
+                // shadow as well — both left the Sentence and the jeweler was reading a description of a version
+                // that no longer runs.
+                Desc: "Magazine page: hard side light and shadows with shape; the set changes from frame to frame.",
                 Active: true,
                 Sort: 90,
                 // Short on purpose, and the shortness is the fix. Every earlier version was a DEVICE LIST — a raw
@@ -265,7 +269,10 @@ public static partial class CreativeDirectionSeeder
                 // "raking" is the one word that survives, and only because of a measured collapse: this row and
                 // soft-studio merged into the same look TWICE, and LIGHT is the axis that separates them. A
                 // catalog test pins "raking" here against soft-studio's "diffused". Drop it and they are one row.
-                Sentence: "a magazine editorial still-life under hard raking light",
+                // "page", not "still-life": in the trade a still life is the whole category and it contains the
+                // packshot, so the word pulled the models to the category's neutral centre and that is what came
+                // back — clean tabletop frames that were not magazine pages. "page" names the medium instead.
+                Sentence: "a fashion magazine's editorial page under hard raking light",
                 // Read by the planner only (never by the image model — DirectionComposerTests asserts it), so
                 // negatives are safe here. Every entry names a specific wrong answer on an axis the planner
                 // actually OWNS — lighting, palette, propApproach, surface material. Drifts the planner did not

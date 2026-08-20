@@ -394,7 +394,7 @@
 
   "AiStudio.Direction.white-packshot.DisplayName": "Weißer Hintergrund",
   "AiStudio.Direction.white-packshot.Description": "Reinweiß, nichts anderes im Bild — für Marktplatz- und E-Commerce-Anzeigen.",
-  "AiStudio.Direction.soft-studio.DisplayName": "Sanftes Studio",
+  "AiStudio.Direction.soft-studio.DisplayName": "Ruhiges Studio",
   "AiStudio.Direction.soft-studio.Description": "Neutrales Studio mit weichem Licht und dezentem Schatten — edel, aber schlicht.",
   "AiStudio.Direction.marble-stone.DisplayName": "Marmor & Stein",
   "AiStudio.Direction.marble-stone.Description": "Das Stück auf einer Marmor- oder Steinplatte — architektonisch und edel.",
@@ -413,7 +413,7 @@
   "AiStudio.Direction.natural-organic.DisplayName": "Natürlich & Botanisch",
   "AiStudio.Direction.natural-organic.Description": "Holz, Grün oder Rohstein — organische Texturen mit echter Wärme.",
   "AiStudio.Direction.editorial.DisplayName": "Magazin-Aufnahme",
-  "AiStudio.Direction.editorial.Description": "Magazinseite: rohe matte Oberfläche, hartes Seitenlicht, ein gemusterter Schatten auf der Fläche.",
+  "AiStudio.Direction.editorial.Description": "Magazinseite: hartes Seitenlicht und Schatten mit Form; das Set wechselt von Bild zu Bild.",
   "AiStudio.Direction.gift-celebration.DisplayName": "Geschenk & Feier",
   "AiStudio.Direction.gift-celebration.Description": "Festliches, hochwertiges Styling — der Moment des Schenkens, teilbar gemacht.",
   "AiStudio.Direction.surprise-me.DisplayName": "Überrasch mich",

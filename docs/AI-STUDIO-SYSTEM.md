@@ -584,7 +584,7 @@ tüketen saf/deterministik bir "sanat yönetmeni". `Compose(CreativeBrief)` → 
 `ComposeEdit(EditBrief)` → 1. Aynı brief → aynı çıktı.
 
 **İki kanal.** Kimlik/koruma dili yaratıcı prompt'a **karışmaz** — `RenderVariation.SystemPrompt` üzerinden
-fal'ın ayrı `system_prompt` alanına gider (`SceneReferenceGuard` [yalnız ikinci görsel varken, en önde] +
+fal'ın ayrı `system_prompt` alanına gider (`SceneReferenceGuard` \[yalnız ikinci görsel varken, en önde\] +
 `IdentityLock(type)` + `MetalColourLock(colour)` + `EndGuard`, boş dönen kilit elenir). Planlayıcının dili
 kilit-dilini hiç görmez. Sistem kanalı **sette paylaşılır** (yön-agnostik); varyasyondan varyasyona yalnız
 ana prompt değişir.
@@ -607,8 +607,10 @@ Derleme kuralları:
 - **Yöne-özel `Avoid` hiçbir görsel-model kanalına girmez.** Modelin negatif vektörü yok — yasaklanan propu
   adıyla anmak onu sahneye sokar. Liste bir katman önce, planlayıcının talimatında bağlar (§5.3) — sahne o
   proplarsız **planlanır**.
-- **Kadraj (`Reframe`)** — prompt yeniden kadrajlamayı, dengeli marj bırakmayı ve kenara taşmamayı
-  açıkça emreder; yoksa edit modeli kaynağın dar kadrajını miras alıp kareyi kenardan kenara doldurur.
+- **Kadraj (`Reframe`)** — prompt yeniden kadrajlamayı ve kenara taşmamayı açıkça emreder; yoksa edit
+  modeli kaynağın dar kadrajını miras alıp kareyi kenardan kenara doldurur. **Marj emri burada değil:**
+  parçanın karede nereye oturduğu planın `composition` ekseni ve global bir emir onu ezip her yönü
+  ortalar — cevabı her yön kendi `SubjectScale` çekim cümlesinde verir.
 - **Doluluk — `SubjectScale` → çekim türü, kesir değil.** `Balanced`/`Fill`/`Airy` birer **fotoğrafçı
   terimi**ne çevrilir (medium-wide · tight close-up · wide editorial). Sayısal oran bir görsel modelin
   görsel dağarcığında yok — kesir emri "biraz büyük yap"a bozulur.
@@ -1111,15 +1113,16 @@ değildir. Tek istisna `Planner:Provider` — `[Required]` ve kod default'u yok 
 **Secret'lar** `src/backend/Api/.env` (git-ignored; prod'da gerçek env override eder), `__` = nested:
 
 ```ini
-AiStudio__Provider=FalAi
+AiStudio__Provider=<Stub|FalAi|KieAi>
 AiStudio__FalAi__ApiKey=<fal-key>
+AiStudio__KieAi__ApiKey=<kie-key>
 AiStudio__Anthropic__ApiKey=<anthropic-key>
 AiStudio__OpenAi__ApiKey=<openai-key>
-AiStudio__Planner__Provider=Anthropic
+AiStudio__Planner__Provider=<Anthropic|OpenAi>
 ```
 
-`ApiKey` **asla** `appsettings.json`'a yazılmaz. `Provider=FalAi` iken fal anahtarı yoksa uygulama açılışta
-hata verir (`AiStudioOptions.Validate`). Planlayıcı
+`ApiKey` **asla** `appsettings.json`'a yazılmaz. Seçili sağlayıcının anahtarı yoksa uygulama açılışta hata
+verir (`AiStudioOptions.Validate`). Planlayıcı
 **anahtarının** eksikliği ise startup'ı engellemez — ama `ThrowOnFailure` varsayılan `true` olduğundan
 **her render'ı düşürür**, sessizce zayıflatmaz. Asimetri bilinçli: eksik anahtar boot'u değil işi durdurur,
 ve gürültülü durdurur.
@@ -1196,5 +1199,5 @@ açılırsa buradan başla):
 - **Prepaid operasyonu sadeleştirir** — başarısız recurring ödeme, kart güncelleme, iptal akışları ilk faza
   taşınmaz.
 - **Satılan birim kredi, "görsel sayısı" değil** — kullanıcı yalnız seçtiği görseli sayar, sistem maliyeti
-  üretilen TÜM varyasyonlarda oluşur. "1 kredi = 1 standart görsel" maliyeti doğru temsil eder.
+  üretilen TÜM varyasyonlarda oluşur. "1 kredi = 1 varyasyon" maliyeti doğru temsil eder.
 

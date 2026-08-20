@@ -78,8 +78,13 @@ public sealed class DirectionComposer : ISceneComposer
 
     // Positively framed, per Google's stated best practice ("describe what you want, not what you don't want"):
     // the old wording led with "do not keep the source photo's crop … never let the piece bleed past the edges".
+    //
+    // Margin is NOT ordered here. Where the piece sits in the frame is the plan's `composition` axis, and a global
+    // order from code beats the plan and freezes it — every direction came back centred. The clause moved verbatim
+    // into ShotBalanced, so the nine balanced directions read the same words as before and only the editorial row,
+    // the one that needs an off-centre frame, is freed.
     private const string Reframe =
-        "Compose the frame fresh for this scene instead of inheriting the crop of the piece's photograph, keeping the whole piece inside the frame with clear even margin on every side.";
+        "Compose the frame fresh for this scene instead of inheriting the crop of the piece's photograph, keeping the whole piece inside the frame.";
 
     // The opener when a set reference rides along as a second image, shaped after Google's own high-fidelity
     // multi-image template: "Take the first image of [DESCRIPTION]. [what the second image supplies]. Ensure
@@ -104,7 +109,7 @@ public sealed class DirectionComposer : ISceneComposer
     // shot, center-framed" — and lists "control the camera with photographic and cinematic terms" as one of its
     // four best practices. Same intent, expressed in language the model actually resolves.
     private const string ShotBalanced =
-        "medium-wide product shot, the piece unmistakably the subject with the scene and its open space breathing around it";
+        "medium-wide product shot, the piece unmistakably the subject with clear even margin on every side, the scene and its open space breathing around it";
 
     private const string ShotFill =
         "tight product close-up, the piece filling the frame behind only a slim even margin — the marketplace listing standard";

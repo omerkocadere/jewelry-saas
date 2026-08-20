@@ -1,5 +1,22 @@
+<!-- The inline padding and the flag-to-word gap come down, and only here.
+
+     Every option in this control carries a flag *and* a word, which no other SelectButton in the
+     app does, so Aura's `0.125rem 0.625rem` plus a `0.5rem` gap is spending 28px per segment on
+     air. Three segments then measured 295px against the 277px the login card offers at 360px (360
+     less the shell's `p-2`, then `max-w-[95%]`, the card border and its `p-6` — see
+     `auth-card.html`, which carries the same arithmetic), and that overflow dropped the last option
+     onto a second line — where a
+     SelectButton does not simply take two rows: the joined pill is built from
+     `border-width: 1px 1px 1px 0` and `:first-child`/`:last-child` radii, so whatever starts the
+     second row loses its left border and its corner. Trimmed, the group measures 265px.
+
+     `px-1.5` and not a `--p-togglebutton-content-sm-padding` override, which would take the
+     shorthand and with it the vertical value: `touch.css` raises that to 0.3125rem so a finger gets
+     its 44px, and only the inline half is ours to spend. Measured on the page, a coarse pointer
+     still resolves `5px 6px`. -->
 <p-selectbutton
   size="small"
+  [pt]="{ pcToggleButton: { content: 'px-1.5 gap-1.5' } }"
   [options]="options()"
   optionLabel="label"
   optionValue="value"
@@ -20,7 +37,7 @@
         height="12"
         alt=""
         aria-hidden="true"
-        class="rounded-sm"
+        class="shrink-0 rounded-sm"
       />
     }
     <span class="text-sm font-medium">{{ option.label }}</span>

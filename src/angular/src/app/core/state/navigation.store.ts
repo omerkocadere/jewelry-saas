@@ -62,11 +62,19 @@ export class NavigationStore {
   private readonly railStartsCollapsed = mediaQuerySignal(RAIL_COLLAPSED_QUERY);
 
   /**
-   * Desktop sidebar state.
+   * The user's rail choice, and only that.
    * - false → full width, labels visible
    * - true  → the icon-only rail, labels hidden
-   * The two widths belong to AppShell (`railWidth`), not here. Ignored on mobile, which uses the
-   * drawer.
+   * The two widths belong to AppShell (`railWidth`), not here.
+   *
+   * Deliberately says nothing about mobile. Below 768px there is no rail to collapse, only the
+   * drawer, so the question has no answer there — but that masking belongs to the reader, not to
+   * this signal, and `AppShell.sidebarCollapsed` is where it happens. Folding `isMobile()` into the
+   * computation here was tried and is wrong: a `linkedSignal` discards the user's write whenever any
+   * signal it *reads* changes, so tracking the 768px query made a trip down to a phone width and
+   * back throw away a rail the user had deliberately expanded — measured, 224px → 58px on a
+   * 900 → 700 → 900 resize that never touches 1024px. The only crossing allowed to win is the one
+   * {@link RAIL_COLLAPSED_QUERY} describes.
    */
   readonly sidebarCollapsed = linkedSignal(() => this.railStartsCollapsed());
 
