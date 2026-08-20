@@ -65,10 +65,17 @@ export class NavigationStore {
    * Desktop sidebar state.
    * - false → full width, labels visible
    * - true  → the icon-only rail, labels hidden
-   * The two widths belong to AppShell (`railWidth`), not here. Ignored on mobile, which uses the
-   * drawer.
+   * The two widths belong to AppShell (`railWidth`), not here.
+   *
+   * False on mobile, and that is the definition rather than a guard: below 768px there is no rail
+   * to collapse, only the drawer, so "the rail is collapsed" has no truth value there. It used to
+   * read *true* on every phone — `railStartsCollapsed` is a below-lg query and a phone is below lg
+   * — which made every consumer responsible for remembering that the answer was meaningless.
+   * `AppShell.toggleMenuItem` did not, and tapping a section inside the drawer ran the rail-opening
+   * branch on a device with no rail. Saying it once here is what removes that `isMobile()` check
+   * from the component instead of adding one.
    */
-  readonly sidebarCollapsed = linkedSignal(() => this.railStartsCollapsed());
+  readonly sidebarCollapsed = linkedSignal(() => !this.isMobile() && this.railStartsCollapsed());
 
   /**
    * Compact mode: hides the horizontal topbar to save vertical space.

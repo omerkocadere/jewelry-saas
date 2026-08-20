@@ -132,12 +132,12 @@ export class TodoStrip {
    * Scrolls to the section that explains a row.
    *
    * **A button and an explicit scroll, not `href="#id"`.** The plain anchor was tried and does not
-   * work here: the router takes the fragment, `withViewTransitions` re-renders on the way through,
-   * and the target — which lives inside the inventory half's `@if` — is torn down and rebuilt while
-   * the browser is still looking for it. The page ended up at `/home#stock-health` without moving.
-   * Configuring `anchorScrolling` globally would not fix the race and would change navigation for
-   * every route to serve one card. This is an in-page action rather than navigation, so it takes the
-   * element it wants directly, at a moment it is guaranteed to exist.
+   * work here: the router takes the fragment and re-renders on the way through, and the target —
+   * which lives inside the inventory half's `@if` — is torn down and rebuilt while the browser is
+   * still looking for it. The page ended up at `/home#stock-health` without moving. Configuring
+   * `anchorScrolling` globally would not fix the race and would change navigation for every route
+   * to serve one card. This is an in-page action rather than navigation, so it takes the element it
+   * wants directly, at a moment it is guaranteed to exist.
    */
   protected scrollTo(anchor: string): void {
     const target = this.document.getElementById(anchor);

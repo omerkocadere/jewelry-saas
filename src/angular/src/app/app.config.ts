@@ -22,7 +22,6 @@ import {
   withComponentInputBinding,
   withPreloading,
   withRouterConfig,
-  withViewTransitions,
 } from '@angular/router';
 import { authInterceptor, AuthManager, PreloadWhenAuthenticated } from '@core/auth';
 import {
@@ -67,7 +66,12 @@ export const appConfig: ApplicationConfig = {
         paramsInheritanceStrategy: 'always',
       }),
       withPreloading(PreloadWhenAuthenticated),
-      withViewTransitions(),
+      // No `withViewTransitions()`. A View Transition paints the whole document into a snapshot and
+      // shows *that* until the new view has rendered — so it does not overlap the navigation, it
+      // hides it behind a frozen frame. Measured on a phone-sized viewport at 4x CPU throttle,
+      // /home → /products sat frozen for 2.7s: 514ms to take the snapshot, then 2.0s of lazy chunk
+      // and table render with nothing on screen moving. The cross-fade it buys is worth less than
+      // the interactivity it costs, and it costs the most exactly where the device is slowest.
     ),
     // Route title translation: route titles are translation keys (e.g. 'home'),
     // TranslocoTitleStrategy resolves them via 'routes.home' → 'Home | KuyumSmart'

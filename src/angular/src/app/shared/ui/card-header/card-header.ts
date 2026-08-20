@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 
 /**
  * The heading inside a `p-card`'s `#header` template: a title, and a subtitle when there is one.
@@ -17,7 +17,6 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 @Component({
   selector: 'app-card-header',
   templateUrl: './card-header.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CardHeader {
   readonly title = input.required<string>();

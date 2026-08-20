@@ -103,7 +103,10 @@
   <!-- RIGHT FORM PANEL                -->
   <!-- =============================== -->
   <div class="flex-1 min-h-dvh flex items-center justify-center p-2 sm:p-4 lg:p-8 bg-page">
-    <div class="w-full max-w-[90%] sm:max-w-md lg:max-w-lg">
+    <!-- 95% and not 90%: the `p-2` above is already the gutter, so the phone-only cap was spending
+         another ~19px a side to inset an inset. Five points back is what the language switcher needs
+         to stay on one line at 360px — measured, 277px of room against the 265px it wants. -->
+    <div class="w-full max-w-[95%] sm:max-w-md lg:max-w-lg">
       <!-- Card Container -->
       <div class="bg-content rounded-3xl shadow-xl border border-surface relative overflow-hidden">
         <app-decorative-line />
