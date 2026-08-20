@@ -12,9 +12,9 @@ import { phoneDigits } from './phone';
  * The integration test is the one that matters: `pInputMask` rewrites the input's value itself, so
  * the bound field only learns about a paste if the directive dispatches a native `input` event
  * afterwards. PrimeNG 22.1.0-rc.1 did not — a pasted phone showed on screen and reached the server
- * as `null` from all three forms that use this mask (user, tenant, profile). Pinning it here because
- * the mask sits on an RC dependency and the failure is silent: nothing errors, the number just
- * vanishes on save.
+ * as `null` from all three forms that use this mask (user, tenant, profile). rc.2 fixed it and
+ * 22.1.0 shipped the fix, but the test stays: the failure is silent, so a regression would reach
+ * production unnoticed — nothing errors, the number just vanishes on save.
  */
 @Component({
   imports: [InputText, InputMaskDirective, SIGNAL_FORM],
