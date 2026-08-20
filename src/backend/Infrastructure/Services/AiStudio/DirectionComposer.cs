@@ -81,8 +81,9 @@ public sealed class DirectionComposer : ISceneComposer
     //
     // Margin is NOT ordered here. Where the piece sits in the frame is the plan's `composition` axis, and a global
     // order from code beats the plan and freezes it — every direction came back centred. The clause moved verbatim
-    // into ShotBalanced, so the nine balanced directions read the same words as before and only the editorial row,
-    // the one that needs an off-centre frame, is freed.
+    // into ShotBalanced, so the nine balanced directions read the same words as before; editorial, the one row that
+    // needs an off-centre frame, is freed, and white-packshot stops being ordered a "clear even margin" and a "slim
+    // even margin" in the same prompt.
     private const string Reframe =
         "Compose the frame fresh for this scene instead of inheriting the crop of the piece's photograph, keeping the whole piece inside the frame.";
 
