@@ -1,5 +1,5 @@
 import { HttpContext } from '@angular/common/http';
-import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AiStudioDirectionsService } from '@core/api/ai-studio-directions/ai-studio-directions.service';
@@ -8,6 +8,7 @@ import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { PageHeader } from '@shared/ui';
+import { createBusyTracker } from '@shared/utils/busy-tracker';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -76,7 +77,8 @@ export class AiStudioDirections {
   protected readonly skeletons = Array.from({ length: 8 });
 
   /** Direction key with an in-flight call (upload/toggle) — drives its spinner and disables its controls. */
-  readonly busyKey = signal<string | null>(null);
+  private readonly busyTracker = createBusyTracker<string>();
+  readonly busyKey = this.busyTracker.busyId;
   /** Any direction busy at all — every OTHER tile's controls disable too (one mutation in flight at a time). */
   readonly busy = computed(() => this.busyKey() !== null);
 
@@ -98,16 +100,15 @@ export class AiStudioDirections {
     this.pendingKey = null;
     if (!file || !key) return;
 
-    this.busyKey.set(key);
-    try {
-      const thumbnailUrl = await lastValueFrom(this.api.uploadDirectionThumbnail(key, { file }));
-      this.toast.success(this.t('aiStudioDirections.thumbnailUploaded', { key }));
-      this.patchDirection(key, { thumbnailUrl });
-    } catch {
-      // Toasted by the global interceptor; nothing to roll back on this path.
-    } finally {
-      this.busyKey.set(null);
-    }
+    await this.busyTracker.run(key, async () => {
+      try {
+        const thumbnailUrl = await lastValueFrom(this.api.uploadDirectionThumbnail(key, { file }));
+        this.toast.success(this.t('aiStudioDirections.thumbnailUploaded', { key }));
+        this.patchDirection(key, { thumbnailUrl });
+      } catch {
+        // Toasted by the global interceptor; nothing to roll back on this path.
+      }
+    });
   }
 
   protected removeThumbnail(direction: DirectionDto): void {
@@ -130,23 +131,22 @@ export class AiStudioDirections {
    * writing the old value back changes no boolean, `ngModel` never calls `writeValue`, and the
    * switch keeps showing the state the server just refused. Applying first makes both writes real.
    */
-  protected async toggleActive(direction: DirectionDto, isActive: boolean): Promise<void> {
-    this.busyKey.set(direction.key);
-    this.patchDirection(direction.key, { isActive });
+  protected toggleActive(direction: DirectionDto, isActive: boolean): Promise<void> {
+    return this.busyTracker.run(direction.key, async () => {
+      this.patchDirection(direction.key, { isActive });
 
-    try {
-      await lastValueFrom(this.api.setDirectionActive(direction.key, { isActive }));
-      this.toast.success(
-        this.t(isActive ? 'aiStudioDirections.activated' : 'aiStudioDirections.deactivated', {
-          name: direction.displayName,
-        }),
-      );
-    } catch {
-      // Toasted by the global interceptor; the switch snapping back carries the rest.
-      this.patchDirection(direction.key, { isActive: !isActive });
-    } finally {
-      this.busyKey.set(null);
-    }
+      try {
+        await lastValueFrom(this.api.setDirectionActive(direction.key, { isActive }));
+        this.toast.success(
+          this.t(isActive ? 'aiStudioDirections.activated' : 'aiStudioDirections.deactivated', {
+            name: direction.displayName,
+          }),
+        );
+      } catch {
+        // Toasted by the global interceptor; the switch snapping back carries the rest.
+        this.patchDirection(direction.key, { isActive: !isActive });
+      }
+    });
   }
 
   /** Patches one direction in the resource's local list from an endpoint's own response — no round-trip
