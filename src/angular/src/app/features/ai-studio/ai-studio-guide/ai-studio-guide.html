@@ -77,10 +77,29 @@
       <p class="text-muted-color">{{ t('aiStudio.guide.variationsIntro') }}</p>
     </section>
 
-    <!-- 6 · Credits — cost, refunds, 4K. -->
+    <!-- 6 · Credits — what one costs, and the way to more. -->
     <section>
       <h3 class="text-color mb-1 font-semibold">{{ t('aiStudio.guide.creditsTitle') }}</h3>
       <p class="text-muted-color">{{ t('aiStudio.guide.creditsText') }}</p>
+      <!-- A pointer, never the price list. The drawer is opened for help with a photograph, not to decide
+           on a purchase, and its own history says length is what stops it being read — a table here would
+           push the shooting advice below the fold again. One line, answering the question where it is
+           actually asked.
+           The destination's own heading IS the link text, so what the jeweler reads here is what they
+           will see when they land. Spelling out a "Management → Subscription" trail is what a link exists
+           to replace, and it went stale the moment the menu was reorganised. Hidden from whoever cannot
+           reach the page — the host owns that rule, see its `canOpenCreditPage`. -->
+      @if (canOpenCreditPage()) {
+        <p class="text-muted-color mt-1">
+          {{ t('aiStudio.guide.creditsWhere') }}
+          <a
+            class="text-accent-primary font-medium underline underline-offset-2"
+            routerLink="/admin/subscription"
+            [queryParams]="{ tab: 'ai-plus' }"
+            >{{ t('aiStudioCredits.packages') }}</a
+          >
+        </p>
+      }
     </section>
   </div>
 </p-drawer>
