@@ -1,6 +1,7 @@
 import { computed, inject, signal, Service, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { AiStudioCreditsService } from '@core/api/ai-studio-credits/ai-studio-credits.service';
+import type { CreditPackageDto } from '@core/api/models';
 import { SessionStore } from '@core/state';
 
 /**
@@ -58,4 +59,22 @@ export class CreditWalletStore {
   reload(): void {
     this.balanceResource.reload();
   }
+
+  /**
+   * The credit package catalog — read by both the price list ({@link CreditPackages}, shown to
+   * non-SuperAdmins) and the SuperAdmin top-up dropdown ({@link CreditWallet}). One owner so the
+   * same screen never fires `getPackages` twice (frontend.md § "Lookup data has one owner").
+   *
+   * Global, not tenant-scoped, so unlike {@link balance} it has nothing to gate on `params`.
+   */
+  private readonly packagesResource = rxResource({
+    params: () => true,
+    stream: () => this.client.getPackages({ activeOnly: true }),
+  });
+
+  // hasValue() guard: reading value() of an errored resource THROWS (ResourceValueError) and this computed
+  // is read during template render — see ai-studio.store.ts's scenes/channels for the same pattern.
+  readonly packages = computed<CreditPackageDto[]>(() =>
+    this.packagesResource.hasValue() ? this.packagesResource.value() : [],
+  );
 }
