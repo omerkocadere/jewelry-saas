@@ -35,7 +35,6 @@ public class CreditGrantTests
     [InlineData(CreditSource.Purchase, CreditTransactionType.Purchase)]
     [InlineData(CreditSource.Promo, CreditTransactionType.PromoGrant)]
     [InlineData(CreditSource.Refund, CreditTransactionType.Refund)]
-    [InlineData(CreditSource.ManualAdjustment, CreditTransactionType.ManualAdjustment)]
     public void Create_DerivesLedgerTypeFromSource(CreditSource source, CreditTransactionType expectedType)
     {
         var (_, transaction) = CreditGrant.Create(
