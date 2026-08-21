@@ -160,8 +160,9 @@ SuperAdmin — defter idari konu, create akışının ihtiyacı yok.
 ### Seed & hoş-geldin kredisi
 
 `CreditPackageSeeder` (**insert-only** — mevcut satırları güncellemez, yalnız yeni kurulumları
-belirler): **Studio Starter 100/365g/$35 · Studio Plus 300/$75 · Studio Pro 1000/$200** (kırılımlı
-fiyat eğrisi — orta kademe düşüşü öne çıkarır). Paket adları DB değeri → lokalize edilmez.
+belirler): **Studio Starter 100/365g/$20 · Studio Plus 300/$45 · Studio Pro 1000/$120** (kırılımlı
+fiyat eğrisi — orta kademe düşüşü öne çıkarır; birim maliyet `AiStudioJob.VendorCredits`'ten ölçülür,
+sağlayıcının kart fiyatından tahmin edilmez). Paket adları DB değeri → lokalize edilmez.
 
 `WelcomeCreditOptions` (`AiStudio:WelcomeCredit`): her yeni **trial** tenant'a tek seferlik promo lot,
 **100 kredi / 30 gün**, provisioning transaction'ı içinde `CreditGrant.Create` ile. Kısa ömür bilinçli —

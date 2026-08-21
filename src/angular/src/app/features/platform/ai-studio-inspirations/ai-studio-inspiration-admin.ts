@@ -178,7 +178,10 @@ export class AiStudioInspirationAdmin {
 
           this.toast.success(this.t('aiStudioInspirations.saved'));
           this.editVisible.set(false);
-          this.table.refresh();
+          // reload(), not refresh(): sortOrder is now editable here, and moving a row shifts every row
+          // between its old and new position — the same page offset can land on different rows entirely.
+          // refresh() would re-request that offset and silently show the wrong page.
+          this.table.reload();
           return undefined;
         },
       },
