@@ -26,8 +26,12 @@
 
     Gun icinde tekrar kosulabilir: sayilar yine hedefte kalir (ustune eklemez,
     eksigi tamamlar), yalnizca saatler o ana kadarki pencereye yeniden yayilir.
-    09:00'dan once kosarsan saatler zorunlu olarak erken cikar (gelecege tarih
-    yazilamaz); demo saatinde tekrar kos.
+    03:00-09:00 yerel arasi kosarsan saatler zorunlu olarak erken cikar (gelecege
+    tarih yazilamaz); demo saatinde tekrar kos. 00:00-03:00 yerel arasi ayri bir
+    durum: UTC gunu henuz donmedigi icin script sessizce dunku takvim tarihiyle
+    TAM bir is gunu yazar (bkz. 02-today-tenant1.sql'deki "Zaman penceresi"
+    notu) — yerel saatten bakinca yaniltici ama panelin "Bugun"u acisindan
+    dogru. Gercekten bos pencere yalnizca 03:00 civari ~1 dakika surer.
 
 .PARAMETER Force
     Onay sorusunu atlar.

@@ -105,10 +105,18 @@ PRINT CONCAT(N'Hedef: ', DB_NAME(), N' / tenant ', @TenantId,
    satir sondaki degismezi patlatir) ve @DayFloor'un altina inemez (UTC gunu
    kayar, satis panelde dune duser).
 
-   Tercih edilen pencere is saatleri 09-19. Script bu araliktan once kosarsa o
-   pencere hic yok; taban @DayFloor'a (yerel 03:00) cekiliyor. Saatler erken
-   cikar ama sayilar dogru olur; istenen gorunum icin gun icinde tekrar kosmak
-   yeterli, sayi degismez.                                                    */
+   Tercih edilen pencere is saatleri 09-19. Script 03:00-09:00 yerel arasi
+   kosarsa o pencere hic yok; taban @DayFloor'a (yerel 03:00, AYNI takvim
+   gununde) cekiliyor — saatler erken cikar ama sayilar dogru olur.
+
+   00:00-03:00 yerel arasi FARKLI bir durum: @DayLocal hala bir onceki takvim
+   gunu (UTC gunu henuz donmedi), yani @OpenAt/@CloseAt da o gune ait — ve
+   "simdi" (bugunun tarihi) onlarin ikisinden de sonra geldigi icin @WinStart
+   asla @DayFloor'a cekilmiyor: script sessizce TAM bir is gunu (dunku takvim
+   tarihiyle 09-19) yaziyor. Bu YANLIS degil — panelin "Bugun"u de ayni UTC
+   gunu oldugu icin dogru veri — ama yerel saatten bakan biri "dun" sanabilir.
+   Gercek bos pencere yalnizca @DayFloor'un kendisinde, ~1 dakikalik dilimde
+   (yerel 03:00-03:01) olusuyor; asagidaki THROW 50103 sadece o an tetiklenir.*/
 DECLARE @Latest   datetime2(7) = DATEADD(minute, -1, @NowLocal);
 DECLARE @OpenAt   datetime2(7) = DATEADD(hour,  9, CAST(@DayLocal AS datetime2(7)));
 DECLARE @CloseAt  datetime2(7) = DATEADD(hour, 19, CAST(@DayLocal AS datetime2(7)));
