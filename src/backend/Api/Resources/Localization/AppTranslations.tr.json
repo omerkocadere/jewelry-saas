@@ -97,6 +97,7 @@
   "AiStudio.Inspiration.NotFound": "Bu ilham artık galeride yok.",
   "AiStudio.Inspiration.AlreadyPromoted": "Bu görsel zaten İlham Galerisi'nde.",
   "AiStudio.Inspiration.NotShowcaseTenant": "Bu görsel başka bir mağazaya ait, galeriye eklenemez. Galeri kartları kaynak fotoğrafı da gösterdiği için yalnızca kendi görsellerin yayınlanabilir.",
+  "AiStudio.Inspiration.RecipeUnreadable": "Bu ilhamın altındaki veri okunamadığı için yönü düzenlenemiyor. Diğer değişiklikleri kaydetmek için yön alanını boş bırakın.",
   "AiStudio.Direction.NotFound": "'{0}' anahtarına sahip sahne bulunamadı.",
   "AiStudio.Direction.Inactive": "Bu sahne artık etkin değil.",
   "AiStudio.Render.Failed": "Görsel üretimi tamamlanamadı. Kullanılan kredi iade edilir; lütfen tekrar deneyin, sorun sürerse bize bildirin.",

@@ -15,8 +15,11 @@ export interface AiStudioInspirationAdminDto {
   title?: string | null;
   /** @nullable */
   note?: string | null;
+  /** @nullable */
+  userDirection?: string | null;
   directionName: string;
   useCount: number;
+  sortOrder: number;
   isActive: boolean;
   /** @nullable */
   sourceTenantName?: string | null;

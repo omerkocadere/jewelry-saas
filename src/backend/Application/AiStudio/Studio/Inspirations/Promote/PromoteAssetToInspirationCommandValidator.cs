@@ -4,14 +4,9 @@ public sealed class PromoteAssetToInspirationCommandValidator : AbstractValidato
 {
     public PromoteAssetToInspirationCommandValidator()
     {
+        // The command's only field. Title, note and the curator's free-text direction used to be validated here;
+        // promotion is one click now, so none of them arrive — the caption and note are edited afterwards on the
+        // curation screen (and validated there), and the direction is stripped rather than supplied.
         RuleFor(x => x.SourceAssetId).GreaterThan(0);
-
-        // Matches AiStudioInspirationConfiguration's column caps. Both optional — a curated image carries its
-        // own meaning, so neither a caption nor an internal note is something to force out of the curator.
-        RuleFor(x => x.Title).MaximumLength(128);
-        RuleFor(x => x.Note).MaximumLength(512);
-
-        // Same cap as AiStudioJob.UserDirection — this value ends up in a recipe the composer folds into prompts.
-        RuleFor(x => x.UserDirection).MaximumLength(500);
     }
 }

@@ -35,10 +35,13 @@ araçların en büyük hata sınıfı — FormaNova: ölçek+sadakat+kimlik = ta
 (3) **sezonluk Türk kuyum takvimi** (0/8 rakipte named preset yok); (4) ürün-only, try-on yarışına
 girmiyoruz.
 
-**Fiyat gerçeği:** Pebblely perakendesi $19/ay 200 görsel (≈$0.095/görsel). Bu rakam bizim fal
-**COGS'umuza** ($0.08 1K / $0.12 2K) yakın, ama karşılaştırma perakende↔perakende yapılmalı: bizim kredi
-perakendemiz Social ≈$0.60-0.75/görsel → **brüt marj ~%85-90.** Rekabet stratejisi fiyat değil, dikey
-değer. Fiyat baskısı gelirse maliyet kaldıraçları hazır: Social tier'ı Seedream v5-lite'a A/B ($0.035),
+**Fiyat gerçeği:** COGS **$0.06/görsel** — canlı sağlayıcı **kie.ai** (`Provider: KieAi`), 1000 kie kredisi
+$5, 2K nano-banana-2 render 12 kredi. Ölçüm de bunu doğruluyor: `AiStudioJob.VendorCredits` üzerinden 57 iş
+ortalama 11.3 kie kredisi/kredi. Yukarıdaki tablonun $0.12'si **fal.ai** 2K fiyatıdır — fal canlı değil,
+maliyet hesabında kullanılmaz. Kredi perakendemiz $0.20 / $0.15 / $0.12 → **brüt marj %70 / %60 / %50**; ağırlıklı marj ~%55-60 varsayılmalı, alıcı giriş basamağını seçmiyor.
+Depolama ve planner bugün sıfır fatura üretiyor; hacimde üretecekler, bu marjların bıraktığı pay odur.
+Pebblely perakendesi $19/ay 200 görsel (≈$0.095) — artık COGS'umuzun *üstünde*, yani fiyat rekabeti
+mümkün; yine de strateji dikey değer. Maliyet kaldıraçları duruyor: Seedream v5-lite A/B ($0.035),
 cutout'un kalkması, print için upscale-asla-regenerate.
 
 ---
@@ -544,10 +547,10 @@ kimlik kurallarıyla **yeniden derlenir**; kanal/oran yeni job'dan gelir. Planla
 planları atılır ama **tip ve metal rengi tespiti atılamaz** (§5.2).
 Ham `ComposedPrompt` replay reddedildi (2000-char truncate + şablon evrimi); JSON tolerant okunur.
 
-Tarifin **ikinci kaynağı** küratörlü İlham Galerisi'dir (`SourceInspirationId`) ve orada kullanıcı yönü bir
-kalite özelliği olmaktan çıkıp **ifşa yoluna** dönüşür — kaynak kuyumcunun serbest metni her diğer
-kiracının prompt'una uygulanırdı. Mekanizma ve promote akışı:
-[AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) §6.1.
+Tarifin **ikinci kaynağı** küratörlü İlham Galerisi'dir (`SourceInspirationId`). Kullanıcı yönü orada da
+kalite özelliğidir ve taşınır; platform çapına çıkmasını güvenli kılan şey promote'un tek bir tenant'a
+(`ShowcaseTenantId`) kapatılmış olmasıdır — metin başkasının değil bizimdir ve küratör onu düzenleyebilir.
+Mekanizma ve promote akışı: [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) §6.1.
 
 ### 5.7 Kanonik hedef görseller
 

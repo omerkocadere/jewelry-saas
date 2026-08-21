@@ -6,8 +6,26 @@ using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 namespace KuyumSmart.Application.AiStudio.Studio.Inspirations.Get;
 
 /// <summary>
-/// The tenant-facing inspiration gallery: active curated looks, most-used first, optionally narrowed to one
-/// creative direction or to the calling tenant's own favorites.
+/// Which slice of the gallery to serve, and in which order. One field rather than a pair of independent
+/// <c>bool?</c> flags, because the three are mutually exclusive views and the flags could be combined into
+/// states nothing on screen can reach ("favorites and newest at once" was legal and meaningless).
+/// </summary>
+public enum AiStudioInspirationView
+{
+    /// <summary>The whole gallery, most-used first — the default the browsing experience is built around.</summary>
+    All = 0,
+
+    /// <summary>The whole gallery in the curator's own order. No date filter: the curator decides what leads,
+    /// and promotion puts the newest look at position 1 by itself.</summary>
+    Newest = 1,
+
+    /// <summary>Only what the calling tenant has starred, most recently starred first.</summary>
+    Favorites = 2,
+}
+
+/// <summary>
+/// The tenant-facing inspiration gallery: active curated looks, in one of three views, optionally narrowed to a
+/// single creative direction.
 ///
 /// <para><see cref="ITenantScoped"/> even though the gallery itself is platform-owned and shared: the FAVORITE
 /// half of every row is per-tenant, so a caller with no tenant context would silently read no stars at all. The
@@ -22,23 +40,17 @@ public sealed record GetAiStudioInspirationsQuery
         IQuery<PaginatedList<AiStudioInspirationDto>>,
         ITenantScoped
 {
-    /// <summary>Narrow to one creative direction (scene). Null = every scene.</summary>
+    /// <summary>Narrow to one creative direction (scene). Null = every scene. Combines with the view.</summary>
     public string? CreativeDirectionKey { get; init; }
 
-    /// <summary>Only inspirations the CALLING tenant has starred. Null/false = the whole gallery.</summary>
-    public bool? FavoritesOnly { get; init; }
-
-    /// <summary>Only inspirations added within <see cref="AiStudioInspiration.RecentWindow"/>. Null/false = every
-    /// age. Combines with the other two filters rather than replacing them — the caller decides whether that is a
-    /// combination worth offering.</summary>
-    public bool? RecentOnly { get; init; }
+    /// <summary>Which view to serve. Defaults to <see cref="AiStudioInspirationView.All"/>.</summary>
+    public AiStudioInspirationView View { get; init; }
 }
 
 internal sealed class GetAiStudioInspirationsQueryHandler(
     IApplicationDbContext dbContext,
     IAiStudioAssetService assets,
-    ILocalizer localizer,
-    TimeProvider timeProvider
+    ILocalizer localizer
 ) : IQueryHandler<GetAiStudioInspirationsQuery, PaginatedList<AiStudioInspirationDto>>
 {
     public async Task<Result<PaginatedList<AiStudioInspirationDto>>> Handle(
@@ -53,24 +65,44 @@ internal sealed class GetAiStudioInspirationsQueryHandler(
         // before the handler runs. Drop that marker and every tenant's stars would count as this one's.
         var favoriteIds = dbContext.AiStudioInspirationFavorites;
 
-        // Evaluated once, here, so every row on the page is measured against the same instant — reading the clock
-        // inside the predicate would also make it untranslatable.
-        var recentCutoff = timeProvider.GetUtcNow() - AiStudioInspiration.RecentWindow;
-
-        var paged = await dbContext
+        var filtered = dbContext
             .AiStudioInspirations.AsNoTracking()
             // De-listed rows stay resolvable for existing jobs but never appear in the gallery.
             .Where(i => i.IsActive)
             .WhereIf(request.CreativeDirectionKey, i => i.CreativeDirectionKey == request.CreativeDirectionKey!)
-            // `== true` on purpose: WhereIf on a nullable struct only checks HasValue, so passing the bool?
-            // straight in would treat an explicit `false` as a filter. Null and false both mean "no constraint".
-            .WhereIf(request.FavoritesOnly == true, i => favoriteIds.Any(f => f.InspirationId == i.Id))
-            // Same `== true` reasoning as above.
-            .WhereIf(request.RecentOnly == true, i => i.Created >= recentCutoff)
-            // Most-used first — the default the gallery is designed around. Id desc breaks the ties, which
-            // means newest first among equally-used looks, and it also keeps the page boundary stable: without
-            // a total order, two pages of an infinite scroll can repeat or skip a row.
-            .OrderBy(request.OrderBy ?? "UseCount desc, Id desc")
+            .WhereIf(
+                request.View == AiStudioInspirationView.Favorites,
+                i => favoriteIds.Any(f => f.InspirationId == i.Id)
+            );
+
+        // One ordering per view. Written as real LINQ rather than a dynamic sort string because the favorites
+        // view orders by a column on the JOIN table, which that string cannot name. Every branch ends in Id: a
+        // total order is what keeps two pages of an infinite scroll from repeating or skipping a row.
+        //
+        // A caller-supplied sort replaces the default outright rather than layering on top of it — chaining a
+        // second OrderBy would leave the default's keys trailing in the SQL and quietly outrank nothing.
+        IQueryable<AiStudioInspiration> ordered = !string.IsNullOrWhiteSpace(request.OrderBy)
+            ? filtered.OrderBy(request.OrderBy)
+            : request.View switch
+        {
+            // Most recently starred first — "what I just saved", not "what everyone uses".
+            AiStudioInspirationView.Favorites => filtered
+                .OrderByDescending(i =>
+                    favoriteIds.Where(f => f.InspirationId == i.Id).Select(f => f.FavoritedAt).FirstOrDefault()
+                )
+                .ThenByDescending(i => i.Id),
+
+            // The curator's order, nothing above it. This is the view that keeps the gallery from ossifying:
+            // a most-used ordering feeds on itself, so a newly curated look would otherwise start at zero uses
+            // and never be seen. Promotion writes new rows at position 1, so this leads with the newest.
+            AiStudioInspirationView.Newest => filtered.OrderBy(i => i.SortOrder).ThenByDescending(i => i.Id),
+
+            // Most-used first, with the curator's order breaking the ties — which is where it does its work,
+            // since everything freshly promoted sits at zero uses together.
+            _ => filtered.OrderByDescending(i => i.UseCount).ThenBy(i => i.SortOrder).ThenByDescending(i => i.Id),
+        };
+
+        var paged = await ordered
             .Select(i => new AiStudioInspirationDto
             {
                 Id = i.Id,

@@ -42,4 +42,27 @@ public static class DbContextTransactionExtensions
             return result;
         });
     }
+
+    /// <summary>
+    /// Valueless overload of <see cref="ExecuteInTransactionAsync{TValue}"/>, for the handlers whose atomic unit
+    /// produces no value — a reorder that renumbers a block and then writes the moved row, say. Delegates rather
+    /// than duplicating the strategy dance; the placeholder value is discarded.
+    /// </summary>
+    public static async Task<Result> ExecuteInTransactionAsync(
+        this IApplicationDbContext dbContext,
+        Func<CancellationToken, Task<Result>> action,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await dbContext.ExecuteInTransactionAsync<byte>(
+            async ct =>
+            {
+                var inner = await action(ct);
+                return inner.IsSuccess ? Result.Success<byte>(default) : Result.Failure<byte>(inner.Error);
+            },
+            cancellationToken
+        );
+
+        return result.IsSuccess ? Result.Success() : Result.Failure(result.Error);
+    }
 }

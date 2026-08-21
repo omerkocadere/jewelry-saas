@@ -12,4 +12,7 @@ export interface UpdateAiStudioInspirationCommand {
   title: string | null;
   /** @nullable */
   note: string | null;
+  sortOrder: number;
+  /** @nullable */
+  userDirection: string | null;
 }

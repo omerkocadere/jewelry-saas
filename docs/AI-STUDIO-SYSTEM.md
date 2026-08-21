@@ -90,7 +90,7 @@ Infrastructure/
 Api/Endpoints/    → AiStudio.cs, AiStudioCredits.cs, AiStudioDirections.cs, AiStudioInspirations.cs
 
 Angular/features/ai-studio/                      → create flow, channel/direction-picker, guide, store,
-                                                   library (+promote-dialog), inspirations, download
+                                                   library, inspirations, download
 Angular/features/platform/ai-studio-directions/  → SuperAdmin yön kataloğu
 Angular/features/platform/ai-studio-inspirations/→ SuperAdmin küratörlük ekranı
 Angular/features/admin/subscription/…/credit-wallet/ → bakiye kartı + defter + satın alma
@@ -160,8 +160,9 @@ SuperAdmin — defter idari konu, create akışının ihtiyacı yok.
 ### Seed & hoş-geldin kredisi
 
 `CreditPackageSeeder` (**insert-only** — mevcut satırları güncellemez, yalnız yeni kurulumları
-belirler): **Studio Starter 100/365g/$35 · Studio Plus 300/$75 · Studio Pro 1000/$200** (kırılımlı
-fiyat eğrisi — orta kademe düşüşü öne çıkarır). Paket adları DB değeri → lokalize edilmez.
+belirler): **Studio Starter 100/365g/$20 · Studio Plus 300/$45 · Studio Pro 1000/$120** (kırılımlı
+fiyat eğrisi — orta kademe düşüşü öne çıkarır; birim maliyet `AiStudioJob.VendorCredits`'ten ölçülür,
+sağlayıcının kart fiyatından tahmin edilmez). Paket adları DB değeri → lokalize edilmez.
 
 `WelcomeCreditOptions` (`AiStudio:WelcomeCredit`): her yeni **trial** tenant'a tek seferlik promo lot,
 **100 kredi / 30 gün**, provisioning transaction'ı içinde `CreditGrant.Create` ile. Kısa ömür bilinçli —
@@ -857,7 +858,7 @@ gözden geçirme kayması uzaklıkta sızıntı olurdu. **Oraya kimlik alanı ek
 
 | Entity | Taban | Alanlar |
 | --- | --- | --- |
-| `AiStudioInspiration` | `FullAuditableEntity<int>` — **`ITenantEntity` DEĞİL**, platforma ait | `AssetKey` (platformun kendi S3 kopyası) + `SourceAssetKey?` (kaynak ürün fotoğrafının **ikinci** platform kopyası; orijinali kiracının kendi prefix'inde ve silinebilir olduğu için işaret edilmez. Bu kolondan önce promote edilmiş satırlarda ve kaynak job'ın key'i yoksa null — kart onsuz da tamdır, backfill yok) · köken: `SourceTenantId`, `SourceAssetId` (düz skaler, **FK yok**) · tarif: `CreativeDirectionKey`, `RecipeJson`, `ComposedPrompt`, `ModelId`, `Seed`, `Channel`, `Tier`, `JewelryType`, `Angle` · küratörlük: `Title` (opsiyonel), `Note`, `IsActive` · `UseCount`. **Manuel sıra kolonu bilerek yok** — sıralamayı `UseCount` + `Id` belirler, elle bir sayı kullanım biriktiği anda etkisizleşip küratörlük ekranında ölü bir kontrol bırakırdı |
+| `AiStudioInspiration` | `FullAuditableEntity<int>` — **`ITenantEntity` DEĞİL**, platforma ait | `AssetKey` (platformun kendi S3 kopyası) + `SourceAssetKey?` (kaynak ürün fotoğrafının **ikinci** platform kopyası; orijinali kiracının kendi prefix'inde ve silinebilir olduğu için işaret edilmez. Bu kolondan önce promote edilmiş satırlarda ve kaynak job'ın key'i yoksa null — kart onsuz da tamdır, backfill yok) · köken: `SourceTenantId`, `SourceAssetId` (düz skaler, **FK yok**) · tarif: `CreativeDirectionKey`, `RecipeJson`, `ComposedPrompt`, `ModelId`, `Seed`, `Channel`, `Tier`, `JewelryType`, `Angle` · küratörlük: `Title` (opsiyonel), `Note`, `IsActive`, `SortOrder` · `UseCount`. **`SortOrder` yoğun 1..N'dir ve öyle kalmalıdır** — promote 1'e yazıp gerisini +1 kaydırır, taşıma geçtiği bloğu yeniden numaralar, silme boşluğu kapatır; üçü de tek set-based cümledir. Kolondaki sayı küratörün gördüğü ve yazdığı sayıdır, ayrı bir görüntü pozisyonu yoktur |
 | `AiStudioInspirationFavorite` | Taban sınıf yok, `ITenantEntity` | Bileşik PK `(TenantId, InspirationId)` + `FavoritedAt`. Çift kimliğin kendisi → "tenant başına tek yıldız" handler kontrolü değil **DB garantisi**; yıldız kaldırma hard delete |
 
 **Görsel kopyalanır, referans verilmez.** `IAiStudioAssetService.CopyToInspirationAsync` sunucu tarafı S3
@@ -866,22 +867,33 @@ yok. Tarif alanları da satıra yazılır. Böylece ilham, kaynak asset'in silin
 kapanmasını** atlatır; `SourceTenantId`/`SourceAssetId` için bilerek FK üretilmemiştir (FK olsaydı tenant
 silme ya galeriyi uçururdu ya silmeyi bloklardı).
 
-> **Serbest metin sessiz bir ifşa yoludur.** `RenderRecipe.UserDirection` kaynak kuyumcunun kendi
-> yazdığıdır ve reproduce onu bilerek taşır (bir *kalite* özelliği). Oraya marka veya mağaza adı yazılmış
-> olabilir; aynen kopyalanırsa **her diğer kiracının prompt'una** uygulanır ve hiçbir DTO denetimi
-> yakalayamaz, çünkü yanıtta hiç görünmez. Bu yüzden promote bir diyalogdur: metin küratöre
-> **düzenlenebilir alan** olarak gösterilir, komut (temizlenmiş olabilecek) değeri ilhamın **kendi**
-> `RecipeJson`'ına yazar, runner asla kaynak asset'in tarifine geri düşmez.
+> **Serbest metin ifşa yolu olabilir, ve onu kapatan şey `ShowcaseTenantId`'dir.**
+> `RenderRecipe.UserDirection` kaynak kuyumcunun kendi yazdığıdır ve reproduce onu bilerek taşır (bir
+> *kalite* özelliği — görünüm, o metin olmadan o görünüm değildir). Oraya marka veya mağaza adı yazılmış
+> olabilir; platform çapında bir ilhamda **her diğer kiracının prompt'una** uygulanır ve hiçbir DTO
+> denetimi yakalayamaz, çünkü yanıtta hiç görünmez. Promote metni yine de **aynen taşır**: promote
+> edilebilen tek tenant platformun kendisidir, yani metin başkasının değildir — kaynak FOTOĞRAFI yayına
+> açan kapının aynısı bunu da kapatır. Metin küratörlük ekranında **düzenlenebilir alandır** (§6.1
+> güncelleme kuralı); tarifin editlenebilen tek parçası odur. Seçeneği genişletirsen bu alan yeniden ifşa
+> yüzeyi olur — `SourceAssetKey` ile birlikte hareket eder.
 
 **Endpoint'ler** — `/api/ai-studio/inspirations`
 ([AiStudioInspirations.cs](../src/backend/Api/Endpoints/AiStudioInspirations.cs)), iki politika alt-grubu:
 okuma ve yıldız `CanManageStore`, küratörlüğün tamamı `SuperAdmin`. Yol adından çıkmayan kurallar:
 
-- **Galeri sorgusu** — varsayılan sıra `UseCount desc, Id desc` (eşitlikte en yeni önce), yalnız `IsActive`.
-  `creativeDirectionKey` + `favoritesOnly` + `recentOnly` **birleşir**, birbirinin yerine geçmez.
+- **Galeri sorgusu** — yalnız `IsActive`, ve `AiStudioInspirationView` ile **üç görünüm, üç sıra**:
+  `All` (`UseCount desc, SortOrder, Id desc`), `Newest` (`SortOrder, Id desc`), `Favorites`
+  (`FavoritedAt desc, Id desc`). Tek enum, iki `bool?` değil: görünümler birbirini dışlar ve bayrak çifti
+  hiçbir sekmenin karşılamadığı bileşimleri yasal kılardı. `creativeDirectionKey` görünümle **birleşir**.
+  Her sıra `Id` ile biter — sonsuz kaydırmada sayfa sınırının kaymaması için toplam sıra şarttır.
 - **`curation`** kaynağı adlandırmaya izinli **tek** yüzeydir; de-liste edilenleri de listeler.
-- **Güncelleme yalnız başlık ve iç nottur** (boş göndermek temizler). Görsel ve tarif promote'tan sonra
-  **değişmez** — değiştirmek, o satırdan zaten üretmiş kuyumculara gösterileni sessizce başkalaştırırdı.
+- **Güncelleme başlık, iç not, galeri sırası ve serbest yönlendirmedir** (boş metin temizler; sıra galerinin
+  boyuna clamp'lenir, yani sondan büyük bir sayı hata değil "en sona" demektir). **Görsel değişmez** —
+  değiştirmek, o satırdan zaten üretmiş kuyumculara gösterileni sessizce başkalaştırırdı. Tarifin geri kalanı
+  da promote'ta donar; `UserDirection` tek istisnadır ve kartın **görüntüsünü değil** bundan sonraki
+  üretimleri değiştirir, yani ağır bir edit kartla tarifi birbirinden ayırabilir — bu yüzden alan, kartın
+  yanında durduğu ekranda. Okunamayan bir `RecipeJson` olduğu gibi bırakılır: tek bir alanı kurtarmak için
+  tarifin kalanı ezilmez.
 - **De-liste edilen satır galeriden düşer ama çözülebilir kalır** — o an render eden iş ödediği görünümü alır.
 - **Silme soft'tur ve S3 objesi bilerek bırakılır**: geri alınabilen bir satır, altından silinmiş objeyle
   bozuk görsel olarak geri gelirdi.
@@ -911,25 +923,28 @@ artış**, varyasyon başına değil.
   kaydırma + `ImagePreview`), iyimser favori, kart başına iki aksiyon (yıldız + "Bunun gibi üret") ve
   altında kaynak fotoğrafın küçük resmi (kütüphane kartındakiyle **aynı** bileşen ve aynı etiket). Asset id,
   tenant adı, oluşturan, sil, 4K, ürüne-bağla **yok**.
-  - **"Yeni eklenenler" kayan bir penceredir** (`AiStudioInspiration.RecentWindow`, 30 gün), takvim ayı
-    değil — ay bazlı bir görünüm ayın 1'inde kendini boşaltır ve tam da yeni ziyaretçiler gelirken boş
-    kalır. Var olma sebebi: en-çok-kullanılan sıralaması kemikleşir (üstteki üstte olduğu için kullanılır),
-    yani yeni küratörlenen bir görünüm sıfır kullanımla en sona düşer ve hiç görülmez. Yeniliğin
-    popülerliği geçtiği **tek** yüzey burasıdır.
+  - **"Yeni eklenenler" bir tarih penceresi değil, küratörün sırasıdır** — galerinin tamamını gösterir.
+    Var olma sebebi: en-çok-kullanılan sıralaması kemikleşir (üstteki üstte olduğu için kullanılır), yani
+    yeni küratörlenen bir görünüm sıfır kullanımla en sona düşer ve hiç görülmez. Bunu çözen şey artık
+    promote'un yeni satırı 1. sıraya yazmasıdır: yaşlanıp düşülecek bir pencere yok, küratörün elle bir
+    şey yapması da gerekmiyor. Yeniliğin popülerliği geçtiği **tek** yüzey burasıdır.
   - **Tek kontrol satırı, filtre paneli yok:** görünüm anahtarı (`Tümü · Yeni eklenenler · Favorilerim`,
     `p-selectbutton`) + sahne seçici. Seni boş bir görünümde bırakabilen bir kontrol açılır-kapanır panelin
     içine saklanamaz. Görünüm **filtre kriterlerinde değil kendi signal'inde**: "Temizle" seni başka bir
     görünüme atmamalı ve görünüm seçmek aktif-filtre rozetini yakmamalı. `params` reaktif bir computed
     olduğundan signal'i orada okumak yeniden çekmeye yeter.
   - **Kullanım sayısı kartlarda gösterilmez** — genç bir galeride sayaç, özelliğin aleyhine reklamdır.
-    Yerine **ilk üç karta sıra rozeti** (1·2·3), yalnız o kartın `useCount > 0` olduğunda: sıfırdayken sıra
-    sadece en-yeni-öncedir, madalya kurgu olurdu.
+    Yerine **ilk üç karta sıra rozeti** (1·2·3), yalnız `useCount > 0` **ve yalnız `Tümü` görünümünde**:
+    rozet sırayı listeden okur, oysa kullanıma göre sıralanan tek görünüm odur — diğer ikisinde "en çok
+    kullanılan" etiketini `UseCount`'a hiç bakmamış bir sıralamaya dayandırırdı.
 - **Küratörlük ekranı** (`/platform/ai-studio-inspirations`, sınıf `AiStudioInspirationAdmin` — tenant
   bileşeninden farklı ad, import'lar belirsizleşmesin): tablo düzeni, çünkü iş satırlar arası köken/kullanım
-  taramaktır. Küçük resim, başlık, sahne, kullanım sayısı, kaynak kiracı + asset id, yayın anahtarı,
-  düzenle/sil.
-- **Promote diyaloğu** (`library/promote-dialog`) — tek tüketicisi olduğu için `shared/` değil kütüphanenin
-  yanında. Başlık + iç not + **serbest metin gözden geçirme alanı**.
+  taramaktır. Sıra, küçük resim, başlık, sahne, kullanım sayısı, kaynak kiracı + asset id, yayın anahtarı,
+  düzenle/sil. Liste **küratörün sırasıyla** açılır: sırayı atadığın ekran onu gösteren ekran olmalı, yoksa
+  "bunu 2 yap" numaranın tarif etmediği bir listeye yazılır. Sürükle-bırak yok — tablo lazy ve sayfalı,
+  sayfalar arası sürükleme çalışmaz.
+- **Promote diyaloğu yoktur** — buton tek tıkta ekler. Diyalogun tek sebebi serbest metin alanıydı; o metin
+  artık aynen taşınıyor ve başlık, not, sıra ile birlikte küratörlük ekranından düzenleniyor — kartı görerek.
 
 ---
 

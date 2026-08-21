@@ -31,20 +31,6 @@ namespace KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 /// </summary>
 public sealed class AiStudioInspiration : FullAuditableEntity<int>
 {
-    /// <summary>
-    /// How far back the gallery's "recently added" view reaches, measured from <c>Created</c>.
-    ///
-    /// <para><b>A rolling window, deliberately not a calendar month.</b> A month-based view empties itself at
-    /// 00:00 on the 1st and stays empty until the curator happens to promote something — so the one view whose
-    /// job is to show that the gallery is alive would be blank exactly when a new month's visitors arrive. A
-    /// rolling window has no such edge: what was visible yesterday is still visible today, minus a day.</para>
-    ///
-    /// <para>This view exists because a most-used ordering ossifies: the top rows are used because they are on
-    /// top and stay on top because they are used, so a newly curated look starts at zero uses, sorts last, and
-    /// is never seen. The window is the only surface where recency outranks popularity.</para>
-    /// </summary>
-    public static readonly TimeSpan RecentWindow = TimeSpan.FromDays(30);
-
     // ── The platform's own copy of the image ──────────────────────────────────
 
     /// <summary>Full S3 object key of the platform's copy (<c>ai-studio/inspirations/{guid}.webp</c>). A fresh
@@ -129,11 +115,29 @@ public sealed class AiStudioInspiration : FullAuditableEntity<int>
     /// history resolvable.</summary>
     public bool IsActive { get; set; } = true;
 
-    // There is deliberately NO manual sort column. It could only ever break ties in the most-used
-    // ordering, which is a job Id already does (newest first) without anyone maintaining absolute
-    // integers by hand — and the moment usage accrues it would stop affecting anything at all, leaving
-    // the curation screen with a control that silently does nothing. The levers that shape this gallery
-    // are UseCount, the RecentWindow view and IsActive; a fourth, hand-tended one earns nothing.
+    /// <summary>
+    /// The curator's own gallery position: 1-based, gap-free, and global across the whole gallery. The number
+    /// stored here IS the number the curation screen shows and the curator types — there is no separate display
+    /// position to keep in sync.
+    ///
+    /// <para><b>This column was dropped once and is back on different terms.</b> The earlier version could only
+    /// break ties underneath the most-used ordering, so the moment usage accrued it stopped affecting anything —
+    /// a control that silently did nothing. It is now the PRIMARY sort key of the gallery's "newest" view, where
+    /// nothing outranks it, and only a secondary key under <see cref="UseCount"/> in the default view. The
+    /// curator's ordering can therefore never become a no-op.</para>
+    ///
+    /// <para><b>It is also what keeps the gallery from ossifying</b> — the job a 30-day "recently added" window
+    /// used to do. A most-used ordering feeds on itself: the top rows are used because they are on top and stay
+    /// on top because they are used, so a newly curated look starts at zero uses, sorts last and is never seen.
+    /// Promotion writes the new row at position 1 and shifts the rest down, so the newest look leads the "newest"
+    /// view by default, with no window to age out of and no curator action required.</para>
+    ///
+    /// <para><b>Density is the invariant.</b> Promotion shifts every other row +1; moving a row renumbers the
+    /// block between its old and new position; deleting one closes the gap behind it. Every write is a single
+    /// set-based statement, so "position N" always means the Nth tile. A gallery of this size (tens to low
+    /// hundreds of rows) makes that far cheaper than the sparse-rank schemes built for million-row lists.</para>
+    /// </summary>
+    public int SortOrder { get; set; }
 
     // ── Usage ─────────────────────────────────────────────────────────────────
 

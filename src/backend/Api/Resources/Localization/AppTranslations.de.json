@@ -97,6 +97,7 @@
   "AiStudio.Inspiration.NotFound": "Diese Inspiration ist nicht mehr in der Galerie.",
   "AiStudio.Inspiration.AlreadyPromoted": "Dieses Bild ist bereits in der Inspirationsgalerie.",
   "AiStudio.Inspiration.NotShowcaseTenant": "Dieses Bild gehört einem anderen Geschäft und kann nicht in die Galerie aufgenommen werden. Galerie-Kacheln zeigen auch das Quellfoto, daher können nur eigene Bilder veröffentlicht werden.",
+  "AiStudio.Inspiration.RecipeUnreadable": "Die zugrunde liegenden Daten dieser Inspiration können nicht gelesen werden, daher kann ihre Richtung nicht bearbeitet werden. Leeren Sie das Richtungsfeld, um die anderen Änderungen zu speichern.",
   "AiStudio.Direction.NotFound": "Szene mit dem Schlüssel '{0}' wurde nicht gefunden.",
   "AiStudio.Direction.Inactive": "Diese Szene ist nicht mehr aktiv.",
   "AiStudio.Render.Failed": "Das Bild konnte nicht erzeugt werden. Verbrauchtes Guthaben wird zurückerstattet; bitte versuchen Sie es erneut und melden Sie sich, falls es weiterhin auftritt.",

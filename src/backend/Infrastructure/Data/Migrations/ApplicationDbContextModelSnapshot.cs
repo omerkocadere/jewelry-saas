@@ -573,6 +573,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<long>("Seed")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
                     b.Property<int?>("SourceAssetId")
                         .HasColumnType("int");
 

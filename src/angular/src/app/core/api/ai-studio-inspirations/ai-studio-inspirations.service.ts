@@ -123,22 +123,22 @@ function filterParams(
 export class AiStudioInspirationsService {
   private readonly http = inject(HttpClient);
   /**
-   * @summary Browse the curated inspiration gallery (paged, most-used first)
+   * @summary Browse the curated inspiration gallery (paged; all, newest or favorites)
    */
   getInspirations<TData = PaginatedListOfAiStudioInspirationDto>(
-    params?: GetInspirationsParams,
+    params: GetInspirationsParams,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
   getInspirations<TData = PaginatedListOfAiStudioInspirationDto>(
-    params?: GetInspirationsParams,
+    params: GetInspirationsParams,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
   getInspirations<TData = PaginatedListOfAiStudioInspirationDto>(
-    params?: GetInspirationsParams,
+    params: GetInspirationsParams,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
   getInspirations<TData = PaginatedListOfAiStudioInspirationDto>(
-    params?: GetInspirationsParams,
+    params: GetInspirationsParams,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));

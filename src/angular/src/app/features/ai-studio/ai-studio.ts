@@ -28,6 +28,7 @@ import type { ApiProblem } from '@core/interceptors/error/http-utils';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
+import { createBusyTracker } from '@shared/utils/busy-tracker';
 import {
   compressImageToWebp,
   IMAGE_MAX_COUNT,
@@ -314,7 +315,8 @@ export class AiStudio {
 
   // ── One-click link / replace ("değiştir") state ──
   /** Asset currently being linked (blocks double submits); null when idle. */
-  protected readonly linkingAssetId = signal<number | null>(null);
+  private readonly linkTracker = createBusyTracker<number>();
+  protected readonly linkingAssetId = this.linkTracker.busyId;
   /** Assets already copied into the product's gallery this session — their button turns into a check. */
   protected readonly linkedAssetIds = signal<ReadonlySet<number>>(new Set());
   protected readonly replaceDialogVisible = signal(false);
@@ -355,31 +357,30 @@ export class AiStudio {
       return;
     }
 
-    this.linkingAssetId.set(asset.id);
-    // Only the request sits in the try. `onLinked` runs after it, outside — this catch answers exactly one
-    // HTTP code and silently drops everything else, so a throw from the success path (a `.value()` read on an
-    // errored resource, say) would vanish with no toast and no console entry.
-    let images: ProductImageDto[];
-    try {
-      images = await lastValueFrom(this.aiClient.linkAssetToProduct(asset.id, { productId }));
-    } catch (err: unknown) {
-      // The local count was stale (an image landed from another tab) — the backend 409 is authoritative:
-      // refresh the gallery and fall into the replace flow. Other errors are toasted by the interceptor.
-      // `code` sits at the top of the problem body (`CustomResults.BuildExtensions`), not under
-      // `errors` — that key only exists on validator failures, and is an object, never an array.
-      if (
-        err instanceof HttpErrorResponse &&
-        (err.error as ApiProblem | null)?.code === 'AiStudio.Link.ProductImageLimitReached'
-      ) {
-        this.productResource.reload();
-        this.openReplaceDialog(asset);
+    // Only the request runs inside the tracker. `onLinked` runs after it, outside — this catch answers exactly
+    // one HTTP code and silently drops everything else, so a throw from the success path (a `.value()` read on
+    // an errored resource, say) would vanish with no toast and no console entry. `images` staying unset is what
+    // tells the code below that the catch branch ran, standing in for the early `return` a plain try/catch used.
+    let images: ProductImageDto[] | undefined;
+    await this.linkTracker.run(asset.id, async () => {
+      try {
+        images = await lastValueFrom(this.aiClient.linkAssetToProduct(asset.id, { productId }));
+      } catch (err: unknown) {
+        // The local count was stale (an image landed from another tab) — the backend 409 is authoritative:
+        // refresh the gallery and fall into the replace flow. Other errors are toasted by the interceptor.
+        // `code` sits at the top of the problem body (`CustomResults.BuildExtensions`), not under
+        // `errors` — that key only exists on validator failures, and is an object, never an array.
+        if (
+          err instanceof HttpErrorResponse &&
+          (err.error as ApiProblem | null)?.code === 'AiStudio.Link.ProductImageLimitReached'
+        ) {
+          this.productResource.reload();
+          this.openReplaceDialog(asset);
+        }
       }
-      return;
-    } finally {
-      this.linkingAssetId.set(null);
-    }
+    });
 
-    this.onLinked(asset.id, this.t('aiStudio.product.linked'), images);
+    if (images) this.onLinked(asset.id, this.t('aiStudio.product.linked'), images);
   }
 
   private openReplaceDialog(asset: AiStudioAssetDto): void {

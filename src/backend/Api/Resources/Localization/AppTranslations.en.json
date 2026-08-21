@@ -97,6 +97,7 @@
   "AiStudio.Inspiration.NotFound": "This inspiration is no longer in the gallery.",
   "AiStudio.Inspiration.AlreadyPromoted": "This image is already in the Inspiration Gallery.",
   "AiStudio.Inspiration.NotShowcaseTenant": "This image belongs to another store and cannot be added to the gallery. Gallery tiles also show the source photo, so only your own images can be published.",
+  "AiStudio.Inspiration.RecipeUnreadable": "This inspiration's underlying data can't be read, so its direction can't be edited. Clear the direction field to save the other changes.",
   "AiStudio.Direction.NotFound": "Scene '{0}' was not found.",
   "AiStudio.Direction.Inactive": "This scene is not active.",
   "AiStudio.Render.Failed": "The image could not be generated. Any credits used are refunded; please try again, and let us know if it keeps happening.",

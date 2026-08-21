@@ -6,6 +6,7 @@ import { form } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai-studio-inspirations.service';
 import type { AiStudioInspirationDto, GetInspirationsParams } from '@core/api/models';
+import { AiStudioInspirationView } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { InfiniteScroll, TableState } from '@core/ui';
@@ -28,9 +29,18 @@ const PAGE_SIZE = 24;
  * rather than in the filter criteria: "clear filters" should not throw the jeweler back to another view, and
  * choosing a view should not light up the active-filter badge.
  *
- * `recent` exists because a most-used ordering ossifies — see `AiStudioInspiration.RecentWindow`.
+ * `recent` exists because a most-used ordering ossifies: a newly curated look starts at zero uses and would
+ * never surface. It shows the whole gallery in the curator's own order — no date window, and none needed, since
+ * promotion writes each new inspiration to position 1.
  */
 type GalleryMode = 'all' | 'recent' | 'favorites';
+
+/** The three tabs are exactly the API's three views; this is the whole mapping. */
+const VIEW_BY_MODE: Record<GalleryMode, AiStudioInspirationView> = {
+  all: AiStudioInspirationView.All,
+  recent: AiStudioInspirationView.Newest,
+  favorites: AiStudioInspirationView.Favorites,
+};
 
 /**
  * The curated inspiration gallery, as a jeweler sees it: exemplar renders the platform has picked
@@ -128,18 +138,13 @@ export class AiStudioInspirations {
       debounceMs: 200,
       clear: () => this.criteria.set(AiStudioInspirations.filterDefaults()),
       // `params` runs in a reactive computed, so reading the view signal here is all it takes to refetch
-      // when the view changes — no manual reload(). An inactive flag is `undefined`, not `false`: the
-      // generated params type is `boolean | undefined`, and undefined is what drops the key from the query
-      // string entirely rather than sending `FavoritesOnly=false`.
-      params: (f, page): GetInspirationsParams => {
-        const mode = this.mode();
-        return {
-          ...page,
-          CreativeDirectionKey: f.creativeDirectionKey,
-          FavoritesOnly: mode === 'favorites' ? true : undefined,
-          RecentOnly: mode === 'recent' ? true : undefined,
-        };
-      },
+      // when the view changes — no manual reload(). One `View` rather than a pair of booleans: the tabs are
+      // mutually exclusive, and two flags could describe combinations no tab can reach.
+      params: (f, page): GetInspirationsParams => ({
+        ...page,
+        CreativeDirectionKey: f.creativeDirectionKey,
+        View: VIEW_BY_MODE[this.mode()],
+      }),
       // Toast suppressed — the grid renders the failure inline, so the global handler would hit the
       // user a second time for one failed page.
       fetch: (params) =>
@@ -167,8 +172,11 @@ export class AiStudioInspirations {
     this.mode.set(next);
   }
 
-  /** The way out of an empty `recent` or `favorites` view. */
+  /** The way out of an empty `recent` or `favorites` view. Clears the scene filter too, not just the view —
+   *  `all` and `recent` share the same underlying set (only the ordering differs), so a scene filter narrowing
+   *  that set to nothing would otherwise survive the switch and land on the identical empty grid. */
   protected showAll(): void {
+    this.criteria.set(AiStudioInspirations.filterDefaults());
     this.setMode('all');
   }
 
