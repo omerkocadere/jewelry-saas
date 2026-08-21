@@ -122,11 +122,11 @@ Her ürün fotoğrafı yüklenirken sistem EXIF (konum/kişisel veri) temizler, 
 
 Kuyumcunun telefonla çektiği tek ürün fotoğrafından, yapay zekâ ile kanal ve tarza göre hazır profesyonel görseller üretir.
 
-**Nasıl çalışır:** Fotoğraf yüklenir (ya da stoktaki üründen tek tıkla seçilir). Kuyumcu sahne galerisinden bir sahne ve yayın kanalı seçer; sistem 2–4 varyasyon üretir. Sahne, zemin ve ışık değişirken ürün kimliği (metal rengi, taş dizilimi, form) korunur. Yayımlanacak varyasyonu kuyumcu seçer.
+**Nasıl çalışır:** Fotoğraf yüklenir (ya da stoktaki üründen tek tıkla seçilir). Kuyumcu aynı ekranda yayın kanalını, **kaç varyasyon istediğini (2–4)** ve sahne galerisinden bir sahneyi seçer; **üretim yaklaşık 2 dakika sürer.** Sahne, zemin ve ışık değişirken ürün kimliği (metal rengi, taş dizilimi, form) korunur. Yayımlanacak varyasyonu kuyumcu seçer.
 
 Ayrı bir arka plan silme adımı yoktur: ürün korunur, ürün dışındaki her şey yeniden üretilir.
 
-**Sahne galerisi — 10 hazır sahne:** beyaz fon · sakin stüdyo · mermer & taş · kadife & kumaş · takı kutusu · karanlık & dramatik · cesur renk · doğal & botanik · dergi karesi · beni şaşırt.
+**Sahne galerisi — 10 hazır sahne:** beyaz fon · sakin stüdyo · mermer & taş · kadife & kumaş · takı kutusu · karanlık & dramatik · cesur renk · doğal & botanik · dergi karesi · beni şaşırt. Her sahne karosunun kapağında **o sahneden üretilmiş gerçek bir örnek** durur; kuyumcu seçmeden önce nasıl bir sonuç alacağını görür.
 
 Sahne **donmuş bir şablon değildir**: her üretimde model o sahneyi yeniden yorumlar ve bir setin kareleri sahne fikri, zemin, ışık ve renk ekseninde birbirinden ayrışır — kuyumcu tek seçimle birkaç farklı kare alır. İstenirse serbest metinle yönlendirilir ("arkaya palmiye ekle").
 
@@ -134,9 +134,9 @@ Sahne **donmuş bir şablon değildir**: her üretimde model o sahneyi yeniden y
 
 **Yayın kanalları — 4 format:** Instagram Feed (4:5), Story & Reels (9:16), Kare (1:1), Web Sitesi (16:9) — hepsi 2K.
 
-**Diğer:** indirme (ek ücret yok) · kütüphane (saklama/favori/ürüne bağlama/indirme) · "Bu tarzda üret" (beğenilen görselin sahne tarifini yeni ürüne uygula) · tek talimatla düzeltme ("kurdeleyi kaldır") ve 4K baskıya büyütme (1 kredi) · her yeni hesaba bir kez 100 ücretsiz AI Studio kredisi · devamında prepaid kredi (abonelikten bağımsız, süresiz; 1 kredi = 1 varyasyon, kredi yalnızca teslim edilen görsel için düşer).
+**Diğer:** indirme (ek ücret yok) · kütüphane (saklama/favori/ürüne bağlama/indirme) · "Bu tarzda üret" (beğenilen görselin sahne tarifini yeni ürüne uygula) · tek talimatla düzeltme ("kurdeleyi kaldır") ve 4K baskıya büyütme (1 kredi) · her yeni hesaba bir kez 100 ücretsiz AI Studio kredisi · devamında prepaid kredi (abonelikten bağımsız, yüklendiği günden itibaren 365 gün geçerli; 1 kredi = 1 varyasyon, kredi yalnızca teslim edilen görsel için düşer).
 
-**Sınırlar:** sonuç yüklenen fotoğrafa bağlıdır — ışık yetersizse, açı yanlışsa ya da ürün çok detaylıysa çıktı bozulabilir. Girdi kusursuz olduğunda da model her seferinde aynı isabette çalışmaz; **çok varyasyonlu üretim ve yayımlanacak kareyi kuyumcunun seçmesi bu gerçeğin tasarım karşılığıdır.** Görseller çekilen açıya çok yakın açılarda üretilir ve fotoğrafta görünmeyen taraf uydurulmaz. Uygulama içinde çekim rehberi bulunur (açı, zemin, ışık, netlik).
+**Sınırlar:** sonuç yüklenen fotoğrafa bağlıdır — ışık yetersizse, açı yanlışsa ya da ürün çok detaylıysa çıktı bozulabilir. Girdi kusursuz olduğunda da model her seferinde aynı isabette çalışmaz; **çok varyasyonlu üretim ve yayımlanacak kareyi kuyumcunun seçmesi bu gerçeğin tasarım karşılığıdır.** Görseller çekilen açıya çok yakın açılarda üretilir ve fotoğrafta görünmeyen taraf uydurulmaz. Çok detaylı ürünler (yoğun telkari, üst üste binen zincirler, çok taşlı setler) en zorlanılan gruptur. Uygulama içinde çekim rehberi bulunur (açı, zemin, ışık, netlik); sitedeki tam hâli `/ai-studio/taki-fotografi-cekimi`.
 
 ### Raporlama & Analiz
 
@@ -176,7 +176,7 @@ Mevcut sisteminizden (Excel, başka yazılım, kâğıt kayıt) geçiş sizi yor
 
 #### Abonelik ve Deneme
 
-KuyumSmart **aylık $100 + KDV** ile ücretlendirilir ve ilk 2 kullanıcı hesabı pakete dahildir. Üçüncü hesaptan itibaren her ek kullanıcı hesabı aylık **$50 + KDV**'dir. Kullanıcı hesabı, sisteme kendi bilgileriyle giriş yapacak kişi için açılır; sistemi kullanmayacak personel için hesap gerekmez. Faturalandırılan birim açılan hesaptır, giriş sıklığı değildir. Şube ve ürün sayısı ayrıca ücretlendirilmez; tüm KuyumSmart yazılım özellikleri ile RFID sayım yazılımı aboneliğe dahildir. Her yeni hesaba bir kez **100 ücretsiz AI Studio kredisi** tanımlanır; sonraki AI Studio görsel üretim kredileri abonelikten ayrıdır. RFID donanımı, uyumlu yazıcı ve RFID kuyum etiketleri de abonelikten ayrıdır. Kurulum ve başlangıç eğitimi dahildir; uzun dönem taahhüt yoktur. Plan, ödeme ve iptal kendi panelinizdedir. Yeni işletmeler **30 gün ücretsiz deneme** ile başlar — kredi kartı istenmez. Deneme hesabı otomatik kayıtla açılmaz; talebin ardından ekip kısa bir görüşme yapar ve hesabı işletme için oluşturur.
+KuyumSmart **aylık $100 + KDV** ile ücretlendirilir ve ilk 2 kullanıcı hesabı pakete dahildir. Üçüncü hesaptan itibaren her ek kullanıcı hesabı aylık **$50 + KDV**'dir. Kullanıcı hesabı, sisteme kendi bilgileriyle giriş yapacak kişi için açılır; sistemi kullanmayacak personel için hesap gerekmez. Faturalandırılan birim açılan hesaptır, giriş sıklığı değildir. Şube ve ürün sayısı ayrıca ücretlendirilmez; tüm KuyumSmart yazılım özellikleri ile RFID sayım yazılımı aboneliğe dahildir. Her yeni hesaba bir kez **100 ücretsiz AI Studio kredisi** tanımlanır; sonraki AI Studio görsel üretim kredileri abonelikten ayrı prepaid paketlerle alınır: **Studio Starter 100 kredi / $35**, **Studio Plus 300 kredi / $75**, **Studio Pro 1000 kredi / $200** (KDV hariç). Yüklenen krediler **365 gün** geçerlidir. RFID donanımı, uyumlu yazıcı ve RFID kuyum etiketleri de abonelikten ayrıdır. Kurulum ve başlangıç eğitimi dahildir; uzun dönem taahhüt yoktur. Plan, ödeme ve iptal kendi panelinizdedir. Yeni işletmeler **30 gün ücretsiz deneme** ile başlar — kredi kartı istenmez. Deneme hesabı otomatik kayıtla açılmaz; talebin ardından ekip kısa bir görüşme yapar ve hesabı işletme için oluşturur.
 
 #### Çok Dil Desteği
 
