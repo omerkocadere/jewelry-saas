@@ -22,7 +22,8 @@
 >
   <!-- Balance breakdown. Not gated: this tab is the TENANT's credit home, and expiry is the one credit
        fact they can still act on — the Overview card quotes only the nearest one, so every lot lives
-       here or nowhere. Sorted soonest-first in the component, so the row that matters reads first. -->
+       here or nowhere. Soonest-first — the order `lots` trusts from the server (see its docblock in
+       credit-wallet.ts) — so the row that matters reads first. -->
   @if (lots().length) {
     <section>
       <h3 class="text-color mb-1 font-semibold">{{ t('aiStudioCredits.lotsTitle') }}</h3>

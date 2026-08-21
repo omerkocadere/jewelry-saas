@@ -177,12 +177,14 @@ export class SubscriptionView {
   protected readonly recordPaymentTab = RECORD_PAYMENT_TAB;
   protected readonly changePlanTab = CHANGE_PLAN_TAB;
   protected readonly actionsTab = ACTIONS_TAB;
-  /** Seeded from the link, then owned by the user — clicking a tab must not be undone by the URL it
-   *  arrived on. */
+  /** The template's own name for {@link AI_PLUS_TAB} — read only for the `p-tabpanel [value]` it names. */
   protected readonly aiPlusTab = AI_PLUS_TAB;
 
-  // `<number>` explicitly: inferred, the two constants narrow it to `0 | 6` and `onTabChange` can no
-  // longer write the value `p-tabs` hands back.
+  /**
+   * Seeded from the link, then owned by the user — clicking a tab must not be undone by the URL it
+   * arrived on. `<number>` explicitly: inferred, the two constants narrow it to `0 | 6` and
+   * `onTabChange` can no longer write the value `p-tabs` hands back.
+   */
   activeTab = linkedSignal<number>(() =>
     this.tab() === AI_PLUS_SLUG ? AI_PLUS_TAB : OVERVIEW_TAB,
   );

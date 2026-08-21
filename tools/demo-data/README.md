@@ -303,7 +303,8 @@ Ayrıntısı [bilinen tuzaklar](#bilinen-tuzaklar)da. Kısası: panelin günü U
 | 09:00 – 19:00 arası | iş saatleri, 09:00'dan o ana kadar — istenen görünüm |
 | 19:00'dan sonra | 09:00 – 19:00, tam iş günü |
 | 03:00 – 09:00 arası | 03:00'ten o ana kadar; sayılar doğru, saatler erken. Demo saatinde tekrar koş |
-| 00:00 – 03:00 arası | pencere yok, `50103` ile durur (yazmadan) |
+| 00:00 – 03:00 arası (03:00'ün kendisi hariç) | UTC günü henüz dönmedi — script hâlâ ÖNCEKİ UTC gününün (yerel takvimde "dün") 09:00–19:00'ına yazar, tam iş günü. Panelin "Bugün"ü de o UTC günü olduğu için bu doğru davranış, ama yerel saatle bakan biri tarihi "dün" sanır |
+| Tam 03:00 – 03:01 arası (~1 dakika) | UTC günü yeni döndü ve henüz pencere yok — `50103` ile durur (yazmadan). Bir dakika sonra tekrar dene |
 
 ### Değişmezler
 
