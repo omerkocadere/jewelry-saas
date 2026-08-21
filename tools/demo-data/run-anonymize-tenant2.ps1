@@ -19,10 +19,10 @@
     Hiçbir şey yazmaz; sadece hedefi ve mevcut durumu raporlar.
 
 .EXAMPLE
-    .\tools\demo-data\run-anonymize.ps1
+    .\tools\demo-data\run-anonymize-tenant2.ps1
 
 .EXAMPLE
-    .\tools\demo-data\run-anonymize.ps1 -Force
+    .\tools\demo-data\run-anonymize-tenant2.ps1 -Force
 #>
 [CmdletBinding()]
 param(
@@ -39,6 +39,8 @@ $repoRoot  = Split-Path -Parent (Split-Path -Parent $scriptDir)
 $envFile   = Join-Path $repoRoot 'src/backend/Api/.env'
 $sqlFile   = Join-Path $scriptDir '01-anonymize-tenant2.sql'
 
+. (Join-Path $scriptDir '_common.ps1')
+
 # Yazmayı beklediğimiz veritabanı. SQL dosyasının içindeki bariyerle aynı isim;
 # ikisi birden değişmedikçe yanlış hedefe gidilmez.
 $expectedDb = 'KuyumSmartTest'
@@ -47,45 +49,13 @@ foreach ($f in @($envFile, $sqlFile)) {
     if (-not (Test-Path $f)) { throw "Bulunamadi: $f" }
 }
 
-# --- sqlcmd ------------------------------------------------------------------
-$sqlcmd = (Get-Command sqlcmd -ErrorAction SilentlyContinue)?.Source
-if (-not $sqlcmd) {
-    throw 'sqlcmd bulunamadi. SQL Server Command Line Utilities kurulu olmali (mssql-tools).'
-}
-
-# --- .env icinden test baglantisi -------------------------------------------
-# UTF8 BOM'lu olabilir; -Raw + Regex ile tek satiri aliyoruz.
-$envText = Get-Content -Path $envFile -Raw -Encoding UTF8
-$match   = [regex]::Match($envText, '(?m)^ConnectionStrings__TestConnection\s*=\s*(.+?)\s*$')
-if (-not $match.Success) {
-    throw "ConnectionStrings__TestConnection $envFile icinde yok."
-}
-
-$cs = $match.Groups[1].Value.Trim().Trim('"')
-$parts = @{}
-foreach ($kv in $cs -split ';') {
-    # ToLowerInvariant, ToLower DEGIL. Makine Turkce kulturunde: 'User Id'.ToLower()
-    # 'user id' degil 'user ıd' verir (noktasiz i), anahtar eslesmez, betik sessizce
-    # Windows kimlik dogrulamasina duser ve "Cannot generate SSPI context" ile olur.
-    if ($kv -match '^\s*([^=]+?)\s*=\s*(.*)$') { $parts[$Matches[1].ToLowerInvariant()] = $Matches[2] }
-}
-
-function Get-Part([string[]] $keys) {
-    foreach ($k in $keys) { if ($parts.ContainsKey($k) -and $parts[$k]) { return $parts[$k] } }
-    return $null
-}
-
-$server   = Get-Part @('server', 'data source')
-$database = Get-Part @('database', 'initial catalog')
-$user     = Get-Part @('user id', 'uid')
-$password = Get-Part @('password', 'pwd')
-
-if (-not $server -or -not $database) { throw 'Baglanti dizesi sunucu/veritabani icermiyor.' }
-
-# Asil koruma. .env'de TestConnection prod'a cevrilmisse burada durur.
-if ($database -ne $expectedDb) {
-    throw "DURDURULDU: TestConnection '$database' veritabanini gosteriyor, '$expectedDb' bekleniyordu."
-}
+# --- sqlcmd + .env icinden test baglantisi ------------------------------------
+$sqlcmd = Resolve-DemoSqlcmd
+$conn   = Resolve-DemoConnection -EnvFile $envFile -EnvKeyName 'ConnectionStrings__TestConnection' -ExpectedDb $expectedDb
+$server   = $conn.Server
+$database = $conn.Database
+$user     = $conn.User
+$password = $conn.Password
 
 $auth = if ($user) { @('-U', $user, '-P', $password) } else { @('-E') }
 
@@ -139,13 +109,7 @@ if (-not $Force) {
 }
 
 # --- Calistir ----------------------------------------------------------------
-# `-f 65001` yalnizca klasik ODBC sqlcmd icin. Go tabanli sqlcmd (`sqlcmd` v1.x, `--version`
-# destekler) `-f`'i hic tanimiyor ve `'f': Unknown Option` ile duser; girdiyi zaten UTF-8 okudugu
-# icin bayraga ihtiyaci da yok — olcduk, `ÇĞİÖŞÜ` bayraksiz bozulmadan gidip geliyor.
-$null = & $sqlcmd '--version' 2>&1
-$isGoSqlcmd = $LASTEXITCODE -eq 0
-$global:LASTEXITCODE = 0
-
+$isGoSqlcmd = Test-DemoGoSqlcmd $sqlcmd
 $codepage = if ($isGoSqlcmd) { @() } else { @('-f', '65001') }
 $runArgs = $common + $codepage + @('-W', '-s', '|', '-i', $sqlFile)
 & $sqlcmd @runArgs
@@ -164,7 +128,8 @@ Write-Host 'Sonraki adimlar:' -ForegroundColor Yellow
 Write-Host '  - Yukaridaki listede yeni giris e-postalari var; sifreler degismedi.'
 Write-Host '  - .claude/settings.local.json icindeki KUYUMSMART_TEST_EMAIL tenant 2''ye'
 Write-Host '    isaret ediyorsa guncelle.'
-Write-Host '  - Backend rapor sorgularini onbellege aliyor. Dogrudan SQL yazmak onbellegi'
-Write-Host '    dusurmez — ekranda eski degerler gorursen backend''i yeniden baslat.'
+Write-Host '  - Backend rapor sorgularini onbellege aliyor ve dogrudan SQL yazmak onbellegi'
+Write-Host '    dusurmez. Beklersen en fazla 10 dk icinde tazelenir (L1 in-process TTL);'
+Write-Host '    hemen gormek istersen backend''i yeniden baslat.'
 
 # Turkce karakterler konsolda bozuk gorunebilir (kod sayfasi); veritabaninda dogru.

@@ -1,18 +1,32 @@
-# Demo veri — dokümantasyon ekran görüntüleri için
+# Demo veri
 
-**KuyumSmartTest** üzerindeki **tenant 2**'yi ekran görüntüsü alınabilir hâle getirir: gerçek
-kimliği siler ve rapor ekranlarının hepsini anlamlı veriyle doldurur.
+Üç araç. Gerçek kuyumcu verisini test DB'de anonimleştirir, prod'daki demo tenant'ına kopyalar, ve
+her demo gününde "Bugün" kartlarını doldurur.
 
-Prod'dan test'e her yeni yedek aldığında bunu çalıştır.
+| Ne yapmak istiyorsun | Araç | Hedef DB / tenant |
+| --- | --- | --- |
+| Prod'dan test'e yeni yedek aldım, ekran görüntüsü alacağım | `run-anonymize-tenant2.ps1` → `01-anonymize-tenant2.sql` | **KuyumSmartTest** / 2 |
+| Anonim veriyi canlı demo tenant'ına taşıyacağım | `CloneToTenant1` (.NET) | **KuyumSmart** / 1 |
+| Bugün demo var, panelin "Bugün" kartları boş | `run-today-tenant1.ps1` → `02-today-tenant1.sql` | **KuyumSmart** / 1 |
+
+Üçünün de ortak kuralları:
+
+- Bağlantıyı **`src/backend/Api/.env`'den** okur (`TestConnection` / `ProdConnection`). Elle
+  bağlantı dizesi girilmez — yanlış veritabanına yazma yolu böyle kapanır.
+- **Hedef DB adını iki ayrı yerde** doğrular: `.ps1`/C# bağlantı dizesine, SQL de `DB_NAME()`'e
+  bakar. İkisi birden değişmedikçe yanlış hedefe gidilmez.
+- **Tek transaction.** Sondaki değişmezlerden biri tutmazsa hiçbir şey yazılmaz.
+- Rastgelelik yalnızca `Product.Id` hash'inden (`HASHBYTES`; `NEWID()` yok) — tekrar
+  çalıştırılabilir.
 
 ```powershell
-.\tools\demo-data\run-anonymize.ps1          # onay sorar
-.\tools\demo-data\run-anonymize.ps1 -Force   # sormaz
-.\tools\demo-data\run-anonymize.ps1 -WhatIfOnly   # sadece hedefi ve mevcut durumu yazar
+.\tools\demo-data\run-anonymize-tenant2.ps1               # onay sorar
+.\tools\demo-data\run-anonymize-tenant2.ps1 -Force        # sormaz
+.\tools\demo-data\run-anonymize-tenant2.ps1 -WhatIfOnly   # sadece hedefi ve mevcut durumu yazar
 ```
 
-`.ps1`, bağlantıyı `src/backend/Api/.env` → `ConnectionStrings__TestConnection`'dan okur ve
-sqlcmd'yi doğru bayraklarla çağırır. Elle bağlantı dizesi girilmez.
+Aşağısı: [anonimleştirme](#neden) · [tenant 1'e kopyalama](#tenant-1e-kopyalama--clonetotenant1) ·
+[bugünü doldur](#bugünü-doldur--run-today-tenant1ps1) · [bilinen tuzaklar](#bilinen-tuzaklar)
 
 ---
 
@@ -78,9 +92,8 @@ sqlcmd'yi doğru bayraklarla çağırır. Elle bağlantı dizesi girilmez.
   değil (sayım özeti tutuyor), o yüzden bir yeri kırmaz. Çevrilen ürüne satıcı, para birimi ve
   mevcut satışların gram başı ortalamasından türetilmiş bir fiyat yazılır.
 
-Ayarlamak istersen dosyanın başındaki `@MaxStockAge`, `@MoveShare`, `@KeepSellers`,
-`@TodaySales`, `@SalesFrom` ve
-`@Cov` / `@MonthW` tabloları.
+Ayarlamak istersen hepsi dosyanın başında: `@MaxStockAge`, `@MoveShare`, `@KeepSellers`,
+`@TodaySales`, `@TodayLeadEvery`, `@SalesFrom`, `@StockFrom`, ve `@Cov` / `@MonthW` tabloları.
 
 ---
 
@@ -88,10 +101,14 @@ Ayarlamak istersen dosyanın başındaki `@MaxStockAge`, `@MoveShare`, `@KeepSel
 
 - **`KuyumSmartTest` dışında çalışmaz.** İki ayrı yerde kontrol var: `.ps1` bağlantı dizesindeki
   veritabanı adına bakar, SQL de ilk satırda `DB_NAME()`'e. Prod aynı sunucuda (`KuyumSmart`).
-- **Tek transaction.** Sonda dokuz değişmez kontrolü var — `SoldAt >= Created`, geleceğe tarih yok,
-  ürün sayısı değişmemiş, `State` ile `SoldAt` tutarlı, en uzun bekleme istenen gün sayısında,
-  e-posta çakışması yok. Biri bile tutmazsa hiçbir değişiklik kalmaz. Bu bir kez gerçekten işe
-  yaradı: `QUOTED_IDENTIFIER` hatasında veri el değmeden kaldı.
+- **Tek transaction.** Commit öncesi **14 değişmez** (`50010`–`50025`): `SoldAt >= Created`,
+  geleceğe tarih yok, pencere öncesine düşen `Created` yok, ürün sayısı değişmemiş, `State` ile
+  `SoldAt` tutarlı (iki yön ayrı ayrı), en uzun bekleme istenen gün sayısında, kalan satıcı sayısı
+  `@KeepSellers`'ı aşmıyor, bugüne satış düşmüş, bugünün birincisi tek adetle birinci değil,
+  birincinin sepeti tek kategoriden değil, eski e-posta/kullanıcı adı kalmamış, aynı e-posta iki
+  kullanıcıya verilmemiş, yeni e-posta başka tenant'la çakışmıyor. Biri bile tutmazsa hiçbir
+  değişiklik kalmaz. Bu bir kez gerçekten işe yaradı: `QUOTED_IDENTIFIER` hatasında veri el
+  değmeden kaldı.
 - **Yedek almaz.** Bilinçli: test DB istenildiğinde prod'dan yeniden alınıyor.
 - **Tekrar çalıştırılabilir.** Rastgelelik yalnızca `Product.Id`'den ve dosyadaki sabitlerden
   türetilir (`HASHBYTES`; `NEWID()` yok).
@@ -110,8 +127,24 @@ Ayarlamak istersen dosyanın başındaki `@MaxStockAge`, `@MoveShare`, `@KeepSel
 
 ## Bilinen tuzaklar
 
-**Panel eski veriyi gösteriyor.** Backend rapor sorgularını önbelleğe alıyor (`CacheTags`) ve
-doğrudan SQL yazmak önbelleği düşürmez. **Koşudan sonra backend'i yeniden başlat.**
+**"Bugün" UTC günüdür, yerel gün değil.** `SalesCalendar.cs` → `Today =
+DateOnly.FromDateTime(now.UtcDateTime)`, `DayStartUtc` o günün UTC gece yarısı. **+03:00'da bu yerel
+saat 03:00 demek:** 01:00'e yazılan bir satış panelde *düne* düşer. `01`'de bu hiç görünmüyor çünkü
+saatler zaten 09–19 arasında; `02` yazılırken tam bu sınıra çarpıldı ve koşu `50112` ile geri
+alındı. Buraya yeni bir tarih adımı eklersen tabanı yerel gece yarısı değil **UTC gece yarısı** al.
+
+**Panel eski veriyi gösteriyor.** Rapor sorguları önbellekli (`CacheTags`) ve doğrudan SQL yazmak
+önbelleği düşürmez. Üç seçenek var, en ucuzu beklemek:
+
+| Seçenek | Süre / maliyet |
+| --- | --- |
+| Bekle | **En fazla 10 dk.** Redis kayıtlı değil, yani sadece L1 (in-process) var ve `HybridCacheService` L1'i `min(ttl, 10 dk)` ile sınırlıyor. Panel istatistikleri 5 dk |
+| SuperAdmin > Önbellek ekranı, etiketi temizle | Anında, yalnızca o tenant |
+| Backend'i yeniden başlat | Anında, ama tüm tenantların önbelleğini düşürür — prod'da gereksiz |
+
+Sorgu başına `Expiration`: satış raporu 15 dk, panel istatistikleri 5 dk, tenant raporu belirtilmemiş
+(varsayılan). **Ama üçünde de fiilî bayatlık L1 sınırı yüzünden 10 dk'yı geçmiyor** — 15 dk yazan
+değeri L2 (Redis) TTL'i olarak okumak lazım ve L2 kurulu değil.
 
 **Giriş adresleri değişir** (şifreler aynı kalır); script sonunda listeyi basar.
 `.claude/settings.local.json` içindeki `KUYUMSMART_TEST_EMAIL` tenant 2'ye işaret ediyorsa
@@ -122,7 +155,7 @@ güncelle. Eski adresle birkaç kez denemek hesabı kilitler — script kilidi h
 | Bayrak | Neden |
 | --- | --- |
 | `-I` | `QUOTED_IDENTIFIER ON`. sqlcmd bunu varsayılan **kapalı** açar ve `Products` üzerinde filtreli index'ler var — kapalıyken her `UPDATE` `Msg 1934` ile düşer. Dosyanın içine `SET` yazmak çözmez: bu ayar batch ayrıştırılırken okunur ve dosya tek batch. |
-| `-f 65001` | Dosya UTF-8; Türkçe karakterler bozulmasın. |
+| `-f 65001` | Dosya UTF-8; Türkçe karakterler bozulmasın. **Yalnızca klasik ODBC sqlcmd için** — Go tabanlı sqlcmd bu bayrağı tanımıyor ve `'f': Unknown Option` ile düşüyor, girdiyi zaten UTF-8 okuduğu için ihtiyacı da yok. `.ps1` `--version` ile hangisi olduğunu anlayıp bayrağı ona göre veriyor. |
 | `-b` | Hata olursa sqlcmd sıfırdan farklı dönsün. |
 
 **Konsolda Türkçe bozuk görünebilir** (`Çarşı` → `Çarsi`) — kod sayfası sorunu, veritabanına doğru
@@ -150,8 +183,9 @@ dotnet run --project tools/demo-data/CloneToTenant1 -- --commit    # yazar (EVET
 dotnet run --project tools/demo-data/CloneToTenant1 -- --undo      # son koşuyu geri alır
 ```
 
-Önce bu klasördeki `run-anonymize.ps1`'i çalıştır: kopyalanan tarihler kaynaktaki ne ise odur, o
-gün "Bugün" kartlarının dolu gelmesi buna bağlı.
+Önce bu klasördeki `run-anonymize-tenant2.ps1`'i çalıştır: kopyalanan tarihler kaynaktaki ne ise odur, o
+gün "Bugün" kartlarının dolu gelmesi buna bağlı. **Ertesi gün ve sonrası için klonu yenilemeye
+gerek yok** — aşağıdaki `run-today-tenant1.ps1` yeter.
 
 **Neden ayrı bir .NET aracı, neden tek bir SQL script değil.** İki bağımsız sebep:
 
@@ -173,7 +207,7 @@ gün "Bugün" kartlarının dolu gelmesi buna bağlı.
 | `SoldByUserId` + `SoldByUserFullName` | Kaynak satıcılar **satış sayısına göre** hedef kullanıcılara. Düz Id sırası en çok satan kişiyi bir cihaz hesabına bağlıyordu |
 | `CreatedBy` / `LastModifiedBy` / `DeletedBy` | Aynı eşleme — kaynak tenant'ın user id'leri prod'a sızmasın |
 | `CustomBarcode` | `null`'lanır |
-| Kalan 25 kolon | Birebir. İki şema 34/34 kolon, fark yok |
+| Kalan 23 kolon | Birebir. İki şema 34/34 kolon, fark yok — üstteki 11 satır dışındaki her şey aynen taşınır |
 
 `Categories` **global** ve iki veritabanında Id/Code/Name birebir aynı — kategori eşlemesi yok.
 
@@ -182,10 +216,11 @@ gün "Bugün" kartlarının dolu gelmesi buna bağlı.
 - Bağlantılar `.env`'den; hedef DB adı `KuyumSmart` değilse durur. Kaynak bağlantıya tek bir yazma
   ifadesi gitmez.
 - **Salt ekleme.** Mevcut hiçbir satır `UPDATE`/`DELETE` edilmez.
-- Tek transaction + commit öncesi 11 değişmez: eklenen satır sayısı, aralıkta başka tenant yok,
-  **diğer tenantların ürün sayısı değişmemiş**, tenant içi kod tekrarı yok, `ShortCode` tekrarı yok,
-  her ürün hedef tenant'ın mağazasında, her satıcı hedef tenant'ın kullanıcısı, `SoldAt >= Created`,
-  geleceğe tarih yok, `State` ile `SoldAt` tutarlı. Biri tutmazsa hiçbir değişiklik kalmaz.
+- Tek transaction + commit öncesi **11 değişmez** (`CloneWriter.cs`): eklenen satır sayısı, aralıkta
+  başka tenant yok, **diğer tenantların ürün sayısı değişmemiş**, hedef tenant toplam ürün sayısı,
+  tenant içi kod tekrarı yok, `ShortCode` tekrarı yok, her ürün hedef tenant'ın mağazasında, her
+  satıcı hedef tenant'ın kullanıcısı, `SoldAt >= Created`, geleceğe tarih yok, `State` ile `SoldAt`
+  tutarlı. Biri tutmazsa hiçbir değişiklik kalmaz.
 - `SqlBulkCopy` `CheckConstraints` ile koşar — varsayılan olarak FK kontrollerini **atlar**, açık
   bırakmak yanlış bir `StoreId`/`CategoryId`'nin sessizce yazılmasını önler.
 - **Geri alınabilir.** Yazılan Id aralığı `.clone-tenant1-state.json`'a (git-ignored) kaydedilir;
@@ -193,8 +228,9 @@ gün "Bugün" kartlarının dolu gelmesi buna bağlı.
 
 ### Koşudan sonra
 
-Önbellek. Doğrudan SQL yazmak `CacheTags`'i düşürmez, ama **backend'i yeniden başlatmaya gerek
-yok** — SuperAdmin'in etiket bazlı temizliği yeter ve diğer tenantlara dokunmaz:
+Önbellek. **Backend'i yeniden başlatmaya gerek yok** — beklersen 10 dk içinde kendiliğinden
+tazelenir (bkz. [bilinen tuzaklar](#bilinen-tuzaklar)). Hemen görmek gerekiyorsa SuperAdmin'in
+etiket bazlı temizliği yeter ve diğer tenantlara dokunmaz:
 
 ```
 DELETE /api/CacheManagement/tags/t:1:tenant-report
@@ -210,3 +246,90 @@ aynı üç etiket temizlenebilir.
 Ürün görselleri (`ProductImages` satırları + S3 nesneleri) ve `InventoryStocks`. S3 anahtarı
 `product-images/{tenantId}/{productId}/{imageId}` biçiminde, yani satırları kopyalamak tenant 1
 ürünlerini tenant 2'nin nesnelerine bağlardı — gerçek bir S3 kopyası gerekiyor.
+
+---
+
+## Bugünü doldur — `run-today-tenant1.ps1`
+
+Klon tarihleri kaynaktan birebir kopyalar, yani tenant 1'in **"Bugün" kartları yalnızca klonun
+atıldığı gün** dolu gelir. Ertesi gün panelin nabız şeridi sıfırlanır. Bu script klonu yeniden
+atmadan bugünü doldurur — canlı demodan hemen önce çalıştır.
+
+**İki ayrı seri, iki ayrı adım.** Nabız şeridi "Satılan has altın"ı `SoldAt`'tan, "Eklenen has
+altın"ı `Created`'dan okuyor. Satışı bugüne taşımak eklenen kartını **doldurmuyor** — ölçüldü, giriş
+serisi klon gününde duruyor ve ertesi gün kart bomboş.
+
+```powershell
+.\tools\demo-data\run-today-tenant1.ps1              # onay sorar
+.\tools\demo-data\run-today-tenant1.ps1 -Force       # sormaz
+.\tools\demo-data\run-today-tenant1.ps1 -WhatIfOnly  # sadece mevcut durumu yazar
+```
+
+Bağlantıyı `.env` → `ConnectionStrings__ProdConnection`'dan okur; hedef DB adı `KuyumSmart` değilse
+durur (SQL içinde ikinci kilit var).
+
+**Satır eklemez, üretmez.** İkisi de mevcut satırların tarihini kaydırır:
+
+| Adım | Ne taşır | Nereden | Hedef |
+| --- | --- | --- | --- |
+| 2–4 | `SoldAt` + satıcı | son 14 günün satışları | `@TodaySales` = 10 adet |
+| 5 | `Created` (+ `LastModified`) | son 14 günün **satılmamış** stoğu | `@TodayIntake` = 20 adet **ve** ≥ `@TodayIntakeGramsMin` = 70 gr |
+
+Satış kaynağı 90 günlük yeterlilik penceresinin içinde kaldığı için stok yeterliliği tablosu kaymaz.
+Giriş kaynağı bilerek dar — en taze satılmamış stok — ki "stok yaşı" kovaları ve "en uzun bekleyen
+ürünler" listesi bozulmasın. Ölçüldü: koşudan sonra kovalar (340/258/270/402) ve en uzun bekleme
+(385 gün) birebir aynı kaldı.
+
+**Girişte neden iki hedef birden.** Kart gram basıyor ama seri adet de çizdiriyor, ve havuzun
+dağılımı çarpık: 159 adet 14 ayar ortalama 1,96 gr, 26 adet 22 ayar ortalama 14,5 gr. Sadece adet
+hedeflenince hash sırası hafifleri öne çekip 22 parçayı 29 gr'da bıraktı — haftanın en zayıfı.
+Sadece gram hedeflenince 5 parça 70 gr ediyor ve gün adet serisinde bomboş görünüyor. Bu yüzden
+adım 5 iki kotalı: önce gram tabanını taşıyan ağır parçalar, sonra adet tamamlama.
+
+Ağır parçalar "en ağırı al" ile değil, **en ağır 12 içinden hash ile** seçiliyor: düz sıralama aynı
+bileziği her gün yeniden "bugün geldi" diye gösterirdi, çünkü parça satılmadığı için ertesi gün
+havuza geri düşüyor.
+
+**Tekrar çalıştırılabilir.** Sayılar yine hedefte kalır: üstüne eklemez, eksiği tamamlar. İkinci
+koşuda yalnızca saatler o ana kadarki pencereye yeniden yayılır.
+
+### "Bugün" UTC günüdür
+
+Ayrıntısı [bilinen tuzaklar](#bilinen-tuzaklar)da. Kısası: panelin günü UTC gününde başlıyor, yani
++03:00'da yerel 03:00'te. Script pencerenin tabanını buna göre alıyor — yerel gece yarısı değil.
+
+| Ne zaman koşarsan | Saatler nereye düşer |
+| --- | --- |
+| 09:00 – 19:00 arası | iş saatleri, 09:00'dan o ana kadar — istenen görünüm |
+| 19:00'dan sonra | 09:00 – 19:00, tam iş günü |
+| 03:00 – 09:00 arası | 03:00'ten o ana kadar; sayılar doğru, saatler erken. Demo saatinde tekrar koş |
+| 00:00 – 03:00 arası | pencere yok, `50103` ile durur (yazmadan) |
+
+### Değişmezler
+
+Tek transaction, sonda **11 kontrol** (`50110`–`50121`): ürün sayısı, satılmış ürün sayısı, bugünkü
+satış sayısı hedefi tutuyor, bugün eklenen has altın gram tabanının üstünde, giriş adedi hedef
+aralığında, giriş yapan satırda `LastModified >= Created`, geleceğe tarih yok, `SoldAt >= Created`,
+`State` ile `SoldAt` tutarlı, bugünün her satıcısı tenant 1'in kullanıcısı, ve **bugünün en çok
+satan kişisi berabere değil** (düz dağıtım "en çok satan kişi: 1 adet" gösteriyordu). Biri tutmazsa
+hiçbir değişiklik kalmaz.
+
+Gram kontrolü kartın kendi hesabıyla yapılıyor — `PureGrams` yalnızca `GramBased` + `Gold` + `Purity`
+dolu satırları topluyor, ayar katsayıları `Karat.cs`'teki tabloyla aynı. Adet tutup gramın sıfır
+çıkması mümkün; kart "20 parça eklendi, 0 gr" diye okunurdu.
+
+`Created`'ı ileri taşımak satırın eski `LastModified`'ını kendisinden önce bırakıyor — üründe
+"oluşturulmadan önce güncellenmiş" bir damga. Adım 5b damgayı `Created`'a eşitliyor; ilk koşuda tam
+olarak taşınan 22 satır bu duruma düşmüştü.
+
+`State` kontrolü bilerek dar: `State = 4 → tarih var` ve `State = 1 → tarih yok`. "`State <> 4` ise
+`SoldAt` boş olmalı" **yanlış** olurdu — satılmış bir ürün çöpe atılınca `State` 4'ten 3'e geçiyor
+ama satış bilgisi duruyor, `GetSalesReportQuery` bunu açıkça istiyor. Tenant 1'de bu şekilde 352
+meşru satır var.
+
+### Koşudan sonra
+
+Beklemek yeterli: **en fazla 10 dk** (panel istatistikleri 5 dk) sonra kendiliğinden tazeleniyor —
+nedeni [bilinen tuzaklar](#bilinen-tuzaklar)da. Backend'i yeniden başlatma. Hemen görmek
+gerekiyorsa SuperAdmin > Önbellek ekranından `t:1:tenant-report`, `t:1:sales-report`,
+`t:1:stores`.
