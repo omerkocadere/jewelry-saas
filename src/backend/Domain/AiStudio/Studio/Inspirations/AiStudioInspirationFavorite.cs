@@ -20,8 +20,8 @@ public sealed class AiStudioInspirationFavorite : ITenantEntity
 
     public int InspirationId { get; set; }
 
-    /// <summary>When the star was set. Kept so "my favorites" can be ordered by recency later without a
-    /// migration; nothing reads it today.</summary>
+    /// <summary>When the star was set, and the sort key of the gallery's favorites view — most recently starred
+    /// first. Carried from the start for exactly this, which is why that view arrived without a migration.</summary>
     public DateTimeOffset FavoritedAt { get; set; }
 
     public AiStudioInspiration? Inspiration { get; set; }

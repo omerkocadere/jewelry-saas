@@ -5,11 +5,11 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { AiStudioInspirationView } from './aiStudioInspirationView';
 
 export type GetInspirationsParams = {
   CreativeDirectionKey?: string;
-  FavoritesOnly?: boolean;
-  RecentOnly?: boolean;
+  View: AiStudioInspirationView;
   PageNumber?: number;
   PageSize?: number;
   OrderBy?: string;

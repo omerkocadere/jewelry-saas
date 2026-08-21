@@ -37,7 +37,10 @@
   >
     <ng-template #header>
       <tr>
-        <th scope="col" class="w-40">{{ t('common.image') }}</th>
+        <!-- The curator's position, and the number typed back into the edit dialog to change it.
+             Not sortable: this IS the sort, and offering to re-sort by it would be a no-op control. -->
+        <th scope="col" class="w-16">{{ t('aiStudioInspirations.sortOrder') }}</th>
+        <th scope="col" class="w-64">{{ t('common.image') }}</th>
         <!-- The curation screen is the only place a title and a note are ever read: the note is
              internal and goes nowhere else at all, and the title reaches a tenant on the gallery
              tile but never back to the curator who typed it. Both are still written by the edit
@@ -55,6 +58,7 @@
 
     <ng-template #body let-row>
       <tr>
+        <td class="text-muted-color tabular-nums">{{ row.sortOrder }}</td>
         <td>
           <!-- Before → after, in that order and with the arrow spelling it out: the curator's actual job on
                this row is judging the render against the photograph it came from, and a bare pair of squares
@@ -68,7 +72,7 @@
                 [alt]="t('aiStudio.library.sourceTooltip')"
                 [pTooltip]="t('aiStudio.library.sourceTooltip')"
                 triggerClass="shrink-0"
-                imageClass="h-14 w-14 cursor-pointer rounded-md border border-surface object-cover"
+                imageClass="h-24 w-24 cursor-pointer rounded-md border border-surface object-cover"
               />
               <i class="pi pi-arrow-right text-muted-color shrink-0 text-xs" aria-hidden="true"></i>
             }
@@ -77,7 +81,7 @@
               loading="lazy"
               [alt]="row.title || row.directionName"
               triggerClass="shrink-0"
-              imageClass="h-14 w-14 cursor-pointer rounded-md border border-surface object-cover"
+              imageClass="h-24 w-24 cursor-pointer rounded-md border border-surface object-cover"
             />
           </div>
         </td>
@@ -190,15 +194,31 @@
   <form id="inspirationEditForm" [formRoot]="editForm" class="mt-2 flex flex-col gap-4">
     <div class="flex flex-col gap-2">
       <label for="inspirationTitle" class="text-color text-sm font-medium">
-        {{ t('aiStudio.library.promoteTitleLabel') }}
+        {{ t('aiStudioInspirations.titleLabel') }}
       </label>
       <input pInputText id="inspirationTitle" fluid [formField]="editForm.title" />
-      <app-field-error [field]="editForm.title" [label]="t('aiStudio.library.promoteTitleLabel')" />
+      <app-field-error [field]="editForm.title" [label]="t('aiStudioInspirations.titleLabel')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <label for="inspirationSortOrder" class="text-color text-sm font-medium">
+        {{ t('aiStudioInspirations.sortOrder') }}
+      </label>
+      <p-inputnumber
+        inputId="inspirationSortOrder"
+        fluid
+        [min]="1"
+        [showButtons]="true"
+        [useGrouping]="false"
+        [formField]="editForm.sortOrder"
+      />
+      <small class="text-muted-color">{{ t('aiStudioInspirations.sortOrderHint') }}</small>
+      <app-field-error [field]="editForm.sortOrder" [label]="t('aiStudioInspirations.sortOrder')" />
     </div>
 
     <div class="flex flex-col gap-2">
       <label for="inspirationNote" class="text-color text-sm font-medium">
-        {{ t('aiStudio.library.promoteNoteLabel') }}
+        {{ t('aiStudioInspirations.noteLabel') }}
       </label>
       <textarea
         pTextarea
@@ -208,7 +228,26 @@
         [autoResize]="true"
         [formField]="editForm.note"
       ></textarea>
-      <app-field-error [field]="editForm.note" [label]="t('aiStudio.library.promoteNoteLabel')" />
+      <app-field-error [field]="editForm.note" [label]="t('aiStudioInspirations.noteLabel')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <label for="inspirationUserDirection" class="text-color text-sm font-medium">
+        {{ t('aiStudioInspirations.userDirectionLabel') }}
+      </label>
+      <textarea
+        pTextarea
+        id="inspirationUserDirection"
+        rows="2"
+        fluid
+        [autoResize]="true"
+        [formField]="editForm.userDirection"
+      ></textarea>
+      <small class="text-muted-color">{{ t('aiStudioInspirations.userDirectionHint') }}</small>
+      <app-field-error
+        [field]="editForm.userDirection"
+        [label]="t('aiStudioInspirations.userDirectionLabel')"
+      />
     </div>
 
     <app-field-error [field]="editForm" />

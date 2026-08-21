@@ -14,6 +14,7 @@ export * from './aiStudioChannel';
 export * from './aiStudioChannelDto';
 export * from './aiStudioInspirationAdminDto';
 export * from './aiStudioInspirationDto';
+export * from './aiStudioInspirationView';
 export * from './aiStudioJobDto';
 export * from './aiStudioJobKind';
 export * from './aiStudioJobStatus';

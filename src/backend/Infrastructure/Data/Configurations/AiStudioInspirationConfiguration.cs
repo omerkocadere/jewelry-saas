@@ -36,6 +36,10 @@ public sealed class AiStudioInspirationConfiguration : IEntityTypeConfiguration<
         // low hundreds of rows for its whole life, and at that cardinality the optimizer picks a scan + sort over
         // a nonclustered seek with lookups anyway, so the second index would be pure write cost for a plan nothing
         // chooses. Add it if this table ever passes ~10k rows.
+        //
+        // SortOrder gets no index of its own for exactly the same reason, and it is the same judgement call twice
+        // rather than one inherited from the other: it now leads the curation list and the gallery's "newest"
+        // view, and the reorder writes scan a contiguous range of it. All three are scans over a few hundred rows.
         builder.HasIndex(i => new { i.IsActive, i.CreativeDirectionKey, i.UseCount }).IsDescending(false, false, true);
 
         // One inspiration per source asset. Makes "promote twice" a database guarantee rather than a check the

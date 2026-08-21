@@ -1,3 +1,4 @@
+using KuyumSmart.Application.AiStudio.Studio.Inspirations.Common;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Inspirations.Delete;
@@ -16,19 +17,35 @@ public sealed record DeleteAiStudioInspirationCommand(int Id) : ICommand;
 internal sealed class DeleteAiStudioInspirationCommandHandler(IApplicationDbContext dbContext)
     : ICommandHandler<DeleteAiStudioInspirationCommand>
 {
-    public async Task<Result> Handle(DeleteAiStudioInspirationCommand request, CancellationToken cancellationToken)
+    public Task<Result> Handle(DeleteAiStudioInspirationCommand request, CancellationToken cancellationToken)
     {
-        var inspiration = await dbContext.AiStudioInspirations.FirstOrDefaultAsync(
-            i => i.Id == request.Id,
+        // Transactional because removing the row and closing the gap it leaves are one unit: a delete that
+        // committed without the renumber would leave the gallery with a hole, and then "position 3" is no longer
+        // the third tile. Loaded inside the callback — the helper clears the change tracker before each attempt.
+        return dbContext.ExecuteInTransactionAsync(
+            async ct =>
+            {
+                var inspiration = await dbContext.AiStudioInspirations.FirstOrDefaultAsync(i => i.Id == request.Id, ct);
+                if (inspiration is null)
+                    return Result.Failure(AiStudioInspirationErrors.NotFound(request.Id));
+
+                var vacated = inspiration.SortOrder;
+
+                // The soft-delete interceptor turns this into a flag write. Tenant stars are left alone: they
+                // hang off a hidden row and cost nothing, and dropping them would lose the tenant's preference
+                // on an undelete.
+                dbContext.AiStudioInspirations.Remove(inspiration);
+                await dbContext.SaveChangesAsync(ct);
+
+                // Close the gap. Runs AFTER the save so the global soft-delete filter has already hidden the
+                // removed row — otherwise it would shift itself along with the rest. An undelete can therefore
+                // land on a position another row now holds; harmless, because every ordering ends in Id and the
+                // next move through this position renumbers the block anyway.
+                await AiStudioInspirationSortOrder.CloseGapAsync(dbContext, vacated, ct);
+
+                return Result.Success();
+            },
             cancellationToken
         );
-        if (inspiration is null)
-            return Result.Failure(AiStudioInspirationErrors.NotFound(request.Id));
-
-        // The soft-delete interceptor turns this into a flag write. Tenant stars are left alone: they hang off a
-        // hidden row and cost nothing, and dropping them would lose the tenant's preference on an undelete.
-        dbContext.AiStudioInspirations.Remove(inspiration);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return Result.Success();
     }
 }

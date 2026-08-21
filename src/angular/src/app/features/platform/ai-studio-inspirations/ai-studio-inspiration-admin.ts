@@ -1,6 +1,6 @@
 import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
-import { form, maxLength } from '@angular/forms/signals';
+import { form, maxLength, min } from '@angular/forms/signals';
 import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai-studio-inspirations.service';
 import type { AiStudioInspirationAdminDto, GetInspirationsForCurationParams } from '@core/api/models';
 import { injectT } from '@core/i18n';
@@ -8,7 +8,9 @@ import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog, FilterPanel, ImagePreview, PageHeader } from '@shared/ui';
+import { createBusyTracker } from '@shared/utils/busy-tracker';
 import { ButtonModule } from 'primeng/button';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
@@ -46,6 +48,7 @@ import { lastValueFrom } from 'rxjs';
     TagModule,
     Tooltip,
     SelectModule,
+    InputNumberModule,
     InputTextModule,
     TextareaModule,
   ],
@@ -89,23 +92,23 @@ export class AiStudioInspirationAdmin {
   }
 
   /** Id with an in-flight write — drives its row spinner and disables that row's controls. */
-  protected readonly busyId = signal<number | null>(null);
+  private readonly toggleTracker = createBusyTracker<number>();
+  protected readonly busyId = this.toggleTracker.busyId;
 
   /** Publish or hide. Not a confirm dialog: it is reversible with the same click. */
-  protected async toggleActive(row: AiStudioInspirationAdminDto): Promise<void> {
+  protected toggleActive(row: AiStudioInspirationAdminDto): Promise<void> {
     const next = !row.isActive;
-    this.busyId.set(row.id);
-    try {
-      await lastValueFrom(this.api.setInspirationActive(row.id, { isActive: next }));
-      this.toast.success(
-        this.t(next ? 'aiStudioInspirations.activated' : 'aiStudioInspirations.deactivated'),
-      );
-      this.table.refresh();
-    } catch {
-      // Toasted by the global interceptor.
-    } finally {
-      this.busyId.set(null);
-    }
+    return this.toggleTracker.run(row.id, async () => {
+      try {
+        await lastValueFrom(this.api.setInspirationActive(row.id, { isActive: next }));
+        this.toast.success(
+          this.t(next ? 'aiStudioInspirations.activated' : 'aiStudioInspirations.deactivated'),
+        );
+        this.table.refresh();
+      } catch {
+        // Toasted by the global interceptor.
+      }
+    });
   }
 
   protected confirmDelete(row: AiStudioInspirationAdminDto): void {
@@ -131,16 +134,23 @@ export class AiStudioInspirationAdmin {
     computation: ({ row }) => ({
       title: row?.title ?? '',
       note: row?.note ?? '',
+      sortOrder: row?.sortOrder ?? 1,
+      userDirection: row?.userDirection ?? '',
     }),
   });
 
   protected readonly editForm = form(
     this.editModel,
     (path) => {
-      // Caption and note are both optional — see the promote dialog. Clearing the title here is a
-      // deliberate edit, not an incomplete form.
+      // Caption and note are both optional: a curated image carries its own meaning, so clearing the
+      // title here is a deliberate edit, not an incomplete form.
       maxLength(path.title, 128);
       maxLength(path.note, 512);
+      // Lower bound only, matching the backend validator. A number past the end of the gallery is not an
+      // error — the server clamps it and the row parks last, which is how "put this last" gets typed.
+      min(path.sortOrder, 1);
+      // Same cap as AiStudioJob.UserDirection — this text is folded into every prompt rendered from the row.
+      maxLength(path.userDirection, 500);
     },
     {
       submission: {
@@ -148,13 +158,19 @@ export class AiStudioInspirationAdmin {
           const row = this.editTarget();
           if (!row) return undefined;
 
-          const { title, note } = this.editModel();
+          const { title, note, sortOrder, userDirection } = this.editModel();
           const failure = await submitToApi(field, (o) =>
             this.api.updateInspiration(
               row.id,
               // `null`, not `undefined`: the generated command types both as `string | null`, and
               // the backend reads a blank value as "cleared".
-              { id: row.id, title: title.trim() || null, note: note.trim() || null },
+              {
+                id: row.id,
+                title: title.trim() || null,
+                note: note.trim() || null,
+                sortOrder,
+                userDirection: userDirection.trim() || null,
+              },
               o,
             ),
           );

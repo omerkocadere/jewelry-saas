@@ -22,11 +22,24 @@ public sealed record AiStudioInspirationAdminDto
     /// <summary>Curator's internal note. Never shown to a tenant.</summary>
     public string? Note { get; init; }
 
+    /// <summary>The recipe's free-text direction — the one part of the recipe this screen can edit, and the
+    /// reason it is here rather than buried in the stored JSON. Null when the recipe carries none, and also when
+    /// the recipe is unreadable: a row nobody can parse has no direction to show.
+    ///
+    /// <para>Reachable only because this DTO is SuperAdmin-only. It stays off the tenant-facing type for the
+    /// same reason the source fields do — see <see cref="AiStudioInspirationDto"/>.</para></summary>
+    public string? UserDirection { get; init; }
+
     /// <summary>Localized creative-direction name. A de-listed or renamed direction falls back to its raw key,
     /// so this stays traceable without the screen also carrying the key.</summary>
     public string DirectionName { get; init; } = string.Empty;
 
     public int UseCount { get; init; }
+
+    /// <summary>The curator's gallery position — 1-based and gap-free, so this is both the number shown in the
+    /// list and the number typed back to move the row. Not on the tenant DTO: the ordering is applied in SQL, so
+    /// a jeweler has no use for the position itself.</summary>
+    public int SortOrder { get; init; }
 
     public bool IsActive { get; init; }
 

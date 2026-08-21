@@ -30,4 +30,14 @@ public static class AiStudioInspirationErrors
             "Asset with ID {0} belongs to another tenant and cannot be published to the gallery.",
             assetId
         );
+
+    /// <summary>The row's stored <c>RecipeJson</c> cannot be parsed, so an edited <c>UserDirection</c> has
+    /// nowhere to be written. Returned only when the curator actually submitted a non-blank direction; a
+    /// blank one has nothing to write regardless, so Title/Note/SortOrder still save in that case.</summary>
+    public static Error RecipeUnreadable(int id) =>
+        Error.Conflict(
+            "AiStudio.Inspiration.RecipeUnreadable",
+            "Inspiration with ID {0} has an unreadable recipe, so its direction cannot be edited.",
+            id
+        );
 }

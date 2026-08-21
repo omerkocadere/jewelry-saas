@@ -116,8 +116,13 @@
                  gallery advertising its own numbers argues against the feature. Top three only, and only once
                  that card has real usage: at zero uses the order is just newest-first, so a medal would be
                  fiction. Today nothing renders; the badges appear on their own as usage arrives.
-                 pointer-events-none so it cannot swallow the click-to-zoom underneath. -->
-            @if ($index < 3 && item.useCount > 0) {
+                 pointer-events-none so it cannot swallow the click-to-zoom underneath.
+
+                 The `all` guard is load-bearing: the badge reads position off the list, and only THIS view
+                 is ordered by usage. `recent` is ordered by the curator's position and `favorites` by when
+                 the star was set, so a badge there would label the first card "most used" on the strength
+                 of an ordering that never looked at UseCount. -->
+            @if (mode() === 'all' && $index < 3 && item.useCount > 0) {
               <div
                 class="bg-highlight pointer-events-none absolute top-2 left-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold"
                 [attr.aria-label]="t('aiStudio.inspirations.rank', { rank: $index + 1 })"

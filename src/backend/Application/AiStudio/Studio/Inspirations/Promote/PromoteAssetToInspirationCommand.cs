@@ -1,4 +1,4 @@
-using KuyumSmart.Application.AiStudio.Studio.Rendering;
+using KuyumSmart.Application.AiStudio.Studio.Inspirations.Common;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
@@ -16,19 +16,17 @@ namespace KuyumSmart.Application.AiStudio.Studio.Inspirations.Promote;
 ///
 /// <para>Neither <c>ITenantScoped</c> nor <c>IRequiresModule</c>: this is a platform operation by a caller who
 /// has no tenant and no subscription plan to gate on.</para>
+///
+/// <para><b>One field, because promotion is one click.</b> There is no dialog in front of this any more, so
+/// there is nothing to carry a caption or a note — both are edited afterwards on the curation screen, where the
+/// curator is looking at the tile they are naming. The recipe's free-text direction rides along untouched and
+/// is edited there too; see the update command for why that is safe here and would not have been elsewhere.</para>
+///
+/// <para>The new row lands at gallery position 1 and pushes the rest down, so the newest curated look leads the
+/// gallery's "newest" view without the curator having to place it.</para>
 /// </summary>
 /// <param name="SourceAssetId">The library variation to promote.</param>
-/// <param name="Title">Optional caption for this image. Blank is a normal answer, not a missing one.</param>
-/// <param name="Note">Optional internal note; never shown to tenants.</param>
-/// <param name="UserDirection">The curator's free-text direction, stored on the inspiration's OWN recipe. It
-/// REPLACES the source jeweler's words rather than adding to them, and omitting it (the default) strips them —
-/// see the handler for why carrying them over would be a disclosure.</param>
-public sealed record PromoteAssetToInspirationCommand(
-    int SourceAssetId,
-    string? Title = null,
-    string? Note = null,
-    string? UserDirection = null
-) : ICommand<int>;
+public sealed record PromoteAssetToInspirationCommand(int SourceAssetId) : ICommand<int>;
 
 internal sealed class PromoteAssetToInspirationCommandHandler(
     IApplicationDbContext dbContext,
@@ -100,45 +98,64 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
                 sourceCopyKey = sourceCopy.Value;
         }
 
-        var inspiration = new AiStudioInspiration
-        {
-            AssetKey = copy.Value,
-            SourceAssetKey = sourceCopyKey,
-            SourceTenantId = source.TenantId,
-            SourceAssetId = request.SourceAssetId,
-            CreativeDirectionKey = source.CreativeDirectionKey,
-            RecipeJson = RewriteUserDirection(source.RecipeJson, request.UserDirection),
-            ComposedPrompt = source.ComposedPrompt,
-            ModelId = source.ModelId,
-            Seed = source.Seed,
-            Channel = source.Channel,
-            Tier = source.Tier,
-            JewelryType = source.JewelryType,
-            Angle = source.Angle,
-            Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(),
-            Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
-            IsActive = true,
-            UseCount = 0,
-        };
-
         // Every exit below deletes the copied objects first — BOTH of them, render and before-image. They were
         // copied before the row existed (each key is a fresh GUID, not derived from the id), so cleaning up is a
         // plain delete — no insert-stub-then-update dance like the job path needs. Best effort with
         // CancellationToken.None, since the trigger may itself be a cancellation.
         try
         {
-            dbContext.AiStudioInspirations.Add(inspiration);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            // The S3 copies above stay OUTSIDE this callback deliberately: the execution strategy may replay it
+            // on a transient connection fault, and a replayed copy would orphan an object nothing later deletes.
+            // Only the two writes belong in here, and they are one unit — the shift without its insert would
+            // leave the gallery with nothing at position 1 and every row off by one.
+            return await dbContext.ExecuteInTransactionAsync<int>(
+                async ct =>
+                {
+                    await AiStudioInspirationSortOrder.ShiftForInsertAtFrontAsync(dbContext, ct);
+
+                    // Constructed inside the callback for that same replay reason: the helper clears the change
+                    // tracker before each attempt, and an instance that already picked up an identity value on a
+                    // failed attempt must not be handed back to Add.
+                    var inspiration = new AiStudioInspiration
+                    {
+                        AssetKey = copy.Value,
+                        SourceAssetKey = sourceCopyKey,
+                        SourceTenantId = source.TenantId,
+                        SourceAssetId = request.SourceAssetId,
+                        CreativeDirectionKey = source.CreativeDirectionKey,
+                        RecipeJson = source.RecipeJson,
+                        ComposedPrompt = source.ComposedPrompt,
+                        ModelId = source.ModelId,
+                        Seed = source.Seed,
+                        Channel = source.Channel,
+                        Tier = source.Tier,
+                        JewelryType = source.JewelryType,
+                        Angle = source.Angle,
+                        // Both null by design — promotion is one click now, and the curation screen is where a
+                        // caption gets written, with the tile in front of the curator.
+                        Title = null,
+                        Note = null,
+                        IsActive = true,
+                        UseCount = 0,
+                        SortOrder = 1,
+                    };
+
+                    dbContext.AiStudioInspirations.Add(inspiration);
+                    await dbContext.SaveChangesAsync(ct);
+                    return inspiration.Id;
+                },
+                cancellationToken
+            );
         }
         catch (DbUpdateException)
         {
-            await DiscardCopiesAsync(inspiration);
+            await DiscardCopiesAsync(copy.Value, sourceCopyKey);
 
             // WHICH DbUpdateException was it? Ask the database rather than the exception. Sniffing SQL error
             // numbers (2601/2627) would drag the provider into the Application layer, and an exception filter on
             // the request cannot tell the two apart at all — SourceAssetId is a non-nullable int on the command,
             // so any predicate over it is a constant. A row present now means the filtered unique index caught
-            // the race it exists to close (two curators, or one double-submitted dialog) and 409 is the declared
+            // the race it exists to close (two curators, or one double-clicked button) and 409 is the declared
             // answer; anything else is a real write failure and must not be dressed up as "already promoted".
             var lostTheRace = await dbContext.AiStudioInspirations.AnyAsync(
                 i => i.SourceAssetId == request.SourceAssetId,
@@ -151,42 +168,20 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
         }
         catch
         {
-            await DiscardCopiesAsync(inspiration);
+            await DiscardCopiesAsync(copy.Value, sourceCopyKey);
             throw;
         }
-
-        return inspiration.Id;
     }
 
     /// <summary>Removes both platform copies made for a promotion that did not commit. Best effort and
     /// uncancellable: the caller is already on a failure path, and an orphaned S3 object is worse than a slow one.
-    /// The source copy is optional, so its key is only deleted when one was actually made.</summary>
-    private async Task DiscardCopiesAsync(AiStudioInspiration inspiration)
+    /// Takes the keys rather than the entity because the entity is now built inside the transaction callback and
+    /// does not exist on this path. The source copy is optional, so its key is only deleted when one was made.</summary>
+    private async Task DiscardCopiesAsync(string assetKey, string? sourceAssetKey)
     {
-        await assets.DeleteAsync(inspiration.AssetKey, CancellationToken.None);
-        if (!string.IsNullOrEmpty(inspiration.SourceAssetKey))
-            await assets.DeleteAsync(inspiration.SourceAssetKey, CancellationToken.None);
+        await assets.DeleteAsync(assetKey, CancellationToken.None);
+        if (!string.IsNullOrEmpty(sourceAssetKey))
+            await assets.DeleteAsync(sourceAssetKey, CancellationToken.None);
     }
 
-    /// <summary>
-    /// Replaces the recipe's user direction with the curator's reviewed value.
-    ///
-    /// <para>This is the whole reason promotion takes a <c>UserDirection</c> at all. <c>RenderRecipe.UserDirection</c>
-    /// is the source jeweler's free text, and reproduce deliberately carries it forward (it is a quality feature —
-    /// the look is not the look without it). A jeweler may well have typed a brand, a store name or a campaign
-    /// line there. Copied verbatim into a platform-wide inspiration, that text would be re-applied to every other
-    /// tenant's prompts — an indirect disclosure no DTO audit can catch, because it never appears in a response.</para>
-    ///
-    /// <para>An unparseable recipe is passed through untouched rather than dropped: the runner degrades gracefully
-    /// on a null recipe, and there is no user direction in unreadable JSON to leak.</para>
-    /// </summary>
-    private static string RewriteUserDirection(string recipeJson, string? reviewedDirection)
-    {
-        var recipe = RenderRecipe.FromJson(recipeJson);
-        if (recipe is null)
-            return recipeJson;
-
-        var cleaned = string.IsNullOrWhiteSpace(reviewedDirection) ? null : reviewedDirection.Trim();
-        return (recipe with { UserDirection = cleaned }).ToJson();
-    }
 }

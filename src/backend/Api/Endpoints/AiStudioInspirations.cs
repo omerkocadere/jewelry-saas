@@ -68,7 +68,7 @@ public sealed class AiStudioInspirations : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    [EndpointSummary("Browse the curated inspiration gallery (paged, most-used first)")]
+    [EndpointSummary("Browse the curated inspiration gallery (paged; all, newest or favorites)")]
     private static async Task<IResult> GetInspirations(
         [AsParameters] GetAiStudioInspirationsQuery query,
         IMediator mediator,

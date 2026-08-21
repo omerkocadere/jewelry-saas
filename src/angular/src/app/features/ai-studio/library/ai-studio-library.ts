@@ -3,6 +3,7 @@ import { Component, computed, inject, linkedSignal, signal } from '@angular/core
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
+import { lastValueFrom } from 'rxjs';
 import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
 import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai-studio-inspirations.service';
 import type { AiStudioLibraryItemDto, GetLibraryParams, ProductSearchDto } from '@core/api/models';
@@ -22,6 +23,7 @@ import {
   TenantAutocomplete,
   UserFilter,
 } from '@shared/ui';
+import { createBusyTracker } from '@shared/utils/busy-tracker';
 import { IMAGE_MAX_COUNT } from '@shared/utils/image-compression';
 import { AutoComplete, AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -35,7 +37,6 @@ import { AiStudioDirectionCatalog } from '../ai-studio-direction-catalog';
 import { AiStudioDownload } from '../ai-studio-download';
 import { injectOptimisticFavorites } from '../optimistic-favorites';
 import { productDisplayLabel } from '../product-label';
-import { PromoteDialog } from './promote-dialog/promote-dialog';
 import { injectUpscaleTracker } from './upscale-tracker';
 
 const PAGE_SIZE = 24;
@@ -76,7 +77,6 @@ const PAGE_SIZE = 24;
     Tooltip,
     TenantAutocomplete,
     UserFilter,
-    PromoteDialog,
   ],
   providers: [TableState],
   templateUrl: './ai-studio-library.html',
@@ -162,8 +162,12 @@ export class AiStudioLibrary {
   }
 
   // ── Promote to / remove from the inspiration gallery (SuperAdmin) ───────────────────────────────
-  protected readonly promoteDialogVisible = signal(false);
-  protected readonly promoteTarget = signal<AiStudioLibraryItemDto | null>(null);
+
+  /** Asset currently being promoted, so its button can spin and refuse a second click. A double-click would
+   *  otherwise send two promotions; the server answers the loser with 409 AlreadyPromoted, but showing the
+   *  curator an error for a stutter of the mouse is not an answer. */
+  private readonly promoteTracker = createBusyTracker<number>();
+  protected readonly promotingId = this.promoteTracker.busyId;
 
   /** Promote/remove actions taken this session, keyed by asset id, overriding the server's own
    *  `inspirationId` so a tile flips state the instant a curator acts instead of waiting on a reload.
@@ -180,14 +184,28 @@ export class AiStudioLibrary {
     return this.inspirationIdFor(asset) !== null;
   }
 
-  protected openPromoteDialog(asset: AiStudioLibraryItemDto): void {
-    this.promoteTarget.set(asset);
-    this.promoteDialogVisible.set(true);
-  }
-
-  protected onPromoted(inspirationId: number): void {
-    const target = this.promoteTarget();
-    if (target) this.inspirationOverrides.update((m) => new Map(m).set(target.id, inspirationId));
+  /**
+   * Promotes a tile into the gallery in one click. There is deliberately no dialog: the only field it ever
+   * carried was a free-text direction that opened blank every time, and the caption and note are better written
+   * on the curation screen, where the curator is looking at the tile they are naming. The new inspiration lands
+   * at gallery position 1.
+   *
+   * `lastValueFrom`, not a resource: a resource aborts its in-flight load when its injection context dies, so
+   * navigating away mid-promote would cancel the write with the server state unknown.
+   */
+  protected promote(asset: AiStudioLibraryItemDto): Promise<void> {
+    return this.promoteTracker.run(asset.id, async () => {
+      try {
+        const inspirationId = await lastValueFrom(
+          this.inspirations.promoteAsset({ sourceAssetId: asset.id }),
+        );
+        this.inspirationOverrides.update((m) => new Map(m).set(asset.id, inspirationId));
+        this.toast.success(this.t('aiStudio.library.promoteSuccess'));
+      } catch {
+        // Toasted by the global interceptor — e.g. 409 AlreadyPromoted when another admin promoted this
+        // asset first.
+      }
+    });
   }
 
   /** Un-promotes a tile already in the gallery. Same soft-delete the curation admin page's row action

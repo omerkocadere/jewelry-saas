@@ -335,9 +335,12 @@
                     size="small"
                     severity="warn"
                     [text]="true"
-                    (click)="openPromoteDialog(asset)"
+                    [disabled]="promotingId() !== null"
+                    (click)="promote(asset)"
                   >
-                    <i class="pi pi-star"></i>
+                    <i
+                      [class]="promotingId() === asset.id ? 'pi pi-spin pi-spinner' : 'pi pi-star'"
+                    ></i>
                     {{ t('aiStudio.library.promote') }}
                   </button>
                 }
@@ -441,16 +444,6 @@
     />
   }
 </div>
-
-<!-- Curator-only: copy this variation into the platform inspiration gallery. Its dialog exists for
-     the free-text review step — see the component's docs. -->
-@if (isSuperAdmin()) {
-  <app-promote-dialog
-    [(visible)]="promoteDialogVisible"
-    [asset]="promoteTarget()"
-    (promoted)="onPromoted($event)"
-  />
-}
 
 <!-- Link-to-product dialog: copies the variation into a product's gallery -->
 <app-dialog
