@@ -1,4 +1,5 @@
-import { Component, model } from '@angular/core';
+import { Component, input, model } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { injectT } from '@core/i18n';
 import { CLOSE_BUTTON_PROPS, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
 import { DrawerModule } from 'primeng/drawer';
@@ -21,7 +22,7 @@ import { DrawerModule } from 'primeng/drawer';
  */
 @Component({
   selector: 'app-ai-studio-guide',
-  imports: [DrawerModule, DrawerScrollBlocker],
+  imports: [DrawerModule, DrawerScrollBlocker, RouterLink],
   templateUrl: './ai-studio-guide.html',
 })
 export class AiStudioGuide {
@@ -29,6 +30,15 @@ export class AiStudioGuide {
 
   /** Two-way visibility — the host's "?" header button opens it. */
   readonly visible = model(false);
+
+  /**
+   * Whether to show the way to the credit page at all.
+   *
+   * Required rather than defaulted: the rule is the host's (the tab is TenantAdmin-only, so a
+   * StockOfficer's click would land on a guard), and a default here would be a second, silent answer to
+   * a question this drawer cannot see the inputs for.
+   */
+  readonly canOpenCreditPage = input.required<boolean>();
   protected readonly t = injectT();
 
   constructor() {

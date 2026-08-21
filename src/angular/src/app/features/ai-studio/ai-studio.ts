@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -25,7 +25,7 @@ import { ProductsService } from '@core/api/products/products.service';
 import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import type { ApiProblem } from '@core/interceptors/error/http-utils';
-import { NavigationStore } from '@core/state';
+import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import {
@@ -96,6 +96,7 @@ function parsePositiveId(raw: string | undefined): number | null {
     RouterLink,
     FormsModule,
     DecimalPipe,
+    NgTemplateOutlet,
     PageHeader,
     ButtonModule,
     Card,
@@ -132,6 +133,7 @@ export class AiStudio {
   private readonly productsClient = inject(ProductsService);
   private readonly showcaseFlag = inject(ShowcaseDismissedFlag);
   private readonly nav = inject(NavigationStore);
+  private readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
 
   // ══════════════════════════════════════════════════════════════════════
@@ -699,6 +701,50 @@ export class AiStudio {
   }
 
   protected readonly hasEnoughCredits = computed(() => this.hasEnoughCreditsFor(this.creditCost()));
+
+  /**
+   * Whether this user can reach their credits at all — the balance's history, the lots that are about to
+   * expire, and the price list, which all live on one tab (`/admin/subscription?tab=ai-plus`).
+   *
+   * One rule for every link out of this page, because they all lead to the same place: buying is only
+   * ever the answer to "how did it get this low", and splitting the two would put a jeweler one click
+   * from the price list and no clicks from the spending that made them look at it.
+   *
+   * Gated on the role because that tab sits behind `adminGuard` (TenantAdmin only). A StockOfficer can
+   * render — so can hit the empty wallet — but cannot reach the page, and a button that lands on a guard
+   * is worse than no button. They see the message alone, which is the honest answer: this is not their
+   * call.
+   */
+  protected readonly canOpenCreditPage = computed(() => this.sessionStore.isTenantAdmin());
+
+  /** Where every credit link on this page goes. `?tab=ai-plus` lands on the credit tab itself — without
+   *  it the jeweler arrives on the subscription summary and has to find the right tab. */
+  protected readonly creditPageQuery = { tab: 'ai-plus' } as const;
+
+  /** Jobs' worth of credits that counts as "running low" — see {@link creditsRunningLow} for why five. */
+  private static readonly RUNWAY_JOBS = 5;
+
+  /**
+   * Balance low enough to warn about, INCLUDING empty.
+   *
+   * The threshold is a runway, not a rounding: buying credits is a manual errand — a WhatsApp message, a
+   * transfer, and a lot minted by hand at the other end — so it can take a day. A warning has to arrive
+   * while there is still enough left to work through that wait. Five full jobs is the judgement call; two
+   * (the first attempt here) is not runway, it is the last afternoon.
+   *
+   * Zero is the loudest case, not an exception to skip. It was skipped on the grounds that the
+   * insufficient-credit message covers it, and that was wrong: {@link channelDef} is null until a scene is
+   * picked, so the jeweler who opens this page with an empty wallet and has chosen nothing yet would have
+   * seen a plain uncoloured 0 and no way out.
+   */
+  protected readonly creditsRunningLow = computed(() => {
+    // The last choice IS the server's MaxVariationsPerJob — `variationChoices` is the min..max range, so
+    // its tail costs no second source of truth. Empty only until the catalog lands, and a threshold of 0
+    // then reads as "nothing to warn about yet", which is right while the page is still loading.
+    const jobCost = this.store.variationChoices().at(-1) ?? 0;
+    const runway = AiStudio.RUNWAY_JOBS * jobCost;
+    return runway > 0 && this.store.totalCredits() <= runway;
+  });
 
   /** A render source is chosen: an uploaded file, or (product mode) a picked gallery image. */
   private readonly hasSource = computed(() =>

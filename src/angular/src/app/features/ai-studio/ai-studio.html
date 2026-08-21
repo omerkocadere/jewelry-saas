@@ -10,7 +10,9 @@
       <!-- Four items, one shape: same height, border, radius and text size. `whitespace-nowrap` is on
            every item so a label can never break across two lines; `flex-wrap` lets the GROUP move to a
            second row instead, which is the only wrapping this row is allowed to do. `items-center` +
-           `self-stretch` on the chip ties its height to the buttons' without hard-coding a number.
+           `self-stretch` on the chip ties its height to the buttons' without hard-coding a number —
+           but only while it SHARES a line with one. Alone on the wrapped second row it has no tall
+           sibling to stretch against, so it needs `py-2` of its own or it collapses to its text.
 
            The icons come off below `lg`, and that is what makes the row fit. Each one costs 22px — a
            14px glyph plus the 8px button `gap` — so the three buttons go 385.5px to 319.5px and the
@@ -24,8 +26,9 @@
            collapsed below 1024px (`NavigationStore.sidebarCollapsed`): at 768px the rail is 58px and
            this row has 647px, comfortably clear. The tight case is 1024px itself, where the rail
            expands to 224px and the row drops to 402px — the one width where it wraps to two lines.
-           It wraps rather than overflows, so nothing breaks; if that second line ever matters, the
-           number to change is this breakpoint, not the icon budget above. -->
+           It wraps rather than overflows. What it DID break was the chip's height, since the chip
+           wraps last and lands on that row by itself; that is fixed on the chip, not here. If the
+           second line ever matters, the number to change is this breakpoint, not the icon budget. -->
       <div class="flex w-full flex-wrap items-center justify-end gap-2">
         <button
           pButton
@@ -59,11 +62,22 @@
           {{ t('aiStudio.library.link') }}
         </button>
 
-        <!-- Not a button and deliberately iconless: it reports, it does not act. Everything else about
-             it matches the three beside it, including the text size — the balance used to be text-xl,
-             which made a read-only figure the loudest thing in the header. -->
-        <div
-          class="bg-page border-surface flex items-center gap-2 self-stretch rounded-md border px-3 text-sm whitespace-nowrap"
+        <!-- The chip itself is the link — the whole thing, label and figure together. It used to report
+             into a dead end: a jeweler watching the number fall had nowhere on this page to ask WHERE it
+             went, and the ledger, the expiry dates and the price list are all one tab away. The first fix
+             hung a word off the side of it ("Detay"), which is a fourth control in a header that already
+             has three; pressing the balance is the gesture people reach for anyway, and it makes the
+             accessible name "Kalan Kredi 552,5" out of text that was already there.
+             `[routerLink]` goes null rather than the element changing shape: an anchor with no href is
+             not focusable and does not act, which is exactly right for a StockOfficer who cannot reach
+             that page — and it keeps one copy of the markup instead of two that drift.
+             Still iconless, still the same text size as the three controls beside it: the balance used to
+             be text-xl, which made it the loudest thing in the header. -->
+        <a
+          class="bg-page border-surface flex items-center gap-2 self-stretch rounded-md border px-3 py-2 text-sm whitespace-nowrap transition-colors"
+          [class.hover:border-accent-primary]="canOpenCreditPage()"
+          [routerLink]="canOpenCreditPage() ? '/admin/subscription' : null"
+          [queryParams]="creditPageQuery"
         >
           <span class="text-muted-color">{{ t('aiStudioCredits.balance') }}</span>
           <!-- Skeleton ONLY on the first load — a post-job reload keeps the prior number visible, so the
@@ -71,15 +85,43 @@
           @if (store.balanceFirstLoad()) {
             <p-skeleton height="1rem" width="2.5rem" />
           } @else {
-            <!-- Credits show at most one decimal (a premium spend can leave e.g. 48.5). -->
-            <span class="text-accent-primary font-semibold">
+            <!-- Credits show at most one decimal (a premium spend can leave e.g. 48.5). Turns amber
+                 once the balance is down to a few jobs' worth — see `creditsRunningLow` for the runway
+                 it measures. A nudge that costs no space and no click, unlike a banner: the number
+                 itself carries it, so nothing new appears in the header. -->
+            <span
+              class="font-semibold"
+              [class.text-accent-primary]="!creditsRunningLow()"
+              [class.text-accent-warn]="creditsRunningLow()"
+            >
               {{ store.totalCredits() | number: '1.0-1' }}
             </span>
           }
-        </div>
+        </a>
       </div>
     </ng-template>
   </app-page-header>
+
+  <!-- Shared by both cost sections below (new render + iterate-edit) — same warning, same CTA, only the
+       @if guard around each ngTemplateOutlet differs. -->
+  <ng-template #insufficientCreditsBanner>
+    <p-message severity="warn" class="mb-3 w-full">
+      <span class="flex flex-wrap items-center gap-2">
+        {{ t('aiStudio.insufficientCredits') }}
+        @if (canOpenCreditPage()) {
+          <a
+            pButton
+            size="small"
+            severity="warn"
+            routerLink="/admin/subscription"
+            [queryParams]="creditPageQuery"
+          >
+            {{ t('aiStudio.buyCredits') }}
+          </a>
+        }
+      </span>
+    </p-message>
+  </ng-template>
 
   <!-- Mode banners (reproduce · product · edit) span both panes — they describe the whole flow. -->
   @if (isReproducing()) {
@@ -155,9 +197,7 @@
         </section>
         <section class="p-4">
           @if (!store.balanceLoading() && editCost() > 0 && store.totalCredits() < editCost()) {
-            <p-message severity="warn" class="mb-3 w-full">{{
-              t('aiStudio.insufficientCredits')
-            }}</p-message>
+            <ng-container *ngTemplateOutlet="insufficientCreditsBanner" />
           }
           <div class="flex items-center justify-between gap-3">
             <span class="text-color text-sm font-medium">
@@ -335,10 +375,11 @@
 
         <!-- Cost + generate — always visible; it sits outside the scroll body so it never scrolls away. -->
         <section class="border-surface border-t p-4">
+          <!-- The highest-intent moment in the app, and it used to be a wall: it said no and stopped.
+               The way out is a link, not a checkout — the price list is one page away and buying happens
+               over WhatsApp from there. -->
           @if (!store.balanceLoading() && channelDef() && !hasEnoughCredits()) {
-            <p-message severity="warn" class="mb-3 w-full">{{
-              t('aiStudio.insufficientCredits')
-            }}</p-message>
+            <ng-container *ngTemplateOutlet="insufficientCreditsBanner" />
           }
           <div class="flex items-center justify-between gap-3">
             @if (channelDef()) {
@@ -628,7 +669,7 @@
 </div>
 
 <!-- "?" help drawer: how it works, source-photo tips, frame types, set modes, credits. -->
-<app-ai-studio-guide [(visible)]="guideVisible" />
+<app-ai-studio-guide [(visible)]="guideVisible" [canOpenCreditPage]="canOpenCreditPage()" />
 
 <!-- Before/after showcase: a first-time hook and, afterwards, a manually reopenable proof of render
      quality. -->

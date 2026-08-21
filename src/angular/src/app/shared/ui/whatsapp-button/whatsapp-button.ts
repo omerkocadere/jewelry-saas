@@ -1,8 +1,6 @@
 import { booleanAttribute, Component, computed, input } from '@angular/core';
 import { injectT } from '@core/i18n';
-
-/** Fixed KuyumSmart support number (wa.me format: country code + number, no leading + or 0). */
-const SUPPORT_WHATSAPP_NUMBER = '905523409795';
+import { whatsappSupportUrl } from './whatsapp-support';
 
 /**
  * Icon-only WhatsApp support link. Two placements: inline in the app-shell menubar, or floating
@@ -23,10 +21,7 @@ export class WhatsappButton {
 
   protected readonly t = injectT();
 
-  protected readonly href = computed(
-    () =>
-      `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(this.t('app.whatsappSupportMessage'))}`,
-  );
+  protected readonly href = computed(() => whatsappSupportUrl(this.t('app.whatsappSupportMessage')));
 
   // The anchor is the button itself. When floating it also anchors the pulse ring (absolute
   // inset-0), so it must establish a positioning context — `fixed` does that; otherwise `relative`.

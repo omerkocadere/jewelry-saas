@@ -11,8 +11,7 @@ public enum CreditSource
     /// <summary>Granted as a promotion (free credits).</summary>
     Promo = 1,
 
-    /// <summary>Created by a manual SuperAdmin adjustment.</summary>
-    ManualAdjustment = 2,
+    // 2 was ManualAdjustment — see the note in CreditTransactionType. Retired, not reused.
 
     /// <summary>Created to return credits from a failed AI Studio job whose original lot was no longer usable.</summary>
     Refund = 3,

@@ -1,243 +1,363 @@
-<!-- Purchase form (SuperAdmin only, requires a selected tenant) -->
-@if (sessionStore.isSuperAdmin() && creditWallet.tenantId() !== undefined) {
-  <p-card [header]="t('aiStudioCredits.recordPurchase')" class="mb-4">
-    <form [formRoot]="purchaseForm" class="flex flex-col gap-4 md:flex-row md:items-start">
-      <div class="flex flex-col gap-1 md:flex-1">
-        <p-floatlabel variant="on">
-          <!-- The label carries both an id and a for: PrimeNG moves the combobox role onto an inner
-               span, so only ariaLabelledBy actually names it. -->
-          <p-select
-            inputId="creditPackage"
-            ariaLabelledBy="creditPackageLabel"
-            [formField]="purchaseForm.packageId"
-            [options]="packageOptions()"
-            optionLabel="label"
-            optionValue="value"
-            class="w-full"
-          >
-            <ng-template #selecteditem let-opt>
-              <div>
-                {{ opt.label }}
-              </div>
-            </ng-template>
-            <ng-template #item let-opt>
-              <div class="flex flex-col gap-0.5">
-                <span class="font-medium text-color">{{ opt.label }}</span>
-                <div class="flex items-center gap-1 text-sm text-muted-color">
-                  <i class="pi pi-star-fill text-accent-primary text-sm"></i>
-                  <span class="font-semibold text-muted-color">{{ opt.credits | number }}</span>
-                  <span>{{ t('aiStudioCredits.credits') }}</span>
-                  <span class="text-muted-color">·</span>
-                  <span class="font-semibold text-muted-color">${{ opt.price.toFixed(2) }}</span>
-                </div>
-              </div>
-            </ng-template>
-          </p-select>
-          <label id="creditPackageLabel" for="creditPackage">{{
-            t('aiStudioCredits.selectPackage')
-          }}</label>
-        </p-floatlabel>
-        <app-field-error
-          [field]="purchaseForm.packageId"
-          [label]="t('aiStudioCredits.selectPackage')"
-        />
-      </div>
-
-      <div class="flex flex-col gap-1 md:flex-1">
-        <p-floatlabel variant="on">
-          <p-select
-            inputId="creditPaymentMethod"
-            ariaLabelledBy="creditPaymentMethodLabel"
-            [formField]="purchaseForm.paymentMethod"
-            [options]="paymentMethodOptions()"
-            optionLabel="label"
-            optionValue="value"
-            class="w-full"
-          >
-            <ng-template #selecteditem let-opt>
-              <div class="flex items-center gap-2">
-                <i [class]="getPaymentIcon(opt.value) + ' text-accent-primary text-sm'"></i>
-                <span>{{ opt.label }}</span>
-              </div>
-            </ng-template>
-            <ng-template #item let-opt>
-              <div class="flex items-center gap-2">
-                <i [class]="getPaymentIcon(opt.value) + ' text-accent-primary text-sm'"></i>
-                <span>{{ opt.label }}</span>
-              </div>
-            </ng-template>
-          </p-select>
-          <label id="creditPaymentMethodLabel" for="creditPaymentMethod">{{
-            t('aiStudioCredits.paymentMethod')
-          }}</label>
-        </p-floatlabel>
-        <app-field-error
-          [field]="purchaseForm.paymentMethod"
-          [label]="t('aiStudioCredits.paymentMethod')"
-        />
-      </div>
-
-      <div class="flex flex-col gap-1 md:flex-1">
-        <p-floatlabel variant="on">
-          <input
-            id="creditTxRef"
-            pInputText
-            [formField]="purchaseForm.transactionReference"
-            class="w-full"
-          />
-          <label for="creditTxRef">{{ t('aiStudioCredits.transactionReference') }}</label>
-        </p-floatlabel>
-        <app-field-error
-          [field]="purchaseForm.transactionReference"
-          [label]="t('aiStudioCredits.transactionReference')"
-        />
-      </div>
-
-      <div class="flex flex-col gap-1 md:flex-1">
-        <p-floatlabel variant="on">
-          <textarea
-            id="creditNotes"
-            pTextarea
-            [formField]="purchaseForm.notes"
-            rows="1"
-            class="w-full"
-          ></textarea>
-          <label for="creditNotes">{{ t('aiStudioCredits.notes') }}</label>
-        </p-floatlabel>
-        <app-field-error [field]="purchaseForm.notes" [label]="t('aiStudioCredits.notes')" />
-      </div>
-
-      <div class="flex flex-col gap-1">
-        <button pButton type="submit" [disabled]="purchaseForm().submitting()">
-          <i [class]="purchaseForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"></i>
-          {{ t('aiStudioCredits.recordPurchase') }}
-        </button>
-        <!-- A rejected purchase that belongs to no single field -->
-        <app-field-error [field]="purchaseForm" />
-      </div>
-    </form>
-  </p-card>
-
-  <!-- Gift credits (no payment): promo lot + PromoGrant ledger entry — the ledger below shows it live -->
-  <p-card [header]="t('aiStudioCredits.giftTitle')" class="mb-4">
-    <form [formRoot]="giftForm" class="flex flex-col gap-4 md:flex-row md:items-start">
-      <div class="flex flex-col gap-1 md:w-40">
-        <p-floatlabel variant="on">
-          <!-- No min attribute here: the schema rule is what writes the native cap. -->
-          <input
-            id="giftCredits"
-            pInputText
-            type="number"
-            [formField]="giftForm.credits"
-            class="w-full"
-          />
-          <label for="giftCredits">{{ t('aiStudioCredits.giftCredits') }}</label>
-        </p-floatlabel>
-        <app-field-error [field]="giftForm.credits" [label]="t('aiStudioCredits.giftCredits')" />
-      </div>
-
-      <div class="flex flex-col gap-1 md:w-40">
-        <p-floatlabel variant="on">
-          <input
-            id="giftValidityDays"
-            pInputText
-            type="number"
-            [formField]="giftForm.validityDays"
-            class="w-full"
-          />
-          <label for="giftValidityDays">{{ t('aiStudioCredits.giftValidityDays') }}</label>
-        </p-floatlabel>
-        <app-field-error
-          [field]="giftForm.validityDays"
-          [label]="t('aiStudioCredits.giftValidityDays')"
-        />
-      </div>
-
-      <div class="flex flex-col gap-1 md:flex-1">
-        <p-floatlabel variant="on">
-          <textarea
-            id="giftNote"
-            pTextarea
-            [formField]="giftForm.note"
-            rows="1"
-            class="w-full"
-          ></textarea>
-          <label for="giftNote">{{ t('aiStudioCredits.giftNote') }}</label>
-        </p-floatlabel>
-        <app-field-error [field]="giftForm.note" [label]="t('aiStudioCredits.giftNote')" />
-      </div>
-
-      <div class="flex flex-col gap-1">
-        <button pButton type="submit" severity="help" [disabled]="giftForm().submitting()">
-          <i [class]="giftForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-gift'"></i>
-          {{ t('aiStudioCredits.giftAction') }}
-        </button>
-        <!-- A rejected gift that belongs to no single field -->
-        <app-field-error [field]="giftForm" />
-      </div>
-    </form>
-  </p-card>
-}
-
-<!-- Ledger -->
-<h4 class="mb-2 font-semibold">{{ t('aiStudioCredits.ledger') }}</h4>
-
-<p-table
-  [value]="ledgerTable.items()"
-  [rowHover]="true"
-  [lazy]="true"
-  [loading]="ledgerTable.status() === 'loading'"
-  [paginator]="true"
-  [(rows)]="ledgerTable.pageSize"
-  [(first)]="ledgerTable.first"
-  [rowsPerPageOptions]="[25, 50]"
-  [totalRecords]="ledgerTable.totalCount()"
-  (onSort)="ledgerTable.onSort($event)"
-  size="small"
+<!-- One column for the whole tab, and no `p-card` anywhere in it.
+     Cards: the lots block sat in one and the two below it did not, so the only section with padding
+     started 24px to the right of the others — a card that draws no border (Aura separates with a
+     shadow, invisible on this surface) buys nothing but that misalignment. Plain sections, one
+     heading style, one left edge.
+     Width: the page ceiling is 1760px and none of this content is 1760px wide. A total, a two-value
+     lot row and a three-column ledger stretched that far put the two halves of every line a screen
+     apart. The cap is not role-dependent — five ledger columns and a form read no better at full
+     width than three columns do, and one layout beats two that drift.
+     Rules between the sections, declared once on the container. Tailwind v4 changed which side
+     `divide-y` draws on — it is `border-bottom` on every child but the last, where v3 put a
+     `border-top` on every child but the first — so the padding that balances it has to be
+     `pb` on the SAME element, not `pt` on the next one. Written the v3 way the rule got no width at
+     all and the space landed entirely below it: measured 0px border, 48px of air under nothing.
+     With `pb-6` inside and `gap-6` outside the line sits 24px from the content on either side.
+     Sibling selectors, so a section hidden by `@if` takes its rule with it.
+     The colour is the PrimeNG variable, NOT `divide-surface`: `border-surface` is a hardcoded utility
+     from `tailwindcss-primeui`, not a `--color-surface` theme token, so it has no `divide-*` sibling —
+     ask for one and Tailwind falls back to `currentColor` and paints the rule in the text colour. -->
+<div
+  class="divide-(--p-content-border-color) flex max-w-5xl flex-col gap-6 divide-y [&>*:not(:last-child)]:pb-6"
 >
-  <ng-template #header>
-    <tr>
-      <th scope="col" style="width: 12rem">{{ t('aiStudioCredits.column.date') }}</th>
-      <th scope="col" class="text-center" style="width: 10rem">
-        {{ t('aiStudioCredits.column.type') }}
-      </th>
-      <th scope="col" class="text-right" style="width: 8rem">
-        {{ t('aiStudioCredits.column.amount') }}
-      </th>
-      @if (sessionStore.isSuperAdmin()) {
-        <th scope="col" style="width: 16rem">{{ t('aiStudioCredits.column.reference') }}</th>
-        <th scope="col">{{ t('aiStudioCredits.column.description') }}</th>
+  <!-- Balance breakdown. Not gated: this tab is the TENANT's credit home, and expiry is the one credit
+       fact they can still act on — the Overview card quotes only the nearest one, so every lot lives
+       here or nowhere. Soonest-first — the order `lots` trusts from the server (see its docblock in
+       credit-wallet.ts) — so the row that matters reads first. -->
+  @if (lots().length) {
+    <section>
+      <h3 class="text-color mb-1 font-semibold">{{ t('aiStudioCredits.lotsTitle') }}</h3>
+      <div class="mb-1 flex items-baseline gap-2">
+        <span class="text-accent-primary text-2xl font-bold">{{
+          lotsTotal() | number: '1.0-1'
+        }}</span>
+        <span class="text-muted-color text-sm">{{ t('aiStudioCredits.credits') }}</span>
+      </div>
+      <!-- The rule, not the rows: without it two bare numbers under a total read as a list that will
+           keep growing. It says what a batch is, that the top one is spent first, and that finished
+           batches leave — which is what the server's UsableLots filter actually does. -->
+      <p class="text-muted-color mb-3 text-sm">{{ t('aiStudioCredits.lotsHint') }}</p>
+
+      <!-- Two values that belong side by side, sized by their own content. `justify-between` tore them
+           to opposite edges of the column; capping the list at `max-w-md` only moved the tear to 448px
+           and left this the one block in the tab that stopped short of the rule above it. Neither is a
+           width worth inventing — the pair is left-aligned, and `min-w-32` is what keeps the dates in a
+           column when the credit figures differ in length. -->
+      <ul class="flex flex-col gap-2">
+        @for (lot of lots(); track lot.expiresAt) {
+          <li class="flex flex-wrap items-baseline gap-x-8 gap-y-1">
+            <span class="text-color min-w-32 font-semibold">
+              {{ lot.remainingCredits | number: '1.0-1' }}
+              <span class="text-muted-color text-sm font-normal">{{
+                t('aiStudioCredits.credits')
+              }}</span>
+            </span>
+            <span class="text-sm" [class]="lotTone(lot.expiresAt)">
+              {{ t('aiStudioCredits.expiresOn') }} {{ lot.expiresAt | date: 'mediumDate' }}
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <!-- What you have, then what you can get, then where it went. The price list lives on this tab and
+     nowhere else: Overview is a summary of the subscription and quoting a catalogue there made the
+     summary longer than the detail page it summarises.
+
+     Not for SuperAdmin: the CTA opens a WhatsApp chat with support, and support IS the SuperAdmin —
+     their equivalent action is the top-up form below, whose package dropdown already carries these
+     same prices. -->
+  @if (!sessionStore.isSuperAdmin()) {
+    <app-credit-packages />
+  }
+
+  <!-- Top-up (SuperAdmin only, requires a selected tenant). ONE card, two forms: recording a payment
+     and gifting credits are the same job — putting credits in a wallet — and only ever one of them
+     is filled in per visit. Two cards made the page read as two unrelated tasks and pushed the
+     ledger below the fold. They remain two `form()` trees because they post to different endpoints
+     under different rules; only the container merged. -->
+  @if (sessionStore.isSuperAdmin() && creditWallet.tenantId() !== undefined) {
+    <section>
+      <h3 class="text-color mb-3 font-semibold">{{ t('aiStudioCredits.topUpTitle') }}</h3>
+      <p-selectbutton
+        class="mb-4 inline-block"
+        [options]="topUpModeOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [(ngModel)]="topUpMode"
+        [allowEmpty]="false"
+        [ariaLabel]="t('aiStudioCredits.topUpTitle')"
+      />
+
+      @if (topUpMode() === 'purchase') {
+        <form [formRoot]="purchaseForm" class="flex flex-col gap-4 md:flex-row md:items-start">
+          <div class="flex flex-col gap-1 md:flex-1">
+            <p-floatlabel variant="on">
+              <!-- The label carries both an id and a for: PrimeNG moves the combobox role onto an inner
+               span, so only ariaLabelledBy actually names it. -->
+              <p-select
+                inputId="creditPackage"
+                ariaLabelledBy="creditPackageLabel"
+                [formField]="purchaseForm.packageId"
+                [options]="packageOptions()"
+                optionLabel="label"
+                optionValue="value"
+                class="w-full"
+              >
+                <ng-template #selecteditem let-opt>
+                  <div>
+                    {{ opt.label }}
+                  </div>
+                </ng-template>
+                <ng-template #item let-opt>
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-medium text-color">{{ opt.label }}</span>
+                    <div class="flex items-center gap-1 text-sm text-muted-color">
+                      <i class="pi pi-star-fill text-accent-primary text-sm"></i>
+                      <span class="font-semibold text-muted-color">{{ opt.credits | number }}</span>
+                      <span>{{ t('aiStudioCredits.credits') }}</span>
+                      <span class="text-muted-color">·</span>
+                      <span class="font-semibold text-muted-color"
+                        >${{ opt.price.toFixed(2) }}</span
+                      >
+                    </div>
+                  </div>
+                </ng-template>
+              </p-select>
+              <label id="creditPackageLabel" for="creditPackage">{{
+                t('aiStudioCredits.selectPackage')
+              }}</label>
+            </p-floatlabel>
+            <app-field-error
+              [field]="purchaseForm.packageId"
+              [label]="t('aiStudioCredits.selectPackage')"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1 md:flex-1">
+            <p-floatlabel variant="on">
+              <p-select
+                inputId="creditPaymentMethod"
+                ariaLabelledBy="creditPaymentMethodLabel"
+                [formField]="purchaseForm.paymentMethod"
+                [options]="paymentMethodOptions()"
+                optionLabel="label"
+                optionValue="value"
+                class="w-full"
+              >
+                <ng-template #selecteditem let-opt>
+                  <div class="flex items-center gap-2">
+                    <i [class]="getPaymentIcon(opt.value) + ' text-accent-primary text-sm'"></i>
+                    <span>{{ opt.label }}</span>
+                  </div>
+                </ng-template>
+                <ng-template #item let-opt>
+                  <div class="flex items-center gap-2">
+                    <i [class]="getPaymentIcon(opt.value) + ' text-accent-primary text-sm'"></i>
+                    <span>{{ opt.label }}</span>
+                  </div>
+                </ng-template>
+              </p-select>
+              <label id="creditPaymentMethodLabel" for="creditPaymentMethod">{{
+                t('aiStudioCredits.paymentMethod')
+              }}</label>
+            </p-floatlabel>
+            <app-field-error
+              [field]="purchaseForm.paymentMethod"
+              [label]="t('aiStudioCredits.paymentMethod')"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1 md:flex-1">
+            <p-floatlabel variant="on">
+              <input
+                id="creditTxRef"
+                pInputText
+                [formField]="purchaseForm.transactionReference"
+                class="w-full"
+              />
+              <label for="creditTxRef">{{ t('aiStudioCredits.transactionReference') }}</label>
+            </p-floatlabel>
+            <app-field-error
+              [field]="purchaseForm.transactionReference"
+              [label]="t('aiStudioCredits.transactionReference')"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1 md:flex-1">
+            <p-floatlabel variant="on">
+              <textarea
+                id="creditNotes"
+                pTextarea
+                [formField]="purchaseForm.notes"
+                rows="1"
+                class="w-full"
+              ></textarea>
+              <label for="creditNotes">{{ t('aiStudioCredits.notes') }}</label>
+            </p-floatlabel>
+            <app-field-error [field]="purchaseForm.notes" [label]="t('aiStudioCredits.notes')" />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <button pButton type="submit" [disabled]="purchaseForm().submitting()">
+              <i
+                [class]="purchaseForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+              ></i>
+              {{ t('aiStudioCredits.recordPurchase') }}
+            </button>
+            <!-- A rejected purchase that belongs to no single field -->
+            <app-field-error [field]="purchaseForm" />
+          </div>
+        </form>
+      } @else {
+        <!-- Gift credits (no payment): promo lot + PromoGrant ledger entry — the ledger below shows it live -->
+        <form [formRoot]="giftForm" class="flex flex-col gap-4 md:flex-row md:items-start">
+          <div class="flex flex-col gap-1 md:w-40">
+            <p-floatlabel variant="on">
+              <!-- No min attribute here: the schema rule is what writes the native cap. -->
+              <input
+                id="giftCredits"
+                pInputText
+                type="number"
+                [formField]="giftForm.credits"
+                class="w-full"
+              />
+              <label for="giftCredits">{{ t('aiStudioCredits.giftCredits') }}</label>
+            </p-floatlabel>
+            <app-field-error
+              [field]="giftForm.credits"
+              [label]="t('aiStudioCredits.giftCredits')"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1 md:w-40">
+            <p-floatlabel variant="on">
+              <input
+                id="giftValidityDays"
+                pInputText
+                type="number"
+                [formField]="giftForm.validityDays"
+                class="w-full"
+              />
+              <label for="giftValidityDays">{{ t('aiStudioCredits.giftValidityDays') }}</label>
+            </p-floatlabel>
+            <app-field-error
+              [field]="giftForm.validityDays"
+              [label]="t('aiStudioCredits.giftValidityDays')"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1 md:flex-1">
+            <p-floatlabel variant="on">
+              <textarea
+                id="giftNote"
+                pTextarea
+                [formField]="giftForm.note"
+                rows="1"
+                class="w-full"
+              ></textarea>
+              <label for="giftNote">{{ t('aiStudioCredits.giftNote') }}</label>
+            </p-floatlabel>
+            <app-field-error [field]="giftForm.note" [label]="t('aiStudioCredits.giftNote')" />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <button pButton type="submit" severity="help" [disabled]="giftForm().submitting()">
+              <i [class]="giftForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-gift'"></i>
+              {{ t('aiStudioCredits.giftAction') }}
+            </button>
+            <!-- A rejected gift that belongs to no single field -->
+            <app-field-error [field]="giftForm" />
+          </div>
+        </form>
       }
-    </tr>
-  </ng-template>
-  <ng-template #emptymessage>
-    <tr>
-      <td [attr.colspan]="sessionStore.isSuperAdmin() ? 5 : 3" class="text-center">
-        <div class="p-4">
-          <i class="pi pi-inbox text-4xl text-muted-color mb-2"></i>
-          <p class="text-muted-color">{{ t('aiStudioCredits.noBalance') }}</p>
-        </div>
-      </td>
-    </tr>
-  </ng-template>
-  <ng-template #body let-tx>
-    <tr>
-      <td>{{ tx.created | date: 'short' }}</td>
-      <td class="text-center">
-        @let meta = typeMeta(tx.type);
-        <p-tag [value]="meta.label" [severity]="meta.severity" [rounded]="true" />
-      </td>
-      <td
-        class="text-right font-medium"
-        [class.text-accent-error]="tx.amount < 0"
-        [class.text-accent-success]="tx.amount > 0"
-      >
-        {{ tx.amount > 0 ? '+' : '' }}{{ tx.amount | number: '1.0-1' }}
-      </td>
-      @if (sessionStore.isSuperAdmin()) {
-        <td>{{ tx.reference || (tx.lotId ? '#' + tx.lotId : '-') }}</td>
-        <td>{{ tx.description || '-' }}</td>
-      }
-    </tr>
-  </ng-template>
-</p-table>
+    </section>
+  }
+
+  <!-- Ledger. The filter sits in the heading row rather than in a column header: it is server-side
+     (the table is paged), so it selects the whole result set, not the rows on screen. -->
+  <section>
+    <div class="mb-2 flex flex-wrap items-center gap-3">
+      <h3 class="text-color font-semibold">{{ t('aiStudioCredits.ledger') }}</h3>
+      <!-- Beside the heading, not pushed to the far edge. It was `justify-between`, which on a wide
+       screen parked it a thousand pixels from the table it filters — present, and not found by the
+       person who asked for it. A control belongs next to the thing it acts on.
+       Default size, matching the selects in the card above: this view had no reason to carry two
+       control sizes. `ariaLabel` names it, so no sr-only span; and no `showClear`, because the
+       "all movements" option already IS the cleared state — a clear button beside it offers the
+       same thing twice. Not wrapped in `app-filter-panel` (the house pattern for filtered tables)
+       on purpose: that panel opens collapsed and cannot be told otherwise, which would hide the
+       single control this whole change exists to make visible. -->
+      <p-select
+        inputId="creditLedgerType"
+        [options]="typeFilterOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [(ngModel)]="typeFilter"
+        [ariaLabel]="t('aiStudioCredits.column.type')"
+        class="w-full sm:w-64"
+      />
+    </div>
+
+    <p-table
+      [value]="ledgerTable.items()"
+      [rowHover]="true"
+      [lazy]="true"
+      [loading]="ledgerTable.status() === 'loading'"
+      [paginator]="true"
+      [(rows)]="ledgerTable.pageSize"
+      [(first)]="ledgerTable.first"
+      [rowsPerPageOptions]="[25, 50]"
+      [totalRecords]="ledgerTable.totalCount()"
+      (onSort)="ledgerTable.onSort($event)"
+      size="small"
+    >
+      <ng-template #header>
+        <tr>
+          <th scope="col" style="width: 12rem">{{ t('aiStudioCredits.column.date') }}</th>
+          <th scope="col" class="text-center" style="width: 10rem">
+            {{ t('aiStudioCredits.column.type') }}
+          </th>
+          <th scope="col" class="text-right" style="width: 8rem">
+            {{ t('aiStudioCredits.column.amount') }}
+          </th>
+          @if (sessionStore.isSuperAdmin()) {
+            <th scope="col" style="width: 16rem">{{ t('aiStudioCredits.column.reference') }}</th>
+            <th scope="col">{{ t('aiStudioCredits.column.description') }}</th>
+          }
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr>
+          <td [attr.colspan]="sessionStore.isSuperAdmin() ? 5 : 3" class="text-center">
+            <div class="p-4">
+              <i class="pi pi-inbox text-4xl text-muted-color mb-2"></i>
+              <p class="text-muted-color">{{ t('aiStudioCredits.noBalance') }}</p>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template #body let-tx>
+        <tr>
+          <td>{{ tx.created | date: 'short' }}</td>
+          <td class="text-center">
+            @let meta = typeMeta(tx.type);
+            <p-tag [value]="meta.label" [severity]="meta.severity" [rounded]="true" />
+          </td>
+          <td
+            class="text-right font-medium"
+            [class.text-accent-error]="tx.amount < 0"
+            [class.text-accent-success]="tx.amount > 0"
+          >
+            {{ tx.amount > 0 ? '+' : '' }}{{ tx.amount | number: '1.0-1' }}
+          </td>
+          @if (sessionStore.isSuperAdmin()) {
+            <td>{{ tx.reference || (tx.lotId ? '#' + tx.lotId : '-') }}</td>
+            <td>{{ tx.description || '-' }}</td>
+          }
+        </tr>
+      </ng-template>
+    </p-table>
+  </section>
+</div>

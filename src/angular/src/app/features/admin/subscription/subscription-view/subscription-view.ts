@@ -90,6 +90,25 @@ const sameSeed = (a: Record<string, unknown>, b: Record<string, unknown>): boole
  * - Role-based tabs (TenantAdmin: read-only | SuperAdmin: full control)
  * - Create subscription, record payment, upgrade plan, cancel subscription
  */
+/**
+ * Tab indices, named once so every consumer — the `tabs` list below, each `p-tabpanel [value]` in
+ * the template, and the `?tab=` slug — reads off the same symbol instead of trusting that a matching
+ * literal, typed separately in each of those places, still agrees with the rest.
+ */
+const OVERVIEW_TAB = 0;
+const PAYMENT_HISTORY_TAB = 1;
+const PERIOD_HISTORY_TAB = 2;
+const RECORD_PAYMENT_TAB = 3;
+const CHANGE_PLAN_TAB = 4;
+const ACTIONS_TAB = 5;
+/** AI Studio sends a jeweler straight here rather than to a page where they still have to find the
+ *  right tab, which is why this one (and only this one) also gets a `?tab=` slug, below. */
+const AI_PLUS_TAB = 6;
+
+/** The only tab worth a URL. The rest are reached by clicking, and an index in a link would rot the
+ *  moment the role-dependent tab list is reordered. */
+const AI_PLUS_SLUG = 'ai-plus';
+
 @Component({
   selector: 'app-subscription-view',
   imports: [
@@ -144,7 +163,31 @@ export class SubscriptionView {
   visible = model<boolean>(false); // For modal mode
   succeeded = output<void>();
 
-  activeTab = signal(0);
+  /**
+   * Deep link to a tab — `/admin/subscription?tab=ai-plus`. Bound from the query string by
+   * `withComponentInputBinding()` when this view is routed; left undefined in modal mode, where the
+   * host page owns the URL and Overview is the right landing.
+   */
+  readonly tab = input<string>();
+
+  // Exposed so the template's `p-tabpanel [value]` bindings name a tab instead of repeating its index.
+  protected readonly overviewTab = OVERVIEW_TAB;
+  protected readonly paymentHistoryTab = PAYMENT_HISTORY_TAB;
+  protected readonly periodHistoryTab = PERIOD_HISTORY_TAB;
+  protected readonly recordPaymentTab = RECORD_PAYMENT_TAB;
+  protected readonly changePlanTab = CHANGE_PLAN_TAB;
+  protected readonly actionsTab = ACTIONS_TAB;
+  /** The template's own name for {@link AI_PLUS_TAB} — read only for the `p-tabpanel [value]` it names. */
+  protected readonly aiPlusTab = AI_PLUS_TAB;
+
+  /**
+   * Seeded from the link, then owned by the user — clicking a tab must not be undone by the URL it
+   * arrived on. `<number>` explicitly: inferred, the two constants narrow it to `0 | 6` and
+   * `onTabChange` can no longer write the value `p-tabs` hands back.
+   */
+  activeTab = linkedSignal<number>(() =>
+    this.tab() === AI_PLUS_SLUG ? AI_PLUS_TAB : OVERVIEW_TAB,
+  );
   cancelDialogVisible = signal(false);
 
   /** `p-tabs` emits `string | number | undefined`; these tabs are indexed, so narrow it here rather
@@ -210,43 +253,53 @@ export class SubscriptionView {
   // Tab configuration based on role
   tabs = computed(() => {
     const baseTabs = [
-      { label: this.t('subscriptionView.tabOverview'), value: 0, icon: 'pi-home', disabled: false },
+      {
+        label: this.t('subscriptionView.tabOverview'),
+        value: OVERVIEW_TAB,
+        icon: 'pi-home',
+        disabled: false,
+      },
     ];
 
     if (this.sessionStore.isSuperAdmin()) {
       baseTabs.push(
         {
           label: this.t('subscriptionView.tabPaymentHistory'),
-          value: 1,
+          value: PAYMENT_HISTORY_TAB,
           icon: 'pi-credit-card',
           disabled: false,
         },
         {
           label: this.t('subscriptionView.tabPeriodHistory'),
-          value: 2,
+          value: PERIOD_HISTORY_TAB,
           icon: 'pi-calendar',
           disabled: false,
         },
         {
           label: this.t('subscriptionView.tabRecordPayment'),
-          value: 3,
+          value: RECORD_PAYMENT_TAB,
           icon: 'pi-money-bill',
           disabled: false,
         },
         {
           label: this.t('subscriptionView.tabChangePlan'),
-          value: 4,
+          value: CHANGE_PLAN_TAB,
           icon: 'pi-arrow-up',
           disabled: false,
         },
-        { label: this.t('subscriptionView.tabActions'), value: 5, icon: 'pi-cog', disabled: false },
+        {
+          label: this.t('subscriptionView.tabActions'),
+          value: ACTIONS_TAB,
+          icon: 'pi-cog',
+          disabled: false,
+        },
       );
     }
 
     // AI+ (credit wallet) — available to TenantAdmin and SuperAdmin alike.
     baseTabs.push({
       label: this.t('subscriptionView.tabAiPlus'),
-      value: 6,
+      value: AI_PLUS_TAB,
       icon: 'pi-sparkles',
       disabled: false,
     });

@@ -21,6 +21,8 @@ public enum CreditTransactionType
     /// <summary>Credits granted as a promotion (+).</summary>
     PromoGrant = 4,
 
-    /// <summary>Manual SuperAdmin correction (±).</summary>
-    ManualAdjustment = 5,
+    // 5 was ManualAdjustment — a SuperAdmin correction nothing could ever produce, because no caller
+    // passed the CreditSource it was derived from. It reached the tenant only as a filter option in the
+    // ledger that could never match a row. The number stays retired so a future value cannot collide with
+    // it, and if the correction feature is built the type comes back with the command that writes it.
 }

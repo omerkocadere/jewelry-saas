@@ -15,5 +15,4 @@ export const CreditTransactionType = {
   Refund: 'Refund',
   Expiry: 'Expiry',
   PromoGrant: 'PromoGrant',
-  ManualAdjustment: 'ManualAdjustment',
 } as const;

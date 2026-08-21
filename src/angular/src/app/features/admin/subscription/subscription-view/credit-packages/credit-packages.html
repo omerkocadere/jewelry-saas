@@ -1,0 +1,98 @@
+@if (tiers().length) {
+  <section>
+    <h3 class="text-color mb-1 font-semibold">{{ t('aiStudioCredits.packages') }}</h3>
+    <p class="text-muted-color mb-3 text-sm">{{ t('aiStudioCredits.packagesIntro') }}</p>
+
+    <!-- Side by side, never a dropdown: the whole point of a ladder is that the steps are compared, and a
+         control that shows one option at a time cannot make a comparison. -->
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <!-- Every tier carries a border, not just the badged one. PrimeNG's Card draws none of its own —
+           Aura separates it with a shadow, and a shadow on a dark surface is nothing at all, so three
+           options meant to be COMPARED rendered as three unbounded columns of text. Same width on all
+           three so the highlight is a colour change and never a 1px reflow.
+           The badged tier then takes every emphasis device at once — tint, accent border, badge, filled
+           CTA — because the recommended-plan highlight is the one lever on a pricing page that reliably
+           moves the choice, and a reader who is unsure defaults to whatever looks chosen for them. The
+           tint is the documented `bg-accent-primary-surface` token rather than an opacity suffix; it is
+           paired with the strong border instead of `-surface-edge` precisely because this panel is meant
+           to shout, which is the one case the tinted-panel default is not built for. -->
+      @for (tier of tiers(); track tier.name) {
+        <!-- `mt-auto` on the button only reaches the bottom if the card is as tall as its grid cell, and
+             none of PrimeNG's three boxes stretch on their own: the host is a flex column but auto-height,
+             and body and content are plain children of it. `h-full` on the host and `flex-1` down through
+             body and content is what actually put the entry tier's button on the same line as the other
+             two. The wrapper div went with it — `content` IS that column now. -->
+        <p-card
+          [pt]="{
+            root: {
+              class:
+                'h-full border-2 ' +
+                (tier.badged
+                  ? 'border-accent-primary bg-accent-primary-surface'
+                  : 'border-surface'),
+            },
+            body: { class: 'flex-1' },
+            content: { class: 'flex flex-1 flex-col gap-3' },
+          }"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-color font-semibold">{{ tier.name }}</span>
+            @if (tier.badged) {
+              <span
+                class="bg-accent-primary/15 text-accent-primary rounded-full px-2 py-0.5 text-xs font-medium"
+                >{{ t('aiStudioCredits.bestValue') }}</span
+              >
+            }
+          </div>
+
+          <!-- Price first and biggest, the quantity under it. The convention every pricing page follows —
+               name, price, what it buys, CTA — and the old order broke it: "300" was set larger and in
+               the accent colour, so the loudest thing on a PRICE card was not the price.
+
+               Credits, not images. The balance above this list, every lot under it and every row of the
+               ledger are counted in credits; a card that priced itself in images put two vocabularies on
+               one screen and left the reader converting between them. The intro carries the conversion
+               once ("one credit is one image") so the card does not have to.
+               No piece estimate here either. It was the honest unit for a jeweler, but no tool in this
+               market quotes one — they all sell credits against a variation count — and a card that
+               invents its own unit has to explain it, then explain the explanation. -->
+          <div>
+            <div class="text-color text-3xl font-bold">{{ money(tier.price) }}</div>
+            <div class="text-muted-color text-sm">
+              {{ tier.credits }} {{ t('aiStudioCredits.credits') }}
+            </div>
+          </div>
+
+          <!-- ONE reason to step up, not three. The per-image figure used to sit here too — and unit
+               price, saving percent and the piece estimate are all the same division, stated three ways.
+               A card that explains itself three times reads as a card that is not sure. The percentage
+               is the one that survives: it is the volume-ladder's own language, and it does not invite
+               the reader to compare a jewelry render against a generic $0.005 image generator. -->
+          @if (tier.savingPercent > 0) {
+            <div class="text-accent-success text-sm font-medium">
+              {{ t('aiStudioCredits.savingVsEntry', { percent: tier.savingPercent }) }}
+            </div>
+          }
+
+          <div class="text-muted-color text-sm">
+            {{ t('aiStudioCredits.validityDays', { days: tier.validityDays }) }}
+          </div>
+
+          <!-- mt-auto so every button sits on the same line whatever the card above it holds. -->
+          <a
+            pButton
+            class="mt-auto w-full"
+            [severity]="tier.badged ? 'primary' : 'secondary'"
+            [outlined]="!tier.badged"
+            [href]="tier.requestUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <i class="pi pi-whatsapp"></i>
+            {{ t('aiStudioCredits.requestAction') }}
+          </a>
+        </p-card>
+      }
+    </div>
+  </section>
+}

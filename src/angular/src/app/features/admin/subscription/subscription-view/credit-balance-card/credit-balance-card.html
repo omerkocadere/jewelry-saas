@@ -5,22 +5,22 @@
     <p-skeleton height="1rem" width="70%" />
   } @else if (store.balance(); as b) {
     @if (b.totalCredits > 0) {
-      <div class="flex items-baseline gap-2 mb-2">
+      <div class="mb-1 flex items-baseline gap-2">
         <span class="text-accent-primary text-2xl font-bold">{{ b.totalCredits | number }}</span>
         <span class="text-muted-color text-sm">{{ t('aiStudioCredits.credits') }}</span>
       </div>
-      <div class="flex flex-col gap-1">
-        @for (lot of b.lots; track lot.expiresAt) {
-          <div class="flex items-center justify-between text-xs" [class]="lotClass(lot.expiresAt)">
-            <span class="font-medium"
-              >{{ lot.remainingCredits | number }} {{ t('aiStudioCredits.credits') }}</span
-            >
-            <span
-              >{{ t('aiStudioCredits.expiresOn') }} {{ lot.expiresAt | date: 'mediumDate' }}</span
-            >
-          </div>
-        }
-      </div>
+      <!-- A warning, not a second figure. Silent unless a batch really is about to expire; the full
+           breakdown lives one tab over in AI+, which the tenant can reach. -->
+      @if (expiringSoon(); as lot) {
+        <div class="text-accent-warn text-xs">
+          {{
+            t('aiStudioCredits.expiryWarning', {
+              credits: (lot.remainingCredits | number: '1.0-1') ?? '',
+              date: (lot.expiresAt | date: 'mediumDate') ?? '',
+            })
+          }}
+        </div>
+      }
     } @else {
       <div class="text-muted-color text-sm">{{ t('aiStudioCredits.noBalance') }}</div>
     }

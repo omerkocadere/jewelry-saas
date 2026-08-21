@@ -83,8 +83,8 @@
 
       <p-tabpanels>
         @if (displayData(); as data) {
-          <!-- Tab 0: Overview -->
-          <p-tabpanel [value]="0">
+          <!-- Overview -->
+          <p-tabpanel [value]="overviewTab">
             <!-- Subscription Overview -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <p-card [header]="t('subscriptionView.statusCard')">
@@ -224,8 +224,8 @@
           </p-tabpanel>
 
           @if (sessionStore.isSuperAdmin()) {
-            <!-- Tab 1: Payment History -->
-            <p-tabpanel [value]="1">
+            <!-- Payment History -->
+            <p-tabpanel [value]="paymentHistoryTab">
               @if (data.payments && data.payments.length > 0) {
                 <p-table
                   [value]="data.payments"
@@ -258,9 +258,8 @@
               }
             </p-tabpanel>
 
-            <!-- Tab 2+: SuperAdmin only -->
-            <!-- Tab 2: Period History -->
-            <p-tabpanel [value]="2">
+            <!-- Period History (SuperAdmin only, along with every tab below) -->
+            <p-tabpanel [value]="periodHistoryTab">
               @if (data.periods && data.periods.length > 0) {
                 <p-table
                   [value]="data.periods"
@@ -307,8 +306,8 @@
               }
             </p-tabpanel>
 
-            <!-- Tab 3: Record Payment (SuperAdmin only) -->
-            <p-tabpanel [value]="3">
+            <!-- Record Payment -->
+            <p-tabpanel [value]="recordPaymentTab">
               <!-- Current Subscription State -->
               <div class="grid grid-cols-2 gap-4 bg-page p-4 rounded-lg mb-4">
                 <div>
@@ -582,8 +581,8 @@
               </form>
             </p-tabpanel>
 
-            <!-- Tab 4: Upgrade Plan (SuperAdmin only) -->
-            <p-tabpanel [value]="4">
+            <!-- Upgrade Plan -->
+            <p-tabpanel [value]="changePlanTab">
               <form [formRoot]="editForm" class="space-y-4">
                 <!-- Current State -->
                 <div class="grid grid-cols-2 gap-4 bg-page p-4 rounded-lg">
@@ -745,8 +744,8 @@
               </form>
             </p-tabpanel>
 
-            <!-- Tab 5: Actions (SuperAdmin only) -->
-            <p-tabpanel [value]="5">
+            <!-- Actions -->
+            <p-tabpanel [value]="actionsTab">
               <!-- VIP Toggle -->
               <div
                 class="p-4 border border-surface rounded mb-4 flex items-center justify-between gap-4"
@@ -814,8 +813,8 @@
             </p-tabpanel>
           }
 
-          <!-- Tab 6: AI+ (credit wallet) — all roles -->
-          <p-tabpanel [value]="6">
+          <!-- AI+ (credit wallet) — all roles -->
+          <p-tabpanel [value]="aiPlusTab">
             <app-credit-wallet />
           </p-tabpanel>
         }

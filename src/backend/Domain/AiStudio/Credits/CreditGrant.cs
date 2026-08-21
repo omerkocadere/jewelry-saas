@@ -41,7 +41,6 @@ public static class CreditGrant
         {
             CreditSource.Purchase => CreditTransactionType.Purchase,
             CreditSource.Promo => CreditTransactionType.PromoGrant,
-            CreditSource.ManualAdjustment => CreditTransactionType.ManualAdjustment,
             CreditSource.Refund => CreditTransactionType.Refund,
             _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown credit source."),
         };

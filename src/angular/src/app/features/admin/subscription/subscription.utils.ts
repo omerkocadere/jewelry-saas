@@ -1,9 +1,4 @@
-import type {
-  AccessLevel,
-  BillingCycle,
-  PlanInfoDto,
-  SubscriptionStatus,
-} from '@core/api/models';
+import type { AccessLevel, BillingCycle, PlanInfoDto, SubscriptionStatus } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import { TagSeverity } from 'primeng/types/tag';
 
@@ -168,4 +163,41 @@ export function getDaysUntilExpiryDisplay(
   }
 
   return { label, severity };
+}
+
+// ==================== CREDIT LOT HELPERS ====================
+
+/**
+ * A lot within this many days of expiring counts as "soon" — shared so the Overview summary and the
+ * AI+ breakdown cannot disagree about what the word means. A lot flagged as expiring on one screen
+ * and shown as fine on the other teaches the reader to trust neither, which is worse than showing no
+ * warning at all.
+ */
+export const CREDIT_LOT_EXPIRING_SOON_DAYS = 30;
+
+/** Days from now until a credit lot expires. Negative once it already has. */
+export function creditLotDaysLeft(expiresAt: string): number {
+  return (new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24);
+}
+
+/** The one comparison behind {@link CREDIT_LOT_EXPIRING_SOON_DAYS} — both call sites go through this
+ *  instead of repeating the `<=`, so a boundary change (e.g. to `<`) can't land in one and not the other. */
+export function isLotExpiringSoon(expiresAt: string): boolean {
+  return creditLotDaysLeft(expiresAt) <= CREDIT_LOT_EXPIRING_SOON_DAYS;
+}
+
+/** Colour class for a credit lot, by how close it is to expiring. */
+export function creditLotTone(expiresAt: string): string {
+  return isLotExpiringSoon(expiresAt) ? 'text-accent-warn' : 'text-muted-color';
+}
+
+/**
+ * The lot that expires first — the only lot a jeweler can still act on, and so the only one the
+ * Overview summary quotes. Null when the wallet holds none.
+ *
+ * Trusts the server's order rather than re-sorting: the API returns lots already ordered soonest-
+ * expiring first (`ActiveLots`, see credit-wallet.ts), so the first element already is the answer.
+ */
+export function nextExpiringLot<T extends { expiresAt: string }>(lots: readonly T[]): T | null {
+  return lots[0] ?? null;
 }

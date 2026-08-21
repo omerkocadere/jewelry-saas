@@ -1,11 +1,10 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { applyWhen, form, max, maxLength, min } from '@angular/forms/signals';
 import { AiStudioCreditsService } from '@core/api/ai-studio-credits/ai-studio-credits.service';
 import type {
   CreateCreditPurchaseCommand,
-  CreditPackageDto,
   CreditTransactionDto,
   CreditTransactionType,
   GetLedgerParams,
@@ -17,14 +16,15 @@ import { SessionStore } from '@core/state';
 import { TableState, ToastHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { ButtonModule } from 'primeng/button';
-import { Card } from 'primeng/card';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
+import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag, TagSeverity } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
-import { getPaymentMethodLabel } from '../../subscription.utils';
+import { creditLotTone, getPaymentMethodLabel } from '../../subscription.utils';
+import { CreditPackages } from '../credit-packages/credit-packages';
 import { CreditWalletStore } from './credit-wallet.store';
 
 /**
@@ -37,16 +37,18 @@ import { CreditWalletStore } from './credit-wallet.store';
   selector: 'app-credit-wallet',
   imports: [
     SIGNAL_FORM,
+    CreditPackages,
     DatePipe,
     DecimalPipe,
     ButtonModule,
-    Card,
     FloatLabel,
     InputText,
     Select,
     TableModule,
     Tag,
     Textarea,
+    FormsModule,
+    SelectButton,
   ],
   providers: [TableState],
   templateUrl: './credit-wallet.html',
@@ -61,21 +63,61 @@ export class CreditWallet {
   /** Credit movement ledger, paged server-side. */
   readonly ledgerTable = inject(TableState<CreditTransactionDto>);
 
-  // Only SuperAdmin tops up wallets, so for anyone else there is nothing to ask for: `undefined`
-  // params keep the resource idle instead of resolving it to a list it never fetched.
-  private readonly packagesResource = rxResource({
-    params: () => (this.sessionStore.isSuperAdmin() ? true : undefined),
-    stream: () => this.client.getPackages({ activeOnly: true }),
-  });
+  /**
+   * Which top-up form the single card shows.
+   *
+   * The two used to be separate cards, which read as two jobs when it is one — putting credits in a
+   * wallet — and only ever one of them is filled in per visit. They stay two `form()` trees because
+   * they post to different endpoints with different rules; only the container merged.
+   */
+  protected readonly topUpMode = signal<'purchase' | 'gift'>('purchase');
 
-  // hasValue() guard: reading value() of an errored resource THROWS (ResourceValueError) and this computed
-  // is read during template render — see ai-studio.store.ts's scenes/channels for the same pattern.
-  readonly packages = computed<CreditPackageDto[]>(() =>
-    this.packagesResource.hasValue() ? this.packagesResource.value() : [],
-  );
+  protected readonly topUpModeOptions = computed(() => [
+    { label: this.t('aiStudioCredits.mode.purchase'), value: 'purchase' as const },
+    { label: this.t('aiStudioCredits.mode.gift'), value: 'gift' as const },
+  ]);
 
+  /**
+   * Ledger movement-type filter; null is every type.
+   *
+   * Sent to the server rather than applied here: the table is paged, so a client-side filter would
+   * only ever narrow the 25 rows already fetched and would report a total that counts the rest.
+   */
+  readonly typeFilter = signal<CreditTransactionType | null>(null);
+
+  /** Every type plus an "all" entry. Derived from {@link transactionSeverity}, which the compiler
+   * already forces to cover the union — so a new movement type cannot appear here unmapped. */
+  readonly typeFilterOptions = computed(() => [
+    { label: this.t('aiStudioCredits.filterAllTypes'), value: null },
+    ...(Object.keys(this.transactionSeverity) as CreditTransactionType[]).map((value) => ({
+      label: this.t(`aiStudioCredits.type.${value}`),
+      value,
+    })),
+  ]);
+
+  /**
+   * The batches behind the current balance.
+   *
+   * This list cannot grow without bound, which is the thing it looks like it would: the server returns
+   * `UsableLots` — `Status == Active && ExpiresAt > now && RemainingCredits > 0` — so a batch leaves it
+   * the moment it is spent out or its date passes. A wallet holds a handful, not a purchase history.
+   *
+   * Already expiry-ordered by `ActiveLots`, so no sort here: re-sorting a server guarantee just gives
+   * the two places to disagree later. That order is also the spend order — credits are drained
+   * soonest-expiring first — which is why the top row is the one that matters.
+   */
+  readonly lots = computed(() => this.creditWallet.balance()?.lots ?? []);
+
+  /** What the batches add up to — the same figure the Overview card shows, stated here so the reader
+   * does not have to add the rows up to see that these ARE the balance. */
+  readonly lotsTotal = computed(() => this.creditWallet.balance()?.totalCredits ?? 0);
+
+  protected readonly lotTone = creditLotTone;
+
+  /** SuperAdmin's top-up dropdown. `packages` itself lives on {@link CreditWalletStore} — shared with
+   *  {@link CreditPackages}, which renders the same catalog as a price list for everyone else. */
   readonly packageOptions = computed(() =>
-    this.packages().map((p) => ({
+    this.creditWallet.packages().map((p) => ({
       label: p.name,
       credits: p.credits,
       price: p.price,
@@ -215,6 +257,9 @@ export class CreditWallet {
    */
   private readonly ledgerCriteria = computed(() => ({
     tenantId: this.creditWallet.resolvedTenantId(),
+    // In `criteria` and not `params`, so changing the filter also sends the table back to page 1 —
+    // otherwise narrowing to one type while on page 3 asks for a page the filtered set may not have.
+    type: this.typeFilter(),
   }));
 
   constructor() {
@@ -223,7 +268,9 @@ export class CreditWallet {
       debounceMs: 0,
       // Undefined until a SuperAdmin picks a tenant — nothing to ask for, so the table stays idle.
       params: (f, page): GetLedgerParams | undefined =>
-        f.tenantId === undefined ? undefined : { ...page, TenantId: f.tenantId },
+        f.tenantId === undefined
+          ? undefined
+          : { ...page, TenantId: f.tenantId, Type: f.type ?? undefined },
       fetch: (params) => this.client.getLedger(params),
     });
   }
@@ -235,7 +282,6 @@ export class CreditWallet {
     Purchase: 'success',
     Refund: 'success',
     PromoGrant: 'success',
-    ManualAdjustment: 'info',
   };
 
   /** Maps a ledger transaction type to a localized label + tag severity. */
