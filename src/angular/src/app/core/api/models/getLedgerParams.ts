@@ -5,9 +5,11 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { CreditTransactionType } from './creditTransactionType';
 
 export type GetLedgerParams = {
   TenantId: number;
+  Type?: CreditTransactionType;
   PageNumber?: number;
   PageSize?: number;
   OrderBy?: string;

@@ -12,6 +12,10 @@ namespace KuyumSmart.Application.AiStudio.Credits.GetLedger;
 public sealed record GetCreditLedgerQuery : QueryParamsBase, IQuery<PaginatedList<CreditTransactionDto>>
 {
     public int TenantId { get; init; }
+
+    /// <summary>Optional movement-type filter; null returns every type. Server-side because the ledger is paged —
+    /// filtering in the client would only ever narrow the page already fetched.</summary>
+    public CreditTransactionType? Type { get; init; }
 }
 
 internal sealed class GetCreditLedgerQueryHandler(IApplicationDbContext dbContext, ICurrentUser currentUser)
@@ -30,9 +34,12 @@ internal sealed class GetCreditLedgerQueryHandler(IApplicationDbContext dbContex
         else
             return Result.Failure<PaginatedList<CreditTransactionDto>>(CreditErrors.AccessDenied);
 
-        var paged = await dbContext
+        var query = dbContext
             .CreditTransactions.IgnoreQueryFilters()
             .Where(t => t.TenantId == tenantId)
+            .WhereIf(request.Type, t => t.Type == request.Type!.Value);
+
+        var paged = await query
             .OrderBy(request.OrderBy ?? "Created desc")
             .ProjectToPagedAsync<CreditTransactionDto>(request);
 
