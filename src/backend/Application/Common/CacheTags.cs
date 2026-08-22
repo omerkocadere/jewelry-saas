@@ -38,6 +38,12 @@ public static class CacheTags
     /// </summary>
     public const string SalesReport = "sales-report";
 
+    /// <summary>
+    /// Customer tag catalog cache (tenant-scoped). The customer list itself is deliberately not
+    /// cached: it carries current-account balances, which every collection at the counter changes.
+    /// </summary>
+    public const string CustomerTags = "customer-tags";
+
     /// <summary>Tenant list/search cache (global — SuperAdmin only).</summary>
     public const string Tenants = "tenants";
 

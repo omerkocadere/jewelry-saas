@@ -7,14 +7,16 @@ public sealed class CurrentAccountConfiguration : IEntityTypeConfiguration<Curre
 {
     public void Configure(EntityTypeBuilder<CurrentAccount> builder)
     {
+        // IsActive carries no store default: HasDefaultValue(true) on a bool makes false the sentinel,
+        // and EF would then drop it from the INSERT — an account could never be created closed. The
+        // Open factory sets it, the same way TenantSettings.AllowPublicProducts is handled.
+
         // One account per customer. The 1:1 relationship itself is configured on the Customer side.
         builder.HasIndex(a => a.CustomerId).IsUnique().HasFilter("[IsDeleted] = 0");
 
         // precision(18,2) covers a lira limit; a gram limit fits comfortably inside it. One column
         // rather than two because CreditLimitUnit already says which it is.
         builder.Property(a => a.CreditLimit).HasPrecision(18, 2);
-
-        builder.Property(a => a.IsActive).HasDefaultValue(true);
 
         builder.HasMany(a => a.Balances).WithOne().HasForeignKey(b => b.CurrentAccountId).OnDelete(DeleteBehavior.Cascade);
 

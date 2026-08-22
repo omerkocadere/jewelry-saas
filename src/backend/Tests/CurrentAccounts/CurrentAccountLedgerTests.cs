@@ -82,6 +82,31 @@ public class CurrentAccountLedgerTests
         }
     }
 
+    // ── What may be typed in by hand ──────────────────────────────────────────
+
+    [Theory]
+    [InlineData(CurrentAccountEntryType.Collection)]
+    [InlineData(CurrentAccountEntryType.Payment)]
+    [InlineData(CurrentAccountEntryType.Adjustment)]
+    [InlineData(CurrentAccountEntryType.OpeningBalance)]
+    public void CounterEntries_CanBePostedByHand(CurrentAccountEntryType type)
+    {
+        // Money over the counter, a correction, and the balance a customer walked in with. All three
+        // are things a person knows and the system does not.
+        Assert.True(type.IsPostableByHand());
+    }
+
+    [Theory]
+    [InlineData(CurrentAccountEntryType.Sale)]
+    [InlineData(CurrentAccountEntryType.Purchase)]
+    public void DocumentEntries_CannotBePostedByHand(CurrentAccountEntryType type)
+    {
+        // A sale is a consequence of a document. Typed straight onto the ledger it would be a debt
+        // with nothing behind it — nothing to show the customer, and nothing to reverse when the
+        // document is cancelled.
+        Assert.False(type.IsPostableByHand());
+    }
+
     // ── The factory guard ─────────────────────────────────────────────────────
 
     [Fact]

@@ -20,7 +20,9 @@ public sealed class GoldCoinConfiguration : IEntityTypeConfiguration<GoldCoin>
         builder.Property(c => c.Fineness).HasPrecision(6, 4);
 
         builder.Property(c => c.DisplayOrder).HasDefaultValue(0);
-        builder.Property(c => c.IsActive).HasDefaultValue(true);
+        // No HasDefaultValue(true): on a bool, EF takes the CLR default (false) as the sentinel and
+        // then omits false from the INSERT, so a row could never be created inactive. The C#
+        // initializer carries the default instead — same rule as TenantSettings.AllowPublicProducts.
 
         // Derived from GramWeight × Fineness — no column.
         builder.Ignore(c => c.PureGoldGrams);

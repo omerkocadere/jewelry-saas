@@ -27,12 +27,15 @@ public static class CustomerErrors
     public static Error TagNameAlreadyExists(string name) =>
         Error.Conflict("Customer.Tag.NameAlreadyExists", "A customer tag named '{0}' already exists.", name);
 
+    /// <summary>
+    /// Silently stripping a label off two hundred cards is not something a shop can undo, and the
+    /// chip editor can take it off them first.
+    /// </summary>
+    public static readonly Error TagInUse = Error.Conflict(
+        "Customer.Tag.InUse",
+        "This tag is still on at least one customer. Remove it from them first."
+    );
+
     public static Error NoteNotFound(int id) =>
         Error.NotFound("Customer.Note.NotFound", "Customer note with ID {0} was not found.", id);
-
-    /// <summary>Corporate cards are what the invoice layer resolves a tax number from.</summary>
-    public static readonly Error TaxNumberRequiredForCorporate = Error.Validation(
-        "Customer.TaxNumberRequiredForCorporate",
-        "A corporate customer needs a tax number."
-    );
 }

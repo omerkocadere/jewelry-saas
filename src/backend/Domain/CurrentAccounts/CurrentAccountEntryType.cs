@@ -45,4 +45,17 @@ public static class CurrentAccountEntryTypeExtensions
             CurrentAccountEntryType.Purchase or CurrentAccountEntryType.Collection => -1,
             _ => null,
         };
+
+    /// <summary>
+    /// Whether a person may post this type directly, rather than it arriving as the consequence of a
+    /// document.
+    /// </summary>
+    /// <remarks>
+    /// Money over the counter, a correction and the balance a customer walked in with are all things
+    /// a person knows and the system does not. A sale is not: typed straight onto the ledger it would
+    /// be a debt with nothing behind it — nothing to show the customer, and nothing to reverse when
+    /// the document is cancelled.
+    /// </remarks>
+    public static bool IsPostableByHand(this CurrentAccountEntryType type) =>
+        type is not (CurrentAccountEntryType.Sale or CurrentAccountEntryType.Purchase);
 }

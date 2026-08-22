@@ -82,7 +82,14 @@ public sealed class CurrentAccount : FullAuditableEntity<int>, ITenantEntity
     /// direction.</para>
     /// </remarks>
     public bool ExceedsCreditLimit(SettlementUnit unit, decimal balance) =>
-        CreditLimit is { } limit && CreditLimitUnit == unit && balance > limit;
+        Exceeds(CreditLimit, CreditLimitUnit, unit, balance);
+
+    /// <summary>
+    /// The same rule for a caller holding the limit as two projected columns rather than the entity —
+    /// the balances list reads fifty accounts at a time and has no reason to materialise them.
+    /// </summary>
+    public static bool Exceeds(decimal? creditLimit, SettlementUnit? creditLimitUnit, SettlementUnit unit, decimal balance) =>
+        creditLimit is { } limit && creditLimitUnit == unit && balance > limit;
 
     public void Close() => IsActive = false;
 

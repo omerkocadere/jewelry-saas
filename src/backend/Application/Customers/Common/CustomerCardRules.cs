@@ -1,0 +1,60 @@
+using KuyumSmart.Domain.Customers;
+
+namespace KuyumSmart.Application.Customers.Common;
+
+/// <summary>The fields a customer card carries, on whichever command is writing them.</summary>
+/// <remarks>
+/// Exists so the create and edit commands share one set of rules. Two copies would drift, and the
+/// copy that drifted would be the one letting a 300-character name reach a <c>nvarchar(200)</c>
+/// column — a 500 the counter cannot act on, instead of a field error it can.
+/// </remarks>
+internal interface ICustomerCardFields
+{
+    string FullName { get; }
+    CustomerType Type { get; }
+    string? PhoneNumber { get; }
+    string? Email { get; }
+    string? NationalId { get; }
+    string? TaxNumber { get; }
+    string? TaxOffice { get; }
+    string? Address { get; }
+    string? City { get; }
+    string? Notes { get; }
+}
+
+internal static class CustomerCardRules
+{
+    /// <summary>Applies the shared card rules. Lengths mirror <c>CustomerConfiguration</c> exactly.</summary>
+    public static void ApplyCustomerCardRules<T>(this AbstractValidator<T> validator, ILocalizer localizer)
+        where T : ICustomerCardFields
+    {
+        validator.RuleFor(x => x.FullName).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.FullName"]);
+
+        validator.RuleFor(x => x.Type).IsInEnum().WithName(localizer["PropertyName.Type"]);
+
+        // 30 rather than the 11 a Turkish number needs: a foreign customer's number is stored as
+        // typed, and PhoneNumbers.Normalize keeps its country code.
+        validator.RuleFor(x => x.PhoneNumber).MaximumLength(30).WithName(localizer["PropertyName.PhoneNumber"]);
+
+        validator
+            .RuleFor(x => x.Email)
+            .EmailAddress()
+            .MaximumLength(256)
+            .When(x => !string.IsNullOrWhiteSpace(x.Email))
+            .WithName(localizer["PropertyName.Email"]);
+
+        // TC Kimlik No is exactly eleven digits. A foreign customer leaves it blank — a passport
+        // number belongs in the notes, not in a column the invoice layer will read as a TCKN.
+        validator
+            .RuleFor(x => x.NationalId)
+            .Matches("^[0-9]{11}$")
+            .When(x => !string.IsNullOrWhiteSpace(x.NationalId))
+            .WithName(localizer["PropertyName.NationalId"]);
+
+        validator.RuleFor(x => x.TaxNumber).MaximumLength(20).WithName(localizer["PropertyName.TaxNumber"]);
+        validator.RuleFor(x => x.TaxOffice).MaximumLength(100).WithName(localizer["PropertyName.TaxOffice"]);
+        validator.RuleFor(x => x.Address).MaximumLength(500).WithName(localizer["PropertyName.Address"]);
+        validator.RuleFor(x => x.City).MaximumLength(100).WithName(localizer["PropertyName.City"]);
+        validator.RuleFor(x => x.Notes).MaximumLength(2000).WithName(localizer["PropertyName.Notes"]);
+    }
+}

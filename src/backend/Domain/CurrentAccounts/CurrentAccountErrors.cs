@@ -11,14 +11,6 @@ public static class CurrentAccountErrors
     );
 
     /// <summary>
-    /// The customer would pass the risk limit the shop set for them. A warning the counter can
-    /// override with the right role — not a hard stop, because the jeweler standing there knows
-    /// things the limit does not.
-    /// </summary>
-    public static Error CreditLimitExceeded(decimal limit) =>
-        Error.Conflict("CurrentAccount.CreditLimitExceeded", "This sale would put the customer past their {0} limit.", limit);
-
-    /// <summary>
     /// Raised when DbUpdateConcurrencyException is caught — two sellers posted to the same customer
     /// at once and the second lost the race. Retry, do not merge: the balance the caller read is stale.
     /// </summary>
@@ -27,9 +19,15 @@ public static class CurrentAccountErrors
         "The balance was changed by another operation. Please reload and try again."
     );
 
-    /// <summary>A collection or payment has to say which drawer the money physically moved through.</summary>
-    public static readonly Error VaultRequired = Error.Validation(
-        "CurrentAccount.VaultRequired",
-        "A collection or payment must name the vault it moved through."
-    );
+    /// <summary>
+    /// Only a correction, an opening balance or a counter collection is typed in by hand. A sale or a
+    /// purchase is a consequence of a document, and one posted directly would be a debt with nothing
+    /// behind it.
+    /// </summary>
+    public static Error EntryTypeNotPostable(CurrentAccountEntryType entryType) =>
+        Error.Validation(
+            "CurrentAccount.EntryTypeNotPostable",
+            "A {0} entry comes from a document and cannot be posted by hand.",
+            entryType
+        );
 }
