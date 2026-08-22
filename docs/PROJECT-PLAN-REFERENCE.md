@@ -16,6 +16,7 @@ specialist docs — this file points, it does not restate them.
 | Data access           | [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md)                              |
 | Frontend              | [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) · [I18N-GUIDE.md](I18N-GUIDE.md) · [PWA-SETUP.md](PWA-SETUP.md) |
 | Inventory & transfers | [INVENTORY-SCAN.md](INVENTORY-SCAN.md) · [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md)               |
+| Vaults & cash         | [VAULT-CASH-SYSTEM.md](VAULT-CASH-SYSTEM.md)                                                        |
 | Media & labels        | [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md) · [ZPL.md](ZPL.md)                                       |
 | Pricing               | [PRICING-MODES.md](PRICING-MODES.md)                                                                |
 | Product & billing     | [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md) · [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |

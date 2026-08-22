@@ -59,6 +59,7 @@ are not references — propose deleting them.
 | `CACHE-SYSTEM.md` | Cacheable queries, `CacheTags`, invalidation |
 | `CUSTOMER-CURRENT-ACCOUNT.md` | Customer card, CRM, cari ledger, ageing, statement, KVKK consent |
 | `VALUABLES-AND-VALUATION.md` | Unbarcoded valuables, coin catalog, fineness and buying-rate arithmetic |
+| `VAULT-CASH-SYSTEM.md` | Vaults (kasa/depo/çekmece): drawer balances, movement ledger, user↔vault authorization |
 | `SUBSCRIPTION-BILLING-SYSTEM.md` | Plans, limits, billing, `TenantModules` |
 | `INVENTORY-SCAN.md` | `InventoryStock`, RFID/QR scan workflow |
 | `PRICING-MODES.md` | `PricingMode`, karat constants, gram vs fixed |

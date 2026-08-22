@@ -1,6 +1,6 @@
 # Valuables & Valuation
 
-**Last Updated**: August 22, 2026
+**Last Updated**: August 23, 2026
 
 The shared vocabulary for the unbarcoded valuables a jeweler's counter trades in — cash, minted coins
 (sarrafiye), scrap (hurda) and bullion — and the arithmetic that turns a quantity of one into money
@@ -183,7 +183,13 @@ the columns themselves, so a persisted copy would be one more thing to keep in s
 to group a drawer's rows and address them in API payloads.
 
 Entities persist the parts as plain columns and expose the ref as an EF-ignored convenience — the
-same shape `Product.FixedCostInfo` uses.
+same shape `Product.FixedCostInfo` uses. `ValuableRef.From(kind, currency, purity, coinId)` is the one
+place those four columns are reassembled; each entity that holds a valuable would otherwise spell the
+reconstruction out, which is one chance per entity to forget a discriminator.
+
+> **A unique index over those columns must set `HasFilter(null)`.** EF's default filters out NULLs, and
+> every such row leaves at least two of the three discriminators null — so the index would match no rows
+> and constrain nothing. See [VAULT-CASH-SYSTEM.md](VAULT-CASH-SYSTEM.md).
 
 ### `PureMetal`
 

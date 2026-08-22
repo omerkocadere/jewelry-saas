@@ -21,16 +21,18 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 
 ## Tags
 
-`Application/Common/CacheTags.cs` — **13 tags**, in file order.
+`Application/Common/CacheTags.cs` — **15 tags**, in file order.
 
 | Tag                      | Scope  | Notes                                          |
 | ------------------------ | ------ | ---------------------------------------------- |
 | `All`                    | Global | On every entry; clears the whole cache         |
 | `Categories`             | Global | Language-aware key · reader-only               |
+| `GoldCoins`              | Global | Mint specifications · reader-only              |
 | `Stores`                 | Tenant |                                                |
 | `TenantCategorySettings` | Tenant |                                                |
 | `TenantReport`           | Tenant |                                                |
 | `SalesReport`            | Tenant | Split from `TenantReport` — see below          |
+| `CustomerTags`           | Tenant |                                                |
 | `Tenants`                | Global | SuperAdmin autocomplete · **manual**           |
 | `Dashboard`              | Global | SuperAdmin · 5 min · reader-only               |
 | `TenantSettings`         | Tenant |                                                |
@@ -52,6 +54,8 @@ it must invalidate the tag, or edits stay stale.
 | `GetTenantSettingsQuery`       | `TenantSettings`         | 30 min     | —                    |
 | `GetTenantCategorySettings`    | `TenantCategorySettings` | 30 min     | —                    |
 | `GetCategoriesQuery`           | `Categories`             | 30 min     | UI language          |
+| `GetGoldCoinsQuery`            | `GoldCoins`              | 30 min     | — · codes, not names |
+| `GetCustomerTagsQuery`         | `CustomerTags`           | 30 min     | —                    |
 | `GetDashboardStatisticsQuery`  | `Dashboard`              | **5 min**  | —                    |
 | `GetAllSubscriptionPlansQuery` | `SubscriptionPlans`      | **1 h**    | `active`/`all`       |
 | `GetCreditPackagesQuery`       | `CreditPackages`         | 30 min     | `ActiveOnly`         |
