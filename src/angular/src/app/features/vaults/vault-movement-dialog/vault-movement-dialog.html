@@ -1,0 +1,150 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('vault.recordMovement')"
+  [busy]="movementForm().submitting()"
+  submitFor="vaultMovementForm"
+  [submitLabel]="t('vault.record')"
+  width="max-w-lg"
+>
+  <form id="vaultMovementForm" [formRoot]="movementForm" class="mt-2 flex flex-col gap-4">
+    @if (vault(); as v) {
+      <p class="text-muted-color text-sm">{{ v.name }} · {{ v.storeName }}</p>
+    }
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="movementType"
+          [formField]="movementForm.movementType"
+          [options]="typeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          fluid
+        />
+        <label for="movementType">{{ t('vault.movementTypeLabel') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="movementForm.movementType" [label]="t('vault.movementTypeLabel')" />
+    </div>
+
+    <!-- The valuable, in two steps. One flat list of every currency, karat and coin is a list nobody
+         can hit with a thumb at 375 px — and it would offer 22-karat lira, which is not a thing. -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="valuableKind"
+            [formField]="movementForm.kind"
+            [options]="kindOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="valuableKind">{{ t('valuable.kindLabel') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="movementForm.kind" [label]="t('valuable.kindLabel')" />
+      </div>
+
+      @if (needsCurrency()) {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="valuableCurrency"
+              [formField]="movementForm.currency"
+              [options]="currencyOptions()"
+              optionLabel="label"
+              optionValue="value"
+              fluid
+            />
+            <label for="valuableCurrency">{{ t('valuable.currency') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="movementForm.currency" [label]="t('valuable.currency')" />
+        </div>
+      }
+
+      @if (needsCoin()) {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="valuableCoin"
+              [formField]="movementForm.goldCoinId"
+              [options]="coinOptions()"
+              optionLabel="label"
+              optionValue="value"
+              fluid
+            />
+            <label for="valuableCoin">{{ t('valuable.coin') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="movementForm.goldCoinId" [label]="t('valuable.coin')" />
+        </div>
+      }
+
+      @if (needsPurity()) {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="valuablePurity"
+              [formField]="movementForm.purity"
+              [options]="purityOptions()"
+              optionLabel="label"
+              optionValue="value"
+              fluid
+            />
+            <label for="valuablePurity">{{ t('valuable.purity') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="movementForm.purity" [label]="t('valuable.purity')" />
+        </div>
+      }
+    </div>
+
+    <!-- Always a positive magnitude. Direction is the movement type's business, not the sign's. -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-inputnumber
+          inputId="movementQuantity"
+          [formField]="movementForm.quantity"
+          mode="decimal"
+          [minFractionDigits]="quantityFractionDigits()"
+          [maxFractionDigits]="quantityFractionDigits()"
+          [min]="0"
+          [suffix]="' ' + quantityLabel()"
+          fluid
+        />
+        <label for="movementQuantity">{{ t('vault.quantity') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="movementForm.quantity" [label]="t('vault.quantity')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-datepicker
+          inputId="movementOccurredAt"
+          [formField]="movementForm.occurredAt"
+          dateFormat="dd.mm.yy"
+          [showIcon]="true"
+          fluid
+        />
+        <label for="movementOccurredAt">{{ t('vault.occurredAt') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="movementForm.occurredAt" [label]="t('vault.occurredAt')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <textarea
+          pTextarea
+          id="movementDescription"
+          rows="2"
+          fluid
+          [autoResize]="true"
+          [formField]="movementForm.description"
+        ></textarea>
+        <label for="movementDescription">{{ t('vault.description') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="movementForm.description" [label]="t('vault.description')" />
+    </div>
+
+    <!-- A refusal that belongs to no single field — not enough in the drawer, a closed drawer, or a
+         balance another seller moved while this dialog was open. -->
+    <app-field-error [field]="movementForm" />
+  </form>
+</app-dialog>

@@ -18,6 +18,7 @@ using KuyumSmart.Domain.TenantCategorySettings;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Transfers;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -83,6 +84,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<GoldCoin> GoldCoins => Set<GoldCoin>();
     public DbSet<TenantScrapRate> TenantScrapRates => Set<TenantScrapRate>();
     public DbSet<TenantCoinPremium> TenantCoinPremiums => Set<TenantCoinPremium>();
+
+    // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
+    public DbSet<Vault> Vaults => Set<Vault>();
+    public DbSet<VaultUser> VaultUsers => Set<VaultUser>();
+    public DbSet<VaultBalance> VaultBalances => Set<VaultBalance>();
+    public DbSet<VaultMovement> VaultMovements => Set<VaultMovement>();
 
     // Transfer entities
     public DbSet<TransferRequest> TransferRequests => Set<TransferRequest>();

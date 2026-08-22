@@ -112,6 +112,13 @@ export const routes: Routes = [
           import('./features/customers/customers.routes').then((m) => m.customersRoutes),
       },
       {
+        // No guard: every tenant role reaches it. Which drawers a seller sees is decided server-side
+        // from VaultUser — a many-to-many assignment that cannot ride in a claim, so no route guard
+        // could answer it anyway.
+        path: 'my-vault',
+        loadChildren: () => import('./features/vaults/vaults.routes').then((m) => m.vaultsRoutes),
+      },
+      {
         path: 'transfers',
         canMatch: [canManageStoreGuard],
         loadComponent: () =>

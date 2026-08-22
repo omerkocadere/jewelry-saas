@@ -1,0 +1,60 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="vault()?.name ?? t('vault.movements')"
+    [subtitle]="vault() ? vault()!.storeName + ' · ' + t('vault.movements') : ''"
+  />
+
+  @if (movements.status() === 'error') {
+    <p-message severity="error" class="w-full">{{ t('vault.loadError') }}</p-message>
+  }
+
+  <!-- One list on every screen size. A drawer's history is a stream of unlike things — pieces,
+       grams, lira — and a table of it would need a column per unit with one number in each. -->
+  <ul class="flex flex-col gap-2">
+    @for (movement of movements.accumulatedItems(); track movement.id) {
+      <li class="bg-content border-surface rounded-border flex flex-col gap-1 border p-3">
+        <div class="flex items-start justify-between gap-2">
+          <span class="flex min-w-0 items-center gap-2">
+            <i class="pi {{ icon(movement.asset.kind) }} text-muted-color shrink-0" aria-hidden="true"></i>
+            <span class="truncate font-medium">{{ namer.label(movement.asset) }}</span>
+          </span>
+
+          <span class="shrink-0 font-semibold tabular-nums" [class]="quantityClass(movement.quantity)">
+            {{ signedQuantity(movement) }}
+          </span>
+        </div>
+
+        <div class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <span>{{ t('vault.movementType.' + movement.movementType) }}</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ movement.occurredAt | date: 'dd.MM HH:mm' }}</span>
+          @if (movement.actorFullName) {
+            <span aria-hidden="true">·</span>
+            <span class="truncate">{{ movement.actorFullName }}</span>
+          }
+        </div>
+
+        @if (movement.description) {
+          <p class="text-muted-color text-sm">{{ movement.description }}</p>
+        }
+      </li>
+    }
+  </ul>
+
+  @if (movements.status() !== 'loading' && !movements.accumulatedItems().length) {
+    <div class="flex flex-col items-center justify-center gap-3 py-12">
+      <i class="pi pi-inbox text-muted-color text-5xl"></i>
+      <p class="text-muted-color text-sm font-medium">{{ t('vault.noMovements') }}</p>
+    </div>
+  }
+
+  @if (movements.hasMore()) {
+    <div
+      appInfiniteScroll
+      [disabled]="movements.status() === 'loading'"
+      (scrolled)="movements.loadMore()"
+      aria-hidden="true"
+    ></div>
+  }
+  <app-infinite-scroll-footer [state]="movements" [endOfResultsLabel]="t('vault.allMovementsShown')" />
+</div>

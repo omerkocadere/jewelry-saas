@@ -39,6 +39,21 @@ public sealed record ValuableRef
 
     public static ValuableRef Coin(int goldCoinId) => new() { Kind = ValuableKind.GoldCoin, GoldCoinId = goldCoinId };
 
+    /// <summary>Rebuilds a reference from the plain columns an entity persists it as.</summary>
+    /// <remarks>
+    /// The one place the four columns are reassembled. Entities that hold a valuable — a drawer
+    /// balance, a drawer movement, a sale tender — each store the same four and would otherwise each
+    /// spell the reconstruction out, which is three chances to forget one of them.
+    /// </remarks>
+    public static ValuableRef From(ValuableKind kind, SettlementUnit? currency, Karat? purity, int? goldCoinId) =>
+        new()
+        {
+            Kind = kind,
+            Currency = currency,
+            Purity = purity,
+            GoldCoinId = goldCoinId,
+        };
+
     /// <summary>
     /// A compact, stable key for this valuable — <c>CASH:TRY</c>, <c>SCRAP:22</c>, <c>BAR:24</c>,
     /// <c>SLVR:925</c>, <c>COIN:7</c>.

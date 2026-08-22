@@ -135,6 +135,12 @@ export function getMenuItems(
       routerLink: '/customers/balances',
     },
     {
+      label: t('nav.myVaults'),
+      icon: 'pi pi-inbox',
+      description: t('nav.desc.myVaults'),
+      routerLink: '/my-vault',
+    },
+    {
       label: t('nav.kiosk'),
       icon: 'pi pi-qrcode',
       description: t('nav.desc.kiosk'),
@@ -194,6 +200,12 @@ export function getMenuItems(
           icon: 'pi pi-shop',
           description: t('nav.desc.stores'),
           routerLink: '/admin/stores',
+        },
+        {
+          label: t('nav.vaultManagement'),
+          icon: 'pi pi-inbox',
+          description: t('nav.desc.vaultManagement'),
+          routerLink: '/my-vault/manage',
         },
         // No "Raporlar" entry: the report is the TenantAdmin's landing page now, reached through
         // the first menu item, so a second link to it would just point at where they already are.

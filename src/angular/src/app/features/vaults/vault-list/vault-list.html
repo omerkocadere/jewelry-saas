@@ -1,0 +1,174 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('vault.manage')" [subtitle]="t('vault.manageSubtitle')">
+    <button pButton type="button" (click)="openCreate()">
+      <i class="pi pi-plus" aria-hidden="true"></i>
+      {{ t('vault.create') }}
+    </button>
+  </app-page-header>
+
+  <app-filter-panel>
+    <form [formRoot]="filterForm">
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <input
+          pInputText
+          type="search"
+          fluid
+          [formField]="filterForm.searchTerm"
+          [attr.aria-label]="t('vault.searchPlaceholder')"
+          [placeholder]="t('vault.searchPlaceholder')"
+        />
+
+        <p-select
+          [formField]="filterForm.storeId"
+          [options]="storeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ariaLabel]="t('vault.store')"
+          fluid
+        />
+
+        <p-select
+          [formField]="filterForm.isActive"
+          [options]="statusOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ariaLabel]="t('vault.status')"
+          fluid
+        />
+      </div>
+    </form>
+  </app-filter-panel>
+
+  @if (table.status() === 'error') {
+    <p-message severity="error" class="w-full">{{ t('vault.loadError') }}</p-message>
+  }
+
+  @if (nav.isMobile()) {
+    <!-- ── Phone: name, where it is, who is on it ──────────────────────────
+         The staff count is the column an admin actually scans: a drawer with nobody on it is one
+         only they can reach, and that is what this screen exists to catch. -->
+    <div class="flex flex-col gap-3">
+      @for (row of rows(); track row.id) {
+        <button
+          type="button"
+          class="bg-content border-surface rounded-border flex flex-col gap-2 border p-3 text-left"
+          (click)="openEdit(row)"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="truncate font-semibold">
+                {{ row.name }}
+                @if (row.code) {
+                  <span class="text-muted-color font-normal">· {{ row.code }}</span>
+                }
+              </div>
+              <div class="text-muted-color text-sm">{{ row.storeName }}</div>
+            </div>
+
+            @if (!row.isActive) {
+              <p-tag severity="secondary" [value]="t('vault.closed')" />
+            }
+          </div>
+
+          <div class="text-muted-color flex items-center gap-2 text-sm">
+            <i class="pi pi-users" aria-hidden="true"></i>
+            @if (row.assignedUserCount) {
+              <span>{{ t('vault.assignedCount', { count: row.assignedUserCount }) }}</span>
+            } @else {
+              <span class="text-accent-error font-medium">{{ t('vault.noStaff') }}</span>
+            }
+          </div>
+        </button>
+      }
+    </div>
+
+    @if (isEmpty()) {
+      <div class="flex flex-col items-center justify-center gap-3 py-12">
+        <i class="pi pi-inbox text-muted-color text-5xl"></i>
+        <p class="text-muted-color text-sm font-medium">{{ t('vault.none') }}</p>
+      </div>
+    }
+
+    @if (table.hasMore()) {
+      <div
+        appInfiniteScroll
+        [disabled]="table.status() === 'loading'"
+        (scrolled)="table.loadMore()"
+        aria-hidden="true"
+      ></div>
+    }
+    <app-infinite-scroll-footer [state]="table" [endOfResultsLabel]="t('vault.allShown')" />
+  } @else {
+    <p-table
+      [appTableState]="table"
+      [value]="rows()"
+      [lazy]="true"
+      [paginator]="true"
+      [(rows)]="table.pageSize"
+      [(first)]="table.first"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      [showCurrentPageReport]="true"
+      [currentPageReportTemplate]="t('common.pageReport')"
+      [totalRecords]="table.totalCount()"
+      [loading]="table.status() === 'loading'"
+      [rowHover]="true"
+      size="small"
+      showGridlines
+      stripedRows
+    >
+      <ng-template #header>
+        <tr>
+          <th scope="col">{{ t('vault.name') }}</th>
+          <th scope="col">{{ t('vault.code') }}</th>
+          <th scope="col">{{ t('vault.store') }}</th>
+          <th scope="col" class="text-center">{{ t('vault.assignedUsers') }}</th>
+          <th scope="col" class="text-center">{{ t('vault.status') }}</th>
+          <th scope="col" class="w-20 text-center">{{ t('common.actions') }}</th>
+        </tr>
+      </ng-template>
+
+      <ng-template #body let-row>
+        <tr>
+          <td class="font-medium">{{ row.name }}</td>
+          <td class="text-muted-color">{{ row.code }}</td>
+          <td>{{ row.storeName }}</td>
+          <td class="text-center tabular-nums">
+            @if (row.assignedUserCount) {
+              {{ row.assignedUserCount }}
+            } @else {
+              <span class="text-accent-error font-medium">{{ t('vault.noStaff') }}</span>
+            }
+          </td>
+          <td class="text-center">
+            <p-tag
+              [severity]="row.isActive ? 'success' : 'secondary'"
+              [value]="row.isActive ? t('vault.active') : t('vault.closed')"
+            />
+          </td>
+          <td class="text-center">
+            <button
+              pButton
+              type="button"
+              iconOnly
+              size="small"
+              [text]="true"
+              severity="info"
+              [attr.aria-label]="t('vault.edit')"
+              (click)="openEdit(row)"
+            >
+              <i class="pi pi-pencil"></i>
+            </button>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="6" class="text-muted-color py-8 text-center">{{ t('vault.none') }}</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  }
+</div>
+
+<app-vault-form-dialog [(visible)]="dialogVisible" [vault]="editing()" (saved)="onSaved()" />

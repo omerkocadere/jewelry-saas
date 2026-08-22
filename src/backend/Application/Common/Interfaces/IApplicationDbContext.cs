@@ -14,9 +14,10 @@ using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.TenantCategorySettings;
-using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Transfers;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -62,6 +63,12 @@ public interface IApplicationDbContext
     DbSet<GoldCoin> GoldCoins { get; }
     DbSet<TenantScrapRate> TenantScrapRates { get; }
     DbSet<TenantCoinPremium> TenantCoinPremiums { get; }
+
+    // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
+    DbSet<Vault> Vaults { get; }
+    DbSet<VaultUser> VaultUsers { get; }
+    DbSet<VaultBalance> VaultBalances { get; }
+    DbSet<VaultMovement> VaultMovements { get; }
 
     // Transfer entities
     DbSet<TransferRequest> TransferRequests { get; }

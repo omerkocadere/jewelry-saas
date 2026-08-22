@@ -1,0 +1,91 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="isEdit() ? t('vault.edit') : t('vault.create')"
+  [busy]="vaultForm().submitting()"
+  submitFor="vaultForm"
+  [submitLabel]="t('common.save')"
+  width="max-w-lg"
+>
+  <form id="vaultForm" [formRoot]="vaultForm" class="mt-2 flex flex-col gap-4">
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="vaultName" fluid [formField]="vaultForm.name" />
+        <label for="vaultName">{{ t('vault.name') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="vaultForm.name" [label]="t('vault.name')" />
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="vaultCode" fluid [formField]="vaultForm.code" />
+          <label for="vaultCode">{{ t('vault.code') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="vaultForm.code" [label]="t('vault.code')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="vaultStore"
+            [formField]="vaultForm.storeId"
+            [options]="storeOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="vaultStore">{{ t('vault.store') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="vaultForm.storeId" [label]="t('vault.store')" />
+      </div>
+    </div>
+
+    <!-- Assigning staff IS the authorization decision — a drawer with nobody on it is one only an
+         admin can reach. Shown here rather than behind a second dialog so that is visible when the
+         drawer is created, not discovered by a seller who cannot open it. -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-multiselect
+          inputId="vaultUsers"
+          [(ngModel)]="assignedUserIds"
+          [ngModelOptions]="{ standalone: true }"
+          [options]="userOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [filter]="true"
+          [showToggleAll]="false"
+          display="chip"
+          fluid
+        />
+        <label for="vaultUsers">{{ t('vault.assignedUsers') }}</label>
+      </p-floatlabel>
+      <small class="text-muted-color">{{ t('vault.assignedUsersHint') }}</small>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <textarea
+          pTextarea
+          id="vaultDescription"
+          rows="2"
+          fluid
+          [autoResize]="true"
+          [formField]="vaultForm.description"
+        ></textarea>
+        <label for="vaultDescription">{{ t('vault.description') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="vaultForm.description" [label]="t('vault.description')" />
+    </div>
+
+    <!-- Closing rather than deleting: a closed drawer keeps its history and its balances, which is
+         exactly what a deleted one could not do. -->
+    @if (isEdit()) {
+      <div class="flex items-center justify-between gap-2">
+        <label for="vaultIsActive" class="text-sm">{{ t('vault.isActive') }}</label>
+        <p-toggleswitch inputId="vaultIsActive" [formField]="vaultForm.isActive" />
+      </div>
+    }
+
+    <app-field-error [field]="vaultForm" />
+  </form>
+</app-dialog>

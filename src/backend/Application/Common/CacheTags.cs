@@ -21,6 +21,9 @@ public static class CacheTags
     /// <summary>Category list cache (global — not tenant-scoped).</summary>
     public const string Categories = "categories";
 
+    /// <summary>Minted-coin catalog cache (global — not tenant-scoped, like <see cref="Categories"/>).</summary>
+    public const string GoldCoins = "gold-coins";
+
     /// <summary>Store list cache (tenant-scoped).</summary>
     public const string Stores = "stores";
 
