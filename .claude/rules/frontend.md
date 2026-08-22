@@ -112,6 +112,37 @@ Hiding a control is an honest UI, **never** a security boundary — the endpoint
 Transloco. `en-US` (default), `tr-TR`, `de-DE`; files in `public/assets/i18n/{lang}.json`. Use
 `injectT()` — `t('products.title')` in a template, `this.t('key', { count: 5 })` in TypeScript.
 
+## Mobile-first — not negotiable
+
+> **The jeweler is standing at the counter holding a phone.** Sales, collections, drawer counts and
+> transfers are done on it, with a customer waiting. A screen that only works on a desk is a screen
+> that does not work.
+
+**Design the 375 px layout first, then widen.** Write the phone template, get the flow complete on
+it, and add `sm:` / `lg:` / `xl:` to open it up. The reverse — building for a desk and adding
+breakpoints to shrink it — produces a phone screen with a desktop's information architecture:
+horizontal tables, filter rows nobody can reach, a submit button below the fold.
+
+What that means concretely:
+
+- **Every flow must be completable on a phone.** If a step needs a wide screen, the flow is wrong,
+  not the phone.
+- **Wide content scrolls inside its own container**, never the page body. A `p-table` that forces the
+  page sideways is a bug.
+- **The primary action stays reachable** — a sticky bar at the bottom of the viewport, not a footer
+  that scrolls away under a long form or basket.
+- **Breakpoints reflect the container, not the viewport.** The open sidebar takes ~224 px off the
+  content box, so `md:grid-cols-6` fires while the columns are still 150 px wide. Measure the
+  container; `transfer-list.html` records the numbers that made this rule.
+- **A label that will not fit gets `[iconOnly]` plus an `aria-label`**, never `hidden lg:inline`.
+- **Verify at 375×667 before saying it's done**, with the Playwright MCP if it is a real screen.
+  "Looks fine on my monitor" is not verification.
+
+Reach for what already exists — `NavigationStore.isMobile`, `mediaQuerySignal(BREAKPOINT.*)`
+(`@core/utils`), `p-drawer` + `appScrollBlocker`. **Control sizing is already solved and is not your
+job:** `src/styles/touch.css` steps every control to 44 px under `(pointer: coarse)`. See
+`docs/DESIGN-SYSTEM.md` — and never hand a control a bigger `size` for mobile yourself.
+
 ## Styling
 
 > **Read `docs/DESIGN-SYSTEM.md` before writing UI.** It owns the colour vocabulary, the button and

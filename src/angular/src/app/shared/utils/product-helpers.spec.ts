@@ -1,4 +1,6 @@
-import type { Karat } from '@core/api/models';
+// `Karat` is imported as a value, not just a type: Orval emits a const object alongside the union,
+// and the coverage test below enumerates it.
+import { Karat } from '@core/api/models';
 import {
   KARAT_OPTIONS,
   deriveCostFromWorkmanship,
@@ -19,6 +21,15 @@ describe('getKaratFineness', () => {
     expect(getKaratFineness('14K')).toBe(0.585);
     expect(getKaratFineness('24K')).toBe(0.999);
     expect(getKaratFineness('8K')).toBe(0.333);
+  });
+
+  // KARAT_OPTIONS mirrors the server's KaratFineness table by hand. A karat the server knows and
+  // this list does not falls through to 0, which reads on the form as "no workmanship" rather than
+  // as a missing entry — so every member of the generated Karat union has to be present here.
+  it('covers every purity the API can send', () => {
+    const missing = Object.values(Karat).filter((purity) => getKaratFineness(purity) === 0);
+
+    expect(missing).toEqual([]);
   });
 
   it('returns the decimal fineness for known silver purities', () => {
@@ -113,11 +124,24 @@ describe('deriveWorkmanshipFromCost (reverse: cost → workmanship)', () => {
 });
 
 describe('KARAT_OPTIONS', () => {
+  // Asserted as sets rather than counts: a count breaks on every purity the server adds without
+  // saying which one moved, and it passes just as happily if a karat is tagged with the wrong metal
+  // as long as the totals still line up. `numericValue` carries the split — the server draws the
+  // same line at 24 (see `purity-label.ts`).
   it('tags gold and silver entries with the correct metal type', () => {
-    const gold = KARAT_OPTIONS.filter((k) => k.metalType === 'Gold');
-    const silver = KARAT_OPTIONS.filter((k) => k.metalType === 'Silver');
-    expect(gold).toHaveLength(6);
-    expect(silver).toHaveLength(4);
+    const byMetal = (metal: string) =>
+      KARAT_OPTIONS.filter((k) => k.metalType === metal).map((k) => k.value);
+
+    expect(byMetal('Gold')).toEqual(
+      KARAT_OPTIONS.filter((k) => k.numericValue <= 24).map((k) => k.value),
+    );
+    expect(byMetal('Silver')).toEqual(
+      KARAT_OPTIONS.filter((k) => k.numericValue > 24).map((k) => k.value),
+    );
+  });
+
+  it('lists every purity the API can send, exactly once', () => {
+    expect([...KARAT_OPTIONS].map((k) => k.value).sort()).toEqual(Object.values(Karat).sort());
   });
 
   it('keeps each option consistent with getKaratFinenessMark', () => {

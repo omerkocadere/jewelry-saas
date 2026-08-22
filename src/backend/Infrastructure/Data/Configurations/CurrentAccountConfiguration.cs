@@ -1,0 +1,25 @@
+using KuyumSmart.Domain.CurrentAccounts;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace KuyumSmart.Infrastructure.Data.Configurations;
+
+public sealed class CurrentAccountConfiguration : IEntityTypeConfiguration<CurrentAccount>
+{
+    public void Configure(EntityTypeBuilder<CurrentAccount> builder)
+    {
+        // One account per customer. The 1:1 relationship itself is configured on the Customer side.
+        builder.HasIndex(a => a.CustomerId).IsUnique().HasFilter("[IsDeleted] = 0");
+
+        // precision(18,2) covers a lira limit; a gram limit fits comfortably inside it. One column
+        // rather than two because CreditLimitUnit already says which it is.
+        builder.Property(a => a.CreditLimit).HasPrecision(18, 2);
+
+        builder.Property(a => a.IsActive).HasDefaultValue(true);
+
+        builder.HasMany(a => a.Balances).WithOne().HasForeignKey(b => b.CurrentAccountId).OnDelete(DeleteBehavior.Cascade);
+
+        // Restrict, not Cascade: the ledger is the audit trail. Deleting an account must not be able
+        // to erase the movements that explain its balance.
+        builder.HasMany(a => a.Entries).WithOne().HasForeignKey(e => e.CurrentAccountId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

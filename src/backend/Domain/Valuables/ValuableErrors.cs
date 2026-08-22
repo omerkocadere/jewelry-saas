@@ -1,0 +1,25 @@
+namespace KuyumSmart.Domain.Valuables;
+
+/// <summary>Domain errors for valuing cash, coins, scrap and bullion.</summary>
+public static class ValuableErrors
+{
+    /// <summary>
+    /// The reference does not describe a valuable — wrong discriminator for its kind, or a purity
+    /// from the other metal.
+    /// </summary>
+    public static Error InvalidReference(string assetKey) =>
+        Error.Validation("Valuable.InvalidReference", "'{0}' is not a valid valuable reference.", assetKey);
+
+    /// <summary>The tender names a coin that is not in the catalog, or one that has been retired.</summary>
+    public static Error CoinNotFound(int goldCoinId) =>
+        Error.NotFound("Valuable.Coin.NotFound", "Gold coin with ID {0} was not found.", goldCoinId);
+
+    /// <summary>
+    /// A negative quantity reached the valuation. Direction is carried by
+    /// <see cref="ValuationSide"/> and by the ledger entry, never by the sign of a quantity.
+    /// </summary>
+    public static readonly Error NegativeQuantity = Error.Validation(
+        "Valuable.NegativeQuantity",
+        "Quantity cannot be negative. Use the valuation side to express direction."
+    );
+}

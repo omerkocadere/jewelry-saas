@@ -393,6 +393,23 @@
   "TransferRequest.Create.ProductsAlreadyPending": "{0} ürünleri zaten bekleyen bir transfer talebinde bulunuyor.",
   "TransferRequest.Conflict.StatusChanged": "Transfer talebi durumu başka bir işlem tarafından değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",
 
+  "Valuable.InvalidReference": "'{0}' geçerli bir kıymet tanımı değil.",
+  "Valuable.Coin.NotFound": "{0} numaralı sarrafiye bulunamadı.",
+  "Valuable.NegativeQuantity": "Miktar negatif olamaz.",
+
+  "Customer.Get.NotFound": "{0} numaralı müşteri bulunamadı.",
+  "Customer.PhoneAlreadyExists": "'{0}' telefon numaralı bir müşteri zaten mevcut.",
+  "Customer.Delete.HasOpenBalance": "Bu müşterinin cari hesabı kapanmamış. Silmeden önce bakiyeyi kapatın.",
+  "Customer.Tag.NotFound": "{0} numaralı müşteri etiketi bulunamadı.",
+  "Customer.Tag.NameAlreadyExists": "'{0}' adlı bir müşteri etiketi zaten mevcut.",
+  "Customer.Note.NotFound": "{0} numaralı müşteri notu bulunamadı.",
+  "Customer.TaxNumberRequiredForCorporate": "Kurumsal müşteri için vergi numarası zorunludur.",
+  "CurrentAccount.Get.NotFound": "{0} numaralı müşterinin cari hesabı bulunmuyor.",
+  "CurrentAccount.Inactive": "Bu cari hesap kapalı; yeni hareket kabul etmiyor.",
+  "CurrentAccount.CreditLimitExceeded": "Bu işlem müşteriyi {0} tutarındaki risk limitinin üzerine çıkarır.",
+  "CurrentAccount.Conflict.BalanceChanged": "Cari bakiye başka bir işlem tarafından değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",
+  "CurrentAccount.VaultRequired": "Tahsilat veya ödeme, hangi kasadan geçtiğini belirtmelidir.",
+
   "AiStudio.Direction.white-packshot.DisplayName": "Beyaz Fon",
   "AiStudio.Direction.white-packshot.Description": "Saf beyaz zemin, hiç aksesuar yok — pazaryeri ve e-ticaret ilanları için.",
   "AiStudio.Direction.soft-studio.DisplayName": "Sakin Stüdyo",

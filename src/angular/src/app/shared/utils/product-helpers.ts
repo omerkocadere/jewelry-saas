@@ -23,6 +23,7 @@ const GOLD_KARATS: readonly KaratDef[] = [
   { label: '10K (417)', value: '10K', fineness: 0.417, numericValue: 10 },
   { label: '14K (585)', value: '14K', fineness: 0.585, numericValue: 14 },
   { label: '18K (750)', value: '18K', fineness: 0.75, numericValue: 18 },
+  { label: '21K (875)', value: '21K', fineness: 0.875, numericValue: 21 },
   { label: '22K (916)', value: '22K', fineness: 0.916, numericValue: 22 },
   { label: '24K (999)', value: '24K', fineness: 0.999, numericValue: 24 },
 ] satisfies readonly KaratDef[];

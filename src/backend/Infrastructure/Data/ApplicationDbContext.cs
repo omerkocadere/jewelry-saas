@@ -4,6 +4,8 @@ using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
+using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
@@ -15,6 +17,7 @@ using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.TenantCategorySettings;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Transfers;
+using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -64,6 +67,22 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
     public DbSet<SubscriptionPeriod> SubscriptionPeriods => Set<SubscriptionPeriod>();
     public DbSet<Payment> Payments => Set<Payment>();
+
+    // Customers and their running accounts (cari)
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerSpecialDate> CustomerSpecialDates => Set<CustomerSpecialDate>();
+    public DbSet<CustomerMeasurement> CustomerMeasurements => Set<CustomerMeasurement>();
+    public DbSet<CustomerNote> CustomerNotes => Set<CustomerNote>();
+    public DbSet<CustomerTag> CustomerTags => Set<CustomerTag>();
+    public DbSet<CustomerTagLink> CustomerTagLinks => Set<CustomerTagLink>();
+    public DbSet<CurrentAccount> CurrentAccounts => Set<CurrentAccount>();
+    public DbSet<CurrentAccountBalance> CurrentAccountBalances => Set<CurrentAccountBalance>();
+    public DbSet<CurrentAccountEntry> CurrentAccountEntries => Set<CurrentAccountEntry>();
+
+    // Valuables — the shared vocabulary for unbarcoded valuables (cash, coins, scrap, bullion)
+    public DbSet<GoldCoin> GoldCoins => Set<GoldCoin>();
+    public DbSet<TenantScrapRate> TenantScrapRates => Set<TenantScrapRate>();
+    public DbSet<TenantCoinPremium> TenantCoinPremiums => Set<TenantCoinPremium>();
 
     // Transfer entities
     public DbSet<TransferRequest> TransferRequests => Set<TransferRequest>();

@@ -8,6 +8,7 @@ using KuyumSmart.Infrastructure.Services.QRCode;
 using KuyumSmart.Infrastructure.Services.Security;
 using KuyumSmart.Infrastructure.Services.ShortCode;
 using KuyumSmart.Infrastructure.Services.Storage;
+using KuyumSmart.Infrastructure.Services.Valuation;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure;
@@ -21,6 +22,10 @@ internal static class InfrastructureServicesExtensions
         // share one snapshot. The service stays Scoped (DbContext dependency); HybridCache is Singleton.
         services.AddHybridCache();
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
+
+        // Counter valuation: live rate + the tenant's own milyem spread and coin premiums.
+        // Scoped — reads the tenant-filtered DbContext.
+        services.AddScoped<IValuationService, ValuationService>();
 
         // Short code encoding/decoding service (Sqids)
         services.AddSingleton<IShortCodeService, ShortCodeService>();

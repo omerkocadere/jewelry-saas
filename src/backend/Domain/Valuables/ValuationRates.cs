@@ -1,0 +1,79 @@
+using KuyumSmart.Domain.Products;
+
+namespace KuyumSmart.Domain.Valuables;
+
+/// <summary>
+/// Resolves the rates <see cref="ValuationMath"/> needs from a tenant's configuration, and says what
+/// happens when the tenant has not configured any.
+/// </summary>
+/// <remarks>
+/// <b>The fallback is the hallmark itself.</b> A shop that has not set its rates must still be able
+/// to take scrap over the counter, and pricing metal at exactly what it is means the shop makes no
+/// margin but never accidentally buys at a loss. Inventing a default margin would be worse: the shop
+/// would pay less than the jeweler agreed, with nothing on screen saying why.
+/// </remarks>
+public static class ValuationRates
+{
+    /// <summary>
+    /// Fineness to price against for <paramref name="purity"/> on the given
+    /// <paramref name="side"/>, falling back to the hallmark when <paramref name="rate"/> is
+    /// <c>null</c>.
+    /// </summary>
+    public static decimal PayableFineness(Karat purity, TenantScrapRate? rate, ValuationSide side) =>
+        (rate, side) switch
+        {
+            (null, _) => purity.GetFineness(),
+            (_, ValuationSide.Buy) => rate.BuyFineness,
+            _ => rate.SellFineness,
+        };
+
+    /// <summary>
+    /// Fineness to price <paramref name="asset"/> against, applying the rule that separates assayed
+    /// bullion from scrap.
+    /// </summary>
+    /// <remarks>
+    /// A stamped bar is assayed, so it is bought and sold at its hallmark; only scrap carries the
+    /// shop's milyem spread. Pricing a bar at the scrap rate would underpay the customer by the
+    /// shop's entire margin on metal it never had to assess.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="asset"/> carries no purity — it is cash or a coin, neither of which is priced
+    /// by fineness.
+    /// </exception>
+    public static decimal PayableFinenessFor(ValuableRef asset, TenantScrapRate? rate, ValuationSide side)
+    {
+        if (asset.Purity is not { } purity)
+            throw new InvalidOperationException($"{asset.AssetKey} is not priced by fineness.");
+
+        return asset.Kind == ValuableKind.GoldBar ? purity.GetFineness() : PayableFineness(purity, rate, side);
+    }
+
+    /// <summary>
+    /// Premium over melt for the given <paramref name="side"/>, or zero when the tenant has set
+    /// none — the coin then prices at exactly the gold in it.
+    /// </summary>
+    public static decimal PremiumPercent(TenantCoinPremium? premium, ValuationSide side) =>
+        (premium, side) switch
+        {
+            (null, _) => 0m,
+            (_, ValuationSide.Buy) => premium.BuyPremiumPercent,
+            _ => premium.SellPremiumPercent,
+        };
+
+    /// <summary>
+    /// The scrap rates a tenant starts with: every purity present, both sides at the hallmark, no
+    /// margin baked in and ready to edit.
+    /// </summary>
+    /// <remarks>
+    /// Every purity rather than only the gold ones — a shop that buys silver scrap should not have
+    /// to discover a missing row to find out it cannot.
+    /// </remarks>
+    public static IEnumerable<TenantScrapRate> DefaultScrapRates() =>
+        Enum.GetValues<Karat>()
+            .Select(purity => new TenantScrapRate
+            {
+                Purity = purity,
+                BuyFineness = purity.GetFineness(),
+                SellFineness = purity.GetFineness(),
+            });
+}

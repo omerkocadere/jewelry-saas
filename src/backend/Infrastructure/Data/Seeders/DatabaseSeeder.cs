@@ -68,6 +68,9 @@ public static partial class DatabaseSeeder
             // 6. Seed the AI Studio creative direction catalog (editable by SuperAdmin afterwards)
             await CreativeDirectionSeeder.SeedAsync(context, logger);
 
+            // 7. Sync the sarrafiye catalog (global data; mint specifications owned by GoldCoinCatalog)
+            await GoldCoinSeeder.SeedAsync(context, logger);
+
             LogSeedingCompleted(logger);
         }
         catch (Exception ex)

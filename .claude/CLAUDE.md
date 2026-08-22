@@ -26,6 +26,12 @@ After adding a feature, run the `update-reference` skill to keep `docs/` in sync
 > **Write it right, not patched.** Fix root causes; never stack a workaround onto existing code.
 > If the old shape is in the way, rewrite it — a method, a component, or the whole file.
 
+> [!IMPORTANT]
+> **Mobile-first, always.** The jeweler works from a phone at the counter, customer waiting. Build
+> the 375 px layout first and widen it — never build for a desk and shrink. A flow that needs a wide
+> screen is a broken flow. Verify at 375×667 before calling a screen done.
+> Details in `.claude/rules/frontend.md` → **Mobile-first**.
+
 **YOU MUST verify, never assert.** Never say "this should work" or "you may need to adjust" — run
 the checks below and show the output.
 

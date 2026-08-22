@@ -25,6 +25,9 @@ public enum Karat
     [JsonStringEnumMemberName("18K")]
     Karat18 = 18,
 
+    [JsonStringEnumMemberName("21K")]
+    Karat21 = 21,
+
     [JsonStringEnumMemberName("22K")]
     Karat22 = 22,
 
@@ -52,6 +55,7 @@ public static class KaratFineness
     public const decimal Karat10Fineness = 0.417m;
     public const decimal Karat14Fineness = 0.585m;
     public const decimal Karat18Fineness = 0.750m;
+    public const decimal Karat21Fineness = 0.875m; // Hallmark 875‰. Gulf-standard purity; reaches Turkish counters as scrap (hurda).
     public const decimal Karat22Fineness = 0.916m; // Jewelry hallmark standard (916‰) — not the mathematical fraction 22/24 = 0.9166…
     public const decimal Karat24Fineness = 0.999m; // Same numeric value as Silver999Fineness (both 99.9% pure) — intentional, distinct symbols.
     public const decimal Silver800Fineness = 0.800m;
@@ -65,6 +69,7 @@ public static class KaratFineness
         Karat.Karat10,
         Karat.Karat14,
         Karat.Karat18,
+        Karat.Karat21,
         Karat.Karat22,
         Karat.Karat24
     );
@@ -86,6 +91,7 @@ public static class KaratExtensions
         [Karat.Karat10] = KaratFineness.Karat10Fineness,
         [Karat.Karat14] = KaratFineness.Karat14Fineness,
         [Karat.Karat18] = KaratFineness.Karat18Fineness,
+        [Karat.Karat21] = KaratFineness.Karat21Fineness,
         [Karat.Karat22] = KaratFineness.Karat22Fineness,
         [Karat.Karat24] = KaratFineness.Karat24Fineness,
         [Karat.Silver800] = KaratFineness.Silver800Fineness,

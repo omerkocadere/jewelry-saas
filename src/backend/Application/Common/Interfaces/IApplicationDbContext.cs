@@ -3,6 +3,8 @@ using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
+using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
@@ -12,6 +14,7 @@ using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.TenantCategorySettings;
+using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Transfers;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -43,6 +46,22 @@ public interface IApplicationDbContext
     DbSet<SubscriptionPlan> SubscriptionPlans { get; }
     DbSet<SubscriptionPeriod> SubscriptionPeriods { get; }
     DbSet<Payment> Payments { get; }
+
+    // Customers and their running accounts (cari)
+    DbSet<Customer> Customers { get; }
+    DbSet<CustomerSpecialDate> CustomerSpecialDates { get; }
+    DbSet<CustomerMeasurement> CustomerMeasurements { get; }
+    DbSet<CustomerNote> CustomerNotes { get; }
+    DbSet<CustomerTag> CustomerTags { get; }
+    DbSet<CustomerTagLink> CustomerTagLinks { get; }
+    DbSet<CurrentAccount> CurrentAccounts { get; }
+    DbSet<CurrentAccountBalance> CurrentAccountBalances { get; }
+    DbSet<CurrentAccountEntry> CurrentAccountEntries { get; }
+
+    // Valuables — the shared vocabulary for unbarcoded valuables (cash, coins, scrap, bullion)
+    DbSet<GoldCoin> GoldCoins { get; }
+    DbSet<TenantScrapRate> TenantScrapRates { get; }
+    DbSet<TenantCoinPremium> TenantCoinPremiums { get; }
 
     // Transfer entities
     DbSet<TransferRequest> TransferRequests { get; }

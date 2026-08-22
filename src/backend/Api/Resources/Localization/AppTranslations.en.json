@@ -393,6 +393,23 @@
   "TransferRequest.Create.ProductsAlreadyPending": "Products {0} already have a pending transfer request.",
   "TransferRequest.Conflict.StatusChanged": "The transfer request status was changed by another operation. Please reload and try again.",
 
+  "Valuable.InvalidReference": "'{0}' is not a valid valuable reference.",
+  "Valuable.Coin.NotFound": "Gold coin {0} was not found.",
+  "Valuable.NegativeQuantity": "Quantity cannot be negative.",
+
+  "Customer.Get.NotFound": "Customer with ID {0} was not found.",
+  "Customer.PhoneAlreadyExists": "A customer with phone number '{0}' already exists.",
+  "Customer.Delete.HasOpenBalance": "This customer's current account is not settled. Clear the balance before deleting.",
+  "Customer.Tag.NotFound": "Customer tag with ID {0} was not found.",
+  "Customer.Tag.NameAlreadyExists": "A customer tag named '{0}' already exists.",
+  "Customer.Note.NotFound": "Customer note with ID {0} was not found.",
+  "Customer.TaxNumberRequiredForCorporate": "A corporate customer needs a tax number.",
+  "CurrentAccount.Get.NotFound": "Customer {0} has no current account.",
+  "CurrentAccount.Inactive": "This current account is closed and takes no new entries.",
+  "CurrentAccount.CreditLimitExceeded": "This would put the customer past their {0} limit.",
+  "CurrentAccount.Conflict.BalanceChanged": "The balance was changed by another operation. Please reload and try again.",
+  "CurrentAccount.VaultRequired": "A collection or payment must name the vault it moved through.",
+
   "AiStudio.Direction.white-packshot.DisplayName": "White Background",
   "AiStudio.Direction.white-packshot.Description": "Pure white, nothing else in frame — for marketplace and e-commerce listings.",
   "AiStudio.Direction.soft-studio.DisplayName": "Quiet Studio",

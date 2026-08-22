@@ -393,6 +393,23 @@
   "TransferRequest.Create.ProductsAlreadyPending": "Produkte {0} haben bereits eine ausstehende Transferanfrage.",
   "TransferRequest.Conflict.StatusChanged": "Der Status der Transferanfrage wurde durch einen anderen Vorgang geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
 
+  "Valuable.InvalidReference": "'{0}' ist keine gültige Wertangabe.",
+  "Valuable.Coin.NotFound": "Goldmünze {0} wurde nicht gefunden.",
+  "Valuable.NegativeQuantity": "Die Menge darf nicht negativ sein.",
+
+  "Customer.Get.NotFound": "Kunde mit der ID {0} wurde nicht gefunden.",
+  "Customer.PhoneAlreadyExists": "Ein Kunde mit der Telefonnummer '{0}' existiert bereits.",
+  "Customer.Delete.HasOpenBalance": "Das Kontokorrent dieses Kunden ist nicht ausgeglichen. Gleichen Sie den Saldo vor dem Löschen aus.",
+  "Customer.Tag.NotFound": "Kunden-Tag mit der ID {0} wurde nicht gefunden.",
+  "Customer.Tag.NameAlreadyExists": "Ein Kunden-Tag mit dem Namen '{0}' existiert bereits.",
+  "Customer.Note.NotFound": "Kundennotiz mit der ID {0} wurde nicht gefunden.",
+  "Customer.TaxNumberRequiredForCorporate": "Ein Firmenkunde benötigt eine Steuernummer.",
+  "CurrentAccount.Get.NotFound": "Kunde {0} hat kein Kontokorrent.",
+  "CurrentAccount.Inactive": "Dieses Kontokorrent ist geschlossen und nimmt keine neuen Buchungen an.",
+  "CurrentAccount.CreditLimitExceeded": "Damit würde der Kunde sein Limit von {0} überschreiten.",
+  "CurrentAccount.Conflict.BalanceChanged": "Der Saldo wurde durch einen anderen Vorgang geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
+  "CurrentAccount.VaultRequired": "Eine Einzahlung oder Auszahlung muss die Kasse angeben, über die sie lief.",
+
   "AiStudio.Direction.white-packshot.DisplayName": "Weißer Hintergrund",
   "AiStudio.Direction.white-packshot.Description": "Reinweiß, nichts anderes im Bild — für Marktplatz- und E-Commerce-Anzeigen.",
   "AiStudio.Direction.soft-studio.DisplayName": "Ruhiges Studio",
