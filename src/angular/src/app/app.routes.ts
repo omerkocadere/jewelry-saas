@@ -107,6 +107,11 @@ export const routes: Routes = [
           import('./features/inventory/inventory.routes').then((m) => m.inventoryRoutes),
       },
       {
+        path: 'customers',
+        loadChildren: () =>
+          import('./features/customers/customers.routes').then((m) => m.customersRoutes),
+      },
+      {
         path: 'transfers',
         canMatch: [canManageStoreGuard],
         loadComponent: () =>

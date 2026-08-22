@@ -1,3 +1,10 @@
+<!-- Above the role branch, because both roles want it: the birthday of a customer is the single
+     biggest reason someone walks into a jeweler's, and it is not an admin's fact. The card renders
+     nothing when the fortnight is empty, so it costs the page no space on most days. -->
+<div class="mx-auto max-w-5xl px-6 pt-6 empty:hidden">
+  <app-upcoming-dates-card />
+</div>
+
 @if (isTenantAdmin()) {
   <!-- Two constructs, one job each. `@if` decides *whether the dashboard renders* — it has to be
        reversible, because ending an impersonation session turns a TenantAdmin back into a

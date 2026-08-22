@@ -1,0 +1,160 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { form } from '@angular/forms/signals';
+import { Router } from '@angular/router';
+import { CustomersService } from '@core/api/customers/customers.service';
+import { CustomerTagsService } from '@core/api/customer-tags/customer-tags.service';
+import type {
+  CustomerBalanceFilter,
+  CustomerListItemDto,
+  CustomerType,
+  GetCustomersParams,
+} from '@core/api/models';
+import { injectT } from '@core/i18n';
+import { NavigationStore } from '@core/state';
+import { TableState, TableStateDirective } from '@core/ui';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { SIGNAL_FORM } from '@shared/forms';
+import { FilterPanel, InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { InfiniteScroll } from '@core/ui';
+import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
+import { Select } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { Tag } from 'primeng/tag';
+import { CustomerFormDialog } from '../customer-form-dialog/customer-form-dialog';
+import { balanceToneClass, SettlementPipe } from '../shared/settlement';
+
+interface CustomerFilters {
+  type: CustomerType | null;
+  city: string;
+  tagIds: number[] | null;
+  balanceState: CustomerBalanceFilter | null;
+  marketingConsent: boolean | null;
+  searchTerm: string;
+}
+
+const noFilters = (): CustomerFilters => ({
+  type: null,
+  city: '',
+  tagIds: null,
+  balanceState: null,
+  marketingConsent: null,
+  searchTerm: '',
+});
+
+/**
+ * The customer list.
+ *
+ * Cards on a phone, a table on a desk — not a preference toggle but the viewport, because there is
+ * no version of this list that works as a nine-column table at 375px and the jeweler reading it is
+ * usually holding one. The card carries exactly what the counter asks: who, their number, what they
+ * owe, and when they were last seen.
+ *
+ * Deliberately not cached anywhere: every row shows a live current-account balance, and a stale one
+ * tells a seller that a customer who settled this morning still owes money.
+ */
+@Component({
+  selector: 'app-customer-list',
+  imports: [
+    DatePipe,
+    TableModule,
+    ButtonDirective,
+    Card,
+    Tag,
+    Select,
+    InputText,
+    Message,
+    PageHeader,
+    FilterPanel,
+    TableStateDirective,
+    InfiniteScroll,
+    InfiniteScrollFooter,
+    CustomerFormDialog,
+    SettlementPipe,
+    SIGNAL_FORM,
+  ],
+  providers: [TableState],
+  templateUrl: './customer-list.html',
+})
+export class CustomerList {
+  private readonly api = inject(CustomersService);
+  private readonly tagsApi = inject(CustomerTagsService);
+  private readonly router = inject(Router);
+  protected readonly nav = inject(NavigationStore);
+  protected readonly table = inject(TableState<CustomerListItemDto>);
+  protected readonly t = injectT();
+
+  private readonly filters = signal<CustomerFilters>(noFilters());
+  /** No schema: a filter cannot be invalid, so the form is here purely for `[formField]`. */
+  protected readonly filterForm = form(this.filters);
+
+  protected readonly balanceTone = balanceToneClass;
+
+  /**
+   * The tag catalog. A resource of its own rather than a `LookupData` member: tags belong to this
+   * feature alone, and `LookupData` is the session-wide set every screen already pays for.
+   */
+  private readonly tagsResource = rxResource({
+    params: () => ({}),
+    stream: () => this.tagsApi.getCustomerTags(),
+  });
+
+  protected readonly tags = computed(() => this.tagsResource.value() ?? []);
+
+  protected readonly typeOptions = computed(() =>
+    (['Individual', 'Corporate'] as const).map((value) => ({
+      value,
+      label: this.t(`customer.type.${value}`),
+    })),
+  );
+
+  protected readonly balanceOptions = computed(() =>
+    (['Debtor', 'Creditor', 'Settled'] as const).map((value) => ({
+      value,
+      label: this.t(`customer.balanceState.${value}`),
+    })),
+  );
+
+  // ── Dialog state ─────────────────────────────────────────────────
+  protected readonly formVisible = signal(false);
+
+  constructor() {
+    // Accumulate only on the phone: the card list scrolls, the desktop table pages. `first` is
+    // linked to the whole query, so switching between them starts from page 1 rather than showing
+    // the accumulated tail of the view just left.
+    this.table.withInfiniteScroll(() => this.nav.isMobile()).connectSource({
+      criteria: this.filters,
+      clear: () => this.filters.set(noFilters()),
+      params: (f, page): GetCustomersParams => ({
+        ...page,
+        SearchTerm: f.searchTerm || undefined,
+        Type: f.type,
+        City: f.city || undefined,
+        TagIds: f.tagIds,
+        BalanceState: f.balanceState,
+        MarketingConsent: f.marketingConsent,
+      }),
+      fetch: (params) => this.api.getCustomers(params),
+    });
+  }
+
+  /** What the current viewport renders: one page, or everything scrolled so far. */
+  protected readonly rows = computed(() =>
+    this.nav.isMobile() ? this.table.accumulatedItems() : this.table.items(),
+  );
+
+  protected readonly isEmpty = computed(
+    () => this.table.status() !== 'loading' && this.rows().length === 0,
+  );
+
+  protected openCustomer(id: number): void {
+    void this.router.navigate(['/customers', id]);
+  }
+
+  protected onSaved(): void {
+    this.table.reload();
+  }
+}

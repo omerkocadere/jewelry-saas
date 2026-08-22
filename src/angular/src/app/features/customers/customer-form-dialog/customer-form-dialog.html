@@ -1,0 +1,179 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="dialogTitle()"
+  [editMode]="isEditMode()"
+  [busy]="customerForm().submitting()"
+  submitFor="customerForm"
+  [submitLabel]="isEditMode() ? t('common.save') : t('customerForm.create')"
+  width="max-w-2xl"
+>
+  <!-- One column on a phone, two from `sm` up. The name comes first and alone: it is the only
+       required field, and a seller with a customer waiting can save on it. -->
+  <form id="customerForm" [formRoot]="customerForm" class="mt-2 flex flex-col gap-4">
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="customerFullName" fluid [formField]="customerForm.fullName" />
+        <label for="customerFullName">{{ t('customer.fullName') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="customerForm.fullName" [label]="t('customer.fullName')" />
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input
+            pInputText
+            id="customerPhone"
+            type="tel"
+            inputmode="tel"
+            fluid
+            [formField]="customerForm.phoneNumber"
+          />
+          <label for="customerPhone">{{ t('customer.phoneNumber') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="customerForm.phoneNumber" [label]="t('customer.phoneNumber')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input
+            pInputText
+            id="customerEmail"
+            type="email"
+            inputmode="email"
+            fluid
+            [formField]="customerForm.email"
+          />
+          <label for="customerEmail">{{ t('customer.email') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="customerForm.email" [label]="t('customer.email')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="customerType"
+            [formField]="customerForm.type"
+            [options]="typeOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="customerType">{{ t('customer.customerType') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="customerForm.type" [label]="t('customer.customerType')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="customerCity" fluid [formField]="customerForm.city" />
+          <label for="customerCity">{{ t('customer.city') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="customerForm.city" [label]="t('customer.city')" />
+      </div>
+
+      <!-- Which identity field applies follows the type, so only one of the two is ever asked for.
+           Both columns exist on the card; showing both would invite a company's VKN in the TCKN box,
+           which the invoice layer will later read as a person's ID. -->
+      @if (isCorporate()) {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <input
+              pInputText
+              id="customerTaxNumber"
+              inputmode="numeric"
+              fluid
+              [formField]="customerForm.taxNumber"
+            />
+            <label for="customerTaxNumber">{{ t('customer.taxNumber') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="customerForm.taxNumber" [label]="t('customer.taxNumber')" />
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <input pInputText id="customerTaxOffice" fluid [formField]="customerForm.taxOffice" />
+            <label for="customerTaxOffice">{{ t('customer.taxOffice') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="customerForm.taxOffice" [label]="t('customer.taxOffice')" />
+        </div>
+      } @else {
+        <div class="flex flex-col gap-2 sm:col-span-2">
+          <p-floatlabel variant="on">
+            <input
+              pInputText
+              id="customerNationalId"
+              inputmode="numeric"
+              fluid
+              [formField]="customerForm.nationalId"
+            />
+            <label for="customerNationalId">{{ t('customer.nationalId') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="customerForm.nationalId" [label]="t('customer.nationalId')" />
+        </div>
+      }
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="customerTags"
+          [multiple]="true"
+          [formField]="customerForm.tagIds"
+          [options]="tags()"
+          optionLabel="name"
+          optionValue="id"
+          [showClear]="true"
+          fluid
+        />
+        <label for="customerTags">{{ t('customer.tags') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="customerForm.tagIds" [label]="t('customer.tags')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <textarea
+          pTextarea
+          id="customerAddress"
+          rows="2"
+          fluid
+          [autoResize]="true"
+          [formField]="customerForm.address"
+        ></textarea>
+        <label for="customerAddress">{{ t('customer.address') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="customerForm.address" [label]="t('customer.address')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <textarea
+          pTextarea
+          id="customerNotes"
+          rows="2"
+          fluid
+          [autoResize]="true"
+          [formField]="customerForm.notes"
+        ></textarea>
+        <label for="customerNotes">{{ t('customer.notes') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="customerForm.notes" [label]="t('customer.notes')" />
+    </div>
+
+    <!-- Only on create. Afterwards consent is its own control on the card, so the timestamp always
+         records when it was actually given. -->
+    @if (!isEditMode()) {
+      <div class="flex items-start gap-3">
+        <p-toggleswitch inputId="customerConsent" [formField]="customerForm.marketingConsent" />
+        <label for="customerConsent" class="text-sm">
+          {{ t('customer.marketingConsent') }}
+          <span class="text-muted-color block">{{ t('customer.marketingConsentHint') }}</span>
+        </label>
+      </div>
+    }
+
+    <!-- A rejected save that belongs to no single field -->
+    <app-field-error [field]="customerForm" />
+  </form>
+</app-dialog>

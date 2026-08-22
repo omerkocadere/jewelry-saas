@@ -123,6 +123,18 @@ export function getMenuItems(
       routerLink: '/products',
     },
     {
+      label: t('nav.customers'),
+      icon: 'pi pi-users',
+      description: t('nav.desc.customers'),
+      routerLink: '/customers',
+    },
+    {
+      label: t('nav.currentAccounts'),
+      icon: 'pi pi-wallet',
+      description: t('nav.desc.currentAccounts'),
+      routerLink: '/customers/balances',
+    },
+    {
       label: t('nav.kiosk'),
       icon: 'pi pi-qrcode',
       description: t('nav.desc.kiosk'),

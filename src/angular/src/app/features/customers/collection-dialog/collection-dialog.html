@@ -1,0 +1,129 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('currentAccount.recordEntry')"
+  [busy]="entryForm().submitting()"
+  submitFor="entryForm"
+  [submitLabel]="t('currentAccount.post')"
+  width="max-w-lg"
+>
+  <form id="entryForm" [formRoot]="entryForm" class="mt-2 flex flex-col gap-4">
+    @if (customerName()) {
+      <p class="text-muted-color text-sm">{{ customerName() }}</p>
+    }
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="entryType"
+          [formField]="entryForm.entryType"
+          [options]="typeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          fluid
+        />
+        <label for="entryType">{{ t('currentAccount.entryTypeLabel') }}</label>
+      </p-floatlabel>
+      <app-field-error
+        [field]="entryForm.entryType"
+        [label]="t('currentAccount.entryTypeLabel')"
+      />
+    </div>
+
+    <!-- Amount and unit sit together: the number means nothing without the register it is in, and
+         "20" typed against a gold account is twenty grams, not twenty lira. -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-inputnumber
+            inputId="entryAmount"
+            [formField]="entryForm.amount"
+            mode="decimal"
+            [minFractionDigits]="2"
+            [maxFractionDigits]="2"
+            [min]="0"
+            fluid
+          />
+          <label for="entryAmount">{{ t('currentAccount.amount') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="entryForm.amount" [label]="t('currentAccount.amount')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="entryUnit"
+            [formField]="entryForm.unit"
+            [options]="unitOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="entryUnit">{{ t('currentAccount.unit') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="entryForm.unit" [label]="t('currentAccount.unit')" />
+      </div>
+    </div>
+
+    <!-- Only the two correction types go either way. Everything else has its direction fixed by
+         what it is, and asking again would be one more place to get it wrong. -->
+    @if (needsDirection()) {
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="entryDirection"
+            [formField]="entryForm.direction"
+            [options]="directionOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="entryDirection">{{ t('currentAccount.directionLabel') }}</label>
+        </p-floatlabel>
+        <app-field-error
+          [field]="entryForm.direction"
+          [label]="t('currentAccount.directionLabel')"
+        />
+      </div>
+    }
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-datepicker
+          inputId="entryOccurredAt"
+          [formField]="entryForm.occurredAt"
+          dateFormat="dd.mm.yy"
+          [showIcon]="true"
+          [maxDate]="undefined"
+          fluid
+        />
+        <label for="entryOccurredAt">{{ t('currentAccount.occurredAt') }}</label>
+      </p-floatlabel>
+      <app-field-error
+        [field]="entryForm.occurredAt"
+        [label]="t('currentAccount.occurredAt')"
+      />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <textarea
+          pTextarea
+          id="entryDescription"
+          rows="2"
+          fluid
+          [autoResize]="true"
+          [formField]="entryForm.description"
+        ></textarea>
+        <label for="entryDescription">{{ t('currentAccount.description') }}</label>
+      </p-floatlabel>
+      <app-field-error
+        [field]="entryForm.description"
+        [label]="t('currentAccount.description')"
+      />
+    </div>
+
+    <!-- A rejected post that belongs to no single field — a closed account, or a balance another
+         seller moved while this dialog was open. -->
+    <app-field-error [field]="entryForm" />
+  </form>
+</app-dialog>

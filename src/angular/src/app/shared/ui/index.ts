@@ -59,4 +59,8 @@ export type { SummaryCardData } from './summary-card/summary-card';
 // Only pulls primeng/tooltip — a directive with no heavy closure, so it costs the barrel nothing.
 export { UserName } from './user-name/user-name';
 export { WhatsappButton } from './whatsapp-button/whatsapp-button';
-export { SUPPORT_WHATSAPP_NUMBER, whatsappSupportUrl } from './whatsapp-button/whatsapp-support';
+export {
+  SUPPORT_WHATSAPP_NUMBER,
+  whatsappSupportUrl,
+  whatsappUrl,
+} from './whatsapp-button/whatsapp-support';
