@@ -449,8 +449,7 @@ Elsewhere:
 - `Tests/Common/ErrorTranslationTests` — every `ValuableErrors` code is translated in all three
   languages.
 
-### Migration
+### Indexes
 
-`20260822180252_AddValuablesCatalogAndTenantRates` — creates `GoldCoins`, `TenantScrapRates`,
-`TenantCoinPremiums`. No standalone `TenantId` index on the two tenant tables: their composite unique
-indexes already lead with `TenantId`, so `EntityIndexConventions` skips it.
+The two tenant rate tables get no standalone `TenantId` index: their composite unique indexes already
+lead with `TenantId`, so `EntityIndexConventions` skips it.

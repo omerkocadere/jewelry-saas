@@ -11,6 +11,7 @@ specialist docs — this file points, it does not restate them.
 | API client            | [API-CLIENT.md](API-CLIENT.md)                                                                      |
 | Auth & sessions       | [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md) · [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md) · [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md) · [IMPERSONATION.md](IMPERSONATION.md) |
 | Caching               | [CACHE-SYSTEM.md](CACHE-SYSTEM.md)                                                                  |
+| Customers & cari      | [CUSTOMER-CURRENT-ACCOUNT.md](CUSTOMER-CURRENT-ACCOUNT.md) · [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md) |
 | Dashboard             | [DASHBOARD-THRESHOLDS.md](DASHBOARD-THRESHOLDS.md)                                                  |
 | Data access           | [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md)                              |
 | Frontend              | [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) · [I18N-GUIDE.md](I18N-GUIDE.md) · [PWA-SETUP.md](PWA-SETUP.md) |
@@ -81,6 +82,9 @@ keyed by `Error.Code`.
 - **The sale snapshot is denormalized on purpose** (`SoldPrice`, `SoldAt`, `SoldByUserId`,
   `SoldByUserFullName`). Written by `MarkAsSoldCommand`, cleared by `MarkAsAvailableCommand`. A receipt
   should not change when the account does.
+- **`HasDefaultValue(true)` on a `bool` makes `false` the sentinel**, so EF drops it from the INSERT
+  and the row can never be created with the non-default value. Let the C# initializer carry the
+  default instead.
 - **`TenantSettings` is a dedicated 1:1 table.** Never add settings columns to `Tenant`.
 - **`Tenant.IsVip` bypasses subscription status enforcement in middleware only** — numeric limits and
   module gating still apply.

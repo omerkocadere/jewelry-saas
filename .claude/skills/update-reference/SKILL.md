@@ -57,6 +57,8 @@ are not references — propose deleting them.
 | `AI-STUDIO-SYSTEM.md` | AI Studio implementation: credits, pipeline, entities, composer, library/export |
 | `AI-JEWELRY-IMAGE-PLAYBOOK.md` | Image-quality standard: model choice, prompt recipe, creative rules |
 | `CACHE-SYSTEM.md` | Cacheable queries, `CacheTags`, invalidation |
+| `CUSTOMER-CURRENT-ACCOUNT.md` | Customer card, CRM, cari ledger, ageing, statement, KVKK consent |
+| `VALUABLES-AND-VALUATION.md` | Unbarcoded valuables, coin catalog, fineness and buying-rate arithmetic |
 | `SUBSCRIPTION-BILLING-SYSTEM.md` | Plans, limits, billing, `TenantModules` |
 | `INVENTORY-SCAN.md` | `InventoryStock`, RFID/QR scan workflow |
 | `PRICING-MODES.md` | `PricingMode`, karat constants, gram vs fixed |
