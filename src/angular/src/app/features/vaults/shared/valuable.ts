@@ -70,9 +70,9 @@ export class GoldCoinCatalog {
   /**
    * The coins a picker may offer.
    *
-   * Retired and superseded coins are dropped here and only here: offering one invites a drawer row
-   * for a coin whose price nobody quotes, while filtering them out of {@link byId} would leave the
-   * shop's own metal rendering as "unknown".
+   * Retired coins are dropped here and only here: offering one invites a drawer row for a coin whose
+   * price nobody quotes, while filtering them out of {@link byId} would leave the shop's own metal
+   * rendering as "unknown".
    */
   readonly selectableCoins = computed(() => this.coins().filter((c) => c.isActive));
 

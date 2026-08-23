@@ -56,22 +56,6 @@ public static class GoldCoinCatalog
     private const decimal AtaGrams = 7.2160m;
 
     /// <summary>
-    /// Codes this catalog has replaced.
-    /// </summary>
-    /// <remarks>
-    /// <para>The mintage-less originals, superseded when eski and yeni became separate rows. Left in
-    /// the database because drawer balances and movements point at them, but deactivated so no new
-    /// row can be booked against a coin whose price nobody quotes.</para>
-    ///
-    /// <para>Distinct from a shop retiring a coin it does not trade — that is
-    /// <see cref="GoldCoin.IsActive"/> set by the shop, which the seeder never overwrites. This list
-    /// is the catalog superseding its own code, which is a fact about the catalog and does get
-    /// applied.</para>
-    /// </remarks>
-    public static IReadOnlyList<string> Superseded { get; } =
-        ["CEYREK", "YARIM", "TAM", "ATA", "GREMSE", "BESIBIRLIK"];
-
-    /// <summary>
     /// Display order follows how a jeweler reads the list: smallest piece first, and the two mintages
     /// of one coin adjacent — they are the pair most often confused for each other.
     /// </summary>

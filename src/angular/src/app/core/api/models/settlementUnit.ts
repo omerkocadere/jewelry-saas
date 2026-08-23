@@ -13,7 +13,6 @@ export const SettlementUnit = {
   USD: 'USD',
   EUR: 'EUR',
   GBP: 'GBP',
-  CAD: 'CAD',
   PureGoldGram: 'PureGoldGram',
   PureSilverGram: 'PureSilverGram',
 } as const;

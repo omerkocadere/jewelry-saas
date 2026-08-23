@@ -57,32 +57,12 @@ public static partial class GoldCoinSeeder
             updated++;
         }
 
-        // Codes the catalog has replaced. Deactivated rather than deleted — drawer balances and
-        // movements point at them — so nothing new can be booked against a coin whose price nobody
-        // quotes any more.
-        //
-        // This is the catalog superseding its own code, not a shop retiring a coin it does not
-        // trade; the second is the shop's IsActive and is never overwritten above.
-        var superseded = 0;
-
-        foreach (var code in GoldCoinCatalog.Superseded)
-        {
-            if (existing.TryGetValue(code, out var coin) && coin.IsActive)
-            {
-                coin.IsActive = false;
-                superseded++;
-            }
-        }
-
-        if (added + updated + superseded > 0)
+        if (added + updated > 0)
             await context.SaveChangesAsync();
 
-        LogGoldCoinsSynced(logger, added, updated, superseded);
+        LogGoldCoinsSynced(logger, added, updated);
     }
 
-    [LoggerMessage(
-        LogLevel.Information,
-        "Seeded gold coins: {Added} added, {Updated} spec-synced, {Superseded} superseded"
-    )]
-    private static partial void LogGoldCoinsSynced(ILogger logger, int added, int updated, int superseded);
+    [LoggerMessage(LogLevel.Information, "Seeded gold coins: {Added} added, {Updated} spec-synced")]
+    private static partial void LogGoldCoinsSynced(ILogger logger, int added, int updated);
 }

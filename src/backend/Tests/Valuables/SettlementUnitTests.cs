@@ -18,7 +18,6 @@ public class SettlementUnitTests
     [InlineData(SettlementUnit.USD)]
     [InlineData(SettlementUnit.EUR)]
     [InlineData(SettlementUnit.GBP)]
-    [InlineData(SettlementUnit.CAD)]
     public void Currencies_AreCurrenciesAndNotMetals(SettlementUnit unit)
     {
         Assert.True(unit.IsCurrency());
@@ -54,14 +53,13 @@ public class SettlementUnitTests
 
     [Theory]
     [InlineData(SettlementUnit.GBP)]
-    [InlineData(SettlementUnit.CAD)]
     [InlineData(SettlementUnit.PureGoldGram)]
     [InlineData(SettlementUnit.PureSilverGram)]
     public void UnitsWithNoLiveRate_MapToNoDisplayCurrency(SettlementUnit unit)
     {
-        // GBP and CAD are tenders a jeweler accepts but the pricing engine has no rate pair for, so
-        // their line price is typed in. Returning null is what forces that, rather than silently
-        // pricing sterling as if it were lira.
+        // Sterling is a tender a jeweler accepts but the pricing engine has no rate pair for, so its
+        // line price is typed in. Returning null is what forces that, rather than silently pricing
+        // sterling as if it were lira.
         Assert.Null(unit.ToDisplayCurrency());
     }
 

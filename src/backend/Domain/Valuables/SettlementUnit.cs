@@ -14,8 +14,11 @@ namespace KuyumSmart.Domain.Valuables;
 /// <para>The three pricing currencies deliberately share their numeric values with
 /// <see cref="DisplayCurrency"/>: both are stored as ints and read side by side in reports, so
 /// divergent numbering would make a raw-SQL join look right and be wrong. Members past
-/// <see cref="GBP"/> have no <see cref="DisplayCurrency"/> counterpart — see
+/// <see cref="EUR"/> have no <see cref="DisplayCurrency"/> counterpart — see
 /// <see cref="SettlementUnitExtensions.ToDisplayCurrency"/>.</para>
+///
+/// <para>Value 5 is deliberately unused: it was a Canadian dollar member nobody at the counter ever
+/// takes. Leaving the gap keeps every stored int meaning what it meant.</para>
 /// </remarks>
 public enum SettlementUnit
 {
@@ -25,9 +28,6 @@ public enum SettlementUnit
 
     /// <summary>Sterling. Accepted at the counter; the pricing engine has no rate pair for it.</summary>
     GBP = 4,
-
-    /// <summary>Canadian dollar. Same as <see cref="GBP"/> — a tender, not a pricing currency.</summary>
-    CAD = 5,
 
     /// <summary>Grams of fine gold (has altın). The unit a gold debt is carried and settled in.</summary>
     PureGoldGram = 10,
@@ -50,9 +50,9 @@ public static class SettlementUnitExtensions
     /// rate for this unit.
     /// </summary>
     /// <remarks>
-    /// GBP and CAD are tenders a jeweler accepts but <c>IExchangeRateService</c> has no pair for, so
-    /// their line price has to be typed in. Returning <c>null</c> is what forces that, rather than
-    /// silently pricing sterling as if it were lira.
+    /// Sterling is a tender a jeweler accepts but <c>IExchangeRateService</c> has no pair for, so its
+    /// line price has to be typed in. Returning <c>null</c> is what forces that, rather than silently
+    /// pricing sterling as if it were lira.
     /// </remarks>
     public static DisplayCurrency? ToDisplayCurrency(this SettlementUnit unit) =>
         unit switch

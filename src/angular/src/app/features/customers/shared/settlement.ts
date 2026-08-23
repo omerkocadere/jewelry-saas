@@ -16,7 +16,6 @@ export const SETTLEMENT_UNITS: readonly SettlementUnit[] = [
   'USD',
   'EUR',
   'GBP',
-  'CAD',
   'PureSilverGram',
 ] as const;
 
@@ -36,7 +35,7 @@ const GRAM_DIGITS = '1.2-2';
 
 /**
  * Money renders a row at a time, so the formatters are kept — constructing one costs ~34µs against
- * ~0.5µs to reuse. Five currencies and a locale fixed for the tab, so this holds at most five.
+ * ~0.5µs to reuse. Four currencies and a locale fixed for the tab, so this holds at most four.
  */
 const FORMATTERS = new Map<string, Intl.NumberFormat>();
 

@@ -136,15 +136,18 @@ ledger runs in both registers at once.
 public enum SettlementUnit
 {
     TRY = 1, USD = 2, EUR = 3,   // numeric values deliberately match DisplayCurrency
-    GBP = 4, CAD = 5,            // tenders the counter takes; no rate pair exists
+    GBP = 4,                     // a tender the counter takes; no rate pair exists
     PureGoldGram = 10,
     PureSilverGram = 11,
 }
 ```
 
 `IsCurrency()` / `IsMetal()` partition it; every member is exactly one of the two (pinned by test).
-`ToDisplayCurrency()` returns `null` for GBP, CAD and the metals — that null is what forces a typed-in
+`ToDisplayCurrency()` returns `null` for GBP and the metals — that null is what forces a typed-in
 price rather than silently pricing sterling as if it were lira.
+
+> Value 5 is a hole, not an omission: it was a Canadian dollar nobody at the counter takes. The gap
+> stays so every stored int keeps meaning what it meant.
 
 > The three pricing currencies share their numeric values with `DisplayCurrency` on purpose: both are
 > stored as ints and read side by side in reports, so divergent numbering would make a raw-SQL join
@@ -273,10 +276,6 @@ Two deliberate exclusions:
 - **Rows the catalog no longer lists are left alone** — a retired coin still has movements and
   tenders pointing at it. Retiring is `IsActive = false`, never a delete.
 
-`GoldCoinCatalog.Superseded` is the exception that proves the first rule: codes the **catalog** has
-replaced (the mintage-less originals) *are* deactivated on sync. A shop retiring a coin and the
-catalog superseding its own code are different facts, and only the second is the catalog's to assert.
-
 **The read query returns retired coins, flagged, and does not filter them.** Filtering there looks
 right and breaks the screens: a drawer resolves a coin's name from that list, so a balance holding a
 retired coin would render as "unknown" — the shop's own metal, unnamed. Hiding them belongs to the
@@ -355,7 +354,7 @@ Task<Result<ValuationResult>> ValueAsync(
 | Negative quantity | `Valuable.NegativeQuantity` (400) |
 | Cash in the display currency | priced at 1:1 |
 | Cash in USD/EUR | converted via `GetConversionRatesAsync` |
-| **Cash in GBP/CAD** | **success, `RateUsed = null`, price 0** — operator types it |
+| **Cash in GBP** | **success, `RateUsed = null`, price 0** — operator types it |
 | Scrap / bullion, gold rate missing | `ExchangeRate.Query.GoldRateUnavailable` (503) |
 | Silver scrap, silver rate missing | `ExchangeRate.Query.SilverRateUnavailable` (503) |
 | Coin not in the catalog | `Valuable.Coin.NotFound` (404) |

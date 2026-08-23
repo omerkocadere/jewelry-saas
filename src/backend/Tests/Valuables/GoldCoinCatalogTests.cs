@@ -53,16 +53,6 @@ public class GoldCoinCatalogTests
     }
 
     [Fact]
-    public void SupersededCodes_AreNotStillInTheCatalog()
-    {
-        // The mintage-less originals. Listing one in both places would have the seeder add it and
-        // deactivate it on the same pass.
-        var codes = GoldCoinCatalog.All.Select(c => c.Code).ToHashSet();
-
-        Assert.DoesNotContain(GoldCoinCatalog.Superseded, codes.Contains);
-    }
-
-    [Fact]
     public void EveryCoin_Is22Karat()
     {
         // Turkey mints its ziynet and cumhuriyet series at 916‰. A coin at another fineness would be

@@ -8,8 +8,8 @@ namespace KuyumSmart.Application.Valuables.GetGoldCoins;
 /// </param>
 /// <param name="PureGoldGrams">Fine gold in one piece. Sent so a screen never multiplies weight by fineness itself.</param>
 /// <param name="IsActive">
-/// False for a coin the shop retired or the catalog superseded. Sent rather than filtered away: a
-/// picker hides these, but a drawer that already holds one still has to name it.
+/// False for a coin the shop retired. Sent rather than filtered away: a picker hides these, but a
+/// drawer that already holds one still has to name it.
 /// </param>
 public sealed record GoldCoinDto(
     int Id,

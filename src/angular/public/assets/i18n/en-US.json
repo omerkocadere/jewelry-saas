@@ -1405,7 +1405,6 @@
   "routes.userManagement": "User Management",
   "routes.vaultManagement": "Vault Management",
   "routes.vaultMovements": "Vault Movements",
-  "settlementUnit.CAD": "Canadian Dollar",
   "settlementUnit.EUR": "Euro",
   "settlementUnit.GBP": "Pound Sterling",
   "settlementUnit.PureGoldGram": "Fine Gold (g)",
