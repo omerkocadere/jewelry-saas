@@ -35,6 +35,23 @@ export function requiredWhenTouched<T>(path: SchemaPath<T>): void {
 }
 
 /**
+ * `requiredWhenTouched` for a field that is only required in some shapes of the form — the coin a
+ * tender needs when it is sarrafiye, the bank account a havale needs.
+ *
+ * The gate matters for the same reason as {@link requiredWhenTouched}: PrimeNG paints `p-invalid`
+ * straight from `invalid()`, so a bare conditional `validate` turns the select red the moment the
+ * dialog opens on that shape, before anyone has been near it.
+ *
+ * `kind` needs a matching `validation.{kind}` translation key.
+ */
+export function requiredWhen<T>(path: SchemaPath<T>, when: () => boolean, kind: string): void {
+  metadata(path, REQUIRED, when);
+  validate(path, ({ state, value }) =>
+    when() && state.touched() && isEmpty(value()) ? { kind } : undefined,
+  );
+}
+
+/**
  * The rules for a password the user is *authoring* — registration, and the new half of a password
  * change. Mirrors `IdentityServiceExtensions`, whose only active constraint is `RequiredLength = 6`;
  * digits, uppercase and symbols are all switched off there, so no rule for them belongs here.

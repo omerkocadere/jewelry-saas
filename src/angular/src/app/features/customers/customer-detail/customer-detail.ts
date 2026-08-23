@@ -20,7 +20,7 @@ import { CustomerCrmPanel } from './customer-crm-panel/customer-crm-panel';
 import { CustomerEntries } from './customer-entries/customer-entries';
 import { CustomerNotes } from './customer-notes/customer-notes';
 import { CustomerFormDialog } from '../customer-form-dialog/customer-form-dialog';
-import { balanceToneClass, SettlementPipe } from '../shared/settlement';
+import { balanceToneClass, SettlementPipe } from '@shared/valuables/settlement';
 import { whatsappUrl } from '@shared/ui';
 
 type DetailTab = 'notes' | 'entries' | 'crm';

@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
-import { form, maxLength, min, validate } from '@angular/forms/signals';
+import { form, maxLength, min } from '@angular/forms/signals';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type {
   Karat,
@@ -11,15 +11,15 @@ import type {
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { SETTLEMENT_UNITS } from '../../customers/shared/settlement';
-import { GOLD_KARATS, GoldCoinCatalog, isCountedInPieces, SILVER_KARATS, VALUABLE_KINDS } from '../shared/valuable';
+import { SETTLEMENT_UNITS } from '@shared/valuables/settlement';
+import { GOLD_KARATS, GoldCoinCatalog, isCountedInPieces, SILVER_KARATS, VALUABLE_KINDS } from '@shared/valuables/valuable';
 
 /**
  * What a person may record against a drawer by hand. Everything else — a tender, a transfer, a count
@@ -124,9 +124,10 @@ export class VaultMovementDialog {
 
       // A coin has to be named. Without this the command carries a null id, the backend rejects it,
       // and the counter reads a server error instead of a field it can fix.
-      validate(path.goldCoinId, ({ value, valueOf }) =>
-        valueOf(path.kind) === 'GoldCoin' && value() === null ? { kind: 'coinRequired' } : undefined,
-      );
+      //
+      // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
+      // bare conditional validate turns the select red the moment the dialog opens on a coin.
+      requiredWhen(path.goldCoinId, () => this.needsCoin(), 'coinRequired');
     },
     {
       submission: {

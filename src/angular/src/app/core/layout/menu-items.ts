@@ -122,6 +122,20 @@ export function getMenuItems(
       description: t('nav.desc.products'),
       routerLink: '/products',
     },
+    // Above the catalogue: ringing up a sale is the job, and everything else on this menu is
+    // preparation for it or a look back at it.
+    {
+      label: t('nav.pos'),
+      icon: 'pi pi-shopping-cart',
+      description: t('nav.desc.pos'),
+      routerLink: '/pos',
+    },
+    {
+      label: t('nav.sales'),
+      icon: 'pi pi-receipt',
+      description: t('nav.desc.sales'),
+      routerLink: '/sales',
+    },
     {
       label: t('nav.customers'),
       icon: 'pi pi-users',

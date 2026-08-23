@@ -25,7 +25,7 @@ import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { CustomerFormDialog } from '../customer-form-dialog/customer-form-dialog';
-import { balanceToneClass, SettlementPipe } from '../shared/settlement';
+import { balanceToneClass, SettlementPipe } from '@shared/valuables/settlement';
 
 interface CustomerFilters {
   type: CustomerType | null;

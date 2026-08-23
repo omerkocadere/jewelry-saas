@@ -22,7 +22,7 @@ import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-import { SETTLEMENT_UNITS } from '../../shared/settlement';
+import { SETTLEMENT_UNITS } from '@shared/valuables/settlement';
 
 /** A special-date row while it is being edited: the picker works in `Date`, the API in `DateOnly`. */
 interface DateRow {

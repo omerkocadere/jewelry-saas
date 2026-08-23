@@ -62,9 +62,33 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (vaultResult.IsFailure)
             return Result.Failure<int>(vaultResult.Error);
 
-        var vault = vaultResult.Value;
+        var storeId = vaultResult.Value.StoreId;
 
-        var productsResult = await LoadProductsAsync(request, vault.StoreId, cancellationToken);
+        return await context.ExecuteInTransactionAsync(ct => WriteAsync(request, storeId, ct), cancellationToken);
+    }
+
+    /// <summary>
+    /// Loads what the document touches, builds it, and writes everything it moves — all inside one
+    /// transaction.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Everything is loaded in here, not before.</b> <c>ExecuteInTransactionAsync</c> clears
+    /// the change tracker before each attempt, so an entity read outside is detached by the time this
+    /// runs: mutating it — a current-account balance, a product's <c>Sold*</c> fields — then writes
+    /// nothing at all, silently, while the rows this method <i>adds</i> save normally. That is a
+    /// ledger entry with no balance behind it, which is the one thing the module promises cannot
+    /// happen.</para>
+    ///
+    /// <para>The order matters too. The document is saved first because its id is what every movement
+    /// and ledger entry points back at.</para>
+    /// </remarks>
+    private async Task<Result<int>> WriteAsync(
+        CompleteSaleDocumentCommand request,
+        int storeId,
+        CancellationToken cancellationToken
+    )
+    {
+        var productsResult = await LoadProductsAsync(request, storeId, cancellationToken);
         if (productsResult.IsFailure)
             return Result.Failure<int>(productsResult.Error);
 
@@ -78,8 +102,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
         var coins = coinsResult.Value;
+        var products = productsResult.Value;
 
-        var itemsResult = BuildItems(request, productsResult.Value, coins);
+        var itemsResult = BuildItems(request, products, coins);
         if (itemsResult.IsFailure)
             return Result.Failure<int>(itemsResult.Error);
 
@@ -104,50 +129,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (accountResult.IsFailure)
             return Result.Failure<int>(accountResult.Error);
 
+        var account = accountResult.Value;
+
         var kind = SaleDocumentKindExtensions.Classify(
             hasItems: items.Count > 0,
             hasValuableTenders: tenders.Any(t => t.TenderKind.IsValuable())
         );
 
-        return await context.ExecuteInTransactionAsync(
-            ct =>
-                WriteAsync(
-                    request,
-                    vault,
-                    kind,
-                    totals,
-                    items,
-                    tenders,
-                    productsResult.Value,
-                    accountResult.Value,
-                    occurredAt,
-                    ct
-                ),
-            cancellationToken
-        );
-    }
-
-    /// <summary>
-    /// Writes the document and everything it moves, inside one transaction.
-    /// </summary>
-    /// <remarks>
-    /// The order matters. The document is saved first because its id is what every movement and
-    /// ledger entry points back at, and a movement with no document behind it is metal in a drawer
-    /// nobody can explain.
-    /// </remarks>
-    private async Task<Result<int>> WriteAsync(
-        CompleteSaleDocumentCommand request,
-        Vault vault,
-        SaleDocumentKind kind,
-        SaleTotals totals,
-        List<SaleDocumentItem> items,
-        List<SaleDocumentTender> tenders,
-        Dictionary<int, Product> products,
-        CurrentAccount? account,
-        DateTimeOffset occurredAt,
-        CancellationToken cancellationToken
-    )
-    {
         var tenantId = currentUser.TenantId!.Value;
         var documentNo = await SaleDocumentNumbering.NextAsync(context, tenantId, occurredAt.Year, cancellationToken);
 
@@ -156,7 +144,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var document = SaleDocument.Complete(
             documentNo,
             kind,
-            vault.StoreId,
+            storeId,
             request.VaultId,
             request.CustomerId,
             request.Currency,

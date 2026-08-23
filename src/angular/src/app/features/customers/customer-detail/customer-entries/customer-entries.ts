@@ -11,7 +11,7 @@ import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { InfiniteScrollFooter } from '@shared/ui';
 import { Select } from 'primeng/select';
-import { SETTLEMENT_UNITS, SettlementPipe } from '../../shared/settlement';
+import { SETTLEMENT_UNITS, SettlementPipe } from '@shared/valuables/settlement';
 
 /**
  * The ledger behind a customer's balance — every movement, newest first.

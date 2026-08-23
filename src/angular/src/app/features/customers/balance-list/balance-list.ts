@@ -21,7 +21,7 @@ import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { balanceToneClass, SETTLEMENT_UNITS, SettlementPipe } from '../shared/settlement';
+import { balanceToneClass, SETTLEMENT_UNITS, SettlementPipe } from '@shared/valuables/settlement';
 
 interface BalanceFilters {
   agedUnit: SettlementUnit;

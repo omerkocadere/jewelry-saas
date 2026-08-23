@@ -9,7 +9,7 @@ import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dialog';
-import { GoldCoinCatalog, kindIcon, ValuableNamer } from '../shared/valuable';
+import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
  * ⭐ "Kasamda ne var" — every drawer this user works, and what is in each.

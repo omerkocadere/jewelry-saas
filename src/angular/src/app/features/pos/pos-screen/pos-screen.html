@@ -1,0 +1,306 @@
+<!-- pb-56 clears the sticky bar below: without it the last basket line sits under the total and the
+     seller scrolls to a row they cannot read. -->
+<div class="max-w-9xl mx-auto flex flex-col gap-4 pb-56 sm:pb-44">
+  <app-page-header [title]="t('sale.posTitle')" [subtitle]="t('sale.posSubtitle')" />
+
+  @if (hasNoVault()) {
+    <p-message severity="warn" class="w-full">{{ t('vault.noneAssigned') }}</p-message>
+  }
+
+  <!-- Which drawer everything moves through. Hidden entirely on a single-drawer shop — a select
+       with one option is a control that asks a question with one answer. -->
+  @if (vaults().length > 1) {
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="posVault"
+          [ngModel]="draft.vaultId()"
+          (ngModelChange)="draft.vaultId.set($event)"
+          [options]="vaults()"
+          optionLabel="name"
+          optionValue="id"
+          fluid
+        />
+        <label for="posVault">{{ t('sale.vault') }}</label>
+      </p-floatlabel>
+    </div>
+  }
+
+  <!-- Which basket, on a phone. From `lg` up both are on screen and these become labels.
+
+       `class` on the host, not `styleClass`: PrimeNG forwards `styleClass` to each toggle button
+       rather than to the group, so `styleClass="w-full"` makes both halves full width and stacks
+       them. The host element *is* the group root — `pt` reaches the buttons. -->
+  <div class="lg:hidden">
+    <p-selectbutton
+      class="flex w-full"
+      [pt]="{ pcToggleButton: { root: 'flex-1' } }"
+      [ngModel]="basket()"
+      (ngModelChange)="basket.set($event)"
+      [options]="[
+        { value: 'items', label: t('sale.itemsBasket') + ' (' + draft.items().length + ')' },
+        { value: 'tenders', label: t('sale.tendersBasket') + ' (' + draft.tenders().length + ')' },
+      ]"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      [ariaLabelledBy]="'posBasketSwitch'"
+    />
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <!-- ══ What the customer is taking away ══ -->
+    <section
+      class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4"
+      [class.hidden]="basket() !== 'items'"
+      [class.lg:flex]="true"
+      [attr.aria-label]="t('sale.itemsBasket')"
+    >
+      <header class="flex items-baseline justify-between gap-2">
+        <h2 class="text-lg font-semibold">{{ t('sale.itemsBasket') }}</h2>
+        <span class="text-lg font-semibold tabular-nums">{{ draft.itemsTotal() }}</span>
+      </header>
+
+      <!-- The scanner's row. First control in the basket because it is the one a jeweler uses for
+           nine lines out of ten. -->
+      <div class="flex gap-2">
+        <input
+          pInputText
+          type="text"
+          inputmode="text"
+          class="min-w-0 flex-1"
+          [ngModel]="barcode()"
+          (ngModelChange)="barcode.set($event)"
+          (keyup.enter)="addByCode()"
+          [placeholder]="t('sale.scanPlaceholder')"
+          [attr.aria-label]="t('sale.scanPlaceholder')"
+        />
+        <button
+          pButton
+          type="button"
+          class="shrink-0"
+          [disabled]="isScanning() || !barcode().trim()"
+          [attr.aria-label]="t('sale.addProduct')"
+          (click)="addByCode()"
+        >
+          <i class="pi pi-barcode" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      @if (draft.items().length === 0) {
+        <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.itemsEmpty') }}</p>
+      }
+
+      <ul class="flex flex-col">
+        @for (line of draft.items(); track $index) {
+          <li class="border-surface flex items-center gap-2 border-b py-2 last:border-b-0">
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-medium">{{ line.label }}</p>
+              <p class="text-muted-color text-xs tabular-nums">
+                {{ line.productId ? '1' : line.quantity }} × {{ line.unitPrice }}
+              </p>
+            </div>
+
+            <span class="shrink-0 text-sm font-semibold tabular-nums">{{ lineTotal(line) }}</span>
+
+            <button
+              pButton
+              type="button"
+              severity="danger"
+              [text]="true"
+              class="shrink-0"
+              [attr.aria-label]="t('common.remove')"
+              (click)="draft.removeItem($index)"
+            >
+              <i class="pi pi-times" aria-hidden="true"></i>
+            </button>
+          </li>
+        }
+      </ul>
+
+      <button pButton type="button" [outlined]="true" class="w-full" (click)="itemDialogVisible.set(true)">
+        <i class="pi pi-plus" aria-hidden="true"></i>
+        <span>{{ t('sale.addValuable') }}</span>
+      </button>
+    </section>
+
+    <!-- ══ What the customer is handing over ══ -->
+    <section
+      class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4"
+      [class.hidden]="basket() !== 'tenders'"
+      [class.lg:flex]="true"
+      [attr.aria-label]="t('sale.tendersBasket')"
+    >
+      <header class="flex items-baseline justify-between gap-2">
+        <h2 class="text-lg font-semibold">{{ t('sale.tendersBasket') }}</h2>
+        <span class="text-lg font-semibold tabular-nums">{{ draft.tendersTotal() }}</span>
+      </header>
+
+      <!-- The icons, in the order the jeweler listed them on the call: hurda, sarrafiye, gram altın,
+           kart, havale, nakit.
+
+           Three across at 375 px, not four: four fits the touch target but truncates "Sarrafiye" and
+           "Gram Altın" to "Sarra…", and a tender button nobody can read is a tender pressed wrongly. -->
+      <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        @for (kind of tenderOrder; track kind) {
+          <button
+            pButton
+            type="button"
+            [outlined]="true"
+            class="flex h-20 flex-col items-center justify-center gap-1"
+            [attr.aria-label]="t('sale.tenderKind.' + kind)"
+            (click)="openTender(kind)"
+          >
+            <i class="pi {{ tenderIcon(kind) }} text-lg" aria-hidden="true"></i>
+            <span class="w-full truncate text-xs">{{ t('sale.tenderKind.' + kind) }}</span>
+          </button>
+        }
+      </div>
+
+      @if (draft.tenders().length === 0) {
+        <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.tendersEmpty') }}</p>
+      }
+
+      <ul class="flex flex-col">
+        @for (line of draft.tenders(); track $index) {
+          <li class="border-surface flex items-center gap-2 border-b py-2 last:border-b-0">
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-medium">
+                {{ t('sale.tenderKind.' + line.tenderKind) }}
+                <span class="text-muted-color font-normal">· {{ line.label }}</span>
+              </p>
+              <p class="text-muted-color text-xs tabular-nums">
+                {{ line.quantity }} × {{ line.unitPrice }}
+                @if (line.instalments && line.instalments > 1) {
+                  · {{ line.instalments }} {{ t('sale.instalmentsShort') }}
+                }
+              </p>
+            </div>
+
+            <span class="shrink-0 text-sm font-semibold tabular-nums">{{ lineTotal(line) }}</span>
+
+            <button
+              pButton
+              type="button"
+              severity="danger"
+              [text]="true"
+              class="shrink-0"
+              [attr.aria-label]="t('common.remove')"
+              (click)="draft.removeTender($index)"
+            >
+              <i class="pi pi-times" aria-hidden="true"></i>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  </div>
+</div>
+
+<!-- ══ The bar the seller actually watches ══
+     Pinned to the viewport, not to the end of the page: the primary action has to be reachable
+     without scrolling past a basket that grows all afternoon. -->
+<div class="bg-content border-surface fixed inset-x-0 bottom-0 z-10 border-t p-3 shadow-lg">
+  <div class="max-w-9xl mx-auto flex flex-col gap-2">
+    <!-- Who owes what is left. Only asked for once there is something left to owe — a paid-up sale
+         needs no name, and asking for one anyway is a field between the seller and the receipt. -->
+    @if (draft.customerId() !== null) {
+      <div class="flex items-center gap-2">
+        <i class="pi pi-user text-muted-color shrink-0" aria-hidden="true"></i>
+        <span class="min-w-0 flex-1 truncate text-sm">{{ draft.customerName() }}</span>
+        <button
+          pButton
+          type="button"
+          [text]="true"
+          class="shrink-0"
+          [attr.aria-label]="t('sale.clearCustomer')"
+          (click)="clearCustomer()"
+        >
+          <i class="pi pi-times" aria-hidden="true"></i>
+        </button>
+      </div>
+    } @else {
+      <div class="relative">
+        <input
+          pInputText
+          type="search"
+          class="w-full"
+          [ngModel]="customerTerm()"
+          (ngModelChange)="customerTerm.set($event)"
+          [placeholder]="t('sale.findCustomer')"
+          [attr.aria-label]="t('sale.findCustomer')"
+        />
+
+        @if (customerMatches().length) {
+          <ul
+            class="bg-content border-surface rounded-border absolute bottom-full left-0 z-20 mb-1 max-h-56 w-full overflow-y-auto border shadow-lg"
+          >
+            @for (match of customerMatches(); track match.id) {
+              <li>
+                <button
+                  type="button"
+                  class="hover:bg-highlight flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
+                  (click)="pickCustomer(match)"
+                >
+                  <span class="min-w-0">
+                    <span class="block truncate text-sm">{{ match.fullName }}</span>
+                    @if (match.phoneNumber) {
+                      <span class="text-muted-color block truncate text-xs">{{ match.phoneNumber }}</span>
+                    }
+                  </span>
+                  @if (match.tryBalance !== 0) {
+                    <span class="text-accent-error shrink-0 text-xs tabular-nums">{{ match.tryBalance }}</span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+
+    <!-- Three numbers, one line: taken, given, and what is between them. -->
+    <div class="flex items-baseline justify-between gap-3 text-sm">
+      <span class="text-muted-color">{{ t('sale.itemsTotal') }}</span>
+      <span class="tabular-nums">{{ draft.itemsTotal() }}</span>
+    </div>
+    <div class="flex items-baseline justify-between gap-3 text-sm">
+      <span class="text-muted-color">{{ t('sale.tendersTotal') }}</span>
+      <span class="tabular-nums">{{ draft.tendersTotal() }}</span>
+    </div>
+    <div class="flex items-baseline justify-between gap-3">
+      <span class="font-medium">{{ t('sale.remaining') }}</span>
+      <span
+        class="text-xl font-semibold tabular-nums"
+        [class.text-accent-error]="draft.currentAccountAmount() > 0"
+        [class.text-accent-success]="draft.currentAccountAmount() < 0"
+      >
+        {{ draft.currentAccountAmount() }}
+      </span>
+    </div>
+
+    @if (needsCustomer()) {
+      <p class="text-accent-error text-xs">{{ t('sale.customerRequired') }}</p>
+    }
+
+    <button
+      pButton
+      type="button"
+      class="w-full"
+      [disabled]="!draft.canComplete() || isCompleting()"
+      [loading]="isCompleting()"
+      (click)="complete()"
+    >
+      <span>{{ t('sale.complete') }}</span>
+    </button>
+  </div>
+</div>
+
+<app-item-dialog [(visible)]="itemDialogVisible" [currency]="draft.currency()" (added)="onItemAdded($event)" />
+
+<app-tender-dialog
+  [(visible)]="tenderDialogVisible"
+  [tenderKind]="activeTenderKind()"
+  [currency]="draft.currency()"
+  (added)="onTenderAdded($event)"
+/>

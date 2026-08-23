@@ -119,6 +119,16 @@ export const routes: Routes = [
         loadChildren: () => import('./features/vaults/vaults.routes').then((m) => m.vaultsRoutes),
       },
       {
+        // Same reasoning as the drawer screens: every tenant role rings up a sale, and which drawer
+        // it may move is a server-side question.
+        path: 'pos',
+        loadChildren: () => import('./features/pos/pos.routes').then((m) => m.posRoutes),
+      },
+      {
+        path: 'sales',
+        loadChildren: () => import('./features/pos/pos.routes').then((m) => m.salesRoutes),
+      },
+      {
         path: 'transfers',
         canMatch: [canManageStoreGuard],
         loadComponent: () =>

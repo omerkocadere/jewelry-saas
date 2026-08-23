@@ -18,6 +18,7 @@ specialist docs — this file points, it does not restate them.
 | Inventory & transfers | [INVENTORY-SCAN.md](INVENTORY-SCAN.md) · [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md)               |
 | Vaults & cash         | [VAULT-CASH-SYSTEM.md](VAULT-CASH-SYSTEM.md)                                                        |
 | Media & labels        | [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md) · [ZPL.md](ZPL.md)                                       |
+| POS & sales           | [POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md)                                                          |
 | Pricing               | [PRICING-MODES.md](PRICING-MODES.md)                                                                |
 | Product & billing     | [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md) · [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
 | Realtime              | [SSE-SCALING.md](SSE-SCALING.md)                                                                    |

@@ -7,7 +7,7 @@ import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { InfiniteScrollFooter, PageHeader } from '@shared/ui';
 import { Message } from 'primeng/message';
-import { GoldCoinCatalog, kindIcon, ValuableNamer } from '../shared/valuable';
+import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
  * One drawer's history, newest first.
