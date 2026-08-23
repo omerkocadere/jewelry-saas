@@ -22,6 +22,12 @@ export const customersRoutes: Routes = [
     title: 'currentAccounts',
   },
   {
+    // Before `:id`, for the same reason as `balances` above.
+    path: 'tags',
+    loadComponent: () => import('./customer-tags/customer-tags').then((m) => m.CustomerTags),
+    title: 'customerTags',
+  },
+  {
     path: ':id',
     loadComponent: () => import('./customer-detail/customer-detail').then((m) => m.CustomerDetail),
     title: 'customerDetail',

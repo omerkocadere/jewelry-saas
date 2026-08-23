@@ -1,0 +1,137 @@
+import { Component, computed, inject, linkedSignal, model, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { form, maxLength } from '@angular/forms/signals';
+import type { CustomerTagDto } from '@core/api/models';
+import { CustomerTagsService } from '@core/api/customer-tags/customer-tags.service';
+import { injectT } from '@core/i18n';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { AppDialog, PageHeader } from '@shared/ui';
+import { ButtonDirective } from 'primeng/button';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
+import { Select } from 'primeng/select';
+import { Skeleton } from 'primeng/skeleton';
+import { Tag } from 'primeng/tag';
+import { TAG_SEVERITIES, tagSeverity } from '../tag-severity';
+
+/**
+ * The tag vocabulary — VIP, toptancı, düzenli.
+ *
+ * <p>The dialog lives in this file rather than its own component: it is three fields with no
+ * behaviour of its own and exactly one caller, and a folder for it would be a folder to open every
+ * time someone asks where a tag is named.</p>
+ *
+ * <p>Renaming one changes what every existing chip means, which is why the endpoint is
+ * `CanManageStore` and not open to the counter.</p>
+ */
+@Component({
+  selector: 'app-customer-tags',
+  imports: [
+    AppDialog,
+    ButtonDirective,
+    FloatLabel,
+    InputText,
+    Message,
+    Select,
+    Skeleton,
+    Tag,
+    PageHeader,
+    SIGNAL_FORM,
+  ],
+  templateUrl: './customer-tags.html',
+})
+export class CustomerTags {
+  private readonly api = inject(CustomerTagsService);
+  private readonly confirm = inject(ConfirmDialogHelper);
+  private readonly toast = inject(ToastHelper);
+  protected readonly t = injectT();
+
+  private readonly resource = rxResource({
+    params: () => ({}),
+    stream: () => this.api.getCustomerTags(),
+  });
+
+  protected readonly tags = computed(() => this.resource.value() ?? []);
+  protected readonly isLoading = computed(() => this.resource.isLoading());
+  protected readonly isError = computed(() => this.resource.status() === 'error');
+
+  protected readonly severity = tagSeverity;
+
+  protected readonly dialogVisible = model(false);
+  protected readonly selected = signal<CustomerTagDto | null>(null);
+
+  protected readonly isEditMode = computed(() => this.selected() !== null);
+  protected readonly dialogTitle = computed(() =>
+    this.isEditMode() ? this.t('customerTag.editTitle') : this.t('customerTag.createTitle'),
+  );
+
+  protected readonly colorOptions = computed(() =>
+    TAG_SEVERITIES.map((value) => ({ value, label: this.t(`customerTag.color.${value}`) })),
+  );
+
+  private readonly draft = linkedSignal({
+    source: this.dialogVisible,
+    computation: () => ({
+      name: this.selected()?.name ?? '',
+      color: this.selected()?.color ?? 'secondary',
+    }),
+  });
+
+  protected readonly tagForm = form(
+    this.draft,
+    (path) => {
+      // Mirrors Create/UpdateCustomerTagCommandValidator: NotEmpty + 50 on the name, 30 on the colour.
+      requiredWhenTouched(path.name);
+      maxLength(path.name, 50);
+      maxLength(path.color, 30);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const { name, color } = this.draft();
+          const existing = this.selected();
+
+          const failure = await submitToApi(field, (o) =>
+            existing
+              ? this.api.updateCustomerTag(existing.id, { id: existing.id, name, color }, o)
+              : this.api.createCustomerTag({ name, color }, o),
+          );
+          if (failure) return failure;
+
+          this.toast.success(this.t(existing ? 'customerTag.updated' : 'customerTag.created'));
+          this.dialogVisible.set(false);
+          this.resource.reload();
+
+          return undefined;
+        },
+      },
+    },
+  );
+
+  protected openCreate(): void {
+    this.selected.set(null);
+    this.dialogVisible.set(true);
+  }
+
+  protected openEdit(tag: CustomerTagDto): void {
+    this.selected.set(tag);
+    this.dialogVisible.set(true);
+  }
+
+  /**
+   * Deletes a tag.
+   *
+   * <p>The server refuses with a 409 while customers still carry it — the count on each row is what
+   * lets the reader see that coming. Not blocked here: the count can change between the render and
+   * the click, so the server holds the line and the interceptor reports it.</p>
+   */
+  protected confirmDelete(tag: CustomerTagDto): void {
+    this.confirm.confirmDelete(() => this.api.deleteCustomerTag(tag.id), {
+      message: this.t('customerTag.deleteConfirm', { name: tag.name }),
+      successMessage: this.t('customerTag.deleted'),
+      onSuccess: () => this.resource.reload(),
+    });
+  }
+}

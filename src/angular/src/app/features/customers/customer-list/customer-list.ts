@@ -11,6 +11,7 @@ import type {
   GetCustomersParams,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { tagSeverity } from '../tag-severity';
 import { NavigationStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -86,6 +87,9 @@ export class CustomerList {
   protected readonly nav = inject(NavigationStore);
   protected readonly table = inject(TableState<CustomerListItemDto>);
   protected readonly t = injectT();
+
+  /** The chip colour the shop chose for each tag. */
+  protected readonly tagSeverity = tagSeverity;
 
   private readonly filters = signal<CustomerFilters>(noFilters());
   /** No schema: a filter cannot be invalid, so the form is here purely for `[formField]`. */

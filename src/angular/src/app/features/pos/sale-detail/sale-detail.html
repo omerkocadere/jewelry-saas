@@ -1,4 +1,4 @@
-<div class="max-w-9xl mx-auto flex flex-col gap-4">
+<div data-print="page" class="max-w-9xl mx-auto flex flex-col gap-4">
   @if (isError()) {
     <p-message severity="error" class="w-full">{{ t('sale.loadError') }}</p-message>
   }
@@ -8,7 +8,28 @@
   }
 
   @if (sale(); as s) {
-    <app-page-header [title]="s.documentNo" [subtitle]="s.vaultName + ' · ' + s.sellerFullName" />
+    <!-- Paper only. On screen the shop's own name is redundant — the jeweler knows where they work —
+         but the customer keeps this page, and a receipt with no shop on it names nobody. -->
+    <div data-print="only" class="hidden border-b pb-3 text-center">
+      <p class="text-lg font-semibold">{{ shopName() }}</p>
+      <p class="text-sm tracking-wide">{{ t('sale.receiptTitle') }}</p>
+    </div>
+
+    <app-page-header [title]="s.documentNo" [subtitle]="s.vaultName + ' · ' + s.sellerFullName">
+      <ng-template #actions>
+        <button data-print="hide" pButton severity="secondary" outlined type="button" (click)="print()">
+          <i class="pi pi-print" aria-hidden="true"></i>
+          <span>{{ t('sale.print') }}</span>
+        </button>
+
+        @if (whatsappHref(); as href) {
+          <a data-print="hide" pButton severity="success" outlined [href]="href" target="_blank" rel="noopener">
+            <i class="pi pi-whatsapp" aria-hidden="true"></i>
+            <span>{{ t('sale.shareWhatsapp') }}</span>
+          </a>
+        }
+      </ng-template>
+    </app-page-header>
 
     <div class="flex flex-wrap items-center gap-2">
       <p-tag [value]="t('sale.kind.' + s.kind)" severity="secondary" />
@@ -125,22 +146,48 @@
     <section class="bg-content border-surface rounded-border flex flex-col gap-2 border p-4">
       <div class="flex items-baseline justify-between gap-3 text-sm">
         <span class="text-muted-color">{{ t('sale.itemsTotal') }}</span>
-        <span class="tabular-nums">{{ s.itemsTotal | number: '1.2-2' }}</span>
+        <span class="tabular-nums">{{ s.itemsTotal | settlement: s.currency }}</span>
       </div>
       <div class="flex items-baseline justify-between gap-3 text-sm">
         <span class="text-muted-color">{{ t('sale.tendersTotal') }}</span>
-        <span class="tabular-nums">{{ s.tendersTotal | number: '1.2-2' }}</span>
+        <span class="tabular-nums">{{ s.tendersTotal | settlement: s.currency }}</span>
       </div>
+
       <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
-        <span class="font-medium">{{ t('sale.remaining') }}</span>
+        <div class="min-w-0">
+          <span class="font-medium">{{ t('sale.remaining') }}</span>
+          <!-- In words, not only in colour: print drops the colour, and this is the number the
+               customer came for. -->
+          @if (residualDirection(); as direction) {
+            <p class="text-muted-color text-sm">{{ direction }}</p>
+          }
+        </div>
         <span
-          class="text-xl font-semibold tabular-nums"
+          class="shrink-0 text-xl font-semibold tabular-nums"
           [class.text-accent-error]="s.currentAccountAmount > 0"
           [class.text-accent-success]="s.currentAccountAmount < 0"
         >
-          {{ s.currentAccountAmount | number: '1.2-2' }}
+          {{ s.currentAccountAmount | settlement: s.currency }}
         </span>
       </div>
+
+      <!-- Only when the debt was agreed in metal. Then the lira above is what the goods came to and
+           this is what is actually owed — indistinguishable on the page without this line. -->
+      @if (metalResidual(); as metal) {
+        <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
+          <div class="min-w-0">
+            <span class="font-medium">{{ t('sale.ledgerRegister') }}</span>
+            @if (metal.rate) {
+              <p class="text-muted-color text-sm tabular-nums">
+                {{ t('sale.rateUsed') }} {{ metal.rate | number: '1.2-2' }}
+              </p>
+            }
+          </div>
+          <span class="shrink-0 text-xl font-semibold tabular-nums">
+            {{ metal.amount | settlement: metal.unit }}
+          </span>
+        </div>
+      }
 
       <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2 text-sm">
         <span class="text-muted-color">{{ t('sale.pureGold') }}</span>
@@ -155,8 +202,15 @@
       }
     </section>
 
+    <!-- Paper only, and not negotiable: a page that lists goods and a price, handed over at a
+         counter, is taken for a fatura unless it says otherwise. -->
+    <p data-print="only" class="hidden pt-2 text-center text-xs">
+      {{ t('sale.notAnInvoice') }}
+    </p>
+
     @if (canCancel()) {
       <button
+        data-print="hide"
         pButton
         type="button"
         severity="danger"

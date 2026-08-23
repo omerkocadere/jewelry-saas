@@ -34,6 +34,12 @@ export const adminRoutes: Routes = [
     title: 'userManagement',
   },
   {
+    path: 'bank-accounts',
+    loadComponent: () =>
+      import('./bank-accounts/bank-accounts').then((m) => m.BankAccounts),
+    title: 'bankAccounts',
+  },
+  {
     path: 'settings',
     loadComponent: () =>
       import('@features/admin/tenant-settings/tenant-settings').then((m) => m.TenantSettings),

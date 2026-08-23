@@ -1,0 +1,56 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="dialogTitle()"
+  [editMode]="isEditMode()"
+  [busy]="accountForm().submitting()"
+  submitFor="bankAccountForm"
+  [submitLabel]="isEditMode() ? t('common.update') : t('common.create')"
+>
+  <form id="bankAccountForm" [formRoot]="accountForm" class="mt-2 flex flex-col gap-4">
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="bankAccountName" fluid [formField]="accountForm.name" />
+        <label for="bankAccountName">{{ t('bankAccount.name') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="accountForm.name" [label]="t('bankAccount.name')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="bankAccountIban" fluid [formField]="accountForm.iban" />
+        <label for="bankAccountIban">{{ t('bankAccount.iban') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="accountForm.iban" [label]="t('bankAccount.iban')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="bankAccountCurrency"
+          [formField]="accountForm.currency"
+          [options]="currencyOptions()"
+          optionLabel="label"
+          optionValue="value"
+          fluid
+        />
+        <label for="bankAccountCurrency">{{ t('bankAccount.currency') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="accountForm.currency" [label]="t('bankAccount.currency')" />
+    </div>
+
+    <!-- Closed rather than deleted: a fiş written while the account was open still names it, so the
+         switch is what takes it out of the tender picker. -->
+    <div class="flex items-center justify-between gap-3">
+      <label for="bankAccountActive" class="text-sm font-medium">
+        {{ t('bankAccount.isActive') }}
+        <span class="text-muted-color block text-xs font-normal">
+          {{ t('bankAccount.isActiveHint') }}
+        </span>
+      </label>
+      <p-toggleswitch inputId="bankAccountActive" [formField]="accountForm.isActive" />
+    </div>
+
+    <!-- A rejected save that belongs to no single field — a duplicate name lands here. -->
+    <app-field-error [field]="accountForm" />
+  </form>
+</app-dialog>

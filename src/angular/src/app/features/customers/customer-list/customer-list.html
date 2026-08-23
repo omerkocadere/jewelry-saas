@@ -99,7 +99,7 @@
           @if (row.tags.length) {
             <div class="flex flex-wrap gap-1">
               @for (tag of row.tags; track tag.id) {
-                <p-tag [value]="tag.name" severity="secondary" />
+                <p-tag [value]="tag.name" [severity]="tagSeverity(tag.color)" />
               }
             </div>
           }
@@ -186,7 +186,7 @@
             <td>
               <div class="flex flex-wrap gap-1">
                 @for (tag of row.tags; track tag.id) {
-                  <p-tag [value]="tag.name" severity="secondary" />
+                  <p-tag [value]="tag.name" [severity]="tagSeverity(tag.color)" />
                 }
               </div>
             </td>

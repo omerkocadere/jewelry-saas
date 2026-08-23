@@ -137,6 +137,12 @@ export function getMenuItems(
       routerLink: '/sales',
     },
     {
+      label: t('nav.salesSummary'),
+      icon: 'pi pi-chart-bar',
+      description: t('nav.desc.salesSummary'),
+      routerLink: '/sales/summary',
+    },
+    {
       label: t('nav.customers'),
       icon: 'pi pi-users',
       description: t('nav.desc.customers'),
@@ -147,6 +153,12 @@ export function getMenuItems(
       icon: 'pi pi-wallet',
       description: t('nav.desc.currentAccounts'),
       routerLink: '/customers/balances',
+    },
+    {
+      label: t('nav.customerTags'),
+      icon: 'pi pi-tags',
+      description: t('nav.desc.customerTags'),
+      routerLink: '/customers/tags',
     },
     {
       label: t('nav.myVaults'),
@@ -252,6 +264,12 @@ export function getMenuItems(
           icon: 'pi pi-users',
           description: t('nav.desc.userManagement'),
           routerLink: '/admin/users',
+        },
+        {
+          label: t('nav.bankAccounts'),
+          icon: 'pi pi-building-columns',
+          description: t('nav.desc.bankAccounts'),
+          routerLink: '/admin/bank-accounts',
         },
         {
           label: t('nav.tenantSettings'),

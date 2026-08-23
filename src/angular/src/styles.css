@@ -25,6 +25,10 @@
  * stays visible here, next to the layer statement it has to outrank. */
 @import './styles/touch.css';
 
+/* The print tier, on the same reasoning as the touch tier above — one file answers "what does this
+ * look like on paper?". Imported last so its `@media print` rules outrank anything above. */
+@import './styles/print.css';
+
 /*
  * Class-based dark mode, aligned with PrimeNG's `darkModeSelector: '.dark'`. ThemeManager puts the
  * class on <html>; PrimeNG turns it into `color-scheme: dark`, which is what every theme token's

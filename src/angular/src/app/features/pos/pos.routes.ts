@@ -24,6 +24,12 @@ export const salesRoutes: Routes = [
     title: 'sales',
   },
   {
+    // Before `:id`, or "summary" is read as a document id.
+    path: 'summary',
+    loadComponent: () => import('./sales-summary/sales-summary').then((m) => m.SalesSummary),
+    title: 'salesSummary',
+  },
+  {
     path: ':id',
     loadComponent: () => import('./sale-detail/sale-detail').then((m) => m.SaleDetail),
     title: 'saleDetail',

@@ -1,0 +1,135 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('salesSummary.title')" [subtitle]="t('salesSummary.subtitle')" />
+
+  <!-- Filters stack on a phone and spread from `sm` up. A filter row that scrolls sideways is a row
+       whose last control nobody reaches. -->
+  <form [formRoot]="filterForm" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <!-- `ariaLabel` + `placeholder`, not a floatlabel: "Tüm kasalar" is the meaningful empty value
+         here, and a floating label would sit on top of it. Same shape as the ledger's unit filter. -->
+    <p-select
+      inputId="summaryVault"
+      [formField]="filterForm.vaultId"
+      [options]="vaultOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [showClear]="true"
+      [ariaLabel]="t('currentAccount.vault')"
+      [placeholder]="t('salesSummary.allVaults')"
+      fluid
+    />
+
+    <p-floatlabel variant="on">
+      <p-datepicker
+        inputId="summaryFrom"
+        [formField]="filterForm.from"
+        dateFormat="dd.mm.yy"
+        [showIcon]="true"
+        fluid
+      />
+      <label for="summaryFrom">{{ t('sale.from') }}</label>
+    </p-floatlabel>
+
+    <p-floatlabel variant="on">
+      <p-datepicker
+        inputId="summaryTo"
+        [formField]="filterForm.to"
+        dateFormat="dd.mm.yy"
+        [showIcon]="true"
+        fluid
+      />
+      <label for="summaryTo">{{ t('sale.to') }}</label>
+    </p-floatlabel>
+  </form>
+
+  @if (isError()) {
+    <p-message severity="error" class="w-full">{{ t('salesSummary.loadError') }}</p-message>
+  } @else if (isLoading() && !summary()) {
+    <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      @for (card of [1, 2, 3, 4]; track card) {
+        <p-skeleton height="6rem" />
+      }
+    </div>
+  } @else if (summary(); as s) {
+    <!-- Two columns at 375px, not one: these are four short figures, and stacking them puts the
+         gold position below the fold on the one screen read while cashing up. -->
+    <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <app-stat-card color="primary">
+        <span class="text-sm">{{ t('salesSummary.itemsTotal') }}</span>
+        <span class="mt-1 text-lg font-semibold tabular-nums">
+          {{ s.itemsTotal | settlement: currency() }}
+        </span>
+        <span class="mt-1 text-xs opacity-80">
+          {{ t('salesSummary.documentCount', { count: s.documentCount }) }}
+        </span>
+      </app-stat-card>
+
+      <app-stat-card color="success">
+        <span class="text-sm">{{ t('salesSummary.tendersTotal') }}</span>
+        <span class="mt-1 text-lg font-semibold tabular-nums">
+          {{ s.tendersTotal | settlement: currency() }}
+        </span>
+        @if (commissionBorne() > 0) {
+          <span class="mt-1 text-xs opacity-80">
+            {{ t('salesSummary.commissionBorne') }}
+            {{ commissionBorne() | settlement: currency() }}
+          </span>
+        }
+      </app-stat-card>
+
+      <app-stat-card color="warn">
+        <span class="text-sm">{{ t('salesSummary.onAccount') }}</span>
+        <span class="mt-1 text-lg font-semibold tabular-nums">
+          {{ s.currentAccountAmount | settlement: currency() }}
+        </span>
+      </app-stat-card>
+
+      <!-- The position, not the money. A jeweler reads this before the lira: what the day cost is
+           only the price of what it did to the gold. -->
+      <app-stat-card color="info">
+        <span class="text-sm">{{ t('salesSummary.pureGoldNet') }}</span>
+        <span class="mt-1 text-lg font-semibold tabular-nums">
+          {{ pureGoldNet(s) | settlement: 'PureGoldGram' }}
+        </span>
+        <span class="mt-1 text-xs tabular-nums opacity-80">
+          +{{ s.pureGoldIn | settlement: 'PureGoldGram' }} / −{{
+            s.pureGoldOut | settlement: 'PureGoldGram'
+          }}
+        </span>
+      </app-stat-card>
+    </div>
+
+    <!-- The split the screen exists for. Card and transfer money is at the bank, not in the
+         çekmece, so this is the only place those two totals appear at all. -->
+    <section class="bg-content border-surface rounded-border flex flex-col gap-2 border p-4">
+      <h2 class="text-lg font-semibold">{{ t('salesSummary.byTender') }}</h2>
+
+      @for (tender of tenders(); track tender.tenderKind) {
+        <div class="border-surface flex items-start justify-between gap-3 border-b py-2 last:border-b-0">
+          <div class="min-w-0">
+            <p class="truncate text-sm font-medium">
+              {{ t('sale.tenderKind.' + tender.tenderKind) }}
+            </p>
+            <p class="text-muted-color text-xs tabular-nums">
+              {{ t('salesSummary.lineCount', { count: tender.lineCount }) }}
+            </p>
+          </div>
+
+          <div class="shrink-0 text-right">
+            <p class="text-sm font-semibold tabular-nums">
+              {{ tender.amount | settlement: currency() }}
+            </p>
+            <!-- Only when the shop bore a fee: on every other line it would be the same number
+                 printed twice. -->
+            @if (tender.net !== tender.amount) {
+              <p class="text-muted-color text-xs tabular-nums">
+                {{ t('salesSummary.net') }} {{ tender.net | settlement: currency() }}
+              </p>
+            }
+          </div>
+        </div>
+      } @empty {
+        <p class="text-muted-color py-6 text-center text-sm">{{ t('salesSummary.noTenders') }}</p>
+      }
+    </section>
+  }
+</div>

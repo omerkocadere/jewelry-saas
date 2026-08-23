@@ -1,0 +1,71 @@
+/* The print tier.
+ *
+ * Split out for the same reason `touch.css` is: it is the only place the app changes shape for a
+ * medium other than the screen, so "what does this look like on paper?" is a question you answer by
+ * opening one file.
+ *
+ * There is exactly one printable thing in the app today — the fiş a customer is handed — and the
+ * rules below are general because the next one will want the same three: no shell, no controls,
+ * black on white.
+ */
+
+@media print {
+  /* Shell chrome and any control that only makes sense on a screen. Marked at the source with
+   * `data-print="hide"` rather than matched by class here: the topbar is a utility-classed div, and
+   * a selector built out of its classes would break the day someone restyles it. */
+  [data-print='hide'] {
+    display: none !important;
+  }
+
+  /* A block that only exists on paper — the shop's name over the fiş, the "not an invoice" line.
+   * Hidden on screen by the utility class it carries; revealed here. */
+  [data-print='only'] {
+    display: block !important;
+  }
+
+  /* <main> is offset by the sidebar rail and the fixed topbar. Neither prints, so neither may keep
+   * reserving space — otherwise every page starts with a blank band. */
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+
+  /* The page itself, not only the fiş inside it. Making the receipt's own boxes transparent is not
+   * enough: the dark theme paints <html>/<body>, and transparent boxes then sit on black. Most
+   * browsers drop backgrounds when actually printing, but "most" is not a guarantee — a viewer with
+   * "print background graphics" on gets a black page — and the print *preview* is what decides
+   * whether the jeweler trusts the button at all. */
+  html,
+  body,
+  main {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  /* Black on white, whatever the viewer's theme.
+   *
+   * A jeweler who prints while the app is in dark mode gets a black rectangle otherwise, and a
+   * receipt is not the place to spend a cartridge. Blunt on purpose: it needs no knowledge of the
+   * PrimeNG token names, so it cannot drift when the theme changes. The colour carried meaning in
+   * exactly one place — the sign of the residual — and that line now says the direction in words,
+   * which is what a printed page needs anyway.
+   */
+  [data-print='page'],
+  [data-print='page'] * {
+    background: transparent !important;
+    color: #000 !important;
+    border-color: #999 !important;
+    box-shadow: none !important;
+  }
+
+  /* Cards and sections must not be split across a page break mid-figure. */
+  [data-print='page'] section,
+  [data-print='page'] li {
+    break-inside: avoid;
+  }
+
+  @page {
+    margin: 14mm;
+  }
+}
