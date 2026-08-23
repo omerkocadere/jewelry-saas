@@ -1,5 +1,14 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header [title]="t('sale.listTitle')" [subtitle]="t('sale.listSubtitle')" />
+  <app-page-header [title]="t('sale.listTitle')" [subtitle]="t('sale.listSubtitle')">
+    <ng-template #actions>
+      <app-export-button
+        [exportFn]="exportFn"
+        [fileName]="exportFileName"
+        [rowCount]="sales.totalCount()"
+        size="large"
+      />
+    </ng-template>
+  </app-page-header>
 
   <!-- Filters stack on a phone and spread from `sm` up. A filter row that scrolls sideways is a row
        whose last control nobody reaches. -->

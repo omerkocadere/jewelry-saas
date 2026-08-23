@@ -1,4 +1,5 @@
-using KuyumSmart.Application.CurrentAccounts.Common;
+﻿using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.CurrentAccounts.Export;
 using KuyumSmart.Application.CurrentAccounts.GetBalances;
 using KuyumSmart.Application.CurrentAccounts.GetEntries;
 using KuyumSmart.Application.CurrentAccounts.GetStatement;
@@ -36,6 +37,15 @@ public sealed class CurrentAccounts : IEndpointGroup
             .Produces<CurrentAccountStatementDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // The same page the screen shows, as a file. A read, so the same policy: the customer asking
+        // for their ekstre is standing at the counter, not waiting for an admin.
+        reads
+            .MapGet(ExportStatement, "{customerId:int}/statement/export")
+            // Xlsx, not OctetStream: this endpoint has no Format param, so the concrete type is the
+            // honest one. Exactly one, either way — see docs/API-CLIENT.md.
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Xlsx)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         writes
             .MapPost(PostEntry, "{customerId:int}/entries")
             .Produces<int>(StatusCodes.Status201Created)
@@ -70,6 +80,22 @@ public sealed class CurrentAccounts : IEndpointGroup
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Account statement as a spreadsheet, devir and closing balance included")]
+    private static async Task<IResult> ExportStatement(
+        [AsParameters] GetCurrentAccountStatementExportQuery query,
+        ISender sender
+    )
+    {
+        var result = await sender.Send(query);
+        var from = DateOnly.FromDateTime(query.From.Date);
+        var to = DateOnly.FromDateTime(query.To.Date);
+
+        return result.Match(
+            bytes => Results.File(bytes, ExportContentTypes.Xlsx, $"statement-{query.CustomerId}-{from}_{to}.xlsx"),
+            CustomResults.Problem
+        );
     }
 
     [EndpointSummary("Post a collection, payment, correction or opening balance")]

@@ -1,0 +1,123 @@
+using KuyumSmart.Application.Common.Helpers;
+using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Valuables;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace KuyumSmart.Application.Sales.Export;
+
+/// <summary>
+/// The fiş list as a spreadsheet — the day's or the month's takings, in the form a mali müşavir
+/// accepts.
+/// </summary>
+/// <remarks>
+/// <para>One row per document, not per line. The sheet answers "what was sold and what came in", and
+/// a row per line would repeat every total down the page and stop the columns from summing.</para>
+/// </remarks>
+public sealed record GetSalesExportQuery : IQuery<byte[]>, ITenantScoped, ISaleFilter
+{
+    public int? VaultId { get; init; }
+    public int? CustomerId { get; init; }
+    public SaleDocumentKind? Kind { get; init; }
+    public SaleDocumentStatus? Status { get; init; }
+    public DateTimeOffset? From { get; init; }
+    public DateTimeOffset? To { get; init; }
+    public ExportFormat? Format { get; init; }
+}
+
+internal sealed class GetSalesExportQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    ILocalizer localizer,
+    [FromKeyedServices(ExportFormat.Excel)] IExportBuilder excelBuilder,
+    [FromKeyedServices(ExportFormat.Csv)] IExportBuilder csvBuilder
+) : IQueryHandler<GetSalesExportQuery, byte[]>
+{
+    /// <summary>Matches the product export. A sheet past this is not read, it is re-filtered.</summary>
+    private const int ExportLimit = 10_000;
+
+    public async Task<Result<byte[]>> Handle(GetSalesExportQuery request, CancellationToken cancellationToken)
+    {
+        var reachable = await context
+            .Vaults.AsNoTracking()
+            .Accessible(currentUser)
+            .Select(v => v.Id)
+            .ToListAsync(cancellationToken);
+
+        var rows = await context
+            .SaleDocuments.AsNoTracking()
+            .ApplySaleFilters(request, reachable)
+            .OrderByDescending(d => d.OccurredAt)
+            .ThenByDescending(d => d.Id)
+            .Take(ExportLimit)
+            .Select(d => new SaleExportRow
+            {
+                DocumentNo = d.DocumentNo,
+                OccurredAt = d.OccurredAt,
+                Kind = d.Kind,
+                Status = d.Status,
+                CustomerName = context.Customers.Where(c => c.Id == d.CustomerId).Select(c => c.FullName).FirstOrDefault(),
+                VaultName = context.Vaults.Where(v => v.Id == d.VaultId).Select(v => v.Name).FirstOrDefault(),
+                Currency = d.Currency,
+                ItemsTotal = d.ItemsTotal,
+                TendersTotal = d.TendersTotal,
+                CurrentAccountAmount = d.CurrentAccountAmount,
+                CurrentAccountUnit = d.CurrentAccountUnit,
+                CurrentAccountUnitAmount = d.CurrentAccountUnitAmount,
+                PureGoldOut = d.PureGoldOut,
+                PureGoldIn = d.PureGoldIn,
+                SellerFullName = d.SellerFullName,
+            })
+            .ToListAsync(cancellationToken);
+
+        IExportBuilder builder = request.Format == ExportFormat.Csv ? csvBuilder : excelBuilder;
+        return builder.Build(rows, BuildColumns());
+    }
+
+    private (string, Func<SaleExportRow, object?>)[] BuildColumns() =>
+        [
+            (localizer["Export.DocumentNo"], r => r.DocumentNo),
+            (localizer["Export.Date"], r => r.OccurredAt),
+            (localizer["Export.DocumentKind"], r => localizer[$"Export.SaleKind.{r.Kind}"]),
+            (localizer["Export.State"], r => localizer[$"Export.SaleStatus.{r.Status}"]),
+            (localizer["Export.Customer"], r => r.CustomerName),
+            (localizer["Export.Vault"], r => r.VaultName),
+            (localizer["Export.SoldCurrency"], r => r.Currency.ToString()),
+            (localizer["Export.ItemsTotal"], r => r.ItemsTotal),
+            (localizer["Export.TendersTotal"], r => r.TendersTotal),
+            (localizer["Export.CurrentAccountAmount"], r => r.CurrentAccountAmount),
+            // The register only earns a column when it is not the document's own money — otherwise it
+            // repeats the currency column for every row, which is how a reader learns to ignore it.
+            (
+                localizer["Export.ResidualUnit"],
+                r => r.CurrentAccountUnit.IsMetal() ? localizer[$"Export.Unit.{r.CurrentAccountUnit}"] : null
+            ),
+            (
+                localizer["Export.ResidualUnitAmount"],
+                r => r.CurrentAccountUnit.IsMetal() ? r.CurrentAccountUnitAmount : null
+            ),
+            (localizer["Export.PureGoldOut"], r => r.PureGoldOut),
+            (localizer["Export.PureGoldIn"], r => r.PureGoldIn),
+            (localizer["Export.SoldBy"], r => r.SellerFullName),
+        ];
+}
+
+internal sealed class SaleExportRow
+{
+    public string DocumentNo { get; init; } = string.Empty;
+    public DateTimeOffset OccurredAt { get; init; }
+    public SaleDocumentKind Kind { get; init; }
+    public SaleDocumentStatus Status { get; init; }
+    public string? CustomerName { get; init; }
+    public string? VaultName { get; init; }
+    public DisplayCurrency Currency { get; init; }
+    public decimal ItemsTotal { get; init; }
+    public decimal TendersTotal { get; init; }
+    public decimal CurrentAccountAmount { get; init; }
+    public SettlementUnit CurrentAccountUnit { get; init; }
+    public decimal CurrentAccountUnitAmount { get; init; }
+    public decimal PureGoldOut { get; init; }
+    public decimal PureGoldIn { get; init; }
+    public string SellerFullName { get; init; } = string.Empty;
+}

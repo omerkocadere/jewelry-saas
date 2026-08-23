@@ -216,10 +216,10 @@ Store scoping does not apply — a customer belongs to the tenant, not to a bran
 
 ## Things that will bite
 
-- **The 360 trade figures read off the ledger, not off sales.** Until the sale document ships,
-  `TotalPurchases` / `PureGoldGramsBought` / `DocumentCount` count `Sale` entries that touched the
-  account, which undercounts a customer who always pays cash. The DTO shape does not change when the
-  source does; the screen says so in as many words.
+- **The 360 trade figures read off `SaleDocument`, never off the ledger.** Ledger `Sale` entries are
+  only what went *on account*, so counting those showed a cash-paying customer as never having bought
+  anything. `TotalPurchases` sums across currencies — a rough figure; `PureGoldGramsBought` is the one
+  a jeweler reads.
 - **A non-nullable value type on an `[AsParameters]` query record is required by minimal-API
   binding** — the request is rejected with 400 before any property initialiser runs. Make such a
   filter nullable and default it in the handler.

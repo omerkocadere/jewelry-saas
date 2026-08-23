@@ -1,6 +1,8 @@
 using KuyumSmart.Application.Sales.CancelSale;
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Common.Helpers;
 using KuyumSmart.Application.Sales.CompleteSale;
+using KuyumSmart.Application.Sales.Export;
 using KuyumSmart.Application.Sales.GetSaleById;
 using KuyumSmart.Application.Sales.GetSales;
 using KuyumSmart.Application.Sales.GetSalesSummary;
@@ -31,6 +33,12 @@ public sealed class Sales : IEndpointGroup
         counter.MapGet(GetSales, string.Empty).Produces<PaginatedList<SaleDocumentListItemDto>>(StatusCodes.Status200OK);
 
         counter.MapGet(GetSummary, "summary").Produces<SalesSummaryDto>(StatusCodes.Status200OK);
+
+        // Same policy as the list, and the same drawer filter inside the handler: a seller may take
+        // away exactly the rows they can already read on screen.
+        counter
+            .MapGet(ExportSales, "export")
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.OctetStream);
 
         counter
             .MapGet(GetSaleById, "{id:int}")
@@ -67,6 +75,21 @@ public sealed class Sales : IEndpointGroup
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("The fiş list as a spreadsheet — one row per document")]
+    private static async Task<IResult> ExportSales(ISender sender, [AsParameters] GetSalesExportQuery query)
+    {
+        var result = await sender.Send(query);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        return result.Match(
+            bytes =>
+                query.Format == ExportFormat.Csv
+                    ? Results.File(bytes, ExportContentTypes.Csv, $"sales-{today}.csv")
+                    : Results.File(bytes, ExportContentTypes.Xlsx, $"sales-{today}.xlsx"),
+            CustomResults.Problem
+        );
     }
 
     [EndpointSummary("One fiş in full")]

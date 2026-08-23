@@ -1,28 +1,24 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
-import { FileDownloadHelper, TableState, ToastHelper } from '@core/ui';
+import { TableState } from '@core/ui';
 import { Badge } from 'primeng/badge';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Panel } from 'primeng/panel';
 import { Tooltip } from 'primeng/tooltip';
 import { Observable } from 'rxjs';
+import { ExportButton } from '../export-button/export-button';
 
 // The declarables, not their NgModules: eight screens render this panel, and anything the modules
 // re-export would ride along in each of their chunks unused.
 @Component({
   selector: 'app-filter-panel',
-  imports: [Badge, Panel, ButtonDirective, Card, Tooltip, DecimalPipe],
+  imports: [Badge, Panel, ButtonDirective, Card, Tooltip, DecimalPipe, ExportButton],
   templateUrl: './filter-panel.html',
 })
 export class FilterPanel {
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly toast = inject(ToastHelper);
-  private readonly fileDownload = inject(FileDownloadHelper);
-
   protected readonly tableState = inject(TableState);
   protected readonly t = injectT();
   /**
@@ -37,13 +33,12 @@ export class FilterPanel {
   protected readonly isMobile = inject(NavigationStore).isMobile;
   protected readonly collapsed = signal(true);
   protected readonly hasActiveFilters = computed(() => this.tableState.activeFilterCount() > 0);
-  protected readonly exporting = signal(false);
 
   readonly exportFn = input<(() => Observable<Blob>) | undefined>(undefined);
   /**
    * File name for the downloaded export. Accepts a factory so callers can stamp a fresh
    * timestamp at click time — a plain string (or a `computed`) would freeze the value at
-   * first render. Resolved in `onExportClick`.
+   * first render.
    */
   readonly exportFileName = input<string | (() => string)>('export.xlsx');
 
@@ -58,28 +53,5 @@ export class FilterPanel {
   protected onClearClick(e: Event): void {
     e.stopPropagation();
     this.tableState.reset();
-  }
-
-  protected onExportClick(e: MouseEvent): void {
-    e.stopPropagation();
-    const fn = this.exportFn();
-    if (!fn || this.exporting()) return;
-
-    if (this.tableState.totalCount() > 10_000) {
-      this.toast.warn(this.t('export.limitExceeded', { limit: '10.000' }));
-      return;
-    }
-
-    this.exporting.set(true);
-    fn()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (blob) => {
-          const name = this.exportFileName();
-          this.fileDownload.saveAs(blob, typeof name === 'function' ? name() : name);
-          this.exporting.set(false);
-        },
-        error: () => this.exporting.set(false),
-      });
   }
 }

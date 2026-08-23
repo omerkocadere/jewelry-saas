@@ -9,7 +9,7 @@ namespace KuyumSmart.Application.Sales.GetSales;
 /// Not cacheable: a seller refreshes this while working, and a fiş completed thirty seconds ago that
 /// is not on it reads as a sale that did not save.
 /// </remarks>
-public sealed record GetSalesQuery : QueryParamsBase, IQuery<PaginatedList<SaleDocumentListItemDto>>, ITenantScoped
+public sealed record GetSalesQuery : QueryParamsBase, IQuery<PaginatedList<SaleDocumentListItemDto>>, ITenantScoped, ISaleFilter
 {
     /// <summary>
     /// Left null every drawer the caller can reach is included. Nullable because minimal-API binding
@@ -46,15 +46,7 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
 
         var page = await context
             .SaleDocuments.AsNoTracking()
-            .Where(d => reachable.Contains(d.VaultId))
-            .WhereIf(request.VaultId, d => d.VaultId == request.VaultId!.Value)
-            .WhereIf(request.CustomerId, d => d.CustomerId == request.CustomerId!.Value)
-            .WhereIf(request.Kind, d => d.Kind == request.Kind!.Value)
-            .WhereIf(request.Status, d => d.Status == request.Status!.Value)
-            .WhereIf(request.From, d => d.OccurredAt >= request.From!.Value)
-            // Exclusive upper bound over a full day: the client sends midnight, and a fiş at 14:00 on
-            // the last day of the range belongs in it.
-            .WhereIf(request.To, d => d.OccurredAt < request.To!.Value.AddDays(1))
+            .ApplySaleFilters(request, reachable)
             .OrderByDescending(d => d.OccurredAt)
             .ThenByDescending(d => d.Id)
             .Select(d => new SaleDocumentListItemDto(

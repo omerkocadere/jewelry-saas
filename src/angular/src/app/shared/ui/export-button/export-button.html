@@ -1,0 +1,20 @@
+<!-- No tooltip: it only rendered on mobile, where PrimeNG's hover event never fires. `iconOnly` on
+     mobile too — without it the lone icon keeps labelled padding and measures 23.6 px tall, under
+     the 24 px WCAG floor. -->
+<button
+  pButton
+  severity="secondary"
+  text
+  [size]="size()"
+  rounded
+  [iconOnly]="isMobile()"
+  [disabled]="exporting()"
+  [attr.aria-busy]="exporting()"
+  [attr.aria-label]="t('common.exportExcel')"
+  (click)="onClick($event)"
+>
+  <i class="pi" [class]="exporting() ? 'pi-spinner pi-spin' : 'pi-download'"></i>
+  @if (!isMobile()) {
+    {{ t('common.exportExcel') }}
+  }
+</button>

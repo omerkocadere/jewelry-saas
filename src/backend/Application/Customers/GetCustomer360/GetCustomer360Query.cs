@@ -1,7 +1,7 @@
-using KuyumSmart.Application.CurrentAccounts.Common;
+﻿using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Customers.Common;
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Customers.GetCustomer360;
@@ -26,8 +26,7 @@ internal sealed class GetCustomer360QueryHandler(IApplicationDbContext context, 
             {
                 c.Id,
                 c.FullName,
-                AccountId = (int?)c.CurrentAccount!.Id,
-                Balances = c.CurrentAccount.Balances.Where(b => b.Balance != 0)
+                Balances = c.CurrentAccount!.Balances.Where(b => b.Balance != 0)
                     .Select(b => new CurrentAccountBalanceDto(b.Unit, b.Balance))
                     .ToList(),
                 SpecialDates = c.SpecialDates.Select(d => new
@@ -44,29 +43,32 @@ internal sealed class GetCustomer360QueryHandler(IApplicationDbContext context, 
         if (customer is null)
             return Result.Failure<Customer360Dto>(CustomerErrors.NotFound(request.CustomerId));
 
-        // Until the POS phase ships there is no sale document to total, so the trade figures are read
-        // off the ledger: every sale that touched this account, in the unit it was settled in. That
-        // undercounts a customer who always pays cash — the shape of the answer is right, the source
-        // changes to SaleDocument in the sales phase without moving this contract.
-        var sales = await context
-            .CurrentAccountEntries.AsNoTracking()
-            .Where(e => e.CurrentAccountId == customer.AccountId && e.EntryType == CurrentAccountEntryType.Sale)
-            .GroupBy(e => e.Unit)
+        // Off the documents, not the ledger. Reading `Sale` entries would count only what went on
+        // account, so a customer who always pays cash showed as never having bought anything — the
+        // opposite of what a 360 is for. Cancelled fişler are excluded: a reversed sale is not trade.
+        //
+        // TotalPurchases is summed across currencies. It is a rough "what has this customer been
+        // worth" figure, and a shop that rings up in two currencies gets a number in neither — which
+        // is why PureGoldGramsBought sits beside it and is the one a jeweler reads.
+        var trade = await context
+            .SaleDocuments.AsNoTracking()
+            .Where(d => d.CustomerId == request.CustomerId && d.Status == SaleDocumentStatus.Completed)
+            .GroupBy(d => 1)
             .Select(g => new
             {
-                Unit = g.Key,
-                Total = g.Sum(e => e.Amount),
+                Total = g.Sum(d => d.ItemsTotal),
                 Count = g.Count(),
-                LastAt = g.Max(e => (DateTimeOffset?)e.OccurredAt),
+                // What left the shop to them. PureGoldIn is metal they sold *to* the shop, which is
+                // the opposite trade and must not add to what they bought.
+                PureGold = g.Sum(d => d.PureGoldOut),
+                LastAt = g.Max(d => (DateTimeOffset?)d.OccurredAt),
             })
-            .ToListAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken);
 
-        var currencySales = sales.Where(s => s.Unit.IsCurrency()).ToList();
-
-        var totalPurchases = currencySales.Sum(s => s.Total);
-        var documentCount = sales.Sum(s => s.Count);
-        var pureGoldGrams = sales.Where(s => s.Unit == SettlementUnit.PureGoldGram).Sum(s => s.Total);
-        var lastPurchaseAt = sales.Max(s => s.LastAt);
+        var totalPurchases = trade?.Total ?? 0m;
+        var documentCount = trade?.Count ?? 0;
+        var pureGoldGrams = trade?.PureGold ?? 0m;
+        var lastPurchaseAt = trade?.LastAt;
 
         var today = timeProvider.GetUtcToday();
         var window = SpecialDateWindow.Occurrences(today, request.UpcomingDays).ToHashSet();

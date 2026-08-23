@@ -1,0 +1,122 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { form } from '@angular/forms/signals';
+import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
+import type { SettlementUnit } from '@core/api/models';
+import { injectT } from '@core/i18n';
+import { SIGNAL_FORM } from '@shared/forms';
+import { ExportButton, PageHeader } from '@shared/ui';
+import { SETTLEMENT_UNITS, SettlementPipe, balanceToneClass } from '@shared/valuables/settlement';
+import { ButtonDirective } from 'primeng/button';
+import { DatePicker } from 'primeng/datepicker';
+import { FloatLabel } from 'primeng/floatlabel';
+import { Message } from 'primeng/message';
+import { Select } from 'primeng/select';
+import { Skeleton } from 'primeng/skeleton';
+import { format } from 'date-fns';
+
+/**
+ * The cari ekstre — the page a customer is handed when they ask "bende ne kadar kaldı".
+ *
+ * <p><b>One register per page.</b> The unit is a required choice, not a filter that can be cleared:
+ * a statement mixing lira and grams is a column of numbers in no unit at all, and the customer
+ * reading it has no way to tell which. This is the same rule the query enforces server-side.</p>
+ *
+ * <p>Opens on the current month. A jeweler reaching for an ekstre is almost always settling the
+ * month, and an empty date pair would make them fill two pickers on a phone before seeing anything.</p>
+ */
+@Component({
+  selector: 'app-customer-statement',
+  imports: [
+    DatePipe,
+    RouterLink,
+    ButtonDirective,
+    DatePicker,
+    FloatLabel,
+    Message,
+    Select,
+    Skeleton,
+    PageHeader,
+    ExportButton,
+    SettlementPipe,
+    SIGNAL_FORM,
+  ],
+  templateUrl: './customer-statement.html',
+})
+export class CustomerStatement {
+  private readonly api = inject(CurrentAccountsService);
+  protected readonly t = injectT();
+
+  /** Bound from `/customers/:id/statement` by `withComponentInputBinding()`. */
+  readonly id = input.required<string>();
+
+  protected readonly customerId = computed(() => Number(this.id()));
+
+  private static thisMonth() {
+    const now = new Date();
+
+    return {
+      unit: 'TRY' as SettlementUnit,
+      from: new Date(now.getFullYear(), now.getMonth(), 1),
+      to: now,
+    };
+  }
+
+  private readonly criteria = signal(CustomerStatement.thisMonth());
+
+  /** No validators: the model *is* the criteria, and every field has a value from the start. */
+  protected readonly filterForm = form(this.criteria);
+
+  protected readonly unitOptions = computed(() =>
+    SETTLEMENT_UNITS.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
+  );
+
+  private readonly resource = rxResource({
+    params: () => ({ id: this.customerId(), ...this.criteria() }),
+    stream: ({ params }) =>
+      this.api.getStatement(params.id, {
+        Unit: params.unit,
+        From: params.from.toISOString(),
+        To: params.to.toISOString(),
+      }),
+  });
+
+  protected readonly statement = computed(() => this.resource.value() ?? null);
+  protected readonly isLoading = computed(() => this.resource.isLoading());
+  protected readonly isError = computed(() => this.resource.status() === 'error');
+
+  protected readonly unit = computed(() => this.criteria().unit);
+  protected readonly balanceTone = balanceToneClass;
+
+  /**
+   * Positive is what the customer owes. Spelled out beside the closing figure rather than left to
+   * colour — this is the one number on the page the customer will act on.
+   */
+  protected readonly closingLabel = computed(() => {
+    const closing = this.statement()?.closingBalance ?? 0;
+    if (closing > 0) return this.t('currentAccount.customerOwes');
+    if (closing < 0) return this.t('currentAccount.shopOwes');
+
+    return this.t('currentAccount.settled');
+  });
+
+  /** The same rows the screen shows, as a spreadsheet — the server rebuilds them from one loader. */
+  protected readonly exportFn = () => {
+    const { unit, from, to } = this.criteria();
+
+    return this.api.exportStatement(this.customerId(), {
+      Unit: unit,
+      From: from.toISOString(),
+      To: to.toISOString(),
+    });
+  };
+
+  /** A factory, not a computed: the range must be the one in the pickers at click time. */
+  protected readonly exportFileName = (): string => {
+    const { from, to } = this.criteria();
+
+    return `${this.t('export.filePrefix.statement')}-${format(from, 'yyyy-MM-dd')}_${format(to, 'yyyy-MM-dd')}.xlsx`;
+  };
+}

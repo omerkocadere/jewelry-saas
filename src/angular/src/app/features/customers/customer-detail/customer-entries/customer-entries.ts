@@ -1,11 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type { CurrentAccountEntryDto, GetEntriesParams, SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { InfiniteScrollFooter } from '@shared/ui';
+import { ButtonDirective } from 'primeng/button';
 import { Select } from 'primeng/select';
 import { SETTLEMENT_UNITS, SettlementPipe } from '@shared/valuables/settlement';
 
@@ -14,14 +16,23 @@ import { SETTLEMENT_UNITS, SettlementPipe } from '@shared/valuables/settlement';
  *
  * A running list with one signed amount column, not the two-column borç/alacak of a statement: a
  * statement is a document handed to the customer and closes with an arithmetic check, this is the
- * shop looking at what happened. The statement gets its own screen.
+ * shop looking at what happened. The statement is its own screen, linked from here.
  *
  * The unit filter defaults to "all", because a card is normally read as one history rather than one
  * register at a time — and mixing units is safe here precisely because each row prints its own.
  */
 @Component({
   selector: 'app-customer-entries',
-  imports: [DatePipe, FormsModule, Select, InfiniteScroll, InfiniteScrollFooter, SettlementPipe],
+  imports: [
+    DatePipe,
+    FormsModule,
+    RouterLink,
+    ButtonDirective,
+    Select,
+    InfiniteScroll,
+    InfiniteScrollFooter,
+    SettlementPipe,
+  ],
   providers: [TableState],
   templateUrl: './customer-entries.html',
 })

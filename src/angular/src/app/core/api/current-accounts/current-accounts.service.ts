@@ -14,6 +14,7 @@ import { Observable } from 'rxjs';
 
 import type {
   CurrentAccountStatementDto,
+  ExportStatementParams,
   GetBalancesParams,
   GetEntriesParams,
   GetStatementParams,
@@ -21,6 +22,7 @@ import type {
   PaginatedListOfCustomerBalanceRowDto,
   PostCurrentAccountEntryCommand,
   SetCreditLimitCommand,
+  Stream,
 } from '../models';
 
 interface HttpClientOptions {
@@ -312,6 +314,56 @@ export class CurrentAccountsService {
       observe: 'body',
       params: filteredParams,
     });
+  }
+  /**
+   * @summary Account statement as a spreadsheet, devir and closing balance included
+   */
+  exportStatement<TData = Stream>(
+    customerId: number,
+    params: ExportStatementParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  exportStatement<TData = Stream>(
+    customerId: number,
+    params: ExportStatementParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  exportStatement<TData = Stream>(
+    customerId: number,
+    params: ExportStatementParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  exportStatement<TData = Stream>(
+    customerId: number,
+    params: ExportStatementParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get(`/api/CurrentAccounts/${customerId}/statement/export`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      }) as Observable<HttpEvent<TData>>;
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get(`/api/CurrentAccounts/${customerId}/statement/export`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      }) as Observable<AngularHttpResponse<TData>>;
+    }
+
+    return this.http.get(`/api/CurrentAccounts/${customerId}/statement/export`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    }) as Observable<TData>;
   }
   /**
    * @summary Set or clear a customer's risk limit

@@ -26,4 +26,10 @@ export const customersRoutes: Routes = [
     loadComponent: () => import('./customer-detail/customer-detail').then((m) => m.CustomerDetail),
     title: 'customerDetail',
   },
+  {
+    path: ':id/statement',
+    loadComponent: () =>
+      import('./customer-statement/customer-statement').then((m) => m.CustomerStatement),
+    title: 'statement',
+  },
 ];

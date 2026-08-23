@@ -99,6 +99,8 @@ export * from './exchangeRate';
 export * from './exchangeRateStatusDto';
 export * from './exportFormat';
 export * from './exportProductsParams';
+export * from './exportSalesParams';
+export * from './exportStatementParams';
 export * from './forgotPasswordRequest';
 export * from './generateProductLabelsPdfCommand';
 export * from './generateProductLabelsZplCommand';

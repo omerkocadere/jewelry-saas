@@ -1,4 +1,4 @@
-using KuyumSmart.Application.CurrentAccounts.Common;
+﻿using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.CustomerTags.Common;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Products;
@@ -94,7 +94,7 @@ public sealed record CustomerOptionDto(int Id, string FullName, string? PhoneNum
 /// Fine gold that left the shop to this customer, in grams. The figure a jeweler actually thinks in:
 /// lira totals across three years of gold prices do not compare, grams do.
 /// </param>
-/// <param name="DocumentCount">Number of closed documents — <c>0</c> until the POS phase ships.</param>
+/// <param name="DocumentCount">Completed fişler. A cancelled one is not trade and is not counted.</param>
 public sealed record Customer360Dto(
     int CustomerId,
     string FullName,

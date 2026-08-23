@@ -15,6 +15,7 @@ import { Observable } from 'rxjs';
 import type {
   CancelSaleDocumentCommand,
   CompleteSaleDocumentCommand,
+  ExportSalesParams,
   GetSalesParams,
   GetSummaryParams,
   PaginatedListOfSaleDocumentListItemDto,
@@ -244,6 +245,49 @@ export class SalesService {
       observe: 'body',
       params: filteredParams,
     });
+  }
+  /**
+   * @summary The fiş list as a spreadsheet — one row per document
+   */
+  exportSales(params?: ExportSalesParams, options?: HttpClientBodyOptions): Observable<Blob>;
+  exportSales(
+    params?: ExportSalesParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<Blob>>;
+  exportSales(
+    params?: ExportSalesParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<Blob>>;
+  exportSales(
+    params?: ExportSalesParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get(`/api/Sales/export`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      }) as Observable<HttpEvent<Blob>>;
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get(`/api/Sales/export`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      }) as Observable<AngularHttpResponse<Blob>>;
+    }
+
+    return this.http.get(`/api/Sales/export`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    }) as Observable<Blob>;
   }
   /**
    * @summary One fiş in full

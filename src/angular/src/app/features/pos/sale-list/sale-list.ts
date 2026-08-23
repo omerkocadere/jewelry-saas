@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { form } from '@angular/forms/signals';
 import { SalesService } from '@core/api/sales/sales.service';
 import type {
+  ExportSalesParams,
   GetSalesParams,
   SaleDocumentKind,
   SaleDocumentListItemDto,
@@ -12,11 +13,12 @@ import type {
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { ExportButton, InfiniteScrollFooter, PageHeader } from '@shared/ui';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
+import { format } from 'date-fns';
 
 /**
  * The fiş list, newest first.
@@ -38,6 +40,7 @@ import { Tag } from 'primeng/tag';
     FloatLabel,
     Select,
     Tag,
+    ExportButton,
     PageHeader,
     InfiniteScroll,
     InfiniteScrollFooter,
@@ -97,6 +100,22 @@ export class SaleList {
       fetch: (params) => this.api.getSales(params),
     });
   }
+
+  /** Exactly what the filters select — the same criteria the list is reading. */
+  protected readonly exportFn = () => {
+    const f = this.criteria();
+
+    return this.api.exportSales({
+      Kind: f.kind ?? undefined,
+      Status: f.status ?? undefined,
+      From: f.from?.toISOString(),
+      To: f.to?.toISOString(),
+    } satisfies ExportSalesParams);
+  };
+
+  /** A factory, not a computed: the stamp must be the moment of the click. */
+  protected readonly exportFileName = (): string =>
+    `${this.t('export.filePrefix.sales')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`;
 
   /** Red when the customer owes, green when the shop does — the ledger's own convention. */
   protected residualTone(amount: number): string {

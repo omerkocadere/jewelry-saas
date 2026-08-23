@@ -1,14 +1,24 @@
 <div class="flex flex-col gap-4">
-  <p-select
-    [(ngModel)]="unit"
-    [options]="unitOptions()"
-    optionLabel="label"
-    optionValue="value"
-    [ariaLabel]="t('currentAccount.unitFilter')"
-    [placeholder]="t('currentAccount.allUnits')"
-    [showClear]="true"
-    class="w-full sm:w-64"
-  />
+  <!-- The filter and the way out to the statement share a row, stacking at 375px. This list is the
+       shop looking at what happened; the statement is the page the customer is handed, and someone
+       reading the ledger is one tap from needing it. -->
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <p-select
+      [(ngModel)]="unit"
+      [options]="unitOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [ariaLabel]="t('currentAccount.unitFilter')"
+      [placeholder]="t('currentAccount.allUnits')"
+      [showClear]="true"
+      class="w-full sm:w-64"
+    />
+
+    <a pButton severity="secondary" outlined [routerLink]="['/customers', customerId(), 'statement']">
+      <i class="pi pi-file"></i>
+      {{ t('currentAccount.openStatement') }}
+    </a>
+  </div>
 
   <!-- A row per movement, not a table: at 375px a five-column ledger scrolls sideways and hides the
        amount, which is the only column anybody is reading. -->

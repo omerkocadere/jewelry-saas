@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Transfers.Cancel;
+﻿using KuyumSmart.Application.Transfers.Cancel;
 using KuyumSmart.Application.Transfers.Common;
 using KuyumSmart.Application.Transfers.Create;
 using KuyumSmart.Application.Transfers.Export;
@@ -10,8 +10,6 @@ namespace KuyumSmart.Api.Endpoints;
 
 public sealed class TransferRequests : IEndpointGroup
 {
-    private const string ApplicationXlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         // Every transfer-request endpoint shares the same baseline policy
@@ -61,7 +59,7 @@ public sealed class TransferRequests : IEndpointGroup
             // A plain .Produces<byte[]>(...) is interpreted as a base64 JSON string, so the generated client
             // hands the caller text instead of a file. Mirror of the AiStudio DownloadAsset endpoint.
             // One content type is what keeps the generated method typed as a blob — see Products export.
-            .Produces<Stream>(StatusCodes.Status200OK, ApplicationXlsx)
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Xlsx)
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
@@ -144,7 +142,7 @@ public sealed class TransferRequests : IEndpointGroup
         var result = await sender.Send(new GetTransferRequestExportQuery(id));
         var today = DateOnly.FromDateTime(DateTime.Today);
         return result.Match(
-            bytes => Results.File(bytes, ApplicationXlsx, $"transfer-{id}-{today}.xlsx"),
+            bytes => Results.File(bytes, ExportContentTypes.Xlsx, $"transfer-{id}-{today}.xlsx"),
             CustomResults.Problem
         );
     }

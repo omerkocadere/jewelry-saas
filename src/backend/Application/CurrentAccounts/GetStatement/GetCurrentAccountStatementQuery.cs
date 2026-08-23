@@ -1,6 +1,4 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
-using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.CurrentAccounts.GetStatement;
@@ -28,37 +26,24 @@ internal sealed class GetCurrentAccountStatementQueryHandler(IApplicationDbConte
         CancellationToken cancellationToken
     )
     {
-        var customer = await context
-            .Customers.AsNoTracking()
-            .Where(c => c.Id == request.CustomerId)
-            .Select(c => new { c.FullName, AccountId = (int?)c.CurrentAccount!.Id })
-            .FirstOrDefaultAsync(cancellationToken);
+        var loaded = await StatementLoader.LoadAsync(
+            context,
+            request.CustomerId,
+            request.Unit,
+            request.From,
+            request.To,
+            cancellationToken
+        );
 
-        if (customer is null)
-            return Result.Failure<CurrentAccountStatementDto>(CustomerErrors.NotFound(request.CustomerId));
+        if (loaded.IsFailure)
+            return Result.Failure<CurrentAccountStatementDto>(loaded.Error);
 
-        if (customer.AccountId is null)
-            return Result.Failure<CurrentAccountStatementDto>(CurrentAccountErrors.NotFound(request.CustomerId));
-
-        var ledger = context.CurrentAccountEntries.AsNoTracking()
-            .Where(e => e.CurrentAccountId == customer.AccountId && e.Unit == request.Unit);
-
-        // Summed in SQL, not walked: a customer of ten years has thousands of entries and none of them
-        // belong on this page — only the one number they add up to.
-        var openingBalance = await ledger
-            .Where(e => e.OccurredAt < request.From)
-            .SumAsync(e => (decimal?)e.Amount, cancellationToken) ?? 0m;
-
-        var entries = await ledger
-            .Where(e => e.OccurredAt >= request.From && e.OccurredAt < request.To.AddDays(1))
-            .ToListAsync(cancellationToken);
-
-        var statement = StatementBuilder.Build(request.Unit, openingBalance, entries);
+        var (customerFullName, statement) = loaded.Value;
 
         return Result.Success(
             new CurrentAccountStatementDto(
                 request.CustomerId,
-                customer.FullName,
+                customerFullName,
                 statement.Unit,
                 request.From,
                 request.To,
