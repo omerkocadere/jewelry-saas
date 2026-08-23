@@ -75,6 +75,19 @@ public static class SaleErrors
     public static Error BankAccountNameAlreadyExists(string name) =>
         Error.Conflict("BankAccount.Name.AlreadyExists", "A bank account named '{0}' already exists.", name);
 
+    /// <summary>
+    /// The residual was asked for in a currency the document is not written in.
+    /// </summary>
+    /// <remarks>
+    /// Converting it would need a second rate on top of the line prices, and the document's own
+    /// totals would then no longer explain the ledger entry beside them. A debt in another currency
+    /// is a separate agreement and belongs on a separate entry.
+    /// </remarks>
+    public static readonly Error ResidualCurrencyMismatch = Error.Validation(
+        "Sale.ResidualCurrencyMismatch",
+        "A residual can only be carried in the document's own currency or in fine grams."
+    );
+
     /// <summary>The account still has transfers pointing at it, so it is closed rather than removed.</summary>
     public static readonly Error BankAccountInUse = Error.Conflict(
         "BankAccount.InUse",

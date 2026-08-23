@@ -13,4 +13,5 @@ export const VaultSourceKind = {
   SaleDocument: 'SaleDocument',
   VaultTransfer: 'VaultTransfer',
   VaultCount: 'VaultCount',
+  CurrentAccountEntry: 'CurrentAccountEntry',
 } as const;

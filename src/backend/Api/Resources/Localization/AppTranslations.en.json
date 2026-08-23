@@ -472,6 +472,7 @@
   "Sale.Product.ListedTwice": "Product {0} is on this document more than once.",
   "Sale.AlreadyCancelled": "This document has already been cancelled.",
   "Sale.Conflict.DocumentChanged": "The document was changed by another operation. Please reload and try again.",
+  "Sale.ResidualCurrencyMismatch": "A residual can only be carried in the document's own currency or in fine grams.",
   "Sale.BankAccount.NotFound": "Bank account {0} was not found.",
   "Sale.BankAccount.Inactive": "Bank account '{0}' is closed.",
   "BankAccount.Name.AlreadyExists": "A bank account named '{0}' already exists.",

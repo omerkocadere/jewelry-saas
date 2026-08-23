@@ -8,6 +8,7 @@ import { SalesService } from '@core/api/sales/sales.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type {
   CompleteSaleDocumentCommand,
+  SettlementUnit,
   CustomerOptionDto,
   TenderKind,
   VaultSummaryDto,
@@ -205,6 +206,17 @@ export class PosScreen {
    * The one refusal a seller meets often, so it is shown as a hint under the total rather than as a
    * toast after the tap — veresiye with nobody's name on it is a debt the shop cannot collect.
    */
+  /**
+   * What the residual may be carried in: the document's own money, or grams of fine gold.
+   *
+   * Offered only while there is a residual — a settled fiş carries nothing, and a register chosen
+   * against nothing is a decision the backend refuses anyway.
+   */
+  protected readonly residualUnitOptions = computed(() => [
+    { value: null, label: this.t(`settlementUnit.${this.draft.currency()}`) },
+    { value: 'PureGoldGram' as SettlementUnit, label: this.t('settlementUnit.PureGoldGram') },
+  ]);
+
   protected readonly needsCustomer = computed(
     () => !this.draft.isSettled() && this.draft.customerId() === null,
   );
@@ -254,6 +266,9 @@ export class PosScreen {
         vaultId: this.draft.vaultId()!,
         customerId: this.draft.customerId(),
         currency: this.draft.currency(),
+        // Null keeps the debt in money. Sent as chosen, never inferred from the basket: a fiş full of
+        // gold may still be settled in lira, and guessing would decide the price risk for the shop.
+        currentAccountUnit: this.draft.currentAccountUnit(),
         occurredAt: null,
         notes: this.draft.notes() || null,
         // The label is ours, for the basket rows; the wire carries only what the backend asked for.

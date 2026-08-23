@@ -1469,6 +1469,8 @@
   "sale.pureGoldShort": "fein",
   "sale.quoting": "Kurs wird geladen…",
   "sale.remaining": "Offen",
+  "sale.residualInGrams": "Der Restbetrag wird in Feingramm geführt",
+  "sale.residualUnit": "Restbetrag führen in",
   "sale.scanPlaceholder": "Barcode scannen oder Produktcode eingeben",
   "sale.status.Cancelled": "Storniert",
   "sale.status.Completed": "Abgeschlossen",

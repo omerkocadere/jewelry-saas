@@ -46,6 +46,35 @@ public static class ValuationMath
     /// Fineness actually paid for. The tenant's buying rate for scrap; the hallmark itself for
     /// assayed bullion.
     /// </param>
+    /// <summary>
+    /// Converts a sum of money into the grams of fine metal it buys at the day's rate.
+    /// </summary>
+    /// <param name="money">
+    /// Signed. A residual owed one way or the other keeps its direction through the conversion —
+    /// dropping the sign here would turn a debt the shop owes into one it is owed, and the result is
+    /// a perfectly valid number that nothing downstream can catch.
+    /// </param>
+    /// <param name="gramRate">Market price of one gram of fine metal, in that same money.</param>
+    /// <remarks>
+    /// <para>This is what lets a fiş leave a debt in grams rather than in lira — the ordinary way a
+    /// gold sale is carried on account, because metal that moves is what both sides are exposed to.
+    /// The rate is snapshotted alongside the result: once converted, the debt <b>is</b> grams, and
+    /// re-deriving it from tomorrow's rate would silently restate what the two parties agreed.</para>
+    ///
+    /// <para>Rounded to three decimals, matching every other fine-gram figure. Weighing is two
+    /// decimals; this is a product of a division and nobody put it on a scale.</para>
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The rate is zero or negative. Dividing by it produces an infinity or a flipped debt, and a
+    /// caller holding no usable rate must refuse the sale rather than guess one.
+    /// </exception>
+    public static decimal FineGramsOf(decimal money, decimal gramRate)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(gramRate);
+
+        return Math.Round(money / gramRate, 3, MidpointRounding.AwayFromZero);
+    }
+
     /// <param name="gramRate">Market price of one gram of fine metal, in the display currency.</param>
     public static ValuationResult Metal(Karat purity, decimal grams, decimal payableFineness, decimal gramRate) =>
         Line(

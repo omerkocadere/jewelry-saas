@@ -1469,6 +1469,8 @@
   "sale.pureGoldShort": "fine",
   "sale.quoting": "Fetching rate…",
   "sale.remaining": "Remaining",
+  "sale.residualInGrams": "The residual will be carried in fine grams",
+  "sale.residualUnit": "Carry residual in",
   "sale.scanPlaceholder": "Scan a barcode or type a product code",
   "sale.status.Cancelled": "Cancelled",
   "sale.status.Completed": "Completed",

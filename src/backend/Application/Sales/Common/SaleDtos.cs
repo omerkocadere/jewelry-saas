@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Sales.Common;
 
@@ -79,6 +80,12 @@ public sealed record SaleDocumentDto(
     decimal ItemsTotal,
     decimal TendersTotal,
     decimal CurrentAccountAmount,
+    /// <summary>The register the residual was carried in — the document's money, or fine grams.</summary>
+    SettlementUnit CurrentAccountUnit,
+    /// <summary>The figure posted to the ledger, in <paramref name="CurrentAccountUnit"/>.</summary>
+    decimal CurrentAccountUnitAmount,
+    /// <summary>The fine-gram price it was converted at; null when nothing was converted.</summary>
+    decimal? CurrentAccountRate,
     decimal PureGoldOut,
     decimal PureGoldIn,
     string SellerFullName,

@@ -472,6 +472,7 @@
   "Sale.Product.ListedTwice": "Produkt {0} steht mehrfach auf diesem Beleg.",
   "Sale.AlreadyCancelled": "Dieser Beleg wurde bereits storniert.",
   "Sale.Conflict.DocumentChanged": "Der Beleg wurde von einem anderen Vorgang geändert. Bitte neu laden und erneut versuchen.",
+  "Sale.ResidualCurrencyMismatch": "Ein Restbetrag kann nur in der Belegwährung oder in Feingramm geführt werden.",
   "Sale.BankAccount.NotFound": "Bankkonto {0} wurde nicht gefunden.",
   "Sale.BankAccount.Inactive": "Bankkonto '{0}' ist geschlossen.",
   "BankAccount.Name.AlreadyExists": "Ein Bankkonto mit dem Namen '{0}' existiert bereits.",

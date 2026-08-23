@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Domain.Sales;
 
@@ -48,9 +49,44 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     public decimal TendersTotal { get; private set; }
 
     /// <summary>
-    /// What was left on the current account. Positive: the customer owes. Negative: the shop owes.
+    /// What was left on the current account, <b>in the document's own money</b>. Positive: the
+    /// customer owes. Negative: the shop owes.
     /// </summary>
+    /// <remarks>
+    /// This is the balance invariant — <c>ItemsTotal − TendersTotal</c> — and it stays money whatever
+    /// the debt was actually carried in. <see cref="CurrentAccountUnitAmount"/> is what the ledger
+    /// was debited.
+    /// </remarks>
     public decimal CurrentAccountAmount { get; private set; }
+
+    /// <summary>
+    /// The register the customer's account was debited in — the document's own currency, or grams of
+    /// fine metal.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>A gold debt carried in lira is a different deal from one carried in grams</b>, and a
+    /// jeweler chooses between them out loud: "kalan 20 gram olsun". Metal that moves is what both
+    /// sides are exposed to, so carrying the residual in grams is the ordinary way a gold sale goes
+    /// on account — which is the whole reason a current account has more than one register.</para>
+    /// </remarks>
+    public SettlementUnit CurrentAccountUnit { get; private set; }
+
+    /// <summary>
+    /// The figure actually posted to the ledger, in <see cref="CurrentAccountUnit"/>. Same sign as
+    /// <see cref="CurrentAccountAmount"/>, and equal to it when the unit is the document's money.
+    /// </summary>
+    /// <remarks>
+    /// Stored rather than recomputed from <see cref="CurrentAccountRate"/> on read: a rounded
+    /// division re-run later is a second answer to a question the two parties already settled, and
+    /// the ledger's own entry would then disagree with the fiş that produced it.
+    /// </remarks>
+    public decimal CurrentAccountUnitAmount { get; private set; }
+
+    /// <summary>
+    /// Price of one gram of fine metal at the moment of conversion; <c>null</c> when nothing was
+    /// converted. Negotiated history, never re-derivable.
+    /// </summary>
+    public decimal? CurrentAccountRate { get; private set; }
 
     /// <summary>Fine gold that left the shop, in grams at nominal fineness.</summary>
     public decimal PureGoldOut { get; private set; }
@@ -97,6 +133,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         int? customerId,
         DisplayCurrency currency,
         SaleTotals totals,
+        LedgerResidual residual,
         SaleDocumentContext context,
         string? notes = null
     )
@@ -112,6 +149,15 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             );
         }
 
+        // A settled fiş leaves nothing to carry, so a unit choice on one is a decision about nothing —
+        // and a stored register with no entry behind it is the first thing to mislead a statement.
+        if (totals.IsSettled && residual.Amount != 0m)
+        {
+            throw new InvalidOperationException(
+                $"A settled document cannot carry {residual.Amount} on account."
+            );
+        }
+
         return new SaleDocument
         {
             DocumentNo = documentNo,
@@ -124,6 +170,9 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             ItemsTotal = totals.ItemsTotal,
             TendersTotal = totals.TendersTotal,
             CurrentAccountAmount = totals.CurrentAccountAmount,
+            CurrentAccountUnit = residual.Unit,
+            CurrentAccountUnitAmount = residual.Amount,
+            CurrentAccountRate = residual.RateUsed,
             PureGoldOut = totals.PureGoldOut,
             PureGoldIn = totals.PureGoldIn,
             OccurredAt = context.OccurredAt,

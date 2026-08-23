@@ -39,6 +39,15 @@ export interface DraftTender extends SaleTenderInput {
 export class SaleDraft {
   readonly vaultId = signal<number | null>(null);
   readonly customerId = signal<number | null>(null);
+
+  /**
+   * The register the residual is left in — the document's money, or grams of fine gold.
+   *
+   * <p>Null means money. A jeweler says which out loud — "kalan 20 gram olsun" — because gold moves
+   * and the choice decides which side of the counter that exposure lands on. It cannot be inferred
+   * from the basket, so it is asked.</p>
+   */
+  readonly currentAccountUnit = signal<SettlementUnit | null>(null);
   readonly customerName = signal<string | null>(null);
   readonly currency = signal<DisplayCurrency>('TRY');
   readonly notes = signal('');
@@ -95,6 +104,7 @@ export class SaleDraft {
   reset(): void {
     this.customerId.set(null);
     this.customerName.set(null);
+    this.currentAccountUnit.set(null);
     this.notes.set('');
     this.items.set([]);
     this.tenders.set([]);

@@ -1,5 +1,6 @@
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Vaults;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -20,6 +21,23 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         builder.Property(d => d.ItemsTotal).HasPrecision(18, 2);
         builder.Property(d => d.TendersTotal).HasPrecision(18, 2);
         builder.Property(d => d.CurrentAccountAmount).HasPrecision(18, 2);
+
+        // (18,3), because this one column holds either money or fine grams depending on the register
+        // the debt was carried in — lira to the kuruş, grams to the milligram. Two columns would be
+        // one per unit with the other always null, and a reader would have to know which to trust.
+        builder.Property(d => d.CurrentAccountUnitAmount).HasPrecision(18, 3);
+
+        // Lira, so an existing fiş reads as what it was: every one of them carried its residual in the
+        // document's own money, because grams were not an option when it was written. HasSentinel is
+        // required alongside, or the CLR default (0 — not a member of the enum at all) becomes
+        // unsettable and EF warns.
+        builder
+            .Property(d => d.CurrentAccountUnit)
+            .HasDefaultValue(SettlementUnit.TRY)
+            .HasSentinel(SettlementUnit.TRY);
+
+        // A gram rate needs the figures; the kuruş matter less than the scale does.
+        builder.Property(d => d.CurrentAccountRate).HasPrecision(18, 4);
 
         // Fine gold at three decimals, deliberately unlike the (9,2) scale-reading rule: this is a
         // product of weight and fineness, not something anyone weighed.

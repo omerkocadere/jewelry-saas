@@ -1,5 +1,6 @@
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Tests.Sales;
 
@@ -15,7 +16,11 @@ public class SaleDocumentTests
         SellerFullName: "Ömer Koçadere"
     );
 
-    private static SaleDocument Complete(SaleTotals totals, int? customerId = null) =>
+    private static SaleDocument Complete(
+        SaleTotals totals,
+        int? customerId = null,
+        LedgerResidual? residual = null
+    ) =>
         SaleDocument.Complete(
             documentNo: "FIS-2026-00001",
             kind: SaleDocumentKind.Sale,
@@ -24,6 +29,9 @@ public class SaleDocumentTests
             customerId: customerId,
             currency: DisplayCurrency.TRY,
             totals: totals,
+            // Defaults to the money residual, which is what a fiş carried before grams were an option.
+            residual: residual
+                ?? LedgerResidual.InMoney(SettlementUnit.TRY, totals.CurrentAccountAmount),
             context: Counter
         );
 

@@ -1469,6 +1469,8 @@
   "sale.pureGoldShort": "has",
   "sale.quoting": "Kur alınıyor…",
   "sale.remaining": "Kalan",
+  "sale.residualInGrams": "Kalan has gram olarak yazılacak",
+  "sale.residualUnit": "Kalan birimi",
   "sale.scanPlaceholder": "Barkod okut veya ürün kodu yaz",
   "sale.status.Cancelled": "İptal",
   "sale.status.Completed": "Tamamlandı",

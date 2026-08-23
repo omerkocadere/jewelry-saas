@@ -472,6 +472,7 @@
   "Sale.Product.ListedTwice": "{0} kodlu ürün fişte birden fazla kez var.",
   "Sale.AlreadyCancelled": "Bu fiş zaten iptal edilmiş.",
   "Sale.Conflict.DocumentChanged": "Fiş başka bir işlem tarafından değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",
+  "Sale.ResidualCurrencyMismatch": "Kalan yalnızca fişin kendi para biriminde ya da has gram olarak bırakılabilir.",
   "Sale.BankAccount.NotFound": "{0} numaralı banka hesabı bulunamadı.",
   "Sale.BankAccount.Inactive": "'{0}' banka hesabı kapalı.",
   "BankAccount.Name.AlreadyExists": "'{0}' adında bir banka hesabı zaten var.",

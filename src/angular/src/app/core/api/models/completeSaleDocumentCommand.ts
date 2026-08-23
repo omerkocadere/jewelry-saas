@@ -8,12 +8,14 @@
 import type { DisplayCurrency } from './displayCurrency';
 import type { SaleItemInput } from './saleItemInput';
 import type { SaleTenderInput } from './saleTenderInput';
+import type { SettlementUnit } from './settlementUnit';
 
 export interface CompleteSaleDocumentCommand {
   vaultId: number;
   /** @nullable */
   customerId: number | null;
   currency: DisplayCurrency;
+  currentAccountUnit: null | SettlementUnit;
   /** @nullable */
   occurredAt: string | null;
   /** @nullable */

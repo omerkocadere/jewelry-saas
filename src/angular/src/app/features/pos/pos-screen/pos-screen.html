@@ -289,6 +289,23 @@
       </span>
     </div>
 
+    <!-- Which register the debt is carried in. Offered only when there is one to carry, and beside
+         the figure rather than buried in a dialog: it is half of what the two of them just agreed. -->
+    @if (!draft.isSettled()) {
+      <div class="flex items-center justify-between gap-3">
+        <span class="text-muted-color text-sm">{{ t('sale.residualUnit') }}</span>
+        <p-selectbutton
+          [(ngModel)]="draft.currentAccountUnit"
+          [options]="residualUnitOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          size="small"
+          [ariaLabelledBy]="'residualUnit'"
+        />
+      </div>
+    }
+
     @if (needsCustomer()) {
       <p class="text-accent-error text-xs">{{ t('sale.customerRequired') }}</p>
     }

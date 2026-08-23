@@ -78,6 +78,23 @@ coin price, an agreed dollar rate — and no later change to a price list may re
 frontend's `SaleDraft` mirrors the same arithmetic and the same rounding, so the number under the
 seller's thumb is the number the server will compute.
 
+**A residual can be carried in grams instead of money.** `CurrentAccountUnit` on the document says
+which, and it is a choice the seller makes out loud — "kalan 20 gram olsun" — never inferred from the
+basket. Gold moves, and which side of the counter that exposure lands on is precisely what the two of
+them are agreeing; a fiş full of gold may still be settled in lira. `LedgerResidual` carries the
+decision and the converted figure together so a unit and an amount cannot travel apart and disagree.
+
+`CurrentAccountAmount` stays money whatever the debt is carried in — it is the balance invariant, and
+`ItemsTotal − TendersTotal` has to keep adding up on the copy the customer walks out with.
+`CurrentAccountUnitAmount` is what the ledger was actually debited, and `CurrentAccountRate` is the
+fine-gram price it was converted at. **The rate is snapshotted, not re-derived**: once converted the
+debt *is* grams, and recomputing it against tomorrow's rate would restate what the two parties settled.
+
+Three refusals guard it: a residual in a *third* currency (`SaleErrors.ResidualCurrencyMismatch` —
+that needs a second rate and the document's own totals would stop explaining the entry beside them),
+a metal residual with no rate in hand (fatal, unlike a line price the seller can simply type), and a
+register chosen on a fiş that settles to zero.
+
 ---
 
 ## Two axes on a tender
@@ -115,7 +132,7 @@ negotiated, and a feed being down must not stop a sale.
    Sold` plus the `Sold*` fields.
 3. Each tender that `MovesTheDrawer` → `VaultMovement` (`SaleTender`) and its balance row.
 4. A non-zero residual → `CurrentAccountEntry` (`Sale` when positive, `Purchase` when negative) and its
-   balance row.
+   balance row, **in the register the seller chose** — see below.
 
 **`Product.Sold*` is deliberately duplicated.** Every sales report, the pulse panel and the sales
 calendar read `Products WHERE SoldAt IS NOT NULL` off a covering index. Writing both is what lets all

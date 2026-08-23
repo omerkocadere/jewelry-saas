@@ -3,6 +3,7 @@ using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Banking;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Products;
@@ -34,6 +35,17 @@ public sealed record CompleteSaleDocumentCommand(
     int VaultId,
     int? CustomerId,
     DisplayCurrency Currency,
+    /// <summary>
+    /// The register any residual is carried in. Null means <paramref name="Currency"/> — the debt
+    /// stays money.
+    /// </summary>
+    /// <remarks>
+    /// A metal unit converts the residual to grams of fine metal at the day's rate, which is how a
+    /// gold sale is ordinarily carried on account: "kalan 20 gram olsun". The choice is the seller's
+    /// and cannot be inferred — carrying a debt in lira and carrying it in grams put the price risk
+    /// on opposite sides of the counter.
+    /// </remarks>
+    SettlementUnit? CurrentAccountUnit,
     DateTimeOffset? OccurredAt,
     string? Notes,
     IReadOnlyList<SaleItemInput> Items,
@@ -50,6 +62,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     IValuationService valuation,
+    IExchangeRateService exchangeRates,
     TimeProvider timeProvider
 ) : ICommandHandler<CompleteSaleDocumentCommand, int>
 {
@@ -131,6 +144,12 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var account = accountResult.Value;
 
+        var residualResult = await ResolveResidualAsync(request, totals, cancellationToken);
+        if (residualResult.IsFailure)
+            return Result.Failure<int>(residualResult.Error);
+
+        var residual = residualResult.Value;
+
         var kind = SaleDocumentKindExtensions.Classify(
             hasItems: items.Count > 0,
             hasValuableTenders: tenders.Any(t => t.TenderKind.IsValuable())
@@ -149,6 +168,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             request.CustomerId,
             request.Currency,
             totals,
+            residual,
             counterContext,
             request.Notes?.Trim()
         );
@@ -211,7 +231,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         // ── What is left between the two of them ──────────────────────────────
         if (account is not null && !totals.IsSettled)
-            PostResidual(account, document, totals, occurredAt, request.Currency);
+            PostResidual(account, document, totals, residual, occurredAt);
 
         try
         {
@@ -246,16 +266,72 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         product.SoldByUserFullName = document.SellerFullName;
     }
 
+    /// <summary>
+    /// Works out which register the residual is carried in, converting it to fine grams when the
+    /// seller asked for metal.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The rate is fetched here, never accepted from the client.</b> A client-supplied gram
+    /// rate is a record of what the shop was told it was quoted, and this one decides how much metal
+    /// a customer owes for years afterwards.</para>
+    ///
+    /// <para>Unlike a line price, a missing rate is <b>fatal</b> here rather than swallowed. A line
+    /// with no quote falls back to a price the seller types; there is nothing to type here, and
+    /// guessing would invent a debt in the wrong size.</para>
+    /// </remarks>
+    private async Task<Result<LedgerResidual>> ResolveResidualAsync(
+        CompleteSaleDocumentCommand request,
+        SaleTotals totals,
+        CancellationToken cancellationToken
+    )
+    {
+        var money = request.Currency.ToSettlementUnit();
+        var unit = request.CurrentAccountUnit ?? money;
+
+        // A settled fiş carries nothing, so the register is a decision about nothing. Recorded as the
+        // document's own money so a statement never reads a gram debt of zero.
+        if (totals.IsSettled)
+            return Result.Success(LedgerResidual.InMoney(money, 0m));
+
+        if (!unit.IsMetal())
+        {
+            // Another currency would need a second conversion and a second rate, and the document's
+            // own totals would no longer explain the entry. Refused rather than converted.
+            return unit == money
+                ? Result.Success(LedgerResidual.InMoney(money, totals.CurrentAccountAmount))
+                : Result.Failure<LedgerResidual>(SaleErrors.ResidualCurrencyMismatch);
+        }
+
+        var metals = await exchangeRates.GetMetalRatesAsync(request.Currency, cancellationToken);
+        var isSilver = unit == SettlementUnit.PureSilverGram;
+        var gramRate = (isSilver ? metals.Silver : metals.Gold)?.Price;
+
+        if (gramRate is not > 0m)
+        {
+            return Result.Failure<LedgerResidual>(
+                isSilver ? ExchangeRateErrors.SilverRateUnavailable : ExchangeRateErrors.GoldRateUnavailable
+            );
+        }
+
+        return Result.Success(LedgerResidual.InMetal(unit, totals.CurrentAccountAmount, gramRate.Value));
+    }
+
     /// <summary>Posts what the document did not settle onto the customer's current account.</summary>
+    /// <remarks>
+    /// Posted in <paramref name="residual"/>'s register, which may be grams rather than money — see
+    /// <see cref="LedgerResidual"/>. The entry type still comes from the <i>money</i> residual's sign:
+    /// converting to grams cannot change who owes whom, and reading the sign off the converted figure
+    /// would make that depend on a rate.
+    /// </remarks>
     private void PostResidual(
         CurrentAccount account,
         SaleDocument document,
         SaleTotals totals,
-        DateTimeOffset occurredAt,
-        DisplayCurrency currency
+        LedgerResidual residual,
+        DateTimeOffset occurredAt
     )
     {
-        var unit = currency.ToSettlementUnit();
+        var unit = residual.Unit;
 
         // Positive residual: the customer owes, which is a Sale entry. Negative: the shop owes for
         // metal it took in, which is a Purchase. Both factories take a positive magnitude — the sign
@@ -266,7 +342,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var entry = CurrentAccountEntry.Create(
             account.Id,
             unit,
-            Math.Abs(totals.CurrentAccountAmount),
+            Math.Abs(residual.Amount),
             entryType,
             new CurrentAccountEntryContext(
                 occurredAt,

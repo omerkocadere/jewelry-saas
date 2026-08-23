@@ -10,6 +10,7 @@ import type { SaleDocumentKind } from './saleDocumentKind';
 import type { SaleDocumentStatus } from './saleDocumentStatus';
 import type { SaleItemDto } from './saleItemDto';
 import type { SaleTenderDto } from './saleTenderDto';
+import type { SettlementUnit } from './settlementUnit';
 
 export interface SaleDocumentDto {
   id: number;
@@ -28,6 +29,10 @@ export interface SaleDocumentDto {
   itemsTotal: number;
   tendersTotal: number;
   currentAccountAmount: number;
+  currentAccountUnit: SettlementUnit;
+  currentAccountUnitAmount: number;
+  /** @nullable */
+  currentAccountRate: number | null;
   pureGoldOut: number;
   pureGoldIn: number;
   sellerFullName: string;
