@@ -47,6 +47,13 @@ public static class CacheTags
     /// </summary>
     public const string CustomerTags = "customer-tags";
 
+    /// <summary>
+    /// The shop's bank accounts (tenant-scoped). A handful of rows that change about never and are
+    /// read on every POS load — unlike the sale documents themselves, which are never cached because
+    /// a seller refreshes the list while working.
+    /// </summary>
+    public const string BankAccounts = "bank-accounts";
+
     /// <summary>Tenant list/search cache (global — SuperAdmin only).</summary>
     public const string Tenants = "tenants";
 

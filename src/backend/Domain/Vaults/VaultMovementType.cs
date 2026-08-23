@@ -35,6 +35,17 @@ public enum VaultMovementType
 
     /// <summary>Value taken out of the drawer outside any document.</summary>
     Withdrawal = 9,
+
+    /// <summary>
+    /// Undoes a movement a cancelled document wrote. Goes either way.
+    /// </summary>
+    /// <remarks>
+    /// A cancellation never deletes: the original stays and this joins it, so the drawer can still be
+    /// reconstructed for any moment. Its own type rather than the opposite of the original, because
+    /// reversing a tender by writing a <see cref="SaleItemOut"/> would put a sale's worth of metal on
+    /// the day's outgoing total that no customer ever took.
+    /// </remarks>
+    Reversal = 10,
 }
 
 /// <summary>The sign convention for a drawer's history.</summary>
@@ -48,7 +59,8 @@ public static class VaultMovementTypeExtensions
 {
     /// <summary>
     /// <c>+1</c> when the type can only add to the drawer, <c>-1</c> when it can only take away,
-    /// <c>null</c> for <see cref="VaultMovementType.CountAdjustment"/>, which genuinely goes both ways.
+    /// <c>null</c> for the two that genuinely go both ways —
+    /// <see cref="VaultMovementType.CountAdjustment"/> and <see cref="VaultMovementType.Reversal"/>.
     /// </summary>
     public static int? NaturalSign(this VaultMovementType type) =>
         type switch

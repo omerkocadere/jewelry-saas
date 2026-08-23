@@ -3,6 +3,7 @@ using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
+using KuyumSmart.Domain.Banking;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.ExchangeRates;
@@ -10,6 +11,7 @@ using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
@@ -69,6 +71,13 @@ public interface IApplicationDbContext
     DbSet<VaultUser> VaultUsers { get; }
     DbSet<VaultBalance> VaultBalances { get; }
     DbSet<VaultMovement> VaultMovements { get; }
+
+    // Sales (fiş) — the counter document that moves those drawers and that ledger
+    DbSet<SaleDocument> SaleDocuments { get; }
+    DbSet<SaleDocumentItem> SaleDocumentItems { get; }
+    DbSet<SaleDocumentTender> SaleDocumentTenders { get; }
+    DbSet<SaleDocumentCounter> SaleDocumentCounters { get; }
+    DbSet<BankAccount> BankAccounts { get; }
 
     // Transfer entities
     DbSet<TransferRequest> TransferRequests { get; }

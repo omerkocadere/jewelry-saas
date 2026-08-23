@@ -28,8 +28,13 @@ public readonly record struct VaultHoldings(
     /// at a guessed weight — a wrong number under the headline figure is worse than a missing one.
     /// </param>
     /// <remarks>
-    /// Recomputed on every read rather than stored. A corrected coin weight then fixes every drawer at
-    /// once, instead of only the rows written after the correction.
+    /// <para>Recomputed on every read rather than stored. A corrected coin weight then fixes every
+    /// drawer at once, instead of only the rows written after the correction.</para>
+    ///
+    /// <para>The metal arithmetic is <see cref="PureMetal.GoldOf"/> and <see cref="PureMetal.SilverOf"/>
+    /// rather than a switch of its own: a fiş line and a drawer row ask the same question, and two
+    /// copies of the answer is how a drawer's has total comes to disagree with the documents that
+    /// filled it.</para>
     /// </remarks>
     public static VaultHoldings Of(IEnumerable<VaultBalance> balances, IReadOnlyDictionary<int, GoldCoin> coins)
     {
@@ -39,24 +44,13 @@ public readonly record struct VaultHoldings(
 
         foreach (var balance in balances)
         {
-            switch (balance.Kind)
-            {
-                case ValuableKind.Cash when balance.Currency is { } currency:
-                    cash[currency] = cash.GetValueOrDefault(currency) + balance.Quantity;
-                    break;
+            var asset = balance.Asset;
 
-                case ValuableKind.GoldCoin when balance.GoldCoinId is { } id && coins.TryGetValue(id, out var coin):
-                    gold += PureMetal.Grams(coin.GramWeight, coin.Fineness, balance.Quantity);
-                    break;
+            if (asset is { Kind: ValuableKind.Cash, Currency: { } currency })
+                cash[currency] = cash.GetValueOrDefault(currency) + balance.Quantity;
 
-                case ValuableKind.ScrapGold or ValuableKind.GoldBar when balance.Purity is { } purity:
-                    gold += PureMetal.Grams(purity, balance.Quantity);
-                    break;
-
-                case ValuableKind.ScrapSilver when balance.Purity is { } purity:
-                    silver += PureMetal.Grams(purity, balance.Quantity);
-                    break;
-            }
+            gold += PureMetal.GoldOf(asset, balance.Quantity, coins);
+            silver += PureMetal.SilverOf(asset, balance.Quantity);
         }
 
         return new VaultHoldings(gold, silver, cash);

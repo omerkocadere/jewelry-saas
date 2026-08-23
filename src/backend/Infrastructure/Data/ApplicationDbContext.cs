@@ -4,6 +4,7 @@ using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
+using KuyumSmart.Domain.Banking;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.ExchangeRates;
@@ -11,6 +12,7 @@ using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
@@ -90,6 +92,13 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<VaultUser> VaultUsers => Set<VaultUser>();
     public DbSet<VaultBalance> VaultBalances => Set<VaultBalance>();
     public DbSet<VaultMovement> VaultMovements => Set<VaultMovement>();
+
+    // Sales (fiş) — the counter document that moves those drawers and that ledger
+    public DbSet<SaleDocument> SaleDocuments => Set<SaleDocument>();
+    public DbSet<SaleDocumentItem> SaleDocumentItems => Set<SaleDocumentItem>();
+    public DbSet<SaleDocumentTender> SaleDocumentTenders => Set<SaleDocumentTender>();
+    public DbSet<SaleDocumentCounter> SaleDocumentCounters => Set<SaleDocumentCounter>();
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
 
     // Transfer entities
     public DbSet<TransferRequest> TransferRequests => Set<TransferRequest>();

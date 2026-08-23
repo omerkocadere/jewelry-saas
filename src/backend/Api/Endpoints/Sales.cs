@@ -1,0 +1,96 @@
+using KuyumSmart.Application.Sales.CancelSale;
+using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Sales.CompleteSale;
+using KuyumSmart.Application.Sales.GetSaleById;
+using KuyumSmart.Application.Sales.GetSales;
+using KuyumSmart.Application.Sales.GetSalesSummary;
+
+namespace KuyumSmart.Api.Endpoints;
+
+/// <summary>
+/// Counter documents — sale, purchase and karma fiş.
+/// </summary>
+/// <remarks>
+/// <para><b>Every seller may write one.</b> Ringing up a sale is the job, and the shop's own
+/// authorisation is which drawer the document may move: <c>VaultAccess</c>, in the handler, off the
+/// <c>VaultUser</c> table. The policy here only says a tenant role is required.</para>
+///
+/// <para>Cancelling is <c>CanManageStore</c>: it reverses drawer movements and a customer's debt, and
+/// a seller who mistyped a fiş asks someone rather than un-writing it themselves.</para>
+/// </remarks>
+public sealed class Sales : IEndpointGroup
+{
+    public static void Map(RouteGroupBuilder groupBuilder)
+    {
+        var counter = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
+
+        var supervisor = groupBuilder
+            .MapGroup(string.Empty)
+            .RequireAuthorization(SecurityExtensions.CanManageStorePolicy);
+
+        counter.MapGet(GetSales, string.Empty).Produces<PaginatedList<SaleDocumentListItemDto>>(StatusCodes.Status200OK);
+
+        counter.MapGet(GetSummary, "summary").Produces<SalesSummaryDto>(StatusCodes.Status200OK);
+
+        counter
+            .MapGet(GetSaleById, "{id:int}")
+            .Produces<SaleDocumentDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        counter
+            .MapPost(CompleteSale, string.Empty)
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            // Not enough in the drawer, a piece already sold, or another seller moved the drawer
+            // first. All three are retryable states, not bad requests.
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        supervisor
+            .MapPost(CancelSale, "{id:int}/cancel")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    [EndpointSummary("The fiş list, newest first")]
+    private static async Task<IResult> GetSales([AsParameters] GetSalesQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("A period's takings, split by how they were paid")]
+    private static async Task<IResult> GetSummary([AsParameters] GetSalesSummaryQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("One fiş in full")]
+    private static async Task<IResult> GetSaleById(int id, ISender sender)
+    {
+        var result = await sender.Send(new GetSaleByIdQuery(id));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Close a fiş — items out, tenders in, the rest on account")]
+    private static async Task<IResult> CompleteSale(CompleteSaleDocumentCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+
+        return result.Match(id => Results.Created($"/api/Sales/{id}", id), CustomResults.Problem);
+    }
+
+    [EndpointSummary("Reverse a fiş — every movement it wrote gets an opposite")]
+    private static async Task<IResult> CancelSale(int id, CancelSaleDocumentCommand command, ISender sender)
+    {
+        if (id != command.Id)
+            return Results.BadRequest("Route ID does not match command ID.");
+
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+}

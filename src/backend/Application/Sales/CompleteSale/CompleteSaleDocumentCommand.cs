@@ -1,0 +1,516 @@
+using KuyumSmart.Application.Common.Extensions;
+using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Banking;
+using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
+
+namespace KuyumSmart.Application.Sales.CompleteSale;
+
+/// <summary>
+/// Closes a fiş: what the customer took, what they handed over, and what is left between them.
+/// </summary>
+/// <param name="VaultId">The drawer everything physical moves through.</param>
+/// <param name="CustomerId">Required whenever the document does not settle in full.</param>
+/// <param name="OccurredAt">
+/// When the deal was struck. Defaults to now — a jeweler entering last night's sale in the morning
+/// needs it dated last night, or the day's takings are wrong for the rest of their life.
+/// </param>
+/// <remarks>
+/// <para><b>One command, not three.</b> Sale, purchase and karma fiş are one conversation at the
+/// counter, and the residual — <c>items − tenders</c> — is the only thing that tells them apart.
+/// Three handlers would compute it three times and eventually disagree.</para>
+///
+/// <para><b>No draft.</b> The basket lives on the seller's phone until they hit "fişi tamamla". A
+/// half-written document on the server would be a drawer movement nobody can explain if the tab
+/// closes.</para>
+/// </remarks>
+public sealed record CompleteSaleDocumentCommand(
+    int VaultId,
+    int? CustomerId,
+    DisplayCurrency Currency,
+    DateTimeOffset? OccurredAt,
+    string? Notes,
+    IReadOnlyList<SaleItemInput> Items,
+    IReadOnlyList<SaleTenderInput> Tenders
+) : ICommand<int>, ITenantScoped, ICacheInvalidating
+{
+    // The sale reports read off Products.Sold*, which step 4 below writes. Nothing caches the
+    // documents themselves — a fiş list is a live thing a seller refreshes while working.
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
+        [CacheTags.SalesReport, CacheTags.TenantReport];
+}
+
+internal sealed class CompleteSaleDocumentCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    IValuationService valuation,
+    TimeProvider timeProvider
+) : ICommandHandler<CompleteSaleDocumentCommand, int>
+{
+    public async Task<Result<int>> Handle(CompleteSaleDocumentCommand request, CancellationToken cancellationToken)
+    {
+        if (request.Items.Count == 0 && request.Tenders.Count == 0)
+            return Result.Failure<int>(SaleErrors.Empty);
+
+        var vaultResult = await VaultAccess.FindWritableAsync(context, currentUser, request.VaultId, cancellationToken);
+        if (vaultResult.IsFailure)
+            return Result.Failure<int>(vaultResult.Error);
+
+        var vault = vaultResult.Value;
+
+        var productsResult = await LoadProductsAsync(request, vault.StoreId, cancellationToken);
+        if (productsResult.IsFailure)
+            return Result.Failure<int>(productsResult.Error);
+
+        var coinsResult = await LoadCoinsAsync(request, cancellationToken);
+        if (coinsResult.IsFailure)
+            return Result.Failure<int>(coinsResult.Error);
+
+        var bankAccountsResult = await LoadBankAccountsAsync(request, cancellationToken);
+        if (bankAccountsResult.IsFailure)
+            return Result.Failure<int>(bankAccountsResult.Error);
+
+        var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
+        var coins = coinsResult.Value;
+
+        var itemsResult = BuildItems(request, productsResult.Value, coins);
+        if (itemsResult.IsFailure)
+            return Result.Failure<int>(itemsResult.Error);
+
+        var tendersResult = await BuildTendersAsync(request, coins, cancellationToken);
+        if (tendersResult.IsFailure)
+            return Result.Failure<int>(tendersResult.Error);
+
+        var items = itemsResult.Value;
+        var tenders = tendersResult.Value;
+
+        var totals = new SaleTotals(
+            ItemsTotal: items.Sum(i => i.LineTotal),
+            TendersTotal: tenders.Sum(t => t.LineAmount),
+            PureGoldOut: items.Sum(i => i.PureGoldGrams),
+            PureGoldIn: tenders.Sum(t => t.PureGoldGrams)
+        );
+
+        if (!totals.IsSettled && request.CustomerId is null)
+            return Result.Failure<int>(SaleErrors.CustomerRequiredForCredit);
+
+        var accountResult = await FindAccountAsync(request.CustomerId, totals, cancellationToken);
+        if (accountResult.IsFailure)
+            return Result.Failure<int>(accountResult.Error);
+
+        var kind = SaleDocumentKindExtensions.Classify(
+            hasItems: items.Count > 0,
+            hasValuableTenders: tenders.Any(t => t.TenderKind.IsValuable())
+        );
+
+        return await context.ExecuteInTransactionAsync(
+            ct =>
+                WriteAsync(
+                    request,
+                    vault,
+                    kind,
+                    totals,
+                    items,
+                    tenders,
+                    productsResult.Value,
+                    accountResult.Value,
+                    occurredAt,
+                    ct
+                ),
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// Writes the document and everything it moves, inside one transaction.
+    /// </summary>
+    /// <remarks>
+    /// The order matters. The document is saved first because its id is what every movement and
+    /// ledger entry points back at, and a movement with no document behind it is metal in a drawer
+    /// nobody can explain.
+    /// </remarks>
+    private async Task<Result<int>> WriteAsync(
+        CompleteSaleDocumentCommand request,
+        Vault vault,
+        SaleDocumentKind kind,
+        SaleTotals totals,
+        List<SaleDocumentItem> items,
+        List<SaleDocumentTender> tenders,
+        Dictionary<int, Product> products,
+        CurrentAccount? account,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken
+    )
+    {
+        var tenantId = currentUser.TenantId!.Value;
+        var documentNo = await SaleDocumentNumbering.NextAsync(context, tenantId, occurredAt.Year, cancellationToken);
+
+        var counterContext = new SaleDocumentContext(occurredAt, currentUser.UserId, currentUser.FullName);
+
+        var document = SaleDocument.Complete(
+            documentNo,
+            kind,
+            vault.StoreId,
+            request.VaultId,
+            request.CustomerId,
+            request.Currency,
+            totals,
+            counterContext,
+            request.Notes?.Trim()
+        );
+
+        foreach (var item in items)
+            document.Items.Add(item);
+
+        foreach (var tender in tenders)
+            document.Tenders.Add(tender);
+
+        context.SaleDocuments.Add(document);
+        await context.SaveChangesAsync(cancellationToken);
+
+        var movementContext = new VaultMovementContext(
+            occurredAt,
+            currentUser.UserId,
+            currentUser.FullName,
+            VaultSourceKind.SaleDocument,
+            document.Id,
+            Currency: request.Currency.ToSettlementUnit()
+        );
+
+        // ── What left the drawer ──────────────────────────────────────────────
+        foreach (var item in items)
+        {
+            if (item.Asset is not { } asset)
+            {
+                MarkSold(products[item.ProductId!.Value], item, document, occurredAt);
+                continue;
+            }
+
+            var movement = VaultMovement.Create(
+                request.VaultId,
+                asset,
+                item.Quantity,
+                VaultMovementType.SaleItemOut,
+                movementContext with { UnitPrice = item.UnitPrice, Amount = item.LineTotal }
+            );
+
+            var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+            if (posted.IsFailure)
+                return Result.Failure<int>(posted.Error);
+        }
+
+        // ── What arrived ──────────────────────────────────────────────────────
+        foreach (var tender in tenders.Where(t => t.TenderKind.MovesTheDrawer()))
+        {
+            var movement = VaultMovement.Create(
+                request.VaultId,
+                tender.Asset,
+                tender.Quantity,
+                VaultMovementType.SaleTender,
+                movementContext with { UnitPrice = tender.UnitPrice, Amount = tender.LineAmount }
+            );
+
+            var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+            if (posted.IsFailure)
+                return Result.Failure<int>(posted.Error);
+        }
+
+        // ── What is left between the two of them ──────────────────────────────
+        if (account is not null && !totals.IsSettled)
+            PostResidual(account, document, totals, occurredAt, request.Currency);
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Two sellers moved this drawer at once and this one lost the race. Retry, do not merge —
+            // the quantities this handler read are stale, and merging would invent metal.
+            return Result.Failure<int>(VaultErrors.BalanceChanged);
+        }
+
+        return Result.Success(document.Id);
+    }
+
+    /// <summary>
+    /// Keeps <c>Product.Sold*</c> in step with the document.
+    /// </summary>
+    /// <remarks>
+    /// <b>Deliberate duplication.</b> Every sales report, the pulse panel and the sales calendar read
+    /// <c>Products WHERE SoldAt IS NOT NULL</c> off a covering index. Writing both here is what lets
+    /// all of them keep working unchanged; moving reporting onto <c>SaleDocument</c> is its own job,
+    /// and doing it halfway would leave two half-right answers.
+    /// </remarks>
+    private static void MarkSold(Product product, SaleDocumentItem item, SaleDocument document, DateTimeOffset occurredAt)
+    {
+        product.State = ProductState.Sold;
+        product.SoldPrice = item.LineTotal;
+        product.SoldCurrencyCode = document.Currency;
+        product.SoldAt = occurredAt;
+        product.SoldByUserId = document.SellerId;
+        product.SoldByUserFullName = document.SellerFullName;
+    }
+
+    /// <summary>Posts what the document did not settle onto the customer's current account.</summary>
+    private void PostResidual(
+        CurrentAccount account,
+        SaleDocument document,
+        SaleTotals totals,
+        DateTimeOffset occurredAt,
+        DisplayCurrency currency
+    )
+    {
+        var unit = currency.ToSettlementUnit();
+
+        // Positive residual: the customer owes, which is a Sale entry. Negative: the shop owes for
+        // metal it took in, which is a Purchase. Both factories take a positive magnitude — the sign
+        // is the entry type's, never the caller's.
+        var entryType =
+            totals.CurrentAccountAmount > 0 ? CurrentAccountEntryType.Sale : CurrentAccountEntryType.Purchase;
+
+        var entry = CurrentAccountEntry.Create(
+            account.Id,
+            unit,
+            Math.Abs(totals.CurrentAccountAmount),
+            entryType,
+            new CurrentAccountEntryContext(
+                occurredAt,
+                currentUser.UserId,
+                currentUser.FullName,
+                CurrentAccountSourceKind.SaleDocument,
+                document.Id,
+                document.VaultId,
+                document.DocumentNo
+            )
+        );
+
+        var balance = account.Balances.FirstOrDefault(b => b.Unit == unit);
+
+        if (balance is null)
+        {
+            balance = CurrentAccountBalance.Open(account.Id, unit);
+            context.CurrentAccountBalances.Add(balance);
+        }
+
+        balance.Post(entry);
+        context.CurrentAccountEntries.Add(entry);
+    }
+
+    // ── Loading ───────────────────────────────────────────────────────────────
+
+    private async Task<Result<Dictionary<int, Product>>> LoadProductsAsync(
+        CompleteSaleDocumentCommand request,
+        int storeId,
+        CancellationToken cancellationToken
+    )
+    {
+        var ids = request.Items.Where(i => i.ProductId is not null).Select(i => i.ProductId!.Value).ToList();
+
+        if (ids.Count == 0)
+            return Result.Success(new Dictionary<int, Product>());
+
+        var products = await context.Products.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        foreach (var id in ids)
+        {
+            if (!products.TryGetValue(id, out var product))
+                return Result.Failure<Dictionary<int, Product>>(SaleErrors.ProductNotFound(id));
+
+            // A Product row is one physical piece, so a second line is the same ring sold twice — it
+            // would take the price twice and mark the product sold once.
+            if (ids.Count(other => other == id) > 1)
+                return Result.Failure<Dictionary<int, Product>>(SaleErrors.ProductListedTwice(product.Code));
+
+            if (product.State != ProductState.Active)
+                return Result.Failure<Dictionary<int, Product>>(SaleErrors.ProductNotSellable(product.Code));
+
+            // The tenant filter does not narrow to a store, so a seller could otherwise sell stock
+            // from a branch they have never set foot in.
+            if (product.StoreId != storeId)
+                return Result.Failure<Dictionary<int, Product>>(SaleErrors.ProductNotInStore(product.Code));
+        }
+
+        return Result.Success(products);
+    }
+
+    private async Task<Result<Dictionary<int, GoldCoin>>> LoadCoinsAsync(
+        CompleteSaleDocumentCommand request,
+        CancellationToken cancellationToken
+    )
+    {
+        var ids = request
+            .Items.Select(i => i.GoldCoinId)
+            .Concat(request.Tenders.Select(t => t.GoldCoinId))
+            .OfType<int>()
+            .Distinct()
+            .ToList();
+
+        if (ids.Count == 0)
+            return Result.Success(new Dictionary<int, GoldCoin>());
+
+        var coins = await context
+            .GoldCoins.AsNoTracking()
+            .Where(c => ids.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, cancellationToken);
+
+        // A coin id that names nothing would put a line on the fiş and a row in the drawer that no
+        // count sheet and no valuation can ever resolve.
+        var missing = ids.FirstOrDefault(id => !coins.ContainsKey(id));
+
+        return missing == 0
+            ? Result.Success(coins)
+            : Result.Failure<Dictionary<int, GoldCoin>>(ValuableErrors.CoinNotFound(missing));
+    }
+
+    private async Task<Result<Dictionary<int, BankAccount>>> LoadBankAccountsAsync(
+        CompleteSaleDocumentCommand request,
+        CancellationToken cancellationToken
+    )
+    {
+        var ids = request.Tenders.Select(t => t.BankAccountId).OfType<int>().Distinct().ToList();
+
+        if (ids.Count == 0)
+            return Result.Success(new Dictionary<int, BankAccount>());
+
+        var accounts = await context
+            .BankAccounts.AsNoTracking()
+            .Where(a => ids.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, cancellationToken);
+
+        foreach (var id in ids)
+        {
+            if (!accounts.TryGetValue(id, out var account))
+                return Result.Failure<Dictionary<int, BankAccount>>(SaleErrors.BankAccountNotFound(id));
+
+            if (!account.IsActive)
+                return Result.Failure<Dictionary<int, BankAccount>>(SaleErrors.BankAccountInactive(account.Name));
+        }
+
+        return Result.Success(accounts);
+    }
+
+    // ── Building ──────────────────────────────────────────────────────────────
+
+    private static Result<List<SaleDocumentItem>> BuildItems(
+        CompleteSaleDocumentCommand request,
+        Dictionary<int, Product> products,
+        Dictionary<int, GoldCoin> coins
+    )
+    {
+        var items = new List<SaleDocumentItem>(request.Items.Count);
+
+        foreach (var input in request.Items)
+        {
+            if (input.ProductId is { } productId)
+            {
+                var product = products[productId];
+
+                // Physics, from the product's own karat and net weight — never from the client.
+                var pureGold =
+                    product.Purity is { } purity && product.NetWeight is { } net ? PureMetal.Grams(purity, net) : 0m;
+
+                items.Add(SaleDocumentItem.ForProduct(product, input.UnitPrice, pureGold));
+                continue;
+            }
+
+            if (input.Asset is not { } asset || !asset.IsValid())
+                return Result.Failure<List<SaleDocumentItem>>(ValuableErrors.InvalidReference(input.Asset?.AssetKey ?? "?"));
+
+            items.Add(
+                SaleDocumentItem.ForValuable(
+                    asset,
+                    input.Quantity,
+                    input.UnitPrice,
+                    PureMetal.GoldOf(asset, input.Quantity, coins),
+                    input.Description?.Trim()
+                )
+            );
+        }
+
+        return Result.Success(items);
+    }
+
+    private async Task<Result<List<SaleDocumentTender>>> BuildTendersAsync(
+        CompleteSaleDocumentCommand request,
+        Dictionary<int, GoldCoin> coins,
+        CancellationToken cancellationToken
+    )
+    {
+        var tenders = new List<SaleDocumentTender>(request.Tenders.Count);
+
+        foreach (var input in request.Tenders)
+        {
+            var asset = input.Asset;
+
+            if (!asset.IsValid())
+                return Result.Failure<List<SaleDocumentTender>>(ValuableErrors.InvalidReference(asset.AssetKey));
+
+            tenders.Add(
+                SaleDocumentTender.Take(
+                    input.TenderKind,
+                    asset,
+                    input.Quantity,
+                    input.UnitPrice,
+                    PureMetal.GoldOf(asset, input.Quantity, coins),
+                    await MarketRateAsync(asset, input.Quantity, request.Currency, cancellationToken),
+                    input.CardTerms,
+                    input.BankAccountId,
+                    input.Description?.Trim()
+                )
+            );
+        }
+
+        return Result.Success(tenders);
+    }
+
+    /// <summary>
+    /// The market rate behind the line, recorded beside the price the seller actually agreed.
+    /// </summary>
+    /// <remarks>
+    /// Asked here rather than accepted from the client: a client-supplied rate is a record of what the
+    /// shop was told it was quoted. A failure is swallowed to <c>null</c> — the price was negotiated
+    /// and the fiş is valid without a rate, so a rate feed being down must not stop a sale.
+    /// </remarks>
+    private async Task<decimal?> MarketRateAsync(
+        ValuableRef asset,
+        decimal quantity,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await valuation.ValueAsync(asset, quantity, ValuationSide.Buy, currency, cancellationToken);
+
+        return result.IsSuccess ? result.Value.RateUsed : null;
+    }
+
+    private async Task<Result<CurrentAccount?>> FindAccountAsync(
+        int? customerId,
+        SaleTotals totals,
+        CancellationToken cancellationToken
+    )
+    {
+        if (customerId is not { } id)
+            return Result.Success<CurrentAccount?>(null);
+
+        var account = await context
+            .CurrentAccounts.Include(a => a.Balances)
+            .FirstOrDefaultAsync(a => a.CustomerId == id, cancellationToken);
+
+        if (account is null)
+            return Result.Failure<CurrentAccount?>(CustomerErrors.NotFound(id));
+
+        // A closed account only blocks the fiş when the fiş would post to it. A paid-up sale to a
+        // customer whose account was closed is an ordinary sale.
+        if (!account.IsActive && !totals.IsSettled)
+            return Result.Failure<CurrentAccount?>(CurrentAccountErrors.Inactive);
+
+        return Result.Success<CurrentAccount?>(account);
+    }
+}

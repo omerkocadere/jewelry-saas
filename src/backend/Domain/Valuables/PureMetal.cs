@@ -40,4 +40,41 @@ public static class PureMetal
     /// </remarks>
     public static decimal Grams(decimal gramWeight, decimal fineness, decimal count = 1m) =>
         gramWeight * fineness * count;
+
+    /// <summary>
+    /// Fine <b>gold</b> grams in <paramref name="quantity"/> of <paramref name="asset"/>.
+    /// </summary>
+    /// <param name="coins">
+    /// The minted-coin catalog. A coin's weight is catalog data, not a <see cref="Karat"/> — eski and
+    /// yeni are both 916‰ and priced apart — so it cannot be answered without this.
+    /// </param>
+    /// <remarks>
+    /// <para>The single answer to "how much gold is on this line", asked by every drawer balance,
+    /// every fiş line and every has conversion. Answered in two places it would eventually be
+    /// answered two ways, and a drawer whose has total disagrees with the documents that filled it is
+    /// a morning nobody can close.</para>
+    ///
+    /// <para><b>Silver and cash carry none.</b> Not an oversight — a line that counted 925 scrap
+    /// toward the has total would overstate the shop's gold position by the whole silver drawer.</para>
+    ///
+    /// <para>A coin missing from <paramref name="coins"/> carries zero rather than throwing: the
+    /// write path has already refused an unknown coin, and a throw on a read would turn a stale
+    /// catalog into a 500 on a screen the seller can do nothing about.</para>
+    /// </remarks>
+    public static decimal GoldOf(ValuableRef asset, decimal quantity, IReadOnlyDictionary<int, GoldCoin> coins) =>
+        asset.Kind switch
+        {
+            ValuableKind.GoldCoin when asset.GoldCoinId is { } id && coins.TryGetValue(id, out var coin) => Grams(
+                coin.GramWeight,
+                coin.Fineness,
+                quantity
+            ),
+            ValuableKind.ScrapGold or ValuableKind.GoldBar when asset.Purity is { } purity => Grams(purity, quantity),
+            _ => 0m,
+        };
+
+    /// <summary>Fine <b>silver</b> grams in <paramref name="quantity"/> of <paramref name="asset"/>.</summary>
+    /// <remarks>The counterpart of <see cref="GoldOf"/>; gold and cash carry none.</remarks>
+    public static decimal SilverOf(ValuableRef asset, decimal quantity) =>
+        asset is { Kind: ValuableKind.ScrapSilver, Purity: { } purity } ? Grams(purity, quantity) : 0m;
 }

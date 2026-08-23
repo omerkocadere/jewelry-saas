@@ -18,4 +18,5 @@ export const VaultMovementType = {
   Expense: 'Expense',
   Deposit: 'Deposit',
   Withdrawal: 'Withdrawal',
+  Reversal: 'Reversal',
 } as const;

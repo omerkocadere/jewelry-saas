@@ -95,26 +95,9 @@ internal sealed class RecordVaultMovementCommandHandler(
             request.Direction
         );
 
-        var balance = await context.VaultBalances.FirstOrDefaultAsync(
-            b =>
-                b.VaultId == request.VaultId
-                && b.Kind == asset.Kind
-                && b.Currency == asset.Currency
-                && b.Purity == asset.Purity
-                && b.GoldCoinId == asset.GoldCoinId,
-            cancellationToken
-        );
-
-        if (balance is null)
-        {
-            balance = VaultBalance.Open(request.VaultId, asset);
-            context.VaultBalances.Add(balance);
-        }
-
-        if (!balance.TryApply(movement))
-            return Result.Failure<int>(VaultErrors.InsufficientQuantity);
-
-        context.VaultMovements.Add(movement);
+        var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+        if (posted.IsFailure)
+            return Result.Failure<int>(posted.Error);
 
         try
         {
