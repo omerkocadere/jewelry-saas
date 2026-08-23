@@ -1,6 +1,6 @@
 # Demo veri
 
-Üç araç. Gerçek kuyumcu verisini test DB'de anonimleştirir, prod'daki demo tenant'ına kopyalar, ve
+Dört araç. Gerçek kuyumcu verisini test DB'de anonimleştirir, prod'daki demo tenant'ına kopyalar, ve
 her demo gününde "Bugün" kartlarını doldurur.
 
 | Ne yapmak istiyorsun | Araç | Hedef DB / tenant |
@@ -8,6 +8,7 @@ her demo gününde "Bugün" kartlarını doldurur.
 | Prod'dan test'e yeni yedek aldım, ekran görüntüsü alacağım | `run-anonymize-tenant2.ps1` → `01-anonymize-tenant2.sql` | **KuyumSmartTest** / 2 |
 | Anonim veriyi canlı demo tenant'ına taşıyacağım | `CloneToTenant1` (.NET) | **KuyumSmart** / 1 |
 | Bugün demo var, panelin "Bugün" kartları boş | `run-today-tenant1.ps1` → `02-today-tenant1.sql` | **KuyumSmart** / 1 |
+| Test DB'yi sıfırdan kurdum, kurlar boş | `run-seed-exchange-rates.ps1` → `03-seed-exchange-rates.sql` | **KuyumSmartTest** / — |
 
 Üçünün de ortak kuralları:
 

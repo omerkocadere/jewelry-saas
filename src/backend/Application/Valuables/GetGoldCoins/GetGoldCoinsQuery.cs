@@ -7,22 +7,30 @@ namespace KuyumSmart.Application.Valuables.GetGoldCoins;
 /// nouns in every one of them.
 /// </param>
 /// <param name="PureGoldGrams">Fine gold in one piece. Sent so a screen never multiplies weight by fineness itself.</param>
+/// <param name="IsActive">
+/// False for a coin the shop retired or the catalog superseded. Sent rather than filtered away: a
+/// picker hides these, but a drawer that already holds one still has to name it.
+/// </param>
 public sealed record GoldCoinDto(
     int Id,
     string Code,
     decimal GramWeight,
     decimal Fineness,
     decimal PureGoldGrams,
-    int DisplayOrder
+    int DisplayOrder,
+    bool IsActive
 );
 
 /// <summary>
 /// The minted-coin catalog — çeyrek, yarım, tam, ata, beşibirlik and the rest.
 /// </summary>
 /// <remarks>
-/// Global rather than tenant-scoped: a çeyrek weighs what it weighs. Retired coins are left out — a
-/// picker that offers them invites a drawer row for a coin the shop no longer trades — but the rows
-/// stay in the database, because a drawer that already holds one still has to name it.
+/// Global rather than tenant-scoped: a çeyrek weighs what it weighs.
+///
+/// <para><b>Retired coins are returned, flagged, not filtered out.</b> Filtering here looks right and
+/// breaks the screens: the drawer resolves a coin's name from this list, so a balance holding a
+/// retired coin would render as "unknown" — the shop's own metal, unnamed. Hiding them from the
+/// picker is the caller's job, and only the picker's.</para>
 /// </remarks>
 public sealed record GetGoldCoinsQuery : IQuery<IReadOnlyList<GoldCoinDto>>, ICacheableQuery
 {
@@ -43,7 +51,6 @@ internal sealed class GetGoldCoinsQueryHandler(IApplicationDbContext context)
     {
         var coins = await context
             .GoldCoins.AsNoTracking()
-            .Where(c => c.IsActive)
             // Code is the stable tiebreaker: DisplayOrder is not unique, and ordering by it alone
             // reshuffles equal-order rows between requests.
             .OrderBy(c => c.DisplayOrder)
@@ -54,7 +61,8 @@ internal sealed class GetGoldCoinsQueryHandler(IApplicationDbContext context)
                 c.GramWeight,
                 c.Fineness,
                 c.GramWeight * c.Fineness,
-                c.DisplayOrder
+                c.DisplayOrder,
+                c.IsActive
             ))
             .ToListAsync(cancellationToken);
 

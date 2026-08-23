@@ -106,8 +106,10 @@ export class VaultMovementDialog {
     return karats.map((value) => ({ value, label: value }));
   });
 
+  // selectableCoins, not coins: a retired coin must still resolve its name on an existing drawer
+  // row, but offering it here would book a new one against a price nobody quotes.
   protected readonly coinOptions = computed(() =>
-    this.catalog.coins().map((coin) => ({ value: coin.id, label: this.t(`goldCoin.${coin.code}`) })),
+    this.catalog.selectableCoins().map((coin) => ({ value: coin.id, label: this.t(`goldCoin.${coin.code}`) })),
   );
 
   protected readonly movementForm = form(

@@ -13,4 +13,5 @@ export interface GoldCoinDto {
   fineness: number;
   pureGoldGrams: number;
   displayOrder: number;
+  isActive: boolean;
 }

@@ -237,18 +237,28 @@ differently:
 
 | Code | Grams | Series | Relationship |
 | --- | --- | --- | --- |
-| `CEYREK` | 1.7540 | ziynet | base |
-| `YARIM` | 3.5080 | ziynet | 2 × çeyrek |
-| `TAM` | 7.0160 | ziynet | 4 × çeyrek |
-| `ATA` | 7.2160 | cumhuriyet | base |
+| `CEYREK_{ESKI,YENI}` | 1.7540 | ziynet | base |
+| `YARIM_{ESKI,YENI}` | 3.5080 | ziynet | 2 × çeyrek |
+| `TAM_{ESKI,YENI}` | 7.0160 | ziynet | 4 × çeyrek |
+| `ATA_{ESKI,YENI}` | 7.2160 | cumhuriyet | base |
 | `RESAT` | 7.2160 | Ottoman | = ata |
 | `HAMIT` | 7.2160 | Ottoman | = ata |
-| `GREMSE` | 18.0400 | cumhuriyet | 2.5 × ata |
-| `BESIBIRLIK` | 36.0800 | cumhuriyet | 5 × ata |
+| `GREMSE_{ESKI,YENI}` | 18.0400 | cumhuriyet | 2.5 × ata |
+| `BESIBIRLIK_{ESKI,YENI}` | 36.0800 | cumhuriyet | 5 × ata |
 
-All at 916‰. The catalog defines only `CEYREK` and `ATA` as literals and derives the rest, so the
+All at 916‰. The catalog defines only the çeyrek and the ata as literals and derives the rest, so the
 relationships cannot drift; the tests assert them anyway, because a typo in a coin weight does not
 throw — it silently misprices every coin tender.
+
+### Eski and yeni are one coin at one weight
+
+Two rows per coin because the **market** prices the mintages 0.3%–1.9% apart, not because they weigh
+differently — they do not, and a test pins that. The gap is entirely premium, and `TenantCoinPremium`
+is keyed by coin id, so a row per mintage is what lets the existing model carry it with no new
+concept. A shop counting them together settles at the wrong number.
+
+Reşat and hamit take no mintage: they are Ottoman, the market quotes one price for each, and a split
+nobody trades is two rows to pick wrongly between.
 
 ### `GoldCoinSeeder` syncs, it does not seed-once
 
@@ -263,9 +273,14 @@ Two deliberate exclusions:
 - **Rows the catalog no longer lists are left alone** — a retired coin still has movements and
   tenders pointing at it. Retiring is `IsActive = false`, never a delete.
 
-> **Open with the customer:** shops that trade the *cumhuriyet* quarter and half (1.8040 g /
-> 3.6080 g, "eski çeyrek") alongside the ziynet ones need those as extra rows. Adding them is a
-> catalog entry — which is exactly why this is a table and not an enum.
+`GoldCoinCatalog.Superseded` is the exception that proves the first rule: codes the **catalog** has
+replaced (the mintage-less originals) *are* deactivated on sync. A shop retiring a coin and the
+catalog superseding its own code are different facts, and only the second is the catalog's to assert.
+
+**The read query returns retired coins, flagged, and does not filter them.** Filtering there looks
+right and breaks the screens: a drawer resolves a coin's name from that list, so a balance holding a
+retired coin would render as "unknown" — the shop's own metal, unnamed. Hiding them belongs to the
+picker, and only the picker.
 
 ---
 
@@ -350,6 +365,27 @@ as if it were lira would be worse — so the price comes back empty and the oper
 
 > The tenant filter scopes `TenantScrapRates` and `TenantCoinPremiums` automatically. No handwritten
 > `TenantId` predicate belongs in this service.
+
+### Where the rates come from in development
+
+The provider API does not exist yet, so `ExchangeRates` is filled two ways, and both write the same
+captured payload: `tools/demo-data/run-seed-exchange-rates.ps1` for a freshly built database, and
+`ExchangeRate:UseDevFeed` (Development only) for a tick that keeps them fresh while the app runs.
+
+Two traps that make an empty-looking table:
+
+- **The read path filters on `QueryDate >= now - AnomalyWindowMinutes`.** A one-shot insert goes
+  invisible when that window passes, and the failure surfaces hours after whatever change appears to
+  have caused it.
+- **Anomaly detection compares against the last `SnapshotRowsPerPair` rows.** Writing one row into a
+  database that still holds an earlier feed at another price level gets it rejected as `Anomalous` —
+  correctly. Both writers fill the whole baseline for that reason.
+
+`HaremFeedMapper` carries the unit rule the eventual API will need: Turkish gold is quoted per **gram**
+(`ALTIN`), the international symbols per **troy ounce** (`XAUUSD`, `XAUEUR`). `BuyingPrice` is read
+back as a gram rate, so an unconverted ounce misprices everything by 31× and still looks like a price.
+Silver is the exception that is re-sourced rather than converted: the feed's own `XAGUSD` ounce price
+does not reconcile with its `GUMTRY ÷ USDTRY`, while `GUMUSD` does.
 
 ---
 

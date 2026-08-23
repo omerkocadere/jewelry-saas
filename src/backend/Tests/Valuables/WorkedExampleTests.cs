@@ -22,7 +22,7 @@ public class WorkedExampleTests
     private const decimal ScrapBuyFineness = 0.890m;
 
     private static decimal CeyrekPureGold =>
-        GoldCoinCatalog.All.Single(c => c.Code == GoldCoinCatalog.Ceyrek).PureGoldGrams;
+        GoldCoinCatalog.All.Single(c => c.Code == GoldCoinCatalog.CeyrekYeni).PureGoldGrams;
 
     [Fact]
     public void TwoCeyrek_PriceUnderMelt_AndBookTheirFullMetal()
