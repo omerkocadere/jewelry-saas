@@ -20,6 +20,11 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Read only by DevExchangeRateFeedService, which refuses to run outside Development. Embedded
+         rather than copied so the default case needs no file on disk. -->
+    <EmbeddedResource Include="Services\ExchangeRates\DevData\harem-feed-sample.json" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="AWSSDK.Extensions.CloudFront.Signers" />
     <PackageReference Include="AWSSDK.Extensions.NETCore.Setup" />
     <PackageReference Include="AWSSDK.S3" />

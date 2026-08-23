@@ -51,6 +51,24 @@ public class ExchangeRateOptions
     public int SnapshotCacheTtlSeconds { get; set; } = 5;
 
     /// <summary>
+    /// Write a captured price feed into <c>ExchangeRates</c> on a tick, standing in for the real
+    /// provider until it exists. <b>Development only</b> — <see cref="DevExchangeRateFeedService"/>
+    /// checks the environment as well, and both must agree before a single row is written.
+    /// Default: false.
+    /// </summary>
+    /// <remarks>
+    /// Off by default on purpose: the failure mode is a shop reading captured prices as live ones,
+    /// which nothing in the number itself gives away.
+    /// </remarks>
+    public bool UseDevFeed { get; set; }
+
+    /// <summary>
+    /// Path to a capture to use instead of the embedded sample. Lets a fresh payload be dropped in
+    /// without a rebuild. Ignored unless <see cref="UseDevFeed"/> is on.
+    /// </summary>
+    public string? DevFeedPath { get; set; }
+
+    /// <summary>
     /// Whether to use Altinkaynak as fallback when Harem is unavailable.
     /// If false, system returns an error when Harem is down (stricter validation).
     /// If true, system falls back to Altinkaynak when Harem is unavailable (more resilient).
