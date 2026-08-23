@@ -22,7 +22,15 @@ export const VALUABLE_KINDS: readonly ValuableKind[] = [
 ] as const;
 
 /** The karats each metal kind may be held at. Mirrors `KaratFineness.GoldKarats` / `SilverKarats`. */
-export const GOLD_KARATS: readonly Karat[] = ['8K', '10K', '14K', '18K', '21K', '22K', '24K'] as const;
+export const GOLD_KARATS: readonly Karat[] = [
+  '8K',
+  '10K',
+  '14K',
+  '18K',
+  '21K',
+  '22K',
+  '24K',
+] as const;
 export const SILVER_KARATS: readonly Karat[] = ['800', '835', '925', '999'] as const;
 
 /** The icon a kind gets, so a drawer reads at a glance on a phone. */
@@ -116,7 +124,9 @@ export class ValuableNamer {
   label(asset: ValuableRefDto): string {
     switch (asset.kind) {
       case 'Cash':
-        return asset.currency ? this.t(`settlementUnit.${asset.currency}`) : this.t('valuable.kind.Cash');
+        return asset.currency
+          ? this.t(`settlementUnit.${asset.currency}`)
+          : this.t('valuable.kind.Cash');
 
       case 'GoldCoin': {
         const coin = asset.goldCoinId ? this.catalog.byId().get(asset.goldCoinId) : undefined;

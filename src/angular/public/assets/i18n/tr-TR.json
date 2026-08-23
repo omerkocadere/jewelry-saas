@@ -425,6 +425,8 @@
   "currentAccount.title": "Cari Hesaplar",
   "currentAccount.unit": "Birim",
   "currentAccount.unitFilter": "Birim",
+  "currentAccount.vault": "Kasa",
+  "currentAccount.vaultHint": "Para tezgâhtan geçtiyse kasayı seçin. Havale ile geldiyse boş bırakın.",
   "customer.add": "Müşteri Ekle",
   "customer.addNote": "Not Ekle",
   "customer.addSpecialDate": "Tarih Ekle",

@@ -133,25 +133,28 @@ export class AiStudioInspirations {
   protected readonly skeletons = Array.from({ length: 8 });
 
   constructor() {
-    this.gallery.withPageSize(PAGE_SIZE).withInfiniteScroll().connectSource({
-      criteria: this.criteria,
-      debounceMs: 200,
-      clear: () => this.criteria.set(AiStudioInspirations.filterDefaults()),
-      // `params` runs in a reactive computed, so reading the view signal here is all it takes to refetch
-      // when the view changes — no manual reload(). One `View` rather than a pair of booleans: the tabs are
-      // mutually exclusive, and two flags could describe combinations no tab can reach.
-      params: (f, page): GetInspirationsParams => ({
-        ...page,
-        CreativeDirectionKey: f.creativeDirectionKey,
-        View: VIEW_BY_MODE[this.mode()],
-      }),
-      // Toast suppressed — the grid renders the failure inline, so the global handler would hit the
-      // user a second time for one failed page.
-      fetch: (params) =>
-        this.client.getInspirations(params, {
-          context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
+    this.gallery
+      .withPageSize(PAGE_SIZE)
+      .withInfiniteScroll()
+      .connectSource({
+        criteria: this.criteria,
+        debounceMs: 200,
+        clear: () => this.criteria.set(AiStudioInspirations.filterDefaults()),
+        // `params` runs in a reactive computed, so reading the view signal here is all it takes to refetch
+        // when the view changes — no manual reload(). One `View` rather than a pair of booleans: the tabs are
+        // mutually exclusive, and two flags could describe combinations no tab can reach.
+        params: (f, page): GetInspirationsParams => ({
+          ...page,
+          CreativeDirectionKey: f.creativeDirectionKey,
+          View: VIEW_BY_MODE[this.mode()],
         }),
-    });
+        // Toast suppressed — the grid renders the failure inline, so the global handler would hit the
+        // user a second time for one failed page.
+        fetch: (params) =>
+          this.client.getInspirations(params, {
+            context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
+          }),
+      });
   }
 
   protected isFavorite(item: AiStudioInspirationDto): boolean {

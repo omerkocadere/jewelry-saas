@@ -17,7 +17,11 @@ describe('stockAction', () => {
     // Kolye: 20% of sales on 13.2% of the case, gone in 10 days.
     const verdict = stockAction(row(20, 13.2, 10), SHOP);
 
-    expect(verdict).toMatchObject({ action: 'undersupplied', reason: 'undersupplied', share: 'outpacing' });
+    expect(verdict).toMatchObject({
+      action: 'undersupplied',
+      reason: 'undersupplied',
+      share: 'outpacing',
+    });
     expect(verdict?.shareRatio).toBeCloseTo(20 / 13.2, 5);
   });
 

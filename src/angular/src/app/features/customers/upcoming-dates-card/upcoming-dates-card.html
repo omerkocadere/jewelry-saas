@@ -10,10 +10,7 @@
 
       @for (day of dates(); track day.customerId + ':' + day.date) {
         <div class="border-surface flex items-center justify-between gap-3 border-t pt-3">
-          <a
-            class="min-w-0 flex-1"
-            [routerLink]="['/customers', day.customerId]"
-          >
+          <a class="min-w-0 flex-1" [routerLink]="['/customers', day.customerId]">
             <div class="truncate text-sm font-medium">{{ day.customerFullName }}</div>
             <div class="text-muted-color text-sm">
               {{ day.label || t('customer.specialDateKind.' + day.kind) }} ·

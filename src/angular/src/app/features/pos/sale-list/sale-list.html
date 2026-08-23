@@ -31,12 +31,24 @@
     </p-floatlabel>
 
     <p-floatlabel variant="on">
-      <p-datepicker inputId="saleFrom" [formField]="filterForm.from" dateFormat="dd.mm.yy" [showIcon]="true" fluid />
+      <p-datepicker
+        inputId="saleFrom"
+        [formField]="filterForm.from"
+        dateFormat="dd.mm.yy"
+        [showIcon]="true"
+        fluid
+      />
       <label for="saleFrom">{{ t('sale.from') }}</label>
     </p-floatlabel>
 
     <p-floatlabel variant="on">
-      <p-datepicker inputId="saleTo" [formField]="filterForm.to" dateFormat="dd.mm.yy" [showIcon]="true" fluid />
+      <p-datepicker
+        inputId="saleTo"
+        [formField]="filterForm.to"
+        dateFormat="dd.mm.yy"
+        [showIcon]="true"
+        fluid
+      />
       <label for="saleTo">{{ t('sale.to') }}</label>
     </p-floatlabel>
   </form>
@@ -58,7 +70,10 @@
 
             <!-- What the fiş left between the two of them. The figure this list is scanned for. -->
             <div class="shrink-0 text-right">
-              <p class="text-lg font-semibold tabular-nums" [class]="residualTone(sale.currentAccountAmount)">
+              <p
+                class="text-lg font-semibold tabular-nums"
+                [class]="residualTone(sale.currentAccountAmount)"
+              >
                 {{ sale.currentAccountAmount | number: '1.2-2' }}
               </p>
               <p class="text-muted-color text-xs tabular-nums">
@@ -79,7 +94,8 @@
             @if (sale.pureGoldIn > 0 || sale.pureGoldOut > 0) {
               <span aria-hidden="true">·</span>
               <span class="tabular-nums">
-                {{ t('sale.pureGoldShort') }} {{ sale.pureGoldIn - sale.pureGoldOut | number: '1.2-2' }}
+                {{ t('sale.pureGoldShort') }}
+                {{ sale.pureGoldIn - sale.pureGoldOut | number: '1.2-2' }}
               </span>
             }
           </div>

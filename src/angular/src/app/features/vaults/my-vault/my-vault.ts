@@ -54,11 +54,15 @@ export class MyVault {
 
   protected readonly vaults = computed<VaultSummaryDto[]>(() => this.resource.value() ?? []);
 
-  protected readonly isLoading = computed(() => this.resource.isLoading() || this.catalog.isLoading());
+  protected readonly isLoading = computed(
+    () => this.resource.isLoading() || this.catalog.isLoading(),
+  );
 
   protected readonly isError = computed(() => this.resource.status() === 'error');
 
-  protected readonly isEmpty = computed(() => !this.isLoading() && !this.isError() && this.vaults().length === 0);
+  protected readonly isEmpty = computed(
+    () => !this.isLoading() && !this.isError() && this.vaults().length === 0,
+  );
 
   protected readonly icon = kindIcon;
 

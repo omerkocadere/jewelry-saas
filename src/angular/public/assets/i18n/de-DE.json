@@ -425,6 +425,8 @@
   "currentAccount.title": "Kundenkonten",
   "currentAccount.unit": "Einheit",
   "currentAccount.unitFilter": "Einheit",
+  "currentAccount.vault": "Kasse",
+  "currentAccount.vaultHint": "Wählen Sie die Kasse, durch die das Geld ging. Bei Überweisung leer lassen.",
   "customer.add": "Kunde hinzufügen",
   "customer.addNote": "Notiz hinzufügen",
   "customer.addSpecialDate": "Datum hinzufügen",

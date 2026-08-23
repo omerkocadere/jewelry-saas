@@ -69,7 +69,9 @@ export class TransferDetail {
     if (!transfer) return false;
     if (this.session.isAnyAdmin()) return true;
 
-    return (this.vaultOptions.value() ?? []).some((v) => v.id === transfer.targetVaultId && v.isAssigned);
+    return (this.vaultOptions.value() ?? []).some(
+      (v) => v.id === transfer.targetVaultId && v.isAssigned,
+    );
   });
 
   private readonly isInitiator = computed(
@@ -83,10 +85,13 @@ export class TransferDetail {
    * that asks for approval. Admins are exempt; they are who the rule protects.
    */
   protected readonly canReview = computed(
-    () => this.isPending() && this.mayReceive() && (!this.isInitiator() || this.session.isAnyAdmin()),
+    () =>
+      this.isPending() && this.mayReceive() && (!this.isInitiator() || this.session.isAnyAdmin()),
   );
 
-  protected readonly canCancel = computed(() => this.isPending() && (this.isInitiator() || this.session.isAnyAdmin()));
+  protected readonly canCancel = computed(
+    () => this.isPending() && (this.isInitiator() || this.session.isAnyAdmin()),
+  );
 
   /**
    * Accepting is not confirmed. It is the ordinary outcome — the value is already in transit and the
@@ -95,7 +100,12 @@ export class TransferDetail {
    */
   protected async approve(): Promise<void> {
     await this.run(
-      () => this.api.reviewTransfer(this.id(), { transferId: this.id(), decision: 'Approve', reviewNote: null }),
+      () =>
+        this.api.reviewTransfer(this.id(), {
+          transferId: this.id(),
+          decision: 'Approve',
+          reviewNote: null,
+        }),
       'vaultTransfer.approved',
     );
   }
@@ -103,7 +113,12 @@ export class TransferDetail {
   /** Refusing and taking back both send metal back the way it came, so both ask first. */
   protected reject(): void {
     this.confirm.confirmAction(
-      () => this.api.reviewTransfer(this.id(), { transferId: this.id(), decision: 'Reject', reviewNote: null }),
+      () =>
+        this.api.reviewTransfer(this.id(), {
+          transferId: this.id(),
+          decision: 'Reject',
+          reviewNote: null,
+        }),
       {
         header: this.t('vaultTransfer.reject'),
         message: this.t('vaultTransfer.confirmReject'),
@@ -116,14 +131,17 @@ export class TransferDetail {
   }
 
   protected cancel(): void {
-    this.confirm.confirmAction(() => this.api.cancelTransfer(this.id(), { transferId: this.id(), note: null }), {
-      header: this.t('vaultTransfer.cancel'),
-      message: this.t('vaultTransfer.confirmCancel'),
-      successMessage: this.t('vaultTransfer.cancelled'),
-      acceptLabel: this.t('vaultTransfer.cancel'),
-      acceptSeverity: 'danger',
-      onSuccess: () => this.resource.reload(),
-    });
+    this.confirm.confirmAction(
+      () => this.api.cancelTransfer(this.id(), { transferId: this.id(), note: null }),
+      {
+        header: this.t('vaultTransfer.cancel'),
+        message: this.t('vaultTransfer.confirmCancel'),
+        successMessage: this.t('vaultTransfer.cancelled'),
+        acceptLabel: this.t('vaultTransfer.cancel'),
+        acceptSeverity: 'danger',
+        onSuccess: () => this.resource.reload(),
+      },
+    );
   }
 
   /**

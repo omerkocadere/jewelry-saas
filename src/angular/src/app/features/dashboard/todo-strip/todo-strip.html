@@ -32,7 +32,10 @@
              an inch apart. The count is the only number in the bar; colour alone carries it, and
              collapsing by default is the whole reason it has to read at a glance. -->
         @if (total() > 0) {
-          <span class="text-sm font-semibold tabular-nums" [class]="urgent() ? 'text-accent-warn' : 'text-muted-color'">
+          <span
+            class="text-sm font-semibold tabular-nums"
+            [class]="urgent() ? 'text-accent-warn' : 'text-muted-color'"
+          >
             {{ total() }}
           </span>
         } @else {
@@ -65,9 +68,15 @@
                   class="w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 -mx-2 text-start text-sm text-color hover:bg-surface-100 dark:hover:bg-surface-800"
                   (click)="scrollTo(row.anchor)"
                 >
-                  <i class="pi {{ row.icon }} {{ row.tone }} text-xs shrink-0" aria-hidden="true"></i>
+                  <i
+                    class="pi {{ row.icon }} {{ row.tone }} text-xs shrink-0"
+                    aria-hidden="true"
+                  ></i>
                   <span class="flex-1">{{ row.text }}</span>
-                  <i class="pi pi-chevron-right text-xs text-muted-color shrink-0" aria-hidden="true"></i>
+                  <i
+                    class="pi pi-chevron-right text-xs text-muted-color shrink-0"
+                    aria-hidden="true"
+                  ></i>
                 </button>
               </li>
             }

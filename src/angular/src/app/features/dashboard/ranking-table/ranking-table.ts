@@ -10,7 +10,6 @@ import { TableModule } from 'primeng/table';
 import type { RankingMetric } from '../sales-calendar';
 import { stockAction, StockAction, StockVerdict } from '../stock-action';
 
-
 export interface RankingRow {
   /** Already resolved for the active language by the caller — this component never translates data. */
   label: string;
@@ -162,7 +161,9 @@ export class RankingTable {
    * caller already decides per dimension by leaving it null, so a second flag saying the same thing
    * is a second thing to keep in step.
    */
-  protected readonly hasStockShare = computed(() => this.rows().some((r) => r.stockSharePercent !== null));
+  protected readonly hasStockShare = computed(() =>
+    this.rows().some((r) => r.stockSharePercent !== null),
+  );
 
   /**
    * The rows as rendered: every original field, plus the verdict and the words that go with it.
@@ -175,11 +176,16 @@ export class RankingTable {
   protected readonly decorated = computed(() => {
     const baseline = this.averageDaysToSell();
 
-    return this.rows().map((row) => ({ ...row, ...this.verdictOf(row, stockAction(row, baseline)) }));
+    return this.rows().map((row) => ({
+      ...row,
+      ...this.verdictOf(row, stockAction(row, baseline)),
+    }));
   });
 
   /** Whether any row earned a verdict — the same question as whether the column is worth a header. */
-  protected readonly hasVerdict = computed(() => this.decorated().some((row) => row.action !== null));
+  protected readonly hasVerdict = computed(() =>
+    this.decorated().some((row) => row.action !== null),
+  );
 
   /**
    * The verdict turned into what the row actually renders: the cell, and the panel behind it.
@@ -279,6 +285,7 @@ export class RankingTable {
   // rank, name, count, pure gold, sales share, average days — plus pure silver, stock share, and
   // the verdict with its own trigger column when those are shown.
   protected readonly columnCount = computed(
-    () => 6 + (this.hasSilver() ? 1 : 0) + (this.hasStockShare() ? 1 : 0) + (this.hasVerdict() ? 2 : 0),
+    () =>
+      6 + (this.hasSilver() ? 1 : 0) + (this.hasStockShare() ? 1 : 0) + (this.hasVerdict() ? 2 : 0),
   );
 }

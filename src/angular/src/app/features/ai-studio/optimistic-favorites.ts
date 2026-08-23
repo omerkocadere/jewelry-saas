@@ -1,6 +1,16 @@
 import { DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, debounceTime, EMPTY, groupBy, mergeMap, Observable, Subject, switchMap, tap } from 'rxjs';
+import {
+  catchError,
+  debounceTime,
+  EMPTY,
+  groupBy,
+  mergeMap,
+  Observable,
+  Subject,
+  switchMap,
+  tap,
+} from 'rxjs';
 
 const DEBOUNCE_MS = 400;
 
@@ -46,7 +56,8 @@ export function injectOptimisticFavorites(
   const overrides = signal(new Map<number, boolean>());
   const intents$ = new Subject<{ id: number; next: boolean }>();
 
-  const setOverride = (id: number, value: boolean) => overrides.update((m) => new Map(m).set(id, value));
+  const setOverride = (id: number, value: boolean) =>
+    overrides.update((m) => new Map(m).set(id, value));
 
   intents$
     .pipe(

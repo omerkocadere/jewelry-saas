@@ -1,4 +1,13 @@
-import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
+import {
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  Component,
+  LOCALE_ID,
+} from '@angular/core';
 import { form, maxLength, min } from '@angular/forms/signals';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type {
@@ -26,7 +35,12 @@ import { isCountedInPieces, needsCoin, needsCurrency } from '@shared/valuables/v
  * adjustment — is the consequence of a document, and the backend refuses one typed straight in.
  * Offering it here would be an option that only ever produces an error.
  */
-const RECORDABLE_TYPES: VaultMovementType[] = ['OpeningBalance', 'Deposit', 'Withdrawal', 'Expense'];
+const RECORDABLE_TYPES: VaultMovementType[] = [
+  'OpeningBalance',
+  'Deposit',
+  'Withdrawal',
+  'Expense',
+];
 
 /**
  * Record one movement against a drawer: what it started with, money in, money out, or something the
@@ -38,10 +52,20 @@ const RECORDABLE_TYPES: VaultMovementType[] = ['OpeningBalance', 'Deposit', 'Wit
  */
 @Component({
   selector: 'app-vault-movement-dialog',
-  imports: [AppDialog, DatePicker, FloatLabel, InputNumber, Select, Textarea, ValuablePicker, SIGNAL_FORM],
+  imports: [
+    AppDialog,
+    DatePicker,
+    FloatLabel,
+    InputNumber,
+    Select,
+    Textarea,
+    ValuablePicker,
+    SIGNAL_FORM,
+  ],
   templateUrl: './vault-movement-dialog.html',
 })
 export class VaultMovementDialog {
+  protected readonly locale = inject(LOCALE_ID);
   private readonly api = inject(VaultsService);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
@@ -74,7 +98,9 @@ export class VaultMovementDialog {
   });
 
   /** Coins are whole things. Half a çeyrek is not a thing a drawer can hold. */
-  protected readonly quantityFractionDigits = computed(() => (isCountedInPieces(this.kind()) ? 0 : 2));
+  protected readonly quantityFractionDigits = computed(() =>
+    isCountedInPieces(this.kind()) ? 0 : 2,
+  );
 
   protected readonly typeOptions = computed(() =>
     RECORDABLE_TYPES.map((value) => ({ value, label: this.t(`vault.movementType.${value}`) })),
@@ -124,7 +150,9 @@ export class VaultMovementDialog {
             description: draft.description || null,
           };
 
-          const failure = await submitToApi(field, (o) => this.api.recordMovement(vault.id, command, o));
+          const failure = await submitToApi(field, (o) =>
+            this.api.recordMovement(vault.id, command, o),
+          );
 
           if (failure) return failure;
 

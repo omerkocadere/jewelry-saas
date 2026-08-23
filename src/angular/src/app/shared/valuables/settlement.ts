@@ -77,11 +77,7 @@ export class SettlementPipe implements PipeTransform {
   private readonly locale = inject(LOCALE_ID);
 
   /** @param absolute Drop the sign — for a column whose heading already says the direction. */
-  transform(
-    value: number | null | undefined,
-    unit: SettlementUnit,
-    absolute = false,
-  ): string {
+  transform(value: number | null | undefined, unit: SettlementUnit, absolute = false): string {
     // Guarded on finite, not just NaN: these come from arithmetic over counts that can be zero, and
     // an empty cell is the honest answer for a balance that is not a number.
     if (value == null || !Number.isFinite(value)) return '';

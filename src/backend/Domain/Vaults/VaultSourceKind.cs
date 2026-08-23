@@ -19,4 +19,14 @@ public enum VaultSourceKind
 
     /// <summary>A count session that found a difference.</summary>
     VaultCount = 3,
+
+    /// <summary>
+    /// Money taken over the counter against a debt, or paid out against one.
+    /// </summary>
+    /// <remarks>
+    /// Its own kind rather than <see cref="Manual"/>: a deposit somebody typed in and a collection
+    /// that settled a customer's balance look identical in a drawer's history otherwise, and only one
+    /// of them has a ledger entry on the other side to reconcile against.
+    /// </remarks>
+    CurrentAccountEntry = 4,
 }

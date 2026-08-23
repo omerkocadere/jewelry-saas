@@ -1,4 +1,15 @@
-import { Component, computed, effect, inject, input, linkedSignal, model, output, untracked } from '@angular/core';
+import {
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  untracked,
+  Component,
+  LOCALE_ID,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, maxLength, min } from '@angular/forms/signals';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
@@ -7,21 +18,16 @@ import { injectT } from '@core/i18n';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
-import { SETTLEMENT_UNITS } from '@shared/valuables/settlement';
+import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import {
-  GOLD_KARATS,
-  GoldCoinCatalog,
   isCountedInPieces,
-  SILVER_KARATS,
-  VALUABLE_KINDS,
+  needsCoin,
+  needsCurrency,
   ValuableNamer,
 } from '@shared/valuables/valuable';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
-import { Select } from 'primeng/select';
 import type { DraftItem } from '../shared/sale-draft';
-
-const CASH_CURRENCIES = SETTLEMENT_UNITS.filter((u) => u !== 'PureGoldGram' && u !== 'PureSilverGram');
 
 /**
  * Adds one unbarcoded line to the basket — a coin out of the drawer, a gram of bullion, or cash
@@ -30,17 +36,16 @@ const CASH_CURRENCIES = SETTLEMENT_UNITS.filter((u) => u !== 'PureGoldGram' && u
  * <p>Barcoded stock does not come through here: it is scanned on the POS screen itself, which is how
  * a jeweler actually works. A dialog would put two taps between the scanner and the basket.</p>
  *
- * <p>The valuable is picked in two steps, kind then detail. One flat list of every currency, karat
- * and coin is a list nobody can hit with a thumb at 375 px — and it would offer 22-karat lira.</p>
+ * <p>The valuable is picked by {@link ValuablePicker} — two steps, kind then detail.</p>
  */
 @Component({
   selector: 'app-item-dialog',
-  imports: [AppDialog, FloatLabel, InputNumber, Select, SIGNAL_FORM],
+  imports: [AppDialog, FloatLabel, InputNumber, ValuablePicker, SIGNAL_FORM],
   templateUrl: './item-dialog.html',
 })
 export class ItemDialog {
+  protected readonly locale = inject(LOCALE_ID);
   private readonly valuations = inject(ValuationsService);
-  private readonly catalog = inject(GoldCoinCatalog);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
 
@@ -62,9 +67,6 @@ export class ItemDialog {
   });
 
   protected readonly kind = computed(() => this.draft().kind);
-  protected readonly needsCurrency = computed(() => this.kind() === 'Cash');
-  protected readonly needsCoin = computed(() => this.kind() === 'GoldCoin');
-  protected readonly needsPurity = computed(() => !this.needsCurrency() && !this.needsCoin());
 
   // ── The live quote ───────────────────────────────────────────────────
   //
@@ -79,7 +81,10 @@ export class ItemDialog {
     },
     {
       equal: (a, b) =>
-        a.kind === b.kind && a.currency === b.currency && a.purity === b.purity && a.goldCoinId === b.goldCoinId,
+        a.kind === b.kind &&
+        a.currency === b.currency &&
+        a.purity === b.purity &&
+        a.goldCoinId === b.goldCoinId,
     },
   );
 
@@ -124,37 +129,22 @@ export class ItemDialog {
     });
   }
 
-  // ── Options ──────────────────────────────────────────────────────────
-  protected readonly kindOptions = computed(() =>
-    VALUABLE_KINDS.map((value) => ({ value, label: this.t(`valuable.kind.${value}`) })),
-  );
-
-  protected readonly currencyOptions = computed(() =>
-    CASH_CURRENCIES.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
-  );
-
-  protected readonly purityOptions = computed(() => {
-    const karats = this.kind() === 'ScrapSilver' ? SILVER_KARATS : GOLD_KARATS;
-
-    return karats.map((value) => ({ value, label: value }));
-  });
-
-  protected readonly coinOptions = computed(() =>
-    this.catalog.selectableCoins().map((coin) => ({ value: coin.id, label: this.t(`goldCoin.${coin.code}`) })),
-  );
-
   protected readonly quantityLabel = computed(() => {
-    if (this.needsCurrency()) return this.t('valuable.amount');
+    if (needsCurrency(this.kind())) return this.t('valuable.amount');
 
     return isCountedInPieces(this.kind()) ? this.t('valuable.pieces') : this.t('valuable.grams');
   });
 
-  protected readonly quantityFractionDigits = computed(() => (isCountedInPieces(this.kind()) ? 0 : 2));
+  protected readonly quantityFractionDigits = computed(() =>
+    isCountedInPieces(this.kind()) ? 0 : 2,
+  );
 
   protected readonly lineAmount = computed(() => {
     const { quantity, unitPrice } = this.draft();
 
-    return quantity !== null && unitPrice !== null ? Math.round(quantity * unitPrice * 100) / 100 : 0;
+    return quantity !== null && unitPrice !== null
+      ? Math.round(quantity * unitPrice * 100) / 100
+      : 0;
   });
 
   protected readonly itemForm = form(this.draft, (path) => {
@@ -167,7 +157,7 @@ export class ItemDialog {
 
     // Gated on touched by `requiredWhen` — see its docblock; PrimeNG paints p-invalid from
     // invalid(), so a bare conditional validate reddens the select the moment the dialog opens.
-    requiredWhen(path.goldCoinId, () => this.needsCoin(), 'coinRequired');
+    requiredWhen(path.goldCoinId, () => needsCoin(this.kind()), 'coinRequired');
   });
 
   protected submit(): void {

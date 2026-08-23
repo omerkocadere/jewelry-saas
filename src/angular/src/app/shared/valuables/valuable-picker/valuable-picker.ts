@@ -17,7 +17,9 @@ import {
 } from '@shared/valuables/valuable';
 
 /** The currencies cash can be. A metal unit is not a banknote. */
-const CASH_CURRENCIES = SETTLEMENT_UNITS.filter((u) => u !== 'PureGoldGram' && u !== 'PureSilverGram');
+const CASH_CURRENCIES = SETTLEMENT_UNITS.filter(
+  (u) => u !== 'PureGoldGram' && u !== 'PureSilverGram',
+);
 
 /**
  * Picks a valuable in two steps — kind, then the one detail that kind needs.
@@ -40,7 +42,15 @@ export class ValuablePicker {
   private readonly catalog = inject(GoldCoinCatalog);
   protected readonly t = injectT();
 
-  readonly kind = input.required<Field<ValuableKind>>();
+  /**
+   * The kind field, when the caller wants the first step asked.
+   *
+   * <p>Omitted by the POS tender dialog, where the kind is the icon the seller already pressed and is
+   * not a field of the form at all. Absence <i>is</i> the instruction — a separate `showKind` flag
+   * could be set while no field was bound, or a field bound while the flag was off, and neither
+   * mistake shows up until the screen is open.</p>
+   */
+  readonly kind = input<Field<ValuableKind>>();
   readonly currency = input.required<Field<SettlementUnit>>();
   readonly purity = input.required<Field<Karat>>();
   readonly goldCoinId = input.required<Field<number | null>>();
@@ -75,6 +85,8 @@ export class ValuablePicker {
   // selectableCoins, not coins: a coin the shop has switched off must still resolve its name on an
   // existing drawer row, but offering it here would book a new one against a price nobody quotes.
   protected readonly coinOptions = computed(() =>
-    this.catalog.selectableCoins().map((coin) => ({ value: coin.id, label: this.t(`goldCoin.${coin.code}`) })),
+    this.catalog
+      .selectableCoins()
+      .map((coin) => ({ value: coin.id, label: this.t(`goldCoin.${coin.code}`) })),
   );
 }

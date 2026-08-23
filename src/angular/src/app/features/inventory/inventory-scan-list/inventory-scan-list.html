@@ -177,7 +177,11 @@
                   <!-- Projected rather than passed through [value] — a tag's value is a string and
                        cannot carry the deleted marker. -->
                   <p-tag severity="warn" [pt]="{ root: { class: 'whitespace-nowrap' } }">
-                    <app-user-name [name]="p.user.displayName" [deleted]="p.user.isDeleted" fallback="" />
+                    <app-user-name
+                      [name]="p.user.displayName"
+                      [deleted]="p.user.isDeleted"
+                      fallback=""
+                    />
                   </p-tag>
                 }
               </div>

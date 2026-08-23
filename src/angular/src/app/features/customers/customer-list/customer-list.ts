@@ -125,20 +125,22 @@ export class CustomerList {
     // Accumulate only on the phone: the card list scrolls, the desktop table pages. `first` is
     // linked to the whole query, so switching between them starts from page 1 rather than showing
     // the accumulated tail of the view just left.
-    this.table.withInfiniteScroll(() => this.nav.isMobile()).connectSource({
-      criteria: this.filters,
-      clear: () => this.filters.set(noFilters()),
-      params: (f, page): GetCustomersParams => ({
-        ...page,
-        SearchTerm: f.searchTerm || undefined,
-        Type: f.type,
-        City: f.city || undefined,
-        TagIds: f.tagIds,
-        BalanceState: f.balanceState,
-        MarketingConsent: f.marketingConsent,
-      }),
-      fetch: (params) => this.api.getCustomers(params),
-    });
+    this.table
+      .withInfiniteScroll(() => this.nav.isMobile())
+      .connectSource({
+        criteria: this.filters,
+        clear: () => this.filters.set(noFilters()),
+        params: (f, page): GetCustomersParams => ({
+          ...page,
+          SearchTerm: f.searchTerm || undefined,
+          Type: f.type,
+          City: f.city || undefined,
+          TagIds: f.tagIds,
+          BalanceState: f.balanceState,
+          MarketingConsent: f.marketingConsent,
+        }),
+        fetch: (params) => this.api.getCustomers(params),
+      });
   }
 
   /** What the current viewport renders: one page, or everything scrolled so far. */

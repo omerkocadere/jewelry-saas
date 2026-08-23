@@ -1,6 +1,8 @@
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 
@@ -21,9 +23,14 @@ namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 /// the morning needs it dated yesterday, or the ageing is wrong by a day for the rest of its life.
 /// </param>
 /// <param name="VaultId">
-/// The drawer the money or metal physically moved through. Recorded but not yet enforced: vaults
-/// arrive with the next phase, and until they do a collection is a ledger fact with no drawer to
-/// name.
+/// The drawer the money physically passed through. <b>Naming one moves it</b>: a collection writes a
+/// deposit into that drawer and a payment writes a withdrawal, in the same transaction as the ledger
+/// entry.
+///
+/// <para>Left null the money did not go through a till — a bank transfer against a debt is real money
+/// that is at the bank, exactly as a card tender on a fiş writes no drawer movement. Two of the four
+/// hand-posted types refuse a drawer outright; see <see cref="CurrentAccountErrors.VaultNotForMetalUnit"/>
+/// and <see cref="CurrentAccountErrors.VaultNotForCorrection"/>.</para>
 /// </param>
 /// <remarks>
 /// One command rather than a <c>RecordCollection</c> and a <c>RecordPayment</c> that would differ by
@@ -55,9 +62,40 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
         if (!request.EntryType.IsPostableByHand())
             return Result.Failure<int>(CurrentAccountErrors.EntryTypeNotPostable(request.EntryType));
 
+        if (request.VaultId is { } vaultId)
+        {
+            // A drawer has no row that means "has gram", and a correction moves no money at all.
+            // Both are refused rather than ignored: a field that quietly does nothing is how a till
+            // comes to disagree with what is in it.
+            if (request.Unit.IsMetal())
+                return Result.Failure<int>(CurrentAccountErrors.VaultNotForMetalUnit);
+
+            if (request.EntryType.NaturalSign() is null)
+                return Result.Failure<int>(CurrentAccountErrors.VaultNotForCorrection);
+
+            var access = await VaultAccess.FindWritableAsync(context, currentUser, vaultId, cancellationToken);
+            if (access.IsFailure)
+                return Result.Failure<int>(access.Error);
+        }
+
         if (!await context.Customers.AnyAsync(c => c.Id == request.CustomerId, cancellationToken))
             return Result.Failure<int>(CustomerErrors.NotFound(request.CustomerId));
 
+        return await context.ExecuteInTransactionAsync(ct => WriteAsync(request, ct), cancellationToken);
+    }
+
+    /// <remarks>
+    /// <b>Everything is loaded in here, not before.</b> <c>ExecuteInTransactionAsync</c> clears the
+    /// change tracker before each attempt, so an entity read outside it is detached by the time this
+    /// runs — and detachment is asymmetric: rows this method <c>Add</c>s still save, while every
+    /// <i>mutation</i> writes nothing at all, silently. Here that would be a ledger entry with no
+    /// balance behind it, which is precisely what this ledger promises cannot happen.
+    /// </remarks>
+    private async Task<Result<int>> WriteAsync(
+        PostCurrentAccountEntryCommand request,
+        CancellationToken cancellationToken
+    )
+    {
         var account = await context
             .CurrentAccounts.Include(a => a.Balances.Where(b => b.Unit == request.Unit))
             .FirstOrDefaultAsync(a => a.CustomerId == request.CustomerId, cancellationToken);
@@ -68,13 +106,16 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
         if (!account.IsActive)
             return Result.Failure<int>(CurrentAccountErrors.Inactive);
 
+        var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
+        var description = request.Description?.Trim();
+
         var entry = CurrentAccountEntry.Create(
             account.Id,
             request.Unit,
             request.Amount,
             request.EntryType,
             new CurrentAccountEntryContext(
-                request.OccurredAt ?? timeProvider.GetUtcNow(),
+                occurredAt,
                 currentUser.UserId,
                 // Snapshotted, not joined: the statement has to keep reading correctly after the
                 // seller leaves and their user row is soft-deleted.
@@ -82,7 +123,7 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
                 CurrentAccountSourceKind.Manual,
                 SourceId: null,
                 request.VaultId,
-                request.Description?.Trim()
+                description
             ),
             request.Direction
         );
@@ -98,11 +139,10 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
         balance.Post(entry);
         context.CurrentAccountEntries.Add(entry);
 
+        // Saved before the drawer movement so the entry has an id: the movement points back at it, and
+        // one whose SourceId is zero is a till line nothing can ever reconcile to a customer.
         try
         {
-            // One SaveChanges: the entry and the total it moved are the same fact, and a balance that
-            // survives without the movement explaining it is exactly what the ledger promises cannot
-            // happen.
             await context.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
@@ -112,6 +152,66 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
             return Result.Failure<int>(CurrentAccountErrors.BalanceChanged);
         }
 
-        return Result.Success(entry.Id);
+        if (request.VaultId is not { } vaultId)
+            return Result.Success(entry.Id);
+
+        var posted = await PostToDrawerAsync(request, vaultId, entry, occurredAt, description, cancellationToken);
+
+        return posted.IsFailure ? Result.Failure<int>(posted.Error) : Result.Success(entry.Id);
+    }
+
+    /// <summary>
+    /// Moves the till by what the customer handed over, or by what the shop paid out.
+    /// </summary>
+    /// <remarks>
+    /// <para>A collection is money arriving outside any document, which is what
+    /// <see cref="VaultMovementType.Deposit"/> means; a payment is the same fact reversed. The drawer's
+    /// history tells the two apart from a deposit somebody merely typed in by
+    /// <see cref="VaultSourceKind.CurrentAccountEntry"/> and the entry id beside it.</para>
+    ///
+    /// <para>A payment can fail with <see cref="VaultErrors.InsufficientQuantity"/> — the shop owes the
+    /// customer and the till has not got it. That is an ordinary counter condition and a 409, and the
+    /// whole transaction rolls back rather than leaving the ledger paid and the drawer untouched.</para>
+    /// </remarks>
+    private async Task<Result> PostToDrawerAsync(
+        PostCurrentAccountEntryCommand request,
+        int vaultId,
+        CurrentAccountEntry entry,
+        DateTimeOffset occurredAt,
+        string? description,
+        CancellationToken cancellationToken
+    )
+    {
+        var movement = VaultMovement.Create(
+            vaultId,
+            ValuableRef.From(ValuableKind.Cash, request.Unit, null, null),
+            request.Amount,
+            request.EntryType == CurrentAccountEntryType.Collection
+                ? VaultMovementType.Deposit
+                : VaultMovementType.Withdrawal,
+            new VaultMovementContext(
+                occurredAt,
+                currentUser.UserId,
+                currentUser.FullName,
+                VaultSourceKind.CurrentAccountEntry,
+                entry.Id,
+                Description: description
+            )
+        );
+
+        var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+        if (posted.IsFailure)
+            return posted;
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(VaultErrors.BalanceChanged);
+        }
+
+        return Result.Success();
     }
 }

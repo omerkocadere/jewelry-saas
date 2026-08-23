@@ -22,7 +22,11 @@ export class ApiErrorHandler {
   readonly #router = inject(Router);
   readonly #t = injectT();
 
-  handle(error: HttpErrorResponse, parsedBody: ApiProblem, suppression: ErrorSuppression = 'none'): void {
+  handle(
+    error: HttpErrorResponse,
+    parsedBody: ApiProblem,
+    suppression: ErrorSuppression = 'none',
+  ): void {
     const detail = parsedBody.detail ?? '';
 
     const showToast = (body: string, title: string) => {

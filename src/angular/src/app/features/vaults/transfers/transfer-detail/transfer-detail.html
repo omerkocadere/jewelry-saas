@@ -68,7 +68,9 @@
         @for (item of transfer.items; track item.asset.assetKey) {
           <li class="flex items-center justify-between gap-2 p-3">
             <span class="min-w-0 truncate">{{ namer.label(item.asset) }}</span>
-            <span class="shrink-0 font-medium tabular-nums">{{ namer.quantity(item.asset, item.quantity) }}</span>
+            <span class="shrink-0 font-medium tabular-nums">{{
+              namer.quantity(item.asset, item.quantity)
+            }}</span>
           </li>
         }
       </ul>

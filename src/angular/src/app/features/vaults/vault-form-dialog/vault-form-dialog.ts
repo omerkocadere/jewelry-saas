@@ -1,4 +1,14 @@
-import { Component, computed, effect, inject, input, linkedSignal, model, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 import { form, maxLength, required } from '@angular/forms/signals';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { VaultsService } from '@core/api/vaults/vaults.service';
@@ -99,7 +109,7 @@ export class VaultFormDialog {
       name: vault?.name ?? '',
       code: vault?.code ?? '',
       description: vault?.description ?? '',
-      storeId: vault?.storeId ?? (this.lookup.stores()[0]?.id ?? 0),
+      storeId: vault?.storeId ?? this.lookup.stores()[0]?.id ?? 0,
       isActive: vault?.isActive ?? true,
     }),
   });
@@ -129,9 +139,19 @@ export class VaultFormDialog {
 
           const failure = existing
             ? await submitToApi(field, (o) =>
-                this.api.updateVault(existing.id, { ...shared, id: existing.id, isActive: draft.isActive } satisfies UpdateVaultCommand, o),
+                this.api.updateVault(
+                  existing.id,
+                  {
+                    ...shared,
+                    id: existing.id,
+                    isActive: draft.isActive,
+                  } satisfies UpdateVaultCommand,
+                  o,
+                ),
               )
-            : await submitToApi(field, (o) => this.api.createVault(shared satisfies CreateVaultCommand, o));
+            : await submitToApi(field, (o) =>
+                this.api.createVault(shared satisfies CreateVaultCommand, o),
+              );
 
           if (failure) return failure;
 

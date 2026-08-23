@@ -157,7 +157,10 @@
             />
           </td>
           <td>
-            <app-user-name [name]="row.reviewedBy?.displayName" [deleted]="!!row.reviewedBy?.isDeleted" />
+            <app-user-name
+              [name]="row.reviewedBy?.displayName"
+              [deleted]="!!row.reviewedBy?.isDeleted"
+            />
           </td>
           <td class="text-center">
             <!-- Icon-only, so `aria-label` is the whole accessible name. -->

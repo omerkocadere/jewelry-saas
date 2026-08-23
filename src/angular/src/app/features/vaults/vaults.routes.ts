@@ -28,12 +28,14 @@ export const vaultsRoutes: Routes = [
   },
   {
     path: 'transfers',
-    loadComponent: () => import('./transfers/transfer-list/transfer-list').then((m) => m.TransferList),
+    loadComponent: () =>
+      import('./transfers/transfer-list/transfer-list').then((m) => m.TransferList),
     title: 'vaultTransfers',
   },
   {
     path: 'transfers/:id',
-    loadComponent: () => import('./transfers/transfer-detail/transfer-detail').then((m) => m.TransferDetail),
+    loadComponent: () =>
+      import('./transfers/transfer-detail/transfer-detail').then((m) => m.TransferDetail),
     title: 'vaultTransfer',
   },
   {

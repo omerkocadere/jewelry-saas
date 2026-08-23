@@ -1,7 +1,15 @@
-import { Component, computed, inject, linkedSignal, model, output, signal } from '@angular/core';
+import {
+  computed,
+  inject,
+  linkedSignal,
+  model,
+  output,
+  signal,
+  Component,
+  LOCALE_ID,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { form, maxLength } from '@angular/forms/signals';
+import { form, maxLength, min } from '@angular/forms/signals';
 import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type {
@@ -22,7 +30,12 @@ import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
-import { isCountedInPieces, needsCoin, needsCurrency, ValuableNamer } from '@shared/valuables/valuable';
+import {
+  isCountedInPieces,
+  needsCoin,
+  needsCurrency,
+  ValuableNamer,
+} from '@shared/valuables/valuable';
 
 /**
  * A line the seller has added, beside the labels the list shows it under.
@@ -53,7 +66,6 @@ interface DraftLine {
   imports: [
     AppDialog,
     ButtonDirective,
-    FormsModule,
     FloatLabel,
     InputNumber,
     Select,
@@ -64,6 +76,7 @@ interface DraftLine {
   templateUrl: './transfer-dialog.html',
 })
 export class TransferDialog {
+  protected readonly locale = inject(LOCALE_ID);
   private readonly api = inject(VaultTransfersService);
   private readonly vaults = inject(VaultsService);
   private readonly namer = inject(ValuableNamer);
@@ -98,20 +111,9 @@ export class TransferDialog {
       currency: 'TRY' as SettlementUnit,
       purity: '22K' as Karat,
       goldCoinId: null as number | null,
+      quantity: null as number | null,
       description: '',
     }),
-  });
-
-  /**
-   * The quantity of the line being composed — deliberately outside the form.
-   *
-   * It is not a field of the transfer; it belongs to the add-a-line step and has to clear after every
-   * "ekle". Held in the form it did not: the model cleared but PrimeNG's number box kept painting the
-   * old figure, so the next tap silently did nothing and the button read as broken.
-   */
-  protected readonly quantity = linkedSignal<boolean, number | null>({
-    source: this.visible,
-    computation: () => null,
   });
 
   protected readonly lines = linkedSignal<boolean, DraftLine[]>({
@@ -140,7 +142,9 @@ export class TransferDialog {
   });
 
   /** Coins are whole things. Half a çeyrek is not a thing a drawer can hold. */
-  protected readonly quantityFractionDigits = computed(() => (isCountedInPieces(this.kind()) ? 0 : 2));
+  protected readonly quantityFractionDigits = computed(() =>
+    isCountedInPieces(this.kind()) ? 0 : 2,
+  );
 
   /** Set when "ekle" is tapped with a valuable already on the list. */
   protected readonly addError = signal<string | null>(null);
@@ -151,6 +155,7 @@ export class TransferDialog {
       requiredWhenTouched(path.sourceVaultId);
       requiredWhenTouched(path.targetVaultId);
       maxLength(path.description, 500);
+      min(path.quantity, 0.01);
 
       // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
       // bare conditional validate turns the coin select red the moment the dialog opens.
@@ -186,12 +191,15 @@ export class TransferDialog {
   );
 
   protected readonly canSubmit = computed(
-    () => this.lines().length > 0 && this.draft().sourceVaultId !== null && this.draft().targetVaultId !== null,
+    () =>
+      this.lines().length > 0 &&
+      this.draft().sourceVaultId !== null &&
+      this.draft().targetVaultId !== null,
   );
 
   protected addLine(): void {
     const draft = this.draft();
-    const quantity = this.quantity();
+    const quantity = draft.quantity;
 
     if (!quantity || quantity <= 0) {
       this.addError.set(this.t('vaultTransfer.quantityRequired'));
@@ -231,12 +239,16 @@ export class TransferDialog {
     this.addError.set(null);
     this.lines.update((current) => [
       ...current,
-      { line, label: this.namer.label(asset), quantityLabel: this.namer.quantity(asset, line.quantity) },
+      {
+        line,
+        label: this.namer.label(asset),
+        quantityLabel: this.namer.quantity(asset, line.quantity),
+      },
     ]);
 
     // Only the quantity is cleared. A seller moving three karats of scrap sets the kind once and
     // types three numbers; resetting the whole picker would make them set it three times.
-    this.quantity.set(null);
+    this.draft.update((d) => ({ ...d, quantity: null }));
   }
 
   protected removeLine(index: number): void {
@@ -244,6 +256,11 @@ export class TransferDialog {
   }
 
   private sameAsset(a: VaultTransferLine, b: VaultTransferLine): boolean {
-    return a.kind === b.kind && a.currency === b.currency && a.purity === b.purity && a.goldCoinId === b.goldCoinId;
+    return (
+      a.kind === b.kind &&
+      a.currency === b.currency &&
+      a.purity === b.purity &&
+      a.goldCoinId === b.goldCoinId
+    );
   }
 }

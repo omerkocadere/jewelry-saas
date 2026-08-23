@@ -1,11 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { CustomersService } from '@core/api/customers/customers.service';
-import type {
-  CustomerNoteDto,
-  CustomerNoteKind,
-  GetCustomerNotesParams,
-} from '@core/api/models';
+import type { CustomerNoteDto, CustomerNoteKind, GetCustomerNotesParams } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, TableState, ToastHelper, InfiniteScroll } from '@core/ui';
 import { InfiniteScrollFooter, UserName } from '@shared/ui';

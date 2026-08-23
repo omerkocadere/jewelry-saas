@@ -23,7 +23,10 @@
           />
           <label for="transferSource">{{ t('vaultTransfer.sourceVault') }}</label>
         </p-floatlabel>
-        <app-field-error [field]="transferForm.sourceVaultId" [label]="t('vaultTransfer.sourceVault')" />
+        <app-field-error
+          [field]="transferForm.sourceVaultId"
+          [label]="t('vaultTransfer.sourceVault')"
+        />
       </div>
 
       <div class="flex flex-col gap-2">
@@ -38,7 +41,10 @@
           />
           <label for="transferTarget">{{ t('vaultTransfer.targetVault') }}</label>
         </p-floatlabel>
-        <app-field-error [field]="transferForm.targetVaultId" [label]="t('vaultTransfer.targetVault')" />
+        <app-field-error
+          [field]="transferForm.targetVaultId"
+          [label]="t('vaultTransfer.targetVault')"
+        />
       </div>
     </div>
 
@@ -77,23 +83,23 @@
       />
 
       <div class="flex items-start gap-2">
-        <!-- Not a field of the transfer — see the component. `standalone` is required, and not
-             cosmetic: an ngModel inside a <form> without it throws NG01352 and never writes back, so
-             the box paints the figure and the model stays empty. -->
-        <p-floatlabel variant="on" class="flex-1">
-          <p-inputnumber
-            inputId="transferQuantity"
-            [(ngModel)]="quantity"
-            [ngModelOptions]="{ standalone: true }"
-            mode="decimal"
-            [minFractionDigits]="quantityFractionDigits()"
-            [maxFractionDigits]="quantityFractionDigits()"
-            [min]="0"
-            [suffix]="' ' + quantityLabel()"
-            fluid
-          />
-          <label for="transferQuantity">{{ t('vault.quantity') }}</label>
-        </p-floatlabel>
+        <div class="flex flex-1 flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-inputnumber
+              [locale]="locale"
+              inputId="transferQuantity"
+              [formField]="transferForm.quantity"
+              mode="decimal"
+              [minFractionDigits]="quantityFractionDigits()"
+              [maxFractionDigits]="quantityFractionDigits()"
+              [min]="0"
+              [suffix]="' ' + quantityLabel()"
+              fluid
+            />
+            <label for="transferQuantity">{{ t('vault.quantity') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="transferForm.quantity" [label]="t('vault.quantity')" />
+        </div>
 
         <button pButton type="button" severity="secondary" (click)="addLine()">
           <i class="pi pi-plus" aria-hidden="true"></i>

@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { computed, inject, linkedSignal, signal, Component, LOCALE_ID } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { lastValueFrom, type Observable } from 'rxjs';
@@ -49,6 +49,7 @@ import { CountLineDialog } from '../count-line-dialog/count-line-dialog';
   templateUrl: './count-screen.html',
 })
 export class CountScreen {
+  protected readonly locale = inject(LOCALE_ID);
   private readonly api = inject(VaultCountsService);
   private readonly vaults = inject(VaultsService);
   private readonly toast = inject(ToastHelper);
@@ -72,7 +73,8 @@ export class CountScreen {
     source: this.vaultOptions,
     // Pre-selected when there is only one, which is the common case at a counter — a picker with one
     // option is a tap that teaches nothing.
-    computation: (options, previous) => previous?.value ?? (options.length === 1 ? options[0].value : null),
+    computation: (options, previous) =>
+      previous?.value ?? (options.length === 1 ? options[0].value : null),
   });
 
   /**
@@ -94,14 +96,17 @@ export class CountScreen {
 
   protected readonly count = computed<VaultCountDto | undefined>(() => this.sheet.value());
 
-  protected readonly isLoading = computed(() => this.options.isLoading() || this.openSheet.isLoading());
+  protected readonly isLoading = computed(
+    () => this.options.isLoading() || this.openSheet.isLoading(),
+  );
 
   protected readonly hasOpenCount = computed(() => this.openCountId() !== null);
 
   /** Recently closed sheets on this drawer — what a manager opens this screen to check. */
   private readonly history = rxResource({
     params: () => (this.vaultId() === null ? undefined : { vaultId: this.vaultId()! }),
-    stream: ({ params }) => this.api.getCounts({ VaultId: params.vaultId, PageNumber: 1, PageSize: 10 }),
+    stream: ({ params }) =>
+      this.api.getCounts({ VaultId: params.vaultId, PageNumber: 1, PageSize: 10 }),
   });
 
   protected readonly pastCounts = computed(() =>
@@ -113,10 +118,12 @@ export class CountScreen {
    * Cleared whenever the sheet reloads, so a saved figure is read back from the server rather than
    * kept as a local copy free to drift from it.
    */
-  protected readonly typed = linkedSignal<VaultCountDto | undefined, Record<number, number | null>>({
-    source: this.count,
-    computation: () => ({}),
-  });
+  protected readonly typed = linkedSignal<VaultCountDto | undefined, Record<number, number | null>>(
+    {
+      source: this.count,
+      computation: () => ({}),
+    },
+  );
 
   protected readonly busy = signal(false);
   protected readonly lineDialogVisible = signal(false);
@@ -163,10 +170,14 @@ export class CountScreen {
     const vaultId = this.vaultId();
     if (vaultId === null) return;
 
-    await this.run(() => this.api.startCount({ vaultId, notes: null }), 'vaultCount.started', () => {
-      this.openSheet.reload();
-      this.history.reload();
-    });
+    await this.run(
+      () => this.api.startCount({ vaultId, notes: null }),
+      'vaultCount.started',
+      () => {
+        this.openSheet.reload();
+        this.history.reload();
+      },
+    );
   }
 
   protected async save(): Promise<void> {
@@ -179,16 +190,19 @@ export class CountScreen {
    * records and spends them — with no way to retry the second half if the first succeeded.
    */
   private confirmClose(): void {
-    this.confirm.confirmAction(() => this.api.closeCount(this.openCountId()!, { countId: this.openCountId()!, notes: null }), {
-      header: this.t('vaultCount.close'),
-      message: this.t('vaultCount.confirmClose', { count: this.differingLineCount() }),
-      successMessage: this.t('vaultCount.closed'),
-      acceptLabel: this.t('vaultCount.close'),
-      onSuccess: () => {
-        this.openSheet.reload();
-        this.history.reload();
+    this.confirm.confirmAction(
+      () => this.api.closeCount(this.openCountId()!, { countId: this.openCountId()!, notes: null }),
+      {
+        header: this.t('vaultCount.close'),
+        message: this.t('vaultCount.confirmClose', { count: this.differingLineCount() }),
+        successMessage: this.t('vaultCount.closed'),
+        acceptLabel: this.t('vaultCount.close'),
+        onSuccess: () => {
+          this.openSheet.reload();
+          this.history.reload();
+        },
       },
-    });
+    );
   }
 
   /** The one button. Saves what is typed, then asks before settling the drawer. */
@@ -234,7 +248,11 @@ export class CountScreen {
     // filled in a minute ago.
     if (countId === null || entries.length === 0) return true;
 
-    return this.run(() => this.api.recordLines(countId, { countId, entries }), successKey, () => this.sheet.reload());
+    return this.run(
+      () => this.api.recordLines(countId, { countId, entries }),
+      successKey,
+      () => this.sheet.reload(),
+    );
   }
 
   /**
@@ -242,7 +260,11 @@ export class CountScreen {
    * injection context dies, and a navigation mid-save would cancel the write with the drawer left in
    * a state nobody can see.
    */
-  private async run(call: () => Observable<unknown>, successKey: string | null, after: () => void): Promise<boolean> {
+  private async run(
+    call: () => Observable<unknown>,
+    successKey: string | null,
+    after: () => void,
+  ): Promise<boolean> {
     this.busy.set(true);
 
     try {

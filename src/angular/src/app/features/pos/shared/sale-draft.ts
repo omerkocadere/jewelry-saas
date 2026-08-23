@@ -64,7 +64,10 @@ export class SaleDraft {
    * that does not settle needs a customer.
    */
   readonly canComplete = computed(
-    () => this.vaultId() !== null && !this.isEmpty() && (this.isSettled() || this.customerId() !== null),
+    () =>
+      this.vaultId() !== null &&
+      !this.isEmpty() &&
+      (this.isSettled() || this.customerId() !== null),
   );
 
   addItem(item: DraftItem): void {
@@ -99,7 +102,11 @@ export class SaleDraft {
 }
 
 /** A product line is one piece; everything else multiplies out. */
-function lineTotal(line: { productId?: number | null; quantity: number; unitPrice: number }): number {
+function lineTotal(line: {
+  productId?: number | null;
+  quantity: number;
+  unitPrice: number;
+}): number {
   return round(line.productId != null ? line.unitPrice : line.unitPrice * line.quantity);
 }
 

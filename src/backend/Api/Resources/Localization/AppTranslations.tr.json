@@ -439,6 +439,8 @@
   "CurrentAccount.Inactive": "Bu cari hesap kapalı; yeni hareket kabul etmiyor.",
   "CurrentAccount.Conflict.BalanceChanged": "Cari bakiye başka bir işlem tarafından değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",
   "CurrentAccount.EntryTypeNotPostable": "{0} hareketi bir belgeden gelir, elle girilemez.",
+  "CurrentAccount.VaultNotForMetalUnit": "Has gram cinsinden kayıt kasaya işlenemez — gelen metali fişte kaydedin.",
+  "CurrentAccount.VaultNotForCorrection": "Düzeltme ve devir kaydı para hareketi değildir, kasa seçilemez.",
   "Vault.Get.NotFound": "{0} numaralı kasa bulunamadı.",
   "Vault.Name.AlreadyExists": "'{0}' adında bir kasa zaten var.",
   "Vault.NotAssigned": "Bu kasada yetkiniz yok.",

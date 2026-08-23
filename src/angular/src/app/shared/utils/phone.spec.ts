@@ -18,7 +18,11 @@ import { phoneDigits } from './phone';
  */
 @Component({
   imports: [InputText, InputMaskDirective, SIGNAL_FORM],
-  template: `<input pInputText pInputMask="(999) 999-9999" [formField]="contactForm.phoneNumber" />`,
+  template: `<input
+    pInputText
+    pInputMask="(999) 999-9999"
+    [formField]="contactForm.phoneNumber"
+  />`,
 })
 class HostComponent {
   private readonly contact = signal({ phoneNumber: '' });

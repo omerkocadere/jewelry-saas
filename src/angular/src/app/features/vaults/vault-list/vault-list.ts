@@ -73,17 +73,19 @@ export class VaultList {
   ]);
 
   constructor() {
-    this.table.withInfiniteScroll(() => this.nav.isMobile()).connectSource({
-      criteria: this.filters,
-      clear: () => this.filters.set(defaults()),
-      params: (f, page): GetVaultsParams => ({
-        ...page,
-        StoreId: f.storeId ?? undefined,
-        IsActive: f.isActive ?? undefined,
-        SearchTerm: f.searchTerm || undefined,
-      }),
-      fetch: (params) => this.api.getVaults(params),
-    });
+    this.table
+      .withInfiniteScroll(() => this.nav.isMobile())
+      .connectSource({
+        criteria: this.filters,
+        clear: () => this.filters.set(defaults()),
+        params: (f, page): GetVaultsParams => ({
+          ...page,
+          StoreId: f.storeId ?? undefined,
+          IsActive: f.isActive ?? undefined,
+          SearchTerm: f.searchTerm || undefined,
+        }),
+        fetch: (params) => this.api.getVaults(params),
+      });
   }
 
   protected readonly rows = computed(() =>

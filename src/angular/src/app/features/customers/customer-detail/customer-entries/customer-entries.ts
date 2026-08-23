@@ -2,11 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
-import type {
-  CurrentAccountEntryDto,
-  GetEntriesParams,
-  SettlementUnit,
-} from '@core/api/models';
+import type { CurrentAccountEntryDto, GetEntriesParams, SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { InfiniteScrollFooter } from '@shared/ui';

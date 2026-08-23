@@ -141,7 +141,9 @@
       }
     </div>
   } @else if (failed()) {
-    <p-message severity="error" class="w-full">{{ t('transferRequest.detailLoadError') }}</p-message>
+    <p-message severity="error" class="w-full">{{
+      t('transferRequest.detailLoadError')
+    }}</p-message>
   } @else {
     <!-- Still on its way. Shaped like the content it replaces — info grid, then the item table — so
          nothing resizes under the user when it lands. -->

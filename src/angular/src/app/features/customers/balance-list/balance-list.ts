@@ -90,17 +90,19 @@ export class BalanceList {
   );
 
   constructor() {
-    this.table.withInfiniteScroll(() => this.nav.isMobile()).connectSource({
-      criteria: this.filters,
-      clear: () => this.filters.set(defaults()),
-      params: (f, page): GetBalancesParams => ({
-        ...page,
-        AgedUnit: f.agedUnit,
-        BalanceState: f.balanceState,
-        SearchTerm: f.searchTerm || undefined,
-      }),
-      fetch: (params) => this.api.getBalances(params),
-    });
+    this.table
+      .withInfiniteScroll(() => this.nav.isMobile())
+      .connectSource({
+        criteria: this.filters,
+        clear: () => this.filters.set(defaults()),
+        params: (f, page): GetBalancesParams => ({
+          ...page,
+          AgedUnit: f.agedUnit,
+          BalanceState: f.balanceState,
+          SearchTerm: f.searchTerm || undefined,
+        }),
+        fetch: (params) => this.api.getBalances(params),
+      });
   }
 
   protected readonly rows = computed(() =>

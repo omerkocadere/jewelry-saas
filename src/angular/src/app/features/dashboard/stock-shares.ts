@@ -48,14 +48,20 @@ function shareRows(
       id: c.categoryId,
       // The distribution rows carry the same three measures under the inventory half's names, so
       // they are read through the one metric accessor rather than a ternary chain per dimension.
-      value: valueOf({ count: c.productCount, gold: c.pureGoldGrams, silver: c.pureSilverGrams }, metric),
+      value: valueOf(
+        { count: c.productCount, gold: c.pureGoldGrams, silver: c.pureSilverGrams },
+        metric,
+      ),
     }));
   }
 
   if (dimension === 'store') {
     return inventory.storeDistribution.map((s) => ({
       id: s.storeId,
-      value: valueOf({ count: s.productCount, gold: s.pureGoldGrams, silver: s.pureSilverGrams }, metric),
+      value: valueOf(
+        { count: s.productCount, gold: s.pureGoldGrams, silver: s.pureSilverGrams },
+        metric,
+      ),
     }));
   }
 

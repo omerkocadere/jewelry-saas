@@ -30,4 +30,33 @@ public static class CurrentAccountErrors
             "A {0} entry comes from a document and cannot be posted by hand.",
             entryType
         );
+
+    /// <summary>
+    /// A drawer was named on an entry settled in grams of fine metal.
+    /// </summary>
+    /// <remarks>
+    /// <para>A drawer holds 22-karat scrap, çeyrek and bullion; it has no row that means "has gram",
+    /// which is a settlement unit and not a thing anyone can hand over. The customer physically brings
+    /// 15 g of 22-karat scrap and that settles 13,74 g of a debt — two different facts, and only the
+    /// first belongs in a drawer.</para>
+    ///
+    /// <para>Refused rather than silently ignored: a seller who named a drawer expects the till to
+    /// move, and a field that does nothing is how a till comes to disagree with what is in it.</para>
+    /// </remarks>
+    public static readonly Error VaultNotForMetalUnit = Error.Validation(
+        "CurrentAccount.VaultNotForMetalUnit",
+        "A vault cannot take an entry settled in fine grams — record the metal itself on a document."
+    );
+
+    /// <summary>
+    /// A drawer was named on a correction or an opening balance.
+    /// </summary>
+    /// <remarks>
+    /// Nothing physically moved. Both are paper: one fixes a figure, the other records what a customer
+    /// walked in owing. A drawer movement behind either would invent money the till never held.
+    /// </remarks>
+    public static readonly Error VaultNotForCorrection = Error.Validation(
+        "CurrentAccount.VaultNotForCorrection",
+        "A correction or opening balance moves no money and cannot name a vault."
+    );
 }

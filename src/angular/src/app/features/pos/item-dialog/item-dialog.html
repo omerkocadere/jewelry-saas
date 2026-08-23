@@ -6,81 +6,27 @@
   [submitLabel]="t('sale.addLine')"
   width="max-w-lg"
 >
-  <form id="saleItemForm" [formRoot]="itemForm" (submit)="submit()" class="mt-2 flex flex-col gap-4">
-    <!-- Kind then detail. A flat list of every currency, karat and coin is a list nobody can hit
-         with a thumb — and it would offer 22-karat lira, which is not a thing. -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-select
-            inputId="saleItemKind"
-            [formField]="itemForm.kind"
-            [options]="kindOptions()"
-            optionLabel="label"
-            optionValue="value"
-            fluid
-          />
-          <label for="saleItemKind">{{ t('valuable.kindLabel') }}</label>
-        </p-floatlabel>
-        <app-field-error [field]="itemForm.kind" [label]="t('valuable.kindLabel')" />
-      </div>
-
-      @if (needsCurrency()) {
-        <div class="flex flex-col gap-2">
-          <p-floatlabel variant="on">
-            <p-select
-              inputId="saleItemCurrency"
-              [formField]="itemForm.currency"
-              [options]="currencyOptions()"
-              optionLabel="label"
-              optionValue="value"
-              fluid
-            />
-            <label for="saleItemCurrency">{{ t('valuable.currency') }}</label>
-          </p-floatlabel>
-          <app-field-error [field]="itemForm.currency" [label]="t('valuable.currency')" />
-        </div>
-      }
-
-      @if (needsCoin()) {
-        <div class="flex flex-col gap-2">
-          <p-floatlabel variant="on">
-            <p-select
-              inputId="saleItemCoin"
-              [formField]="itemForm.goldCoinId"
-              [options]="coinOptions()"
-              optionLabel="label"
-              optionValue="value"
-              fluid
-            />
-            <label for="saleItemCoin">{{ t('valuable.coin') }}</label>
-          </p-floatlabel>
-          <app-field-error [field]="itemForm.goldCoinId" [label]="t('valuable.coin')" />
-        </div>
-      }
-
-      @if (needsPurity()) {
-        <div class="flex flex-col gap-2">
-          <p-floatlabel variant="on">
-            <p-select
-              inputId="saleItemPurity"
-              [formField]="itemForm.purity"
-              [options]="purityOptions()"
-              optionLabel="label"
-              optionValue="value"
-              fluid
-            />
-            <label for="saleItemPurity">{{ t('valuable.purity') }}</label>
-          </p-floatlabel>
-          <app-field-error [field]="itemForm.purity" [label]="t('valuable.purity')" />
-        </div>
-      }
-    </div>
+  <form
+    id="saleItemForm"
+    [formRoot]="itemForm"
+    (submit)="submit()"
+    class="mt-2 flex flex-col gap-4"
+  >
+    <!-- Kind then detail — see ValuablePicker for why it is two steps and not one flat list. -->
+    <app-valuable-picker
+      idPrefix="saleItem"
+      [kind]="itemForm.kind"
+      [currency]="itemForm.currency"
+      [purity]="itemForm.purity"
+      [goldCoinId]="itemForm.goldCoinId"
+      [selectedKind]="kind()"
+    />
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-inputnumber
+            [locale]="locale"
             inputId="saleItemQuantity"
             [formField]="itemForm.quantity"
             mode="decimal"
@@ -98,6 +44,7 @@
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-inputnumber
+            [locale]="locale"
             inputId="saleItemUnitPrice"
             [formField]="itemForm.unitPrice"
             mode="decimal"

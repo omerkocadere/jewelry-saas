@@ -3,7 +3,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { form } from '@angular/forms/signals';
 import { SalesService } from '@core/api/sales/sales.service';
-import type { GetSalesParams, SaleDocumentKind, SaleDocumentListItemDto, SaleDocumentStatus } from '@core/api/models';
+import type {
+  GetSalesParams,
+  SaleDocumentKind,
+  SaleDocumentListItemDto,
+  SaleDocumentStatus,
+} from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
@@ -65,11 +70,17 @@ export class SaleList {
   protected readonly filterForm = form(this.criteria);
 
   protected readonly kindOptions = computed(() =>
-    (['Sale', 'Purchase', 'Mixed'] as const).map((value) => ({ value, label: this.t(`sale.kind.${value}`) })),
+    (['Sale', 'Purchase', 'Mixed'] as const).map((value) => ({
+      value,
+      label: this.t(`sale.kind.${value}`),
+    })),
   );
 
   protected readonly statusOptions = computed(() =>
-    (['Completed', 'Cancelled'] as const).map((value) => ({ value, label: this.t(`sale.status.${value}`) })),
+    (['Completed', 'Cancelled'] as const).map((value) => ({
+      value,
+      label: this.t(`sale.status.${value}`),
+    })),
   );
 
   constructor() {

@@ -1,24 +1,44 @@
-import { Component, computed, effect, inject, input, linkedSignal, model, output, untracked } from '@angular/core';
+import {
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  untracked,
+  Component,
+  LOCALE_ID,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, min, maxLength } from '@angular/forms/signals';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
-import type { BankAccountDto, CommissionBearer, DisplayCurrency, Karat, SettlementUnit, TenderKind } from '@core/api/models';
+import type {
+  BankAccountDto,
+  CommissionBearer,
+  DisplayCurrency,
+  Karat,
+  SettlementUnit,
+  TenderKind,
+} from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
-import { SETTLEMENT_UNITS } from '@shared/valuables/settlement';
-import { GOLD_KARATS, GoldCoinCatalog, isCountedInPieces, SILVER_KARATS, ValuableNamer } from '@shared/valuables/valuable';
+import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
+import {
+  isCountedInPieces,
+  needsCoin,
+  needsCurrency,
+  ValuableNamer,
+} from '@shared/valuables/valuable';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import type { DraftTender } from '../shared/sale-draft';
 import { allowsInstalments, requiresBankAccount, tenderValuableKind } from '../shared/sale-draft';
-
-/** The currencies cash can be. A metal unit is not a banknote. */
-const CASH_CURRENCIES = SETTLEMENT_UNITS.filter((u) => u !== 'PureGoldGram' && u !== 'PureSilverGram');
 
 /** What a Turkish POS actually offers. Anything longer is typed as a plain number by the operator. */
 const INSTALMENT_CHOICES = [1, 3, 6, 9, 12] as const;
@@ -36,13 +56,13 @@ const INSTALMENT_CHOICES = [1, 3, 6, 9, 12] as const;
  */
 @Component({
   selector: 'app-tender-dialog',
-  imports: [AppDialog, FloatLabel, InputNumber, Select, SelectButton, SIGNAL_FORM],
+  imports: [AppDialog, FloatLabel, InputNumber, Select, SelectButton, ValuablePicker, SIGNAL_FORM],
   templateUrl: './tender-dialog.html',
 })
 export class TenderDialog {
+  protected readonly locale = inject(LOCALE_ID);
   private readonly valuations = inject(ValuationsService);
   private readonly bankAccounts = inject(BankAccountsService);
-  private readonly catalog = inject(GoldCoinCatalog);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
 
@@ -53,9 +73,6 @@ export class TenderDialog {
 
   protected readonly valuableKind = computed(() => tenderValuableKind(this.tenderKind()));
 
-  protected readonly needsCurrency = computed(() => this.valuableKind() === 'Cash');
-  protected readonly needsCoin = computed(() => this.valuableKind() === 'GoldCoin');
-  protected readonly needsPurity = computed(() => !this.needsCurrency() && !this.needsCoin());
   protected readonly needsCard = computed(() => allowsInstalments(this.tenderKind()));
   protected readonly needsBank = computed(() => requiresBankAccount(this.tenderKind()));
 
@@ -95,7 +112,10 @@ export class TenderDialog {
     },
     {
       equal: (a, b) =>
-        a.kind === b.kind && a.currency === b.currency && a.purity === b.purity && a.goldCoinId === b.goldCoinId,
+        a.kind === b.kind &&
+        a.currency === b.currency &&
+        a.purity === b.purity &&
+        a.goldCoinId === b.goldCoinId,
     },
   );
 
@@ -147,26 +167,16 @@ export class TenderDialog {
   }
 
   // ── Options ──────────────────────────────────────────────────────────
-  protected readonly currencyOptions = computed(() =>
-    CASH_CURRENCIES.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
-  );
-
-  protected readonly purityOptions = computed(() => {
-    const karats = this.valuableKind() === 'ScrapSilver' ? SILVER_KARATS : GOLD_KARATS;
-
-    return karats.map((value) => ({ value, label: value }));
-  });
-
-  // selectableCoins, not coins: a retired coin must still resolve its name on an existing line, but
-  // offering it here would book a new one against a price nobody quotes.
-  protected readonly coinOptions = computed(() =>
-    this.catalog.selectableCoins().map((coin) => ({ value: coin.id, label: this.t(`goldCoin.${coin.code}`) })),
-  );
-
-  protected readonly instalmentOptions = INSTALMENT_CHOICES.map((value) => ({ value, label: `${value}` }));
+  protected readonly instalmentOptions = INSTALMENT_CHOICES.map((value) => ({
+    value,
+    label: `${value}`,
+  }));
 
   protected readonly bearerOptions = computed(() =>
-    (['Store', 'Customer'] as const).map((value) => ({ value, label: this.t(`sale.commissionBearer.${value}`) })),
+    (['Store', 'Customer'] as const).map((value) => ({
+      value,
+      label: this.t(`sale.commissionBearer.${value}`),
+    })),
   );
 
   private readonly accounts = rxResource({
@@ -184,18 +194,24 @@ export class TenderDialog {
 
   /** Pieces for a coin, grams for anything weighed, money for cash. */
   protected readonly quantityLabel = computed(() => {
-    if (this.needsCurrency()) return this.t('valuable.amount');
+    if (needsCurrency(this.valuableKind())) return this.t('valuable.amount');
 
-    return isCountedInPieces(this.valuableKind()) ? this.t('valuable.pieces') : this.t('valuable.grams');
+    return isCountedInPieces(this.valuableKind())
+      ? this.t('valuable.pieces')
+      : this.t('valuable.grams');
   });
 
-  protected readonly quantityFractionDigits = computed(() => (isCountedInPieces(this.valuableKind()) ? 0 : 2));
+  protected readonly quantityFractionDigits = computed(() =>
+    isCountedInPieces(this.valuableKind()) ? 0 : 2,
+  );
 
   /** What the line comes to, so the seller sees it before they commit the row. */
   protected readonly lineAmount = computed(() => {
     const { quantity, unitPrice } = this.draft();
 
-    return quantity !== null && unitPrice !== null ? Math.round(quantity * unitPrice * 100) / 100 : 0;
+    return quantity !== null && unitPrice !== null
+      ? Math.round(quantity * unitPrice * 100) / 100
+      : 0;
   });
 
   protected readonly tenderForm = form(this.draft, (path) => {
@@ -211,7 +227,7 @@ export class TenderDialog {
 
     // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
     // bare conditional validate turns the select red the moment the dialog opens on that shape.
-    requiredWhen(path.goldCoinId, () => this.needsCoin(), 'coinRequired');
+    requiredWhen(path.goldCoinId, () => needsCoin(this.valuableKind()), 'coinRequired');
     requiredWhen(path.bankAccountId, () => this.needsBank(), 'bankAccountRequired');
   });
 

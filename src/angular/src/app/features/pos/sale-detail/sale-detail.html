@@ -28,7 +28,12 @@
 
     @if (s.status === 'Cancelled' && s.cancelledAt) {
       <p-message severity="warn" class="w-full">
-        {{ t('sale.cancelledOn', { date: (s.cancelledAt | date: 'dd.MM.yyyy HH:mm') ?? '', by: s.cancelledByFullName ?? '' }) }}
+        {{
+          t('sale.cancelledOn', {
+            date: (s.cancelledAt | date: 'dd.MM.yyyy HH:mm') ?? '',
+            by: s.cancelledByFullName ?? '',
+          })
+        }}
       </p-message>
     }
 
@@ -60,7 +65,9 @@
                   }
                 </p>
               </div>
-              <span class="shrink-0 text-sm font-semibold tabular-nums">{{ item.lineTotal | number: '1.2-2' }}</span>
+              <span class="shrink-0 text-sm font-semibold tabular-nums">{{
+                item.lineTotal | number: '1.2-2'
+              }}</span>
             </li>
           }
         </ul>
@@ -105,7 +112,9 @@
                   </p>
                 }
               </div>
-              <span class="shrink-0 text-sm font-semibold tabular-nums">{{ tender.lineAmount | number: '1.2-2' }}</span>
+              <span class="shrink-0 text-sm font-semibold tabular-nums">{{
+                tender.lineAmount | number: '1.2-2'
+              }}</span>
             </li>
           }
         </ul>

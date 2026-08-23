@@ -439,6 +439,8 @@
   "CurrentAccount.Inactive": "This current account is closed and takes no new entries.",
   "CurrentAccount.Conflict.BalanceChanged": "The balance was changed by another operation. Please reload and try again.",
   "CurrentAccount.EntryTypeNotPostable": "A {0} entry comes from a document and cannot be posted by hand.",
+  "CurrentAccount.VaultNotForMetalUnit": "A vault cannot take an entry settled in fine grams — record the metal itself on a document.",
+  "CurrentAccount.VaultNotForCorrection": "A correction or opening balance moves no money and cannot name a vault.",
   "Vault.Get.NotFound": "Vault {0} was not found.",
   "Vault.Name.AlreadyExists": "A vault named '{0}' already exists.",
   "Vault.NotAssigned": "You are not assigned to this vault.",

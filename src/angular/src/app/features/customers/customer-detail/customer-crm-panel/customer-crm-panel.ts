@@ -1,4 +1,13 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import {
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  Component,
+  LOCALE_ID,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
@@ -55,18 +64,11 @@ const DATE_KINDS: SpecialDateKind[] = ['Birthday', 'Anniversary', 'Other'];
  */
 @Component({
   selector: 'app-customer-crm-panel',
-  imports: [
-    FormsModule,
-    ButtonDirective,
-    DatePicker,
-    InputNumber,
-    InputText,
-    Select,
-    ToggleSwitch,
-  ],
+  imports: [FormsModule, ButtonDirective, DatePicker, InputNumber, InputText, Select, ToggleSwitch],
   templateUrl: './customer-crm-panel.html',
 })
 export class CustomerCrmPanel {
+  protected readonly locale = inject(LOCALE_ID);
   private readonly customers = inject(CustomersService);
   private readonly accounts = inject(CurrentAccountsService);
   private readonly tagsApi = inject(CustomerTagsService);

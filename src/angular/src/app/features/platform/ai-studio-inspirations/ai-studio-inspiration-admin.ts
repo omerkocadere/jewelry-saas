@@ -1,8 +1,11 @@
 import { HttpContext } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { computed, inject, linkedSignal, signal, Component, LOCALE_ID } from '@angular/core';
 import { form, maxLength, min } from '@angular/forms/signals';
 import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai-studio-inspirations.service';
-import type { AiStudioInspirationAdminDto, GetInspirationsForCurationParams } from '@core/api/models';
+import type {
+  AiStudioInspirationAdminDto,
+  GetInspirationsForCurationParams,
+} from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
@@ -55,6 +58,7 @@ import { lastValueFrom } from 'rxjs';
   providers: [TableState],
 })
 export class AiStudioInspirationAdmin {
+  protected readonly locale = inject(LOCALE_ID);
   private readonly api = inject(AiStudioInspirationsService);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);

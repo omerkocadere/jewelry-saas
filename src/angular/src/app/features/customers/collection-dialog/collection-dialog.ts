@@ -1,6 +1,17 @@
-import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
+import {
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  Component,
+  LOCALE_ID,
+} from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { form, maxLength, min, validate } from '@angular/forms/signals';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
+import { VaultsService } from '@core/api/vaults/vaults.service';
 import type {
   CurrentAccountEntryType,
   LedgerDirection,
@@ -16,7 +27,7 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { SETTLEMENT_UNITS } from '@shared/valuables/settlement';
+import { SETTLEMENT_UNITS, isMetalUnit } from '@shared/valuables/settlement';
 
 /**
  * What a person may post by hand. A sale or a purchase is a consequence of a document — the backend
@@ -47,7 +58,9 @@ const TWO_WAY_TYPES = new Set<CurrentAccountEntryType>(['Adjustment', 'OpeningBa
   templateUrl: './collection-dialog.html',
 })
 export class CollectionDialog {
+  protected readonly locale = inject(LOCALE_ID);
   private readonly api = inject(CurrentAccountsService);
+  private readonly vaults = inject(VaultsService);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
@@ -63,6 +76,7 @@ export class CollectionDialog {
       unit: 'TRY' as SettlementUnit,
       amount: null as number | null,
       direction: null as LedgerDirection | null,
+      vaultId: null as number | null,
       occurredAt: new Date(),
       description: '',
     }),
@@ -70,6 +84,31 @@ export class CollectionDialog {
 
   /** Only the two correction types ask for a direction — see {@link TWO_WAY_TYPES}. */
   protected readonly needsDirection = computed(() => TWO_WAY_TYPES.has(this.draft().entryType));
+
+  /**
+   * Whether this entry could have passed through a till.
+   *
+   * A correction moves no money, and a drawer has no row that means "has gram" — the customer hands
+   * over 22-karat scrap, which is a different fact from the fine grams it settles. The backend
+   * refuses both, so offering the picker for them would be a field that only ever produces an error.
+   */
+  protected readonly canNameVault = computed(
+    () => !this.needsDirection() && !isMetalUnit(this.draft().unit),
+  );
+
+  private readonly vaultOptions = rxResource({
+    // Only once the dialog opens: a drawer list fetched behind a closed dialog is a request per
+    // screen that renders one.
+    params: () => (this.visible() ? {} : undefined),
+    stream: () => this.vaults.getVaultOptions(),
+  });
+
+  /** Only drawers this user works — the same line the backend draws before it moves one. */
+  protected readonly vaultChoices = computed(() =>
+    (this.vaultOptions.value() ?? [])
+      .filter((v) => v.isAssigned)
+      .map((v) => ({ value: v.id, label: v.code ? `${v.name} (${v.code})` : v.name })),
+  );
 
   protected readonly typeOptions = computed(() =>
     POSTABLE_TYPES.map((value) => ({
@@ -120,9 +159,10 @@ export class CollectionDialog {
             // payload that claims a direction a Collection does not have reads as a bug later.
             direction: TWO_WAY_TYPES.has(draft.entryType) ? draft.direction : null,
             occurredAt: draft.occurredAt.toISOString(),
-            // Vaults arrive with the next phase; until then a collection is a ledger fact with no
-            // drawer to name.
-            vaultId: null,
+            // Naming a drawer moves it. Left null the money did not go through a till — a bank
+            // transfer against a debt is real money that is at the bank, the same reason a card
+            // tender on a fiş writes no drawer movement.
+            vaultId: this.canNameVault() ? draft.vaultId : null,
             description: draft.description || null,
           };
 

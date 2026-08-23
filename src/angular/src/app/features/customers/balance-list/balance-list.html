@@ -1,8 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header
-    [title]="t('currentAccount.title')"
-    [subtitle]="t('currentAccount.subtitle')"
-  />
+  <app-page-header [title]="t('currentAccount.title')" [subtitle]="t('currentAccount.subtitle')" />
 
   <app-filter-panel>
     <form [formRoot]="filterForm">
@@ -98,17 +95,27 @@
                phone, and the one number that matters is whatever sits in the oldest column. -->
           <div class="text-muted-color flex flex-wrap gap-x-3 gap-y-1 text-sm">
             @if (row.aging.upTo30) {
-              <span>{{ t('currentAccount.aging.upTo30') }}: {{ row.aging.upTo30 | settlement: row.agedUnit }}</span>
+              <span
+                >{{ t('currentAccount.aging.upTo30') }}:
+                {{ row.aging.upTo30 | settlement: row.agedUnit }}</span
+              >
             }
             @if (row.aging.days31To60) {
-              <span>{{ t('currentAccount.aging.days31To60') }}: {{ row.aging.days31To60 | settlement: row.agedUnit }}</span>
+              <span
+                >{{ t('currentAccount.aging.days31To60') }}:
+                {{ row.aging.days31To60 | settlement: row.agedUnit }}</span
+              >
             }
             @if (row.aging.days61To90) {
-              <span>{{ t('currentAccount.aging.days61To90') }}: {{ row.aging.days61To90 | settlement: row.agedUnit }}</span>
+              <span
+                >{{ t('currentAccount.aging.days61To90') }}:
+                {{ row.aging.days61To90 | settlement: row.agedUnit }}</span
+              >
             }
             @if (row.aging.over90) {
               <span class="text-accent-error font-medium">
-                {{ t('currentAccount.aging.over90') }}: {{ row.aging.over90 | settlement: row.agedUnit }}
+                {{ t('currentAccount.aging.over90') }}:
+                {{ row.aging.over90 | settlement: row.agedUnit }}
               </span>
             }
             @if (row.lastMovementAt) {

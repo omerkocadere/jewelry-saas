@@ -13,7 +13,6 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { SelectButton } from 'primeng/selectbutton';
 
-
 @Component({
   selector: 'app-mark-as-sold-dialog',
   templateUrl: './mark-as-sold-dialog.html',

@@ -1,7 +1,12 @@
 import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { VaultCountsService } from '@core/api/vault-counts/vault-counts.service';
-import type { AddVaultCountLineCommand, Karat, SettlementUnit, ValuableKind } from '@core/api/models';
+import type {
+  AddVaultCountLineCommand,
+  Karat,
+  SettlementUnit,
+  ValuableKind,
+} from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { requiredWhen, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
@@ -63,7 +68,9 @@ export class CountLineDialog {
             goldCoinId: needsCoin(draft.kind) ? draft.goldCoinId : null,
           };
 
-          const failure = await submitToApi(field, (o) => this.api.addLine(this.countId(), command, o));
+          const failure = await submitToApi(field, (o) =>
+            this.api.addLine(this.countId(), command, o),
+          );
 
           if (failure) return failure;
 

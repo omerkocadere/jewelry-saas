@@ -10,13 +10,7 @@
   button pair. A `min-w-*` would be a hard floor the panel cannot go under — anything at or above the
   viewport width clips against the fixed mask, which has nowhere to scroll.
 -->
-<app-dialog
-  headerless
-  [(visible)]="visible"
-  [title]="header()"
-  [busy]="busy()"
-  [width]="width()"
->
+<app-dialog headerless [(visible)]="visible" [title]="header()" [busy]="busy()" [width]="width()">
   <div class="relative">
     <app-decorative-line [color]="severity()" />
 

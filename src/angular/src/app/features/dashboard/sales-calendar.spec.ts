@@ -79,11 +79,17 @@ describe('sumRange', () => {
   ]);
 
   it('adds only the days inside the range, both bounds inclusive', () => {
-    expect(sumRange(points, pulseWindow('week', STARTS))).toEqual({ count: 7, gold: 50, silver: 0 });
+    expect(sumRange(points, pulseWindow('week', STARTS))).toEqual({
+      count: 7,
+      gold: 50,
+      silver: 0,
+    });
   });
 
   it('is zero for a range the sparse series never reaches', () => {
-    expect(sumRange(points, { from: toDayNumber('2026-01-01'), to: toDayNumber('2026-01-31') })).toEqual({
+    expect(
+      sumRange(points, { from: toDayNumber('2026-01-01'), to: toDayNumber('2026-01-31') }),
+    ).toEqual({
       count: 0,
       gold: 0,
       silver: 0,
@@ -106,7 +112,10 @@ describe('densify', () => {
   it('zero-fills every day in the range, oldest first', () => {
     const points = salesPoints([day('2026-08-11', 4)]);
 
-    const dense = densify(points, { from: toDayNumber('2026-08-10'), to: toDayNumber('2026-08-13') });
+    const dense = densify(points, {
+      from: toDayNumber('2026-08-10'),
+      to: toDayNumber('2026-08-13'),
+    });
 
     expect(dense.map((d) => d.count)).toEqual([0, 4, 0, 0]);
   });
@@ -145,7 +154,10 @@ describe('weekdayBuckets', () => {
       day('2026-08-16', 7), // Sunday
     ]);
 
-    const week = weekdayBuckets(points, { from: toDayNumber('2026-08-03'), to: toDayNumber('2026-08-16') });
+    const week = weekdayBuckets(points, {
+      from: toDayNumber('2026-08-03'),
+      to: toDayNumber('2026-08-16'),
+    });
 
     expect(week.map((d) => d.count)).toEqual([1, 0, 0, 7, 0, 0, 7]);
   });

@@ -39,7 +39,9 @@ export class VaultMovements {
 
   protected readonly vault = computed(() => this.vaultResource.value() ?? null);
 
-  protected readonly isLoading = computed(() => this.vaultResource.isLoading() || this.catalog.isLoading());
+  protected readonly isLoading = computed(
+    () => this.vaultResource.isLoading() || this.catalog.isLoading(),
+  );
 
   protected readonly icon = kindIcon;
 

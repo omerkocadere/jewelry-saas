@@ -118,7 +118,13 @@
         }
       </ul>
 
-      <button pButton type="button" [outlined]="true" class="w-full" (click)="itemDialogVisible.set(true)">
+      <button
+        pButton
+        type="button"
+        [outlined]="true"
+        class="w-full"
+        (click)="itemDialogVisible.set(true)"
+      >
         <i class="pi pi-plus" aria-hidden="true"></i>
         <span>{{ t('sale.addValuable') }}</span>
       </button>
@@ -245,11 +251,15 @@
                   <span class="min-w-0">
                     <span class="block truncate text-sm">{{ match.fullName }}</span>
                     @if (match.phoneNumber) {
-                      <span class="text-muted-color block truncate text-xs">{{ match.phoneNumber }}</span>
+                      <span class="text-muted-color block truncate text-xs">{{
+                        match.phoneNumber
+                      }}</span>
                     }
                   </span>
                   @if (match.tryBalance !== 0) {
-                    <span class="text-accent-error shrink-0 text-xs tabular-nums">{{ match.tryBalance }}</span>
+                    <span class="text-accent-error shrink-0 text-xs tabular-nums">{{
+                      match.tryBalance
+                    }}</span>
                   }
                 </button>
               </li>
@@ -296,7 +306,11 @@
   </div>
 </div>
 
-<app-item-dialog [(visible)]="itemDialogVisible" [currency]="draft.currency()" (added)="onItemAdded($event)" />
+<app-item-dialog
+  [(visible)]="itemDialogVisible"
+  [currency]="draft.currency()"
+  (added)="onItemAdded($event)"
+/>
 
 <app-tender-dialog
   [(visible)]="tenderDialogVisible"

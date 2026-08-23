@@ -425,6 +425,8 @@
   "currentAccount.title": "Current Accounts",
   "currentAccount.unit": "Unit",
   "currentAccount.unitFilter": "Unit",
+  "currentAccount.vault": "Vault",
+  "currentAccount.vaultHint": "Pick the till the money passed through. Leave empty for a bank transfer.",
   "customer.add": "Add Customer",
   "customer.addNote": "Add Note",
   "customer.addSpecialDate": "Add Date",

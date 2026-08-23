@@ -25,7 +25,13 @@ import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { ItemDialog } from '../item-dialog/item-dialog';
 import { TenderDialog } from '../tender-dialog/tender-dialog';
-import { SaleDraft, TENDER_ORDER, tenderIcon, type DraftItem, type DraftTender } from '../shared/sale-draft';
+import {
+  SaleDraft,
+  TENDER_ORDER,
+  tenderIcon,
+  type DraftItem,
+  type DraftTender,
+} from '../shared/sale-draft';
 
 /** Which basket the phone is showing. On a desk both are on screen and this only drives the chips. */
 type Basket = 'items' | 'tenders';
@@ -88,9 +94,13 @@ export class PosScreen {
 
   protected readonly vaults = computed<VaultSummaryDto[]>(() => this.vaultsResource.value() ?? []);
 
-  protected readonly activeVault = computed(() => this.vaults().find((v) => v.id === this.draft.vaultId()) ?? null);
+  protected readonly activeVault = computed(
+    () => this.vaults().find((v) => v.id === this.draft.vaultId()) ?? null,
+  );
 
-  protected readonly hasNoVault = computed(() => !this.vaultsResource.isLoading() && this.vaults().length === 0);
+  protected readonly hasNoVault = computed(
+    () => !this.vaultsResource.isLoading() && this.vaults().length === 0,
+  );
 
   constructor() {
     // A seller with one drawer should never have to pick it. With several, the first is a starting
@@ -167,11 +177,16 @@ export class PosScreen {
   private readonly customerResource = rxResource({
     // Two characters before the first request: a single letter matches most of the book and is a
     // query nobody wanted.
-    params: () => (this.customerTerm().trim().length >= 2 ? { Term: this.customerTerm().trim(), Limit: 8 } : undefined),
+    params: () =>
+      this.customerTerm().trim().length >= 2
+        ? { Term: this.customerTerm().trim(), Limit: 8 }
+        : undefined,
     stream: ({ params }) => this.customersApi.searchCustomers(params),
   });
 
-  protected readonly customerMatches = computed<CustomerOptionDto[]>(() => this.customerResource.value() ?? []);
+  protected readonly customerMatches = computed<CustomerOptionDto[]>(
+    () => this.customerResource.value() ?? [],
+  );
 
   protected pickCustomer(customer: CustomerOptionDto): void {
     this.draft.customerId.set(customer.id);
@@ -190,7 +205,9 @@ export class PosScreen {
    * The one refusal a seller meets often, so it is shown as a hint under the total rather than as a
    * toast after the tap — veresiye with nobody's name on it is a debt the shop cannot collect.
    */
-  protected readonly needsCustomer = computed(() => !this.draft.isSettled() && this.draft.customerId() === null);
+  protected readonly needsCustomer = computed(
+    () => !this.draft.isSettled() && this.draft.customerId() === null,
+  );
 
   // ── Line dialogs ─────────────────────────────────────────────────────
   protected readonly itemDialogVisible = signal(false);
@@ -211,8 +228,15 @@ export class PosScreen {
   }
 
   /** A product line is one piece; everything else multiplies out. Mirrors the backend exactly. */
-  protected lineTotal(line: { productId?: number | null; quantity: number; unitPrice: number }): number {
-    return Math.round((line.productId != null ? line.unitPrice : line.unitPrice * line.quantity) * 100) / 100;
+  protected lineTotal(line: {
+    productId?: number | null;
+    quantity: number;
+    unitPrice: number;
+  }): number {
+    return (
+      Math.round((line.productId != null ? line.unitPrice : line.unitPrice * line.quantity) * 100) /
+      100
+    );
   }
 
   // ── Completing ───────────────────────────────────────────────────────

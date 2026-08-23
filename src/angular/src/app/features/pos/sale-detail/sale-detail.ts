@@ -57,7 +57,9 @@ export class SaleDetail {
   protected itemLabel(item: SaleItemDto): string {
     if (item.asset) return this.namer.label(item.asset);
 
-    return item.productName ? `${item.productCode} · ${item.productName}` : (item.productCode ?? '');
+    return item.productName
+      ? `${item.productCode} · ${item.productName}`
+      : (item.productCode ?? '');
   }
 
   protected tenderLabel(tender: SaleTenderDto): string {

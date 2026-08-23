@@ -177,7 +177,9 @@ export class AiStudioLibrary {
 
   private inspirationIdFor(asset: AiStudioLibraryItemDto): number | null {
     const overrides = this.inspirationOverrides();
-    return overrides.has(asset.id) ? (overrides.get(asset.id) ?? null) : (asset.inspirationId ?? null);
+    return overrides.has(asset.id)
+      ? (overrides.get(asset.id) ?? null)
+      : (asset.inspirationId ?? null);
   }
 
   protected isPromoted(asset: AiStudioLibraryItemDto): boolean {
@@ -340,24 +342,27 @@ export class AiStudioLibrary {
   constructor() {
     // Any filter change goes back to page 1, and the accumulator restarts when page 1 arrives, so
     // infinite scroll stays correct. 200ms debounce — the toggles here have no free-text field.
-    this.library.withPageSize(PAGE_SIZE).withInfiniteScroll().connectSource({
-      criteria: this.criteria,
-      debounceMs: 200,
-      clear: () => this.criteria.set(AiStudioLibrary.filterDefaults()),
-      params: (f, page): GetLibraryParams => ({
-        ...page,
-        TenantId: f.tenantId,
-        FavoritesOnly: f.favoritesOnly,
-        CreativeDirectionKey: f.creativeDirectionKey,
-        CreatedByUserIds: f.createdByUserIds,
-      }),
-      // Toast suppressed: the grid renders this failure inline as a <p-message>, so without it one
-      // failed page hits the user twice.
-      fetch: (params) =>
-        this.client.getLibrary(params, {
-          context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
+    this.library
+      .withPageSize(PAGE_SIZE)
+      .withInfiniteScroll()
+      .connectSource({
+        criteria: this.criteria,
+        debounceMs: 200,
+        clear: () => this.criteria.set(AiStudioLibrary.filterDefaults()),
+        params: (f, page): GetLibraryParams => ({
+          ...page,
+          TenantId: f.tenantId,
+          FavoritesOnly: f.favoritesOnly,
+          CreativeDirectionKey: f.creativeDirectionKey,
+          CreatedByUserIds: f.createdByUserIds,
         }),
-    });
+        // Toast suppressed: the grid renders this failure inline as a <p-message>, so without it one
+        // failed page hits the user twice.
+        fetch: (params) =>
+          this.client.getLibrary(params, {
+            context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
+          }),
+      });
   }
 
   protected isFavorite(asset: AiStudioLibraryItemDto): boolean {

@@ -46,9 +46,21 @@ a balance surviving without the movement that explains it is what the ledger pro
 
 A completed fiş posts its residual here as a `Sale` or `Purchase` entry — see
 [POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md); the document posts **to** this ledger rather than
-replacing it. Still deliberately not built: the drawer a hand-entered collection physically passes
-through. `VaultId` is recorded on the entry but nothing posts a matching drawer movement, so cash
-taken over the counter against a debt does not yet show up in the till.
+replacing it.
+
+**Naming a drawer on a hand-posted entry moves that drawer**, in the same transaction: a collection
+writes a deposit, a payment a withdrawal, sourced as `VaultSourceKind.CurrentAccountEntry` so the
+till can tell it from a deposit somebody merely typed in. Leaving it null means the money never
+passed through a till — a bank transfer against a debt is real money that is at the bank, the same
+reason a card tender on a fiş writes no drawer movement.
+
+Two combinations refuse a drawer rather than ignoring one:
+
+- **An entry settled in fine grams.** A drawer holds 22-karat scrap and çeyrek; it has no row that
+  means "has gram". The customer physically brings 15 g of scrap and that settles 13,74 g of debt —
+  two facts, and only the first belongs in a till. The metal itself goes on a document.
+- **A correction or an opening balance.** Both are paper: one fixes a figure, the other records what
+  a customer walked in owing. A drawer movement behind either invents money the till never held.
 
 ---
 

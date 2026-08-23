@@ -25,7 +25,9 @@
   <!-- Upload Progress Indicator (Sticky at dialog top for mobile visibility) -->
   @if (upload.active()) {
     <div class="sticky top-0 z-10 -mx-5 mb-5">
-      <p-card class="bg-accent-info-surface border-0 border-b-2 border-accent-info-surface-edge rounded-none">
+      <p-card
+        class="bg-accent-info-surface border-0 border-b-2 border-accent-info-surface-edge rounded-none"
+      >
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
             @if (upload.processing()) {
