@@ -19,8 +19,9 @@ and the immutable history that explains what is in them.
 5. [What totals and what does not](#what-totals-and-what-does-not)
 6. [Moving value between drawers](#moving-value-between-drawers)
 7. [Counting a drawer](#counting-a-drawer)
-8. [Things that will bite](#things-that-will-bite)
-9. [Where things live](#where-things-live)
+8. [Worked Example](#worked-example)
+9. [Things that will bite](#things-that-will-bite)
+10. [Where things live](#where-things-live)
 
 ---
 
@@ -195,6 +196,41 @@ also why `AppliedDifference` is recorded rather than recomputed from `ExpectedQu
 **Closing writes `CountAdjustment` movements and never sets a balance directly.** A count is the
 operation most tempted to, and a quantity that changed with no movement explaining it is exactly what
 the ledger promises cannot happen.
+
+---
+
+## Worked Example
+
+Two drawers and a count, run against live balances.
+
+**A transfer, while it is still pending.** The safe holds 38,25 g of 22K scrap; 10 g are sent to the
+counter drawer, which is empty.
+
+| | Safe | Counter | In transit |
+| --- | --- | --- | --- |
+| Before | 38,25 g | — | — |
+| Transfer created | **28,25 g** | — | 10 g |
+| Target accepts | 28,25 g | **10 g** | — |
+
+The value leaves the source when the transfer is *created*, not when it is accepted — the jeweler who
+carried it to the counter no longer has it in the safe. `Pending` is that in-transit state, and it is
+the whole reason the entity exists rather than a movement pair.
+
+A refusal returns the 10 g as a `Reversal`, never a `TransferIn`. Crediting the safe with *receiving*
+value it had itself sent would inflate the day's incoming metal by twice the transfer.
+
+**A count that corrects one row and leaves the rest alone.** The sheet is opened on a drawer holding
+62.400 TL and 68,25 g of scrap. The counter weighs the scrap at 68,00 g and does not count the cash.
+
+| Row | Sheet | Live at close | Written |
+| --- | --- | --- | --- |
+| 22K scrap | 68,00 g counted | 68,25 g | `CountAdjustment` **−0,25 g** |
+| Cash TRY | not counted | 62.400,00 | *nothing* |
+
+Two rules are doing the work. An uncounted row is `null`, never zero — treating it as zero would empty
+the drawer of every valuable nobody got to. And the difference is taken against the balance **at close
+time**, not against the figure the sheet snapshotted: a sale can settle while the sheet is open, and
+adjusting by the older difference would undo that sale.
 
 ---
 

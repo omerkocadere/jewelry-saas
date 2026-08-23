@@ -21,8 +21,9 @@ the same time.
 7. [Phone Numbers](#phone-numbers)
 8. [KVKK Consent](#kvkk-consent)
 9. [Authorization Model](#authorization-model)
-10. [Things that will bite](#things-that-will-bite)
-11. [Where things live](#where-things-live)
+10. [Worked Example](#worked-example)
+11. [Things that will bite](#things-that-will-bite)
+12. [Where things live](#where-things-live)
 
 ---
 
@@ -211,6 +212,39 @@ counter one. Editing the **tag vocabulary** is `CanManageStore` too: a tag renam
 what every existing chip means.
 
 Store scoping does not apply — a customer belongs to the tenant, not to a branch.
+
+---
+
+## Worked Example
+
+One customer, both registers, taken off a live account.
+
+The lira page. Every figure is a `CurrentAccountEntry`; the statement splits the stored sign into
+borç and alacak columns and never prints a minus in either.
+
+| Movement | Borç | Alacak | Balance |
+| --- | --- | --- | --- |
+| Devir | | | 0,00 |
+| Satış `2026-00001` | 20.000,00 | | 20.000,00 |
+| Düzeltme (fiş iptali) | | 20.000,00 | 0,00 |
+| Satış `2026-00002` | 16.256,70 | | 16.256,70 |
+| Satış `2026-00003` | 1.105,65 | | 17.362,35 |
+| Düzeltme | | 1.105,65 | 16.256,70 |
+| Tahsilat | | 100.000,00 | **−83.743,30** |
+
+`0 + 37.362,35 − 121.105,65 = −83.743,30`. The page closes, which is the whole point of printing it:
+the customer checks it by hand. Negative means the shop owes — they paid in more than they owed.
+
+The gram page, for the same customer, is a different document. Fiş `2026-00004` left its residual in
+fine gold, so it appears here and nowhere on the page above:
+
+| Movement | Borç | Alacak | Balance |
+| --- | --- | --- | --- |
+| Devir | | | 0,00 gr |
+| Satış `2026-00004` | 4,58 gr | | **4,58 gr** |
+
+Two closing balances, opposite directions, and neither is convertible into the other without a rate
+nobody has agreed. That is why `Unit` is a required parameter and not a filter.
 
 ---
 

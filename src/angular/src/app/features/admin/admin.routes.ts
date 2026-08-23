@@ -40,6 +40,12 @@ export const adminRoutes: Routes = [
     title: 'bankAccounts',
   },
   {
+    path: 'valuation-settings',
+    loadComponent: () =>
+      import('./valuation-settings/valuation-settings').then((m) => m.ValuationSettings),
+    title: 'valuationSettings',
+  },
+  {
     path: 'settings',
     loadComponent: () =>
       import('@features/admin/tenant-settings/tenant-settings').then((m) => m.TenantSettings),

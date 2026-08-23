@@ -254,6 +254,12 @@ export function getMenuItems(
           routerLink: '/admin/tenant-category-settings',
         },
         {
+          label: t('nav.valuationSettings'),
+          icon: 'pi pi-percentage',
+          description: t('nav.desc.valuationSettings'),
+          routerLink: '/admin/valuation-settings',
+        },
+        {
           label: t('nav.subscriptionInfo'),
           icon: 'pi pi-credit-card',
           description: t('nav.desc.subscriptionInfo'),

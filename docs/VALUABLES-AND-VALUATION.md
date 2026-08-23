@@ -293,6 +293,16 @@ override, with no parent settings entity above them.
 | `TenantScrapRate` | `(TenantId, Purity)` | `BuyFineness`, `SellFineness` |
 | `TenantCoinPremium` | `(TenantId, GoldCoinId)` | `BuyPremiumPercent`, `SellPremiumPercent` |
 
+**A row equal to the hallmark is deleted, never stored.** It prices identically to no row at all, so
+keeping it would be a second way to say the same thing — and the two would part company the day a
+hallmark constant is corrected. `ValuationSettings` therefore returns the complete sheet with the
+fallbacks filled in and takes the complete sheet back, rather than patching rows.
+
+Both verbs are `TenantAdmin`, the read included: the buying milyem *is* the markup on every trade,
+and a seller who could read it could work out the shop's margin on their own tickets. The counter
+never needs it — pricing goes through `Valuations`, which resolves these server-side and returns a
+price.
+
 ### The fallback is the hallmark itself
 
 `ValuationRates` resolves both, and says what happens when a tenant has configured neither:

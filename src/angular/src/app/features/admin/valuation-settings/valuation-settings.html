@@ -1,0 +1,195 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4 pb-24 sm:pb-0">
+  <app-page-header
+    [title]="t('valuationSettings.title')"
+    [subtitle]="t('valuationSettings.subtitle')"
+    stackUntil="lg"
+  >
+    <ng-template #actions>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        outlined
+        [disabled]="saving()"
+        (click)="discard()"
+      >
+        <i class="pi pi-undo" aria-hidden="true"></i>
+        <span>{{ t('valuationSettings.discard') }}</span>
+      </button>
+      <button pButton type="button" [loading]="saving()" (click)="save()">
+        <i class="pi pi-check" aria-hidden="true"></i>
+        <span>{{ t('common.save') }}</span>
+      </button>
+    </ng-template>
+  </app-page-header>
+
+  <!-- Says out loud what an untouched sheet costs. A screen full of zeros looks configured; it is
+       the one state in which the shop earns nothing on metal. -->
+  <p-message severity="info" class="w-full">{{ t('valuationSettings.hint') }}</p-message>
+
+  @if (isError()) {
+    <p-message severity="error" class="w-full">{{ t('valuationSettings.loadError') }}</p-message>
+  } @else if (isLoading() && !scrapRates().length) {
+    <div class="flex flex-col gap-2">
+      @for (row of [1, 2, 3, 4, 5, 6]; track row) {
+        <p-skeleton height="4rem" />
+      }
+    </div>
+  } @else {
+    <!-- ── Scrap ─────────────────────────────────────────────────────────── -->
+    <section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
+      <header>
+        <h2 class="text-lg font-semibold">{{ t('valuationSettings.goldScrap') }}</h2>
+        <p class="text-muted-color text-sm">{{ t('valuationSettings.scrapHint') }}</p>
+      </header>
+
+      @for (rate of goldRates(); track rate.purity) {
+        <div class="border-surface flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-medium">{{ karatLabel(rate.purity) }}</span>
+            <span class="text-muted-color text-sm tabular-nums">
+              {{ t('valuationSettings.hallmark') }} {{ hallmark(rate.purity) }}‰
+            </span>
+          </div>
+
+          <!-- Two fields per row even at 375px: they are a pair and reading one without the other
+               is what makes a spread hard to check. -->
+          <div class="grid grid-cols-2 gap-2">
+            <div class="flex flex-col gap-1">
+              <label [for]="'buy-' + rate.purity" class="text-muted-color text-xs">
+                {{ t('valuationSettings.buyFineness') }}
+              </label>
+              <p-inputnumber
+                [inputId]="'buy-' + rate.purity"
+                [(ngModel)]="rate.buyFineness"
+                [minFractionDigits]="3"
+                [maxFractionDigits]="4"
+                [min]="0"
+                [max]="1"
+                [locale]="locale"
+                fluid
+              />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label [for]="'sell-' + rate.purity" class="text-muted-color text-xs">
+                {{ t('valuationSettings.sellFineness') }}
+              </label>
+              <p-inputnumber
+                [inputId]="'sell-' + rate.purity"
+                [(ngModel)]="rate.sellFineness"
+                [minFractionDigits]="3"
+                [maxFractionDigits]="4"
+                [min]="0"
+                [max]="1"
+                [locale]="locale"
+                fluid
+              />
+            </div>
+          </div>
+        </div>
+      }
+    </section>
+
+    <section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
+      <h2 class="text-lg font-semibold">{{ t('valuationSettings.silverScrap') }}</h2>
+
+      @for (rate of silverRates(); track rate.purity) {
+        <div class="border-surface flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-medium">{{ karatLabel(rate.purity) }}</span>
+            <span class="text-muted-color text-sm tabular-nums">
+              {{ t('valuationSettings.hallmark') }} {{ hallmark(rate.purity) }}‰
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="flex flex-col gap-1">
+              <label [for]="'buy-' + rate.purity" class="text-muted-color text-xs">
+                {{ t('valuationSettings.buyFineness') }}
+              </label>
+              <p-inputnumber
+                [inputId]="'buy-' + rate.purity"
+                [(ngModel)]="rate.buyFineness"
+                [minFractionDigits]="3"
+                [maxFractionDigits]="4"
+                [min]="0"
+                [max]="1"
+                [locale]="locale"
+                fluid
+              />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label [for]="'sell-' + rate.purity" class="text-muted-color text-xs">
+                {{ t('valuationSettings.sellFineness') }}
+              </label>
+              <p-inputnumber
+                [inputId]="'sell-' + rate.purity"
+                [(ngModel)]="rate.sellFineness"
+                [minFractionDigits]="3"
+                [maxFractionDigits]="4"
+                [min]="0"
+                [max]="1"
+                [locale]="locale"
+                fluid
+              />
+            </div>
+          </div>
+        </div>
+      }
+    </section>
+
+    <!-- ── Coins ─────────────────────────────────────────────────────────── -->
+    <section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
+      <header>
+        <h2 class="text-lg font-semibold">{{ t('valuationSettings.coinPremiums') }}</h2>
+        <p class="text-muted-color text-sm">{{ t('valuationSettings.coinHint') }}</p>
+      </header>
+
+      @for (coin of coinPremiums(); track coin.goldCoinId) {
+        <div class="border-surface flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-medium">{{ coinName(coin.code) }}</span>
+            <span class="text-muted-color text-sm tabular-nums">
+              {{ coin.gramWeight }} {{ t('valuable.grams') }}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="flex flex-col gap-1">
+              <label [for]="'coin-buy-' + coin.goldCoinId" class="text-muted-color text-xs">
+                {{ t('valuationSettings.buyPremium') }}
+              </label>
+              <p-inputnumber
+                [inputId]="'coin-buy-' + coin.goldCoinId"
+                [(ngModel)]="coin.buyPremiumPercent"
+                suffix="%"
+                [minFractionDigits]="2"
+                [maxFractionDigits]="2"
+                [min]="-100"
+                [max]="100"
+                [locale]="locale"
+                fluid
+              />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label [for]="'coin-sell-' + coin.goldCoinId" class="text-muted-color text-xs">
+                {{ t('valuationSettings.sellPremium') }}
+              </label>
+              <p-inputnumber
+                [inputId]="'coin-sell-' + coin.goldCoinId"
+                [(ngModel)]="coin.sellPremiumPercent"
+                suffix="%"
+                [minFractionDigits]="2"
+                [maxFractionDigits]="2"
+                [min]="-100"
+                [max]="100"
+                [locale]="locale"
+                fluid
+              />
+            </div>
+          </div>
+        </div>
+      }
+    </section>
+  }
+</div>
