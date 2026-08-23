@@ -20,6 +20,7 @@ import type {
   PaginatedListOfVaultMovementDto,
   RecordVaultMovementCommand,
   UpdateVaultCommand,
+  VaultOptionDto,
   VaultSummaryDto,
   VaultUserDto,
 } from '../models';
@@ -151,6 +152,38 @@ export class VaultsService {
     }
 
     return this.http.get<TData>(`/api/Vaults/mine`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * @summary Every open drawer this user could address, names only
+   */
+  getVaultOptions<TData = VaultOptionDto[]>(options?: HttpClientBodyOptions): Observable<TData>;
+  getVaultOptions<TData = VaultOptionDto[]>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getVaultOptions<TData = VaultOptionDto[]>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getVaultOptions<TData = VaultOptionDto[]>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Vaults/options`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Vaults/options`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/Vaults/options`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

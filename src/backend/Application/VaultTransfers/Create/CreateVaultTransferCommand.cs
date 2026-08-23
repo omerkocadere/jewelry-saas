@@ -1,0 +1,227 @@
+using KuyumSmart.Application.VaultTransfers.Common;
+using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Notifications;
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
+
+namespace KuyumSmart.Application.VaultTransfers.Create;
+
+/// <summary>One valuable to move, and how much of it.</summary>
+public sealed record VaultTransferLine(
+    ValuableKind Kind,
+    SettlementUnit? Currency,
+    Karat? Purity,
+    int? GoldCoinId,
+    decimal Quantity
+)
+{
+    internal ValuableRef Asset => ValuableRef.From(Kind, Currency, Purity, GoldCoinId);
+}
+
+/// <summary>
+/// Moves value from one drawer to another.
+/// </summary>
+/// <param name="OccurredAt">
+/// When the value physically changed hands. Defaults to now — a manager entering last night's handover
+/// in the morning needs it dated last night, or both drawers' day totals are wrong forever.
+/// </param>
+/// <remarks>
+/// <b>The value leaves the source drawer here, whatever the approval mode.</b> Under a mode that needs
+/// no approval it lands in the target in the same transaction; under one that does, it waits in
+/// transit. Either way the source is emptied at once, because a jeweler who has taken two çeyrek out of
+/// the safe no longer has them in the safe.
+/// </remarks>
+public sealed record CreateVaultTransferCommand(
+    int SourceVaultId,
+    int TargetVaultId,
+    IReadOnlyList<VaultTransferLine> Items,
+    DateTimeOffset? OccurredAt,
+    string? Description
+) : ICommand<int>, ITenantScoped;
+
+internal sealed class CreateVaultTransferCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    IUserManager userManager,
+    INotificationEventBus notificationEventBus,
+    TimeProvider timeProvider
+) : ICommandHandler<CreateVaultTransferCommand, int>
+{
+    public async Task<Result<int>> Handle(CreateVaultTransferCommand request, CancellationToken cancellationToken)
+    {
+        if (request.SourceVaultId == request.TargetVaultId)
+            return Result.Failure<int>(VaultTransferErrors.SameVault);
+
+        var mode = await ApprovalModeAsync(cancellationToken);
+
+        // A manager-only shop refuses a plain seller here rather than in a policy: the rule is a tenant
+        // setting, and a policy is compiled into the route for everyone.
+        if (!mode.AnySellerMayInitiate() && !currentUser.IsAnyAdmin && !currentUser.IsStockOfficer)
+            return Result.Failure<int>(VaultTransferErrors.PermissionRequired);
+
+        // The caller has to be able to work the drawer the value leaves. Reaching the target is not
+        // required — under an approval mode the receiving side is by definition somebody else.
+        var sourceResult = await VaultAccess.FindWritableAsync(
+            context,
+            currentUser,
+            request.SourceVaultId,
+            cancellationToken
+        );
+        if (sourceResult.IsFailure)
+            return Result.Failure<int>(sourceResult.Error);
+
+        var target = await context.Vaults.FirstOrDefaultAsync(v => v.Id == request.TargetVaultId, cancellationToken);
+        if (target is null)
+            return Result.Failure<int>(VaultErrors.NotFound(request.TargetVaultId));
+
+        if (!target.IsActive)
+            return Result.Failure<int>(VaultErrors.Inactive);
+
+        var source = sourceResult.Value;
+
+        if (source.StoreId != target.StoreId)
+            return Result.Failure<int>(VaultTransferErrors.CrossStore);
+
+        var assets = request.Items.Select(i => i.Asset).ToList();
+
+        if (assets.Distinct().Count() != assets.Count)
+            return Result.Failure<int>(VaultTransferErrors.DuplicateAsset);
+
+        // The validator has checked every line's shape; this catches the one thing it cannot — a coin
+        // id that is well-formed and names nothing, which would put a row in the target drawer that no
+        // count sheet can ever resolve.
+        var coinIds = assets.Where(a => a.Kind == ValuableKind.GoldCoin).Select(a => a.GoldCoinId!.Value).ToList();
+        if (coinIds.Count > 0)
+        {
+            var known = await context.GoldCoins.CountAsync(c => coinIds.Contains(c.Id), cancellationToken);
+            if (known != coinIds.Distinct().Count())
+                return Result.Failure<int>(ValuableErrors.CoinNotFound(coinIds[0]));
+        }
+
+        var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
+        var needsApproval = mode.NeedsApproval();
+
+        var recipientIds = await VaultTransferAudience.RecipientsAsync(
+            context,
+            userManager,
+            request.SourceVaultId,
+            request.TargetVaultId,
+            currentUser.UserId,
+            cancellationToken
+        );
+
+        // Names for the payload are read here, while both drawers are in hand.
+        var sourceName = source.Name;
+        var targetName = target.Name;
+
+        var written = await context.ExecuteInTransactionAsync(
+            ct => WriteAsync(request, occurredAt, needsApproval, recipientIds, sourceName, targetName, ct),
+            cancellationToken
+        );
+
+        if (written.IsFailure)
+            return Result.Failure<int>(written.Error);
+
+        // After the commit, never inside it: the execution strategy replays a transient failure, and a
+        // publish inside the delegate would ring every phone twice for one transfer.
+        VaultTransferAudience.Publish(
+            notificationEventBus,
+            written.Value.Rows,
+            written.Value.Type,
+            written.Value.Payload
+        );
+
+        return Result.Success(written.Value.TransferId);
+    }
+
+    /// <summary>
+    /// Everything is loaded and written in here.
+    /// </summary>
+    /// <remarks>
+    /// <c>ExecuteInTransactionAsync</c> clears the change tracker before each attempt, so an entity
+    /// read outside it is detached by the time this runs — and detachment is asymmetric: rows this
+    /// method <c>Add</c>s still save, while every <i>mutation</i> writes nothing at all, silently. The
+    /// drawer balances this touches are mutations, so they are loaded by <c>VaultPosting</c> from
+    /// inside.
+    /// </remarks>
+    private async Task<Result<(int TransferId, List<Notification> Rows, string Payload, NotificationType Type)>> WriteAsync(
+        CreateVaultTransferCommand request,
+        DateTimeOffset occurredAt,
+        bool needsApproval,
+        IReadOnlyList<int> recipientIds,
+        string sourceName,
+        string targetName,
+        CancellationToken cancellationToken
+    )
+    {
+        var transfer = VaultTransfer.Start(
+            request.SourceVaultId,
+            request.TargetVaultId,
+            occurredAt,
+            request.Description?.Trim(),
+            [.. request.Items.Select(i => VaultTransferItem.Create(i.Asset, i.Quantity))],
+            needsApproval
+        );
+
+        context.VaultTransfers.Add(transfer);
+
+        // Saved before the movements so the transfer has an id: every movement points back at it, and
+        // a movement whose SourceId is zero is one no cancellation can ever find to reverse.
+        await context.SaveChangesAsync(cancellationToken);
+
+        var posted = await VaultTransferPosting.PostAsync(
+            context,
+            transfer,
+            currentUser,
+            VaultTransferPosting.Leg.OutOfSource,
+            occurredAt,
+            cancellationToken
+        );
+        if (posted.IsFailure)
+            return Result.Failure<(int, List<Notification>, string, NotificationType)>(posted.Error);
+
+        if (!needsApproval)
+        {
+            var landed = await VaultTransferPosting.PostAsync(
+                context,
+                transfer,
+                currentUser,
+                VaultTransferPosting.Leg.IntoTarget,
+                occurredAt,
+                cancellationToken
+            );
+            if (landed.IsFailure)
+                return Result.Failure<(int, List<Notification>, string, NotificationType)>(landed.Error);
+        }
+
+        var type = needsApproval ? NotificationType.VaultTransferCreated : NotificationType.VaultTransferApproved;
+
+        var (rows, payload) = VaultTransferAudience.Build(
+            recipientIds,
+            type,
+            transfer,
+            sourceName,
+            targetName,
+            currentUser.FullName
+        );
+
+        context.Notifications.AddRange(rows);
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        return Result.Success((transfer.Id, rows, payload, type));
+    }
+
+    private async Task<VaultTransferApprovalMode> ApprovalModeAsync(CancellationToken cancellationToken)
+    {
+        var mode = await context
+            .TenantSettings.AsNoTracking()
+            .Select(s => (VaultTransferApprovalMode?)s.VaultTransferApprovalMode)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // No settings row yet: the stricter of the two immediate modes, never the looser. A shop that
+        // has never opened the setting has not decided that any seller may move its metal.
+        return mode ?? VaultTransferApprovalMode.RequirePermission;
+    }
+}

@@ -2,6 +2,7 @@ using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.CreateVault;
 using KuyumSmart.Application.Vaults.GetMyVaults;
 using KuyumSmart.Application.Vaults.GetVaultMovements;
+using KuyumSmart.Application.Vaults.GetVaultOptions;
 using KuyumSmart.Application.Vaults.GetVaults;
 using KuyumSmart.Application.Vaults.GetVaultSummary;
 using KuyumSmart.Application.Vaults.GetVaultUsers;
@@ -31,6 +32,10 @@ public sealed class Vaults : IEndpointGroup
         var admin = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         counter.MapGet(GetMyVaults, "mine").Produces<IReadOnlyList<VaultSummaryDto>>(StatusCodes.Status200OK);
+
+        // Names only, for a picker. Not behind the admin policy: a seller starting a transfer has to
+        // name the drawer at the other end, which is by definition one they are not assigned to.
+        counter.MapGet(GetVaultOptions, "options").Produces<IReadOnlyList<VaultOptionDto>>(StatusCodes.Status200OK);
 
         counter
             .MapGet(GetVaultSummary, "{vaultId:int}")
@@ -77,6 +82,13 @@ public sealed class Vaults : IEndpointGroup
     private static async Task<IResult> GetMyVaults(ISender sender)
     {
         var result = await sender.Send(new GetMyVaultsQuery());
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Every open drawer this user could address, names only")]
+    private static async Task<IResult> GetVaultOptions(ISender sender)
+    {
+        var result = await sender.Send(new GetVaultOptionsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

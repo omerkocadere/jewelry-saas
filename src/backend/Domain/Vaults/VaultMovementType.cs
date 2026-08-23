@@ -37,13 +37,15 @@ public enum VaultMovementType
     Withdrawal = 9,
 
     /// <summary>
-    /// Undoes a movement a cancelled document wrote. Goes either way.
+    /// Undoes a movement a cancelled document or a refused transfer wrote. Goes either way.
     /// </summary>
     /// <remarks>
     /// A cancellation never deletes: the original stays and this joins it, so the drawer can still be
     /// reconstructed for any moment. Its own type rather than the opposite of the original, because
     /// reversing a tender by writing a <see cref="SaleItemOut"/> would put a sale's worth of metal on
-    /// the day's outgoing total that no customer ever took.
+    /// the day's outgoing total that no customer ever took — and returning a refused transfer as a
+    /// <see cref="TransferIn"/> would credit the source drawer with receiving value it never sent
+    /// anywhere.
     /// </remarks>
     Reversal = 10,
 }

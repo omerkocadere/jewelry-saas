@@ -18,8 +18,8 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { SETTLEMENT_UNITS } from '@shared/valuables/settlement';
-import { GOLD_KARATS, GoldCoinCatalog, isCountedInPieces, SILVER_KARATS, VALUABLE_KINDS } from '@shared/valuables/valuable';
+import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
+import { isCountedInPieces, needsCoin, needsCurrency } from '@shared/valuables/valuable';
 
 /**
  * What a person may record against a drawer by hand. Everything else — a tender, a transfer, a count
@@ -28,9 +28,6 @@ import { GOLD_KARATS, GoldCoinCatalog, isCountedInPieces, SILVER_KARATS, VALUABL
  */
 const RECORDABLE_TYPES: VaultMovementType[] = ['OpeningBalance', 'Deposit', 'Withdrawal', 'Expense'];
 
-/** The currencies cash can be. A metal unit is not a banknote. */
-const CASH_CURRENCIES = SETTLEMENT_UNITS.filter((u) => u !== 'PureGoldGram' && u !== 'PureSilverGram');
-
 /**
  * Record one movement against a drawer: what it started with, money in, money out, or something the
  * shop spent.
@@ -38,18 +35,14 @@ const CASH_CURRENCIES = SETTLEMENT_UNITS.filter((u) => u !== 'PureGoldGram' && u
  * The quantity is always a positive magnitude — direction comes from what kind of movement it is,
  * never from a minus sign. That is the drawer's own rule, and it is enforced here because a sign
  * typed into a box is the easiest way to invent metal that is not there.
- *
- * The valuable is picked in two steps, kind then detail, because at 375 px one flat list of every
- * currency, karat and coin is a list nobody can hit with a thumb.
  */
 @Component({
   selector: 'app-vault-movement-dialog',
-  imports: [AppDialog, DatePicker, FloatLabel, InputNumber, Select, Textarea, SIGNAL_FORM],
+  imports: [AppDialog, DatePicker, FloatLabel, InputNumber, Select, Textarea, ValuablePicker, SIGNAL_FORM],
   templateUrl: './vault-movement-dialog.html',
 })
 export class VaultMovementDialog {
   private readonly api = inject(VaultsService);
-  private readonly catalog = inject(GoldCoinCatalog);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
@@ -71,15 +64,11 @@ export class VaultMovementDialog {
     }),
   });
 
-  // ── What the second step asks for, given the first ───────────────
   protected readonly kind = computed(() => this.draft().kind);
-  protected readonly needsCurrency = computed(() => this.kind() === 'Cash');
-  protected readonly needsCoin = computed(() => this.kind() === 'GoldCoin');
-  protected readonly needsPurity = computed(() => !this.needsCurrency() && !this.needsCoin());
 
   /** Pieces for a coin, grams for anything weighed, money for cash — drives the input's suffix. */
   protected readonly quantityLabel = computed(() => {
-    if (this.needsCurrency()) return this.t('valuable.amount');
+    if (needsCurrency(this.kind())) return this.t('valuable.amount');
 
     return isCountedInPieces(this.kind()) ? this.t('valuable.pieces') : this.t('valuable.grams');
   });
@@ -87,29 +76,8 @@ export class VaultMovementDialog {
   /** Coins are whole things. Half a çeyrek is not a thing a drawer can hold. */
   protected readonly quantityFractionDigits = computed(() => (isCountedInPieces(this.kind()) ? 0 : 2));
 
-  // ── Options ──────────────────────────────────────────────────────
   protected readonly typeOptions = computed(() =>
     RECORDABLE_TYPES.map((value) => ({ value, label: this.t(`vault.movementType.${value}`) })),
-  );
-
-  protected readonly kindOptions = computed(() =>
-    VALUABLE_KINDS.map((value) => ({ value, label: this.t(`valuable.kind.${value}`) })),
-  );
-
-  protected readonly currencyOptions = computed(() =>
-    CASH_CURRENCIES.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
-  );
-
-  protected readonly purityOptions = computed(() => {
-    const karats = this.kind() === 'ScrapSilver' ? SILVER_KARATS : GOLD_KARATS;
-
-    return karats.map((value) => ({ value, label: value }));
-  });
-
-  // selectableCoins, not coins: a retired coin must still resolve its name on an existing drawer
-  // row, but offering it here would book a new one against a price nobody quotes.
-  protected readonly coinOptions = computed(() =>
-    this.catalog.selectableCoins().map((coin) => ({ value: coin.id, label: this.t(`goldCoin.${coin.code}`) })),
   );
 
   protected readonly movementForm = form(
@@ -127,7 +95,7 @@ export class VaultMovementDialog {
       //
       // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
       // bare conditional validate turns the select red the moment the dialog opens on a coin.
-      requiredWhen(path.goldCoinId, () => this.needsCoin(), 'coinRequired');
+      requiredWhen(path.goldCoinId, () => needsCoin(this.kind()), 'coinRequired');
     },
     {
       submission: {

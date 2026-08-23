@@ -10,6 +10,8 @@ import { adminGuard } from '@core/auth/admin.guard';
  * No guard on the drawer screens themselves: every tenant role reaches them, which is the same line
  * the backend draws. Which drawers a seller actually sees is settled server-side from `VaultUser` —
  * a many-to-many assignment that cannot ride in a claim, so no route guard could answer it anyway.
+ * That covers transfers and counts too: who may start, accept or count is decided from that table,
+ * and the tenant's own approval mode, neither of which a route can read.
  */
 export const vaultsRoutes: Routes = [
   {
@@ -18,11 +20,26 @@ export const vaultsRoutes: Routes = [
     title: 'myVaults',
   },
   {
-    // Before `:id`, or "manage" is read as a vault id.
+    // Every literal path goes before `:id`, or it is read as a vault id.
     path: 'manage',
     canMatch: [adminGuard],
     loadComponent: () => import('./vault-list/vault-list').then((m) => m.VaultList),
     title: 'vaultManagement',
+  },
+  {
+    path: 'transfers',
+    loadComponent: () => import('./transfers/transfer-list/transfer-list').then((m) => m.TransferList),
+    title: 'vaultTransfers',
+  },
+  {
+    path: 'transfers/:id',
+    loadComponent: () => import('./transfers/transfer-detail/transfer-detail').then((m) => m.TransferDetail),
+    title: 'vaultTransfer',
+  },
+  {
+    path: 'counts',
+    loadComponent: () => import('./counts/count-screen/count-screen').then((m) => m.CountScreen),
+    title: 'vaultCounts',
   },
   {
     path: ':id',

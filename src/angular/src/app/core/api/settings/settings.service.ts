@@ -17,6 +17,7 @@ import type {
   UpdateAllowPublicProductsCommand,
   UpdateTenantCurrencyCommand,
   UpdateTenantLabelDefaultsCommand,
+  UpdateVaultTransferApprovalCommand,
 } from '../models';
 
 interface HttpClientOptions {
@@ -220,5 +221,55 @@ export class SettingsService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
+  }
+  /**
+   * @summary Set how much approval moving value between the shop's own drawers needs
+   */
+  updateVaultTransferApproval<TData = void>(
+    updateVaultTransferApprovalCommand: UpdateVaultTransferApprovalCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateVaultTransferApproval<TData = void>(
+    updateVaultTransferApprovalCommand: UpdateVaultTransferApprovalCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateVaultTransferApproval<TData = void>(
+    updateVaultTransferApprovalCommand: UpdateVaultTransferApprovalCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateVaultTransferApproval<TData = void>(
+    updateVaultTransferApprovalCommand: UpdateVaultTransferApprovalCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+        `/api/Settings/vault-transfer-approval`,
+        updateVaultTransferApprovalCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+        `/api/Settings/vault-transfer-approval`,
+        updateVaultTransferApprovalCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.put<TData>(
+      `/api/Settings/vault-transfer-approval`,
+      updateVaultTransferApprovalCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
   }
 }

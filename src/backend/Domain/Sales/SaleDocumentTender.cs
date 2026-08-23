@@ -17,7 +17,7 @@ namespace KuyumSmart.Domain.Sales;
 /// </remarks>
 public sealed class SaleDocumentTender : BaseEntity<int>
 {
-    public int SaleDocumentId { get; private set; }
+    public int SaleDocumentId { get; }
 
     public TenderKind TenderKind { get; private set; }
 

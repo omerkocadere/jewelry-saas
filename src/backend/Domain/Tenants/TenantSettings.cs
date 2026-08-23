@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Vaults;
+
 namespace KuyumSmart.Domain.Tenants;
 
 /// <summary>
@@ -42,6 +44,18 @@ public class TenantSettings : BaseAuditableEntity<int>, ITenantEntity
     /// </list>
     /// </summary>
     public string? LabelZplTemplate { get; set; }
+
+    /// <summary>
+    /// How much ceremony this shop wants around moving value between its own drawers.
+    /// </summary>
+    /// <remarks>
+    /// Defaults to <see cref="VaultTransferApprovalMode.RequirePermission"/>: a two-drawer shop is two
+    /// drawers behind one counter, and a mode that makes the same person tap twice is one nobody takes
+    /// seriously by the third day. A shop with a safe in the back and seven drawers out front turns on
+    /// <see cref="VaultTransferApprovalMode.RequireApproval"/> and gets the bank-teller handover.
+    /// </remarks>
+    public VaultTransferApprovalMode VaultTransferApprovalMode { get; set; } =
+        VaultTransferApprovalMode.RequirePermission;
 
     // ============================================================
     // Foreign Key & Navigation

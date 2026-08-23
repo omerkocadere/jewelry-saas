@@ -49,6 +49,25 @@ export function isWeighed(kind: ValuableKind): boolean {
 }
 
 /**
+ * Which second step a kind needs — exactly one of the three, always.
+ *
+ * Mirrors `ValuableRef.IsValid()`. Kept here rather than in each picker because a screen that got it
+ * wrong would offer 22-karat lira, and the only thing that says so is a 400 after the seller has
+ * filled the rest of the form in.
+ */
+export function needsCurrency(kind: ValuableKind): boolean {
+  return kind === 'Cash';
+}
+
+export function needsCoin(kind: ValuableKind): boolean {
+  return kind === 'GoldCoin';
+}
+
+export function needsPurity(kind: ValuableKind): boolean {
+  return !needsCurrency(kind) && !needsCoin(kind);
+}
+
+/**
  * The minted-coin catalog, fetched once and shared.
  *
  * `providedIn: 'root'` rather than per-component: the drawer list, the drawer card and the movement

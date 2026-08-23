@@ -4,8 +4,8 @@ export const environment: Environment = {
   production: false,
   // The tunnel, not localhost: dev is tested from a phone (QR scan, mobile AI Studio), and a device
   // on the tunnel would resolve `localhost` to itself. Swap only for a browser-only session.
-  apiUrl: 'https://api.kuyumsmart.com',
   // apiUrl: 'http://localhost:5122',
+  apiUrl: 'https://api.kuyumsmart.com',
   // Cloudflare's official Turnstile test site key — always passes, dev-only. Never use in production.
   turnstileSiteKey: '1x00000000000000000000AA',
   // Self-registration is closed (sales-led onboarding) — keep in sync with backend Registration:Enabled.

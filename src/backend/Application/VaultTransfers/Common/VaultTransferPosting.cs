@@ -1,0 +1,84 @@
+using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Vaults;
+
+namespace KuyumSmart.Application.VaultTransfers.Common;
+
+/// <summary>
+/// Writes one leg of a transfer into a drawer.
+/// </summary>
+/// <remarks>
+/// <para>Three legs, one implementation. The alternative — a create handler, an approve handler and a
+/// reject handler each building their own movements — is three places for the direction to be got
+/// wrong, and a wrong direction here does not fail: it produces a drawer balance that is a perfectly
+/// valid number and wrong, which the next morning's count is the first thing to notice.</para>
+///
+/// <para><b>A refused transfer comes back as a <see cref="VaultMovementType.Reversal"/>, not a
+/// <see cref="VaultMovementType.TransferIn"/>.</b> The value never arrived anywhere, and crediting the
+/// source drawer with receiving it would put a transfer's worth of metal on the day's incoming total
+/// that no drawer ever sent.</para>
+/// </remarks>
+internal static class VaultTransferPosting
+{
+    internal enum Leg
+    {
+        /// <summary>Leaves the source. Written when the transfer is created, whatever the mode.</summary>
+        OutOfSource,
+
+        /// <summary>Lands in the target. Written when it is accepted — or at once, under a mode that needs no approval.</summary>
+        IntoTarget,
+
+        /// <summary>Returns to the source, because it was refused or taken back.</summary>
+        BackToSource,
+    }
+
+    /// <returns>
+    /// <see cref="VaultErrors.InsufficientQuantity"/> when the source drawer no longer holds enough.
+    /// That is an ordinary state at the counter — a seller spent the cash between starting the
+    /// transfer and someone accepting it — and it is a 409, not a bad request.
+    /// </returns>
+    public static async Task<Result> PostAsync(
+        IApplicationDbContext context,
+        VaultTransfer transfer,
+        ICurrentUser actor,
+        Leg leg,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken
+    )
+    {
+        var (vaultId, movementType, direction) = leg switch
+        {
+            Leg.OutOfSource => (transfer.SourceVaultId, VaultMovementType.TransferOut, (VaultDirection?)null),
+            Leg.IntoTarget => (transfer.TargetVaultId, VaultMovementType.TransferIn, null),
+            _ => (transfer.SourceVaultId, VaultMovementType.Reversal, VaultDirection.In),
+        };
+
+        var movementContext = new VaultMovementContext(
+            occurredAt,
+            actor.UserId,
+            // Snapshotted, not joined: the drawer's history has to keep reading correctly after the
+            // seller leaves and their user row is soft-deleted.
+            actor.FullName,
+            VaultSourceKind.VaultTransfer,
+            transfer.Id,
+            Description: transfer.Description
+        );
+
+        foreach (var item in transfer.Items)
+        {
+            var movement = VaultMovement.Create(
+                vaultId,
+                item.Asset,
+                item.Quantity,
+                movementType,
+                movementContext,
+                direction
+            );
+
+            var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+            if (posted.IsFailure)
+                return posted;
+        }
+
+        return Result.Success();
+    }
+}

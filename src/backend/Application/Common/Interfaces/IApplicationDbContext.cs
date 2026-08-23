@@ -71,6 +71,10 @@ public interface IApplicationDbContext
     DbSet<VaultUser> VaultUsers { get; }
     DbSet<VaultBalance> VaultBalances { get; }
     DbSet<VaultMovement> VaultMovements { get; }
+    DbSet<VaultTransfer> VaultTransfers { get; }
+    DbSet<VaultTransferItem> VaultTransferItems { get; }
+    DbSet<VaultCount> VaultCounts { get; }
+    DbSet<VaultCountLine> VaultCountLines { get; }
 
     // Sales (fiş) — the counter document that moves those drawers and that ledger
     DbSet<SaleDocument> SaleDocuments { get; }

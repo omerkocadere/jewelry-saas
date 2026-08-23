@@ -1,6 +1,6 @@
 # Customer & Current Account
 
-**Last Updated**: August 22, 2026
+**Last Updated**: August 23, 2026
 
 The customer card, the relationship kept around it, and the running account — cari hesap — that
 records what the customer owes the shop or the shop owes them, in lira and in grams of fine gold at
@@ -44,9 +44,11 @@ lose a movement.
 **One entry and the balance it moved are written in one `SaveChanges`.** They are the same fact, and
 a balance surviving without the movement that explains it is what the ledger promises cannot happen.
 
-Deliberately not built yet: the drawer a collection physically passes through (`VaultId` is recorded
-but unenforced) and the sale document that will post `Sale`/`Purchase` entries. Both post **to** this
-ledger rather than replacing it.
+A completed fiş posts its residual here as a `Sale` or `Purchase` entry — see
+[POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md); the document posts **to** this ledger rather than
+replacing it. Still deliberately not built: the drawer a hand-entered collection physically passes
+through. `VaultId` is recorded on the entry but nothing posts a matching drawer movement, so cash
+taken over the counter against a debt does not yet show up in the till.
 
 ---
 

@@ -1,0 +1,128 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('vaultTransfer.new')"
+  [busy]="transferForm().submitting()"
+  submitFor="vaultTransferForm"
+  [submitLabel]="t('vaultTransfer.start')"
+  [submitDisabled]="!canSubmit()"
+  width="max-w-lg"
+>
+  <form id="vaultTransferForm" [formRoot]="transferForm" class="mt-2 flex flex-col gap-4">
+    <!-- Stacked on a phone, side by side from `sm`. Two selects on one 375 px row is two selects
+         nobody can read the labels of. -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="transferSource"
+            [formField]="transferForm.sourceVaultId"
+            [options]="sourceOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="transferSource">{{ t('vaultTransfer.sourceVault') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="transferForm.sourceVaultId" [label]="t('vaultTransfer.sourceVault')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="transferTarget"
+            [formField]="transferForm.targetVaultId"
+            [options]="targetOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="transferTarget">{{ t('vaultTransfer.targetVault') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="transferForm.targetVaultId" [label]="t('vaultTransfer.targetVault')" />
+      </div>
+    </div>
+
+    <!-- What has been added so far, above the picker that adds to it: on a phone the list is what the
+         seller checks before tapping "gönder", so it must not sit below the fold. -->
+    @if (lines().length) {
+      <ul class="border-surface rounded-border divide-surface divide-y border">
+        @for (line of lines(); track line.label; let i = $index) {
+          <li class="flex items-center gap-2 p-2">
+            <span class="min-w-0 flex-1 truncate text-sm">{{ line.label }}</span>
+            <span class="shrink-0 text-sm font-medium tabular-nums">{{ line.quantityLabel }}</span>
+            <button
+              pButton
+              type="button"
+              iconOnly
+              severity="danger"
+              [text]="true"
+              [attr.aria-label]="t('common.remove') + ' ' + line.label"
+              (click)="removeLine(i)"
+            >
+              <i class="pi pi-times" aria-hidden="true"></i>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    <div class="border-surface rounded-border flex flex-col gap-4 border border-dashed p-3">
+      <app-valuable-picker
+        idPrefix="transfer"
+        [kind]="transferForm.kind"
+        [currency]="transferForm.currency"
+        [purity]="transferForm.purity"
+        [goldCoinId]="transferForm.goldCoinId"
+        [selectedKind]="kind()"
+      />
+
+      <div class="flex items-start gap-2">
+        <!-- Not a field of the transfer — see the component. `standalone` is required, and not
+             cosmetic: an ngModel inside a <form> without it throws NG01352 and never writes back, so
+             the box paints the figure and the model stays empty. -->
+        <p-floatlabel variant="on" class="flex-1">
+          <p-inputnumber
+            inputId="transferQuantity"
+            [(ngModel)]="quantity"
+            [ngModelOptions]="{ standalone: true }"
+            mode="decimal"
+            [minFractionDigits]="quantityFractionDigits()"
+            [maxFractionDigits]="quantityFractionDigits()"
+            [min]="0"
+            [suffix]="' ' + quantityLabel()"
+            fluid
+          />
+          <label for="transferQuantity">{{ t('vault.quantity') }}</label>
+        </p-floatlabel>
+
+        <button pButton type="button" severity="secondary" (click)="addLine()">
+          <i class="pi pi-plus" aria-hidden="true"></i>
+          {{ t('common.add') }}
+        </button>
+      </div>
+
+      @if (addError(); as message) {
+        <p class="text-accent-error text-sm">{{ message }}</p>
+      }
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <textarea
+          pTextarea
+          id="transferDescription"
+          rows="2"
+          fluid
+          [autoResize]="true"
+          [formField]="transferForm.description"
+        ></textarea>
+        <label for="transferDescription">{{ t('vault.description') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="transferForm.description" [label]="t('vault.description')" />
+    </div>
+
+    <!-- A refusal that belongs to no single field — not enough in the source drawer, the two drawers
+         are in different stores, or this shop only lets a manager start one. -->
+    <app-field-error [field]="transferForm" />
+  </form>
+</app-dialog>

@@ -21,7 +21,7 @@ namespace KuyumSmart.Domain.Sales;
 /// </remarks>
 public sealed class SaleDocumentItem : BaseEntity<int>
 {
-    public int SaleDocumentId { get; private set; }
+    public int SaleDocumentId { get; }
 
     /// <summary>Set for a barcoded item; <c>null</c> for a valuable sold out of the drawer.</summary>
     public int? ProductId { get; private set; }

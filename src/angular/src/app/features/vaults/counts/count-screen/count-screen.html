@@ -1,0 +1,155 @@
+<div class="mx-auto flex max-w-3xl flex-col gap-4" [class.pb-28]="hasOpenCount()">
+  <app-page-header [title]="t('vaultCount.title')" [subtitle]="t('vaultCount.subtitle')" />
+
+  <p-floatlabel variant="on">
+    <p-select
+      inputId="countVault"
+      [(ngModel)]="vaultId"
+      [options]="vaultOptions()"
+      optionLabel="label"
+      optionValue="value"
+      fluid
+    />
+    <label for="countVault">{{ t('vault.vault') }}</label>
+  </p-floatlabel>
+
+  @if (isLoading()) {
+    <p-skeleton height="10rem" />
+  } @else if (!vaultOptions().length) {
+    <p-message severity="info">{{ t('vault.noneAssigned') }}</p-message>
+  } @else if (!hasOpenCount()) {
+    <div class="flex flex-col items-center justify-center gap-4 py-10">
+      <i class="pi pi-check-square text-muted-color text-5xl"></i>
+      <p class="text-muted-color max-w-sm text-center text-sm">{{ t('vaultCount.startHint') }}</p>
+      <button pButton type="button" [loading]="busy()" [disabled]="vaultId() === null" (click)="start()">
+        <i class="pi pi-play" aria-hidden="true"></i>
+        {{ t('vaultCount.start') }}
+      </button>
+    </div>
+  } @else if (count(); as sheet) {
+    <!-- The rule that decides whether a close corrects the drawer or empties it, said in words. It is
+         one keystroke between the two and nothing else on screen distinguishes them. -->
+    <p-message severity="info">{{ t('vaultCount.blankMeansUncounted') }}</p-message>
+
+    <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
+      @for (line of sheet.lines; track line.id) {
+        <li class="flex flex-col gap-2 p-3">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="min-w-0 truncate font-medium">{{ namer.label(line.asset) }}</span>
+            <span class="text-muted-color shrink-0 text-sm tabular-nums">
+              {{ t('vaultCount.expectedShort') }} {{ namer.quantity(line.asset, line.expectedQuantity) }}
+            </span>
+          </div>
+
+          <!-- Input and difference on one row: the seller types, glances right, moves on. Stacking
+               them would double the height of a twelve-row sheet on a 375 px screen. -->
+          <div class="flex items-center gap-3">
+            <p-inputnumber
+              [ngModel]="countedOf(line)"
+              (ngModelChange)="setCounted(line, $event)"
+              [inputId]="'countLine' + line.id"
+              mode="decimal"
+              [minFractionDigits]="fractionDigitsOf(line)"
+              [maxFractionDigits]="fractionDigitsOf(line)"
+              [min]="0"
+              [showClear]="true"
+              [placeholder]="t('vaultCount.notCounted')"
+              [attr.aria-label]="namer.label(line.asset)"
+              class="flex-1"
+              fluid
+            />
+
+            @if (differenceOf(line); as difference) {
+              <span
+                class="shrink-0 text-sm font-semibold tabular-nums"
+                [class.text-accent-error]="difference < 0"
+                [class.text-accent-success]="difference > 0"
+              >
+                {{ difference > 0 ? '+' : '' }}{{ difference | number: '1.0-2' }}
+              </span>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+
+    <button pButton type="button" severity="secondary" [text]="true" (click)="openLineDialog()">
+      <i class="pi pi-plus" aria-hidden="true"></i>
+      {{ t('vaultCount.addLine') }}
+    </button>
+
+    <!-- Sticky, because a twelve-row sheet pushes the close button below the fold and it is the whole
+         reason the screen exists. -->
+    <div class="bg-content border-surface fixed inset-x-0 bottom-0 z-10 border-t p-3">
+      <div class="mx-auto flex max-w-3xl flex-col gap-2">
+        <p class="text-muted-color text-center text-xs tabular-nums">
+          {{ t('vaultCount.progress', { counted: countedLineCount(), total: sheet.lines.length }) }}
+          @if (differingLineCount() > 0) {
+            · <span class="text-accent-error">{{ t('vaultCount.differing', { count: differingLineCount() }) }}</span>
+          }
+        </p>
+
+        <div class="flex gap-2">
+          <button
+            pButton
+            type="button"
+            severity="danger"
+            [outlined]="true"
+            [disabled]="busy()"
+            (click)="cancel()"
+          >
+            <i class="pi pi-times" aria-hidden="true"></i>
+            {{ t('vaultCount.cancel') }}
+          </button>
+          <button pButton type="button" severity="secondary" [disabled]="busy()" (click)="save()">
+            <i class="pi pi-save" aria-hidden="true"></i>
+            {{ t('common.save') }}
+          </button>
+          <button
+            pButton
+            type="button"
+            [loading]="busy()"
+            [disabled]="!canClose()"
+            class="flex-1"
+            (click)="closeSheet()"
+          >
+            <i class="pi pi-check" aria-hidden="true"></i>
+            {{ t('vaultCount.close') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (pastCounts().length) {
+    <section class="flex flex-col gap-2">
+      <h2 class="text-muted-color text-sm font-medium">{{ t('vaultCount.history') }}</h2>
+
+      <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
+        @for (past of pastCounts(); track past.id) {
+          <li class="flex items-center justify-between gap-2 p-3 text-sm">
+            <div class="min-w-0">
+              <p class="truncate">{{ past.closedAt ?? past.startedAt | date: 'dd.MM.yyyy HH:mm' }}</p>
+              <p class="text-muted-color truncate text-xs">
+                {{ past.startedBy.displayName || t('vaultTransfer.unknownUser') }} ·
+                {{ t('vaultCount.status.' + past.status) }}
+              </p>
+            </div>
+
+            <span class="shrink-0 tabular-nums" [class.text-accent-error]="past.differenceLineCount > 0">
+              {{ t('vaultCount.differing', { count: past.differenceLineCount }) }}
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>
+
+@if (hasOpenCount()) {
+  <app-count-line-dialog
+    [(visible)]="lineDialogVisible"
+    [countId]="activeCountId()"
+    (added)="onLineAdded()"
+  />
+}

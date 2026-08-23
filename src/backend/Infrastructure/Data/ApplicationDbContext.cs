@@ -92,6 +92,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<VaultUser> VaultUsers => Set<VaultUser>();
     public DbSet<VaultBalance> VaultBalances => Set<VaultBalance>();
     public DbSet<VaultMovement> VaultMovements => Set<VaultMovement>();
+    public DbSet<VaultTransfer> VaultTransfers => Set<VaultTransfer>();
+    public DbSet<VaultTransferItem> VaultTransferItems => Set<VaultTransferItem>();
+    public DbSet<VaultCount> VaultCounts => Set<VaultCount>();
+    public DbSet<VaultCountLine> VaultCountLines => Set<VaultCountLine>();
 
     // Sales (fiş) — the counter document that moves those drawers and that ledger
     public DbSet<SaleDocument> SaleDocuments => Set<SaleDocument>();

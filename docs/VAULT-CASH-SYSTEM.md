@@ -17,8 +17,10 @@ and the immutable history that explains what is in them.
 3. [The drawer's invariant](#the-drawers-invariant)
 4. [The Ledger](#the-ledger)
 5. [What totals and what does not](#what-totals-and-what-does-not)
-6. [Things that will bite](#things-that-will-bite)
-7. [Where things live](#where-things-live)
+6. [Moving value between drawers](#moving-value-between-drawers)
+7. [Counting a drawer](#counting-a-drawer)
+8. [Things that will bite](#things-that-will-bite)
+9. [Where things live](#where-things-live)
 
 ---
 
@@ -46,9 +48,9 @@ sale.
 and a balance surviving without the movement that explains it is what the ledger promises cannot
 happen.
 
-Deliberately not built yet: transfers between drawers, day-open/close counts, and the sale document
-whose tenders and items will post here. `VaultMovementType` and `VaultSourceKind` already name all
-three, so those phases add handlers rather than reshaping the ledger.
+Every writer into this ledger is now built — manual movements, the sale document
+([POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md)), transfers and counts. Each added handlers against the
+types `VaultMovementType` and `VaultSourceKind` already named; none reshaped the ledger.
 
 ---
 
@@ -150,6 +152,52 @@ on the movement.
 
 ---
 
+## Moving value between drawers
+
+**The value leaves the source drawer when the transfer is created, not when it is accepted.** A
+jeweler who has taken two çeyrek out of the safe and walked them to the front counter no longer has
+them in the safe. So `Pending` *is* in transit — the value is in neither drawer, and neither drawer's
+count should find it. That is the whole reason `VaultTransfer` exists rather than a movement pair, and
+it is what every screen, handler and status label has to keep saying.
+
+**How much approval a handover needs is a tenant setting**, `TenantSettings.VaultTransferApprovalMode`
+— a statement about how much the shop's staff are trusted, not a choice the person starting a transfer
+makes. Two of the three modes land the value at once and differ only in who may start one; only
+`RequireApproval` leaves it in transit, and only its transfers can be refused.
+
+**Both drawers must be in the same store.** Value crossing between branches is a physical journey
+somebody makes, and settling it as a drawer transfer would move metal between towns with one tap and
+no record of the trip.
+
+The reviewer is whoever works the **target** drawer, and never the person who started it — that is
+what the strict mode is for. Admins are exempt; they are who the rule is enforced on behalf of.
+
+---
+
+## Counting a drawer
+
+**The morning check and the evening close are the same operation.** Opening the day is a count whose
+expected figures happen to be yesterday's closing ones. Two entities for it would be two code paths
+for one act, one of which would eventually get the sign wrong.
+
+**An uncounted line is not a line counted as zero.** A drawer carries a dozen asset rows and a seller
+counts the ones that matter; reading the rest as zero writes off the whole drawer on the strength of
+what nobody looked at. `VaultCountLine.CountedQuantity` is null for "nobody looked" and `0` for "the
+seller looked and it was empty", the close acts on only the second, and the screen says so in words
+because the two are one keystroke apart.
+
+**The close settles against the live balance, never against the sheet's frozen expectation.** A sale
+can complete while a sheet is open; adjusting by the difference the sheet showed would undo that sale
+and leave the drawer holding what it held before the customer walked in. The point of a count is to
+leave the drawer holding what was physically counted, and only the live figure gets there — which is
+also why `AppliedDifference` is recorded rather than recomputed from `ExpectedQuantity`.
+
+**Closing writes `CountAdjustment` movements and never sets a balance directly.** A count is the
+operation most tempted to, and a quantity that changed with no movement explaining it is exactly what
+the ledger promises cannot happen.
+
+---
+
 ## Things that will bite
 
 - **EF adds `WHERE <col> IS NOT NULL` to a unique index over nullable columns**, and every
@@ -170,6 +218,18 @@ on the movement.
 - **`AssetKey` cannot be computed in SQL.** It is a switch over four columns, translatable only as a
   CASE chain nobody would keep in step with `ValuableRef`. Movement lists fill it after
   materialisation, from the one implementation.
+- **Returning a refused transfer as a `TransferIn` instead of a `Reversal`.** It balances, and it
+  credits the source drawer with receiving value it never sent anywhere — inflating the day's incoming
+  metal by the whole transfer. Same reasoning as a cancelled fiş; `VaultTransferPosting` is the one
+  place all three legs are built.
+- **One open count per drawer is a filtered unique index, not a handler check.** Two sheets open at
+  once are two people counting a moving target, and whichever closes second writes adjustments against
+  a balance the first already corrected. The handler checks too, but only so the caller reads a
+  sentence instead of a constraint violation — it loses the race, and losing it is fine.
+- **`ngModel` inside a `<form>` without `name` or `standalone` throws NG01352 and silently never writes
+  back.** The control paints the figure the user typed while the model stays empty, so the button that
+  reads it appears to do nothing. Any add-a-line control that is not a field of the surrounding form
+  needs `[ngModelOptions]="{ standalone: true }"`.
 - **Nothing here is cached except the coin catalog** (`CacheTags.GoldCoins`). Every drawer figure
   changes with each collection, sale and transfer, and one that is thirty seconds stale is one a seller
   will act on.
@@ -182,7 +242,9 @@ on the movement.
 | --- | --- |
 | Entities, sign convention, the negative guard, drawer totals | `Domain/Vaults/` |
 | The authorization rule, handlers, DTOs | `Application/Vaults/` (`Common/VaultAccess.cs` first) |
-| Routes and policies | `Api/Endpoints/Vaults.cs` |
+| Transfer handlers and the three posting legs | `Application/VaultTransfers/` |
+| Count handlers | `Application/VaultCounts/` |
+| Routes and policies | `Api/Endpoints/Vaults.cs`, `VaultTransfers.cs`, `VaultCounts.cs` |
 | Screens | `angular/src/app/features/vaults/` |
 | Tests | `Tests/Vaults/` |
 
@@ -190,6 +252,8 @@ The endpoint policies decide only which **kind** of operation a role may attempt
 reaches is `VaultAccess`, in the handler. Opening, closing and staffing a drawer is `TenantAdmin`;
 reading one and recording movements against it is open to any tenant role, because the seller at the
 counter is usually `StoreStaff` and a flow the person doing the job cannot complete is a broken flow.
+Who may *start* a transfer is not a policy either: it is the tenant's approval mode, and a policy
+compiled into the route would apply the strictest shop's rule to every shop.
 
 **The drawer screen renders the same cards at every width.** Not a mobile fallback: a drawer's
 contents are a handful of unlike rows — pieces, grams, lira — and a table of them needs a column per

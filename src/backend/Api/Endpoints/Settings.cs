@@ -3,6 +3,7 @@ using KuyumSmart.Application.Tenants.GetSettings;
 using KuyumSmart.Application.Tenants.UpdateAllowPublicProducts;
 using KuyumSmart.Application.Tenants.UpdateCurrency;
 using KuyumSmart.Application.Tenants.UpdateLabelDefaults;
+using KuyumSmart.Application.Tenants.UpdateVaultTransferApproval;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -36,6 +37,12 @@ public class Settings : IEndpointGroup
             .WithSummary("Update tenant default label type and sheet size")
             .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        groupBuilder
+            .MapPut(UpdateVaultTransferApproval, "vault-transfer-approval")
+            .WithSummary("Set how much approval moving value between the shop's own drawers needs")
+            .Produces(StatusCodes.Status204NoContent)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 
     private static async Task<IResult> GetSettings(ISender sender)
@@ -64,6 +71,15 @@ public class Settings : IEndpointGroup
     }
 
     private static async Task<IResult> UpdateLabelDefaults(ISender sender, UpdateTenantLabelDefaultsCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    private static async Task<IResult> UpdateVaultTransferApproval(
+        ISender sender,
+        UpdateVaultTransferApprovalCommand command
+    )
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

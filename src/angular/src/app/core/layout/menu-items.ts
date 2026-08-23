@@ -155,6 +155,18 @@ export function getMenuItems(
       routerLink: '/my-vault',
     },
     {
+      label: t('nav.vaultTransfers'),
+      icon: 'pi pi-arrows-h',
+      description: t('nav.desc.vaultTransfers'),
+      routerLink: '/my-vault/transfers',
+    },
+    {
+      label: t('nav.vaultCounts'),
+      icon: 'pi pi-check-square',
+      description: t('nav.desc.vaultCounts'),
+      routerLink: '/my-vault/counts',
+    },
+    {
       label: t('nav.kiosk'),
       icon: 'pi pi-qrcode',
       description: t('nav.desc.kiosk'),

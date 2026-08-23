@@ -69,6 +69,14 @@ public sealed record VaultDto(
     int AssignedUserCount
 );
 
+/// <summary>A drawer, as a picker lists it. Names only — never balances.</summary>
+/// <param name="IsAssigned">
+/// Whether the caller may work this drawer. Sent rather than filtered out, because the two ends of a
+/// transfer ask opposite questions of the same list: the source must be one of theirs, the target must
+/// not have to be.
+/// </param>
+public sealed record VaultOptionDto(int Id, string Name, string? Code, int StoreId, bool IsAssigned);
+
 /// <summary>A drawer with what is in it — the ⭐ "kasamda ne var" answer.</summary>
 /// <param name="TotalPureGoldGrams">
 /// Every gold row in the drawer reduced to fine grams and summed. The one figure that <i>can</i> be
