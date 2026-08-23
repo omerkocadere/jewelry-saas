@@ -121,7 +121,10 @@ export class ItemDialog {
     // not wipe a number they have already negotiated.
     effect(() => {
       const suggested = this.quote.value()?.unitPrice;
-      if (suggested === undefined || suggested === 0) return;
+
+      // undefined is "no answer yet"; null is an answer, and writing it leaves the field empty on
+      // purpose. A zero would let the piece leave the shop for nothing.
+      if (suggested === undefined) return;
 
       untracked(() => {
         if (this.itemForm.unitPrice().dirty()) return;

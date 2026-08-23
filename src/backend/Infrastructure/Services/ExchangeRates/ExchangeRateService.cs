@@ -96,6 +96,16 @@ public partial class ExchangeRateService(
         return result;
     }
 
+    /// <inheritdoc />
+    public async Task<Quote?> GetQuoteAsync(CurrencyCode symbol, CancellationToken cancellationToken = default)
+    {
+        // Same snapshot, same freshness window, same Harem-first preference as every other read. The
+        // only thing this adds is handing back both sides instead of one.
+        var rate = await GetPreferredRateAsync(symbol, cancellationToken);
+
+        return rate is null ? null : new Quote(rate.BuyingPrice, rate.SellingPrice, rate.Provider, rate.QueryDate);
+    }
+
     // -------------------------------------------------------------------------
     // Public API — Status check path (admin health dashboard)
     // -------------------------------------------------------------------------
@@ -251,12 +261,18 @@ public partial class ExchangeRateService(
         // The composite index IX_ExchangeRates_Provider_CurrencyCode_QueryDate covers the
         // PARTITION sort key and the range predicate, enabling efficient per-partition seeks.
         // [ExchangeRates] matches the EF convention table name; update here if ToTable() changes.
+        //
+        // EVERY mapped property of ExchangeRate must appear in both SELECT lists. FromSql materializes
+        // the entity, so a property missing from the projection throws "The required column 'X' was not
+        // present" — and the catch above turns that into every rate reading as Missing, which looks
+        // exactly like a dead feed rather than a query bug. Adding a column to the entity means adding
+        // it here too.
         var rows = await dbContext
             .ExchangeRates.FromSql(
                 $"""
-                SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate]
+                SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate], [SourceSymbol]
                 FROM (
-                    SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate],
+                    SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate], [SourceSymbol],
                         ROW_NUMBER() OVER (PARTITION BY [Provider], [CurrencyCode] ORDER BY [QueryDate] DESC, [Id] DESC) AS [_rn]
                     FROM [ExchangeRates]
                     WHERE [QueryDate] >= {cutoff}
@@ -446,12 +462,28 @@ public partial class ExchangeRateService(
 
     // Currency codes that are secondary/optional — invalid state is expected during off-hours
     // and should not trigger an Error alert.
+    //
+    // Every coin is on this list. A missing coin quote does not stop the counter: the seller types a
+    // price, which is the designed path and not an incident. Paging someone at 3am for a sarrafiye
+    // nobody is trading at 3am is how an Error log stops being read.
     private static readonly FrozenSet<CurrencyCode> s_secondaryCurrencyCodes = FrozenSet.ToFrozenSet([
         CurrencyCode.XAU_USD,
         CurrencyCode.XAU_EUR,
         CurrencyCode.XAG_USD,
         CurrencyCode.XAG_EUR,
         CurrencyCode.EUR_USD,
+        CurrencyCode.CEYREK_ESKI,
+        CurrencyCode.CEYREK_YENI,
+        CurrencyCode.YARIM_ESKI,
+        CurrencyCode.YARIM_YENI,
+        CurrencyCode.TAM_ESKI,
+        CurrencyCode.TAM_YENI,
+        CurrencyCode.ATA_ESKI,
+        CurrencyCode.ATA_YENI,
+        CurrencyCode.GREMSE_ESKI,
+        CurrencyCode.GREMSE_YENI,
+        CurrencyCode.BESIBIRLIK_ESKI,
+        CurrencyCode.BESIBIRLIK_YENI,
     ]);
 
     [LoggerMessage(LogLevel.Error, "Exchange rate invalid for {CurrencyCode}. Reason: {Reason}")]

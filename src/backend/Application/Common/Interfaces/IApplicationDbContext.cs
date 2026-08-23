@@ -64,7 +64,7 @@ public interface IApplicationDbContext
     // Valuables — the shared vocabulary for unbarcoded valuables (cash, coins, scrap, bullion)
     DbSet<GoldCoin> GoldCoins { get; }
     DbSet<TenantScrapRate> TenantScrapRates { get; }
-    DbSet<TenantCoinPremium> TenantCoinPremiums { get; }
+    DbSet<TenantCoinMargin> TenantCoinMargins { get; }
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     DbSet<Vault> Vaults { get; }

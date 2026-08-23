@@ -24,6 +24,11 @@ public sealed class GoldCoinConfiguration : IEntityTypeConfiguration<GoldCoin>
         // then omits false from the INSERT, so a row could never be created inactive. The C#
         // initializer carries the default instead — same rule as TenantSettings.AllowPublicProducts.
 
+        // Stored as its name, matching ExchangeRate.CurrencyCode — the two columns hold the same
+        // vocabulary and joining them by eye is what someone reading the table will do first.
+        // Nullable: reşat, hamit and anything a shop adds are quoted by nobody.
+        builder.Property(c => c.RateSymbol).HasConversion<string>().HasMaxLength(20);
+
         // Derived from GramWeight × Fineness — no column.
         builder.Ignore(c => c.PureGoldGrams);
 

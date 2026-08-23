@@ -4,22 +4,38 @@ namespace KuyumSmart.Domain.Valuables;
 
 /// <summary>What a valuable is worth, and how much fine metal it carries.</summary>
 /// <param name="UnitPrice">
-/// Agreed price for one unit — per gram, per coin, or per unit of foreign currency. Rounded to the
-/// minor unit because the operator sees it and may overwrite it.
+/// Suggested price for one unit — per gram, per coin, or per unit of foreign currency. Rounded to the
+/// minor unit because the operator sees it and may overwrite it. <b><c>null</c> when nothing quotes
+/// this valuable</b>: sterling, a coin no provider carries, or any of them during an outage.
 /// </param>
 /// <param name="Amount">
 /// <paramref name="UnitPrice"/> × quantity, in the display currency. What posts to a drawer and a
-/// ledger.
+/// ledger. <c>null</c> whenever <paramref name="UnitPrice"/> is.
 /// </param>
 /// <param name="PureGoldGrams">
 /// Fine metal that physically moved, at <b>nominal</b> fineness — not at whatever fineness was paid
-/// for. Zero for cash.
+/// for. Zero for cash. Never null: physics is known even when the price is not.
 /// </param>
 /// <param name="RateUsed">
-/// The market rate the price was derived from, or <c>null</c> when the price was typed in rather
-/// than quoted (a currency with no rate pair, or an operator override).
+/// The market figure the price came off — a gram rate for metal, the coin's own quote for a coin — or
+/// <c>null</c> when there was none.
 /// </param>
-public sealed record ValuationResult(decimal UnitPrice, decimal Amount, decimal PureGoldGrams, decimal? RateUsed);
+/// <remarks>
+/// <b>Unquoted is null, deliberately not zero.</b> It used to be zero, which the POS then pre-filled
+/// into the price field: a seller who did not look could hand over a çeyrek for nothing, and every
+/// figure downstream added up. A nullable price makes the compiler ask each caller what it intends.
+/// </remarks>
+public sealed record ValuationResult(decimal? UnitPrice, decimal? Amount, decimal PureGoldGrams, decimal? RateUsed)
+{
+    /// <summary>Nothing quotes this valuable right now — the operator supplies the price.</summary>
+    /// <param name="pureGoldGrams">
+    /// Still known: a çeyrek carries its gold whether or not anyone will say what it costs.
+    /// </param>
+    public static ValuationResult Unquoted(decimal pureGoldGrams = 0m) => new(null, null, pureGoldGrams, null);
+
+    /// <summary>True when a price came back and the caller may use it.</summary>
+    public bool IsQuoted => UnitPrice is not null;
+}
 
 /// <summary>
 /// Turns a quantity of a valuable into money and into fine metal.
@@ -85,30 +101,41 @@ public static class ValuationMath
         );
 
     /// <summary>
-    /// Values minted coins (sarrafiye).
+    /// Values minted coins (sarrafiye) off the market's own quote for them.
     /// </summary>
     /// <param name="pureGoldGramsPerCoin">Fine gold in one piece — <see cref="GoldCoin.PureGoldGrams"/>.</param>
     /// <param name="count">Number of pieces.</param>
-    /// <param name="premiumPercent">
-    /// Market premium over melt, as a percentage. Positive when selling above melt, negative when
-    /// buying below it — the sign carries the side.
+    /// <param name="quotedPrice">
+    /// What a provider quotes for one piece on this side of the trade: its bid when the shop is
+    /// buying, its ask when selling.
     /// </param>
-    /// <param name="gramRate">Market price of one gram of fine gold, in the display currency.</param>
+    /// <param name="marginPercent">
+    /// How far outside that quote the shop trades, non-negative. Applied in the direction that widens
+    /// the spread, which <paramref name="side"/> decides.
+    /// </param>
     /// <remarks>
-    /// The premium is what the market pays for a minted piece. It is not extra metal, so it moves
-    /// <see cref="ValuationResult.Amount"/> and never <see cref="ValuationResult.PureGoldGrams"/>.
+    /// <para><b>A coin's price is quoted, not derived.</b> A çeyrek does not cost what the gold in it
+    /// costs — minting, recognisability and demand sit on top, and that gap moves on its own. Deriving
+    /// the price from the coin's weight put the gremse 3% away from where it actually traded.</para>
+    ///
+    /// <para><paramref name="pureGoldGramsPerCoin"/> is still here and still comes from the catalog:
+    /// it fixes the fine gold booked into a drawer, which is physics and has nothing to do with what
+    /// the piece sells for. Price and metal move independently, and that is the point.</para>
     /// </remarks>
     public static ValuationResult Coin(
         decimal pureGoldGramsPerCoin,
         decimal count,
-        decimal premiumPercent,
-        decimal gramRate
+        decimal quotedPrice,
+        decimal marginPercent,
+        ValuationSide side
     ) =>
         Line(
-            unitPrice: pureGoldGramsPerCoin * gramRate * (1 + premiumPercent / 100m),
+            unitPrice: quotedPrice * (1 + (side == ValuationSide.Buy ? -marginPercent : marginPercent) / 100m),
             quantity: count,
             pureGrams: pureGoldGramsPerCoin * count,
-            rateUsed: gramRate
+            // The quote itself is the rate this line was priced off. Recording the gram gold rate
+            // instead would name a number that took no part in the price.
+            rateUsed: quotedPrice
         );
 
     /// <summary>

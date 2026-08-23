@@ -6,10 +6,11 @@
  * OpenAPI spec version: v1
  */
 
-export interface CoinPremiumDto {
+export interface CoinMarginDto {
   goldCoinId: number;
   code: string;
   gramWeight: number;
-  buyPremiumPercent: number;
-  sellPremiumPercent: number;
+  buyMarginPercent: number;
+  sellMarginPercent: number;
+  isQuoted: boolean;
 }

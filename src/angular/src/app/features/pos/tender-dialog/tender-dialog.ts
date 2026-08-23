@@ -167,7 +167,10 @@ export class TenderDialog {
     // rate arriving a second late would wipe the number they just negotiated.
     effect(() => {
       const suggested = this.quote.value()?.unitPrice;
-      if (suggested === undefined || suggested === 0) return;
+
+      // undefined is "no answer yet". null is an answer — nobody quotes this — and writing it leaves
+      // the field empty, which is the point: a zero here is a çeyrek sold for nothing.
+      if (suggested === undefined) return;
 
       untracked(() => {
         if (this.tenderForm.unitPrice().dirty()) return;

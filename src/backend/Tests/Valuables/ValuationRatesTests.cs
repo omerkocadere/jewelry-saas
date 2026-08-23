@@ -105,19 +105,20 @@ public class ValuationRatesTests
     }
 
     [Fact]
-    public void PremiumPercent_IsZero_WhenTheTenantHasNoPremium()
+    public void MarginPercent_IsZero_WhenTheTenantHasSetNone()
     {
-        // No premium configured means the coin trades at melt — priced at exactly the gold in it.
-        Assert.Equal(0m, ValuationRates.PremiumPercent(premium: null, ValuationSide.Buy));
+        // Nothing configured means the shop prices at exactly what the market quotes — a working
+        // default. Inventing one would have the shop charging something it never agreed to.
+        Assert.Equal(0m, ValuationRates.MarginPercent(margin: null, ValuationSide.Buy));
     }
 
     [Fact]
-    public void PremiumPercent_PicksTheSide()
+    public void MarginPercent_PicksTheSide()
     {
-        var premium = new TenantCoinPremium { BuyPremiumPercent = -2m, SellPremiumPercent = 4m };
+        var margin = new TenantCoinMargin { BuyMarginPercent = 1m, SellMarginPercent = 2.5m };
 
-        Assert.Equal(-2m, ValuationRates.PremiumPercent(premium, ValuationSide.Buy));
-        Assert.Equal(4m, ValuationRates.PremiumPercent(premium, ValuationSide.Sell));
+        Assert.Equal(1m, ValuationRates.MarginPercent(margin, ValuationSide.Buy));
+        Assert.Equal(2.5m, ValuationRates.MarginPercent(margin, ValuationSide.Sell));
     }
 
     [Fact]

@@ -86,53 +86,94 @@ public class ValuationMathTests
         Assert.Equal(92.5m, result.PureGoldGrams);
     }
 
-    [Fact]
-    public void Coin_PricesOffItsFineGoldPlusThePremium()
-    {
-        // A çeyrek holds 1.606664 g of fine gold. At 4000/g that is 6,426.656 before premium;
-        // with 3% it is 6,619.46 (rounded to the kuruş).
-        var result = ValuationMath.Coin(pureGoldGramsPerCoin: 1.606664m, count: 1m, premiumPercent: 3m, GramRate);
+    /// <summary>The provider's bid for an eski çeyrek in the 2026-05-22 capture.</summary>
+    private const decimal CeyrekQuote = 10_690m;
 
-        Assert.Equal(6619.46m, result.UnitPrice);
+    /// <summary>Fine gold in one çeyrek — 1.7540 g at 916‰. Physics, not price.</summary>
+    private const decimal CeyrekPureGrams = 1.606664m;
+
+    [Fact]
+    public void Coin_WithNoMargin_PricesAtExactlyWhatTheMarketQuotes()
+    {
+        // A shop that has set nothing charges what the market charges. Honest, and never accidentally
+        // at a loss — the same reasoning as the hallmark fallback on scrap.
+        var result = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, marginPercent: 0m, ValuationSide.Sell);
+
+        Assert.Equal(CeyrekQuote, result.UnitPrice);
+    }
+
+    [Fact]
+    public void Coin_IsNotPricedFromTheGoldInIt()
+    {
+        // The whole point of the rewrite. At 4000/g the çeyrek's melt is 6,426.66 — the market says
+        // 10,690, and deriving the price from the weight is what put the gremse 3% off.
+        var result = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, 0m, ValuationSide.Sell);
+
+        Assert.NotEqual(Math.Round(CeyrekPureGrams * GramRate, 2), result.UnitPrice);
+        Assert.Equal(CeyrekQuote, result.UnitPrice);
+    }
+
+    [Fact]
+    public void Coin_Buying_TakesTheMarginOffTheQuote()
+    {
+        // The shop pays under the provider's bid. 10,690 less 1% is 10,583.10.
+        var result = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, marginPercent: 1m, ValuationSide.Buy);
+
+        Assert.Equal(10_583.10m, result.UnitPrice);
+    }
+
+    [Fact]
+    public void Coin_Selling_AddsTheMarginToTheQuote()
+    {
+        // And charges over the ask. 10,690 plus 2% is 10,903.80.
+        var result = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, marginPercent: 2m, ValuationSide.Sell);
+
+        Assert.Equal(10_903.80m, result.UnitPrice);
+    }
+
+    [Fact]
+    public void Coin_TheSameMargin_WidensTheSpreadOnBothSides()
+    {
+        // One non-negative number per side, each widening outward. A sign would be a second and
+        // contradictory answer to a question the column name already settles.
+        var buy = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, 1.5m, ValuationSide.Buy);
+        var sell = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, 1.5m, ValuationSide.Sell);
+
+        Assert.True(buy.UnitPrice < CeyrekQuote);
+        Assert.True(sell.UnitPrice > CeyrekQuote);
     }
 
     [Fact]
     public void Coin_MultipliesByTheCount()
     {
         // The two çeyrek the customer handed over in the Nasip call.
-        var one = ValuationMath.Coin(1.606664m, count: 1m, premiumPercent: 3m, GramRate);
-        var two = ValuationMath.Coin(1.606664m, count: 2m, premiumPercent: 3m, GramRate);
+        var one = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, 3m, ValuationSide.Sell);
+        var two = ValuationMath.Coin(CeyrekPureGrams, 2m, CeyrekQuote, 3m, ValuationSide.Sell);
 
         Assert.Equal(one.UnitPrice, two.UnitPrice);
         Assert.Equal(one.Amount * 2, two.Amount);
-        Assert.Equal(1.606664m * 2, two.PureGoldGrams);
+        Assert.Equal(CeyrekPureGrams * 2, two.PureGoldGrams);
     }
 
     [Fact]
-    public void Coin_WithNoPremium_IsWorthItsMelt()
+    public void Coin_BooksTheFineGoldItActuallyHolds_WhateverThePrice()
     {
-        var result = ValuationMath.Coin(1.606664m, count: 1m, premiumPercent: 0m, GramRate);
+        // Price and metal move independently. The margin is money; it never becomes gold in a drawer.
+        var cheap = ValuationMath.Coin(CeyrekPureGrams, 5m, CeyrekQuote, 0m, ValuationSide.Buy);
+        var dear = ValuationMath.Coin(CeyrekPureGrams, 5m, CeyrekQuote, 12m, ValuationSide.Sell);
 
-        Assert.Equal(Math.Round(1.606664m * GramRate, 2), result.UnitPrice);
+        Assert.Equal(CeyrekPureGrams * 5, cheap.PureGoldGrams);
+        Assert.Equal(cheap.PureGoldGrams, dear.PureGoldGrams);
     }
 
     [Fact]
-    public void Coin_WithANegativePremium_IsBoughtUnderMelt()
+    public void Coin_RecordsTheQuoteItWasPricedOff()
     {
-        // Shops buy coins below melt as readily as they sell above it; the sign carries the side.
-        var under = ValuationMath.Coin(1.606664m, 1m, premiumPercent: -2m, GramRate);
-        var melt = ValuationMath.Coin(1.606664m, 1m, premiumPercent: 0m, GramRate);
+        // Not the gram gold rate: that number took no part in this price, and naming it would send a
+        // reader looking for arithmetic that never happened.
+        var result = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, 2m, ValuationSide.Sell);
 
-        Assert.True(under.UnitPrice < melt.UnitPrice);
-    }
-
-    [Fact]
-    public void Coin_BooksTheFineGoldItActuallyHolds()
-    {
-        // The premium is what the market pays for a minted piece — it is not extra metal.
-        var result = ValuationMath.Coin(1.606664m, count: 5m, premiumPercent: 12m, GramRate);
-
-        Assert.Equal(1.606664m * 5, result.PureGoldGrams);
+        Assert.Equal(CeyrekQuote, result.RateUsed);
     }
 
     [Fact]
@@ -162,8 +203,8 @@ public class ValuationMathTests
         // a kuruş into a sum that has to balance.
         var result = ValuationMath.Metal(Karat.Karat22, grams: 3.33m, payableFineness: 0.8905m, gramRate: 4123.77m);
 
-        Assert.Equal(Math.Round(result.Amount, 2), result.Amount);
-        Assert.Equal(Math.Round(result.UnitPrice, 2), result.UnitPrice);
+        Assert.Equal(Math.Round(result.Amount!.Value, 2), result.Amount);
+        Assert.Equal(Math.Round(result.UnitPrice!.Value, 2), result.UnitPrice);
     }
 
     [Fact]
@@ -174,6 +215,19 @@ public class ValuationMathTests
         // line whose own arithmetic does not check out.
         var result = ValuationMath.Metal(Karat.Karat22, grams: 7.77m, payableFineness: 0.8905m, gramRate: 4123.77m);
 
-        Assert.Equal(Math.Round(result.UnitPrice * 7.77m, 2), result.Amount);
+        Assert.Equal(Math.Round(result.UnitPrice!.Value * 7.77m, 2), result.Amount);
+    }
+
+    [Fact]
+    public void Unquoted_CarriesNoPriceAtAll_ButStillKnowsTheMetal()
+    {
+        // Zero used to stand for "no price", and the POS pre-filled it into the field — a çeyrek
+        // handed over for nothing, with every figure downstream adding up.
+        var result = ValuationResult.Unquoted(pureGoldGrams: 1.606664m);
+
+        Assert.Null(result.UnitPrice);
+        Assert.Null(result.Amount);
+        Assert.False(result.IsQuoted);
+        Assert.Equal(1.606664m, result.PureGoldGrams);
     }
 }

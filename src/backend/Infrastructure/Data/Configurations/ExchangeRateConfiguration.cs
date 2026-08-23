@@ -7,12 +7,18 @@ public sealed class ExchangeRateConfiguration : IEntityTypeConfiguration<Exchang
 {
     public void Configure(EntityTypeBuilder<ExchangeRate> builder)
     {
-        // CurrencyCode stored as string for readability (e.g., "XAU_TRY")
-        builder.Property(r => r.CurrencyCode).HasConversion<string>().HasMaxLength(10);
+        // CurrencyCode stored as string for readability (e.g., "XAU_TRY").
+        // 20, not 10: the coin symbols are longer — BESIBIRLIK_YENI is fifteen characters, and at 10
+        // the insert fails rather than truncates, so the coin would simply never get a price.
+        builder.Property(r => r.CurrencyCode).HasConversion<string>().HasMaxLength(20);
 
         // 3 decimal places sufficient for metal and FX rates
         builder.Property(r => r.BuyingPrice).HasPrecision(18, 3);
         builder.Property(r => r.SellingPrice).HasPrecision(18, 3);
+
+        // 50 leaves room for the provider's longest names — the işçilik rows run to
+        // DS_GREMESE_YENI_HAS_satis at twenty-five — without inviting a free-text column.
+        builder.Property(r => r.SourceSymbol).HasMaxLength(50);
 
         // Standalone index for snapshot window filter (WHERE QueryDate >= cutoff).
         // QueryDate is the third key on the composite index below, so a range predicate

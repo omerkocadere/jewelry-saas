@@ -36,6 +36,7 @@ public static partial class GoldCoinSeeder
                         Fineness = spec.Fineness,
                         DisplayOrder = spec.DisplayOrder,
                         IsActive = spec.IsActive,
+                        RateSymbol = spec.RateSymbol,
                     }
                 );
                 added++;
@@ -44,16 +45,23 @@ public static partial class GoldCoinSeeder
 
             // IsActive is deliberately not synced: a shop that retired a coin it does not trade
             // should not have it reappear on every restart.
+            //
+            // RateSymbol *is* synced, and has to be: it says which instrument a provider quotes this
+            // coin under. When that changes — a provider starts carrying reşat, or renames a symbol —
+            // every existing database has to learn it, or those shops keep typing prices by hand with
+            // nothing on screen saying why.
             if (
                 coin.GramWeight == spec.GramWeight
                 && coin.Fineness == spec.Fineness
                 && coin.DisplayOrder == spec.DisplayOrder
+                && coin.RateSymbol == spec.RateSymbol
             )
                 continue;
 
             coin.GramWeight = spec.GramWeight;
             coin.Fineness = spec.Fineness;
             coin.DisplayOrder = spec.DisplayOrder;
+            coin.RateSymbol = spec.RateSymbol;
             updated++;
         }
 

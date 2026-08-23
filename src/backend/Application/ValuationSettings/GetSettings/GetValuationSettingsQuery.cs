@@ -4,8 +4,8 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.GetSettings;
 
 /// <summary>
-/// The shop's buying and selling rates for metal — the milyem spread on scrap and the premium over
-/// melt on coins.
+/// The shop's buying and selling rates for metal — the milyem spread on scrap and the margin over the
+/// market quote on coins.
 /// </summary>
 /// <remarks>
 /// Not cacheable. It is read by one settings screen a few times a year, and a stale rate is a shop
@@ -34,25 +34,41 @@ internal sealed class GetValuationSettingsQueryHandler(IApplicationDbContext con
             )
             .ToList();
 
-        var premiums = await context.TenantCoinPremiums.AsNoTracking().ToDictionaryAsync(p => p.GoldCoinId, cancellationToken);
+        var margins = await context.TenantCoinMargins.AsNoTracking().ToDictionaryAsync(m => m.GoldCoinId, cancellationToken);
 
         // Active coins only: a retired mintage still has movements pointing at it, but nobody is
         // setting a price for a coin the shop no longer trades.
+        //
+        // RateSymbol comes along so the screen can say which coins a margin will never reach: reşat
+        // and hamit are quoted by no provider, so there is nothing for a percentage to widen.
         var coins = await context
             .GoldCoins.AsNoTracking()
             .Where(c => c.IsActive)
             .OrderBy(c => c.DisplayOrder)
-            .Select(c => new { c.Id, c.Code, c.GramWeight })
+            .Select(c => new
+            {
+                c.Id,
+                c.Code,
+                c.GramWeight,
+                c.RateSymbol,
+            })
             .ToListAsync(cancellationToken);
 
-        var coinPremiums = coins
+        var coinMargins = coins
             .Select(c =>
-                premiums.TryGetValue(c.Id, out var premium)
-                    ? new CoinPremiumDto(c.Id, c.Code, c.GramWeight, premium.BuyPremiumPercent, premium.SellPremiumPercent)
-                    : new CoinPremiumDto(c.Id, c.Code, c.GramWeight, 0m, 0m)
+                margins.TryGetValue(c.Id, out var margin)
+                    ? new CoinMarginDto(
+                        c.Id,
+                        c.Code,
+                        c.GramWeight,
+                        margin.BuyMarginPercent,
+                        margin.SellMarginPercent,
+                        c.RateSymbol is not null
+                    )
+                    : new CoinMarginDto(c.Id, c.Code, c.GramWeight, 0m, 0m, c.RateSymbol is not null)
             )
             .ToList();
 
-        return Result.Success(new ValuationSettingsDto(scrapRates, coinPremiums));
+        return Result.Success(new ValuationSettingsDto(scrapRates, coinMargins));
     }
 }

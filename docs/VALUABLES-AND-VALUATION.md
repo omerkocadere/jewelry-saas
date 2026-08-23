@@ -73,10 +73,26 @@ A stamped bar is assayed. Applying the scrap milyem to it underpays the customer
 margin on metal it never had to assess. `ValuationRates.PayableFinenessFor` is the one place that
 rule lives.
 
-### 3. A coin's premium is money, never metal
+### 3. A coin's price is quoted, never derived from its weight
 
-A çeyrek trades above the gold in it — the mint's work is worth something. The premium moves
-`Amount` and never `PureGoldGrams`.
+A çeyrek does not cost what the gold in it costs — minting, recognisability and demand sit on top,
+and that gap moves on its own. The price comes from the provider's own quote for that coin, carried
+in `ExchangeRates` under the coin's `CurrencyCode`. Deriving it from `GramWeight × Fineness × gram
+rate` put the gremse 3% away from where it actually traded, and nothing on screen said so.
+
+The catalog weights still fix `PureGoldGrams`, which is physics and stays true whatever the price
+does. **Price and metal move independently**: the shop's margin moves `Amount` and never
+`PureGoldGrams`.
+
+### 3a. Nothing prices at zero when a quote is missing
+
+A coin no provider carries (reşat, hamit, anything a shop adds) and any coin at all during an outage
+come back **unquoted** — `ValuationResult.UnitPrice` is `null`, not `0`. The counter leaves the field
+empty and the seller types a price. Scrap behaves the same when the gram rate is unavailable: a
+provider outage must not stop a sale, and a zero is a çeyrek handed over for nothing.
+
+The one deliberate exception is a **gram-denominated residual**, which still fails without a rate.
+There is nothing for a human to type there, and guessing invents a debt in the wrong size.
 
 ### 4. Quantity is always positive
 
@@ -103,7 +119,7 @@ ledger ends up short by a tenth of a gram. Callers round at the display or stora
 | Weighed grams | `(9,2)` | a jeweler's scale reads two decimals |
 | **`GoldCoin.GramWeight`** | **`(9,4)`** | **a mint specification is not a scale reading** — a çeyrek is 1.7540 g, and 1.75 misprices every coin tender by ~0.2% |
 | Fineness coefficients | `(6,4)` | milyem is quoted to the thousandth; shops use half-milyem steps |
-| Premium percent | `(6,2)` | signed |
+| Margin percent | `(6,2)` | non-negative — the column says which way it widens |
 
 ---
 
@@ -255,13 +271,24 @@ throw — it silently misprices every coin tender.
 
 ### Eski and yeni are one coin at one weight
 
-Two rows per coin because the **market** prices the mintages 0.3%–1.9% apart, not because they weigh
-differently — they do not, and a test pins that. The gap is entirely premium, and `TenantCoinPremium`
-is keyed by coin id, so a row per mintage is what lets the existing model carry it with no new
-concept. A shop counting them together settles at the wrong number.
+Two rows per coin because the **market** quotes the mintages 0.3%–1.9% apart, not because they weigh
+differently — they do not, and a test pins that. Each mintage carries its own `RateSymbol`, so the
+split is what lets the two prices arrive at all. A shop counting them together settles at the wrong
+number on every piece.
 
-Reşat and hamit take no mintage: they are Ottoman, the market quotes one price for each, and a split
-nobody trades is two rows to pick wrongly between.
+Reşat and hamit take no mintage, and no `RateSymbol` either: they are Ottoman, and **no provider
+quotes them under any name**. They price at whatever the seller types, permanently — which is the
+same path any coin takes during an outage, so it is one behaviour rather than a special case.
+
+### `RateSymbol` links a coin to its quote
+
+`GoldCoin.RateSymbol` is a nullable `CurrencyCode`. Null means nobody quotes this coin: the two
+Ottoman pieces, and anything a shop adds itself.
+
+**Why coins are enum members when the catalog is data.** The two lists answer different questions.
+`GoldCoin` is what a shop *trades* and a shop can extend it; `CurrencyCode` is what a provider
+*quotes*, which is the provider's fixed list. A coin a shop invents is quoted by nobody, so it needs
+no symbol and loses nothing.
 
 ### `GoldCoinSeeder` syncs, it does not seed-once
 
@@ -291,7 +318,12 @@ override, with no parent settings entity above them.
 | Entity | Unique key | Carries |
 | --- | --- | --- |
 | `TenantScrapRate` | `(TenantId, Purity)` | `BuyFineness`, `SellFineness` |
-| `TenantCoinPremium` | `(TenantId, GoldCoinId)` | `BuyPremiumPercent`, `SellPremiumPercent` |
+| `TenantCoinMargin` | `(TenantId, GoldCoinId)` | `BuyMarginPercent`, `SellMarginPercent` |
+
+**The two are not the same kind of number.** A scrap fineness *builds* the price — the shop owns both
+sides of it. A coin margin sits *outside* a price the market already set, so both its columns are
+non-negative and both widen the provider's spread: which column it is carries the direction, and a
+sign would be a second, contradictory answer.
 
 **A row equal to the hallmark is deleted, never stored.** It prices identically to no row at all, so
 keeping it would be a second way to say the same thing — and the two would part company the day a
@@ -310,7 +342,7 @@ price.
 ```csharp
 public static decimal PayableFineness(Karat purity, TenantScrapRate? rate, ValuationSide side);
 public static decimal PayableFinenessFor(ValuableRef asset, TenantScrapRate? rate, ValuationSide side);
-public static decimal PremiumPercent(TenantCoinPremium? premium, ValuationSide side);
+public static decimal MarginPercent(TenantCoinMargin? margin, ValuationSide side);
 public static IEnumerable<TenantScrapRate> DefaultScrapRates();
 ```
 
@@ -318,6 +350,9 @@ A shop that has not set its rates must still be able to take scrap over the coun
 exactly what it is means the shop makes no margin but **never accidentally buys at a loss**.
 Inventing a default margin would be worse: the shop would pay less than the jeweler agreed, with
 nothing on screen saying why.
+
+The coin fallback follows the same reasoning and lands somewhere better: zero margin prices the coin
+at exactly what the market quotes, which is a defensible price on day one rather than an absent one.
 
 `DefaultScrapRates()` covers **every** purity, not only the gold ones — a shop that buys silver
 scrap should not have to discover a missing row to find out it cannot.
@@ -332,25 +367,38 @@ scrap should not have to discover a missing row to find out it cannot.
 
 ```csharp
 public sealed record ValuationResult(
-    decimal UnitPrice,      // per gram / per coin / per unit of foreign currency
-    decimal Amount,         // UnitPrice × quantity, in the display currency
-    decimal PureGoldGrams,  // fine metal that physically moved, at NOMINAL fineness
-    decimal? RateUsed       // null when no quote exists — the operator types the price
-);
+    decimal? UnitPrice,     // per gram / per coin / per unit of foreign currency; null = unquoted
+    decimal? Amount,        // UnitPrice × quantity, in the display currency; null with it
+    decimal PureGoldGrams,  // fine metal that physically moved, at NOMINAL fineness. Never null
+    decimal? RateUsed       // the gram rate, or the coin's own quote; null when there was none
+)
+{
+    public static ValuationResult Unquoted(decimal pureGoldGrams = 0m);
+    public bool IsQuoted { get; }
+}
 
 public static ValuationResult Metal(Karat purity, decimal grams, decimal payableFineness, decimal gramRate);
-public static ValuationResult Coin(decimal pureGoldGramsPerCoin, decimal count, decimal premiumPercent, decimal gramRate);
+public static ValuationResult Coin(decimal pureGoldGramsPerCoin, decimal count,
+                                   decimal quotedPrice, decimal marginPercent, ValuationSide side);
 public static ValuationResult Cash(decimal amount, decimal rate);
 ```
+
+`UnitPrice` is nullable and not zero-as-sentinel **on purpose**. It used to be zero, which the POS
+pre-filled straight into the price field: a seller who did not look could hand over a çeyrek for
+nothing, and every figure downstream added up. Nullable makes the compiler ask each caller.
 
 ### `IValuationService` — the adapter
 
 `Application/Common/Interfaces/Services/IValuationService.cs`, implemented by
 `Infrastructure/Services/Valuation/ValuationService.cs` (Scoped).
 
-Resolves the three inputs the maths cannot know — the live gram rate from `IExchangeRateService`, the
-tenant's scrap fineness, the tenant's coin premium — and does **no arithmetic of its own**. That is
-what keeps the maths pinned by tests needing neither a database nor a rate feed.
+Resolves the inputs the maths cannot know — the live gram rate for metal, the coin's own quote from
+`IExchangeRateService.GetQuoteAsync`, the tenant's scrap fineness and coin margin — and does **no
+arithmetic of its own**. That is what keeps the maths pinned by tests needing neither a database nor a
+rate feed.
+
+Coins are quoted in lira only, which is what providers publish; a document in another currency
+converts through the ordinary cross-rate.
 
 ```csharp
 Task<Result<ValuationResult>> ValueAsync(
@@ -372,7 +420,7 @@ Task<Result<ValuationResult>> ValueAsync(
 An unquotable currency is **not an error**. Refusing the tender would be wrong, and quoting sterling
 as if it were lira would be worse — so the price comes back empty and the operator fills it in.
 
-> The tenant filter scopes `TenantScrapRates` and `TenantCoinPremiums` automatically. No handwritten
+> The tenant filter scopes `TenantScrapRates` and `TenantCoinMargins` automatically. No handwritten
 > `TenantId` predicate belongs in this service.
 
 ### Where the rates come from in development
@@ -401,7 +449,8 @@ does not reconcile with its `GUMTRY ÷ USDTRY`, while `GUMUSD` does.
 ## Worked Example
 
 The sale from the customer call, priced end to end. Gold at **4,000 TL/g**, the tenant buying 22K
-scrap at **890‰** and çeyrek at **−2%** (under melt).
+scrap at **890‰**, and the provider bidding **10,803 TL** for a yeni çeyrek with the shop taking
+**1%** under that.
 
 A customer buys a three-piece set for **100,000 TL** and settles it with 50,000 cash, a 25,000 card
 slip, two çeyrek, and some old 22K chain.
@@ -409,14 +458,16 @@ slip, two çeyrek, and some old 22K chain.
 ### Two çeyrek
 
 ```
-fine gold per coin  = 1.7540 g × 0.916          = 1.606664 g
-unit price          = 1.606664 × 4000 × (1 − 0.02)
-                    = 6,298.12 TL      (rounded to the kuruş)
-amount              = 6,298.12 × 2     = 12,596.24 TL
-pure gold booked    = 1.606664 × 2     = 3.213328 g
+market bid          = 10,803.00 TL     ← the provider's quote for this coin
+unit price          = 10,803.00 × (1 − 0.01)
+                    = 10,694.97 TL     (rounded to the kuruş)
+amount              = 10,694.97 × 2    = 21,389.94 TL
+pure gold booked    = 1.606664 × 2     = 3.213328 g   ← 1.7540 g × 0.916, physics
 ```
 
-The −2% moved the money and left the metal alone — invariant 3.
+**Note what the price is not.** The gold in a çeyrek is worth `1.606664 × 4000 = 6,426.66` — the
+market pays two thirds more for the minting, and no arithmetic over the weight recovers that. The
+weight is here only to book the metal; the margin moved the money and left it alone — invariant 3.
 
 ### 28.25 g of 22K scrap
 
@@ -437,11 +488,11 @@ Had the shop paid the 916‰ hallmark it would have handed over 103,508.00 TL fo
 | out | 3-piece set | 100,000.00 | *(from the product)* |
 | in | cash TRY | 50,000.00 | — |
 | in | card, 3 instalments | 25,000.00 | — |
-| in | 2 × çeyrek | 12,596.24 | +3.213328 g |
+| in | 2 × çeyrek | 21,389.94 | +3.213328 g |
 | in | 28.25 g 22K scrap | 100,570.00 | +25.877 g |
-| | **collected** | **188,166.24** | **+29.090328 g** |
+| | **collected** | **196,959.94** | **+29.090328 g** |
 
-Collected exceeds the sale, so the shop owes **88,166.24 TL** back — settled in cash from the drawer,
+Collected exceeds the sale, so the shop owes **96,959.94 TL** back — settled in cash from the drawer,
 or left as a credit on the customer's current account. Which of those it is belongs to the sale
 document, not here.
 
@@ -488,7 +539,7 @@ navigations and calls `EF.Functions.DateDiffDay`, neither of which runs client-s
 | `ValuableRefTests` | one-discriminator invariant; family checks; `AssetKey` distinctness and format; value equality |
 | `SettlementUnitTests` | currency/metal partition is total and exclusive; `DisplayCurrency` mapping both ways; shared numbering |
 | `GoldCoinCatalogTests` | the coins the counter asks for; 916‰; **series relationships**; unique codes and display order |
-| `ValuationMathTests` | **payable vs nominal fineness**; the margin; coin premium moves money not metal; rounding order |
+| `ValuationMathTests` | **payable vs nominal fineness**; a coin priced off its quote and *not* off its weight; margin widens both ways; unquoted is null, not zero; rounding order |
 | `ValuationRatesTests` | hallmark fallback; side selection; bullion ignores the scrap spread; defaults cover every purity |
 | `WorkedExampleTests` | **[the worked example above](#worked-example), executed** — every number on this page is asserted, so the explanation cannot drift from the code |
 

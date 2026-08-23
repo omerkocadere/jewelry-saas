@@ -9,14 +9,23 @@ namespace KuyumSmart.Application.ValuationSettings.Common;
 /// </param>
 public sealed record ScrapRateDto(Karat Purity, decimal BuyFineness, decimal SellFineness);
 
-/// <summary>The shop's premium over melt for one minted coin, per side, as a percentage.</summary>
-/// <param name="BuyPremiumPercent">Typically negative — a coin is bought under its market price.</param>
-public sealed record CoinPremiumDto(
+/// <summary>
+/// The shop's margin over the market quote for one minted coin, per side, as a percentage.
+/// </summary>
+/// <param name="BuyMarginPercent">How far under the provider's bid the shop buys. Non-negative.</param>
+/// <param name="SellMarginPercent">How far over the provider's ask the shop sells. Non-negative.</param>
+/// <param name="IsQuoted">
+/// Whether any provider quotes this coin at all. False for reşat and hamit — no margin the shop sets
+/// will ever apply to them, because there is no quote to apply it to, and the screen has to say so
+/// rather than show two live-looking fields.
+/// </param>
+public sealed record CoinMarginDto(
     int GoldCoinId,
     string Code,
     decimal GramWeight,
-    decimal BuyPremiumPercent,
-    decimal SellPremiumPercent
+    decimal BuyMarginPercent,
+    decimal SellMarginPercent,
+    bool IsQuoted
 );
 
 /// <summary>
@@ -30,5 +39,5 @@ public sealed record CoinPremiumDto(
 /// </remarks>
 public sealed record ValuationSettingsDto(
     IReadOnlyList<ScrapRateDto> ScrapRates,
-    IReadOnlyList<CoinPremiumDto> CoinPremiums
+    IReadOnlyList<CoinMarginDto> CoinMargins
 );

@@ -5,11 +5,16 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.Valuables.ValueValuable;
 
 /// <summary>What the counter is quoted for a valuable, before the jeweler argues with it.</summary>
-/// <param name="RateUsed">
-/// The market rate behind the quote, or <c>null</c> when there is none — sterling, or a coin whose
-/// gram rate is unavailable. Null is the screen's cue that the operator must type a price.
+/// <param name="UnitPrice">
+/// <c>null</c> when nothing quotes this valuable: sterling, a coin no provider carries, or anything
+/// at all while the feed is down. <b>The screen must leave the field empty on null, never fill it
+/// with a zero</b> — a seller who does not look would hand the piece over for nothing.
 /// </param>
-public sealed record ValuationDto(decimal UnitPrice, decimal Amount, decimal PureGoldGrams, decimal? RateUsed);
+/// <param name="RateUsed">
+/// The market figure behind the quote — a gram rate for metal, the coin's own quote for a coin — or
+/// <c>null</c> when there is none.
+/// </param>
+public sealed record ValuationDto(decimal? UnitPrice, decimal? Amount, decimal PureGoldGrams, decimal? RateUsed);
 
 /// <summary>
 /// Prices one valuable for the POS screen — the number that pre-fills the line before the seller

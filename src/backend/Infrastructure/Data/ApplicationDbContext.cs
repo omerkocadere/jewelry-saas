@@ -85,7 +85,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     // Valuables — the shared vocabulary for unbarcoded valuables (cash, coins, scrap, bullion)
     public DbSet<GoldCoin> GoldCoins => Set<GoldCoin>();
     public DbSet<TenantScrapRate> TenantScrapRates => Set<TenantScrapRate>();
-    public DbSet<TenantCoinPremium> TenantCoinPremiums => Set<TenantCoinPremium>();
+    public DbSet<TenantCoinMargin> TenantCoinMargins => Set<TenantCoinMargin>();
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     public DbSet<Vault> Vaults => Set<Vault>();

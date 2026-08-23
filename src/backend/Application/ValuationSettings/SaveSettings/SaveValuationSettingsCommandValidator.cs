@@ -6,15 +6,20 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// Guards the two numbers the shop's margin is made of.
 /// </summary>
 /// <remarks>
-/// Deliberately not a guard on which side is larger. A shop that wants to buy above the hallmark to
-/// win a customer, or sell below it to clear stock, is making a commercial decision the software has
-/// no business refusing. What is refused is a figure that cannot mean anything: a fineness outside
-/// 0–1, a duplicate row, or a premium so large it is a typo.
+/// <para>Deliberately not a guard on which side is larger. A shop that wants to buy above the
+/// hallmark to win a customer, or sell below it to clear stock, is making a commercial decision the
+/// software has no business refusing. What is refused is a figure that cannot mean anything: a
+/// fineness outside 0–1, a duplicate row, or a margin so large it is a typo.</para>
+///
+/// <para><b>Coin margins are non-negative, and that one is a real guard.</b> Each column already says
+/// which way it widens the spread; a negative value would quietly narrow it instead, putting the shop
+/// inside the wholesale spread on every piece — an outcome nobody sets on purpose and nothing on
+/// screen would explain.</para>
 /// </remarks>
 public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValuationSettingsCommand>
 {
-    /// <summary>A coin trades a few percent either side of melt. Past this it is a mistyped figure.</summary>
-    private const decimal MaxPremiumPercent = 100m;
+    /// <summary>A shop takes a few percent over the market. Past this it is a mistyped figure.</summary>
+    private const decimal MaxMarginPercent = 100m;
 
     public SaveValuationSettingsCommandValidator(ILocalizer localizer)
     {
@@ -41,23 +46,23 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
             .WithMessage(localizer["Valuation.DuplicateScrapRate"])
             .WithName(localizer["PropertyName.Purity"]);
 
-        RuleForEach(x => x.CoinPremiums)
-            .ChildRules(premium =>
+        RuleForEach(x => x.CoinMargins)
+            .ChildRules(margin =>
             {
-                premium
-                    .RuleFor(p => p.BuyPremiumPercent)
-                    .InclusiveBetween(-MaxPremiumPercent, MaxPremiumPercent)
-                    .WithName(localizer["PropertyName.BuyPremium"]);
+                margin
+                    .RuleFor(m => m.BuyMarginPercent)
+                    .InclusiveBetween(0m, MaxMarginPercent)
+                    .WithName(localizer["PropertyName.BuyMargin"]);
 
-                premium
-                    .RuleFor(p => p.SellPremiumPercent)
-                    .InclusiveBetween(-MaxPremiumPercent, MaxPremiumPercent)
-                    .WithName(localizer["PropertyName.SellPremium"]);
+                margin
+                    .RuleFor(m => m.SellMarginPercent)
+                    .InclusiveBetween(0m, MaxMarginPercent)
+                    .WithName(localizer["PropertyName.SellMargin"]);
             });
 
-        RuleFor(x => x.CoinPremiums)
-            .Must(premiums => premiums.Select(p => p.GoldCoinId).Distinct().Count() == premiums.Count)
-            .WithMessage(localizer["Valuation.DuplicateCoinPremium"])
+        RuleFor(x => x.CoinMargins)
+            .Must(margins => margins.Select(m => m.GoldCoinId).Distinct().Count() == margins.Count)
+            .WithMessage(localizer["Valuation.DuplicateCoinMargin"])
             .WithName(localizer["PropertyName.Coin"]);
     }
 }

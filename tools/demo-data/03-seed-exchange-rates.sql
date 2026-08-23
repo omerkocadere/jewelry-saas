@@ -53,9 +53,11 @@ DECLARE @Purge bit = 1;
 DECLARE @Provider int = 1;  /* Provider.Harem */
 DECLARE @Now datetimeoffset(7) = SYSDATETIMEOFFSET();
 
-/* CurrencyCode kolonu STRING olarak saklaniyor (HasConversion<string>), int degil. */
+/* CurrencyCode kolonu STRING olarak saklaniyor (HasConversion<string>), int degil.
+   20 karakter, tabloyla ayni: sarrafiye kodlari paritelerden uzun - BESIBIRLIK_YENI on bes harf.
+   Dar birakilirsa SQL kesmez, "String or binary data would be truncated" ile duser. */
 DECLARE @Rates TABLE (
-    CurrencyCode nvarchar(10) NOT NULL PRIMARY KEY,
+    CurrencyCode nvarchar(20) NOT NULL PRIMARY KEY,
     BuyingPrice  decimal(18, 3) NOT NULL,
     SellingPrice decimal(18, 3) NOT NULL
 );
@@ -89,7 +91,38 @@ VALUES
     (N'XAG_EUR',    2.000,    2.164),   -- turetildi: GUMUSD / EURUSD
     (N'USD_TRY',   45.619,   45.744),
     (N'EUR_TRY',   52.896,   53.140),
-    (N'EUR_USD',    1.160,    1.162);
+    (N'EUR_USD',    1.160,    1.162),
+
+    /* -------------------------------------------------------------------------
+       SARRAFIYE. Ayni yakalamanin SARRAFIYE satirlari, TL/adet.
+
+       BIRIM YOK, DONUSUM YOK. Bir ceyrek bir ceyrektir; fiyati oldugu gibi
+       yaziliyor. Gramindan hesaplanmiyor - piyasa basilmis altini icindeki
+       altindan pahaliya isler ve o fark her sarrafiyede farklidir.
+
+       ISIMLER BIZIM. Harem tam'a TEK, besibirlige ATA5 diyor ve gremseyi fazla
+       e ile yaziyor; cevirisi HaremFeedMapper'da. Buradaki adlar katalogla
+       ayni olmali, yoksa satir hicbir sarrafiyeye baglanmaz.
+
+       ESKI/YENI AYRI. Piyasa ikisini ayri fiyatliyor - ceyrekte 113 TL fark.
+       Ayni yazilirsa tezgahtaki her sarrafiye yanlis fiyattan gecer.
+
+       RESAT ve HAMIT YOK. Harem onlari kote etmiyor; kalici olarak elle
+       fiyatlaniyorlar. Buraya uydurma bir satir koymak, olmayan bir kotasyonu
+       varmis gibi gostermek olurdu.
+       ---------------------------------------------------------------------- */
+    (N'CEYREK_ESKI',      10690.000,  10806.000),
+    (N'CEYREK_YENI',      10803.000,  10900.000),
+    (N'YARIM_ESKI',       21207.000,  21446.000),
+    (N'YARIM_YENI',       21605.000,  21793.000),
+    (N'TAM_ESKI',         42514.000,  42858.000),   -- Harem: TEK_ESKI
+    (N'TAM_YENI',         43078.000,  43445.000),   -- Harem: TEK_YENI
+    (N'ATA_ESKI',         43840.000,  44225.000),
+    (N'ATA_YENI',         44204.000,  44579.000),
+    (N'GREMSE_ESKI',     106037.000, 107396.000),   -- Harem: GREMESE_ESKI
+    (N'GREMSE_YENI',     107363.000, 108729.000),
+    (N'BESIBIRLIK_ESKI', 219364.000, 221743.000),   -- Harem: ATA5_ESKI
+    (N'BESIBIRLIK_YENI', 220027.000, 223410.000);
 
 BEGIN TRY
     BEGIN TRANSACTION;
@@ -140,7 +173,7 @@ BEGIN TRY
         RAISERROR (N'Beklenen satir sayisi yazilmadi (%d).', 16, 1, @Written);
     END;
 
-    /* Dokuz paritenin dokuzu da yazilmali: eksik kalan biri asagida
+    /* Yirmi bir sembolun yirmi biri de yazilmali: eksik kalan biri asagida
        "saglayici coktu" diye okunur, "bu dosyada bosluk var" diye degil. */
     IF EXISTS (
         SELECT 1 FROM @Rates AS r

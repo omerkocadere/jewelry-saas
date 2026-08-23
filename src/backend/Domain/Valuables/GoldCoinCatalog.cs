@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.ExchangeRates;
+
 namespace KuyumSmart.Domain.Valuables;
 
 /// <summary>
@@ -15,11 +17,14 @@ namespace KuyumSmart.Domain.Valuables;
 /// weight.</para>
 ///
 /// <para><b>Eski and yeni are the same coin at the same weight.</b> They are separate rows because
-/// the market prices them separately — 0.3% to 1.9% apart, varying by coin — and a shop that counts
-/// them together settles at the wrong number. The difference is entirely a premium, and
-/// <c>TenantCoinPremium</c> is keyed by coin id, so one row per mintage is what lets the existing
-/// model carry it with no new concept. Reşat and hamit take no mintage: they are Ottoman, the market
-/// quotes one price for each, and a split nobody trades is two rows to pick wrongly between.</para>
+/// the market quotes them separately — 0.3% to 1.9% apart, varying by coin — and a shop that counts
+/// them together settles at the wrong number on every piece. Each mintage carries its own
+/// <see cref="GoldCoin.RateSymbol"/>, so the split is what lets the two prices arrive at all. Reşat
+/// and hamit take no mintage: they are Ottoman, and no provider quotes them under either name.</para>
+///
+/// <para><b>The weights below do not price anything.</b> A coin's price is quoted, not derived from
+/// the gold in it — deriving it put the gremse 3% off the market. They fix the fine gold booked into
+/// a drawer, which is physics and stays true whatever the price does.</para>
 ///
 /// <para>Nominal specifications carry four decimals. The <c>(9,2)</c> gram rule in the backend guide
 /// is about scale readings; a mint's specification is not one.</para>
@@ -61,23 +66,24 @@ public static class GoldCoinCatalog
     /// </summary>
     public static IReadOnlyList<GoldCoin> All { get; } =
         [
-            Define(CeyrekEski, CeyrekGrams, 1),
-            Define(CeyrekYeni, CeyrekGrams, 2),
-            Define(YarimEski, CeyrekGrams * 2, 3),
-            Define(YarimYeni, CeyrekGrams * 2, 4),
-            Define(TamEski, CeyrekGrams * 4, 5),
-            Define(TamYeni, CeyrekGrams * 4, 6),
-            Define(AtaEski, AtaGrams, 7),
-            Define(AtaYeni, AtaGrams, 8),
-            Define(Resat, AtaGrams, 9),
-            Define(Hamit, AtaGrams, 10),
-            Define(GremseEski, AtaGrams * 2.5m, 11),
-            Define(GremseYeni, AtaGrams * 2.5m, 12),
-            Define(BesibirlikEski, AtaGrams * 5, 13),
-            Define(BesibirlikYeni, AtaGrams * 5, 14),
+            Define(CeyrekEski, CeyrekGrams, 1, CurrencyCode.CEYREK_ESKI),
+            Define(CeyrekYeni, CeyrekGrams, 2, CurrencyCode.CEYREK_YENI),
+            Define(YarimEski, CeyrekGrams * 2, 3, CurrencyCode.YARIM_ESKI),
+            Define(YarimYeni, CeyrekGrams * 2, 4, CurrencyCode.YARIM_YENI),
+            Define(TamEski, CeyrekGrams * 4, 5, CurrencyCode.TAM_ESKI),
+            Define(TamYeni, CeyrekGrams * 4, 6, CurrencyCode.TAM_YENI),
+            Define(AtaEski, AtaGrams, 7, CurrencyCode.ATA_ESKI),
+            Define(AtaYeni, AtaGrams, 8, CurrencyCode.ATA_YENI),
+            // No provider quotes the Ottoman pair. They price at whatever the seller types, always.
+            Define(Resat, AtaGrams, 9, rateSymbol: null),
+            Define(Hamit, AtaGrams, 10, rateSymbol: null),
+            Define(GremseEski, AtaGrams * 2.5m, 11, CurrencyCode.GREMSE_ESKI),
+            Define(GremseYeni, AtaGrams * 2.5m, 12, CurrencyCode.GREMSE_YENI),
+            Define(BesibirlikEski, AtaGrams * 5, 13, CurrencyCode.BESIBIRLIK_ESKI),
+            Define(BesibirlikYeni, AtaGrams * 5, 14, CurrencyCode.BESIBIRLIK_YENI),
         ];
 
-    private static GoldCoin Define(string code, decimal gramWeight, int displayOrder) =>
+    private static GoldCoin Define(string code, decimal gramWeight, int displayOrder, CurrencyCode? rateSymbol) =>
         new()
         {
             Code = code,
@@ -85,5 +91,6 @@ public static class GoldCoinCatalog
             Fineness = Karat22,
             DisplayOrder = displayOrder,
             IsActive = true,
+            RateSymbol = rateSymbol,
         };
 }

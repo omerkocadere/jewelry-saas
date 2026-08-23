@@ -23,6 +23,11 @@ public sealed record FeedQuote(CurrencyCode CurrencyCode, decimal Bid, decimal A
 /// price does not reconcile with its own <c>GUMTRY ÷ USDTRY</c>, while <c>GUMUSD</c> does. The gram
 /// quote wins.</para>
 ///
+/// <para><b>Symbols are matched, categories are never read.</b> The same <c>ALTIN</c> arrived as
+/// <c>MADEN</c> in one capture and <c>GRAM ALTIN</c> in another; a coin sat under <c>SARRAFIYE</c> in
+/// one and <c>DOVIZ</c> in the other. The grouping is the provider's presentation and it moves. The
+/// symbol is the identifier and it does not.</para>
+///
 /// <para>Pure and total — no clock, no database, no HTTP. That is what lets the unit trap be pinned by
 /// tests that need none of those, and it is why this lives apart from whoever fetches the payload.</para>
 /// </remarks>
@@ -32,6 +37,24 @@ public static class HaremFeedMapper
     private const decimal GramsPerTroyOunce = 31.1034768m;
 
     /// <summary>Feed symbols that are already a per-gram or per-unit price for a pair we store.</summary>
+    /// <remarks>
+    /// <para>Minted coins sit here too: they are quoted per piece in lira, which is already the unit
+    /// stored, so they need no conversion and no separate pass. Three carry the provider's name for
+    /// our coin — <c>TEK</c> is the full coin, <c>ATA5</c> the beşibirlik, and gremse is spelled with
+    /// an extra e.</para>
+    ///
+    /// <para><b>Only the plain coin symbols.</b> The payload also carries <c>DS_</c>-prefixed rows
+    /// restating the same coins as a has-gram equivalent, a workmanship figure, or a mirror of the
+    /// price. Two captures disagreed about which of those exist and what they hold: one had both an
+    /// <c>_alis</c> and a <c>_satis</c> variant, the other only <c>_satis</c>, and some <c>_TL_</c>
+    /// rows held a gram figure where others held lira. The plain symbol was present and consistent in
+    /// both, and its bid/ask already say everything the counter needs.</para>
+    ///
+    /// <para><b>Deliberately absent: <c>AYAR22</c>, <c>AYAR14</c>, <c>KULCEALTIN</c>.</b> The provider
+    /// publishes no scrap price at all. Those three quote something else — finished 22K and 14K, and
+    /// bullion — and reading them as scrap would have the shop selling scrap at jewelry prices. What a
+    /// shop pays for scrap stays its own milyem, on its valuation settings.</para>
+    /// </remarks>
     private static readonly Dictionary<string, CurrencyCode> AsQuoted = new(StringComparer.OrdinalIgnoreCase)
     {
         ["ALTIN"] = CurrencyCode.XAU_TRY, // "has fiyatı" — TRY per gram of fine gold
@@ -40,6 +63,20 @@ public static class HaremFeedMapper
         ["USDTRY"] = CurrencyCode.USD_TRY,
         ["EURTRY"] = CurrencyCode.EUR_TRY,
         ["EURUSD"] = CurrencyCode.EUR_USD,
+
+        // Sarrafiye — TRY per coin. No reşat or hamit: the provider does not quote them.
+        ["CEYREK_ESKI"] = CurrencyCode.CEYREK_ESKI,
+        ["CEYREK_YENI"] = CurrencyCode.CEYREK_YENI,
+        ["YARIM_ESKI"] = CurrencyCode.YARIM_ESKI,
+        ["YARIM_YENI"] = CurrencyCode.YARIM_YENI,
+        ["TEK_ESKI"] = CurrencyCode.TAM_ESKI,
+        ["TEK_YENI"] = CurrencyCode.TAM_YENI,
+        ["ATA_ESKI"] = CurrencyCode.ATA_ESKI,
+        ["ATA_YENI"] = CurrencyCode.ATA_YENI,
+        ["GREMESE_ESKI"] = CurrencyCode.GREMSE_ESKI,
+        ["GREMESE_YENI"] = CurrencyCode.GREMSE_YENI,
+        ["ATA5_ESKI"] = CurrencyCode.BESIBIRLIK_ESKI,
+        ["ATA5_YENI"] = CurrencyCode.BESIBIRLIK_YENI,
     };
 
     /// <summary>Feed symbols quoted per troy ounce, which have to be divided down to a gram.</summary>

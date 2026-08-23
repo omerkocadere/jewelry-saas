@@ -49,15 +49,20 @@ public static class ValuationRates
     }
 
     /// <summary>
-    /// Premium over melt for the given <paramref name="side"/>, or zero when the tenant has set
-    /// none — the coin then prices at exactly the gold in it.
+    /// How far outside the market quote the shop trades this coin on the given
+    /// <paramref name="side"/>, or zero when the tenant has set nothing.
     /// </summary>
-    public static decimal PremiumPercent(TenantCoinPremium? premium, ValuationSide side) =>
-        (premium, side) switch
+    /// <remarks>
+    /// Zero means the shop prices at exactly what the market quotes — a working default, not a broken
+    /// one, and the same reasoning as the hallmark fallback above: never a margin the shop did not
+    /// agree to, and never accidentally at a loss.
+    /// </remarks>
+    public static decimal MarginPercent(TenantCoinMargin? margin, ValuationSide side) =>
+        (margin, side) switch
         {
             (null, _) => 0m,
-            (_, ValuationSide.Buy) => premium.BuyPremiumPercent,
-            _ => premium.SellPremiumPercent,
+            (_, ValuationSide.Buy) => margin.BuyMarginPercent,
+            _ => margin.SellMarginPercent,
         };
 
     /// <summary>

@@ -7,8 +7,10 @@
  */
 
 export interface ValuationDto {
-  unitPrice: number;
-  amount: number;
+  /** @nullable */
+  unitPrice: number | null;
+  /** @nullable */
+  amount: number | null;
   pureGoldGrams: number;
   /** @nullable */
   rateUsed: number | null;

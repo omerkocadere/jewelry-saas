@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.ExchangeRates;
+
 namespace KuyumSmart.Domain.Valuables;
 
 /// <summary>
@@ -10,8 +12,8 @@ namespace KuyumSmart.Domain.Valuables;
 /// admit. Same shape as <c>Category</c> — global rather than tenant-scoped, with the display name
 /// localized client-side from <c>Code</c>.</para>
 ///
-/// <para>Per-tenant buy/sell premiums over melt live separately, on the tenant's valuation
-/// settings — a coin's weight is a fact, what a given shop pays over melt is a policy.</para>
+/// <para>Per-tenant buy/sell margins live separately, on the tenant's valuation settings — a coin's
+/// weight is a fact, what a given shop takes over the market is a policy.</para>
 /// </remarks>
 public class GoldCoin : BaseEntity<int>
 {
@@ -30,6 +32,19 @@ public class GoldCoin : BaseEntity<int>
 
     /// <summary>Retired coins stay for historical rows but drop out of the picker.</summary>
     public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// The instrument a price provider quotes this coin under, or <c>null</c> when none does.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Null is ordinary.</b> Reşat and hamit are quoted by no provider, and so is any coin a
+    /// shop adds itself. Those price at whatever the seller types — which is the same answer the
+    /// counter gets during a provider outage, so it is one path rather than a special case.</para>
+    ///
+    /// <para>Kept on the coin rather than in a lookup table because it is one fact about one coin, and
+    /// every caller that needs the quote is already holding this row.</para>
+    /// </remarks>
+    public CurrencyCode? RateSymbol { get; set; }
 
     /// <summary>Fine gold in one piece, in grams. Not a column — derived from the two above.</summary>
     public decimal PureGoldGrams => PureMetal.Grams(GramWeight, Fineness);

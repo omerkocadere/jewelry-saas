@@ -17,6 +17,22 @@ public sealed record MetalRate(decimal Price, Provider Source);
 public sealed record MetalRatesResult(MetalRate? Gold, MetalRate? Silver);
 
 /// <summary>
+/// Both sides of a validated quote, with where and when it came from.
+/// </summary>
+/// <param name="Buy">Provider's bid — what the shop pays, before its own margin.</param>
+/// <param name="Sell">Provider's ask — what the shop charges, before its own margin.</param>
+/// <param name="AsOf">
+/// When the row was written. During an outage the newest quote can be minutes old, and a seller
+/// deciding whether to trust it needs to see how old.
+/// </param>
+/// <remarks>
+/// <b>Both sides, unlike <see cref="MetalRate"/>.</b> A gram rate needs only one because the shop's
+/// own fineness supplies the other; a minted coin has no fineness to apply, so the market's two sides
+/// are the two sides of the trade.
+/// </remarks>
+public sealed record Quote(decimal Buy, decimal Sell, Provider Source, DateTimeOffset AsOf);
+
+/// <summary>
 /// Service for retrieving current exchange rates with validation.
 /// Implements the business logic previously in V_Rates SQL view.
 /// </summary>
@@ -59,4 +75,19 @@ public interface IExchangeRateService
         DisplayCurrency target,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Both sides of the current quote for <paramref name="symbol"/>, or <c>null</c> when no provider
+    /// has a usable one.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Null is an ordinary answer, not a failure.</b> The row may be missing, stale past the
+    /// freshness window, or zeroed by the provider — outcomes a shop sees often. The counter's
+    /// response is the same for all three: no price is offered and the seller types one.</para>
+    ///
+    /// <para>Used for minted coins, where the market's own bid and ask are the price. Metals go
+    /// through <see cref="GetMetalRatesAsync"/> instead: there the shop's fineness supplies the
+    /// spread and only one side of the market is needed.</para>
+    /// </remarks>
+    Task<Quote?> GetQuoteAsync(CurrencyCode symbol, CancellationToken cancellationToken = default);
 }

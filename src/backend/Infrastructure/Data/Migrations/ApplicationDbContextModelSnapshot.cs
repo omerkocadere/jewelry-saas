@@ -1201,8 +1201,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<string>("CurrencyCode")
                         .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("Provider")
                         .HasColumnType("int");
@@ -1216,6 +1216,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<decimal>("SellingPrice")
                         .HasPrecision(18, 3)
                         .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("SourceSymbol")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.HasKey("Id");
 
@@ -2762,6 +2766,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("RateSymbol")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Code")
@@ -2770,7 +2778,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("GoldCoins");
                 });
 
-            modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantCoinPremium", b =>
+            modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantCoinMargin", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -2778,7 +2786,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("BuyPremiumPercent")
+                    b.Property<decimal>("BuyMarginPercent")
                         .HasPrecision(6, 2)
                         .HasColumnType("decimal(6,2)");
 
@@ -2797,7 +2805,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
-                    b.Property<decimal>("SellPremiumPercent")
+                    b.Property<decimal>("SellMarginPercent")
                         .HasPrecision(6, 2)
                         .HasColumnType("decimal(6,2)");
 
@@ -2811,7 +2819,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "GoldCoinId")
                         .IsUnique();
 
-                    b.ToTable("TenantCoinPremiums");
+                    b.ToTable("TenantCoinMargins");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantScrapRate", b =>
@@ -3992,7 +4000,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Navigation("TransferRequest");
                 });
 
-            modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantCoinPremium", b =>
+            modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantCoinMargin", b =>
                 {
                     b.HasOne("KuyumSmart.Domain.Valuables.GoldCoin", "GoldCoin")
                         .WithMany()

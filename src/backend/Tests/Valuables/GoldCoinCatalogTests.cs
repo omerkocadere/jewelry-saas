@@ -45,9 +45,9 @@ public class GoldCoinCatalogTests
     [InlineData(GoldCoinCatalog.BesibirlikEski, GoldCoinCatalog.BesibirlikYeni)]
     public void TheTwoMintages_WeighExactlyTheSame(string eski, string yeni)
     {
-        // Eski and yeni are the same coin from a different striking. The market prices them 0.3%–1.9%
-        // apart and that gap is entirely premium — TenantCoinPremium's job. A weight difference here
-        // would move the has total too, which is a claim about metal that is not there.
+        // Eski and yeni are the same coin from a different striking. The market quotes them 0.3%–1.9%
+        // apart, and each mintage carries its own RateSymbol so both prices arrive. A weight
+        // difference here would move the has total too, which is a claim about metal that is not there.
         Assert.Equal(Coin(eski).GramWeight, Coin(yeni).GramWeight);
         Assert.Equal(Coin(eski).Fineness, Coin(yeni).Fineness);
     }
@@ -122,5 +122,49 @@ public class GoldCoinCatalogTests
     public void EveryCoin_HasAPositiveWeight()
     {
         Assert.All(GoldCoinCatalog.All, c => Assert.True(c.GramWeight > 0, $"{c.Code} weighs nothing"));
+    }
+
+    // ── The quote link ────────────────────────────────────────────────────────
+
+    [Fact]
+    public void EveryRateSymbol_IsARealEnumMember()
+    {
+        // A symbol nobody defined would read as a permanent outage on that coin, and the screen would
+        // say "type a price" forever with nothing explaining why.
+        Assert.All(
+            GoldCoinCatalog.All.Where(c => c.RateSymbol is not null),
+            c => Assert.True(Enum.IsDefined(c.RateSymbol!.Value), $"{c.Code} points at an undefined symbol")
+        );
+    }
+
+    [Fact]
+    public void NoTwoCoins_ShareASymbol()
+    {
+        // Two coins on one quote is two prices claimed to be one, and the mintage split — the entire
+        // reason eski and yeni are separate rows — would silently collapse.
+        var symbols = GoldCoinCatalog.All.Where(c => c.RateSymbol is not null).Select(c => c.RateSymbol).ToList();
+
+        Assert.Equal(symbols.Count, symbols.Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(GoldCoinCatalog.Resat)]
+    [InlineData(GoldCoinCatalog.Hamit)]
+    public void TheOttomanCoins_CarryNoSymbol_BecauseNoProviderQuotesThem(string code)
+    {
+        // Deliberate, not an omission. Giving them one would report an outage that never clears;
+        // null says "the seller types this", which is the truth and what the screen shows.
+        Assert.Null(GoldCoinCatalog.All.Single(c => c.Code == code).RateSymbol);
+    }
+
+    [Fact]
+    public void EveryTurkishMintedCoin_CarriesASymbol()
+    {
+        // Everything except the Ottoman pair is quoted, so a null anywhere else is a coin that
+        // quietly stopped being priced.
+        Assert.All(
+            GoldCoinCatalog.All.Where(c => c.Code is not (GoldCoinCatalog.Resat or GoldCoinCatalog.Hamit)),
+            c => Assert.True(c.RateSymbol is not null, $"{c.Code} has no quote symbol")
+        );
     }
 }
