@@ -71,7 +71,7 @@
 
     <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
       <span class="text-muted-color text-sm">{{ t('sale.lineTotal') }}</span>
-      <span class="text-lg font-semibold tabular-nums">{{ lineAmount() }}</span>
+      <span class="text-lg font-semibold tabular-nums">{{ lineAmount() | number: '1.2-2' }}</span>
     </div>
 
     <app-field-error [field]="itemForm" />

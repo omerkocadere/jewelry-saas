@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import {
   computed,
   effect,
@@ -40,7 +41,7 @@ import type { DraftItem } from '../shared/sale-draft';
  */
 @Component({
   selector: 'app-item-dialog',
-  imports: [AppDialog, FloatLabel, InputNumber, ValuablePicker, SIGNAL_FORM],
+  imports: [DecimalPipe, AppDialog, FloatLabel, InputNumber, ValuablePicker, SIGNAL_FORM],
   templateUrl: './item-dialog.html',
 })
 export class ItemDialog {

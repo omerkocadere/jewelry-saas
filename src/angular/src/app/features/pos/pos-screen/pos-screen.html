@@ -58,7 +58,9 @@
     >
       <header class="flex items-baseline justify-between gap-2">
         <h2 class="text-lg font-semibold">{{ t('sale.itemsBasket') }}</h2>
-        <span class="text-lg font-semibold tabular-nums">{{ draft.itemsTotal() }}</span>
+        <span class="text-lg font-semibold tabular-nums">{{
+          draft.itemsTotal() | number: '1.2-2'
+        }}</span>
       </header>
 
       <!-- The scanner's row. First control in the basket because it is the one a jeweler uses for
@@ -97,11 +99,14 @@
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-medium">{{ line.label }}</p>
               <p class="text-muted-color text-xs tabular-nums">
-                {{ line.productId ? '1' : line.quantity }} × {{ line.unitPrice }}
+                {{ line.productId ? 1 : (line.quantity | number: '1.0-2') }} ×
+                {{ line.unitPrice | number: '1.2-2' }}
               </p>
             </div>
 
-            <span class="shrink-0 text-sm font-semibold tabular-nums">{{ lineTotal(line) }}</span>
+            <span class="shrink-0 text-sm font-semibold tabular-nums">
+              {{ lineTotal(line) | number: '1.2-2' }}
+            </span>
 
             <button
               pButton
@@ -139,7 +144,9 @@
     >
       <header class="flex items-baseline justify-between gap-2">
         <h2 class="text-lg font-semibold">{{ t('sale.tendersBasket') }}</h2>
-        <span class="text-lg font-semibold tabular-nums">{{ draft.tendersTotal() }}</span>
+        <span class="text-lg font-semibold tabular-nums">{{
+          draft.tendersTotal() | number: '1.2-2'
+        }}</span>
       </header>
 
       <!-- The icons, in the order the jeweler listed them on the call: hurda, sarrafiye, gram altın,
@@ -176,14 +183,16 @@
                 <span class="text-muted-color font-normal">· {{ line.label }}</span>
               </p>
               <p class="text-muted-color text-xs tabular-nums">
-                {{ line.quantity }} × {{ line.unitPrice }}
+                {{ line.quantity | number: '1.0-2' }} × {{ line.unitPrice | number: '1.2-2' }}
                 @if (line.instalments && line.instalments > 1) {
                   · {{ line.instalments }} {{ t('sale.instalmentsShort') }}
                 }
               </p>
             </div>
 
-            <span class="shrink-0 text-sm font-semibold tabular-nums">{{ lineTotal(line) }}</span>
+            <span class="shrink-0 text-sm font-semibold tabular-nums">
+              {{ lineTotal(line) | number: '1.2-2' }}
+            </span>
 
             <button
               pButton
@@ -272,11 +281,11 @@
     <!-- Three numbers, one line: taken, given, and what is between them. -->
     <div class="flex items-baseline justify-between gap-3 text-sm">
       <span class="text-muted-color">{{ t('sale.itemsTotal') }}</span>
-      <span class="tabular-nums">{{ draft.itemsTotal() }}</span>
+      <span class="tabular-nums">{{ draft.itemsTotal() | number: '1.2-2' }}</span>
     </div>
     <div class="flex items-baseline justify-between gap-3 text-sm">
       <span class="text-muted-color">{{ t('sale.tendersTotal') }}</span>
-      <span class="tabular-nums">{{ draft.tendersTotal() }}</span>
+      <span class="tabular-nums">{{ draft.tendersTotal() | number: '1.2-2' }}</span>
     </div>
     <div class="flex items-baseline justify-between gap-3">
       <span class="font-medium">{{ t('sale.remaining') }}</span>
@@ -285,13 +294,24 @@
         [class.text-accent-error]="draft.currentAccountAmount() > 0"
         [class.text-accent-success]="draft.currentAccountAmount() < 0"
       >
-        {{ draft.currentAccountAmount() }}
+        {{ draft.currentAccountAmount() | number: '1.2-2' }}
       </span>
     </div>
 
     <!-- Which register the debt is carried in. Offered only when there is one to carry, and beside
          the figure rather than buried in a dialog: it is half of what the two of them just agreed. -->
     @if (!draft.isSettled()) {
+      <!-- The gram figure the seller is agreeing out loud, before they tap rather than on the fiş
+           afterwards. Approximate on purpose: the handler converts at its own rate a moment later. -->
+      @if (residualInGrams(); as grams) {
+        <div class="flex items-baseline justify-between gap-3">
+          <span class="text-muted-color text-sm">{{ t('sale.residualInGrams') }}</span>
+          <span class="text-lg font-semibold tabular-nums">
+            ≈ {{ grams | number: '1.2-3' }} {{ t('valuable.grams') }}
+          </span>
+        </div>
+      }
+
       <div class="flex items-center justify-between gap-3">
         <span class="text-muted-color text-sm">{{ t('sale.residualUnit') }}</span>
         <p-selectbutton

@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -5,6 +6,7 @@ import { lastValueFrom } from 'rxjs';
 import { CustomersService } from '@core/api/customers/customers.service';
 import { ProductsService } from '@core/api/products/products.service';
 import { SalesService } from '@core/api/sales/sales.service';
+import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type {
   CompleteSaleDocumentCommand,
@@ -14,6 +16,7 @@ import type {
   VaultSummaryDto,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import { ToastHelper } from '@core/ui';
 import { PageHeader } from '@shared/ui';
 import { GoldCoinCatalog } from '@shared/valuables/valuable';
@@ -55,6 +58,7 @@ type Basket = 'items' | 'tenders';
 @Component({
   selector: 'app-pos-screen',
   imports: [
+    DecimalPipe,
     FormsModule,
     ButtonDirective,
     FloatLabel,
@@ -73,6 +77,7 @@ export class PosScreen {
   private readonly productsApi = inject(ProductsService);
   private readonly customersApi = inject(CustomersService);
   private readonly salesApi = inject(SalesService);
+  private readonly valuations = inject(ValuationsService);
   private readonly toast = inject(ToastHelper);
   private readonly router = inject(Router);
   protected readonly t = injectT();
@@ -212,6 +217,41 @@ export class PosScreen {
    * Offered only while there is a residual — a settled fiş carries nothing, and a register chosen
    * against nothing is a decision the backend refuses anyway.
    */
+  /**
+   * The fine-gram rate, fetched only while the seller is carrying the residual in metal.
+   *
+   * <p>Priced through the same door every line uses, so the gram figure on screen and the one the
+   * backend converts at come from one rate feed rather than two. It is still a preview: the handler
+   * fetches its own rate at the moment of completion, because a rate the client sent would be a
+   * record of what the shop was told it was quoted.</p>
+   */
+  private readonly gramRate = rxResource({
+    params: () =>
+      this.draft.currentAccountUnit() === null ? undefined : { currency: this.draft.currency() },
+    stream: ({ params }) =>
+      this.valuations.valueValuable({
+        Kind: 'GoldBar',
+        Purity: toKaratQueryValue('24K'),
+        Quantity: 1,
+        Side: 'Sell',
+        QuoteIn: params.currency,
+      }),
+  });
+
+  /**
+   * What the residual comes to in grams, or null while there is no rate or no metal chosen.
+   *
+   * The number the seller is actually agreeing out loud — "kalan 4,58 gram" — so it has to be on the
+   * screen before they tap, not on the fiş afterwards.
+   */
+  protected readonly residualInGrams = computed(() => {
+    if (this.draft.currentAccountUnit() === null) return null;
+
+    const rate = this.gramRate.value()?.rateUsed;
+
+    return rate && rate > 0 ? this.draft.currentAccountAmount() / rate : null;
+  });
+
   protected readonly residualUnitOptions = computed(() => [
     { value: null, label: this.t(`settlementUnit.${this.draft.currency()}`) },
     { value: 'PureGoldGram' as SettlementUnit, label: this.t('settlementUnit.PureGoldGram') },

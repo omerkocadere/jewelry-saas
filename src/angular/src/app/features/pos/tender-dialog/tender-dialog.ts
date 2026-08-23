@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import {
   computed,
   effect,
@@ -56,7 +57,16 @@ const INSTALMENT_CHOICES = [1, 3, 6, 9, 12] as const;
  */
 @Component({
   selector: 'app-tender-dialog',
-  imports: [AppDialog, FloatLabel, InputNumber, Select, SelectButton, ValuablePicker, SIGNAL_FORM],
+  imports: [
+    DecimalPipe,
+    AppDialog,
+    FloatLabel,
+    InputNumber,
+    Select,
+    SelectButton,
+    ValuablePicker,
+    SIGNAL_FORM,
+  ],
   templateUrl: './tender-dialog.html',
 })
 export class TenderDialog {
