@@ -88,7 +88,9 @@
     <!-- Sticky, because on a phone the line list pushes these below the fold and the whole reason a
          jeweler opened this screen is to tap one of them. -->
     @if (canReview() || canCancel()) {
-      <div class="bg-content border-surface fixed inset-x-0 bottom-0 z-10 border-t p-3">
+      <div
+        class="bg-content border-surface fixed right-0 bottom-0 left-(--rail) z-10 border-t p-3 transition-[left] duration-300"
+      >
         <div class="mx-auto flex max-w-3xl gap-2">
           @if (canReview()) {
             <button

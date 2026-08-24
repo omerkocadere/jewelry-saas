@@ -1,26 +1,39 @@
 <div class="mx-auto flex max-w-3xl flex-col gap-4" [class.pb-28]="hasOpenCount()">
   <app-page-header [title]="t('vaultCount.title')" [subtitle]="t('vaultCount.subtitle')" />
 
-  <p-floatlabel variant="on">
-    <p-select
-      inputId="countVault"
-      [(ngModel)]="vaultId"
-      [options]="vaultOptions()"
-      optionLabel="label"
-      optionValue="value"
-      fluid
-    />
-    <label for="countVault">{{ t('vault.vault') }}</label>
-  </p-floatlabel>
+  <!-- Hidden while there is nothing to pick: an empty drawer select above a "you have no drawer"
+       panel is a control that asks a question it already knows has no answer. -->
+  @if (vaultOptions().length) {
+    <p-floatlabel variant="on">
+      <p-select
+        inputId="countVault"
+        [(ngModel)]="vaultId"
+        [options]="vaultOptions()"
+        optionLabel="label"
+        optionValue="value"
+        fluid
+      />
+      <label for="countVault">{{ t('vault.vault') }}</label>
+    </p-floatlabel>
+  }
 
   @if (isLoading()) {
     <p-skeleton height="10rem" />
   } @else if (!vaultOptions().length) {
-    <p-message severity="info">{{ t('vault.noneAssigned') }}</p-message>
+    <!-- Same fact, two ways out: an admin can go make a drawer, a seller can only be assigned one —
+         and /my-vault/manage is behind adminGuard, so showing them the button is a dead end. -->
+    @if (isAdmin()) {
+      <app-empty-state framed [message]="t('vault.noneYet')">
+        <button pButton type="button" routerLink="/my-vault/manage">
+          <i class="pi pi-plus" aria-hidden="true"></i>
+          {{ t('vault.create') }}
+        </button>
+      </app-empty-state>
+    } @else {
+      <app-empty-state framed [message]="t('vault.noneAssigned')" />
+    }
   } @else if (!hasOpenCount()) {
-    <div class="flex flex-col items-center justify-center gap-4 py-10">
-      <i class="pi pi-check-square text-muted-color text-5xl"></i>
-      <p class="text-muted-color max-w-sm text-center text-sm">{{ t('vaultCount.startHint') }}</p>
+    <app-empty-state icon="pi pi-check-square" [message]="t('vaultCount.startHint')">
       <button
         pButton
         type="button"
@@ -31,7 +44,7 @@
         <i class="pi pi-play" aria-hidden="true"></i>
         {{ t('vaultCount.start') }}
       </button>
-    </div>
+    </app-empty-state>
   } @else if (count(); as sheet) {
     <!-- The rule that decides whether a close corrects the drawer or empties it, said in words. It is
          one keystroke between the two and nothing else on screen distinguishes them. -->
@@ -87,8 +100,11 @@
     </button>
 
     <!-- Sticky, because a twelve-row sheet pushes the close button below the fold and it is the whole
-         reason the screen exists. -->
-    <div class="bg-content border-surface fixed inset-x-0 bottom-0 z-10 border-t p-3">
+         reason the screen exists. `left-(--rail)` keeps it out from under the sidebar, the way the
+         topbar does. -->
+    <div
+      class="bg-content border-surface fixed right-0 bottom-0 left-(--rail) z-10 border-t p-3 transition-[left] duration-300"
+    >
       <div class="mx-auto flex max-w-3xl flex-col gap-2">
         <p class="text-muted-color text-center text-xs tabular-nums">
           {{ t('vaultCount.progress', { counted: countedLineCount(), total: sheet.lines.length }) }}

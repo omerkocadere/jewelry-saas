@@ -130,26 +130,37 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
 
 ## Error & empty states
 
-```html
-<p-message severity="error" class="w-full">{{ t('page.loadError') }}</p-message>
-```
-
-Two empty shapes, never a third. **Does the user need a way out?**
-
-**No** — a `p-table` `#emptymessage` cell, or a panel:
+**Two components own these shapes — never hand-roll them.** Both are in `@shared/ui`.
 
 ```html
-<div class="flex flex-col items-center justify-center gap-3 py-12">
-  <i class="pi pi-inbox text-muted-color text-5xl"></i>
-  <p class="text-muted-color text-sm font-medium">{{ t('page.empty') }}</p>
-</div>
+<app-load-error [message]="t('page.loadError')" (retry)="table.refresh()" />
+
+<app-empty-state [message]="t('page.empty')" />           <!-- inline: table cell, under a list -->
+<app-empty-state framed [title]="…" [message]="…">        <!-- the page IS this panel -->
+  <button pButton (click)="create()">…</button>           <!-- optional CTA, projected -->
+</app-empty-state>
 ```
 
-**Yes** — a page that *is* one card grid needs a CTA and the shape above has nowhere to put it:
-`p-card` › circle badge › message › button. Copy `ai-studio-library.html`.
+`framed` is the doc's old question — **does the user need a way out?** Off is the quiet block; on is
+the card with room for a CTA. Icon names what ran out (`pi-images`, `pi-star`); `pi-inbox` is the
+default. A slot that doesn't apply *yet* is a placeholder, not empty — dashed border, neither shape.
 
-Icon names what ran out (`pi-images`, `pi-star`); `pi-inbox` is the default. A slot that doesn't apply
-*yet* is a placeholder, not empty — dashed border, neither shape.
+**`retry` on `LoadError` is required**, and that is the point: a caller with nothing to retry has a
+message, not a load error, and `p-message` already draws those.
+
+Every screen now draws both shapes through these components — the last hand-rolled copy is gone,
+so a new one is a regression, not a leftover. A one-line caption inside a card section ("no
+tenders yet") is not an empty state and does not want the icon block; neither does the dashed
+"not applicable yet" placeholder above.
+
+**Empty ≠ failed ≠ still loading — three states, never two.** `!isLoading() && list.length === 0`
+reads "empty" while the request is still in flight, so the screen paints itself in full and then
+swaps to a refusal. Gate on `resource.hasValue()` and give loading its own skeleton.
+
+**Never `resource.value() ?? []`.** In Angular 22 `value()` **throws** `ResourceValueError` while the
+resource is in an error state — `??` never runs, the throw aborts change detection, and the screen
+freezes mid-render instead of showing the error panel. Always
+`r.hasValue() ? r.value() : fallback`.
 
 ## Never do
 

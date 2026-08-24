@@ -114,10 +114,7 @@
   </ul>
 
   @if (sales.status() !== 'loading' && !sales.accumulatedItems().length) {
-    <div class="flex flex-col items-center justify-center gap-3 py-12">
-      <i class="pi pi-inbox text-muted-color text-5xl"></i>
-      <p class="text-muted-color text-sm font-medium">{{ t('sale.none') }}</p>
-    </div>
+    <app-empty-state icon="pi pi-receipt" [message]="t('sale.none')" />
   }
 
   @if (sales.hasMore()) {

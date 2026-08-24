@@ -13,7 +13,7 @@ import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { FilterPanel, InfiniteScrollFooter, PageHeader, whatsappUrl } from '@shared/ui';
+import { EmptyState, FilterPanel, InfiniteScrollFooter, PageHeader, whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { InputText } from 'primeng/inputtext';
@@ -55,6 +55,7 @@ const defaults = (): BalanceFilters => ({
     Select,
     InputText,
     Tag,
+    EmptyState,
     PageHeader,
     FilterPanel,
     TableStateDirective,

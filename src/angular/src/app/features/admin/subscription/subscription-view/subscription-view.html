@@ -853,11 +853,11 @@
     <p-message severity="error" class="w-full">{{ t('subscriptionView.loadError') }}</p-message>
   } @else if (sessionStore.isSuperAdmin()) {
     <!-- No subscription - SuperAdmin can create one -->
-    <div class="text-center py-6 max-w-sm mx-auto">
-      <i class="pi pi-inbox text-6xl text-muted-color mb-4"></i>
-      <h3 class="text-xl font-semibold mb-2">{{ t('subscriptionView.noSubscription') }}</h3>
-      <p class="text-muted-color mb-6">{{ t('subscriptionView.noSubscriptionMessage') }}</p>
-    </div>
+    <app-empty-state
+      icon="pi pi-credit-card"
+      [title]="t('subscriptionView.noSubscription')"
+      [message]="t('subscriptionView.noSubscriptionMessage')"
+    />
 
     <!-- Create Subscription Form -->
     <div class="max-w-sm mx-auto">

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { VaultsService } from '@core/api/vaults/vaults.service';
@@ -7,10 +8,9 @@ import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { FilterPanel, InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
@@ -34,12 +34,14 @@ const defaults = (): VaultFilters => ({ storeId: null, isActive: null, searchTer
 @Component({
   selector: 'app-vault-list',
   imports: [
+    NgTemplateOutlet,
     TableModule,
     ButtonDirective,
     InputText,
-    Message,
     Select,
     Tag,
+    EmptyState,
+    LoadError,
     PageHeader,
     FilterPanel,
     TableStateDirective,
@@ -95,6 +97,15 @@ export class VaultList {
   protected readonly isEmpty = computed(
     () => this.table.status() !== 'loading' && this.rows().length === 0,
   );
+
+  /**
+   * Whether the emptiness is the filter's doing.
+   *
+   * It decides which way out the empty state offers: a shop with no drawers needs to make one, a
+   * search that matched nothing needs clearing. Offering "Yeni Kasa" to someone who has simply typed
+   * a name that does not exist creates a second drawer to fix a typo.
+   */
+  protected readonly isFiltered = computed(() => this.table.activeFilterCount() > 0);
 
   // ── Create / edit ────────────────────────────────────────────────
   protected readonly dialogVisible = signal(false);

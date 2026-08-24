@@ -5,7 +5,7 @@ import { VaultsService } from '@core/api/vaults/vaults.service';
 import type { GetMovementsParams, VaultMovementDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
-import { InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { EmptyState, InfiniteScrollFooter, PageHeader } from '@shared/ui';
 import { Message } from 'primeng/message';
 import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valuable';
 
@@ -18,7 +18,7 @@ import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valu
  */
 @Component({
   selector: 'app-vault-movements',
-  imports: [DatePipe, Message, PageHeader, InfiniteScroll, InfiniteScrollFooter],
+  imports: [EmptyState, DatePipe, Message, PageHeader, InfiniteScroll, InfiniteScrollFooter],
   providers: [TableState],
   templateUrl: './vault-movements.html',
 })

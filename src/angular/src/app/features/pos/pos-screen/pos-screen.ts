@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, LOCALE_ID } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { lastValueFrom } from 'rxjs';
 import { CustomersService } from '@core/api/customers/customers.service';
 import { ProductsService } from '@core/api/products/products.service';
@@ -18,15 +18,16 @@ import type {
 import { injectT } from '@core/i18n';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import { ToastHelper } from '@core/ui';
-import { PageHeader } from '@shared/ui';
+import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog } from '@shared/valuables/valuable';
 import { FormsModule } from '@angular/forms';
+import { SessionStore } from '@core/state/session.store';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
+import { Skeleton } from 'primeng/skeleton';
 import { ItemDialog } from '../item-dialog/item-dialog';
 import { TenderDialog } from '../tender-dialog/tender-dialog';
 import {
@@ -60,12 +61,15 @@ type Basket = 'items' | 'tenders';
   imports: [
     DecimalPipe,
     FormsModule,
+    RouterLink,
     ButtonDirective,
     FloatLabel,
     InputText,
-    Message,
     Select,
     SelectButton,
+    Skeleton,
+    EmptyState,
+    LoadError,
     PageHeader,
     ItemDialog,
     TenderDialog,
@@ -80,6 +84,7 @@ export class PosScreen {
   private readonly valuations = inject(ValuationsService);
   private readonly toast = inject(ToastHelper);
   private readonly router = inject(Router);
+  private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
   // Injected but not read here: every basket line names its valuable through ValuableNamer, and the
@@ -89,8 +94,35 @@ export class PosScreen {
   protected readonly draft = new SaleDraft();
 
   protected readonly basket = signal<Basket>('items');
-  protected readonly tenderOrder = TENDER_ORDER;
   protected readonly tenderIcon = tenderIcon;
+
+  /**
+   * Whether to offer the "create a drawer" way out.
+   *
+   * `isTenantAdmin`, not `isAnyAdmin`: `/my-vault/manage` sits behind `adminGuard`, which reads
+   * exactly this role. A SuperAdmin would see the button and be bounced to `/home` — the button has
+   * to mean what the guard means or it is a dead end.
+   */
+  protected readonly isAdmin = inject(SessionStore).isTenantAdmin;
+
+  /**
+   * The seven tender buttons, A–Z by the label the seller is actually reading.
+   *
+   * <p>Sorted here rather than reordering {@link TENDER_ORDER}, because "alphabetical" is a different
+   * order in each of the three languages — "Nakit" sits sixth in Turkish and "Cash" first in English.
+   * A static array can only be alphabetical in one of them; collating the translated strings is
+   * alphabetical in whichever is on screen.</p>
+   *
+   * <p><code>localeCompare</code> with the app's locale, not a bare <code>&lt;</code>: Turkish orders
+   * ç, ğ, ı, ö, ş, ü after their bare forms rather than after z, so codepoint order would put "Çeyrek"
+   * past every unaccented word.</p>
+   */
+  protected readonly tenderOrder = computed(() => {
+    const collator = new Intl.Collator(this.locale);
+    return [...TENDER_ORDER].sort((a, b) =>
+      collator.compare(this.t('sale.tenderKind.' + a), this.t('sale.tenderKind.' + b)),
+    );
+  });
 
   // ── The drawer everything moves through ──────────────────────────────
   private readonly vaultsResource = rxResource({
@@ -98,15 +130,46 @@ export class PosScreen {
     stream: () => this.vaultsApi.getMyVaults(),
   });
 
-  protected readonly vaults = computed<VaultSummaryDto[]>(() => this.vaultsResource.value() ?? []);
+  /**
+   * `hasValue()`, not `value() ?? []`.
+   *
+   * <p>In Angular 22 a resource's `value()` <b>throws</b> `ResourceValueError` while the resource is
+   * in an error state — `??` never runs, because there is no value to be nullish. The throw happens
+   * inside change detection, which aborts the render: the screen froze on its skeleton and the error
+   * panel below never appeared. Measured, not guessed — the request was failed on purpose and this is
+   * what the console said.</p>
+   */
+  protected readonly vaults = computed<VaultSummaryDto[]>(() =>
+    this.vaultsResource.hasValue() ? this.vaultsResource.value() : [],
+  );
 
   protected readonly activeVault = computed(
     () => this.vaults().find((v) => v.id === this.draft.vaultId()) ?? null,
   );
 
-  protected readonly hasNoVault = computed(
-    () => !this.vaultsResource.isLoading() && this.vaults().length === 0,
-  );
+  /**
+   * Which of the four screens to draw, resolved in one place so the template never renders two of
+   * them in sequence.
+   *
+   * <p>The bug this replaces: "no drawer" was `!isLoading() && vaults().length === 0`, which is false
+   * while the list is in flight — so the counter painted in full, baskets and all, and a beat later
+   * swapped itself for "you need a drawer". The seller saw a working till flicker into a refusal.
+   * Absence of data is not the same fact as data showing nothing, and only `hasValue()` can tell them
+   * apart; `isLoading()` cannot, because it is also false before the request has gone out.</p>
+   *
+   * <p>Loading is therefore its own screen with its own skeleton. Nothing usable is shown until the
+   * answer is known.</p>
+   */
+  protected readonly gate = computed<'loading' | 'error' | 'none' | 'ready'>(() => {
+    if (this.vaultsResource.error()) return 'error';
+    if (!this.vaultsResource.hasValue()) return 'loading';
+
+    return this.vaults().length === 0 ? 'none' : 'ready';
+  });
+
+  protected reloadVaults(): void {
+    this.vaultsResource.reload();
+  }
 
   constructor() {
     // A seller with one drawer should never have to pick it. With several, the first is a starting
@@ -190,8 +253,10 @@ export class PosScreen {
     stream: ({ params }) => this.customersApi.searchCustomers(params),
   });
 
-  protected readonly customerMatches = computed<CustomerOptionDto[]>(
-    () => this.customerResource.value() ?? [],
+  // hasValue() for the same reason as `vaults` — a failed search must leave the seller with an empty
+  // suggestion list, not a frozen counter.
+  protected readonly customerMatches = computed<CustomerOptionDto[]>(() =>
+    this.customerResource.hasValue() ? this.customerResource.value() : [],
   );
 
   protected pickCustomer(customer: CustomerOptionDto): void {
@@ -247,7 +312,7 @@ export class PosScreen {
   protected readonly residualInGrams = computed(() => {
     if (this.draft.currentAccountUnit() === null) return null;
 
-    const rate = this.gramRate.value()?.rateUsed;
+    const rate = this.gramRate.hasValue() ? this.gramRate.value().rateUsed : null;
 
     return rate && rate > 0 ? this.draft.currentAccountAmount() / rate : null;
   });

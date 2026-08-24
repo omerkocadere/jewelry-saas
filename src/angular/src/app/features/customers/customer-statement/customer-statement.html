@@ -113,17 +113,17 @@
             </div>
             <div>
               <p class="text-muted-color text-xs">{{ t('currentAccount.runningBalance') }}</p>
-              <p class="text-sm font-medium tabular-nums" [class]="balanceTone(line.runningBalance)">
+              <p
+                class="text-sm font-medium tabular-nums"
+                [class]="balanceTone(line.runningBalance)"
+              >
                 {{ line.runningBalance | settlement: unit() }}
               </p>
             </div>
           </div>
         </li>
       } @empty {
-        <div class="flex flex-col items-center justify-center gap-3 py-12">
-          <i class="pi pi-inbox text-muted-color text-5xl"></i>
-          <p class="text-muted-color text-sm font-medium">{{ t('currentAccount.noMovements') }}</p>
-        </div>
+        <app-empty-state [message]="t('currentAccount.noMovements')" />
       }
     </ul>
 

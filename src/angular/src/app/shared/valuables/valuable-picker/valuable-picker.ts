@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import type { Field } from '@angular/forms/signals';
 import type { Karat, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
@@ -40,6 +40,7 @@ const CASH_CURRENCIES = SETTLEMENT_UNITS.filter(
 })
 export class ValuablePicker {
   private readonly catalog = inject(GoldCoinCatalog);
+  private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
   /**
@@ -68,9 +69,19 @@ export class ValuablePicker {
   protected readonly needsCoin = computed(() => needsCoin(this.selectedKind()));
   protected readonly needsPurity = computed(() => needsPurity(this.selectedKind()));
 
-  protected readonly kindOptions = computed(() =>
-    this.kinds().map((value) => ({ value, label: this.t(`valuable.kind.${value}`) })),
-  );
+  /**
+   * The first step's options, A–Z by the label on screen.
+   *
+   * Collated rather than sorted on {@link VALUABLE_KINDS}: alphabetical is a different order in each
+   * language, and `localeCompare` puts ç, ğ, ı, ö, ş, ü beside their bare forms the way a Turkish
+   * reader expects rather than after z. Matches the POS tender buttons, which sort the same way.
+   */
+  protected readonly kindOptions = computed(() => {
+    const collator = new Intl.Collator(this.locale);
+    return this.kinds()
+      .map((value) => ({ value, label: this.t(`valuable.kind.${value}`) }))
+      .sort((a, b) => collator.compare(a.label, b.label));
+  });
 
   protected readonly currencyOptions = computed(() =>
     CASH_CURRENCIES.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),

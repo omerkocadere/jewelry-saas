@@ -182,8 +182,11 @@
       </ng-template>
       <ng-template #emptymessage>
         <tr>
-          <td colspan="9" class="text-center py-8 text-muted-color">
-            {{ t('transferRequest.empty') }}
+          <td colspan="9">
+            <app-empty-state
+              icon="pi pi-arrow-right-arrow-left"
+              [message]="t('transferRequest.empty')"
+            />
           </td>
         </tr>
       </ng-template>

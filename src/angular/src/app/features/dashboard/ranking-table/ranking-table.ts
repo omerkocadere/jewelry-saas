@@ -2,7 +2,7 @@ import { DecimalPipe, formatNumber } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { formatGrams, GramPipe } from '@shared/pipes/gram.pipe';
-import { UserName } from '@shared/ui';
+import { EmptyState, UserName } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { Popover } from 'primeng/popover';
@@ -104,7 +104,16 @@ const LEADER_LINE: Record<
  */
 @Component({
   selector: 'app-ranking-table',
-  imports: [TableModule, CardModule, ButtonDirective, Popover, DecimalPipe, GramPipe, UserName],
+  imports: [
+    EmptyState,
+    TableModule,
+    CardModule,
+    ButtonDirective,
+    Popover,
+    DecimalPipe,
+    GramPipe,
+    UserName,
+  ],
   templateUrl: './ranking-table.html',
 })
 export class RankingTable {

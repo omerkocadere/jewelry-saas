@@ -7,7 +7,7 @@ import type { CacheTagInfo } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
-import { AppDialog, PageHeader } from '@shared/ui';
+import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -24,6 +24,7 @@ import { lastValueFrom } from 'rxjs';
   imports: [
     AppDialog,
     FormsModule,
+    EmptyState,
     PageHeader,
     ButtonModule,
     CardModule,

@@ -57,11 +57,11 @@
           </div>
         </li>
       } @empty {
-        <div class="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <i class="pi pi-tags text-muted-color text-5xl"></i>
-          <p class="text-muted-color text-sm font-medium">{{ t('customerTag.none') }}</p>
-          <p class="text-muted-color max-w-md text-sm">{{ t('customerTag.noneHint') }}</p>
-        </div>
+        <app-empty-state
+          icon="pi pi-tags"
+          [title]="t('customerTag.none')"
+          [message]="t('customerTag.noneHint')"
+        />
       }
     </ul>
   }

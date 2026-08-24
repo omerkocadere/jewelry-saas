@@ -13,7 +13,7 @@ import type {
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { ExportButton, InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { EmptyState, ExportButton, InfiniteScrollFooter, PageHeader } from '@shared/ui';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
@@ -41,6 +41,7 @@ import { format } from 'date-fns';
     Select,
     Tag,
     ExportButton,
+    EmptyState,
     PageHeader,
     InfiniteScroll,
     InfiniteScrollFooter,

@@ -4,7 +4,7 @@ import { TenantCategorySettingsService } from '@core/api/tenant-category-setting
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/ui';
-import { PageHeader } from '@shared/ui';
+import { EmptyState, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { SortableColumn, SortIcon, Table } from 'primeng/table';
@@ -30,6 +30,7 @@ interface CategorySettingRow {
     ButtonDirective,
     Tag,
     Card,
+    EmptyState,
     PageHeader,
     CategoryMarginEditDialog,
   ],

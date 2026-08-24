@@ -111,11 +111,8 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td colspan="7" class="text-center py-8">
-              <div class="flex flex-col items-center gap-2 text-muted-color">
-                <i class="pi pi-inbox text-4xl"></i>
-                <span>{{ t('plans.empty') }}</span>
-              </div>
+            <td colspan="7">
+              <app-empty-state icon="pi pi-credit-card" [message]="t('plans.empty')" />
             </td>
           </tr>
         </ng-template>

@@ -4,7 +4,7 @@ import { StoresService } from '@core/api/stores/stores.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/ui';
-import { PageHeader } from '@shared/ui';
+import { EmptyState, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { TableModule } from 'primeng/table';
@@ -12,7 +12,7 @@ import { StoreFormDialog } from '../store-form-dialog/store-form-dialog';
 
 @Component({
   selector: 'app-store-list',
-  imports: [TableModule, ButtonDirective, Card, PageHeader, StoreFormDialog],
+  imports: [EmptyState, TableModule, ButtonDirective, Card, PageHeader, StoreFormDialog],
   templateUrl: './store-list.html',
 })
 export class StoreList {

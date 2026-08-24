@@ -4,7 +4,7 @@ import { CustomersService } from '@core/api/customers/customers.service';
 import type { CustomerNoteDto, CustomerNoteKind, GetCustomerNotesParams } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, TableState, ToastHelper, InfiniteScroll } from '@core/ui';
-import { InfiniteScrollFooter, UserName } from '@shared/ui';
+import { EmptyState, InfiniteScrollFooter, UserName } from '@shared/ui';
 import { lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Select } from 'primeng/select';
@@ -31,6 +31,7 @@ const KIND_ICONS: Record<CustomerNoteKind, string> = {
 @Component({
   selector: 'app-customer-notes',
   imports: [
+    EmptyState,
     DatePipe,
     FormsModule,
     ButtonDirective,

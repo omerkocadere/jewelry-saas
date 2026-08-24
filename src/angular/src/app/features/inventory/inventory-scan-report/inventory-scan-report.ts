@@ -22,7 +22,7 @@ import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { SIGNAL_FORM } from '@shared/forms';
 import { GramPipe } from '@shared/pipes/gram.pipe';
-import { FilterPanel, PageHeader, UserName } from '@shared/ui';
+import { EmptyState, FilterPanel, PageHeader, UserName } from '@shared/ui';
 import {
   getKaratLabel,
   getMetalTypeOptions,
@@ -64,6 +64,7 @@ type ScanBucket = PurityBreakdownDto | CategoryBreakdownDto;
     DatePipe,
     GramPipe,
     RouterLink,
+    EmptyState,
     PageHeader,
     InventorySummaryCard,
     ProductDetail,
@@ -142,6 +143,10 @@ export class InventoryScanReport {
 
   // True when the active scan-result tab is 'Surplus' — toggles current store/state UI.
   readonly isSurplusView = computed(() => this.activeScanType() === 'Surplus');
+
+  // Each tab runs out of rows for its own reason, so each gets its own sentence. The key is built
+  // here rather than switched in the template: the four cases are one fact about the active tab.
+  readonly emptyKey = computed(() => `inventory.report.empty${this.activeScanType()}`);
 
   // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
   // would let one screen's cleared values alias the next one's.

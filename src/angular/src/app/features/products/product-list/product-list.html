@@ -831,11 +831,8 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="tableColspan()" class="text-center">
-              <div class="p-4">
-                <i class="pi pi-inbox text-4xl text-muted-color mb-2"></i>
-                <p class="text-muted-color">{{ t('productList.emptyMessage') }}</p>
-              </div>
+            <td [attr.colspan]="tableColspan()">
+              <app-empty-state icon="pi pi-box" [message]="t('productList.emptyMessage')" />
             </td>
           </tr>
         </ng-template>
@@ -861,19 +858,12 @@
           }
         </div>
       } @else if (gridList.length === 0) {
-        <p-card>
-          <div class="flex flex-col items-center justify-center py-20 text-center">
-            <div
-              class="w-16 h-16 rounded-full bg-page border border-surface flex items-center justify-center mb-4"
-            >
-              <i class="pi pi-inbox text-3xl text-muted-color"></i>
-            </div>
-            <h3 class="text-lg font-medium text-color mb-1">
-              {{ t('productList.emptyMessage') }}
-            </h3>
-            <p class="text-sm text-muted-color">{{ t('productList.emptySubtitle') }}</p>
-          </div>
-        </p-card>
+        <app-empty-state
+          framed
+          icon="pi pi-box"
+          [title]="t('productList.emptyMessage')"
+          [message]="t('productList.emptySubtitle')"
+        />
       } @else {
         <!-- Same track as the skeleton above — the two must resolve to the same column count. -->
         <div class="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-5">

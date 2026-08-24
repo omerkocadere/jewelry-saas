@@ -39,6 +39,7 @@ import { SIGNAL_FORM } from '@shared/forms';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { GramPipe } from '@shared/pipes/gram.pipe';
 import {
+  EmptyState,
   FilterPanel,
   ImagePreview,
   InfiniteScrollFooter,
@@ -152,6 +153,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     CardModule,
     ExchangeRateBar,
     ExpandPanel,
+    EmptyState,
     PageHeader,
     ProductFormDialog,
     ProductDetail,

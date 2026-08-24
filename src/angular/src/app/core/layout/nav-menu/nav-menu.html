@@ -74,15 +74,16 @@
             <ul class="flex flex-col gap-1 pl-4 mt-1 text-muted-color">
               @for (child of item.children; track itemId(child)) {
                 <li>
+                  <!-- `aria-current` is bound alongside the colours rather than left to
+                       `ariaCurrentWhenActive`, so the announced row and the highlighted row are the
+                       same single row — see NavMenu.activeLink. -->
                   <a
                     pRipple
-                    #childActive="routerLinkActive"
                     [routerLink]="child.routerLink"
-                    routerLinkActive
-                    ariaCurrentWhenActive="page"
+                    [attr.aria-current]="isActive(child) ? 'page' : null"
                     (click)="navigated.emit()"
                     class="flex items-center gap-3 rounded-lg max-w-full"
-                    [class]="childRowPadding() + ' ' + rowState(childActive.isActive)"
+                    [class]="childRowPadding() + ' ' + rowState(isActive(child))"
                   >
                     <i class="text-base shrink-0" [class]="child.icon" aria-hidden="true"></i>
                     <span
@@ -135,13 +136,11 @@
         } @else {
           <a
             pRipple
-            #itemActive="routerLinkActive"
             [routerLink]="item.routerLink"
-            routerLinkActive
-            ariaCurrentWhenActive="page"
+            [attr.aria-current]="isActive(item) ? 'page' : null"
             (click)="navigated.emit()"
             class="flex items-center gap-3 rounded-lg max-w-full"
-            [class]="rowPadding() + ' ' + rowState(itemActive.isActive)"
+            [class]="rowPadding() + ' ' + rowState(isActive(item))"
             [pTooltip]="item.label"
             [tooltipDisabled]="!collapsed()"
             tooltipPosition="right"

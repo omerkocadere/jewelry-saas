@@ -10,7 +10,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
-import { AppDialog, PageHeader } from '@shared/ui';
+import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -44,6 +44,7 @@ interface UserRow extends UserProfileDto {
     Tag,
     Card,
     NgxMaskPipe,
+    EmptyState,
     PageHeader,
     UserFormDialog,
     ResetPasswordDialog,

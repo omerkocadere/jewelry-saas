@@ -16,7 +16,7 @@ import { NavigationStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { SIGNAL_FORM } from '@shared/forms';
-import { FilterPanel, InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { EmptyState, FilterPanel, InfiniteScrollFooter, PageHeader } from '@shared/ui';
 import { InfiniteScroll } from '@core/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -68,6 +68,7 @@ const noFilters = (): CustomerFilters => ({
     Select,
     InputText,
     Message,
+    EmptyState,
     PageHeader,
     FilterPanel,
     TableStateDirective,

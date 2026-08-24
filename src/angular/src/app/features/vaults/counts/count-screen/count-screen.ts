@@ -7,8 +7,10 @@ import { VaultCountsService } from '@core/api/vault-counts/vault-counts.service'
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type { VaultCountDto, VaultCountLineDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { RouterLink } from '@angular/router';
+import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
-import { PageHeader } from '@shared/ui';
+import { EmptyState, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -37,12 +39,14 @@ import { CountLineDialog } from '../count-line-dialog/count-line-dialog';
     DatePipe,
     DecimalPipe,
     FormsModule,
+    RouterLink,
     ButtonDirective,
     FloatLabel,
     InputNumber,
     Message,
     Select,
     Skeleton,
+    EmptyState,
     PageHeader,
     CountLineDialog,
   ],
@@ -57,14 +61,22 @@ export class CountScreen {
   protected readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
 
+  /** `isTenantAdmin`, not `isAnyAdmin` — it has to mean what `adminGuard` on /my-vault/manage means. */
+  protected readonly isAdmin = inject(SessionStore).isTenantAdmin;
+
   private readonly options = rxResource({
     params: () => ({}),
     stream: () => this.vaults.getVaultOptions(),
   });
 
-  /** Only drawers this user works: counting a drawer is working it. */
+  /**
+   * Only drawers this user works: counting a drawer is working it.
+   *
+   * `hasValue()`, not `value() ?? []`: in Angular 22 `value()` THROWS while the resource is in an
+   * error state, so `??` never runs and the throw aborts change detection mid-render.
+   */
   protected readonly vaultOptions = computed(() =>
-    (this.options.value() ?? [])
+    (this.options.hasValue() ? this.options.value() : [])
       .filter((v) => v.isAssigned)
       .map((v) => ({ value: v.id, label: v.code ? `${v.name} (${v.code})` : v.name })),
   );
@@ -87,7 +99,9 @@ export class CountScreen {
       this.api.getCounts({ VaultId: params.vaultId, Status: 'Open', PageNumber: 1, PageSize: 1 }),
   });
 
-  private readonly openCountId = computed(() => this.openSheet.value()?.items?.[0]?.id ?? null);
+  private readonly openCountId = computed(() =>
+    this.openSheet.hasValue() ? (this.openSheet.value().items?.[0]?.id ?? null) : null,
+  );
 
   private readonly sheet = rxResource({
     params: () => (this.openCountId() === null ? undefined : { id: this.openCountId()! }),
@@ -110,7 +124,9 @@ export class CountScreen {
   });
 
   protected readonly pastCounts = computed(() =>
-    (this.history.value()?.items ?? []).filter((c) => c.status !== 'Open'),
+    (this.history.hasValue() ? (this.history.value().items ?? []) : []).filter(
+      (c) => c.status !== 'Open',
+    ),
   );
 
   /**

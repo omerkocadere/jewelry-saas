@@ -61,11 +61,8 @@
     </ng-template>
     <ng-template #emptymessage>
       <tr>
-        <td colspan="5" class="text-center">
-          <div class="p-6">
-            <i class="pi pi-chart-bar text-muted-color mb-2 text-4xl"></i>
-            <p class="text-muted-color">{{ t('platform.aiStats.empty') }}</p>
-          </div>
+        <td colspan="5">
+          <app-empty-state icon="pi pi-chart-bar" [message]="t('platform.aiStats.empty')" />
         </td>
       </tr>
     </ng-template>

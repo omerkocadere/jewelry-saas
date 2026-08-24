@@ -9,7 +9,7 @@ import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { ResetPasswordDialog } from '@features/admin/user-management/reset-password-dialog/reset-password-dialog';
 import { UserFormDialog } from '@features/admin/user-management/user-form-dialog/user-form-dialog';
 import { SIGNAL_FORM } from '@shared/forms';
-import { FilterPanel, PageHeader } from '@shared/ui';
+import { EmptyState, FilterPanel, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabelModule } from 'primeng/floatlabel';
@@ -37,6 +37,7 @@ type EnrichedUser = UserProfileDto & {
     InputTextModule,
     FloatLabelModule,
     SelectModule,
+    EmptyState,
     PageHeader,
     UserFormDialog,
     ResetPasswordDialog,

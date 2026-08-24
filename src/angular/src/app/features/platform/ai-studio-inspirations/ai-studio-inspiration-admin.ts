@@ -10,7 +10,7 @@ import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, submitToApi } from '@shared/forms';
-import { AppDialog, FilterPanel, ImagePreview, PageHeader } from '@shared/ui';
+import { AppDialog, EmptyState, FilterPanel, ImagePreview, PageHeader } from '@shared/ui';
 import { createBusyTracker } from '@shared/utils/busy-tracker';
 import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -54,6 +54,7 @@ import { lastValueFrom } from 'rxjs';
     InputNumberModule,
     InputTextModule,
     TextareaModule,
+    EmptyState,
   ],
   providers: [TableState],
 })

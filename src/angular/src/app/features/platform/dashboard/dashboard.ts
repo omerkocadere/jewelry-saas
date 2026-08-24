@@ -11,7 +11,14 @@ import {
   getAccessLevelDisplay,
   getSubscriptionStatusDisplay,
 } from '@features/admin/subscription/subscription.utils';
-import { ChartCard, ChartCardConfig, PageHeader, SummaryCard, SummaryCardData } from '@shared/ui';
+import {
+  ChartCard,
+  ChartCardConfig,
+  EmptyState,
+  PageHeader,
+  SummaryCard,
+  SummaryCardData,
+} from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -48,6 +55,7 @@ interface HealthStatusDisplay {
     TagModule,
     SkeletonModule,
     ButtonModule,
+    EmptyState,
     PageHeader,
     DatePipe,
     SummaryCard,

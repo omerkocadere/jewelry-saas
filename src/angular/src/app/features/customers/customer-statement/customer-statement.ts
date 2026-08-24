@@ -7,7 +7,7 @@ import { CurrentAccountsService } from '@core/api/current-accounts/current-accou
 import type { SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
-import { ExportButton, PageHeader } from '@shared/ui';
+import { EmptyState, ExportButton, PageHeader } from '@shared/ui';
 import { SETTLEMENT_UNITS, SettlementPipe, balanceToneClass } from '@shared/valuables/settlement';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
@@ -38,6 +38,7 @@ import { format } from 'date-fns';
     Message,
     Select,
     Skeleton,
+    EmptyState,
     PageHeader,
     ExportButton,
     SettlementPipe,

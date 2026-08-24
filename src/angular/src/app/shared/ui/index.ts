@@ -25,6 +25,13 @@ export type {
   SingleSeriesConfig,
 } from './chart-card/chart-card';
 export { AppDialog } from './dialog/dialog';
+// The two states every screen ends up drawing. `primeng/card` was already in the closure via
+// FilterPanel; `primeng/message` is what LoadError adds to it. Measured on the production build
+// before and after: `main` 97.40 kB either way, initial total 343.39 kB → 345.34 kB transfer.
+// Two kilobytes for a shape every screen needs is the right trade — but it is not free, so do not
+// add a third export whose module pulls a library without measuring again.
+export { EmptyState } from './empty-state/empty-state';
+export { LoadError } from './load-error/load-error';
 // Only pulls primeng/button, already in the barrel's closure.
 export { ExportButton } from './export-button/export-button';
 export { DecorativeLine } from './decorative-line/decorative-line';

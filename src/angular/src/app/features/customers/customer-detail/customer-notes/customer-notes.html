@@ -68,10 +68,7 @@
       </div>
     } @empty {
       @if (notes.status() !== 'loading') {
-        <div class="flex flex-col items-center justify-center gap-3 py-12">
-          <i class="pi pi-comments text-muted-color text-5xl"></i>
-          <p class="text-muted-color text-sm font-medium">{{ t('customer.noNotes') }}</p>
-        </div>
+        <app-empty-state icon="pi pi-comments" [message]="t('customer.noNotes')" />
       }
     }
   </div>

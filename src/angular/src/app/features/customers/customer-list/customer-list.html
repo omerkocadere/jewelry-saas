@@ -129,10 +129,7 @@
     </div>
 
     @if (isEmpty()) {
-      <div class="flex flex-col items-center justify-center gap-3 py-12">
-        <i class="pi pi-users text-muted-color text-5xl"></i>
-        <p class="text-muted-color text-sm font-medium">{{ t('customer.empty') }}</p>
-      </div>
+      <app-empty-state icon="pi pi-users" [message]="t('customer.empty')" />
     }
 
     @if (table.hasMore()) {
@@ -224,8 +221,8 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td colspan="7" class="text-muted-color py-8 text-center">
-              {{ t('customer.empty') }}
+            <td colspan="7">
+              <app-empty-state icon="pi pi-users" [message]="t('customer.empty')" />
             </td>
           </tr>
         </ng-template>

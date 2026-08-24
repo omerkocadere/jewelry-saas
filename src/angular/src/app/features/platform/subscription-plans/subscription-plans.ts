@@ -11,7 +11,7 @@ import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { AppDialog, PageHeader } from '@shared/ui';
+import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
@@ -60,6 +60,7 @@ function moduleFlags(enabledModules: string): Record<OptionalModule, boolean> {
     AppDialog,
     AppCurrencyPipe,
     SIGNAL_FORM,
+    EmptyState,
     PageHeader,
     ButtonDirective,
     Card,

@@ -1,9 +1,14 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <!-- `<ng-template #actions>`, not a bare <button>: PageHeader renders a named TemplateRef, so a
+       plain child is projected nowhere and vanishes with no error. That is what happened here — the
+       one screen in the app that creates a drawer had no visible way to create one. -->
   <app-page-header [title]="t('vault.manage')" [subtitle]="t('vault.manageSubtitle')">
-    <button pButton type="button" (click)="openCreate()">
-      <i class="pi pi-plus" aria-hidden="true"></i>
-      {{ t('vault.create') }}
-    </button>
+    <ng-template #actions>
+      <button pButton type="button" (click)="openCreate()">
+        <i class="pi pi-plus" aria-hidden="true"></i>
+        {{ t('vault.create') }}
+      </button>
+    </ng-template>
   </app-page-header>
 
   <app-filter-panel>
@@ -40,8 +45,32 @@
   </app-filter-panel>
 
   @if (table.status() === 'error') {
-    <p-message severity="error" class="w-full">{{ t('vault.loadError') }}</p-message>
+    <app-load-error [message]="t('vault.loadError')" (retry)="table.refresh()" />
   }
+
+  <!--
+    Nothing here — but there are two reasons for that and they need different buttons. A shop that has
+    never made a drawer needs to make one; a filter that matched nothing needs clearing, and offering
+    "Yeni Kasa" there answers a question nobody asked. One template, used by both the phone list and
+    the table's empty row, so the two cannot drift.
+  -->
+  <ng-template #noVaults>
+    @if (isFiltered()) {
+      <app-empty-state icon="pi pi-filter-slash" [message]="t('vault.none')">
+        <button pButton type="button" size="small" [text]="true" (click)="table.reset()">
+          <i class="pi pi-filter-slash" aria-hidden="true"></i>
+          {{ t('common.clearFilters') }}
+        </button>
+      </app-empty-state>
+    } @else {
+      <app-empty-state icon="pi pi-inbox" [message]="t('vault.noneYet')">
+        <button pButton type="button" (click)="openCreate()">
+          <i class="pi pi-plus" aria-hidden="true"></i>
+          {{ t('vault.create') }}
+        </button>
+      </app-empty-state>
+    }
+  </ng-template>
 
   @if (nav.isMobile()) {
     <!-- ── Phone: name, where it is, who is on it ──────────────────────────
@@ -83,10 +112,7 @@
     </div>
 
     @if (isEmpty()) {
-      <div class="flex flex-col items-center justify-center gap-3 py-12">
-        <i class="pi pi-inbox text-muted-color text-5xl"></i>
-        <p class="text-muted-color text-sm font-medium">{{ t('vault.none') }}</p>
-      </div>
+      <ng-container [ngTemplateOutlet]="noVaults" />
     }
 
     @if (table.hasMore()) {
@@ -164,7 +190,9 @@
 
       <ng-template #emptymessage>
         <tr>
-          <td colspan="6" class="text-muted-color py-8 text-center">{{ t('vault.none') }}</td>
+          <td colspan="6">
+            <ng-container [ngTemplateOutlet]="noVaults" />
+          </td>
         </tr>
       </ng-template>
     </p-table>

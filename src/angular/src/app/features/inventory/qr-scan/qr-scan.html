@@ -97,12 +97,7 @@
           </h2>
 
           @if (items().length === 0) {
-            <div class="flex flex-col items-center justify-center py-12 gap-3">
-              <i class="pi pi-inbox text-5xl text-muted-color"></i>
-              <p class="text-muted-color font-medium text-sm">
-                {{ t('inventory.scan.qr.emptyFeed') }}
-              </p>
-            </div>
+            <app-empty-state icon="pi pi-qrcode" [message]="t('inventory.scan.qr.emptyFeed')" />
           } @else {
             <div class="flex flex-col gap-2 max-h-[60dvh] overflow-y-auto">
               @for (item of feedItems(); track $index) {

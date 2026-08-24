@@ -435,22 +435,8 @@
               [attr.colspan]="
                 activeScanType() === 'Surplus' ? 10 : activeScanType() === 'Missing' ? 7 : 8
               "
-              class="text-center py-6 text-muted-color"
             >
-              @switch (activeScanType()) {
-                @case ('Found') {
-                  {{ t('inventory.report.emptyFound') }}
-                }
-                @case ('Missing') {
-                  {{ t('inventory.report.emptyMissing') }}
-                }
-                @case ('Surplus') {
-                  {{ t('inventory.report.emptySurplus') }}
-                }
-                @case ('StateChanged') {
-                  {{ t('inventory.report.emptyStateChanged') }}
-                }
-              }
+              <app-empty-state [message]="t(emptyKey())" />
             </td>
           </tr>
         </ng-template>

@@ -6,7 +6,7 @@ import { CurrentAccountsService } from '@core/api/current-accounts/current-accou
 import type { CurrentAccountEntryDto, GetEntriesParams, SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
-import { InfiniteScrollFooter } from '@shared/ui';
+import { EmptyState, InfiniteScrollFooter } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Select } from 'primeng/select';
 import { SETTLEMENT_UNITS, SettlementPipe } from '@shared/valuables/settlement';
@@ -24,6 +24,7 @@ import { SETTLEMENT_UNITS, SettlementPipe } from '@shared/valuables/settlement';
 @Component({
   selector: 'app-customer-entries',
   imports: [
+    EmptyState,
     DatePipe,
     FormsModule,
     RouterLink,

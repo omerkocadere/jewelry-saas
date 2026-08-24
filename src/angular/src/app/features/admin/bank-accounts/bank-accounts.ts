@@ -4,7 +4,7 @@ import type { BankAccountDto } from '@core/api/models';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/ui';
-import { PageHeader } from '@shared/ui';
+import { EmptyState, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
@@ -24,7 +24,7 @@ import { BankAccountFormDialog } from './bank-account-form-dialog/bank-account-f
  */
 @Component({
   selector: 'app-bank-accounts',
-  imports: [ButtonDirective, Message, Skeleton, Tag, PageHeader, BankAccountFormDialog],
+  imports: [EmptyState, ButtonDirective, Message, Skeleton, Tag, PageHeader, BankAccountFormDialog],
   templateUrl: './bank-accounts.html',
 })
 export class BankAccounts {

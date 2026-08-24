@@ -107,11 +107,11 @@
 
   <!-- Empty State -->
   @else if (report() && report()!.totalProducts === 0) {
-    <div class="flex flex-col items-center justify-center py-12 gap-3">
-      <i class="pi pi-inbox text-5xl text-muted-color"></i>
-      <p class="text-muted-color font-medium text-sm">{{ t('reports.noData') }}</p>
-      <p class="text-muted-color text-sm">{{ t('reports.noDataSubtitle') }}</p>
-    </div>
+    <app-empty-state
+      icon="pi pi-chart-bar"
+      [title]="t('reports.noData')"
+      [message]="t('reports.noDataSubtitle')"
+    />
   }
 
   <!-- Report Content -->

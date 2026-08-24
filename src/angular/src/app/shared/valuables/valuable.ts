@@ -91,8 +91,17 @@ export class GoldCoinCatalog {
     stream: () => this.api.getGoldCoins(),
   });
 
-  /** Every coin, retired ones included — a drawer that holds one still has to name it. */
-  readonly coins = computed<GoldCoinDto[]>(() => this.resource.value() ?? []);
+  /**
+   * Every coin, retired ones included — a drawer that holds one still has to name it.
+   *
+   * `hasValue()`, not `value() ?? []`: in Angular 22 `value()` THROWS while the resource is in an
+   * error state, so `??` never runs. This catalog is injected by the POS counter, the drawer screens
+   * and every picker — one failed catalog request would have thrown inside change detection and taken
+   * all of them down together instead of degrading to unnamed coins.
+   */
+  readonly coins = computed<GoldCoinDto[]>(() =>
+    this.resource.hasValue() ? this.resource.value() : [],
+  );
 
   /**
    * The coins a picker may offer.

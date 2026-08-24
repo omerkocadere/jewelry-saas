@@ -17,6 +17,7 @@ import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } fro
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { SIGNAL_FORM } from '@shared/forms';
 import {
+  EmptyState,
   FilterPanel,
   injectTenantUsers,
   PageHeader,
@@ -52,6 +53,7 @@ import { Tooltip } from 'primeng/tooltip';
     CardModule,
     MessageModule,
     FilterPanel,
+    EmptyState,
     PageHeader,
     TableStateDirective,
     Tooltip,

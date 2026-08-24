@@ -48,10 +48,7 @@
   </ul>
 
   @if (movements.status() !== 'loading' && !movements.accumulatedItems().length) {
-    <div class="flex flex-col items-center justify-center gap-3 py-12">
-      <i class="pi pi-inbox text-muted-color text-5xl"></i>
-      <p class="text-muted-color text-sm font-medium">{{ t('vault.noMovements') }}</p>
-    </div>
+    <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t('vault.noMovements')" />
   }
 
   @if (movements.hasMore()) {

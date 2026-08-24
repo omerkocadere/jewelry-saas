@@ -2,7 +2,7 @@
   <app-page-header [title]="t('vault.myVaults')" [subtitle]="t('vault.myVaultsSubtitle')" />
 
   @if (isError()) {
-    <p-message severity="error" class="w-full">{{ t('vault.loadError') }}</p-message>
+    <app-load-error [message]="t('vault.loadError')" (retry)="reload()" />
   }
 
   @if (isLoading()) {
@@ -13,8 +13,19 @@
     </div>
   }
 
+  <!-- An admin who lands here with nothing has a drawer to create; a seller has someone to ask. Same
+       fact, two ways out — and the seller must not be shown a button to a route adminGuard refuses. -->
   @if (isEmpty()) {
-    <p-message severity="info" class="w-full">{{ t('vault.noneAssigned') }}</p-message>
+    @if (isAdmin()) {
+      <app-empty-state framed [message]="t('vault.noneYet')">
+        <button pButton type="button" routerLink="/my-vault/manage">
+          <i class="pi pi-plus" aria-hidden="true"></i>
+          {{ t('vault.create') }}
+        </button>
+      </app-empty-state>
+    } @else {
+      <app-empty-state framed [message]="t('vault.noneAssigned')" />
+    }
   }
 
   <!-- One card per drawer. Single column on a phone, a grid once there is room — the card is the

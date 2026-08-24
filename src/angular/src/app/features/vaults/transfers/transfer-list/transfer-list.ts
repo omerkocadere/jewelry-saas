@@ -7,7 +7,7 @@ import type { GetTransfersParams, VaultTransferDto, VaultTransferStatus } from '
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { EmptyState, InfiniteScrollFooter, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
@@ -36,6 +36,7 @@ import { transferSeverity } from '../transfer-status';
     FloatLabel,
     Select,
     Tag,
+    EmptyState,
     PageHeader,
     InfiniteScroll,
     InfiniteScrollFooter,

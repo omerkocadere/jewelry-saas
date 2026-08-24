@@ -6,7 +6,7 @@ import { CustomerTagsService } from '@core/api/customer-tags/customer-tags.servi
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
-import { AppDialog, PageHeader } from '@shared/ui';
+import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
@@ -29,6 +29,7 @@ import { TAG_SEVERITIES, tagSeverity } from '../tag-severity';
 @Component({
   selector: 'app-customer-tags',
   imports: [
+    EmptyState,
     AppDialog,
     ButtonDirective,
     FloatLabel,

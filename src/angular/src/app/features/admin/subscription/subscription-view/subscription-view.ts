@@ -42,7 +42,7 @@ import { CreditWalletStore } from '@features/admin/subscription/subscription-vie
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { AppDialog, PageHeader } from '@shared/ui';
+import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
@@ -134,6 +134,7 @@ const AI_PLUS_SLUG = 'ai-plus';
     UsageIndicator,
     CreditWallet,
     CreditBalanceCard,
+    EmptyState,
     PageHeader,
   ],
   templateUrl: './subscription-view.html',

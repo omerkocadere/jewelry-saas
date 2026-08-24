@@ -3,10 +3,11 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type { VaultSummaryDto } from '@core/api/models';
+import { RouterLink } from '@angular/router';
 import { injectT } from '@core/i18n';
-import { PageHeader } from '@shared/ui';
+import { SessionStore } from '@core/state';
+import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
-import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dialog';
 import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valuable';
@@ -29,9 +30,11 @@ import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valu
   imports: [
     CurrencyPipe,
     DecimalPipe,
+    RouterLink,
     ButtonDirective,
-    Message,
     Skeleton,
+    EmptyState,
+    LoadError,
     PageHeader,
     VaultMovementDialog,
   ],
@@ -52,7 +55,12 @@ export class MyVault {
     stream: () => this.api.getMyVaults(),
   });
 
-  protected readonly vaults = computed<VaultSummaryDto[]>(() => this.resource.value() ?? []);
+  // `hasValue()`, not `value() ?? []`: in Angular 22 `value()` THROWS while the resource is in an
+  // error state, so `??` never runs and the throw aborts change detection — the screen freezes on its
+  // skeleton and the error panel never renders.
+  protected readonly vaults = computed<VaultSummaryDto[]>(() =>
+    this.resource.hasValue() ? this.resource.value() : [],
+  );
 
   protected readonly isLoading = computed(
     () => this.resource.isLoading() || this.catalog.isLoading(),
@@ -65,6 +73,18 @@ export class MyVault {
   );
 
   protected readonly icon = kindIcon;
+
+  /**
+   * Whether to offer the way out of an empty screen.
+   *
+   * `isTenantAdmin`, not `isAnyAdmin`: `/my-vault/manage` sits behind `adminGuard`, which reads
+   * exactly this role. A SuperAdmin shown the button would be bounced to `/home`.
+   */
+  protected readonly isAdmin = inject(SessionStore).isTenantAdmin;
+
+  protected reload(): void {
+    this.resource.reload();
+  }
 
   // ── Recording a movement ─────────────────────────────────────────────
   protected readonly dialogVisible = signal(false);

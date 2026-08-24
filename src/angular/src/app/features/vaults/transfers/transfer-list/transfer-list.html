@@ -86,10 +86,10 @@
   </ul>
 
   @if (transfers.status() !== 'loading' && !transfers.accumulatedItems().length) {
-    <div class="flex flex-col items-center justify-center gap-3 py-12">
-      <i class="pi pi-arrow-right-arrow-left text-muted-color text-5xl"></i>
-      <p class="text-muted-color text-sm font-medium">{{ t('vaultTransfer.none') }}</p>
-    </div>
+    <!-- No CTA: the screen opens filtered to "pending", so the usual reason this is empty is that
+         nothing is waiting — a good outcome, not a gap to fill. "Yeni Transfer" is already in the
+         header for the other case. -->
+    <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t('vaultTransfer.none')" />
   }
 
   @if (transfers.hasMore()) {

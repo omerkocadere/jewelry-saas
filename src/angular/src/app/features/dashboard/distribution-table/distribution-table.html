@@ -60,8 +60,8 @@
     </ng-template>
     <ng-template #emptymessage>
       <tr>
-        <td [attr.colspan]="colspan()" class="text-center text-muted-color py-4">
-          {{ t('reports.noDataFound') }}
+        <td [attr.colspan]="colspan()">
+          <app-empty-state icon="pi pi-chart-bar" [message]="t('reports.noDataFound')" />
         </td>
       </tr>
     </ng-template>

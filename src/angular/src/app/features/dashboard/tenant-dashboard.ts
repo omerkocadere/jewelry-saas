@@ -13,6 +13,7 @@ import {
   ChartCard,
   ChartCardConfig,
   ChartDataPoint,
+  EmptyState,
   PageHeader,
   SingleSeriesConfig,
   SummaryCard,
@@ -48,6 +49,7 @@ import { TodoStrip } from './todo-strip/todo-strip';
   selector: 'app-tenant-dashboard',
   imports: [
     FormsModule,
+    EmptyState,
     PageHeader,
     SummaryCard,
     ChartCard,
