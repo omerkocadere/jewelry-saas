@@ -63,6 +63,11 @@ internal static class VaultTransferPosting
             Description: transfer.Description
         );
 
+        // The drawer's balances, tracked and in one query, so VaultPosting's Local lookup hits for
+        // every item below. Left out, each distinct valuable on the transfer costs its own round trip
+        // while the transaction holds locks the other leg is waiting on.
+        await context.VaultBalances.Where(b => b.VaultId == vaultId).LoadAsync(cancellationToken);
+
         foreach (var item in transfer.Items)
         {
             var movement = VaultMovement.Create(

@@ -15,6 +15,7 @@ import type {
 } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { SubscriptionsService } from '@core/api/subscriptions/subscriptions.service';
+import { MAX_MONEY_AMOUNT, PRODUCT_CODE_MAX_LENGTH } from '@core/constants';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { injectScanner } from '@core/scanning';
@@ -23,18 +24,15 @@ import {
   ConfirmDialogHelper,
   Criteria,
   InfiniteScroll,
+  stripEmpty,
   TableState,
   TableStateDirective,
-  stripEmpty,
 } from '@core/ui';
 import { injectLocalStorage } from '@core/utils/local-storage';
 import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ProductLabelDialog } from '@features/products/product-list/product-label-dialog/product-label-dialog';
 import { TransferCreateDialog } from '@features/transfers/transfer-create-dialog/transfer-create-dialog';
-import { ExchangeRateBar } from './exchange-rate-bar/exchange-rate-bar';
-import { ExpandPanel } from './expand-panel/expand-panel';
-import { MAX_MONEY_AMOUNT, PRODUCT_CODE_MAX_LENGTH } from '@core/constants';
 import { SIGNAL_FORM } from '@shared/forms';
 import { currencySymbol, GramPipe, SettlementPipe } from '@shared/money';
 import {
@@ -45,6 +43,7 @@ import {
   injectTenantUsers,
   PageHeader,
   TenantAutocomplete,
+  timestampedFileName,
   UserFilter,
   UserName,
 } from '@shared/ui';
@@ -58,7 +57,6 @@ import {
   getPurityFilterGroups,
   toKaratQueryValue,
 } from '@shared/utils/product-helpers';
-import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
 import { ButtonGroup } from 'primeng/buttongroup';
 import { CardModule } from 'primeng/card';
@@ -75,6 +73,8 @@ import { ToolbarModule } from 'primeng/toolbar';
 import { Tooltip } from 'primeng/tooltip';
 import { Observable } from 'rxjs';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
+import { ExchangeRateBar } from './exchange-rate-bar/exchange-rate-bar';
+import { ExpandPanel } from './expand-panel/expand-panel';
 
 const COLUMN_STORAGE_KEY = 'ks-product-cols';
 const DEFAULT_COLUMN_KEYS: string[] = [
@@ -299,8 +299,7 @@ export class ProductList {
   // not first render. A signal-less `computed` would evaluate once and cache forever, so a
   // tab left open for hours would download with a stale page-load timestamp. FilterPanel
   // resolves this at click time.
-  readonly exportFileName = (): string =>
-    `${this.t('export.filePrefix.products')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`;
+  readonly exportFileName = timestampedFileName(this.t('export.filePrefix.products'));
 
   /**
    * Excel export of exactly what the filters currently select — same {@link productFilters},

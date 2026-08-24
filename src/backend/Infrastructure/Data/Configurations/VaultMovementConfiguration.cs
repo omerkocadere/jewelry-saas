@@ -8,10 +8,6 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
     public void Configure(EntityTypeBuilder<VaultMovement> builder)
     {
         builder.Ignore(m => m.Asset);
-
-        builder.Property(m => m.Quantity).HasPrecision(18, 2);
-        builder.Property(m => m.UnitPrice).HasPrecision(18, 2);
-        builder.Property(m => m.Amount).HasPrecision(18, 2);
         builder.Property(m => m.Description).HasMaxLength(500);
         builder.Property(m => m.ActorFullName).HasMaxLength(200);
 

@@ -66,10 +66,10 @@
         <p-skeleton height="320px" />
       </div>
     } @else if (salesHasError()) {
-      <p-message severity="error" class="w-full">
-        <span class="font-medium">{{ t('reports.salesErrorTitle') }}</span>
-        <span class="ml-1">{{ t('reports.errorDetail') }}</span>
-      </p-message>
+      <app-load-error
+        [message]="t('reports.salesErrorTitle') + ' ' + t('reports.errorDetail')"
+        (retry)="refresh()"
+      />
     } @else if (sales(); as salesReport) {
       <app-sales-panel
         [sales]="salesReport"
@@ -99,10 +99,10 @@
 
   <!-- Error State -->
   @else if (hasError()) {
-    <p-message severity="error" class="w-full">
-      <span class="font-medium">{{ t('reports.errorTitle') }}</span>
-      <span class="ml-1">{{ t('reports.errorDetail') }}</span>
-    </p-message>
+    <app-load-error
+      [message]="t('reports.errorTitle') + ' ' + t('reports.errorDetail')"
+      (retry)="refresh()"
+    />
   }
 
   <!-- Empty State -->

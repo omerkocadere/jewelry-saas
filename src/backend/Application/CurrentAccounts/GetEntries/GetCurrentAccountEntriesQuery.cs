@@ -38,14 +38,14 @@ internal sealed class GetCurrentAccountEntriesQueryHandler(IApplicationDbContext
                 CurrentAccountErrors.NotFound(request.CustomerId)
             );
 
+        var toExclusive = request.To?.EndOfDayExclusive();
+
         var page = await context
             .CurrentAccountEntries.AsNoTracking()
             .Where(e => e.CurrentAccountId == accountId)
             .WhereIf(request.Unit, e => e.Unit == request.Unit!.Value)
             .WhereIf(request.From, e => e.OccurredAt >= request.From!.Value)
-            // Exclusive upper bound over a full day: the client sends midnight, and a movement posted
-            // at 14:00 on the last day of the range belongs in it.
-            .WhereIf(request.To, e => e.OccurredAt < request.To!.Value.AddDays(1))
+            .WhereIf(toExclusive, e => e.OccurredAt < toExclusive!.Value)
             .OrderByDescending(e => e.OccurredAt)
             .ThenByDescending(e => e.Id)
             .Select(e => new CurrentAccountEntryDto(

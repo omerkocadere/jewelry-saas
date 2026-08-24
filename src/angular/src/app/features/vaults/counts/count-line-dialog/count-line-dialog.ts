@@ -1,17 +1,17 @@
 import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
 import { form } from '@angular/forms/signals';
-import { VaultCountsService } from '@core/api/vault-counts/vault-counts.service';
 import type {
   AddVaultCountLineCommand,
   Karat,
   SettlementUnit,
   ValuableKind,
 } from '@core/api/models';
+import { VaultCountsService } from '@core/api/vault-counts/vault-counts.service';
 import { injectT } from '@core/i18n';
 import { requiredWhen, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
+import { needsCoin, valuableRefOf } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
-import { needsCoin, needsCurrency } from '@shared/valuables/valuable';
 
 /**
  * Adds a line for something found in the drawer that the book has no row for.
@@ -60,12 +60,7 @@ export class CountLineDialog {
 
           const command: AddVaultCountLineCommand = {
             countId: this.countId(),
-            kind: draft.kind,
-            // Exactly one discriminator, matching the kind. A payload carrying all three is refused —
-            // and rightly: 22-karat lira is not a thing.
-            currency: needsCurrency(draft.kind) ? draft.currency : null,
-            purity: needsCurrency(draft.kind) || needsCoin(draft.kind) ? null : draft.purity,
-            goldCoinId: needsCoin(draft.kind) ? draft.goldCoinId : null,
+            ...valuableRefOf(draft.kind, draft),
           };
 
           const failure = await submitToApi(field, (o) =>

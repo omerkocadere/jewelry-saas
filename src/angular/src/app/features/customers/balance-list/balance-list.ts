@@ -14,16 +14,15 @@ import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
+import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
 import { PhonePipe } from '@shared/phone';
-import { EmptyState, FilterPanel, InfiniteScrollFooter, PageHeader, whatsappUrl } from '@shared/ui';
+import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader, whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { balanceToneClass, SETTLEMENT_UNITS, SettlementPipe } from '@shared/money';
 
 interface BalanceFilters {
   /** `null` — what the select's clear button writes — is every account. */
@@ -48,24 +47,24 @@ const defaults = (): BalanceFilters => ({
 @Component({
   selector: 'app-balance-list',
   imports: [
-    DatePipe,
-    TableModule,
     ButtonDirective,
     Card,
-    Message,
-    Select,
-    InputText,
-    Tag,
+    DatePipe,
     EmptyState,
-    PageHeader,
     FilterPanel,
-    TableStateDirective,
+    FormsModule,
     InfiniteScroll,
     InfiniteScrollFooter,
-    SettlementPipe,
+    InputText,
+    LoadError,
+    PageHeader,
     PhonePipe,
-    FormsModule,
+    Select,
+    SettlementPipe,
     SIGNAL_FORM,
+    TableModule,
+    TableStateDirective,
+    Tag,
   ],
   providers: [TableState],
   templateUrl: './balance-list.html',
@@ -90,9 +89,7 @@ export class BalanceList {
 
   protected readonly balanceTone = balanceToneClass;
 
-  protected readonly unitOptions = computed(() =>
-    SETTLEMENT_UNITS.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
-  );
+  protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
 
   /** Three narrowings; clearing the select (its placeholder) is the fourth choice — all of them. */
   protected readonly stateOptions = computed(() =>
@@ -118,13 +115,9 @@ export class BalanceList {
       });
   }
 
-  protected readonly rows = computed(() =>
-    this.nav.isMobile() ? this.table.accumulatedItems() : this.table.items(),
-  );
+  protected readonly rows = this.table.visibleItems;
 
-  protected readonly isEmpty = computed(
-    () => this.table.status() !== 'loading' && this.rows().length === 0,
-  );
+  protected readonly isEmpty = this.table.isEmpty;
 
   protected whatsappFor(phone: string | null | undefined): string | null {
     return phone ? whatsappUrl(phone) : null;

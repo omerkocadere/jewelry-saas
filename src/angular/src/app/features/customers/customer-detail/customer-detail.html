@@ -9,7 +9,7 @@
   </a>
 
   @if (failed()) {
-    <p-message severity="error" class="w-full">{{ t('customer.loadError') }}</p-message>
+    <app-load-error [message]="t('customer.loadError')" (retry)="reload()" />
   } @else if (loading()) {
     <p-skeleton height="8rem" borderRadius="0.75rem" />
     <p-skeleton height="12rem" borderRadius="0.75rem" />

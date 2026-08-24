@@ -850,7 +850,7 @@
     </div>
   } @else if (loadError()) {
     <!-- Load failed — surface the error instead of the "no subscription" create form. -->
-    <p-message severity="error" class="w-full">{{ t('subscriptionView.loadError') }}</p-message>
+    <app-load-error [message]="t('subscriptionView.loadError')" (retry)="reloadSubscription()" />
   } @else if (sessionStore.isSuperAdmin()) {
     <!-- No subscription - SuperAdmin can create one -->
     <app-empty-state

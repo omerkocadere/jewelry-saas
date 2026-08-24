@@ -4,7 +4,7 @@ import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/mo
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
 import { isMetalUnit, SettlementPipe } from '@shared/money';
-import { isCountedInPieces, needsCurrency } from '@shared/valuables/valuable';
+import { isCountedInPieces, needsCurrency, quantityDigits } from '@shared/valuables/valuable';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import type { InputNumberMode } from 'primeng/types/inputnumber';
@@ -110,8 +110,5 @@ export class ValuableLineFields {
       : ` ${this.t('valuable.grams')}`;
   });
 
-  /** Coins are whole things. Half a çeyrek is not a thing a drawer can hold. */
-  protected readonly quantityFractionDigits = computed(() =>
-    isCountedInPieces(this.kind()) ? 0 : 2,
-  );
+  protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));
 }

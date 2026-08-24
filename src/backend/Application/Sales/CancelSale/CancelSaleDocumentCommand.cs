@@ -1,7 +1,6 @@
-using KuyumSmart.Application.Common.Extensions;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Vaults;
 
@@ -153,9 +152,9 @@ internal sealed class CancelSaleDocumentCommandHandler(
 
         var accountIds = originals.Select(e => e.CurrentAccountId).Distinct().ToList();
 
-        var balances = await context
-            .CurrentAccountBalances.Where(b => accountIds.Contains(b.CurrentAccountId))
-            .ToListAsync(ct);
+        // Loaded tracked and in one query, so the Local lookup inside LedgerPosting hits for every
+        // reversal below. Left out, each one costs its own round trip while the transaction holds.
+        await context.CurrentAccountBalances.Where(b => accountIds.Contains(b.CurrentAccountId)).LoadAsync(ct);
 
         foreach (var original in originals)
         {
@@ -178,10 +177,7 @@ internal sealed class CancelSaleDocumentCommandHandler(
                 original.Amount > 0 ? LedgerDirection.Credit : LedgerDirection.Debit
             );
 
-            var balance = balances.First(b => b.CurrentAccountId == original.CurrentAccountId && b.Unit == original.Unit);
-
-            balance.Post(reversal);
-            context.CurrentAccountEntries.Add(reversal);
+            await LedgerPosting.ApplyAsync(context, reversal, ct);
         }
     }
 
@@ -203,13 +199,6 @@ internal sealed class CancelSaleDocumentCommandHandler(
         var products = await context.Products.Where(p => productIds.Contains(p.Id)).ToListAsync(ct);
 
         foreach (var product in products)
-        {
-            product.State = ProductState.Active;
-            product.SoldPrice = null;
-            product.SoldCurrencyCode = null;
-            product.SoldAt = null;
-            product.SoldByUserId = null;
-            product.SoldByUserFullName = null;
-        }
+            product.ReturnToStock();
     }
 }

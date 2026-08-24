@@ -27,6 +27,10 @@ internal static class InfrastructureServicesExtensions
         // Scoped — reads the tenant-filtered DbContext.
         services.AddScoped<IValuationService, ValuationService>();
 
+        // Scoped so the per-request memo has a lifetime; the catalog itself lives in HybridCache,
+        // which is Singleton, so the DB read happens once per TTL window across all requests.
+        services.AddScoped<IGoldCoinCatalog, GoldCoinCatalogReader>();
+
         // Short code encoding/decoding service (Sqids)
         services.AddSingleton<IShortCodeService, ShortCodeService>();
 

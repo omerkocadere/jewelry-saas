@@ -47,31 +47,17 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
     {
         var term = request.SearchTerm?.Trim();
         var agedUnit = request.AgedUnit ?? SettlementUnit.TRY;
-        var balanceState = request.BalanceState;
-
         var query = context
             .CurrentAccounts.WhereIf(term, a => a.Customer!.FullName.Contains(term!))
-            .WhereIf(balanceState == CustomerBalanceFilter.Debtor, a => a.Balances.Any(b => b.Balance > 0))
-            .WhereIf(
-                balanceState == CustomerBalanceFilter.Creditor,
-                a => a.Balances.Any(b => b.Balance < 0) && !a.Balances.Any(b => b.Balance > 0)
-            )
-            .WhereIf(
-                balanceState == CustomerBalanceFilter.Settled,
-                a => !a.Balances.Any(b => b.Balance != 0)
-            );
+            .WhereBalanceState(request.BalanceState);
 
-        var totalCount = await query.CountAsync(cancellationToken);
-
-        var rows = await query
+        var page = await query
             // Biggest debt in the aged register first: this screen is a call list, and a call list
             // sorted by name buries the customer worth phoning.
             .OrderByDescending(a =>
                 a.Balances.Where(b => b.Unit == agedUnit).Select(b => b.Balance).FirstOrDefault()
             )
             .ThenBy(a => a.Customer!.FullName)
-            .Skip((request.PageNumberValue - 1) * request.PageSizeValue)
-            .Take(request.PageSizeValue)
             .AsNoTracking()
             .Select(a => new
             {
@@ -87,18 +73,12 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
                     .ToList(),
                 LastMovementAt = a.Entries.Max(e => (DateTimeOffset?)e.OccurredAt),
             })
-            .ToListAsync(cancellationToken);
-
-        if (rows.Count == 0)
-        {
-            return Result.Success(
-                new PaginatedList<CustomerBalanceRowDto>([], totalCount, request.PageNumberValue, request.PageSizeValue)
-            );
-        }
+            .PageByAsync(request);
 
         // Only for the page in hand. Ageing needs every movement behind a balance, and a tenant-wide
-        // fetch would drag years of ledger through memory to draw fifty rows.
-        var accountIds = rows.Select(r => r.AccountId).ToList();
+        // fetch would drag years of ledger through memory to draw fifty rows. Skipped outright on an
+        // empty page: there is nothing to age, and the query would be a round trip for no rows.
+        var accountIds = page.Items.Select(r => r.AccountId).ToList();
 
         var movements = await context
             .CurrentAccountEntries.AsNoTracking()
@@ -124,7 +104,8 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
                     )
             );
 
-        var items = rows.Select(r =>
+        return Result.Success(
+            page.Map(r =>
             {
                 var aging = agingByAccount.GetValueOrDefault(r.AccountId);
 
@@ -146,10 +127,6 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
                     r.LastMovementAt
                 );
             })
-            .ToList();
-
-        return Result.Success(
-            new PaginatedList<CustomerBalanceRowDto>(items, totalCount, request.PageNumberValue, request.PageSizeValue)
         );
     }
 }

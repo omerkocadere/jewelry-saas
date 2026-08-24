@@ -17,11 +17,10 @@ import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } 
 import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe } from '@shared/money';
 import { PhonePipe } from '@shared/phone';
-import { EmptyState, FilterPanel, InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
@@ -60,24 +59,24 @@ const noFilters = (): CustomerFilters => ({
 @Component({
   selector: 'app-customer-list',
   imports: [
-    DatePipe,
-    TableModule,
     ButtonDirective,
     Card,
-    Tag,
-    Select,
-    InputText,
-    Message,
+    CustomerFormDialog,
+    DatePipe,
     EmptyState,
-    PageHeader,
     FilterPanel,
-    TableStateDirective,
     InfiniteScroll,
     InfiniteScrollFooter,
-    CustomerFormDialog,
-    SettlementPipe,
+    InputText,
+    LoadError,
+    PageHeader,
     PhonePipe,
+    Select,
+    SettlementPipe,
     SIGNAL_FORM,
+    TableModule,
+    TableStateDirective,
+    Tag,
   ],
   providers: [TableState],
   templateUrl: './customer-list.html',
@@ -154,13 +153,9 @@ export class CustomerList {
   }
 
   /** What the current viewport renders: one page, or everything scrolled so far. */
-  protected readonly rows = computed(() =>
-    this.nav.isMobile() ? this.table.accumulatedItems() : this.table.items(),
-  );
+  protected readonly rows = this.table.visibleItems;
 
-  protected readonly isEmpty = computed(
-    () => this.table.status() !== 'loading' && this.rows().length === 0,
-  );
+  protected readonly isEmpty = this.table.isEmpty;
 
   protected openCustomer(id: number): void {
     void this.router.navigate(['/customers', id]);

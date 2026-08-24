@@ -1,16 +1,15 @@
 import { Component, computed, inject, linkedSignal, model, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, maxLength } from '@angular/forms/signals';
-import type { CustomerTagDto } from '@core/api/models';
 import { CustomerTagsService } from '@core/api/customer-tags/customer-tags.service';
+import type { CustomerTagDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
-import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
+import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
@@ -29,17 +28,17 @@ import { TAG_SEVERITIES, tagSeverity } from '../tag-severity';
 @Component({
   selector: 'app-customer-tags',
   imports: [
-    EmptyState,
     AppDialog,
     ButtonDirective,
+    EmptyState,
     FloatLabel,
     InputText,
-    Message,
+    LoadError,
+    PageHeader,
     Select,
+    SIGNAL_FORM,
     Skeleton,
     Tag,
-    PageHeader,
-    SIGNAL_FORM,
   ],
   templateUrl: './customer-tags.html',
 })
@@ -55,8 +54,12 @@ export class CustomerTags {
   });
 
   protected readonly tags = computed(() => this.resource.value() ?? []);
-  protected readonly isLoading = computed(() => this.resource.isLoading());
+  protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
+
+  protected reload(): void {
+    this.resource.reload();
+  }
 
   protected readonly severity = tagSeverity;
 

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Vaults;
@@ -7,7 +8,11 @@ namespace KuyumSmart.Application.VaultTransfers.GetDetail;
 /// <summary>One transfer and every line on it.</summary>
 public sealed record GetVaultTransferQuery(int TransferId) : IQuery<VaultTransferDto>, ITenantScoped;
 
-internal sealed class GetVaultTransferQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetVaultTransferQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    IGoldCoinCatalog coinCatalog
+)
     : IQueryHandler<GetVaultTransferQuery, VaultTransferDto>
 {
     public async Task<Result<VaultTransferDto>> Handle(
@@ -58,7 +63,7 @@ internal sealed class GetVaultTransferQueryHandler(IApplicationDbContext context
         if (!row.MayRead)
             return Result.Failure<VaultTransferDto>(VaultErrors.NotAssigned);
 
-        var mapped = await VaultTransferMapper.MapAsync([row.Row], context, cancellationToken);
+        var mapped = await VaultTransferMapper.MapAsync([row.Row], context, coinCatalog, cancellationToken);
 
         return Result.Success(mapped[row.Row.Id]);
     }

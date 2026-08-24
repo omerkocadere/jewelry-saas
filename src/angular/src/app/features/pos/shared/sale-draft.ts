@@ -1,6 +1,5 @@
 import { computed, signal, type Signal } from '@angular/core';
 import type {
-  CommissionBearer,
   DisplayCurrency,
   SaleItemInput,
   SaleTenderInput,
@@ -202,11 +201,19 @@ export function round(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-/** The card terms a tender line carries, grouped the way the backend groups them. */
-export interface CardTerms {
-  instalments: number | null;
-  commissionRate: number | null;
-  commissionBearer: CommissionBearer | null;
+/**
+ * Money converted to grams of fine metal, rounded the way the ledger stores it.
+ *
+ * <p>Mirrors `ValuationMath.FineGramsOf` — three decimals, away from zero. This is the number the
+ * seller says out loud before tapping "fişi tamamla" ("kalan 4,58 gram"), and the backend writes its
+ * own figure from the same money and the same rate. A raw division here rounds differently at the
+ * third decimal, so the preview and the fiş disagree about a debt the customer just agreed to.</p>
+ *
+ * <p>Beside {@link round} because it is the same kind of rule: mirror the backend's arithmetic
+ * exactly, in the one place that is allowed to know it.</p>
+ */
+export function fineGramsOf(money: number, gramRate: number): number {
+  return Math.round((money / gramRate + Number.EPSILON) * 1000) / 1000;
 }
 
 /** The buttons the tender basket offers, in the order the jeweler listed them on the call. */

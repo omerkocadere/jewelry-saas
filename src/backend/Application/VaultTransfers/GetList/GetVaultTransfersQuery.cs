@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.Vaults.Common;
@@ -25,7 +26,11 @@ public sealed record GetVaultTransfersQuery : QueryParamsBase, IQuery<PaginatedL
     public DateTimeOffset? To { get; init; }
 }
 
-internal sealed class GetVaultTransfersQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetVaultTransfersQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    IGoldCoinCatalog coinCatalog
+)
     : IQueryHandler<GetVaultTransfersQuery, PaginatedList<VaultTransferDto>>
 {
     public async Task<Result<PaginatedList<VaultTransferDto>>> Handle(
@@ -38,6 +43,8 @@ internal sealed class GetVaultTransfersQueryHandler(IApplicationDbContext contex
         // reads every transfer in the tenant and nothing in the response says so.
         var reachable = context.Vaults.Accessible(currentUser).Select(v => v.Id);
 
+        var toExclusive = request.To?.EndOfDayExclusive();
+
         var query = context
             .VaultTransfers.AsNoTracking()
             .Where(t => reachable.Contains(t.SourceVaultId) || reachable.Contains(t.TargetVaultId))
@@ -47,9 +54,7 @@ internal sealed class GetVaultTransfersQueryHandler(IApplicationDbContext contex
             )
             .WhereIf(request.Status, t => t.Status == request.Status!.Value)
             .WhereIf(request.From, t => t.OccurredAt >= request.From!.Value)
-            // Exclusive upper bound over a full day: the client sends midnight, and a transfer at 14:00
-            // on the last day of the range belongs in it.
-            .WhereIf(request.To, t => t.OccurredAt < request.To!.Value.AddDays(1));
+            .WhereIf(toExclusive, t => t.OccurredAt < toExclusive!.Value);
 
         var page = await query
             .OrderByDescending(t => t.OccurredAt)
@@ -73,7 +78,7 @@ internal sealed class GetVaultTransfersQueryHandler(IApplicationDbContext contex
             ))
             .PageByAsync(request);
 
-        var mapped = await VaultTransferMapper.MapAsync(page.Items, context, cancellationToken);
+        var mapped = await VaultTransferMapper.MapAsync(page.Items, context, coinCatalog, cancellationToken);
 
         return Result.Success(page.Map(row => mapped[row.Id]));
     }

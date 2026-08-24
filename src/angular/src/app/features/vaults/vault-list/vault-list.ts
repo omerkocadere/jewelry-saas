@@ -90,13 +90,9 @@ export class VaultList {
       });
   }
 
-  protected readonly rows = computed(() =>
-    this.nav.isMobile() ? this.table.accumulatedItems() : this.table.items(),
-  );
+  protected readonly rows = this.table.visibleItems;
 
-  protected readonly isEmpty = computed(
-    () => this.table.status() !== 'loading' && this.rows().length === 0,
-  );
+  protected readonly isEmpty = this.table.isEmpty;
 
   /**
    * Whether the emptiness is the filter's doing.

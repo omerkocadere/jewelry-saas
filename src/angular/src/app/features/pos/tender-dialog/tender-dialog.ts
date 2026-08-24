@@ -1,12 +1,12 @@
 import {
+  Component,
   computed,
   inject,
   input,
   linkedSignal,
+  LOCALE_ID,
   model,
   output,
-  Component,
-  LOCALE_ID,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, maxLength, min } from '@angular/forms/signals';
@@ -20,16 +20,16 @@ import type {
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
-import { AppDialog } from '@shared/ui';
 import { SettlementPipe } from '@shared/money';
-import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
+import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
   needsCoin,
-  needsCurrency,
   ValuableNamer,
+  valuableRefOf,
   type ValuableRef,
 } from '@shared/valuables/valuable';
+import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
@@ -208,15 +208,7 @@ export class TenderDialog {
     const kind = this.valuableKind();
     const card = this.needsCard();
 
-    // Exactly one discriminator, matching the kind — the shape `ValuableRef` promises, and the same
-    // one the drawer stores. A payload carrying all three is refused, and rightly: 22-karat lira is
-    // not a thing.
-    const asset: ValuableRef = {
-      kind,
-      currency: needsCurrency(kind) ? draft.currency : null,
-      purity: needsCurrency(kind) || needsCoin(kind) ? null : draft.purity,
-      goldCoinId: needsCoin(kind) ? draft.goldCoinId : null,
-    };
+    const asset: ValuableRef = valuableRefOf(kind, draft);
 
     this.added.emit({
       tenderKind: this.tenderKind(),

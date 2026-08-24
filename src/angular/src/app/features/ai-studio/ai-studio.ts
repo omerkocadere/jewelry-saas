@@ -55,7 +55,7 @@ import { ImageTilePicker } from './image-tile-picker/image-tile-picker';
 import { ModeBanner } from './mode-banner/mode-banner';
 import { productDisplayLabel } from './product-label';
 import { ShowcaseDismissedFlag } from './showcase-dismissed-flag';
-import { AppDialog, ImagePreview, PageHeader } from '@shared/ui';
+import { AppDialog, ImagePreview, LoadError, PageHeader } from '@shared/ui';
 
 /** Builds a transparent SVG placeholder data-URI in the given pixel shape. */
 function channelSpacerUri(width: number, height: number): string {
@@ -93,30 +93,31 @@ function parsePositiveId(raw: string | undefined): number | null {
 @Component({
   selector: 'app-ai-studio',
   imports: [
+    AiStudioGuide,
     AppDialog,
-    RouterLink,
-    FormsModule,
-    DecimalPipe,
-    NgTemplateOutlet,
-    PageHeader,
+    ArrowsH,
     ButtonModule,
     Card,
+    ChannelPicker,
     CheckboxModule,
     CompareModule,
-    ArrowsH,
+    DecimalPipe,
+    DirectionPicker,
+    FormsModule,
     ImagePreview,
+    ImageTilePicker,
+    LoadError,
     Message,
+    ModeBanner,
+    NgTemplateOutlet,
+    PageHeader,
+    ProductDetail,
+    RouterLink,
     SelectButton,
     Skeleton,
     Tag,
     Textarea,
     Tooltip,
-    AiStudioGuide,
-    ChannelPicker,
-    DirectionPicker,
-    ImageTilePicker,
-    ModeBanner,
-    ProductDetail,
   ],
   providers: [AiStudioStore],
   templateUrl: './ai-studio.html',
@@ -292,6 +293,10 @@ export class AiStudio {
   );
   protected readonly productLoading = computed(() => this.productResource.isLoading());
   protected readonly productError = computed(() => this.productResource.error() != null);
+
+  protected reloadProduct(): void {
+    this.productResource.reload();
+  }
 
   /** Banner label: "CODE — name" (name optional). */
   protected readonly productLabel = computed(() => {
@@ -478,6 +483,10 @@ export class AiStudio {
     () => this.editAssetResource.isLoading() && this.editAsset() == null,
   );
   protected readonly editAssetError = computed(() => this.editAssetResource.error() != null);
+
+  protected reloadEditAsset(): void {
+    this.editAssetResource.reload();
+  }
 
   /** The ONE instructed change — cleared whenever the source asset changes (chained edits). */
   protected readonly editInstruction = linkedSignal<number | null, string>({

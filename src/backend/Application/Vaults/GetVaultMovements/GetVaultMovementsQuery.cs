@@ -46,14 +46,14 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
             );
         }
 
+        var toExclusive = request.To?.EndOfDayExclusive();
+
         var page = await context
             .VaultMovements.AsNoTracking()
             .Where(m => m.VaultId == request.VaultId)
             .WhereIf(request.MovementType, m => m.MovementType == request.MovementType!.Value)
             .WhereIf(request.From, m => m.OccurredAt >= request.From!.Value)
-            // Exclusive upper bound over a full day: the client sends midnight, and a movement at 14:00
-            // on the last day of the range belongs in it.
-            .WhereIf(request.To, m => m.OccurredAt < request.To!.Value.AddDays(1))
+            .WhereIf(toExclusive, m => m.OccurredAt < toExclusive!.Value)
             .OrderByDescending(m => m.OccurredAt)
             .ThenByDescending(m => m.Id)
             .Select(m => new VaultMovementDto(

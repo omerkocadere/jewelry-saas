@@ -1,9 +1,14 @@
 import { computed, effect, inject, untracked, type Signal } from '@angular/core';
 import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ValuationsService } from '@core/api/valuations/valuations.service';
 import type { DisplayCurrency, Karat, SettlementUnit, ValuableKind } from '@core/api/models';
+import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
-import { isPricedAtPar, needsCoin, needsCurrency } from '@shared/valuables/valuable';
+import {
+  isPricedAtPar,
+  isSameValuable,
+  needsCoin,
+  needsCurrency,
+} from '@shared/valuables/valuable';
 import { EMPTY, interval } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 
@@ -99,13 +104,7 @@ export function injectValuableQuote(
       purity: params.purity(),
       goldCoinId: params.goldCoinId(),
     }),
-    {
-      equal: (a, b) =>
-        a.kind === b.kind &&
-        a.currency === b.currency &&
-        a.purity === b.purity &&
-        a.goldCoinId === b.goldCoinId,
-    },
+    { equal: isSameValuable },
   );
 
   // Ticks while the dialog is open and stops entirely while it is closed — switchMap tears the

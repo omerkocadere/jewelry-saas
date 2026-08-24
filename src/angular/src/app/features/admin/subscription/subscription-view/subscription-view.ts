@@ -42,7 +42,7 @@ import { CreditWalletStore } from '@features/admin/subscription/subscription-vie
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
-import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
+import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
@@ -113,29 +113,30 @@ const AI_PLUS_SLUG = 'ai-plus';
   selector: 'app-subscription-view',
   imports: [
     AppDialog,
-    NgTemplateOutlet,
-    SettlementPipe,
-    SIGNAL_FORM,
-    DatePipe,
     ButtonModule,
     Card,
     Checkbox,
+    CreditBalanceCard,
+    CreditWallet,
+    DatePipe,
+    EmptyState,
+    FloatLabel,
     InputNumber,
     InputText,
+    LoadError,
     Message,
+    NgTemplateOutlet,
+    PageHeader,
     RadioButton,
     Select,
+    SettlementPipe,
+    SIGNAL_FORM,
     Skeleton,
     TableModule,
     TabsModule,
     Tag,
     Textarea,
-    FloatLabel,
     UsageIndicator,
-    CreditWallet,
-    CreditBalanceCard,
-    EmptyState,
-    PageHeader,
   ],
   templateUrl: './subscription-view.html',
   styleUrl: './subscription-view.css',
@@ -250,6 +251,10 @@ export class SubscriptionView {
   loading = computed(() => this.subscriptionResource.isLoading());
   /** Load failed (and not loading) — surface an error instead of the "no subscription" form. */
   readonly loadError = computed(() => this.subscriptionResource.error() !== undefined);
+
+  reloadSubscription(): void {
+    this.subscriptionResource.reload();
+  }
 
   // Tab configuration based on role
   tabs = computed(() => {

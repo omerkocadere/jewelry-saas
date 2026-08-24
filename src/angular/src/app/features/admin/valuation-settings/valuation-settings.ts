@@ -1,17 +1,17 @@
-import { Component, computed, inject, LOCALE_ID, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { lastValueFrom } from 'rxjs';
 import type { CoinMarginDto, ScrapRateDto } from '@core/api/models';
 import { ValuationSettingsService } from '@core/api/valuation-settings/valuation-settings.service';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/ui';
-import { PageHeader } from '@shared/ui';
+import { runBusy, ToastHelper } from '@core/ui';
+import { LoadError, PageHeader } from '@shared/ui';
 import { getKaratFinenessMark, getKaratLabel } from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
+import { lastValueFrom } from 'rxjs';
 
 /**
  * The shop's margin on metal: the milyem it buys and sells scrap at, and how far outside the market
@@ -32,7 +32,7 @@ import { Skeleton } from 'primeng/skeleton';
  */
 @Component({
   selector: 'app-valuation-settings',
-  imports: [FormsModule, ButtonDirective, InputNumber, Message, Skeleton, PageHeader],
+  imports: [ButtonDirective, FormsModule, InputNumber, LoadError, Message, PageHeader, Skeleton],
   templateUrl: './valuation-settings.html',
 })
 export class ValuationSettings {
@@ -46,8 +46,12 @@ export class ValuationSettings {
     stream: () => this.api.getValuationSettings(),
   });
 
-  protected readonly isLoading = computed(() => this.resource.isLoading());
+  protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
+
+  protected reload(): void {
+    this.resource.reload();
+  }
   protected readonly saving = signal(false);
 
   /**
@@ -107,22 +111,20 @@ export class ValuationSettings {
   protected async save(): Promise<void> {
     if (this.saving()) return;
 
-    this.saving.set(true);
-    try {
-      await lastValueFrom(
-        this.api.saveValuationSettings({
-          scrapRates: this.scrapRates(),
-          coinMargins: this.coinMargins(),
-        }),
-      );
-
-      this.toast.success(this.t('valuationSettings.saved'));
-      this.resource.reload();
-    } catch {
-      // The global error interceptor owns the message for a rejected save.
-    } finally {
-      this.saving.set(false);
-    }
+    await runBusy(
+      this.saving,
+      () =>
+        lastValueFrom(
+          this.api.saveValuationSettings({
+            scrapRates: this.scrapRates(),
+            coinMargins: this.coinMargins(),
+          }),
+        ),
+      () => {
+        this.toast.success(this.t('valuationSettings.saved'));
+        this.resource.reload();
+      },
+    );
   }
 
   /** Throws away the edits and shows what the server holds. */

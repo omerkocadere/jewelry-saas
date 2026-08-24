@@ -11,10 +11,9 @@ import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { ImagePreview, InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { ImagePreview, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { Message } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
@@ -61,18 +60,18 @@ const VIEW_BY_MODE: Record<GalleryMode, AiStudioInspirationView> = {
 @Component({
   selector: 'app-ai-studio-inspirations',
   imports: [
-    SIGNAL_FORM,
     ButtonModule,
-    PageHeader,
     Card,
+    FormsModule,
     ImagePreview,
     InfiniteScroll,
     InfiniteScrollFooter,
-    Message,
-    Skeleton,
-    SelectModule,
+    LoadError,
+    PageHeader,
     SelectButton,
-    FormsModule,
+    SelectModule,
+    SIGNAL_FORM,
+    Skeleton,
     Tooltip,
   ],
   providers: [TableState],

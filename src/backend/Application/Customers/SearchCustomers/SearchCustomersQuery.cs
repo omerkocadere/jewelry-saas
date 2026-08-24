@@ -23,17 +23,8 @@ internal sealed class SearchCustomersQueryHandler(IApplicationDbContext context)
         CancellationToken cancellationToken
     )
     {
-        var term = request.Term?.Trim();
-        var digits = CustomerPhoneNumber.ToSearchDigits(term);
-        var searchesByPhone = !string.IsNullOrEmpty(digits);
-
         var customers = await context
-            .Customers.WhereIf(
-                term,
-                c =>
-                    c.FullName.Contains(term!)
-                    || (searchesByPhone && c.PhoneNumber != null && c.PhoneNumber.Contains(digits!))
-            )
+            .Customers.WhereMatchesSearch(request.Term)
             .OrderBy(c => c.FullName)
             .Take(Math.Clamp(request.Limit, 1, MaxLimit))
             .AsNoTracking()

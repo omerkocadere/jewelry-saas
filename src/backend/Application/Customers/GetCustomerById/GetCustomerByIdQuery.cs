@@ -60,7 +60,7 @@ internal sealed class GetCustomerByIdQueryHandler(IApplicationDbContext context,
                 d.Kind,
                 d.Date,
                 d.Label,
-                SpecialDateWindow.DaysUntil(today, new MonthDay(d.Date.Month, d.Date.Day))
+                SpecialDateWindow.DaysUntil(today, MonthDay.Of(d.Date))
             ))
             .OrderBy(d => d.DaysUntil)
             .ToList();

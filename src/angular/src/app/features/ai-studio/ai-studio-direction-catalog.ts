@@ -42,4 +42,9 @@ export class AiStudioDirectionCatalog {
   readonly directions = computed(() => (this.resource.hasValue() ? this.resource.value() : []));
   readonly loading = computed(() => this.resource.isLoading());
   readonly error = computed(() => this.resource.error() != null);
+
+  /** Re-fetches after a failed load — every screen that renders {@link error} offers the retry. */
+  reload(): void {
+    this.resource.reload();
+  }
 }

@@ -42,8 +42,11 @@ internal static class StatementLoader
 
         // Exclusive upper bound over a full day: the client sends midnight, and a movement posted at
         // 14:00 on the last day of the range belongs on the page.
+        // Projected, not materialised as entities: the statement reads five columns and the page
+        // prints five columns. See StatementEntry.
         var entries = await ledger
             .Where(e => e.OccurredAt >= from && e.OccurredAt < to.AddDays(1))
+            .Select(e => new StatementEntry(e.OccurredAt, e.EntryType, e.Description, e.ActorFullName, e.Amount))
             .ToListAsync(cancellationToken);
 
         return Result.Success(new LoadedStatement(customer.FullName, StatementBuilder.Build(unit, openingBalance, entries)));

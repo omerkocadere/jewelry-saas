@@ -1,33 +1,34 @@
 import {
+  Component,
   computed,
   inject,
   input,
   linkedSignal,
+  LOCALE_ID,
   model,
   output,
-  Component,
-  LOCALE_ID,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, maxLength, min, validate } from '@angular/forms/signals';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
-import { VaultsService } from '@core/api/vaults/vaults.service';
 import type {
   CurrentAccountEntryType,
   LedgerDirection,
   PostCurrentAccountEntryCommand,
   SettlementUnit,
 } from '@core/api/models';
+import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { isMetalUnit, settlementUnitOptions } from '@shared/money';
 import { AppDialog } from '@shared/ui';
+import { vaultOptionLabel } from '@shared/valuables/vault-option';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { SETTLEMENT_UNITS, isMetalUnit } from '@shared/money';
 
 /**
  * What a person may post by hand. A sale or a purchase is a consequence of a document — the backend
@@ -107,7 +108,7 @@ export class CollectionDialog {
   protected readonly vaultChoices = computed(() =>
     (this.vaultOptions.value() ?? [])
       .filter((v) => v.isAssigned)
-      .map((v) => ({ value: v.id, label: v.code ? `${v.name} (${v.code})` : v.name })),
+      .map((v) => ({ value: v.id, label: vaultOptionLabel(v) })),
   );
 
   protected readonly typeOptions = computed(() =>
@@ -117,9 +118,7 @@ export class CollectionDialog {
     })),
   );
 
-  protected readonly unitOptions = computed(() =>
-    SETTLEMENT_UNITS.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
-  );
+  protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
 
   protected readonly directionOptions = computed(() =>
     (['Debit', 'Credit'] as LedgerDirection[]).map((value) => ({

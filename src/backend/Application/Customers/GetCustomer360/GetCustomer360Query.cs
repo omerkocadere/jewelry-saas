@@ -74,13 +74,13 @@ internal sealed class GetCustomer360QueryHandler(IApplicationDbContext context, 
         var window = SpecialDateWindow.Occurrences(today, request.UpcomingDays).ToHashSet();
 
         var upcoming = customer
-            .SpecialDates.Where(d => window.Contains(new MonthDay(d.Date.Month, d.Date.Day)))
+            .SpecialDates.Where(d => window.Contains(MonthDay.Of(d.Date)))
             .Select(d => new CustomerSpecialDateDto(
                 d.Id,
                 d.Kind,
                 d.Date,
                 d.Label,
-                SpecialDateWindow.DaysUntil(today, new MonthDay(d.Date.Month, d.Date.Day))
+                SpecialDateWindow.DaysUntil(today, MonthDay.Of(d.Date))
             ))
             .OrderBy(d => d.DaysUntil)
             .ToList();
@@ -92,7 +92,6 @@ internal sealed class GetCustomer360QueryHandler(IApplicationDbContext context, 
                 totalPurchases,
                 pureGoldGrams,
                 documentCount,
-                documentCount == 0 ? 0m : Math.Round(totalPurchases / documentCount, 2, MidpointRounding.AwayFromZero),
                 lastPurchaseAt,
                 customer.Balances,
                 upcoming

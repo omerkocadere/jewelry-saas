@@ -1,18 +1,19 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { form } from '@angular/forms/signals';
-import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers.service';
+import { RouterLink } from '@angular/router';
 import type { GetTransfersParams, VaultTransferDto, VaultTransferStatus } from '@core/api/models';
+import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers.service';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
+import { GramPipe } from '@shared/money';
 import { EmptyState, InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
-import { ValuableNamer } from '@shared/valuables/valuable';
 import { TransferDialog } from '../transfer-dialog/transfer-dialog';
 import { transferSeverity } from '../transfer-status';
 
@@ -29,19 +30,19 @@ import { transferSeverity } from '../transfer-status';
 @Component({
   selector: 'app-transfer-list',
   imports: [
-    DatePipe,
-    DecimalPipe,
-    RouterLink,
     ButtonDirective,
-    FloatLabel,
-    Select,
-    Tag,
+    DatePipe,
     EmptyState,
-    PageHeader,
+    FloatLabel,
+    GramPipe,
     InfiniteScroll,
     InfiniteScrollFooter,
-    TransferDialog,
+    PageHeader,
+    RouterLink,
+    Select,
     SIGNAL_FORM,
+    Tag,
+    TransferDialog,
   ],
   providers: [TableState],
   templateUrl: './transfer-list.html',

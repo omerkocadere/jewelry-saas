@@ -1,21 +1,20 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { form } from '@angular/forms/signals';
+import { RouterLink } from '@angular/router';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type { SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
-import { EmptyState, ExportButton, PageHeader } from '@shared/ui';
-import { SETTLEMENT_UNITS, SettlementPipe, balanceToneClass } from '@shared/money';
+import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
+import { EmptyState, ExportButton, LoadError, PageHeader } from '@shared/ui';
+import { format } from 'date-fns';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
-import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
-import { format } from 'date-fns';
 
 /**
  * The cari ekstre — the page a customer is handed when they ask "bende ne kadar kaldı".
@@ -30,19 +29,19 @@ import { format } from 'date-fns';
 @Component({
   selector: 'app-customer-statement',
   imports: [
-    DatePipe,
-    RouterLink,
     ButtonDirective,
     DatePicker,
-    FloatLabel,
-    Message,
-    Select,
-    Skeleton,
+    DatePipe,
     EmptyState,
-    PageHeader,
     ExportButton,
+    FloatLabel,
+    LoadError,
+    PageHeader,
+    RouterLink,
+    Select,
     SettlementPipe,
     SIGNAL_FORM,
+    Skeleton,
   ],
   templateUrl: './customer-statement.html',
 })
@@ -50,10 +49,13 @@ export class CustomerStatement {
   private readonly api = inject(CurrentAccountsService);
   protected readonly t = injectT();
 
-  /** Bound from `/customers/:id/statement` by `withComponentInputBinding()`. */
-  readonly id = input.required<string>();
+  /**
+   * Bound from `/customers/:id/statement` by `withComponentInputBinding()`. `numberAttribute`
+   * because a route param arrives as a string.
+   */
+  readonly id = input.required({ transform: numberAttribute });
 
-  protected readonly customerId = computed(() => Number(this.id()));
+  protected readonly customerId = this.id;
 
   private static thisMonth() {
     const now = new Date();
@@ -70,9 +72,7 @@ export class CustomerStatement {
   /** No validators: the model *is* the criteria, and every field has a value from the start. */
   protected readonly filterForm = form(this.criteria);
 
-  protected readonly unitOptions = computed(() =>
-    SETTLEMENT_UNITS.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
-  );
+  protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
 
   private readonly resource = rxResource({
     params: () => ({ id: this.customerId(), ...this.criteria() }),
@@ -85,8 +85,12 @@ export class CustomerStatement {
   });
 
   protected readonly statement = computed(() => this.resource.value() ?? null);
-  protected readonly isLoading = computed(() => this.resource.isLoading());
+  protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
+
+  protected reload(): void {
+    this.resource.reload();
+  }
 
   protected readonly unit = computed(() => this.criteria().unit);
   protected readonly balanceTone = balanceToneClass;

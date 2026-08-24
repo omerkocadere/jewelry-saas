@@ -1,16 +1,15 @@
 import { DatePipe, DecimalPipe, DOCUMENT } from '@angular/common';
-import { Component, computed, inject, input, numberAttribute, LOCALE_ID } from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID, numberAttribute } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { SalesService } from '@core/api/sales/sales.service';
-import { CustomersService } from '@core/api/customers/customers.service';
 import type { DisplayCurrency, ValuableRefDto } from '@core/api/models';
+import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper } from '@core/ui';
 import { SessionStore } from '@core/state';
-import { PageHeader, whatsappUrl } from '@shared/ui';
-import { SettlementPipe } from '@shared/money';
-import { ValuableNamer } from '@shared/valuables/valuable';
+import { ConfirmDialogHelper } from '@core/ui';
+import { formatFineGrams, formatMoney, SettlementPipe } from '@shared/money';
+import { LoadError, PageHeader, whatsappUrl } from '@shared/ui';
+import { isPricedAtPar, ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
@@ -64,21 +63,21 @@ interface BasketView {
 @Component({
   selector: 'app-sale-detail',
   imports: [
+    ButtonDirective,
     DatePipe,
     DecimalPipe,
-    RouterLink,
-    ButtonDirective,
+    LoadError,
     Message,
+    PageHeader,
+    RouterLink,
+    SettlementPipe,
     Skeleton,
     Tag,
-    PageHeader,
-    SettlementPipe,
   ],
   templateUrl: './sale-detail.html',
 })
 export class SaleDetail {
   private readonly api = inject(SalesService);
-  private readonly customers = inject(CustomersService);
   private readonly confirm = inject(ConfirmDialogHelper);
   private readonly document = inject(DOCUMENT);
   private readonly locale = inject(LOCALE_ID);
@@ -95,8 +94,12 @@ export class SaleDetail {
   });
 
   protected readonly sale = computed(() => this.resource.value() ?? null);
-  protected readonly isLoading = computed(() => this.resource.isLoading());
+  protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
+
+  protected reload(): void {
+    this.resource.reload();
+  }
 
   /** The shop's own name, off the session profile — the heading on the page the customer keeps. */
   protected readonly shopName = computed(() => this.session.user()?.tenantName ?? '');
@@ -141,16 +144,6 @@ export class SaleDetail {
     return { unit, amount: s.currentAccountUnitAmount, rate: s.currentAccountRate };
   });
 
-  /** The customer's number, for the WhatsApp hand-off. Fetched only once there is one to fetch. */
-  private readonly customerResource = rxResource({
-    params: () => {
-      const id = this.sale()?.customerId;
-
-      return id ? { id } : undefined;
-    },
-    stream: ({ params }) => this.customers.getCustomerById(params.id),
-  });
-
   /**
    * WhatsApp with the fiş already typed out.
    *
@@ -161,21 +154,22 @@ export class SaleDetail {
    */
   protected readonly whatsappHref = computed(() => {
     const s = this.sale();
-    const phone = this.customerResource.value()?.phoneNumber;
-    if (!s || !phone) return null;
+    if (!s?.customerPhoneNumber) return null;
+
+    const phone = s.customerPhoneNumber;
 
     const lines = [
       `${this.shopName()} — ${this.t('sale.documentNo')}: ${s.documentNo}`,
-      `${this.t('sale.itemsTotal')}: ${this.money(s.itemsTotal, s.currency)}`,
-      `${this.t('sale.tendersTotal')}: ${this.money(s.tendersTotal, s.currency)}`,
+      `${this.t('sale.itemsTotal')}: ${formatMoney(s.itemsTotal, this.locale, s.currency)}`,
+      `${this.t('sale.tendersTotal')}: ${formatMoney(s.tendersTotal, this.locale, s.currency)}`,
     ];
 
     const direction = this.residualDirection();
     if (direction) {
       const metal = this.metalResidual();
       const residual = metal
-        ? `${this.decimal(metal.amount, 2, 3)} ${this.t('valuable.grams')}`
-        : this.money(s.currentAccountAmount, s.currency);
+        ? `${formatFineGrams(metal.amount, this.locale)} ${this.t('valuable.grams')}`
+        : formatMoney(s.currentAccountAmount, this.locale, s.currency);
 
       lines.push(`${this.t('sale.remaining')}: ${residual} (${direction})`);
     }
@@ -272,9 +266,12 @@ export class SaleDetail {
     price: number,
     currency: DisplayCurrency,
   ): { quantity: number; price: number } | null {
-    const isOwnMoney = asset?.kind === 'Cash' && asset.currency === currency;
+    // The shared rule, not a second spelling of it: `pos-screen.rateOf` asks the same question about
+    // the same rows, and a lira that is "at par" on the basket but not on the receipt is the one
+    // disagreement this fiş must never show.
+    const atPar = asset !== null && isPricedAtPar(asset.kind, asset.currency, currency);
 
-    return isOwnMoney ? null : { quantity, price };
+    return atPar ? null : { quantity, price };
   }
 
   /**
@@ -300,22 +297,4 @@ export class SaleDetail {
     });
   }
 
-  // ── Formatting for the WhatsApp text ─────────────────────────────────
-  //
-  // The template pipes cannot reach a string, so these two mirror them. `Intl` directly rather than
-  // Angular's `formatCurrency`, which needs a symbol table this file has no business carrying.
-  private money(value: number, currency: string): string {
-    return new Intl.NumberFormat(this.locale, {
-      style: 'currency',
-      currency,
-      currencyDisplay: 'narrowSymbol',
-    }).format(value);
-  }
-
-  private decimal(value: number, min: number, max: number): string {
-    return new Intl.NumberFormat(this.locale, {
-      minimumFractionDigits: min,
-      maximumFractionDigits: max,
-    }).format(value);
-  }
 }

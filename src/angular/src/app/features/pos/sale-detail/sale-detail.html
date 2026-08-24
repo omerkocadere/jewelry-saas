@@ -1,6 +1,6 @@
 <div data-print="page" class="max-w-9xl mx-auto flex flex-col gap-4">
   @if (isError()) {
-    <p-message severity="error" class="w-full">{{ t('sale.loadError') }}</p-message>
+    <app-load-error [message]="t('sale.loadError')" (retry)="reload()" />
   }
 
   @if (isLoading()) {

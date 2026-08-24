@@ -5,7 +5,7 @@
   />
 
   @if (movements.status() === 'error') {
-    <p-message severity="error" class="w-full">{{ t('vault.loadError') }}</p-message>
+    <app-load-error [message]="t('vault.loadError')" (retry)="movements.reload()" />
   }
 
   <!-- One list on every screen size. A drawer's history is a stream of unlike things — pieces,

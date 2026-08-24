@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Common.Helpers;
+
 namespace KuyumSmart.Api.Common;
 
 /// <summary>MIME types for the file-returning endpoints.</summary>
@@ -18,4 +20,20 @@ public static class ExportContentTypes
     /// <c>string</c> — the caller then has to bypass the generated client entirely.
     /// </remarks>
     public const string OctetStream = "application/octet-stream";
+
+    /// <summary>
+    /// The download for a <c>Format</c>-driven export: the right MIME type and the matching extension.
+    /// </summary>
+    /// <remarks>
+    /// <para>The two travel together or the file is wrong, and each endpoint that spelled them out
+    /// wrote the pair twice — once per branch — which is two chances per endpoint to hand a
+    /// <c>.csv</c> name to a spreadsheet MIME type. Excel opens that and shows one column.</para>
+    ///
+    /// <para><see langword="null"/> means Excel: the query param is optional and a caller who omits
+    /// it gets the workbook, which is what every export button asks for.</para>
+    /// </remarks>
+    public static IResult File(byte[] bytes, ExportFormat? format, string baseName) =>
+        format == ExportFormat.Csv
+            ? Results.File(bytes, Csv, $"{baseName}.csv")
+            : Results.File(bytes, Xlsx, $"{baseName}.xlsx");
 }

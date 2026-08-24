@@ -48,4 +48,34 @@ public class GoldCoin : BaseEntity<int>
 
     /// <summary>Fine gold in one piece, in grams. Not a column — derived from the two above.</summary>
     public decimal PureGoldGrams => PureMetal.Grams(GramWeight, Fineness);
+
+    /// <summary>True when this row already says everything <paramref name="spec"/> does.</summary>
+    /// <remarks>
+    /// The pair to <see cref="ApplySpec"/>, and the two list the same fields on purpose: a seeder that
+    /// compares four and copies five re-writes an unchanged row every restart, and one that compares
+    /// five and copies four never fixes the one it missed.
+    /// </remarks>
+    public bool MatchesSpec(GoldCoin spec) =>
+        GramWeight == spec.GramWeight
+        && Fineness == spec.Fineness
+        && DisplayOrder == spec.DisplayOrder
+        && RateSymbol == spec.RateSymbol;
+
+    /// <summary>Copies the mint specification onto this row.</summary>
+    /// <remarks>
+    /// <para><see cref="IsActive"/> is deliberately not among them: a shop that retired a coin it does
+    /// not trade should not have it reappear on every restart.</para>
+    ///
+    /// <para><see cref="RateSymbol"/> <i>is</i>, and has to be — it says which instrument a provider
+    /// quotes this coin under. When that changes (a provider starts carrying reşat, or renames a
+    /// symbol) every existing database has to learn it, or those shops keep typing prices by hand with
+    /// nothing on screen saying why.</para>
+    /// </remarks>
+    public void ApplySpec(GoldCoin spec)
+    {
+        GramWeight = spec.GramWeight;
+        Fineness = spec.Fineness;
+        DisplayOrder = spec.DisplayOrder;
+        RateSymbol = spec.RateSymbol;
+    }
 }

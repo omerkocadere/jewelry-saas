@@ -37,11 +37,11 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                 .Select(v => v.Name)
                 .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
 
-        var customerName = document.CustomerId is { } customerId
+        var customer = document.CustomerId is { } customerId
             ? await context
                 .Customers.AsNoTracking()
                 .Where(c => c.Id == customerId)
-                .Select(c => c.FullName)
+                .Select(c => new { c.FullName, c.PhoneNumber })
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
 
@@ -57,7 +57,8 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                 document.VaultId,
                 vaultName,
                 document.CustomerId,
-                customerName,
+                customer?.FullName,
+                customer?.PhoneNumber,
                 document.Currency,
                 document.ItemsTotal,
                 document.TendersTotal,

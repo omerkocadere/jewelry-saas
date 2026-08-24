@@ -14,7 +14,6 @@ export interface Customer360Dto {
   totalPurchases: number;
   pureGoldGramsBought: number;
   documentCount: number;
-  averageDocument: number;
   /** @nullable */
   lastPurchaseAt: string | null;
   balances: CurrentAccountBalanceDto[];

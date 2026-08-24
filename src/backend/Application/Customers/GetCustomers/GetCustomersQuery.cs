@@ -34,37 +34,13 @@ internal sealed class GetCustomersQueryHandler(IApplicationDbContext context)
         CancellationToken cancellationToken
     )
     {
-        var term = request.SearchTerm?.Trim();
-
-        // A phone number is stored as E.164, so a typed "0532 111" has to be reduced the same way
-        // before it can match — see CustomerPhoneNumber.ToSearchDigits for what "the same way" means.
-        var digits = CustomerPhoneNumber.ToSearchDigits(term);
-        var searchesByPhone = !string.IsNullOrEmpty(digits);
-
         var query = context
-            .Customers.WhereIf(
-                term,
-                c =>
-                    c.FullName.Contains(term!)
-                    || (searchesByPhone && c.PhoneNumber != null && c.PhoneNumber.Contains(digits!))
-            )
+            .Customers.WhereMatchesSearch(request.SearchTerm)
             .WhereIf(request.Type, c => c.Type == request.Type!.Value)
             .WhereIf(request.City, c => c.City == request.City)
             .WhereIf(request.TagIds, c => c.TagLinks.Any(l => request.TagIds!.Contains(l.CustomerTagId)))
             .WhereIf(request.MarketingConsent, c => c.MarketingConsent == request.MarketingConsent!.Value)
-            // Judged across every unit: a customer who owes 12 g of has and nothing in lira is a debtor.
-            .WhereIf(
-                request.BalanceState == CustomerBalanceFilter.Debtor,
-                c => c.CurrentAccount!.Balances.Any(b => b.Balance > 0)
-            )
-            .WhereIf(
-                request.BalanceState == CustomerBalanceFilter.Creditor,
-                c => c.CurrentAccount!.Balances.Any(b => b.Balance < 0) && !c.CurrentAccount.Balances.Any(b => b.Balance > 0)
-            )
-            .WhereIf(
-                request.BalanceState == CustomerBalanceFilter.Settled,
-                c => !c.CurrentAccount!.Balances.Any(b => b.Balance != 0)
-            );
+            .WhereBalanceState(request.BalanceState);
 
         // Counted on the entity query, before the per-row subqueries are projected: a COUNT that drags
         // the balance and tag lookups along with it pays for data nobody reads.

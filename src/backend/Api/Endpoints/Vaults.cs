@@ -113,10 +113,7 @@ public sealed class Vaults : IEndpointGroup
         ISender sender
     )
     {
-        if (vaultId != command.VaultId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { VaultId = vaultId });
 
         return result.Match(
             id => Results.Created($"/api/Vaults/{vaultId}/movements/{id}", id),
@@ -149,10 +146,7 @@ public sealed class Vaults : IEndpointGroup
     [EndpointSummary("Rename, move, close or reassign a drawer")]
     private static async Task<IResult> UpdateVault(int id, UpdateVaultCommand command, ISender sender)
     {
-        if (id != command.Id)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }

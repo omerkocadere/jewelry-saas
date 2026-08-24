@@ -95,30 +95,21 @@ public sealed class VaultCounts : IEndpointGroup
         ISender sender
     )
     {
-        if (countId != command.CountId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { CountId = countId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     [EndpointSummary("Add a line for something found that the book has no row for")]
     private static async Task<IResult> AddLine(int countId, AddVaultCountLineCommand command, ISender sender)
     {
-        if (countId != command.CountId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { CountId = countId });
         return result.Match(id => Results.Created($"/api/VaultCounts/{countId}/lines/{id}", id), CustomResults.Problem);
     }
 
     [EndpointSummary("Settle the sheet: write an adjustment for every counted line that disagrees")]
     private static async Task<IResult> CloseCount(int countId, CloseVaultCountCommand command, ISender sender)
     {
-        if (countId != command.CountId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { CountId = countId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

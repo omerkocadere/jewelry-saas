@@ -50,15 +50,14 @@ internal static class VaultTransferMapper
     public static async Task<Dictionary<int, VaultTransferDto>> MapAsync(
         IReadOnlyCollection<VaultTransferRow> rows,
         IApplicationDbContext context,
+        IGoldCoinCatalog coinCatalog,
         CancellationToken cancellationToken
     )
     {
         if (rows.Count == 0)
             return [];
 
-        // The whole catalog rather than only the ids in hand: a handful of global rows, and filtering
-        // it per page would be a query per screen for nothing.
-        var coins = await context.GoldCoins.AsNoTracking().ToDictionaryAsync(c => c.Id, cancellationToken);
+        var coins = await coinCatalog.AllAsync(cancellationToken);
 
         // Names are resolved separately, with the soft-delete filter lifted: a transfer started by
         // someone who has since left must still say who started it.

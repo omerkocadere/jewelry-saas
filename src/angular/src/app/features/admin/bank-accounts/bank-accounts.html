@@ -9,7 +9,7 @@
   </app-page-header>
 
   @if (isError()) {
-    <p-message severity="error" class="w-full">{{ t('bankAccount.loadError') }}</p-message>
+    <app-load-error [message]="t('bankAccount.loadError')" (retry)="reload()" />
   } @else if (isLoading() && !accounts().length) {
     <div class="flex flex-col gap-2">
       @for (row of [1, 2, 3]; track row) {

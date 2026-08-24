@@ -23,6 +23,8 @@ export interface SaleDocumentDto {
   customerId: number | null;
   /** @nullable */
   customerName: string | null;
+  /** @nullable */
+  customerPhoneNumber: string | null;
   currency: DisplayCurrency;
   itemsTotal: number;
   tendersTotal: number;

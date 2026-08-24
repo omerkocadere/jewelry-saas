@@ -1,3 +1,4 @@
+using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Domain.Vaults;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -33,24 +34,8 @@ public sealed class VaultCountLineConfiguration : IEntityTypeConfiguration<Vault
     {
         builder.Ignore(l => l.Asset);
 
-        builder.Property(l => l.ExpectedQuantity).HasPrecision(18, 2);
-        builder.Property(l => l.CountedQuantity).HasPrecision(18, 2);
-        builder.Property(l => l.AppliedDifference).HasPrecision(18, 2);
-
-        // One line per valuable on a sheet — a drawer that shows çeyrek twice is a sheet nobody can add
-        // up. HasFilter(null) for the same reason as VaultBalance: without it EF's default
-        // "WHERE <col> IS NOT NULL" matches nothing here, because every row leaves two of the three
-        // discriminators null, and the index would constrain nothing at all.
-        builder
-            .HasIndex(l => new
-            {
-                l.VaultCountId,
-                l.Kind,
-                l.Currency,
-                l.Purity,
-                l.GoldCoinId,
-            })
-            .IsUnique()
-            .HasFilter(null);
+        // One line per valuable on a sheet — a drawer that shows çeyrek twice is a sheet nobody can
+        // add up.
+        builder.HasUniqueValuablePerParent(nameof(VaultCountLine.VaultCountId));
     }
 }

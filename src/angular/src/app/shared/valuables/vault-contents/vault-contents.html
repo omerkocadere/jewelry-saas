@@ -5,7 +5,7 @@
     <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
       <span class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</span>
       <span class="text-xl font-semibold tabular-nums">
-        {{ drawer.totalPureGoldGrams | number: '1.2-2' }} {{ t('valuable.grams') }}
+        {{ drawer.totalPureGoldGrams | gram }} {{ t('valuable.grams') }}
       </span>
     </div>
   }
@@ -25,7 +25,7 @@
             <span class="truncate">{{ t('settlementUnit.' + row.currency) }}</span>
           </span>
           <span class="shrink-0 font-medium tabular-nums">
-            {{ row.amount | currency: row.currency : 'symbol-narrow' }}
+            {{ row.amount | settlement: row.currency }}
           </span>
         </li>
       }
@@ -53,7 +53,7 @@
             }}</span>
             @if (row.pureGoldGrams > 0) {
               <span class="text-muted-color text-xs tabular-nums">
-                ≈ {{ row.pureGoldGrams | number: '1.2-2' }} {{ t('valuable.grams') }}
+                ≈ {{ row.pureGoldGrams | gram }} {{ t('valuable.grams') }}
               </span>
             }
           </span>
@@ -66,7 +66,7 @@
     <div class="border-surface flex items-baseline justify-between gap-2 border-t pt-2 text-sm">
       <span class="text-muted-color">{{ t('vault.totalPureSilver') }}</span>
       <span class="font-medium tabular-nums">
-        {{ drawer.totalPureSilverGrams | number: '1.2-2' }} {{ t('valuable.grams') }}
+        {{ drawer.totalPureSilverGrams | gram }} {{ t('valuable.grams') }}
       </span>
     </div>
   }

@@ -7,7 +7,7 @@ import type { DirectionDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
-import { EmptyState, PageHeader } from '@shared/ui';
+import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { createBusyTracker } from '@shared/utils/busy-tracker';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
@@ -32,11 +32,12 @@ import { lastValueFrom } from 'rxjs';
   selector: 'app-ai-studio-directions',
   templateUrl: './ai-studio-directions.html',
   imports: [
-    FormsModule,
-    EmptyState,
-    PageHeader,
     ButtonModule,
+    EmptyState,
+    FormsModule,
+    LoadError,
     MessageModule,
+    PageHeader,
     SkeletonModule,
     TagModule,
     ToggleSwitch,

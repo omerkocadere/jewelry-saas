@@ -1,20 +1,20 @@
-import { computed, inject, input, linkedSignal, model, output, Component } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
 import { form, maxLength, min, validate } from '@angular/forms/signals';
 import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
-import { AppDialog } from '@shared/ui';
 import { SettlementPipe } from '@shared/money';
-import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
+import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
   kindIcon,
   needsCoin,
-  needsCurrency,
   ValuableNamer,
+  valuableRefOf,
   type ValuableRef,
   type ValuableStock,
 } from '@shared/valuables/valuable';
+import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import { kindLabelKey, lineTotalOf, type DraftItem } from '../shared/sale-draft';
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
 import { injectValuableQuote } from '../shared/valuable-quote';
@@ -165,17 +165,7 @@ export class ItemDialog {
    * the row that lands in the basket cannot name a different valuable from the one that was allowed
    * out of the drawer.</p>
    */
-  private readonly asset = computed<ValuableRef>(() => {
-    const kind = this.kind();
-    const { currency, purity, goldCoinId } = this.draft();
-
-    return {
-      kind,
-      currency: needsCurrency(kind) ? currency : null,
-      purity: needsCurrency(kind) || needsCoin(kind) ? null : purity,
-      goldCoinId: needsCoin(kind) ? goldCoinId : null,
-    };
-  });
+  private readonly asset = computed<ValuableRef>(() => valuableRefOf(this.kind(), this.draft()));
 
   /**
    * How much of this exact valuable the drawer can still give out.

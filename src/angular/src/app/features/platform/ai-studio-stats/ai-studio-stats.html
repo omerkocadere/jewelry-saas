@@ -37,7 +37,7 @@
 </div>
 
 @if (error()) {
-  <p-message severity="error" class="mt-4 w-full">{{ t('platform.aiStats.loadError') }}</p-message>
+  <app-load-error [message]="t('platform.aiStats.loadError')" (retry)="reload()" class="mt-4 block" />
 } @else if (loading()) {
   <p-skeleton height="16rem" class="mt-4" />
 } @else {

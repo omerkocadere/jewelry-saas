@@ -82,10 +82,7 @@ public sealed class VaultTransfers : IEndpointGroup
         ISender sender
     )
     {
-        if (transferId != command.TransferId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { TransferId = transferId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
@@ -96,10 +93,7 @@ public sealed class VaultTransfers : IEndpointGroup
         ISender sender
     )
     {
-        if (transferId != command.TransferId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { TransferId = transferId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }

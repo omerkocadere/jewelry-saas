@@ -61,11 +61,7 @@ internal sealed class GetSalesSummaryQueryHandler(
         // aggregate over every fiş the shop ever wrote is not what anyone asking meant.
         var filter = request with { From = from, To = to };
 
-        var reachable = await context
-            .Vaults.AsNoTracking()
-            .Accessible(currentUser)
-            .Select(v => v.Id)
-            .ToListAsync(cancellationToken);
+        var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
 
         var documents = context.SaleDocuments.AsNoTracking().ApplySaleFilters(filter, reachable);
 
@@ -82,12 +78,15 @@ internal sealed class GetSalesSummaryQueryHandler(
             })
             .FirstOrDefaultAsync(cancellationToken);
 
+        // Driven from the filtered documents rather than from the tenders table: the selective side is
+        // the (VaultId, OccurredAt) index above, and a semi-join off the full tender table relegates it
+        // to the inner side of the plan — a scan where a seek was the point of having that index.
+        //
         // Projected to an anonymous type, not straight into the DTO: EF cannot translate a GroupBy
         // whose Select calls a record constructor — it rewrites the aggregates as AsQueryable() calls
         // and gives up. The shape is mapped after materialisation instead.
-        var byTender = await context
-            .SaleDocumentTenders.AsNoTracking()
-            .Where(t => documents.Any(d => d.Id == t.SaleDocumentId))
+        var byTender = await documents
+            .SelectMany(d => d.Tenders)
             .GroupBy(t => t.TenderKind)
             .Select(g => new
             {

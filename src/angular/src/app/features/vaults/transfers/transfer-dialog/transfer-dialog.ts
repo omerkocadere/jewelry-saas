@@ -31,12 +31,15 @@ import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import {
-  isCountedInPieces,
+  isSameValuable,
   needsCoin,
-  needsCurrency,
-  ValuableNamer,
+  quantityDigits,
+  quantityUnitKey,
   type ValuableRef,
+  ValuableNamer,
+  valuableRefOf,
 } from '@shared/valuables/valuable';
+import { vaultOptionLabel } from '@shared/valuables/vault-option';
 
 /**
  * A line the seller has added, beside the labels the list shows it under.
@@ -100,7 +103,7 @@ export class TransferDialog {
   protected readonly sourceOptions = computed(() =>
     this.allVaults()
       .filter((v) => v.isAssigned)
-      .map((v) => ({ value: v.id, label: v.code ? `${v.name} (${v.code})` : v.name })),
+      .map((v) => ({ value: v.id, label: vaultOptionLabel(v) })),
   );
 
   private readonly draft = linkedSignal({
@@ -133,19 +136,12 @@ export class TransferDialog {
 
     return this.allVaults()
       .filter((v) => v.id !== sourceId)
-      .map((v) => ({ value: v.id, label: v.code ? `${v.name} (${v.code})` : v.name }));
+      .map((v) => ({ value: v.id, label: vaultOptionLabel(v) }));
   });
 
-  protected readonly quantityLabel = computed(() => {
-    if (needsCurrency(this.kind())) return this.t('valuable.amount');
+  protected readonly quantityLabel = computed(() => this.t(quantityUnitKey(this.kind())));
 
-    return isCountedInPieces(this.kind()) ? this.t('valuable.pieces') : this.t('valuable.grams');
-  });
-
-  /** Coins are whole things. Half a çeyrek is not a thing a drawer can hold. */
-  protected readonly quantityFractionDigits = computed(() =>
-    isCountedInPieces(this.kind()) ? 0 : 2,
-  );
+  protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));
 
   /** Set when "ekle" is tapped with a valuable already on the list. */
   protected readonly addError = signal<string | null>(null);
@@ -212,19 +208,11 @@ export class TransferDialog {
       return;
     }
 
-    const line: VaultTransferLine = {
-      kind: draft.kind,
-      // Exactly one discriminator, matching the kind. A payload carrying all three is refused — and
-      // rightly: 22-karat lira is not a thing.
-      currency: needsCurrency(draft.kind) ? draft.currency : null,
-      purity: needsCurrency(draft.kind) || needsCoin(draft.kind) ? null : draft.purity,
-      goldCoinId: needsCoin(draft.kind) ? draft.goldCoinId : null,
-      quantity,
-    };
+    const line: VaultTransferLine = { ...valuableRefOf(draft.kind, draft), quantity };
 
     // Refused rather than summed: two lines of "3 çeyrek" and "2 çeyrek" is far more often a
     // double-tap than a deliberate five, and the backend refuses the pair anyway.
-    if (this.lines().some((l) => this.sameAsset(l.line, line))) {
+    if (this.lines().some((l) => isSameValuable(l.line, line))) {
       this.addError.set(this.t('vaultTransfer.duplicateAsset'));
       return;
     }
@@ -253,14 +241,5 @@ export class TransferDialog {
 
   protected removeLine(index: number): void {
     this.lines.update((current) => current.filter((_, i) => i !== index));
-  }
-
-  private sameAsset(a: VaultTransferLine, b: VaultTransferLine): boolean {
-    return (
-      a.kind === b.kind &&
-      a.currency === b.currency &&
-      a.purity === b.purity &&
-      a.goldCoinId === b.goldCoinId
-    );
   }
 }

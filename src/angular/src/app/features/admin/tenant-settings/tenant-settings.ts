@@ -1,6 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, type WritableSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { DisplayCurrency, VaultTransferApprovalMode } from '@core/api/models';
+import type {
+  DisplayCurrency,
+  TenantSettingsDto,
+  VaultTransferApprovalMode,
+} from '@core/api/models';
 import { SettingsService } from '@core/api/settings/settings.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
@@ -8,10 +12,10 @@ import { ToastHelper } from '@core/ui';
 import { CURRENCY_OPTIONS } from '@shared/money';
 import { FlagSelect, PageHeader } from '@shared/ui';
 import { Card } from 'primeng/card';
-import { Select } from 'primeng/select';
 import { Message } from 'primeng/message';
+import { Select } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-import { lastValueFrom } from 'rxjs';
+import { lastValueFrom, type Observable } from 'rxjs';
 
 @Component({
   selector: 'app-tenant-settings',
@@ -63,43 +67,58 @@ export class TenantSettings {
   /**
    * How much ceremony this shop wants around moving value between its own drawers.
    *
-   * Applied before the response so the select does not sit at its old value while the request runs,
-   * and put back on failure — the control reports the saved rule, never the attempted one. A shop
-   * that believes it needs two people on a handover and does not is worse than one that knows it.
+   * A shop that believes it needs two people on a handover and does not is worse than one that knows
+   * it, which is why {@link saveSetting} puts the old rule back rather than leaving the attempt on
+   * screen.
    */
   async onTransferModeChange(mode: VaultTransferApprovalMode): Promise<void> {
     const previous = this.settings()?.vaultTransferApprovalMode ?? 'RequirePermission';
-    this.savingTransferMode.set(true);
-    this.lookupData.patchTenantSettings({ vaultTransferApprovalMode: mode });
 
-    try {
-      await lastValueFrom(this.settingsClient.updateVaultTransferApproval({ mode }));
-      this.toast.success(this.t('tenantSettings.transferModeSaved'));
-    } catch {
-      this.lookupData.patchTenantSettings({ vaultTransferApprovalMode: previous });
-      this.toast.error(this.t('tenantSettings.transferModeError'));
-    } finally {
-      this.savingTransferMode.set(false);
-    }
+    await this.saveSetting(this.savingTransferMode, 'transferMode', {
+      applied: { vaultTransferApprovalMode: mode },
+      previous: { vaultTransferApprovalMode: previous },
+      call: () => this.settingsClient.updateVaultTransferApproval({ mode }),
+    });
   }
 
   async onAllowPublicProductsChange(value: boolean): Promise<void> {
-    this.savingPublicProducts.set(true);
+    await this.saveSetting(this.savingPublicProducts, 'publicProducts', {
+      applied: { allowPublicProducts: value },
+      previous: { allowPublicProducts: !value },
+      call: () => this.settingsClient.updateAllowPublicProducts({ allowPublicProducts: value }),
+    });
+  }
 
-    // Applied before the response so the switch does not sit at its old position while the request
-    // runs, and put back on failure — the toggle reports the saved state, not the attempted one.
-    this.lookupData.patchTenantSettings({ allowPublicProducts: value });
+  /**
+   * One optimistic settings write: apply it, send it, put it back if the server refuses.
+   *
+   * <p>Applied before the response so the control does not sit at its old value while the request
+   * runs, and reverted on failure — a control here reports the <i>saved</i> setting, never the
+   * attempted one. Written once because a toggle that keeps the position the server rejected is a
+   * shop running on a rule it does not have, and that failure is invisible until it matters.</p>
+   *
+   * @param key The `tenantSettings.{key}Saved` / `{key}Error` message pair.
+   */
+  private async saveSetting(
+    flag: WritableSignal<boolean>,
+    key: string,
+    settings: {
+      applied: Partial<TenantSettingsDto>;
+      previous: Partial<TenantSettingsDto>;
+      call: () => Observable<unknown>;
+    },
+  ): Promise<void> {
+    flag.set(true);
+    this.lookupData.patchTenantSettings(settings.applied);
 
     try {
-      await lastValueFrom(
-        this.settingsClient.updateAllowPublicProducts({ allowPublicProducts: value }),
-      );
-      this.toast.success(this.t('tenantSettings.publicProductsSaved'));
+      await lastValueFrom(settings.call());
+      this.toast.success(this.t(`tenantSettings.${key}Saved`));
     } catch {
-      this.lookupData.patchTenantSettings({ allowPublicProducts: !value });
-      this.toast.error(this.t('tenantSettings.publicProductsError'));
+      this.lookupData.patchTenantSettings(settings.previous);
+      this.toast.error(this.t(`tenantSettings.${key}Error`));
     } finally {
-      this.savingPublicProducts.set(false);
+      flag.set(false);
     }
   }
 }

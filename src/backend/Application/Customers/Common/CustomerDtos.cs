@@ -101,7 +101,6 @@ public sealed record Customer360Dto(
     decimal TotalPurchases,
     decimal PureGoldGramsBought,
     int DocumentCount,
-    decimal AverageDocument,
     DateTimeOffset? LastPurchaseAt,
     IReadOnlyList<CurrentAccountBalanceDto> Balances,
     IReadOnlyList<CustomerSpecialDateDto> UpcomingDates

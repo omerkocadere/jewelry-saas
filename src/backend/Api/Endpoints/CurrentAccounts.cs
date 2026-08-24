@@ -105,10 +105,7 @@ public sealed class CurrentAccounts : IEndpointGroup
         ISender sender
     )
     {
-        if (customerId != command.CustomerId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { CustomerId = customerId });
 
         return result.Match(
             id => Results.Created($"/api/CurrentAccounts/{customerId}/entries/{id}", id),
@@ -119,10 +116,7 @@ public sealed class CurrentAccounts : IEndpointGroup
     [EndpointSummary("Set or clear a customer's risk limit")]
     private static async Task<IResult> SetCreditLimit(int customerId, SetCreditLimitCommand command, ISender sender)
     {
-        if (customerId != command.CustomerId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { CustomerId = customerId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }

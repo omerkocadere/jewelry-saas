@@ -57,26 +57,53 @@ internal sealed class GetVaultCountsQueryHandler(IApplicationDbContext context, 
             .WhereIf(request.Status, c => c.Status == request.Status!.Value)
             .OrderByDescending(c => c.StartedAt)
             .ThenByDescending(c => c.Id)
-            .Select(c => new VaultCountSummaryDto(
+            .Select(c => new
+            {
                 c.Id,
                 c.VaultId,
-                c.Vault!.Name,
+                VaultName = c.Vault!.Name,
                 c.Status,
                 c.Notes,
                 c.StartedAt,
                 c.ClosedAt,
                 c.CreatedBy,
-                // Filled after materialisation — a name lives behind the soft-delete filter and cannot
-                // be joined here without dropping sheets opened by someone who has since left.
-                new UserDisplay(string.Empty, false),
-                c.Lines.Count,
-                c.Lines.Count(l => l.CountedQuantity != null),
-                c.Lines.Count(l => l.AppliedDifference != null)
-            ))
+                // One pass over the sheet's lines instead of three. EF emits this as a single OUTER
+                // APPLY computing all three counts together; written as three `Lines.Count(...)` in the
+                // projection it was three correlated subqueries per row, over a table whose only index
+                // is the unique one — so three partial scans, times a page of up to 150.
+                //
+                // Null when the sheet has no lines at all: GROUP BY returns no row to group.
+                Stats = c
+                    .Lines.GroupBy(_ => 1)
+                    .Select(g => new
+                    {
+                        All = g.Count(),
+                        Counted = g.Count(l => l.CountedQuantity != null),
+                        Differing = g.Count(l => l.AppliedDifference != null),
+                    })
+                    .FirstOrDefault(),
+            })
             .PageByAsync(request);
 
-        var names = await context.Users.ResolveAsync(page.Items.Select(i => i.StartedByUserId), cancellationToken);
+        var names = await context.Users.ResolveAsync(page.Items.Select(i => i.CreatedBy), cancellationToken);
 
-        return Result.Success(page.Map(row => row with { StartedBy = names.Get(row.StartedByUserId) }));
+        return Result.Success(
+            page.Map(row => new VaultCountSummaryDto(
+                row.Id,
+                row.VaultId,
+                row.VaultName,
+                row.Status,
+                row.Notes,
+                row.StartedAt,
+                row.ClosedAt,
+                row.CreatedBy,
+                // Resolved after materialisation — a name lives behind the soft-delete filter and
+                // cannot be joined above without dropping sheets opened by someone who has since left.
+                names.Get(row.CreatedBy),
+                row.Stats?.All ?? 0,
+                row.Stats?.Counted ?? 0,
+                row.Stats?.Differing ?? 0
+            ))
+        );
     }
 }

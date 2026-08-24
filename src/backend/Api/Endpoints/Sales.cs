@@ -84,10 +84,7 @@ public sealed class Sales : IEndpointGroup
         var today = DateOnly.FromDateTime(DateTime.Today);
 
         return result.Match(
-            bytes =>
-                query.Format == ExportFormat.Csv
-                    ? Results.File(bytes, ExportContentTypes.Csv, $"sales-{today}.csv")
-                    : Results.File(bytes, ExportContentTypes.Xlsx, $"sales-{today}.xlsx"),
+            bytes => ExportContentTypes.File(bytes, query.Format, $"sales-{today}"),
             CustomResults.Problem
         );
     }
@@ -110,10 +107,7 @@ public sealed class Sales : IEndpointGroup
     [EndpointSummary("Reverse a fiş — every movement it wrote gets an opposite")]
     private static async Task<IResult> CancelSale(int id, CancelSaleDocumentCommand command, ISender sender)
     {
-        if (id != command.Id)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }

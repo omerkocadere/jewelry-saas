@@ -7,6 +7,7 @@ import {
   LOCALE_ID,
   output,
   signal,
+  type WritableSignal,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -23,8 +24,9 @@ import type {
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
-import { ToastHelper } from '@core/ui';
-import { SETTLEMENT_UNITS } from '@shared/money';
+import { runBusy, ToastHelper } from '@core/ui';
+import { settlementUnitOptions } from '@shared/money';
+import { formatDay } from '@shared/utils/date-range';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { InputNumber } from 'primeng/inputnumber';
@@ -145,9 +147,7 @@ export class CustomerCrmPanel {
     DATE_KINDS.map((value) => ({ value, label: this.t(`customer.specialDateKind.${value}`) })),
   );
 
-  protected readonly unitOptions = computed(() =>
-    SETTLEMENT_UNITS.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
-  );
+  protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
 
   protected measurementLabel(type: CategoryMeasurementType): string {
     return this.t(`customer.measurement.${type}`);
@@ -175,7 +175,7 @@ export class CustomerCrmPanel {
         kind: row.kind,
         // The picker works in local time; `toISOString()` would shift a midnight birthday to the
         // day before for anyone east of UTC — which is everyone using this app.
-        date: toDateOnly(row.date!),
+        date: formatDay(row.date!)!,
         label: row.label || null,
       }));
 
@@ -262,26 +262,11 @@ export class CustomerCrmPanel {
     );
   }
 
-  /** The shape every section share: flag, call, toast, tell the card above. */
-  private async save(flag: ReturnType<typeof signal<boolean>>, call: () => Promise<unknown>) {
-    flag.set(true);
-
-    try {
-      await call();
+  /** The shape every section shares: flag, call, toast, tell the card above. */
+  private async save(flag: WritableSignal<boolean>, call: () => Promise<unknown>) {
+    await runBusy(flag, call, () => {
       this.toast.success(this.t('customer.saved'));
       this.changed.emit();
-    } catch {
-      // The error interceptor has already reported it, with the field names when it was a validator.
-    } finally {
-      flag.set(false);
-    }
+    });
   }
-}
-
-/** `YYYY-MM-DD` in the picker's own (local) calendar — see the comment at the call site. */
-function toDateOnly(date: Date): string {
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  const day = `${date.getDate()}`.padStart(2, '0');
-
-  return `${date.getFullYear()}-${month}-${day}`;
 }

@@ -16,15 +16,14 @@ internal static class VaultSummaryMapper
     public static async Task<IReadOnlyList<VaultSummaryDto>> MapAsync(
         IReadOnlyCollection<Vault> vaults,
         IApplicationDbContext context,
+        IGoldCoinCatalog coinCatalog,
         CancellationToken cancellationToken
     )
     {
         if (vaults.Count == 0)
             return [];
 
-        // The whole catalog rather than only the ids in hand: it is a handful of global rows, and
-        // filtering it per drawer would be a query per screen for nothing.
-        var coins = await context.GoldCoins.AsNoTracking().ToDictionaryAsync(c => c.Id, cancellationToken);
+        var coins = await coinCatalog.AllAsync(cancellationToken);
 
         var vaultIds = vaults.Select(v => v.Id).ToList();
 

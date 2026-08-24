@@ -1,3 +1,4 @@
+using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Domain.Vaults;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -38,26 +39,8 @@ public sealed class VaultTransferItemConfiguration : IEntityTypeConfiguration<Va
     {
         builder.Ignore(i => i.Asset);
 
-        builder.Property(i => i.Quantity).HasPrecision(18, 2);
-
         // One line per valuable. Two lines of "3 çeyrek" and "2 çeyrek" is far more often a double-tap
         // than a deliberate five, and the handler refuses it before this ever fires.
-        //
-        // HasFilter(null) is load-bearing — the same rule as VaultBalance. EF's SQL Server provider
-        // adds "WHERE <col> IS NOT NULL" to a unique index over nullable columns by default, and every
-        // row here leaves two of the three discriminators null, so that filter matches nothing and the
-        // index constrains nothing. Suppressing it gives SQL Server's own rule, which treats NULLs as
-        // equal — which is the point.
-        builder
-            .HasIndex(i => new
-            {
-                i.VaultTransferId,
-                i.Kind,
-                i.Currency,
-                i.Purity,
-                i.GoldCoinId,
-            })
-            .IsUnique()
-            .HasFilter(null);
+        builder.HasUniqueValuablePerParent(nameof(VaultTransferItem.VaultTransferId));
     }
 }

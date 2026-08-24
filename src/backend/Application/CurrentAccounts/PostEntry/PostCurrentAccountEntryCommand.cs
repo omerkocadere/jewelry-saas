@@ -1,3 +1,4 @@
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
@@ -128,16 +129,7 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
             request.Direction
         );
 
-        var balance = account.Balances.FirstOrDefault(b => b.Unit == request.Unit);
-
-        if (balance is null)
-        {
-            balance = CurrentAccountBalance.Open(account.Id, request.Unit);
-            context.CurrentAccountBalances.Add(balance);
-        }
-
-        balance.Post(entry);
-        context.CurrentAccountEntries.Add(entry);
+        await LedgerPosting.ApplyAsync(context, entry, cancellationToken);
 
         // Saved before the drawer movement so the entry has an id: the movement points back at it, and
         // one whose SourceId is zero is a till line nothing can ever reconcile to a customer.

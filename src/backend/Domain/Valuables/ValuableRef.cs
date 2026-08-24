@@ -93,6 +93,16 @@ public sealed record ValuableRef
             _ => false,
         };
 
+    /// <summary>
+    /// The coin this reference names, or nothing when it names no coin.
+    /// </summary>
+    /// <remarks>
+    /// Written as a sequence so callers can say "check the coins on this fiş" without each of them
+    /// re-deciding which kinds carry one. <see cref="IsValid"/> guarantees the id is set exactly when
+    /// <see cref="ValuableKind.GoldCoin"/> is, and this is the read side of that same rule.
+    /// </remarks>
+    public IEnumerable<int> CoinIds() => GoldCoinId is { } id ? [id] : [];
+
     /// <summary>True when the named discriminators are set and the others are not.</summary>
     private bool Only(bool currency = false, bool purity = false, bool coin = false) =>
         Currency.HasValue == currency && Purity.HasValue == purity && GoldCoinId.HasValue == coin;

@@ -14,10 +14,6 @@ public sealed class SaleDocumentItemConfiguration : IEntityTypeConfiguration<Sal
         builder.Property(i => i.ProductCode).HasMaxLength(ProductCodeRules.MaxLength);
         builder.Property(i => i.ProductName).HasMaxLength(200);
         builder.Property(i => i.Description).HasMaxLength(500);
-
-        builder.Property(i => i.Quantity).HasPrecision(18, 2);
-        builder.Property(i => i.UnitPrice).HasPrecision(18, 2);
-        builder.Property(i => i.LineTotal).HasPrecision(18, 2);
         builder.Property(i => i.PureGoldGrams).HasPrecision(12, 3);
 
         // Scale readings, so (9,2) — the jeweler's scale reads two decimals and never three.

@@ -182,10 +182,13 @@ export class TableState<TDto> {
 
   /**
    * The consumer renders {@link accumulatedItems} rather than {@link items}. Set by
-   * {@link withInfiniteScroll} and read only by {@link refresh}, at click time — so a plain
-   * predicate is enough here, with no signal machinery behind it.
+   * {@link withInfiniteScroll}.
+   *
+   * <p>Held in a signal, not a plain field, because {@link visibleItems} reads it inside a
+   * `computed`: a bare field assigned after that computed's first read would leave it cached against
+   * the old predicate with nothing to invalidate it.</p>
    */
-  #infiniteScroll: () => boolean = () => false;
+  readonly #infiniteScroll = signal<() => boolean>(() => false);
 
   #idSelector: (item: TDto) => string | number = (item) =>
     (item as Record<string, unknown>)['id'] as string | number;
@@ -365,6 +368,27 @@ export class TableState<TDto> {
   }).asReadonly();
 
   /**
+   * The rows this screen is actually showing: {@link accumulatedItems} where it scrolls,
+   * {@link items} where it pages.
+   *
+   * <p>Derived from {@link withInfiniteScroll}'s own predicate, which the state already holds — so
+   * "the phone scrolls, the desk pages" is answered once, here, rather than re-decided by every
+   * screen that renders a list. Three of them wrote the ternary out and could have disagreed with
+   * their own `refresh()` about which mode they were in.</p>
+   */
+  readonly visibleItems = computed<TDto[]>(() =>
+    this.#infiniteScroll()() ? this.accumulatedItems() : this.items(),
+  );
+
+  /**
+   * Loaded, and holding nothing — as opposed to not loaded yet.
+   *
+   * <p>Reads {@link visibleItems}, so it means "the list this screen shows is empty" on either
+   * mode. An empty-state card gated on the wrong one of the two flashes between pages.</p>
+   */
+  readonly isEmpty = computed(() => this.status() !== 'loading' && this.visibleItems().length === 0);
+
+  /**
    * A `loadMore()` failed, as opposed to an initial load — rows are already on screen. Grids show
    * an inline retry instead of "end of list", since `hasMore()` reads false on error.
    */
@@ -419,7 +443,7 @@ export class TableState<TDto> {
    * state from a table/grid toggle, so the answer changes while the state lives.
    */
   withInfiniteScroll(accumulating: () => boolean = () => true) {
-    this.#infiniteScroll = accumulating;
+    this.#infiniteScroll.set(accumulating);
     return this;
   }
 
@@ -448,7 +472,7 @@ export class TableState<TDto> {
    * has already collected, appends nothing, and leaves the click looking broken.
    */
   refresh(): void {
-    if (this.#infiniteScroll()) this.reload();
+    if (this.#infiniteScroll()()) this.reload();
     else this.retry();
   }
 

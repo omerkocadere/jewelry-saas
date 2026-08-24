@@ -31,7 +31,7 @@ public class StatementTests
         );
 
     private static Statement Build(decimal opening, params CurrentAccountEntry[] entries) =>
-        StatementBuilder.Build(SettlementUnit.TRY, opening, entries);
+        StatementBuilder.Build(SettlementUnit.TRY, opening, entries.Select(StatementEntry.From));
 
     [Fact]
     public void AnEmptyPeriod_StillCarriesTheOpeningBalanceThrough()

@@ -9,7 +9,5 @@ public sealed class SubscriptionPlanConfiguration : IEntityTypeConfiguration<Sub
     {
         builder.Property(p => p.Name).HasMaxLength(100).IsRequired();
         builder.HasIndex(p => p.Name).IsUnique();
-
-        builder.Property(p => p.PricePerSeat).HasPrecision(18, 2);
     }
 }

@@ -74,6 +74,15 @@ public sealed record SaleDocumentDto(
     string VaultName,
     int? CustomerId,
     string? CustomerName,
+    /// <summary>
+    /// For the "send the fiş" button — carried here rather than fetched by the receipt screen.
+    /// </summary>
+    /// <remarks>
+    /// It comes off the same customer row <see cref="CustomerName"/> does, so it is free. Left out,
+    /// the receipt had to call <c>getCustomerById</c> for it, which is a projection over tags,
+    /// special dates and measurements — three correlated subqueries, to read one string.
+    /// </remarks>
+    string? CustomerPhoneNumber,
     DisplayCurrency Currency,
     decimal ItemsTotal,
     decimal TendersTotal,

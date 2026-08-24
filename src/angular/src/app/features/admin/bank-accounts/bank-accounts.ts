@@ -1,12 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import type { BankAccountDto } from '@core/api/models';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
+import type { BankAccountDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/ui';
-import { EmptyState, PageHeader } from '@shared/ui';
+import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
-import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
 import { BankAccountFormDialog } from './bank-account-form-dialog/bank-account-form-dialog';
@@ -24,7 +23,15 @@ import { BankAccountFormDialog } from './bank-account-form-dialog/bank-account-f
  */
 @Component({
   selector: 'app-bank-accounts',
-  imports: [EmptyState, ButtonDirective, Message, Skeleton, Tag, PageHeader, BankAccountFormDialog],
+  imports: [
+    BankAccountFormDialog,
+    ButtonDirective,
+    EmptyState,
+    LoadError,
+    PageHeader,
+    Skeleton,
+    Tag,
+  ],
   templateUrl: './bank-accounts.html',
 })
 export class BankAccounts {
@@ -38,8 +45,12 @@ export class BankAccounts {
   });
 
   protected readonly accounts = computed(() => this.resource.value() ?? []);
-  protected readonly isLoading = computed(() => this.resource.isLoading());
+  protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
+
+  protected reload(): void {
+    this.resource.reload();
+  }
 
   protected readonly dialogVisible = signal(false);
   protected readonly selected = signal<BankAccountDto | null>(null);

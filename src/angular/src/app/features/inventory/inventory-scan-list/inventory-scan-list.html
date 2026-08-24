@@ -81,7 +81,7 @@
 
   <!-- Error -->
   @if (inventoryTable.status() === 'error') {
-    <p-message severity="error" class="w-full">{{ t('inventory.loadError') }}</p-message>
+    <app-load-error [message]="t('inventory.loadError')" (retry)="inventoryTable.reload()" />
   } @else {
     <p-card>
       <p-table

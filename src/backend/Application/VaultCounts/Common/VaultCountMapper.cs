@@ -17,13 +17,14 @@ internal static class VaultCountMapper
     public static async Task<Dictionary<int, VaultCountDto>> MapAsync(
         IReadOnlyCollection<VaultCount> counts,
         IApplicationDbContext context,
+        IGoldCoinCatalog coinCatalog,
         CancellationToken cancellationToken
     )
     {
         if (counts.Count == 0)
             return [];
 
-        var coins = await context.GoldCoins.AsNoTracking().ToDictionaryAsync(c => c.Id, cancellationToken);
+        var coins = await coinCatalog.AllAsync(cancellationToken);
 
         var vaultIds = counts.Select(c => c.VaultId).Distinct().ToList();
         var vaultNames = await context

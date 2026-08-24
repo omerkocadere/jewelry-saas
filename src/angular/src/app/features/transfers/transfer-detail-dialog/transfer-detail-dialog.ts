@@ -9,29 +9,35 @@ import { SessionStore, TransferAlertsStore } from '@core/state';
 import { FileDownloadHelper, ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { GramPipe } from '@shared/money';
-import { AppDialog, ImagePreview, UserName } from '@shared/ui';
-import { format } from 'date-fns';
+import {
+  AppDialog,
+  ExportButton,
+  ImagePreview,
+  LoadError,
+  timestampedFileName,
+  UserName,
+} from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
-import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { Textarea } from 'primeng/textarea';
-import { lastValueFrom, Observable } from 'rxjs';
+import { lastValueFrom, type Observable } from 'rxjs';
 
 @Component({
   selector: 'app-transfer-detail-dialog',
   imports: [
     AppDialog,
     ButtonDirective,
-    TableModule,
     DatePipe,
-    GramPipe,
-    Textarea,
+    ExportButton,
     FormsModule,
+    GramPipe,
     ImagePreview,
+    LoadError,
     ProductDetail,
     Skeleton,
-    Message,
+    TableModule,
+    Textarea,
     UserName,
   ],
   templateUrl: './transfer-detail-dialog.html',
@@ -67,13 +73,16 @@ export class TransferDetailDialog {
   );
   /** Tells "never coming" from "not here yet" — without it a failure would sit under the skeleton. */
   protected readonly failed = computed(() => this.resource.error() !== undefined);
+
+  protected reload(): void {
+    this.resource.reload();
+  }
   /** Emitted after approve/reject/cancel succeeds so the parent can refresh the list. */
   readonly reviewed = output<void>();
 
   protected readonly reviewNote = signal('');
   protected readonly inProgress = signal(false);
   /** Guards the Excel export button against double-clicks while the download is in flight. */
-  protected readonly exporting = signal(false);
 
   /**
    * Total gross weight (grams) of the transfer, derived from the loaded items so no extra
@@ -133,23 +142,13 @@ export class TransferDetailDialog {
   /**
    * Downloads the transfer's products as an .xlsx file. The generated method declares
    * `responseType: 'blob'`, so what arrives is a real `Blob` (`Stream` in the models); the auth
-   * cookie rides along via the global credentials interceptor.
+   * cookie rides along via the global credentials interceptor. `ExportButton` owns the in-flight
+   * lock, the row-count refusal and the save-to-disk.
    */
-  protected async exportExcel(): Promise<void> {
-    const d = this.detail();
-    if (!d || this.exporting()) return;
+  protected readonly exportFn = (): Observable<Blob> =>
+    this.api.exportTransferRequest(this.detail()!.id);
 
-    this.exporting.set(true);
-    try {
-      const file = await lastValueFrom(this.api.exportTransferRequest(d.id));
-      const stamp = format(new Date(), 'yyyy-MM-dd_HH-mm');
-      this.fileDownload.saveAs(file, `${this.t('export.filePrefix.transferItems')}-${stamp}.xlsx`);
-    } catch {
-      // The global error interceptor owns the message for a failed export.
-    } finally {
-      this.exporting.set(false);
-    }
-  }
+  protected readonly exportFileName = timestampedFileName(this.t('export.filePrefix.transferItems'));
 
   /**
    * Approve, reject and cancel are one flow: lock the dialog, POST, then toast, refresh the

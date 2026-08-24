@@ -28,7 +28,7 @@
   <p-message severity="info" class="w-full">{{ t('valuationSettings.hint') }}</p-message>
 
   @if (isError()) {
-    <p-message severity="error" class="w-full">{{ t('valuationSettings.loadError') }}</p-message>
+    <app-load-error [message]="t('valuationSettings.loadError')" (retry)="reload()" />
   } @else if (isLoading() && !scrapRates().length) {
     <div class="flex flex-col gap-2">
       @for (row of [1, 2, 3, 4, 5, 6]; track row) {

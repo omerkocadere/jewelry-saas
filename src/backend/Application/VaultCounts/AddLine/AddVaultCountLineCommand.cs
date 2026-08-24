@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.VaultCounts.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -25,7 +26,11 @@ public sealed record AddVaultCountLineCommand(
     internal ValuableRef Asset => ValuableRef.From(Kind, Currency, Purity, GoldCoinId);
 }
 
-internal sealed class AddVaultCountLineCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class AddVaultCountLineCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    IGoldCoinCatalog coinCatalog
+)
     : ICommandHandler<AddVaultCountLineCommand, int>
 {
     public async Task<Result<int>> Handle(AddVaultCountLineCommand request, CancellationToken cancellationToken)
@@ -41,13 +46,9 @@ internal sealed class AddVaultCountLineCommandHandler(IApplicationDbContext cont
             return Result.Failure<int>(VaultCountErrors.DuplicateAsset);
 
         // The one thing the validator cannot check: a coin id that is well-formed and names nothing.
-        // Such a line would settle into a drawer row no count sheet and no valuation can ever resolve.
-        if (asset.Kind == ValuableKind.GoldCoin)
-        {
-            var coinExists = await context.GoldCoins.AnyAsync(c => c.Id == asset.GoldCoinId, cancellationToken);
-            if (!coinExists)
-                return Result.Failure<int>(ValuableErrors.CoinNotFound(asset.GoldCoinId!.Value));
-        }
+        var known = await coinCatalog.EnsureKnownAsync(asset.CoinIds(), cancellationToken);
+        if (known.IsFailure)
+            return Result.Failure<int>(known.Error);
 
         var line = count.AddSurplusLine(asset);
 

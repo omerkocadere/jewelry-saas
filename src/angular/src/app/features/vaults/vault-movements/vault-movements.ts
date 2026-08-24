@@ -1,12 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, numberAttribute } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { VaultsService } from '@core/api/vaults/vaults.service';
 import type { GetMovementsParams, VaultMovementDto } from '@core/api/models';
+import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
-import { EmptyState, InfiniteScrollFooter, PageHeader } from '@shared/ui';
-import { Message } from 'primeng/message';
+import { EmptyState, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
@@ -18,7 +17,7 @@ import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valu
  */
 @Component({
   selector: 'app-vault-movements',
-  imports: [EmptyState, DatePipe, Message, PageHeader, InfiniteScroll, InfiniteScrollFooter],
+  imports: [DatePipe, EmptyState, InfiniteScroll, InfiniteScrollFooter, LoadError, PageHeader],
   providers: [TableState],
   templateUrl: './vault-movements.html',
 })

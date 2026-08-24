@@ -1,5 +1,6 @@
 import { formatNumber } from '@angular/common';
 import type { DisplayCurrency, SettlementUnit } from '@core/api/models';
+import type { TranslateFn } from '@core/i18n';
 import type { FlagOption } from '@shared/types';
 
 /**
@@ -69,6 +70,18 @@ export function isFiniteAmount(value: number | null | undefined): value is numbe
 /** Grams of metal: `14,20`. The unit itself is the caller's to append. */
 export function formatGrams(value: number, locale: string): string {
   return formatNumber(value, locale, GRAM_DIGITS_INFO);
+}
+
+/**
+ * Fine-metal grams at three decimals: `14,203`.
+ *
+ * <p>Distinct from {@link formatGrams} on purpose. A weighed gram is what the scale reads, and a
+ * jeweler's scale reads two decimals — but a <i>fine</i> gram is the product of a weight and a
+ * milyem, so its third decimal is real and is what the ledger stores. Printing a metal residual at
+ * two would round away a figure the customer is owed.</p>
+ */
+export function formatFineGrams(value: number, locale: string): string {
+  return formatNumber(value, locale, '1.2-3');
 }
 
 /**
@@ -149,6 +162,18 @@ export const CURRENCY_OPTIONS: FlagOption<DisplayCurrency>[] = (
     ['EUR', 'eu'],
   ] as const
 ).map(([value, flagCode]) => ({ label: `${currencySymbol(value)} ${value}`, value, flagCode }));
+
+/**
+ * The settlement units as a picker's options, labelled in the caller's language.
+ *
+ * <p>Beside {@link SETTLEMENT_UNITS} and {@link CURRENCY_OPTIONS} because five screens built this
+ * same list by hand, which put the `settlementUnit.` key prefix in five files: renaming it was a
+ * five-file edit with nothing to catch a missed one, and the five dropdowns could drift into
+ * different orders on screens the same seller moves between.</p>
+ */
+export function settlementUnitOptions(t: TranslateFn): { value: SettlementUnit; label: string }[] {
+  return SETTLEMENT_UNITS.map((value) => ({ value, label: t(`settlementUnit.${value}`) }));
+}
 
 /**
  * The colour a balance is drawn in: positive means the customer owes us, which is the one the shop

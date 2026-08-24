@@ -18,10 +18,6 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         builder.Property(d => d.CancelledByFullName).HasMaxLength(200);
         builder.Property(d => d.Notes).HasMaxLength(1000);
 
-        builder.Property(d => d.ItemsTotal).HasPrecision(18, 2);
-        builder.Property(d => d.TendersTotal).HasPrecision(18, 2);
-        builder.Property(d => d.CurrentAccountAmount).HasPrecision(18, 2);
-
         // (18,3), because this one column holds either money or fine grams depending on the register
         // the debt was carried in — lira to the kuruş, grams to the milligram. Two columns would be
         // one per unit with the other always null, and a reader would have to know which to trust.

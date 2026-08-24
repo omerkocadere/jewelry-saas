@@ -54,10 +54,7 @@ public sealed class CustomerTags : IEndpointGroup
     [EndpointSummary("Rename or recolour a customer tag")]
     private static async Task<IResult> UpdateCustomerTag(int id, UpdateCustomerTagCommand command, ISender sender)
     {
-        if (id != command.Id)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

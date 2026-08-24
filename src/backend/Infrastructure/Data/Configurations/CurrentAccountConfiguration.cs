@@ -16,7 +16,6 @@ public sealed class CurrentAccountConfiguration : IEntityTypeConfiguration<Curre
 
         // precision(18,2) covers a lira limit; a gram limit fits comfortably inside it. One column
         // rather than two because CreditLimitUnit already says which it is.
-        builder.Property(a => a.CreditLimit).HasPrecision(18, 2);
 
         builder.HasMany(a => a.Balances).WithOne().HasForeignKey(b => b.CurrentAccountId).OnDelete(DeleteBehavior.Cascade);
 

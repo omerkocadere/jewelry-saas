@@ -13,7 +13,7 @@
   @if (isLoading()) {
     <p-skeleton height="12rem" />
   } @else if (isError()) {
-    <p-message severity="error">{{ t('vault.loadError') }}</p-message>
+    <app-load-error [message]="t('vault.loadError')" (retry)="reload()" />
   } @else if (transfer(); as transfer) {
     <section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
       <div class="flex items-start justify-between gap-2">
@@ -79,7 +79,7 @@
         <div class="border-surface flex items-center justify-between gap-2 border-t p-3">
           <span class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</span>
           <span class="text-lg font-semibold tabular-nums">
-            {{ transfer.totalPureGoldGrams | number: '1.2-2' }} {{ t('valuable.grams') }}
+            {{ transfer.totalPureGoldGrams | gram }} {{ t('valuable.grams') }}
           </span>
         </div>
       }

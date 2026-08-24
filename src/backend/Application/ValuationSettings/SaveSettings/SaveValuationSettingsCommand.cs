@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -24,16 +25,14 @@ public sealed record SaveValuationSettingsCommand(
     IReadOnlyList<CoinMarginDto> CoinMargins
 ) : ICommand, ITenantScoped;
 
-internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext context)
+internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext context, IGoldCoinCatalog coinCatalog)
     : ICommandHandler<SaveValuationSettingsCommand>
 {
     public async Task<Result> Handle(SaveValuationSettingsCommand request, CancellationToken cancellationToken)
     {
-        var coinIds = await context.GoldCoins.AsNoTracking().Select(c => c.Id).ToListAsync(cancellationToken);
-
-        var unknownCoin = request.CoinMargins.FirstOrDefault(m => !coinIds.Contains(m.GoldCoinId));
-        if (unknownCoin is not null)
-            return Result.Failure(ValuableErrors.CoinNotFound(unknownCoin.GoldCoinId));
+        var known = await coinCatalog.EnsureKnownAsync(request.CoinMargins.Select(m => m.GoldCoinId), cancellationToken);
+        if (known.IsFailure)
+            return known;
 
         await SyncScrapRatesAsync(request.ScrapRates, cancellationToken);
         await SyncCoinMarginsAsync(request.CoinMargins, cancellationToken);

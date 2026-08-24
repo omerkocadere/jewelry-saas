@@ -11,6 +11,7 @@ import type {
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { formatGrams, formatMoney } from '@shared/money';
+import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
 
 /**
  * The kinds a drawer holds, in the order the sales call listed them — scrap first, because it is
@@ -49,17 +50,21 @@ export const GIVEN_VALUABLE_KINDS: readonly ValuableKind[] = VALUABLE_KINDS.filt
   (kind) => !isScrap(kind),
 );
 
-/** The karats each metal kind may be held at. Mirrors `KaratFineness.GoldKarats` / `SilverKarats`. */
-export const GOLD_KARATS: readonly Karat[] = [
-  '8K',
-  '10K',
-  '14K',
-  '18K',
-  '21K',
-  '22K',
-  '24K',
-] as const;
-export const SILVER_KARATS: readonly Karat[] = ['800', '835', '925', '999'] as const;
+/**
+ * The karats each metal kind may be held at. Mirrors `KaratFineness.GoldKarats` / `SilverKarats`.
+ *
+ * <p>Derived from {@link KARAT_OPTIONS} rather than restated: that list is the app's one hallmark
+ * table, and `product-helpers.spec.ts` already asserts no `Karat` enum member is missing from it.
+ * Written out again here, a karat added to the enum would keep working on every product screen and
+ * silently vanish from the drawer and POS pickers — the one place with no guard to catch it.</p>
+ */
+export const GOLD_KARATS: readonly Karat[] = KARAT_OPTIONS.filter(
+  (k) => k.metalType === 'Gold',
+).map((k) => k.value);
+
+export const SILVER_KARATS: readonly Karat[] = KARAT_OPTIONS.filter(
+  (k) => k.metalType === 'Silver',
+).map((k) => k.value);
 
 /**
  * Bar hallmarks the market quotes directly — `GRAM_ALTIN` / `AYAR_22` / `AYAR_14`. Mirrors
@@ -225,11 +230,6 @@ export function isCountedInPieces(kind: ValuableKind): boolean {
   return kind === 'GoldCoin';
 }
 
-/** True when the kind is weighed in grams. */
-export function isWeighed(kind: ValuableKind): boolean {
-  return kind !== 'Cash' && kind !== 'GoldCoin';
-}
-
 /**
  * Which second step a kind needs — exactly one of the three, always.
  *
@@ -247,6 +247,54 @@ export function needsCoin(kind: ValuableKind): boolean {
 
 export function needsPurity(kind: ValuableKind): boolean {
   return !needsCurrency(kind) && !needsCoin(kind);
+}
+
+/**
+ * Builds a reference from a form's three discriminator fields, keeping only the one the kind needs.
+ *
+ * The counterpart to {@link needsCurrency}/{@link needsCoin}/{@link needsPurity}, and the mirror of
+ * `ValuableRef.From` on the server, whose own remark is the reason this exists: every caller that
+ * spelled the reconstruction out by hand was three chances to forget one of them. A form keeps the
+ * fields the seller last touched — switch from a coin to hurda and `goldCoinId` is still sitting
+ * there — so dropping the ones this kind does not need is the whole job. Sent unfiltered, the
+ * backend rejects the payload for naming two discriminators at once.
+ */
+export function valuableRefOf(
+  kind: ValuableKind,
+  parts: {
+    currency?: SettlementUnit | null;
+    purity?: Karat | null;
+    goldCoinId?: number | null;
+  },
+): ValuableRef {
+  return {
+    kind,
+    currency: needsCurrency(kind) ? (parts.currency ?? null) : null,
+    purity: needsPurity(kind) ? (parts.purity ?? null) : null,
+    goldCoinId: needsCoin(kind) ? (parts.goldCoinId ?? null) : null,
+  };
+}
+
+/**
+ * How many decimals an input for this kind's quantity accepts.
+ *
+ * Coins are whole things. Half a çeyrek is not a thing a drawer can hold, and an input that accepts
+ * one invites a count nobody can reconcile against the tray.
+ */
+export function quantityDigits(kind: ValuableKind): number {
+  return isCountedInPieces(kind) ? 0 : 2;
+}
+
+/**
+ * The i18n key for the unit this kind is counted in — money, pieces, or grams.
+ *
+ * Beside {@link quantityDigits} and {@link isCountedInPieces} because they answer one question
+ * between them, and a control that pairs "adet" with two decimals is the failure they exist to stop.
+ */
+export function quantityUnitKey(kind: ValuableKind): string {
+  if (needsCurrency(kind)) return 'valuable.amount';
+
+  return isCountedInPieces(kind) ? 'valuable.pieces' : 'valuable.grams';
 }
 
 /**
@@ -309,7 +357,7 @@ export class GoldCoinCatalog {
 
   readonly byId = computed(() => new Map(this.coins().map((c) => [c.id, c])));
 
-  readonly isLoading = computed(() => this.resource.isLoading());
+  readonly isLoading = this.resource.isLoading;
 }
 
 /**

@@ -297,10 +297,7 @@ public class Products : IEndpointGroup
         var result = await sender.Send(query);
         var today = DateOnly.FromDateTime(DateTime.Today);
         return result.Match(
-            bytes =>
-                query.Format == ExportFormat.Csv
-                    ? Results.File(bytes, ExportContentTypes.Csv, $"products-{today}.csv")
-                    : Results.File(bytes, ExportContentTypes.Xlsx, $"products-{today}.xlsx"),
+            bytes => ExportContentTypes.File(bytes, query.Format, $"products-{today}"),
             CustomResults.Problem
         );
     }

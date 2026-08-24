@@ -183,6 +183,9 @@ public class HaremFeedMapperTests
     [InlineData(CurrencyCode.GREMSE_ESKI, 106037)] // provider spells it GREMESE
     [InlineData(CurrencyCode.GREMSE_YENI, 107363)]
     [InlineData(CurrencyCode.ATA5_ESKI, 219364)]
+    // ATA5_YENI sits under DOVIZ in this capture and SARRAFIYE in another — proof the mapper reads
+    // the code and not the category. Matching on category would drop it in one of the two, and
+    // nothing on screen would say why.
     [InlineData(CurrencyCode.ATA5_YENI, 220027)]
     public void CoinsTheProviderNamesDifferently_LandOnOurName(CurrencyCode code, decimal bid)
     {
@@ -197,14 +200,6 @@ public class HaremFeedMapperTests
         var rates = Map();
 
         Assert.NotEqual(rates[CurrencyCode.CEYREK_ESKI].Bid, rates[CurrencyCode.CEYREK_YENI].Bid);
-    }
-
-    [Fact]
-    public void ACoinsCategory_IsNotRead()
-    {
-        // ATA5_YENI sits under DOVIZ in this capture and SARRAFIYE in another. Matching on category
-        // would drop it in one of the two, and nothing on screen would say why.
-        Assert.Equal(220027m, Map()[CurrencyCode.ATA5_YENI].Bid);
     }
 
     // ── What must not get in ──────────────────────────────────────────────────

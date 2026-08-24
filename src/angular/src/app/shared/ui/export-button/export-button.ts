@@ -3,8 +3,22 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
 import { FileDownloadHelper, ToastHelper } from '@core/ui';
+import { format } from 'date-fns';
 import { ButtonDirective } from 'primeng/button';
 import { Observable } from 'rxjs';
+
+/**
+ * A timestamped workbook name, resolved at click time: `Satışlar-2026-08-24_18-42.xlsx`.
+ *
+ * <p>Returns a factory rather than a string on purpose — {@link ExportButton.fileName} calls it when
+ * the button is pressed, and a tab left open for hours would otherwise download with the timestamp
+ * it was rendered at. Four screens wrote this line themselves, each importing `date-fns` to do it,
+ * which is four places the stamp granularity or the extension can drift apart.</p>
+ */
+export const timestampedFileName =
+  (prefix: string): (() => string) =>
+  () =>
+    `${prefix}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`;
 
 /**
  * Downloads what the screen currently shows.

@@ -6,10 +6,10 @@ import { CurrentAccountsService } from '@core/api/current-accounts/current-accou
 import type { CurrentAccountEntryDto, GetEntriesParams, SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
+import { SettlementPipe, settlementUnitOptions } from '@shared/money';
 import { EmptyState, InfiniteScrollFooter } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Select } from 'primeng/select';
-import { SETTLEMENT_UNITS, SettlementPipe } from '@shared/money';
 
 /**
  * The ledger behind a customer's balance — every movement, newest first.
@@ -46,9 +46,7 @@ export class CustomerEntries {
 
   protected readonly unit = signal<SettlementUnit | null>(null);
 
-  protected readonly unitOptions = computed(() =>
-    SETTLEMENT_UNITS.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
-  );
+  protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
 
   constructor() {
     this.entries.withInfiniteScroll().connectSource({

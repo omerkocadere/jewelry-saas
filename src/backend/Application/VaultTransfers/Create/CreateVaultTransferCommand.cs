@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Notifications;
@@ -45,6 +46,7 @@ internal sealed class CreateVaultTransferCommandHandler(
     ICurrentUser currentUser,
     IUserManager userManager,
     INotificationEventBus notificationEventBus,
+    IGoldCoinCatalog coinCatalog,
     TimeProvider timeProvider
 ) : ICommandHandler<CreateVaultTransferCommand, int>
 {
@@ -89,15 +91,11 @@ internal sealed class CreateVaultTransferCommandHandler(
             return Result.Failure<int>(VaultTransferErrors.DuplicateAsset);
 
         // The validator has checked every line's shape; this catches the one thing it cannot — a coin
-        // id that is well-formed and names nothing, which would put a row in the target drawer that no
-        // count sheet can ever resolve.
-        var coinIds = assets.Where(a => a.Kind == ValuableKind.GoldCoin).Select(a => a.GoldCoinId!.Value).ToList();
-        if (coinIds.Count > 0)
-        {
-            var known = await context.GoldCoins.CountAsync(c => coinIds.Contains(c.Id), cancellationToken);
-            if (known != coinIds.Distinct().Count())
-                return Result.Failure<int>(ValuableErrors.CoinNotFound(coinIds[0]));
-        }
+        // id that is well-formed and names nothing. Names the id that is actually missing, which the
+        // count-and-compare it replaces could not: that one always reported the first id on the fiş.
+        var known = await coinCatalog.EnsureKnownAsync(assets.SelectMany(a => a.CoinIds()), cancellationToken);
+        if (known.IsFailure)
+            return Result.Failure<int>(known.Error);
 
         var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
         var needsApproval = mode.NeedsApproval();

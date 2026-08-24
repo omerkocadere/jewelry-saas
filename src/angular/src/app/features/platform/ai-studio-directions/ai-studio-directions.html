@@ -34,9 +34,10 @@
 
   <!-- Error state -->
   @if (directionsResource.error()) {
-    <p-message severity="error" icon="pi pi-exclamation-triangle" class="w-full">
-      {{ t('aiStudioDirections.loadError') }}
-    </p-message>
+    <app-load-error
+      [message]="t('aiStudioDirections.loadError')"
+      (retry)="directionsResource.reload()"
+    />
   }
 
   @if (directionsResource.hasValue()) {

@@ -9,7 +9,6 @@ public sealed class CreditLotConfiguration : IEntityTypeConfiguration<CreditLot>
     public void Configure(EntityTypeBuilder<CreditLot> builder)
     {
         builder.Property(l => l.PackageNameSnapshot).HasMaxLength(100).IsRequired();
-        builder.Property(l => l.UnitPriceSnapshot).HasPrecision(18, 2);
 
         // Credit balances — decimal so a premium spend (1.5 credits) can leave a fractional balance.
         builder.Property(l => l.InitialCredits).HasPrecision(9, 2);

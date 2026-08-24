@@ -38,11 +38,7 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
     {
         // The tenant filter does not narrow to a drawer, so without this a seller sees every branch's
         // takings. Admins see the lot; everyone else sees the drawers they are assigned to.
-        var reachable = await context
-            .Vaults.AsNoTracking()
-            .Accessible(currentUser)
-            .Select(v => v.Id)
-            .ToListAsync(cancellationToken);
+        var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
 
         var page = await context
             .SaleDocuments.AsNoTracking()

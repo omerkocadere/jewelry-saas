@@ -33,7 +33,16 @@ public sealed record MetalRatesResult(MetalRate? Gold, MetalRate? Silver);
 /// not re-fine has no fineness to apply — a minted coin, a 24-karat bar — and there the market's two
 /// sides <i>are</i> the two sides of the trade.</para>
 /// </remarks>
-public sealed record Quote(decimal Buy, decimal Sell, Provider Source, DateTimeOffset AsOf);
+public sealed record Quote(decimal Buy, decimal Sell, Provider Source, DateTimeOffset AsOf)
+{
+    /// <summary>The side of this quote the trade reads.</summary>
+    /// <remarks>
+    /// The mapping is the shop's, not the provider's: when the shop <see cref="ValuationSide.Buy"/>s,
+    /// it pays the provider's bid. Every valuable priced off a two-sided quote picks its side the same
+    /// way, so the rule lives here rather than being spelled out once per kind.
+    /// </remarks>
+    public decimal For(ValuationSide side) => side == ValuationSide.Buy ? Buy : Sell;
+}
 
 /// <summary>
 /// Service for retrieving current exchange rates with validation.

@@ -42,7 +42,7 @@
   </form>
 
   @if (isError()) {
-    <p-message severity="error" class="w-full">{{ t('salesSummary.loadError') }}</p-message>
+    <app-load-error [message]="t('salesSummary.loadError')" (retry)="reload()" />
   } @else if (isLoading() && !summary()) {
     <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
       @for (card of [1, 2, 3, 4]; track card) {

@@ -135,6 +135,25 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     /// </summary>
     private int? CurrentTenantId => currentUser?.TenantId;
 
+    /// <summary>
+    /// The house default for money: <c>decimal(18,2)</c>, lira to the kuruş.
+    /// </summary>
+    /// <remarks>
+    /// <para>Declared once rather than per property. It was written out on thirty-one columns, which
+    /// made it a rule every new money column had to remember — and the one that forgets does not fail,
+    /// it silently takes the provider's default and only differs when a figure needs the precision.</para>
+    ///
+    /// <para>Only a default: gram weights stay <c>(9,2)</c> — a jeweler's scale reads two decimals,
+    /// never three — and rates keep their own wider scales. Those are declared at the property, which
+    /// is now what a non-default precision <i>means</i> when you read one.</para>
+    /// </remarks>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+
+        configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

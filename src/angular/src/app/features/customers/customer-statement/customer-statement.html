@@ -65,9 +65,7 @@
       }
     </div>
   } @else if (isError()) {
-    <p-message severity="error" icon="pi pi-exclamation-triangle">
-      {{ t('currentAccount.statementFailed') }}
-    </p-message>
+    <app-load-error [message]="t('currentAccount.statementFailed')" (retry)="reload()" />
   } @else if (statement(); as s) {
     <!-- Devir. Its own card above the movements, because it is not one of them: it is where the
          account already stood, and a reader who mistakes it for a movement is out by that amount. -->

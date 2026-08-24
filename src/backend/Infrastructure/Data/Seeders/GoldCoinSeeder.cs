@@ -26,42 +26,24 @@ public static partial class GoldCoinSeeder
 
         foreach (var spec in GoldCoinCatalog.All)
         {
+            // A fresh entity, never the catalog's own instance: GoldCoinCatalog.All is a static list
+            // of shared objects, and handing one to the change tracker would let EF stamp a generated
+            // key onto the catalog itself — which the next seed in the same process would then read
+            // back as an already-persisted row.
             if (!existing.TryGetValue(spec.Code, out var coin))
             {
-                context.GoldCoins.Add(
-                    new GoldCoin
-                    {
-                        Code = spec.Code,
-                        GramWeight = spec.GramWeight,
-                        Fineness = spec.Fineness,
-                        DisplayOrder = spec.DisplayOrder,
-                        IsActive = spec.IsActive,
-                        RateSymbol = spec.RateSymbol,
-                    }
-                );
+                var created = new GoldCoin { Code = spec.Code, IsActive = spec.IsActive };
+                created.ApplySpec(spec);
+
+                context.GoldCoins.Add(created);
                 added++;
                 continue;
             }
 
-            // IsActive is deliberately not synced: a shop that retired a coin it does not trade
-            // should not have it reappear on every restart.
-            //
-            // RateSymbol *is* synced, and has to be: it says which instrument a provider quotes this
-            // coin under. When that changes — a provider starts carrying reşat, or renames a symbol —
-            // every existing database has to learn it, or those shops keep typing prices by hand with
-            // nothing on screen saying why.
-            if (
-                coin.GramWeight == spec.GramWeight
-                && coin.Fineness == spec.Fineness
-                && coin.DisplayOrder == spec.DisplayOrder
-                && coin.RateSymbol == spec.RateSymbol
-            )
+            if (coin.MatchesSpec(spec))
                 continue;
 
-            coin.GramWeight = spec.GramWeight;
-            coin.Fineness = spec.Fineness;
-            coin.DisplayOrder = spec.DisplayOrder;
-            coin.RateSymbol = spec.RateSymbol;
+            coin.ApplySpec(spec);
             updated++;
         }
 

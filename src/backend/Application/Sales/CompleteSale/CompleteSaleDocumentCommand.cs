@@ -1,11 +1,12 @@
 using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Banking;
-using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
@@ -62,6 +63,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     IValuationService valuation,
+    IGoldCoinCatalog coinCatalog,
     IExchangeRateService exchangeRates,
     TimeProvider timeProvider
 ) : ICommandHandler<CompleteSaleDocumentCommand, int>
@@ -109,9 +111,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (coinsResult.IsFailure)
             return Result.Failure<int>(coinsResult.Error);
 
-        var bankAccountsResult = await LoadBankAccountsAsync(request, cancellationToken);
-        if (bankAccountsResult.IsFailure)
-            return Result.Failure<int>(bankAccountsResult.Error);
+        var bankAccounts = await ValidateBankAccountsAsync(request, cancellationToken);
+        if (bankAccounts.IsFailure)
+            return Result.Failure<int>(bankAccounts.Error);
 
         var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
         var coins = coinsResult.Value;
@@ -185,6 +187,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             Currency: request.Currency.ToSettlementUnit()
         );
 
+        // The drawer's balances, tracked and in one query, so VaultPosting's Local lookup hits for
+        // every line below. Left out, each distinct valuable on the fiş costs its own round trip while
+        // the transaction holds locks the next seller is waiting on — a ten-line fiş, ten of them.
+        await context.VaultBalances.Where(b => b.VaultId == request.VaultId).LoadAsync(cancellationToken);
+
         // ── What left the drawer ──────────────────────────────────────────────
         foreach (var item in items)
         {
@@ -225,7 +232,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         // ── What is left between the two of them ──────────────────────────────
         if (account is not null && !totals.IsSettled)
-            PostResidual(account, document, totals, residual, occurredAt);
+            await PostResidual(account, document, totals, residual, occurredAt, cancellationToken);
 
         try
         {
@@ -250,15 +257,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// all of them keep working unchanged; moving reporting onto <c>SaleDocument</c> is its own job,
     /// and doing it halfway would leave two half-right answers.
     /// </remarks>
-    private static void MarkSold(Product product, SaleDocumentItem item, SaleDocument document, DateTimeOffset occurredAt)
-    {
-        product.State = ProductState.Sold;
-        product.SoldPrice = item.LineTotal;
-        product.SoldCurrencyCode = document.Currency;
-        product.SoldAt = occurredAt;
-        product.SoldByUserId = document.SellerId;
-        product.SoldByUserFullName = document.SellerFullName;
-    }
+    private static void MarkSold(Product product, SaleDocumentItem item, SaleDocument document, DateTimeOffset occurredAt) =>
+        product.MarkSold(item.LineTotal, document.Currency, occurredAt, document.SellerId, document.SellerFullName);
 
     /// <summary>
     /// Works out which register the residual is carried in, converting it to fine grams when the
@@ -320,12 +320,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// converting to grams cannot change who owes whom, and reading the sign off the converted figure
     /// would make that depend on a rate.
     /// </remarks>
-    private void PostResidual(
+    private async Task PostResidual(
         CurrentAccount account,
         SaleDocument document,
         SaleTotals totals,
         LedgerResidual residual,
-        DateTimeOffset occurredAt
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken
     )
     {
         var unit = residual.Unit;
@@ -352,16 +353,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             )
         );
 
-        var balance = account.Balances.FirstOrDefault(b => b.Unit == unit);
-
-        if (balance is null)
-        {
-            balance = CurrentAccountBalance.Open(account.Id, unit);
-            context.CurrentAccountBalances.Add(balance);
-        }
-
-        balance.Post(entry);
-        context.CurrentAccountEntries.Add(entry);
+        await LedgerPosting.ApplyAsync(context, entry, cancellationToken);
     }
 
     // ── Loading ───────────────────────────────────────────────────────────────
@@ -401,7 +393,14 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         return Result.Success(products);
     }
 
-    private async Task<Result<Dictionary<int, GoldCoin>>> LoadCoinsAsync(
+    /// <summary>
+    /// The catalog, plus the check that every coin this fiş names is in it.
+    /// </summary>
+    /// <remarks>
+    /// A coin id that names nothing would put a line on the fiş and a row in the drawer that no count
+    /// sheet and no valuation can ever resolve.
+    /// </remarks>
+    private async Task<Result<IReadOnlyDictionary<int, GoldCoin>>> LoadCoinsAsync(
         CompleteSaleDocumentCommand request,
         CancellationToken cancellationToken
     )
@@ -410,27 +409,24 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             .Items.Select(i => i.GoldCoinId)
             .Concat(request.Tenders.Select(t => t.GoldCoinId))
             .OfType<int>()
-            .Distinct()
-            .ToList();
+            .Distinct();
 
-        if (ids.Count == 0)
-            return Result.Success(new Dictionary<int, GoldCoin>());
+        var known = await coinCatalog.EnsureKnownAsync(ids, cancellationToken);
 
-        var coins = await context
-            .GoldCoins.AsNoTracking()
-            .Where(c => ids.Contains(c.Id))
-            .ToDictionaryAsync(c => c.Id, cancellationToken);
-
-        // A coin id that names nothing would put a line on the fiş and a row in the drawer that no
-        // count sheet and no valuation can ever resolve.
-        var missing = ids.FirstOrDefault(id => !coins.ContainsKey(id));
-
-        return missing == 0
-            ? Result.Success(coins)
-            : Result.Failure<Dictionary<int, GoldCoin>>(ValuableErrors.CoinNotFound(missing));
+        return known.IsFailure
+            ? Result.Failure<IReadOnlyDictionary<int, GoldCoin>>(known.Error)
+            : Result.Success(await coinCatalog.AllAsync(cancellationToken));
     }
 
-    private async Task<Result<Dictionary<int, BankAccount>>> LoadBankAccountsAsync(
+    /// <summary>
+    /// Refuses the fiş when a card or transfer tender names an account that is gone or closed.
+    /// </summary>
+    /// <remarks>
+    /// Validates rather than loads: nothing downstream needs the rows, only the verdict. Projected to
+    /// the two fields the verdict is made of, so a fiş does not drag whole account entities — IBAN and
+    /// all — through the change tracker to answer a yes/no.
+    /// </remarks>
+    private async Task<Result> ValidateBankAccountsAsync(
         CompleteSaleDocumentCommand request,
         CancellationToken cancellationToken
     )
@@ -438,23 +434,24 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var ids = request.Tenders.Select(t => t.BankAccountId).OfType<int>().Distinct().ToList();
 
         if (ids.Count == 0)
-            return Result.Success(new Dictionary<int, BankAccount>());
+            return Result.Success();
 
         var accounts = await context
             .BankAccounts.AsNoTracking()
             .Where(a => ids.Contains(a.Id))
+            .Select(a => new { a.Id, a.Name, a.IsActive })
             .ToDictionaryAsync(a => a.Id, cancellationToken);
 
         foreach (var id in ids)
         {
             if (!accounts.TryGetValue(id, out var account))
-                return Result.Failure<Dictionary<int, BankAccount>>(SaleErrors.BankAccountNotFound(id));
+                return Result.Failure(SaleErrors.BankAccountNotFound(id));
 
             if (!account.IsActive)
-                return Result.Failure<Dictionary<int, BankAccount>>(SaleErrors.BankAccountInactive(account.Name));
+                return Result.Failure(SaleErrors.BankAccountInactive(account.Name));
         }
 
-        return Result.Success(accounts);
+        return Result.Success();
     }
 
     // ── Building ──────────────────────────────────────────────────────────────
@@ -462,7 +459,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     private static Result<List<SaleDocumentItem>> BuildItems(
         CompleteSaleDocumentCommand request,
         Dictionary<int, Product> products,
-        Dictionary<int, GoldCoin> coins
+        IReadOnlyDictionary<int, GoldCoin> coins
     )
     {
         var items = new List<SaleDocumentItem>(request.Items.Count);
@@ -500,7 +497,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
     private async Task<Result<List<SaleDocumentTender>>> BuildTendersAsync(
         CompleteSaleDocumentCommand request,
-        Dictionary<int, GoldCoin> coins,
+        IReadOnlyDictionary<int, GoldCoin> coins,
         CancellationToken cancellationToken
     )
     {

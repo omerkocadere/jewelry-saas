@@ -61,18 +61,11 @@
             <span class="tabular-nums">{{ totalGrossWeight() | gram }}</span>
           </div>
         </div>
-        <button
-          pButton
-          type="button"
-          severity="secondary"
-          size="small"
-          [outlined]="true"
-          [disabled]="exporting() || d.items.length === 0"
-          (click)="exportExcel()"
-        >
-          <i class="pi" [class]="exporting() ? 'pi-spinner pi-spin' : 'pi-file-excel'"></i>
-          {{ t('transferRequest.exportExcel') }}
-        </button>
+        <app-export-button
+          [exportFn]="exportFn"
+          [fileName]="exportFileName"
+          [rowCount]="d.items.length"
+        />
       </div>
 
       <!-- PrimeNG's own `.p-datatable-table-container` is already `overflow-x: auto`, so these four
@@ -141,9 +134,7 @@
       }
     </div>
   } @else if (failed()) {
-    <p-message severity="error" class="w-full">{{
-      t('transferRequest.detailLoadError')
-    }}</p-message>
+    <app-load-error [message]="t('transferRequest.detailLoadError')" (retry)="reload()" />
   } @else {
     <!-- Still on its way. Shaped like the content it replaces — info grid, then the item table — so
          nothing resizes under the user when it lands. -->

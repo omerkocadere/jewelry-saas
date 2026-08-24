@@ -16,7 +16,7 @@ import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { LabeledOption } from '@shared/types';
-import { EmptyState, FilterPanel, PageHeader, UserName } from '@shared/ui';
+import { EmptyState, FilterPanel, LoadError, PageHeader, UserName } from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
@@ -31,18 +31,19 @@ import { Tooltip } from 'primeng/tooltip';
 @Component({
   selector: 'app-inventory-scan-list',
   imports: [
-    DatePipe,
-    DecimalPipe,
-    SIGNAL_FORM,
-    RouterLink,
-    EmptyState,
-    PageHeader,
-    FilterPanel,
     ButtonModule,
     Card,
     DatePickerModule,
+    DatePipe,
+    DecimalPipe,
+    EmptyState,
+    FilterPanel,
+    LoadError,
     MessageModule,
+    PageHeader,
+    RouterLink,
     SelectModule,
+    SIGNAL_FORM,
     TableModule,
     TableStateDirective,
     TagModule,

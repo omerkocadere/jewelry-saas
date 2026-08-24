@@ -71,7 +71,7 @@
   </app-filter-panel>
 
   @if (table.status() === 'error') {
-    <p-message severity="error" class="w-full">{{ t('customer.loadError') }}</p-message>
+    <app-load-error [message]="t('customer.loadError')" (retry)="table.reload()" />
   }
 
   @if (nav.isMobile()) {

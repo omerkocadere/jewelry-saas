@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Vaults.Common;
 
 namespace KuyumSmart.Application.Vaults.GetMyVaults;
@@ -15,7 +16,11 @@ namespace KuyumSmart.Application.Vaults.GetMyVaults;
 /// </remarks>
 public sealed record GetMyVaultsQuery : IQuery<IReadOnlyList<VaultSummaryDto>>, ITenantScoped;
 
-internal sealed class GetMyVaultsQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetMyVaultsQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    IGoldCoinCatalog coinCatalog
+)
     : IQueryHandler<GetMyVaultsQuery, IReadOnlyList<VaultSummaryDto>>
 {
     public async Task<Result<IReadOnlyList<VaultSummaryDto>>> Handle(
@@ -32,7 +37,7 @@ internal sealed class GetMyVaultsQueryHandler(IApplicationDbContext context, ICu
             .OrderBy(v => v.Name)
             .ToListAsync(cancellationToken);
 
-        var summaries = await VaultSummaryMapper.MapAsync(vaults, context, cancellationToken);
+        var summaries = await VaultSummaryMapper.MapAsync(vaults, context, coinCatalog, cancellationToken);
 
         return Result.Success(summaries);
     }

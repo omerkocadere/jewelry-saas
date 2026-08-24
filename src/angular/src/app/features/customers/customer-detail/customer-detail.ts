@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { CustomersService } from '@core/api/customers/customers.service';
@@ -7,20 +7,18 @@ import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { balanceToneClass, GramPipe, SettlementPipe } from '@shared/money';
-import { StatCard, StatIcon } from '@shared/ui';
+import { PhonePipe } from '@shared/phone';
+import { LoadError, StatCard, StatIcon, whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { Tab, TabList, Tabs } from 'primeng/tabs';
 import { Tag } from 'primeng/tag';
 import { CollectionDialog } from '../collection-dialog/collection-dialog';
+import { CustomerFormDialog } from '../customer-form-dialog/customer-form-dialog';
 import { CustomerCrmPanel } from './customer-crm-panel/customer-crm-panel';
 import { CustomerEntries } from './customer-entries/customer-entries';
 import { CustomerNotes } from './customer-notes/customer-notes';
-import { CustomerFormDialog } from '../customer-form-dialog/customer-form-dialog';
-import { whatsappUrl } from '@shared/ui';
-import { PhonePipe } from '@shared/phone';
 
 type DetailTab = 'notes' | 'entries' | 'crm';
 
@@ -38,26 +36,26 @@ type DetailTab = 'notes' | 'entries' | 'crm';
 @Component({
   selector: 'app-customer-detail',
   imports: [
-    DatePipe,
-    GramPipe,
-    RouterLink,
     ButtonDirective,
     Card,
-    Message,
+    CollectionDialog,
+    CustomerCrmPanel,
+    CustomerEntries,
+    CustomerFormDialog,
+    CustomerNotes,
+    DatePipe,
+    GramPipe,
+    LoadError,
+    PhonePipe,
+    RouterLink,
+    SettlementPipe,
     Skeleton,
-    Tabs,
-    TabList,
-    Tab,
-    Tag,
     StatCard,
     StatIcon,
-    SettlementPipe,
-    PhonePipe,
-    CustomerNotes,
-    CustomerEntries,
-    CustomerCrmPanel,
-    CustomerFormDialog,
-    CollectionDialog,
+    Tab,
+    TabList,
+    Tabs,
+    Tag,
   ],
   templateUrl: './customer-detail.html',
 })
@@ -68,10 +66,13 @@ export class CustomerDetail {
   protected readonly session = inject(SessionStore);
   protected readonly t = injectT();
 
-  /** Bound from `/customers/:id` by `withComponentInputBinding()`. */
-  readonly id = input.required<string>();
+  /**
+   * Bound from `/customers/:id` by `withComponentInputBinding()`. `numberAttribute` because a route
+   * param arrives as a string.
+   */
+  readonly id = input.required({ transform: numberAttribute });
 
-  protected readonly customerId = computed(() => Number(this.id()));
+  protected readonly customerId = this.id;
 
   private readonly cardResource = rxResource({
     params: () => ({ id: this.customerId() }),
@@ -93,6 +94,12 @@ export class CustomerDetail {
   protected readonly failed = computed(
     () => this.cardResource.status() === 'error' && this.card() === undefined,
   );
+
+  /** Both reads back the screen, so a retry has to bring back both. */
+  protected reload(): void {
+    this.cardResource.reload();
+    this.summaryResource.reload();
+  }
 
   protected readonly balanceTone = balanceToneClass;
 

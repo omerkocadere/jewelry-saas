@@ -1,23 +1,24 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { computed, inject, linkedSignal, signal, Component, LOCALE_ID } from '@angular/core';
+import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { lastValueFrom, type Observable } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import type { VaultCountDto, VaultCountLineDto } from '@core/api/models';
 import { VaultCountsService } from '@core/api/vault-counts/vault-counts.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
-import type { VaultCountDto, VaultCountLineDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { RouterLink } from '@angular/router';
 import { SessionStore } from '@core/state';
-import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { EmptyState, PageHeader } from '@shared/ui';
+import { quantityDigits, ValuableNamer } from '@shared/valuables/valuable';
+import { vaultOptionLabel } from '@shared/valuables/vault-option';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
-import { isCountedInPieces, ValuableNamer } from '@shared/valuables/valuable';
+import { lastValueFrom, type Observable } from 'rxjs';
 import { CountLineDialog } from '../count-line-dialog/count-line-dialog';
 
 /**
@@ -78,7 +79,7 @@ export class CountScreen {
   protected readonly vaultOptions = computed(() =>
     (this.options.hasValue() ? this.options.value() : [])
       .filter((v) => v.isAssigned)
-      .map((v) => ({ value: v.id, label: v.code ? `${v.name} (${v.code})` : v.name })),
+      .map((v) => ({ value: v.id, label: vaultOptionLabel(v) })),
   );
 
   protected readonly vaultId = linkedSignal<{ value: number; label: string }[], number | null>({
@@ -90,17 +91,26 @@ export class CountScreen {
   });
 
   /**
-   * The sheet already open on this drawer, if any. A drawer has at most one, guaranteed by a filtered
-   * unique index — so "the open one" is a well-defined thing to ask for.
+   * This drawer's recent sheets — the open one, if there is one, and the closed ones behind it.
+   *
+   * <p>One read answers both questions the screen asks. A second call filtered to `Status: 'Open'`
+   * would return a row this page already holds, and every count action reloads the list, so the
+   * duplicate cost two requests per tap on a query that runs three correlated sub-counts per row.</p>
    */
-  private readonly openSheet = rxResource({
+  private readonly recentCounts = rxResource({
     params: () => (this.vaultId() === null ? undefined : { vaultId: this.vaultId()! }),
     stream: ({ params }) =>
-      this.api.getCounts({ VaultId: params.vaultId, Status: 'Open', PageNumber: 1, PageSize: 1 }),
+      this.api.getCounts({ VaultId: params.vaultId, PageNumber: 1, PageSize: 10 }),
   });
 
-  private readonly openCountId = computed(() =>
-    this.openSheet.hasValue() ? (this.openSheet.value().items?.[0]?.id ?? null) : null,
+  /** `hasValue()` guarded: in Angular 22 `value()` throws while the resource is in an error state. */
+  private readonly recentItems = computed(() =>
+    this.recentCounts.hasValue() ? (this.recentCounts.value().items ?? []) : [],
+  );
+
+  /** At most one, guaranteed by a filtered unique index — so "the open one" is well defined. */
+  private readonly openCountId = computed(
+    () => this.recentItems().find((c) => c.status === 'Open')?.id ?? null,
   );
 
   private readonly sheet = rxResource({
@@ -111,22 +121,14 @@ export class CountScreen {
   protected readonly count = computed<VaultCountDto | undefined>(() => this.sheet.value());
 
   protected readonly isLoading = computed(
-    () => this.options.isLoading() || this.openSheet.isLoading(),
+    () => this.options.isLoading() || this.recentCounts.isLoading(),
   );
 
   protected readonly hasOpenCount = computed(() => this.openCountId() !== null);
 
   /** Recently closed sheets on this drawer — what a manager opens this screen to check. */
-  private readonly history = rxResource({
-    params: () => (this.vaultId() === null ? undefined : { vaultId: this.vaultId()! }),
-    stream: ({ params }) =>
-      this.api.getCounts({ VaultId: params.vaultId, PageNumber: 1, PageSize: 10 }),
-  });
-
   protected readonly pastCounts = computed(() =>
-    (this.history.hasValue() ? (this.history.value().items ?? []) : []).filter(
-      (c) => c.status !== 'Open',
-    ),
+    this.recentItems().filter((c) => c.status !== 'Open'),
   );
 
   /**
@@ -168,9 +170,7 @@ export class CountScreen {
     return counted === null ? null : counted - line.expectedQuantity;
   }
 
-  protected fractionDigitsOf(line: VaultCountLineDto): number {
-    return isCountedInPieces(line.asset.kind) ? 0 : 2;
-  }
+  protected readonly digitsOf = quantityDigits;
 
   protected readonly countedLineCount = computed(
     () => (this.count()?.lines ?? []).filter((l) => this.countedOf(l) !== null).length,
@@ -190,8 +190,7 @@ export class CountScreen {
       () => this.api.startCount({ vaultId, notes: null }),
       'vaultCount.started',
       () => {
-        this.openSheet.reload();
-        this.history.reload();
+        this.recentCounts.reload();
       },
     );
   }
@@ -214,8 +213,7 @@ export class CountScreen {
         successMessage: this.t('vaultCount.closed'),
         acceptLabel: this.t('vaultCount.close'),
         onSuccess: () => {
-          this.openSheet.reload();
-          this.history.reload();
+          this.recentCounts.reload();
         },
       },
     );
@@ -236,8 +234,7 @@ export class CountScreen {
       acceptLabel: this.t('vaultCount.cancel'),
       acceptSeverity: 'danger',
       onSuccess: () => {
-        this.openSheet.reload();
-        this.history.reload();
+        this.recentCounts.reload();
       },
     });
   }
@@ -271,30 +268,14 @@ export class CountScreen {
     );
   }
 
-  /**
-   * A command, so `lastValueFrom` and never a resource: a resource aborts its in-flight load when its
-   * injection context dies, and a navigation mid-save would cancel the write with the drawer left in
-   * a state nobody can see.
-   */
-  private async run(
+  private run(
     call: () => Observable<unknown>,
     successKey: string | null,
     after: () => void,
   ): Promise<boolean> {
-    this.busy.set(true);
-
-    try {
-      await lastValueFrom(call());
+    return runBusy(this.busy, () => lastValueFrom(call()), () => {
       if (successKey) this.toast.success(this.t(successKey));
       after();
-      return true;
-    } catch {
-      // Swallowed on purpose: the error toast is the interceptor's job, and an unhandled rejection
-      // out of a (click) handler reaches nothing that would show it.
-      return false;
-    } finally {
-      // Re-enabled on the failing path too, or a 409 leaves the screen permanently disabled.
-      this.busy.set(false);
-    }
+    });
   }
 }

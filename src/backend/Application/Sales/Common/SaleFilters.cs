@@ -26,11 +26,14 @@ internal static class SaleFilters
     /// <param name="reachableVaultIds">
     /// The drawers the caller may see. Applied here rather than left to each caller because the tenant
     /// filter does not narrow to a drawer: forget it and a seller reads every branch's takings.
+    /// <para>Left as a query, not a materialised list: composed in, it becomes an <c>IN (SELECT …)</c>
+    /// the server resolves alongside the page, which is how the vault-side handlers already spell it.
+    /// Awaiting it first bought nothing but a round trip on every sales screen.</para>
     /// </param>
     public static IQueryable<SaleDocument> ApplySaleFilters(
         this IQueryable<SaleDocument> query,
         ISaleFilter filter,
-        IReadOnlyCollection<int> reachableVaultIds
+        IQueryable<int> reachableVaultIds
     )
     {
         // Days in, instants out — the conversion happens once, here, at an explicit UTC anchor.

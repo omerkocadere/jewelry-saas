@@ -33,7 +33,7 @@ export { AppDialog } from './dialog/dialog';
 export { EmptyState } from './empty-state/empty-state';
 export { LoadError } from './load-error/load-error';
 // Only pulls primeng/button, already in the barrel's closure.
-export { ExportButton } from './export-button/export-button';
+export { ExportButton, timestampedFileName } from './export-button/export-button';
 export { DecorativeLine } from './decorative-line/decorative-line';
 // The SuperAdmin/multi-tenant filter set. Moved here from `features/products/` once the AI Studio
 // library became a second feature needing them — two consumers is what earns `shared/`.

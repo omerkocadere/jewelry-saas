@@ -1,25 +1,30 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { form } from '@angular/forms/signals';
-import { SalesService } from '@core/api/sales/sales.service';
+import { RouterLink } from '@angular/router';
 import type {
   ExportSalesParams,
   GetSalesParams,
   SaleDocumentListItemDto,
   SaleDocumentStatus,
 } from '@core/api/models';
+import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { formatDay } from '@shared/utils/date-range';
-import { EmptyState, ExportButton, InfiniteScrollFooter, PageHeader } from '@shared/ui';
 import { balanceToneClass, SettlementPipe } from '@shared/money';
+import {
+  EmptyState,
+  ExportButton,
+  InfiniteScrollFooter,
+  PageHeader,
+  timestampedFileName,
+} from '@shared/ui';
+import { formatDay } from '@shared/utils/date-range';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
-import { format } from 'date-fns';
 
 /**
  * The fiş list, newest first.
@@ -112,8 +117,7 @@ export class SaleList {
   };
 
   /** A factory, not a computed: the stamp must be the moment of the click. */
-  protected readonly exportFileName = (): string =>
-    `${this.t('export.filePrefix.sales')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`;
+  protected readonly exportFileName = timestampedFileName(this.t('export.filePrefix.sales'));
 
   /**
    * Red when the customer owes, green when the shop does.

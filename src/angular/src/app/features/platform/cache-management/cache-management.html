@@ -32,9 +32,7 @@
 
   <!-- Error state -->
   @if (tagsResource.error()) {
-    <p-message severity="error" icon="pi pi-exclamation-triangle">
-      {{ t('cache.loadError') }}
-    </p-message>
+    <app-load-error [message]="t('cache.loadError')" (retry)="tagsResource.reload()" />
   }
 
   <!-- Tags Table -->

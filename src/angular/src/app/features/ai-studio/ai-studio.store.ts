@@ -98,6 +98,15 @@ export class AiStudioStore {
   readonly channelsLoading = computed(() => this.catalogResource.isLoading());
   readonly channelsError = computed(() => this.catalogResource.error() != null);
 
+  /** Retries for the two inline load failures the create page renders. */
+  reloadChannels(): void {
+    this.catalogResource.reload();
+  }
+
+  reloadDirections(): void {
+    this.directionCatalog.reload();
+  }
+
   /** Variation counts a new render may request. Empty until the catalog lands, so the picker renders nothing
    *  rather than guessing a range — the same reason the channel tiles wait for their costs. */
   readonly variationChoices = computed(() => {

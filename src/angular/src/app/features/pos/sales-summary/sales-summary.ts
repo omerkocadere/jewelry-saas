@@ -3,16 +3,15 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import type { GetSummaryParams, SalesSummaryDto } from '@core/api/models';
 import { SalesService } from '@core/api/sales/sales.service';
-import { LookupData } from '@core/data/lookup-data';
 import { VaultsService } from '@core/api/vaults/vaults.service';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
-import { formatDay } from '@shared/utils/date-range';
-import { PageHeader, StatCard } from '@shared/ui';
 import { SettlementPipe } from '@shared/money';
+import { LoadError, PageHeader, StatCard } from '@shared/ui';
+import { formatDay } from '@shared/utils/date-range';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
-import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 
@@ -33,13 +32,13 @@ import { Skeleton } from 'primeng/skeleton';
   imports: [
     DatePicker,
     FloatLabel,
-    Message,
-    Select,
-    Skeleton,
+    LoadError,
     PageHeader,
-    StatCard,
+    Select,
     SettlementPipe,
     SIGNAL_FORM,
+    Skeleton,
+    StatCard,
   ],
   templateUrl: './sales-summary.html',
 })
@@ -86,8 +85,12 @@ export class SalesSummary {
   });
 
   protected readonly summary = computed(() => this.resource.value() ?? null);
-  protected readonly isLoading = computed(() => this.resource.isLoading());
+  protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
+
+  protected reload(): void {
+    this.resource.reload();
+  }
 
   /**
    * The tenders, biggest first.

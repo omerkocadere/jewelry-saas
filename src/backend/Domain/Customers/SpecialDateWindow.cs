@@ -39,7 +39,7 @@ public static class SpecialDateWindow
         {
             var date = from.AddDays(offset);
 
-            Add(new MonthDay(date.Month, date.Day));
+            Add(MonthDay.Of(date));
 
             // A common year has no 29 February, so walking the calendar never produces one and a
             // customer born on it drops out of the reminder in three years out of four. Fold it onto

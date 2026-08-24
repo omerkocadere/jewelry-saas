@@ -1,15 +1,14 @@
 import {
+  Component,
   computed,
   inject,
   input,
   linkedSignal,
+  LOCALE_ID,
   model,
   output,
-  Component,
-  LOCALE_ID,
 } from '@angular/core';
 import { form, maxLength, min } from '@angular/forms/signals';
-import { VaultsService } from '@core/api/vaults/vaults.service';
 import type {
   Karat,
   RecordVaultMovementCommand,
@@ -18,17 +17,23 @@ import type {
   VaultMovementType,
   VaultSummaryDto,
 } from '@core/api/models';
+import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
+import {
+  needsCoin,
+  quantityDigits,
+  quantityUnitKey,
+  valuableRefOf,
+} from '@shared/valuables/valuable';
+import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
-import { isCountedInPieces, needsCoin, needsCurrency } from '@shared/valuables/valuable';
 
 /**
  * What a person may record against a drawer by hand. Everything else — a tender, a transfer, a count
@@ -91,16 +96,9 @@ export class VaultMovementDialog {
   protected readonly kind = computed(() => this.draft().kind);
 
   /** Pieces for a coin, grams for anything weighed, money for cash — drives the input's suffix. */
-  protected readonly quantityLabel = computed(() => {
-    if (needsCurrency(this.kind())) return this.t('valuable.amount');
+  protected readonly quantityLabel = computed(() => this.t(quantityUnitKey(this.kind())));
 
-    return isCountedInPieces(this.kind()) ? this.t('valuable.pieces') : this.t('valuable.grams');
-  });
-
-  /** Coins are whole things. Half a çeyrek is not a thing a drawer can hold. */
-  protected readonly quantityFractionDigits = computed(() =>
-    isCountedInPieces(this.kind()) ? 0 : 2,
-  );
+  protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));
 
   protected readonly typeOptions = computed(() =>
     RECORDABLE_TYPES.map((value) => ({ value, label: this.t(`vault.movementType.${value}`) })),
@@ -133,12 +131,7 @@ export class VaultMovementDialog {
 
           const command: RecordVaultMovementCommand = {
             vaultId: vault.id,
-            kind: draft.kind,
-            // Exactly one discriminator, matching the kind. A payload that carried all three would be
-            // refused — and rightly: 22-karat lira is not a thing.
-            currency: draft.kind === 'Cash' ? draft.currency : null,
-            purity: draft.kind === 'Cash' || draft.kind === 'GoldCoin' ? null : draft.purity,
-            goldCoinId: draft.kind === 'GoldCoin' ? draft.goldCoinId : null,
+            ...valuableRefOf(draft.kind, draft),
             quantity: draft.quantity ?? 0,
             movementType: draft.movementType,
             // Only a count adjustment goes both ways, and a count adjustment does not arrive here.

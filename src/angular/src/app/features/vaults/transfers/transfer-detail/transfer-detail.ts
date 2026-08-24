@@ -1,20 +1,20 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { lastValueFrom, type Observable } from 'rxjs';
+import type { VaultTransferDto } from '@core/api/models';
 import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
-import type { VaultTransferDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state/session.store';
-import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
-import { PageHeader } from '@shared/ui';
+import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
+import { GramPipe } from '@shared/money';
+import { LoadError, PageHeader } from '@shared/ui';
+import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
-import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
-import { ValuableNamer } from '@shared/valuables/valuable';
+import { lastValueFrom, type Observable } from 'rxjs';
 import { transferSeverity } from '../transfer-status';
 
 /**
@@ -27,7 +27,16 @@ import { transferSeverity } from '../transfer-status';
  */
 @Component({
   selector: 'app-transfer-detail',
-  imports: [DatePipe, DecimalPipe, RouterLink, ButtonDirective, Message, Skeleton, Tag, PageHeader],
+  imports: [
+    ButtonDirective,
+    DatePipe,
+    GramPipe,
+    LoadError,
+    PageHeader,
+    RouterLink,
+    Skeleton,
+    Tag,
+  ],
   templateUrl: './transfer-detail.html',
 })
 export class TransferDetail {
@@ -39,8 +48,8 @@ export class TransferDetail {
   protected readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
 
-  /** From the route, via `withComponentInputBinding`. */
-  readonly id = input.required<number, string>({ transform: (value: string) => Number(value) });
+  /** From the route. `numberAttribute` because a route param arrives as a string. */
+  readonly id = input.required({ transform: numberAttribute });
 
   private readonly resource = rxResource({
     params: () => ({ id: this.id() }),
@@ -56,8 +65,12 @@ export class TransferDetail {
 
   protected readonly transfer = computed<VaultTransferDto | undefined>(() => this.resource.value());
 
-  protected readonly isLoading = computed(() => this.resource.isLoading());
+  protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
+
+  protected reload(): void {
+    this.resource.reload();
+  }
 
   protected readonly busy = signal(false);
 
@@ -144,25 +157,10 @@ export class TransferDetail {
     );
   }
 
-  /**
-   * A command, so `lastValueFrom` and never a resource: a resource aborts its in-flight load when its
-   * injection context dies, and a navigation mid-approval would cancel the write with the two drawers
-   * left in a state nobody can see.
-   */
   private async run(call: () => Observable<unknown>, successKey: string): Promise<void> {
-    this.busy.set(true);
-
-    try {
-      await lastValueFrom(call());
+    await runBusy(this.busy, () => lastValueFrom(call()), () => {
       this.toast.success(this.t(successKey));
       this.resource.reload();
-    } catch {
-      // Swallowed on purpose: the error toast is the interceptor's job, and an unhandled rejection
-      // out of a (click) handler reaches nothing that would show it.
-    } finally {
-      // Re-enabled on the failing path too, or a 409 — someone reviewed it first — leaves the screen
-      // permanently disabled with no way back but a reload.
-      this.busy.set(false);
-    }
+    });
   }
 }

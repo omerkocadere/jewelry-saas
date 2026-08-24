@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Vaults;
 
@@ -6,7 +7,11 @@ namespace KuyumSmart.Application.Vaults.GetVaultSummary;
 /// <summary>One drawer and what is in it.</summary>
 public sealed record GetVaultSummaryQuery(int VaultId) : IQuery<VaultSummaryDto>, ITenantScoped;
 
-internal sealed class GetVaultSummaryQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetVaultSummaryQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    IGoldCoinCatalog coinCatalog
+)
     : IQueryHandler<GetVaultSummaryQuery, VaultSummaryDto>
 {
     public async Task<Result<VaultSummaryDto>> Handle(GetVaultSummaryQuery request, CancellationToken cancellationToken)
@@ -27,7 +32,7 @@ internal sealed class GetVaultSummaryQueryHandler(IApplicationDbContext context,
         if (!currentUser.IsAnyAdmin && !vault.IsAssignedTo(currentUser.UserId))
             return Result.Failure<VaultSummaryDto>(VaultErrors.NotAssigned);
 
-        var summaries = await VaultSummaryMapper.MapAsync([vault], context, cancellationToken);
+        var summaries = await VaultSummaryMapper.MapAsync([vault], context, coinCatalog, cancellationToken);
 
         return Result.Success(summaries[0]);
     }

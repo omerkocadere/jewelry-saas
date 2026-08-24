@@ -59,7 +59,7 @@ internal sealed class GetUpcomingSpecialDatesQueryHandler(IApplicationDbContext 
         var inWindow = window.ToHashSet();
 
         var upcoming = candidates
-            .Where(d => inWindow.Contains(new MonthDay(d.Date.Month, d.Date.Day)))
+            .Where(d => inWindow.Contains(MonthDay.Of(d.Date)))
             .Select(d => new UpcomingSpecialDateDto(
                 d.CustomerId,
                 d.CustomerFullName,
@@ -67,7 +67,7 @@ internal sealed class GetUpcomingSpecialDatesQueryHandler(IApplicationDbContext 
                 d.Kind,
                 d.Date,
                 d.Label,
-                SpecialDateWindow.DaysUntil(today, new MonthDay(d.Date.Month, d.Date.Day))
+                SpecialDateWindow.DaysUntil(today, MonthDay.Of(d.Date))
             ))
             .OrderBy(d => d.DaysUntil)
             .ThenBy(d => d.CustomerFullName)

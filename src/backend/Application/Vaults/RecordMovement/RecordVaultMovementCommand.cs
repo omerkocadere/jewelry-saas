@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -50,6 +51,7 @@ public sealed record RecordVaultMovementCommand(
 internal sealed class RecordVaultMovementCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
+    IGoldCoinCatalog coinCatalog,
     TimeProvider timeProvider
 ) : ICommandHandler<RecordVaultMovementCommand, int>
 {
@@ -65,14 +67,10 @@ internal sealed class RecordVaultMovementCommandHandler(
         var asset = request.Asset;
 
         // The validator has already checked the shape; this catches the one thing it cannot — a coin
-        // id that is well-formed and names nothing, which would put a row in the drawer that no count
-        // sheet and no valuation can ever resolve.
-        if (asset.Kind == ValuableKind.GoldCoin)
-        {
-            var coinExists = await context.GoldCoins.AnyAsync(c => c.Id == asset.GoldCoinId, cancellationToken);
-            if (!coinExists)
-                return Result.Failure<int>(ValuableErrors.CoinNotFound(asset.GoldCoinId!.Value));
-        }
+        // id that is well-formed and names nothing.
+        var known = await coinCatalog.EnsureKnownAsync(asset.CoinIds(), cancellationToken);
+        if (known.IsFailure)
+            return Result.Failure<int>(known.Error);
 
         var movement = VaultMovement.Create(
             request.VaultId,

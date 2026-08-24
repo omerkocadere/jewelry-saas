@@ -160,20 +160,14 @@ public sealed class Customers : IEndpointGroup
     [EndpointSummary("Update a customer card")]
     private static async Task<IResult> UpdateCustomer(int id, UpdateCustomerCommand command, ISender sender)
     {
-        if (id != command.Id)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     [EndpointSummary("Record a conversation with a customer")]
     private static async Task<IResult> AddCustomerNote(int customerId, AddCustomerNoteCommand command, ISender sender)
     {
-        if (customerId != command.CustomerId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { CustomerId = customerId });
         return result.Match(id => Results.Created($"/api/Customers/notes/{id}", id), CustomResults.Problem);
     }
 
@@ -187,30 +181,21 @@ public sealed class Customers : IEndpointGroup
     [EndpointSummary("Replace a customer's recurring dates")]
     private static async Task<IResult> SetSpecialDates(int customerId, SetSpecialDatesCommand command, ISender sender)
     {
-        if (customerId != command.CustomerId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { CustomerId = customerId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     [EndpointSummary("Replace a customer's measurements")]
     private static async Task<IResult> SetMeasurements(int customerId, SetMeasurementsCommand command, ISender sender)
     {
-        if (customerId != command.CustomerId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { CustomerId = customerId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     [EndpointSummary("Set a customer's tags")]
     private static async Task<IResult> SetCustomerTags(int customerId, SetCustomerTagsCommand command, ISender sender)
     {
-        if (customerId != command.CustomerId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { CustomerId = customerId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
@@ -221,10 +206,7 @@ public sealed class Customers : IEndpointGroup
         ISender sender
     )
     {
-        if (customerId != command.CustomerId)
-            return Results.BadRequest("Route ID does not match command ID.");
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { CustomerId = customerId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

@@ -43,42 +43,22 @@ import { Skeleton } from 'primeng/skeleton';
 import { ItemDialog } from '../item-dialog/item-dialog';
 import { KindButtons, type KindButton } from '../shared/kind-buttons/kind-buttons';
 import { TenderDialog } from '../tender-dialog/tender-dialog';
+import { BasketLines, type BasketRow } from '@features/pos/shared/basket-lines/basket-lines';
 import {
+  fineGramsOf,
   isPaymentRail,
   itemAsset,
   kindLabelKey,
   lineTotal,
   SaleDraft,
-  tenderAsset,
   TENDER_ORDER,
+  tenderAsset,
   tenderIcon,
   tenderTone,
   tenderValuableKind,
   type DraftItem,
   type DraftTender,
 } from '../shared/sale-draft';
-
-/**
- * One basket row, with every decision already made.
- *
- * <p>Whether a multiplication is worth printing, what a line is counted in, what it comes to — three
- * rules, and a template holding them would state each one twice, once per basket, and the two copies
- * would drift. The same shape `SaleDetail` renders the finished fiş with.</p>
- */
-interface BasketRow {
-  /** Position in its basket — what "remove this row" means. */
-  readonly index: number;
-  readonly label: string;
-  /** The substance under a tender's instrument — "Kart · Türk Lirası". Null on a sell-side row. */
-  readonly sublabel: string | null;
-  /** In the unit the row is counted in: "3 adet", "14,20 gr", "$100,00". */
-  readonly quantity: string;
-  /** The unit price, or null where there is no rate — a lira against a lira is 1. */
-  readonly rate: string | null;
-  readonly total: string;
-  /** Only when a card was split, and only above one month. */
-  readonly instalments: number | null;
-}
 
 /** Which basket the phone is showing. On a desk both are on screen and this only drives the chips. */
 type Basket = 'items' | 'tenders';
@@ -101,22 +81,23 @@ type Basket = 'items' | 'tenders';
 @Component({
   selector: 'app-pos-screen',
   imports: [
-    DecimalPipe,
-    PhonePipe,
-    SettlementPipe,
-    FormsModule,
-    RouterLink,
+    BasketLines,
     ButtonDirective,
-    FloatLabel,
-    InputText,
-    Select,
-    SelectButton,
-    Skeleton,
+    DecimalPipe,
     EmptyState,
-    LoadError,
-    PageHeader,
+    FloatLabel,
+    FormsModule,
+    InputText,
     ItemDialog,
     KindButtons,
+    LoadError,
+    PageHeader,
+    PhonePipe,
+    RouterLink,
+    Select,
+    SelectButton,
+    SettlementPipe,
+    Skeleton,
     TenderDialog,
     VaultContentsDrawer,
   ],
@@ -384,18 +365,6 @@ export class PosScreen {
   }
 
   /**
-   * True when the basket does not settle and nobody's name is on it.
-   *
-   * The one refusal a seller meets often, so it is shown as a hint under the total rather than as a
-   * toast after the tap — veresiye with nobody's name on it is a debt the shop cannot collect.
-   */
-  /**
-   * What the residual may be carried in: the document's own money, or grams of fine gold.
-   *
-   * Offered only while there is a residual — a settled fiş carries nothing, and a register chosen
-   * against nothing is a decision the backend refuses anyway.
-   */
-  /**
    * The fine-gram rate, fetched only while the seller is carrying the residual in metal.
    *
    * <p><b>The same endpoint the completing handler converts at</b> — both reach
@@ -428,14 +397,26 @@ export class PosScreen {
 
     const rate = this.gramRate.hasValue() ? this.gramRate.value().gramRate : null;
 
-    return rate && rate > 0 ? this.draft.currentAccountAmount() / rate : null;
+    return rate && rate > 0 ? fineGramsOf(this.draft.currentAccountAmount(), rate) : null;
   });
 
+  /**
+   * What the residual may be carried in: the document's own money, or grams of fine gold.
+   *
+   * Offered only while there is a residual — a settled fiş carries nothing, and a register chosen
+   * against nothing is a decision the backend refuses anyway.
+   */
   protected readonly residualUnitOptions = computed(() => [
     { value: null, label: this.t(`settlementUnit.${this.draft.currency()}`) },
     { value: 'PureGoldGram' as SettlementUnit, label: this.t('settlementUnit.PureGoldGram') },
   ]);
 
+  /**
+   * True when the basket does not settle and nobody's name is on it.
+   *
+   * The one refusal a seller meets often, so it is shown as a hint under the total rather than as a
+   * toast after the tap — veresiye with nobody's name on it is a debt the shop cannot collect.
+   */
   protected readonly needsCustomer = computed(
     () => !this.draft.isSettled() && this.draft.customerId() === null,
   );

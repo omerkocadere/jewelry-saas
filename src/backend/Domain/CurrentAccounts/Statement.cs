@@ -44,6 +44,28 @@ public sealed record Statement(
 /// The arithmetic has to close — <c>opening + Σborç − Σalacak = closing</c> — because that is the
 /// line that lets the customer check the page by hand, which is what the page is for.
 /// </remarks>
+/// <summary>
+/// The five fields a statement line is made of — everything <see cref="StatementBuilder.Build"/>
+/// reads, and nothing else.
+/// </summary>
+/// <remarks>
+/// Named so the caller can project straight to it in SQL. A statement over a five-year range on an
+/// active account is thousands of rows, and materialising whole <see cref="CurrentAccountEntry"/>
+/// entities to read five columns drags the source ids, the vault id and every audit stamp along with
+/// them — for a page that prints none of it.
+/// </remarks>
+public sealed record StatementEntry(
+    DateTimeOffset OccurredAt,
+    CurrentAccountEntryType EntryType,
+    string? Description,
+    string ActorFullName,
+    decimal Amount
+)
+{
+    public static StatementEntry From(CurrentAccountEntry entry) =>
+        new(entry.OccurredAt, entry.EntryType, entry.Description, entry.ActorFullName, entry.Amount);
+}
+
 public static class StatementBuilder
 {
     /// <param name="openingBalance">
@@ -58,7 +80,7 @@ public static class StatementBuilder
     public static Statement Build(
         SettlementUnit unit,
         decimal openingBalance,
-        IEnumerable<CurrentAccountEntry> entries
+        IEnumerable<StatementEntry> entries
     )
     {
         var lines = new List<StatementLine>();

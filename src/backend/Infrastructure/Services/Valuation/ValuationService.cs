@@ -15,8 +15,11 @@ namespace KuyumSmart.Infrastructure.Services.Valuation;
 /// Deliberately does no arithmetic of its own — the maths is pinned by tests that need no database
 /// and no rate feed, and keeping it that way is what makes them worth having.
 /// </remarks>
-internal sealed class ValuationService(IApplicationDbContext dbContext, IExchangeRateService exchangeRates)
-    : IValuationService
+internal sealed class ValuationService(
+    IApplicationDbContext dbContext,
+    IExchangeRateService exchangeRates,
+    IGoldCoinCatalog coinCatalog
+) : IValuationService
 {
     public async Task<Result<ValuationResult>> ValueAsync(
         ValuableRef asset,
@@ -37,7 +40,7 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
             ValuableKind.Cash => await ValueCashAsync(asset, quantity, currency, cancellationToken),
             ValuableKind.GoldCoin => await ValueCoinAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.GoldBar => await ValueBullionAsync(asset, quantity, side, currency, cancellationToken),
-            ValuableKind.SilverBar => await ValueSilverBullionAsync(asset, quantity, side, currency, cancellationToken),
+            ValuableKind.SilverBar => await ValueSilverBullionAsync(quantity, side, currency, cancellationToken),
             _ => await ValueScrapAsync(asset, quantity, side, currency, cancellationToken),
         };
     }
@@ -156,14 +159,7 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
             _ => throw new UnreachableException($"No bar quote for {purity} — ValuableRef.IsValid should have rejected it"),
         };
 
-        var quote = await exchangeRates.GetQuoteAsync(code, cancellationToken);
-
-        if (quote is null)
-            return Result.Success(ValuationResult.Unquoted(pureGrams));
-
-        var barGramInLira = side == ValuationSide.Buy ? quote.Buy : quote.Sell;
-
-        return await InDisplayCurrencyAsync(barGramInLira, currency, cancellationToken) is { } barGram
+        return await QuotedPriceAsync(code, side, currency, cancellationToken) is { } barGram
             ? Result.Success(ValuationMath.Bullion(purity, grams, barGram))
             : Result.Success(ValuationResult.Unquoted(pureGrams));
     }
@@ -188,24 +184,16 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
     /// swap the code below and the two sides keep their meaning.</para>
     /// </remarks>
     private async Task<Result<ValuationResult>> ValueSilverBullionAsync(
-        ValuableRef asset,
         decimal grams,
         ValuationSide side,
         DisplayCurrency currency,
         CancellationToken cancellationToken
     )
     {
-        var quote = await exchangeRates.GetQuoteAsync(CurrencyCode.GUMUS_TL, cancellationToken);
-
-        if (quote is null)
-            return Result.Success(ValuationResult.Unquoted());
-
-        var gramInLira = side == ValuationSide.Buy ? quote.Buy : quote.Sell;
-
         // 999 is the quote's own basis, so the bar lands on exactly the quoted price — the fineness
         // ratio that a gold bar needs would be 1 here, and writing it would only invite someone to
         // generalise it to a hallmark this kind does not have.
-        return await InDisplayCurrencyAsync(gramInLira, currency, cancellationToken) is { } gramRate
+        return await QuotedPriceAsync(CurrencyCode.GUMUS_TL, side, currency, cancellationToken) is { } gramRate
             ? Result.Success(ValuationMath.SilverBullion(grams, gramRate))
             : Result.Success(ValuationResult.Unquoted());
     }
@@ -231,9 +219,11 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
     {
         var coinId = asset.GoldCoinId!.Value;
 
-        var coin = await dbContext.GoldCoins.FirstOrDefaultAsync(c => c.Id == coinId, cancellationToken);
+        // The catalog rather than a query per call: this is also the POS quote endpoint, which the
+        // dialog refires on every selection change and every fifteen seconds while it is open.
+        var catalog = await coinCatalog.AllAsync(cancellationToken);
 
-        if (coin is null)
+        if (!catalog.TryGetValue(coinId, out var coin))
             return Result.Failure<ValuationResult>(ValuableErrors.CoinNotFound(coinId));
 
         var pureGrams = coin.PureGoldGrams * count;
@@ -243,22 +233,36 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
         if (coin.RateSymbol is not { } symbol)
             return Result.Success(ValuationResult.Unquoted(pureGrams));
 
-        var quote = await exchangeRates.GetQuoteAsync(symbol, cancellationToken);
-
-        if (quote is null)
+        if (await QuotedPriceAsync(symbol, side, currency, cancellationToken) is not { } price)
             return Result.Success(ValuationResult.Unquoted(pureGrams));
 
-        var priceInLira = side == ValuationSide.Buy ? quote.Buy : quote.Sell;
-        var priceResult = await InDisplayCurrencyAsync(priceInLira, currency, cancellationToken);
-
-        if (priceResult is not { } price)
-            return Result.Success(ValuationResult.Unquoted(pureGrams));
-
-        var margin = await dbContext.TenantCoinMargins.FirstOrDefaultAsync(m => m.GoldCoinId == coinId, cancellationToken);
+        var margin = await CoinMarginAsync(coinId, cancellationToken);
 
         return Result.Success(
             ValuationMath.Coin(coin.PureGoldGrams, count, price, ValuationRates.MarginPercent(margin, side), side)
         );
+    }
+
+    /// <summary>
+    /// The price of one unit of <paramref name="code"/> on this side of the trade, in the document's
+    /// currency — or <c>null</c> when the provider has no quote or no cross-rate.
+    /// </summary>
+    /// <remarks>
+    /// <para>The three quoted kinds — gold bar, silver bar, minted coin — each read a quote, pick a
+    /// side and cross into the document's currency, and each treats a gap at either step the same
+    /// way: <b>unquoted is not an error</b>. The seller types a price and the fiş carries on. Written
+    /// out per kind, that rule was three chances to turn an outage into a failed sale.</para>
+    /// </remarks>
+    private async Task<decimal?> QuotedPriceAsync(
+        CurrencyCode code,
+        ValuationSide side,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken
+    )
+    {
+        var quote = await exchangeRates.GetQuoteAsync(code, cancellationToken);
+
+        return quote is null ? null : await InDisplayCurrencyAsync(quote.For(side), currency, cancellationToken);
     }
 
     /// <summary>
@@ -279,8 +283,32 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
     }
 
     /// <summary>The tenant's own rate for this purity, or <c>null</c> to fall back to the hallmark.</summary>
-    /// <remarks>The global tenant filter scopes this — no explicit TenantId predicate belongs here.</remarks>
-    private Task<TenantScrapRate?> ScrapRateAsync(Karat purity, CancellationToken cancellationToken) =>
-        dbContext.TenantScrapRates.FirstOrDefaultAsync(r => r.Purity == purity, cancellationToken);
+    /// <remarks>
+    /// <para>The global tenant filter scopes this — no explicit TenantId predicate belongs here.</para>
+    /// <para>Read once per scope, not once per call: a fiş values every scrap line and every scrap
+    /// tender through here, and this is also the POS quote endpoint, which the dialog refires on every
+    /// selection change and every fifteen seconds while it is open. The table is a handful of rows.</para>
+    /// </remarks>
+    private async Task<TenantScrapRate?> ScrapRateAsync(Karat purity, CancellationToken cancellationToken)
+    {
+        _scrapRates ??= await dbContext.TenantScrapRates.AsNoTracking().ToDictionaryAsync(r => r.Purity, cancellationToken);
 
+        return _scrapRates.GetValueOrDefault(purity);
+    }
+
+    /// <summary>The tenant's margin over the market for this coin, or <c>null</c> for none.</summary>
+    /// <remarks><inheritdoc cref="ScrapRateAsync" path="/remarks/para[2]" /></remarks>
+    private async Task<TenantCoinMargin?> CoinMarginAsync(int coinId, CancellationToken cancellationToken)
+    {
+        _coinMargins ??= await dbContext.TenantCoinMargins.AsNoTracking().ToDictionaryAsync(m => m.GoldCoinId, cancellationToken);
+
+        return _coinMargins.GetValueOrDefault(coinId);
+    }
+
+    /// <summary>
+    /// Scope-lifetime memos. The service is scoped, so these live for one request and no longer —
+    /// a tenant's rates changing mid-request is not a thing that happens.
+    /// </summary>
+    private Dictionary<Karat, TenantScrapRate>? _scrapRates;
+    private Dictionary<int, TenantCoinMargin>? _coinMargins;
 }

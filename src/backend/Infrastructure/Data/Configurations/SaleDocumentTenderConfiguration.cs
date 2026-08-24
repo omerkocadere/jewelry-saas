@@ -10,11 +10,6 @@ public sealed class SaleDocumentTenderConfiguration : IEntityTypeConfiguration<S
     public void Configure(EntityTypeBuilder<SaleDocumentTender> builder)
     {
         builder.Ignore(t => t.Asset);
-
-        builder.Property(t => t.Quantity).HasPrecision(18, 2);
-        builder.Property(t => t.UnitPrice).HasPrecision(18, 2);
-        builder.Property(t => t.LineAmount).HasPrecision(18, 2);
-        builder.Property(t => t.NetAmount).HasPrecision(18, 2);
         builder.Property(t => t.PureGoldGrams).HasPrecision(12, 3);
 
         // A gram rate runs to four figures before the point and needs the room; a currency rate needs

@@ -13,7 +13,6 @@ public sealed class CurrentAccountBalanceConfiguration : IEntityTypeConfiguratio
 
         // precision(18,2) serves both registers: lira to the kuruş, grams to the centigram — which is
         // what a jeweler's scale reads anyway.
-        builder.Property(b => b.Balance).HasPrecision(18, 2);
 
         // Two sellers posting to the same customer at once would otherwise silently lose one of the
         // two movements. The handler catches DbUpdateConcurrencyException and returns 409.
