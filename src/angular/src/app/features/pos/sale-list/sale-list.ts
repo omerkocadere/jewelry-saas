@@ -14,7 +14,7 @@ import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { formatDay } from '@shared/utils/date-range';
 import { EmptyState, ExportButton, InfiniteScrollFooter, PageHeader } from '@shared/ui';
-import { balanceToneClass, SettlementPipe } from '@shared/valuables/settlement';
+import { balanceToneClass, SettlementPipe } from '@shared/money';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';

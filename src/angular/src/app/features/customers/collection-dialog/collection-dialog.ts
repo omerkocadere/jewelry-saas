@@ -27,7 +27,7 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { SETTLEMENT_UNITS, isMetalUnit } from '@shared/valuables/settlement';
+import { SETTLEMENT_UNITS, isMetalUnit } from '@shared/money';
 
 /**
  * What a person may post by hand. A sale or a purchase is a consequence of a document — the backend

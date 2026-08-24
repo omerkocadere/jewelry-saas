@@ -8,7 +8,7 @@ import { injectT } from '@core/i18n';
 import { SessionStore, TransferAlertsStore } from '@core/state';
 import { FileDownloadHelper, ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
-import { GramPipe } from '@shared/pipes/gram.pipe';
+import { GramPipe } from '@shared/money';
 import { AppDialog, ImagePreview, UserName } from '@shared/ui';
 import { format } from 'date-fns';
 import { ButtonDirective } from 'primeng/button';

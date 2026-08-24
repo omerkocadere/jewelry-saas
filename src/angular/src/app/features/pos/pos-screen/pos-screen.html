@@ -157,24 +157,27 @@
           }
 
           <ul class="flex flex-col">
-            @for (line of draft.items(); track $index) {
+            @for (row of itemRows(); track row.index) {
               <li class="border-surface flex items-center gap-2 border-b py-2 last:border-b-0">
                 <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm font-medium">{{ line.label }}</p>
-                  <!-- Both halves carry their unit, and they are routinely different money: a cash
-                       line counts the customer's banknotes and is priced in the shop's. The rate is
-                       dropped where there is none — a lira against a lira is 1. -->
+                  <p class="truncate text-sm font-medium">
+                    {{ row.label }}
+                    @if (row.sublabel) {
+                      <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
+                    }
+                  </p>
                   <p class="text-muted-color text-xs tabular-nums">
-                    {{ itemQuantity(line) }}
-                    @if (itemShowsRate(line)) {
-                      × {{ line.unitPrice | settlement: draft.currency() }}
+                    {{ row.quantity }}
+                    @if (row.rate) {
+                      × {{ row.rate }}
+                    }
+                    @if (row.instalments) {
+                      · {{ row.instalments }} {{ t('sale.instalmentsShort') }}
                     }
                   </p>
                 </div>
 
-                <span class="shrink-0 text-sm font-semibold tabular-nums">
-                  {{ lineTotal(line) | settlement: draft.currency() }}
-                </span>
+                <span class="shrink-0 text-sm font-semibold tabular-nums">{{ row.total }}</span>
 
                 <button
                   pButton
@@ -183,7 +186,7 @@
                   [text]="true"
                   class="shrink-0"
                   [attr.aria-label]="t('common.remove')"
-                  (click)="draft.removeItem($index)"
+                  (click)="draft.removeItem(row.index)"
                 >
                   <i class="pi pi-times" aria-hidden="true"></i>
                 </button>
@@ -226,27 +229,27 @@
           }
 
           <ul class="flex flex-col">
-            @for (line of draft.tenders(); track $index) {
+            @for (row of tenderRows(); track row.index) {
               <li class="border-surface flex items-center gap-2 border-b py-2 last:border-b-0">
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-sm font-medium">
-                    {{ t('sale.tenderKind.' + line.tenderKind) }}
-                    <span class="text-muted-color font-normal">· {{ line.label }}</span>
+                    {{ row.label }}
+                    @if (row.sublabel) {
+                      <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
+                    }
                   </p>
                   <p class="text-muted-color text-xs tabular-nums">
-                    {{ tenderQuantity(line) }}
-                    @if (tenderShowsRate(line)) {
-                      × {{ line.unitPrice | settlement: draft.currency() }}
+                    {{ row.quantity }}
+                    @if (row.rate) {
+                      × {{ row.rate }}
                     }
-                    @if (line.instalments && line.instalments > 1) {
-                      · {{ line.instalments }} {{ t('sale.instalmentsShort') }}
+                    @if (row.instalments) {
+                      · {{ row.instalments }} {{ t('sale.instalmentsShort') }}
                     }
                   </p>
                 </div>
 
-                <span class="shrink-0 text-sm font-semibold tabular-nums">
-                  {{ lineTotal(line) | settlement: draft.currency() }}
-                </span>
+                <span class="shrink-0 text-sm font-semibold tabular-nums">{{ row.total }}</span>
 
                 <button
                   pButton
@@ -255,7 +258,7 @@
                   [text]="true"
                   class="shrink-0"
                   [attr.aria-label]="t('common.remove')"
-                  (click)="draft.removeTender($index)"
+                  (click)="draft.removeTender(row.index)"
                 >
                   <i class="pi pi-times" aria-hidden="true"></i>
                 </button>

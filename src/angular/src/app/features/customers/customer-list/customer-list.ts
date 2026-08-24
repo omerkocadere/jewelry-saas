@@ -1,9 +1,10 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { Router } from '@angular/router';
-import { CustomersService } from '@core/api/customers/customers.service';
 import { CustomerTagsService } from '@core/api/customer-tags/customer-tags.service';
+import { CustomersService } from '@core/api/customers/customers.service';
 import type {
   CustomerBalanceFilter,
   CustomerListItemDto,
@@ -11,13 +12,12 @@ import type {
   GetCustomersParams,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { tagSeverity } from '../tag-severity';
 import { NavigationStore, SessionStore } from '@core/state';
-import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
+import { balanceToneClass, SettlementPipe } from '@shared/money';
+import { PhonePipe } from '@shared/phone';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, PageHeader } from '@shared/ui';
-import { InfiniteScroll } from '@core/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { InputText } from 'primeng/inputtext';
@@ -26,8 +26,7 @@ import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { CustomerFormDialog } from '../customer-form-dialog/customer-form-dialog';
-import { balanceToneClass, SettlementPipe } from '@shared/valuables/settlement';
-import { PhonePipe } from '@shared/pipes/phone.pipe';
+import { tagSeverity } from '../tag-severity';
 
 interface CustomerFilters {
   type: CustomerType | null;

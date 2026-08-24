@@ -1,7 +1,7 @@
 import { DecimalPipe, formatNumber } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { GRAM_DIGITS_INFO } from '@shared/pipes/gram.pipe';
+import { GRAM_DIGITS_INFO } from '@shared/money';
 import { StatAccent } from '../stat-card/stat-accent';
 import { StatCard } from '../stat-card/stat-card';
 import { StatIcon } from '../stat-card/stat-icon';

@@ -5,7 +5,7 @@ import { SettingsService } from '@core/api/settings/settings.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
+import { CURRENCY_OPTIONS } from '@shared/money';
 import { FlagSelect, PageHeader } from '@shared/ui';
 import { Card } from 'primeng/card';
 import { Select } from 'primeng/select';

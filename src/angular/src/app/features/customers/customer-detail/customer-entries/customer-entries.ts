@@ -9,7 +9,7 @@ import { InfiniteScroll, TableState } from '@core/ui';
 import { EmptyState, InfiniteScrollFooter } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Select } from 'primeng/select';
-import { SETTLEMENT_UNITS, SettlementPipe } from '@shared/valuables/settlement';
+import { SETTLEMENT_UNITS, SettlementPipe } from '@shared/money';
 
 /**
  * The ledger behind a customer's balance — every movement, newest first.

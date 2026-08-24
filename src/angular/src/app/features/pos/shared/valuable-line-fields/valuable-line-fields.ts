@@ -3,7 +3,7 @@ import type { Field } from '@angular/forms/signals';
 import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
-import { isMetalUnit, SettlementPipe } from '@shared/valuables/settlement';
+import { isMetalUnit, SettlementPipe } from '@shared/money';
 import { isCountedInPieces, needsCurrency } from '@shared/valuables/valuable';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';

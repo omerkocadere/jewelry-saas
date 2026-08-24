@@ -5,7 +5,7 @@ import type { DisplayCurrency, RegisterUserCommand } from '@core/api/models';
 import { UsersService } from '@core/api/users/users.service';
 import { AuthManager } from '@core/auth';
 import { injectT } from '@core/i18n';
-import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
+import { CURRENCY_OPTIONS } from '@shared/money';
 import { Turnstile } from './turnstile/turnstile';
 import { SIGNAL_FORM, matches, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { ButtonDirective } from 'primeng/button';

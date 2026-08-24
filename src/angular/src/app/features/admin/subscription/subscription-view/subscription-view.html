@@ -120,7 +120,7 @@
                       <div class="font-semibold">
                         {{
                           data.monthlyNet ?? data.seatCount * data.effectivePricePerSeat
-                            | appCurrency: 'USD'
+                            | settlement: 'USD'
                         }}{{ t('subscriptionView.previewPerMonth') }}
                       </div>
                     </div>
@@ -246,7 +246,7 @@
                   <ng-template #body let-payment>
                     <tr>
                       <td>{{ payment.paidAt | date: 'medium' }}</td>
-                      <td>{{ payment.amount | appCurrency: 'USD' }}</td>
+                      <td>{{ payment.amount | settlement: 'USD' }}</td>
                       <td>{{ payment.paymentMethodLabel }}</td>
                       <td>{{ payment.transactionReference || '-' }}</td>
                       <td>{{ payment.notes || '-' }}</td>
@@ -285,7 +285,7 @@
                       <td>
                         @if (!period.isTrial) {
                           {{ period.seatCountSnapshot }} ×
-                          {{ period.effectivePricePerSeatSnapshot | appCurrency: 'USD'
+                          {{ period.effectivePricePerSeatSnapshot | settlement: 'USD'
                           }}{{ t('subscriptionView.previewPerMonth') }}
                         } @else {
                           —
@@ -295,7 +295,7 @@
                         {{
                           period.isTrial
                             ? t('subscriptionView.periodTrial')
-                            : (period.amount | appCurrency: 'USD')
+                            : (period.amount | settlement: 'USD')
                         }}
                       </td>
                     </tr>
@@ -435,9 +435,9 @@
                               <span>{{ t('subscriptionView.previewSeatBreakdown') }}:</span>
                               <span class="font-medium">
                                 {{ sub.seatCount }} ×
-                                {{ sub.effectivePricePerSeat | appCurrency: 'USD' }}
+                                {{ sub.effectivePricePerSeat | settlement: 'USD' }}
                                 =
-                                {{ sub.seatCount * sub.effectivePricePerSeat | appCurrency: 'USD'
+                                {{ sub.seatCount * sub.effectivePricePerSeat | settlement: 'USD'
                                 }}{{ t('subscriptionView.previewPerMonth') }}
                               </span>
                             </div>
@@ -445,7 +445,7 @@
                               <div class="flex justify-between text-accent-primary">
                                 <span>{{ t('subscriptionView.previewDiscountLabel') }}:</span>
                                 <span class="font-medium">
-                                  −{{ paymentPreview()!.monthlyDiscount | appCurrency: 'USD'
+                                  −{{ paymentPreview()!.monthlyDiscount | settlement: 'USD'
                                   }}{{ t('subscriptionView.previewPerMonth') }}
                                 </span>
                               </div>
@@ -454,7 +454,7 @@
                               >
                                 <span>{{ t('subscriptionView.previewNetLabel') }}:</span>
                                 <span class="font-semibold text-accent-primary">
-                                  {{ paymentPreview()!.monthlyNet | appCurrency: 'USD'
+                                  {{ paymentPreview()!.monthlyNet | settlement: 'USD'
                                   }}{{ t('subscriptionView.previewPerMonth') }}
                                 </span>
                               </div>
@@ -490,7 +490,7 @@
                                 >{{ t('subscriptionView.previewMonthlyAvg') }}:</span
                               >
                               <span class="font-semibold text-lg"
-                                >{{ paymentPreview()!.perMonth | appCurrency: 'USD'
+                                >{{ paymentPreview()!.perMonth | settlement: 'USD'
                                 }}{{ t('subscriptionView.previewPerMonth') }}</span
                               >
                             </div>

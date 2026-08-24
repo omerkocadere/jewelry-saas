@@ -43,6 +43,18 @@ export interface ValuableQuoteParams {
  * negotiated price gets silently overwritten.</p>
  */
 export interface UnitPriceField {
+  /**
+   * What is in the field right now.
+   *
+   * <p>Read so the par-money pin can notice the field being reset under it. Both dialogs hold their
+   * draft in a `linkedSignal` keyed on `{visible, kind}`, so every open re-seeds the price to null —
+   * and `pricedAtPar` does not change when a lira dialog is closed and opened on lira again. The pin
+   * fired once, at construction, and never again: opening the cash dialog on the shop's own currency
+   * gave a hidden price of null, a line total of 0,00 and a dead "Satırı ekle". It is the commonest
+   * row on the counter.</p>
+   */
+  readonly value: Signal<number | null>;
+
   /** True once the seller has typed in it. A late quote must not wipe a number they negotiated. */
   readonly dirty: Signal<boolean>;
   readonly set: (price: number | null) => void;
@@ -143,8 +155,12 @@ export function injectValuableQuote(
     // Par money is pinned rather than merely hidden, and over a touched field at that: a rate typed
     // against a dollar note would otherwise survive the switch back to lira, on a field that is no
     // longer on screen to correct.
+    //
+    // Reading the value is what makes this a standing invariant rather than a one-shot: it re-arms
+    // the effect against a re-seed, which is how a dialog opening on the shop's own currency used to
+    // land at 0,00 with nothing to press. See `UnitPriceField.value`.
     if (pricedAtPar()) {
-      untracked(() => unitPrice.set(1));
+      if (unitPrice.value() !== 1) untracked(() => unitPrice.set(1));
       return;
     }
 

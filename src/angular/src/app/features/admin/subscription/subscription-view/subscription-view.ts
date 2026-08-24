@@ -41,7 +41,7 @@ import { CreditWallet } from '@features/admin/subscription/subscription-view/cre
 import { CreditWalletStore } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet.store';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
-import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
+import { SettlementPipe } from '@shared/money';
 import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -114,7 +114,7 @@ const AI_PLUS_SLUG = 'ai-plus';
   imports: [
     AppDialog,
     NgTemplateOutlet,
-    AppCurrencyPipe,
+    SettlementPipe,
     SIGNAL_FORM,
     DatePipe,
     ButtonModule,

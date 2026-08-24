@@ -1,18 +1,18 @@
 import {
+  Component,
   computed,
   inject,
   input,
   linkedSignal,
+  LOCALE_ID,
   output,
   signal,
-  Component,
-  LOCALE_ID,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
-import { CustomersService } from '@core/api/customers/customers.service';
 import { CustomerTagsService } from '@core/api/customer-tags/customer-tags.service';
+import { CustomersService } from '@core/api/customers/customers.service';
 import type {
   CategoryMeasurementType,
   CustomerDto,
@@ -24,14 +24,14 @@ import type {
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
-import { lastValueFrom } from 'rxjs';
+import { SETTLEMENT_UNITS } from '@shared/money';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-import { SETTLEMENT_UNITS } from '@shared/valuables/settlement';
+import { lastValueFrom } from 'rxjs';
 
 /** A special-date row while it is being edited: the picker works in `Date`, the API in `DateOnly`. */
 interface DateRow {

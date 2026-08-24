@@ -9,7 +9,7 @@ import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/ui';
 import { SessionStore } from '@core/state';
 import { PageHeader, whatsappUrl } from '@shared/ui';
-import { SettlementPipe } from '@shared/valuables/settlement';
+import { SettlementPipe } from '@shared/money';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';

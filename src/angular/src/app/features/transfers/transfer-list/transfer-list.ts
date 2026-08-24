@@ -14,7 +14,7 @@ import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { GramPipe } from '@shared/pipes/gram.pipe';
+import { GramPipe } from '@shared/money';
 import { EmptyState, FilterPanel, PageHeader, UserName } from '@shared/ui';
 import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
 import { ButtonDirective } from 'primeng/button';

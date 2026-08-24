@@ -160,8 +160,13 @@ export function tenderAsset(line: DraftTender): ValuableRef {
   };
 }
 
-/** A product line is one piece; everything else multiplies out. */
-function lineTotal(line: {
+/**
+ * A product line is one piece; everything else multiplies out. Mirrors the backend exactly.
+ *
+ * Exported because the counter screen prints this per row and had its own copy — the same rounding
+ * written twice, both claiming to mirror the backend, which is two places for one rule to drift from.
+ */
+export function lineTotal(line: {
   productId?: number | null;
   quantity: number;
   unitPrice: number;

@@ -6,7 +6,7 @@ import { CustomersService } from '@core/api/customers/customers.service';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
-import { GramPipe } from '@shared/pipes/gram.pipe';
+import { balanceToneClass, GramPipe, SettlementPipe } from '@shared/money';
 import { StatCard, StatIcon } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -19,9 +19,8 @@ import { CustomerCrmPanel } from './customer-crm-panel/customer-crm-panel';
 import { CustomerEntries } from './customer-entries/customer-entries';
 import { CustomerNotes } from './customer-notes/customer-notes';
 import { CustomerFormDialog } from '../customer-form-dialog/customer-form-dialog';
-import { balanceToneClass, SettlementPipe } from '@shared/valuables/settlement';
 import { whatsappUrl } from '@shared/ui';
-import { PhonePipe } from '@shared/pipes/phone.pipe';
+import { PhonePipe } from '@shared/phone';
 
 type DetailTab = 'notes' | 'entries' | 'crm';
 

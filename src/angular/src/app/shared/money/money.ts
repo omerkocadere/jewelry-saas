@@ -1,0 +1,164 @@
+import { formatNumber } from '@angular/common';
+import type { DisplayCurrency, SettlementUnit } from '@core/api/models';
+import type { FlagOption } from '@shared/types';
+
+/**
+ * Everything this app knows about an amount of money or metal: what the units are, what they are
+ * called, how a figure in one of them is spelled, and what colour a balance is drawn in.
+ *
+ * <p>It was five files in four folders — `pipes/app-currency`, `pipes/gram`, `valuables/settlement`,
+ * `constants/currency` and a namer — because the tree was split by <b>what a thing is</b> (a pipe, a
+ * util, a constant) rather than by <b>what it is about</b>. One subject scattered that way is not a
+ * filing problem: it is how the lira symbol came to be written out by hand in two places, the
+ * two-decimal gram rule in two more, the "is this a number" guard in three, and two independent
+ * `Intl.NumberFormat` caches ended up rendering the two halves of the same table row.</p>
+ *
+ * <p>Pure — no Angular decorators. The bindings live next door in `money.pipe.ts`; callers that build
+ * plain strings rather than template bindings (a valuable namer, a chart label, an input suffix)
+ * reach these directly and get output identical to the pipes'.</p>
+ */
+
+// ── Units ───────────────────────────────────────────────────────────────────
+
+/**
+ * The units a current account can be denominated in, in the order a jeweler thinks of them.
+ *
+ * Mirrors `Domain/Valuables/SettlementUnit.cs`. Kept as an explicit list rather than derived from
+ * the generated enum object so the order is ours: lira first because almost everything settles in
+ * it, gold next because that is the second register a shop actually runs, and the currencies it
+ * merely accepts after.
+ */
+export const SETTLEMENT_UNITS: readonly SettlementUnit[] = [
+  'TRY',
+  'PureGoldGram',
+  'USD',
+  'EUR',
+  'GBP',
+  'PureSilverGram',
+] as const;
+
+/** Grams of fine metal, as opposed to money. */
+const METAL_UNITS = new Set<SettlementUnit>(['PureGoldGram', 'PureSilverGram']);
+
+export function isMetalUnit(unit: SettlementUnit): boolean {
+  return METAL_UNITS.has(unit);
+}
+
+// ── Formatting ──────────────────────────────────────────────────────────────
+
+/**
+ * Metal weights render at exactly two decimals app-wide.
+ *
+ * Exported as the raw `digitsInfo` because a couple of callers feed it to `DecimalPipe` rather than
+ * formatting through {@link formatGrams} — `SummaryCard` picks a format per value kind.
+ */
+export const GRAM_DIGITS_INFO = '1.2-2';
+
+/**
+ * True when a value is a number worth printing.
+ *
+ * <p>Guarded on <i>finite</i>, not merely on NaN: these figures come out of arithmetic over counts
+ * that can be zero, and both formatters render the infinities — `Intl` gives "∞", and a cell reading
+ * "∞ ₺" is worse than one reading nothing. An empty cell is the honest answer for a price, a weight
+ * or a balance that is not one.</p>
+ */
+export function isFiniteAmount(value: number | null | undefined): value is number {
+  return value != null && Number.isFinite(value);
+}
+
+/** Grams of metal: `14,20`. The unit itself is the caller's to append. */
+export function formatGrams(value: number, locale: string): string {
+  return formatNumber(value, locale, GRAM_DIGITS_INFO);
+}
+
+/**
+ * Money renders a row at a time — a basket, a balance list, a day's tenders — so the formatters are
+ * kept rather than rebuilt: constructing one costs ~34µs against ~0.5µs to reuse. The locale is
+ * fixed for the tab (`setLanguage()` reloads) and the app deals in four currencies, so this holds at
+ * most four entries.
+ */
+const FORMATTERS = new Map<string, Intl.NumberFormat>();
+
+function formatter(locale: string, currency: string): Intl.NumberFormat {
+  const key = `${locale}|${currency}`;
+  let cached = FORMATTERS.get(key);
+
+  if (!cached) {
+    cached = new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency,
+      currencyDisplay: 'narrowSymbol',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    FORMATTERS.set(key, cached);
+  }
+
+  return cached;
+}
+
+/**
+ * An amount of money with its symbol, where the locale puts it: `12.450,00 ₺`, `$100.00`.
+ *
+ * <p>`Intl` directly, not `@angular/common`'s `formatCurrency`: the narrow symbol can only be got
+ * from `getCurrencySymbol`, which Angular 22 deprecates with the note "Angular recommends relying on
+ * the `Intl` API for i18n" — as it does for the whole locale-data getter family. Output is identical
+ * either way (checked across the three locales × three currencies).</p>
+ *
+ * <p><b>`currency` must be an ISO 4217 code.</b> `Intl.NumberFormat` throws `RangeError` on anything
+ * else, and thrown inside change detection that tears down the whole view rather than one cell —
+ * which is why callers holding a {@link SettlementUnit} (it spans `PureGoldGram` too) branch on
+ * {@link isMetalUnit} before they get here rather than after.</p>
+ */
+export function formatMoney(value: number, locale: string, currency: string): string {
+  return formatter(locale, currency).format(value);
+}
+
+/**
+ * Just the symbol: `₺`, `$`, `€`, `£`.
+ *
+ * <p>For the places that label a control rather than print a figure — a picker option, the suffix on
+ * a price input. Those two used to carry their own hand-written `{ TRY: '₺', … }` tables, which is a
+ * currency the app can format but cannot label the moment a fifth one is added.</p>
+ *
+ * <p>No locale parameter, unlike {@link formatMoney}: only the <i>placement</i> and the separators
+ * move between locales, not the narrow symbol. Verified for all four units across `tr-TR`, `en-US`
+ * and `de-DE` — identical in every case.</p>
+ */
+export function currencySymbol(currency: DisplayCurrency | SettlementUnit): string {
+  return (
+    formatter('en', currency)
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value ?? currency
+  );
+}
+
+// ── Presentation ────────────────────────────────────────────────────────────
+
+/**
+ * The display currencies a tenant can keep books in, for the pickers that offer the choice.
+ *
+ * The euro carries the EU flag, not a member state's: it borrowed `de` while the asset set had no
+ * `eu`, which labelled the currency as Germany's on the one screen that also shows `de` for the
+ * German *language*.
+ */
+export const CURRENCY_OPTIONS: FlagOption<DisplayCurrency>[] = (
+  [
+    ['TRY', 'tr'],
+    ['USD', 'us'],
+    ['EUR', 'eu'],
+  ] as const
+).map(([value, flagCode]) => ({ label: `${currencySymbol(value)} ${value}`, value, flagCode }));
+
+/**
+ * The colour a balance is drawn in: positive means the customer owes us, which is the one the shop
+ * acts on.
+ *
+ * Colour never carries the meaning by itself — every caller prints the number and, where there is
+ * room, the word. This only makes the debt findable while scanning a list on a phone.
+ */
+export function balanceToneClass(balance: number): string {
+  if (balance > 0) return 'text-accent-error';
+  if (balance < 0) return 'text-accent-success';
+  return 'text-muted-color';
+}

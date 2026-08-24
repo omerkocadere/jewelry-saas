@@ -1,7 +1,7 @@
 import { DecimalPipe, formatNumber } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { formatGrams, GramPipe } from '@shared/pipes/gram.pipe';
+import { formatGrams, GramPipe } from '@shared/money';
 import { EmptyState, UserName } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { CardModule } from 'primeng/card';

@@ -5,7 +5,7 @@ import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
-import { SETTLEMENT_UNITS } from '@shared/valuables/settlement';
+import { SETTLEMENT_UNITS } from '@shared/money';
 import {
   defaultPurity,
   GoldCoinCatalog,

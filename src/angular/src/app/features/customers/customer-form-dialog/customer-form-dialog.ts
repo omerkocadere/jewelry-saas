@@ -13,7 +13,7 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { formatPhone } from '@shared/pipes/phone.pipe';
+import { formatPhone } from '@shared/phone';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';

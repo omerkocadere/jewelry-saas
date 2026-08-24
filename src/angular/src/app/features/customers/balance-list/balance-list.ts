@@ -14,7 +14,7 @@ import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { PhonePipe } from '@shared/pipes/phone.pipe';
+import { PhonePipe } from '@shared/phone';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, PageHeader, whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -23,7 +23,7 @@ import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { balanceToneClass, SETTLEMENT_UNITS, SettlementPipe } from '@shared/valuables/settlement';
+import { balanceToneClass, SETTLEMENT_UNITS, SettlementPipe } from '@shared/money';
 
 interface BalanceFilters {
   /** `null` — what the select's clear button writes — is every account. */
@@ -125,7 +125,6 @@ export class BalanceList {
   protected readonly isEmpty = computed(
     () => this.table.status() !== 'loading' && this.rows().length === 0,
   );
-
 
   protected whatsappFor(phone: string | null | undefined): string | null {
     return phone ? whatsappUrl(phone) : null;

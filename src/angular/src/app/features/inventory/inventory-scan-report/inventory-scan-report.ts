@@ -21,7 +21,7 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { SIGNAL_FORM } from '@shared/forms';
-import { GramPipe } from '@shared/pipes/gram.pipe';
+import { GramPipe } from '@shared/money';
 import { EmptyState, FilterPanel, PageHeader, UserName } from '@shared/ui';
 import {
   getKaratLabel,

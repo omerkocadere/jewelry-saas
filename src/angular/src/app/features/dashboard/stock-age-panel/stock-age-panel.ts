@@ -4,7 +4,7 @@ import type { StaleProductDto, StockAgeBucketDto } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
-import { GramPipe } from '@shared/pipes/gram.pipe';
+import { GramPipe } from '@shared/money';
 import { CardHeader } from '@shared/ui';
 import { CardModule } from 'primeng/card';
 import { MeterGroupModule } from 'primeng/metergroup';

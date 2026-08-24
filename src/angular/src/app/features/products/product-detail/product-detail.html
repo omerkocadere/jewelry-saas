@@ -486,7 +486,7 @@
           <span class="text-color font-light tracking-widest">
             @switch (item.type) {
               @case ('currency') {
-                {{ item.value | appCurrency: item.currencyCode }}
+                {{ item.value | settlement: item.currencyCode }}
                 @if (item.provider) {
                   <span class="text-[9px] text-muted-color ml-1">({{ item.provider }})</span>
                 }
@@ -513,7 +513,7 @@
         {{ t('productDetail.priceLabel') }}
       </p>
       <div class="text-5xl leading-none tracking-wider text-accent-primary">
-        {{ p.price | appCurrency: p.currencyCode }}
+        {{ p.price | settlement: p.currencyCode }}
       </div>
     </div>
 
@@ -549,7 +549,7 @@
             {{ t('productDetail.soldPrice') }}
           </span>
           <span class="text-color font-light tracking-wider">
-            {{ p.soldPrice | appCurrency: p.soldCurrencyCode }}
+            {{ p.soldPrice | settlement: p.soldCurrencyCode }}
           </span>
         </div>
         <div>

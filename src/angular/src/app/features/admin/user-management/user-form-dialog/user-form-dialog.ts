@@ -14,7 +14,7 @@ import { ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { phoneDigits } from '@shared/utils/phone';
+import { phoneDigits } from '@shared/phone';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputMaskDirective } from 'primeng/inputmask';
 import { InputText } from 'primeng/inputtext';

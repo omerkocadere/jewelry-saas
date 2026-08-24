@@ -688,7 +688,7 @@
               <td class="text-right">
                 @if (product.fixedCost !== null && product.fixedCost !== undefined) {
                   <span class="whitespace-nowrap">{{
-                    product.fixedCost | appCurrency: product.fixedCostCurrency
+                    product.fixedCost | settlement: product.fixedCostCurrency
                   }}</span>
                 } @else {
                   <span>—</span>
@@ -704,7 +704,7 @@
                   <span>{{ t('productList.priceError') }}</span>
                 } @else {
                   <span class="whitespace-nowrap">{{
-                    product.price | appCurrency: product.currencyCode
+                    product.price | settlement: product.currencyCode
                   }}</span>
                 }
               </td>
@@ -744,7 +744,7 @@
               <td class="text-right">
                 @if (product.soldPrice) {
                   <span class="whitespace-nowrap">{{
-                    product.soldPrice | appCurrency: product.soldCurrencyCode
+                    product.soldPrice | settlement: product.soldCurrencyCode
                   }}</span>
                 } @else {
                   <span>—</span>
@@ -965,7 +965,7 @@
                       >
                     } @else {
                       <span class="text-base tracking-tight"
-                        >{{ product.price | appCurrency: product.currencyCode }}
+                        >{{ product.price | settlement: product.currencyCode }}
                       </span>
                     }
                   </div>

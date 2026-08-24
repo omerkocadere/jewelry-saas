@@ -19,9 +19,9 @@ import type {
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { PhonePipe } from '@shared/pipes/phone.pipe';
+import { PhonePipe } from '@shared/phone';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
-import { balanceToneClass, SettlementPipe } from '@shared/valuables/settlement';
+import { balanceToneClass, formatMoney, SettlementPipe } from '@shared/money';
 import {
   GoldCoinCatalog,
   isPricedAtPar,
@@ -47,6 +47,7 @@ import {
   isPaymentRail,
   itemAsset,
   kindLabelKey,
+  lineTotal,
   SaleDraft,
   tenderAsset,
   TENDER_ORDER,
@@ -56,6 +57,28 @@ import {
   type DraftItem,
   type DraftTender,
 } from '../shared/sale-draft';
+
+/**
+ * One basket row, with every decision already made.
+ *
+ * <p>Whether a multiplication is worth printing, what a line is counted in, what it comes to — three
+ * rules, and a template holding them would state each one twice, once per basket, and the two copies
+ * would drift. The same shape `SaleDetail` renders the finished fiş with.</p>
+ */
+interface BasketRow {
+  /** Position in its basket — what "remove this row" means. */
+  readonly index: number;
+  readonly label: string;
+  /** The substance under a tender's instrument — "Kart · Türk Lirası". Null on a sell-side row. */
+  readonly sublabel: string | null;
+  /** In the unit the row is counted in: "3 adet", "14,20 gr", "$100,00". */
+  readonly quantity: string;
+  /** The unit price, or null where there is no rate — a lira against a lira is 1. */
+  readonly rate: string | null;
+  readonly total: string;
+  /** Only when a card was split, and only above one month. */
+  readonly instalments: number | null;
+}
 
 /** Which basket the phone is showing. On a desk both are on screen and this only drives the chips. */
 type Basket = 'items' | 'tenders';
@@ -444,42 +467,65 @@ export class PosScreen {
   }
 
   /**
-   * What a sell-side row is counted in — "3 adet", "14,20 gr", "100,00 $".
+   * The two baskets, with every decision already made.
    *
-   * <p>A basket row used to print a bare decimal for both halves of "quantity × price", and the two
-   * halves are routinely different money: a cash line counts the customer's banknotes and is priced
-   * in the shop's. "100,00 × 41,20" is not a row anyone can check.</p>
+   * <p>The template renders these and decides nothing. It used to call four methods per row — what
+   * the quantity is counted in, whether a rate is worth printing, twice over for the two baskets —
+   * and every one of them ran again on every change detection, for figures that only move when a
+   * line is added or dropped. Naming a valuable is not free either: it reaches the coin catalog.</p>
    *
-   * <p>Barcoded stock is one physical piece — that is why {@link lineTotal} ignores its quantity —
-   * so it says 1 and nothing else.</p>
+   * <p>It is also the shape {@link SaleDetail} already uses for the same rows on the fiş it produces,
+   * so the counter and the receipt now decide these three things in one way rather than two.</p>
    */
-  protected itemQuantity(line: DraftItem): string {
-    const asset = itemAsset(line);
+  protected readonly itemRows = computed<BasketRow[]>(() =>
+    this.draft.items().map((line, index) => {
+      const asset = itemAsset(line);
 
-    return asset === null ? '1' : this.namer.quantity(asset, line.quantity);
-  }
+      return {
+        index,
+        label: line.label,
+        sublabel: null,
+        // Barcoded stock is one physical piece — which is why `lineTotal` ignores its quantity.
+        quantity: asset === null ? '1' : this.namer.quantity(asset, line.quantity),
+        rate: this.rateOf(line, asset?.kind ?? null, line.currency),
+        total: this.money(lineTotal(line)),
+        instalments: null,
+      };
+    }),
+  );
 
-  /** The same, for what the till is taking in. A card slip and a wire are both money. */
-  protected tenderQuantity(line: DraftTender): string {
-    return this.namer.quantity(tenderAsset(line), line.quantity);
-  }
+  protected readonly tenderRows = computed<BasketRow[]>(() =>
+    this.draft.tenders().map((line, index) => ({
+      index,
+      // The instrument, then the substance under it: "Kart · Türk Lirası".
+      label: this.t(`sale.tenderKind.${line.tenderKind}`),
+      sublabel: line.label,
+      quantity: this.namer.quantity(tenderAsset(line), line.quantity),
+      rate: this.rateOf(line, tenderValuableKind(line.tenderKind), line.currency),
+      total: this.money(lineTotal(line)),
+      instalments: line.instalments && line.instalments > 1 ? line.instalments : null,
+    })),
+  );
 
   /**
-   * Whether a row has a rate worth printing beside its quantity.
+   * The rate beside a quantity, or null when there is none worth printing.
    *
    * A lira against a lira is 1, every time — see {@link isPricedAtPar}. "1.000,00 ₺ × 1,00 ₺" is the
    * same figure twice with a multiplication sign between them, and it is the commonest row there is.
    */
-  protected itemShowsRate(line: DraftItem): boolean {
-    return line.kind === null || !isPricedAtPar(line.kind, line.currency, this.draft.currency());
+  private rateOf(
+    line: { unitPrice: number },
+    kind: ValuableKind | null,
+    currency: SettlementUnit | null,
+  ): string | null {
+    if (kind !== null && isPricedAtPar(kind, currency, this.draft.currency())) return null;
+
+    return this.money(line.unitPrice);
   }
 
-  protected tenderShowsRate(line: DraftTender): boolean {
-    return !isPricedAtPar(
-      tenderValuableKind(line.tenderKind),
-      line.currency,
-      this.draft.currency(),
-    );
+  /** The document's money — the same rule the `settlement` pipe renders the totals with. */
+  private money(value: number): string {
+    return formatMoney(value, this.locale, this.draft.currency());
   }
 
   /**
@@ -490,18 +536,6 @@ export class PosScreen {
    * picking a name.
    */
   protected readonly balanceTone = balanceToneClass;
-
-  /** A product line is one piece; everything else multiplies out. Mirrors the backend exactly. */
-  protected lineTotal(line: {
-    productId?: number | null;
-    quantity: number;
-    unitPrice: number;
-  }): number {
-    return (
-      Math.round((line.productId != null ? line.unitPrice : line.unitPrice * line.quantity) * 100) /
-      100
-    );
-  }
 
   // ── Completing ───────────────────────────────────────────────────────
   protected readonly isCompleting = signal(false);

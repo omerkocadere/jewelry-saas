@@ -6,7 +6,7 @@ import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { AppDialog } from '@shared/ui';
-import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
+import { CURRENCY_OPTIONS } from '@shared/money';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';

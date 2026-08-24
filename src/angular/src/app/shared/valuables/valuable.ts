@@ -10,7 +10,7 @@ import type {
   ValuableKind,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { formatMoney } from '@shared/valuables/settlement';
+import { formatGrams, formatMoney } from '@shared/money';
 
 /**
  * The kinds a drawer holds, in the order the sales call listed them — scrap first, because it is
@@ -345,6 +345,6 @@ export class ValuableNamer {
       return `${formatNumber(quantity, this.locale, '1.0-0')} ${this.t('valuable.pieces')}`;
     }
 
-    return `${formatNumber(quantity, this.locale, '1.2-2')} ${this.t('valuable.grams')}`;
+    return `${formatGrams(quantity, this.locale)} ${this.t('valuable.grams')}`;
   }
 }

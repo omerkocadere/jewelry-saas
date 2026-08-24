@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import type { InventoryScanProductType, Karat, MetalType } from '@core/api/models';
 import { injectT, LanguageManager } from '@core/i18n';
-import { GramPipe } from '@shared/pipes/gram.pipe';
+import { GramPipe } from '@shared/money';
 import { StatAccent, StatCard, StatIcon } from '@shared/ui';
 import { getKaratNumericValue } from '@shared/utils/product-helpers';
 

@@ -36,8 +36,7 @@ import { ExchangeRateBar } from './exchange-rate-bar/exchange-rate-bar';
 import { ExpandPanel } from './expand-panel/expand-panel';
 import { MAX_MONEY_AMOUNT, PRODUCT_CODE_MAX_LENGTH } from '@core/constants';
 import { SIGNAL_FORM } from '@shared/forms';
-import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { GramPipe } from '@shared/pipes/gram.pipe';
+import { currencySymbol, GramPipe, SettlementPipe } from '@shared/money';
 import {
   EmptyState,
   FilterPanel,
@@ -95,8 +94,6 @@ const DEFAULT_COLUMN_KEYS: string[] = [
   'soldByUserFullName',
   'soldPrice',
 ];
-const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: ' €' };
-
 /**
  * A factory, not a constant: `clear` hands the result straight to the model, so a shared object
  * would let one screen's cleared arrays alias the next one's. `storeId` is a parameter rather than
@@ -133,7 +130,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
 @Component({
   selector: 'app-products-list',
   imports: [
-    AppCurrencyPipe,
+    SettlementPipe,
     GramPipe,
     DatePipe,
     SIGNAL_FORM,
@@ -377,7 +374,9 @@ export class ProductList {
   );
 
   private readonly preferredCurrency = computed(() => this.lookupService.preferredCurrency());
-  readonly soldPriceSuffix = computed(() => CURRENCY_SUFFIX[this.preferredCurrency() ?? ''] ?? '');
+  // The symbol comes from the same place every rendered figure gets it. It was a hand-written
+  // `{ TRY: ' ₺', ... }` table here, which is a currency the app can format but cannot label.
+  readonly soldPriceSuffix = computed(() => ` ${currencySymbol(this.preferredCurrency())}`);
 
   // ── Column visibility toggle ──────────────────────────────────
   readonly selectedColumnKeys = signal<string[]>(this.loadColumnKeys());

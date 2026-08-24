@@ -9,7 +9,7 @@ import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
 import { formatDay } from '@shared/utils/date-range';
 import { PageHeader, StatCard } from '@shared/ui';
-import { SettlementPipe } from '@shared/valuables/settlement';
+import { SettlementPipe } from '@shared/money';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Message } from 'primeng/message';

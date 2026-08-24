@@ -21,7 +21,7 @@ import type {
 import { injectT } from '@core/i18n';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { SettlementPipe } from '@shared/valuables/settlement';
+import { SettlementPipe } from '@shared/money';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import {
   defaultPurity,
@@ -162,6 +162,7 @@ export class TenderDialog {
       quoteIn: this.currency,
     },
     {
+      value: computed(() => this.draft().unitPrice),
       dirty: computed(() => this.tenderForm.unitPrice().dirty()),
       set: (unitPrice) => this.draft.update((draft) => ({ ...draft, unitPrice })),
     },

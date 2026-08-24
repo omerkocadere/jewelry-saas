@@ -8,7 +8,7 @@ import { ReportsService } from '@core/api/reports/reports.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SUPPRESS_ERRORS } from '@core/interceptors';
-import { formatGrams } from '@shared/pipes/gram.pipe';
+import { formatGrams } from '@shared/money';
 import {
   ChartCard,
   ChartCardConfig,

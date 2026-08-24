@@ -57,7 +57,7 @@
                 }
               </div>
             </td>
-            <td class="text-right font-mono">{{ plan.pricePerSeat | appCurrency: 'USD' }}</td>
+            <td class="text-right font-mono">{{ plan.pricePerSeat | settlement: 'USD' }}</td>
             <td class="text-right font-mono">
               @if (plan.defaultProductLimit === null || plan.defaultProductLimit === undefined) {
                 <span class="text-muted-color">{{ t('plans.unlimited') }}</span>

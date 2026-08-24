@@ -1,7 +1,7 @@
 import { formatNumber } from '@angular/common';
 import type { LookupData } from '@core/data/lookup-data';
 import type { TranslateFn } from '@core/i18n';
-import { formatGrams } from '@shared/pipes/gram.pipe';
+import { formatGrams } from '@shared/money';
 import type { SummaryCardData } from '@shared/ui';
 import type { RankingMetric, Totals } from './sales-calendar';
 
