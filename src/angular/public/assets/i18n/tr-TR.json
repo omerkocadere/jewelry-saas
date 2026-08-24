@@ -1524,7 +1524,7 @@
   "sale.itemsTotal": "Kasanın sattığı toplam",
   "sale.ledgerRegister": "Cariye işlenen",
   "sale.lineTotal": "Satır tutarı",
-  "sale.listSubtitle": "Kesilen satış, alım ve karma fişler",
+  "sale.listSubtitle": "Kasanın sattığı, aldığı ve arada kalan",
   "sale.listTitle": "Fişler",
   "sale.loadError": "Fiş yüklenemedi",
   "sale.marketRate": "Piyasa kuru",

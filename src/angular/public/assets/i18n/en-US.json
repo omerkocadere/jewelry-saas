@@ -1524,7 +1524,7 @@
   "sale.itemsTotal": "Total sold",
   "sale.ledgerRegister": "Posted to the account",
   "sale.lineTotal": "Line total",
-  "sale.listSubtitle": "Sale, purchase and mixed documents",
+  "sale.listSubtitle": "What the drawer sold, what it took in, and what is left",
   "sale.listTitle": "Documents",
   "sale.loadError": "Could not load the document",
   "sale.marketRate": "Market rate",

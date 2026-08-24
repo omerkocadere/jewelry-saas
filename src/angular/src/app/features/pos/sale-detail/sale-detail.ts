@@ -4,7 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { SalesService } from '@core/api/sales/sales.service';
 import { CustomersService } from '@core/api/customers/customers.service';
-import type { SaleItemDto, SaleTenderDto } from '@core/api/models';
+import type { DisplayCurrency, ValuableRefDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/ui';
 import { SessionStore } from '@core/state';
@@ -15,6 +15,38 @@ import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
+
+/**
+ * One basket row, with every decision already made.
+ *
+ * <p>The template renders this and decides nothing. Whether a multiplication is worth printing, what
+ * a line is called, which trailing notes it carries — three different rules, and a template holding
+ * them would state each one twice, once per basket, and the two copies would drift.</p>
+ */
+interface SaleLineView {
+  readonly id: number;
+  readonly label: string;
+  /** The substance under a tender's instrument — "Kart · Türk Lirası". Null on an item row. */
+  readonly sublabel: string | null;
+  readonly amount: number;
+  /** `quantity × price`, or null when that product could only ever be the amount itself. */
+  readonly unit: { readonly quantity: number; readonly price: number } | null;
+  /** Fine gold on the line, in grams; null when the line carries none. */
+  readonly pureGold: number | null;
+  /** Taksit and bank name — plain text, printed after the unit price. */
+  readonly notes: readonly string[];
+  /** What the shop keeps after a commission it bore; null when it equals the line amount. */
+  readonly netAmount: number | null;
+}
+
+/** One of the two baskets, ready to render. */
+interface BasketView {
+  readonly key: 'items' | 'tenders';
+  readonly title: string;
+  readonly total: number;
+  readonly emptyMessage: string;
+  readonly lines: readonly SaleLineView[];
+}
 
 /**
  * One fiş, both baskets, and the two things that may still happen to it.
@@ -161,17 +193,88 @@ export class SaleDetail {
     this.document.defaultView?.print();
   }
 
-  /** A product line has no valuable; the snapshot columns name it instead. */
-  protected itemLabel(item: SaleItemDto): string {
-    if (item.asset) return this.namer.label(item.asset);
+  /**
+   * The two baskets, in the order the counter fills them.
+   *
+   * <p>Rendered by one loop rather than two near-identical blocks: what left and what arrived differ
+   * in what they contain, never in how a row is drawn, and a second copy of the markup is a second
+   * place to forget a currency symbol.</p>
+   */
+  protected readonly baskets = computed<BasketView[]>(() => {
+    const sale = this.sale();
+    if (!sale) return [];
 
-    return item.productName
-      ? `${item.productCode} · ${item.productName}`
-      : (item.productCode ?? '');
-  }
+    return [
+      {
+        key: 'items',
+        title: this.t('sale.itemsBasket'),
+        total: sale.itemsTotal,
+        emptyMessage: this.t('sale.itemsEmpty'),
+        lines: sale.items.map((item) => ({
+          id: item.id,
+          // A product carries no valuable; its snapshot columns name it instead.
+          label: item.asset
+            ? this.namer.label(item.asset)
+            : item.productName
+              ? `${item.productCode} · ${item.productName}`
+              : (item.productCode ?? ''),
+          sublabel: null,
+          amount: item.lineTotal,
+          // A Product row is one physical piece — its quantity is fixed at 1, so the × would only
+          // repeat the amount beside it.
+          unit:
+            item.productId !== null
+              ? null
+              : this.unitOf(item.asset, item.quantity, item.unitPrice, sale.currency),
+          pureGold: item.pureGoldGrams > 0 ? item.pureGoldGrams : null,
+          notes: [],
+          netAmount: null,
+        })),
+      },
+      {
+        key: 'tenders',
+        title: this.t('sale.tendersBasket'),
+        total: sale.tendersTotal,
+        emptyMessage: this.t('sale.tendersEmpty'),
+        lines: sale.tenders.map((tender) => ({
+          id: tender.id,
+          // Two axes, both printed: the instrument the seller pressed, then what it is made of.
+          label: this.t(`sale.tenderKind.${tender.tenderKind}`),
+          sublabel: this.namer.label(tender.asset),
+          amount: tender.lineAmount,
+          unit: this.unitOf(tender.asset, tender.quantity, tender.unitPrice, sale.currency),
+          pureGold: tender.pureGoldGrams > 0 ? tender.pureGoldGrams : null,
+          notes: [
+            ...(tender.instalments && tender.instalments > 1
+              ? [`${tender.instalments} ${this.t('sale.instalmentsShort')}`]
+              : []),
+            ...(tender.bankAccountName ? [tender.bankAccountName] : []),
+          ],
+          // Only when it differs: on every line but a shop-borne card commission this would be the
+          // same number printed twice.
+          netAmount: tender.netAmount !== tender.lineAmount ? tender.netAmount : null,
+        })),
+      },
+    ];
+  });
 
-  protected tenderLabel(tender: SaleTenderDto): string {
-    return this.namer.label(tender.asset);
+  /**
+   * `quantity × price`, or null when that multiplication says nothing the amount does not.
+   *
+   * <p><b>Money in the document's own currency has no rate against itself.</b> The field could only
+   * ever read 1,00 — the POS dialog hides it for exactly that reason, and a fiş that printed it
+   * would disagree with the screen that produced it. Foreign cash keeps it: "doları 41'den aldım"
+   * is the entire content of that line.</p>
+   */
+  private unitOf(
+    asset: ValuableRefDto | null,
+    quantity: number,
+    price: number,
+    currency: DisplayCurrency,
+  ): { quantity: number; price: number } | null {
+    const isOwnMoney = asset?.kind === 'Cash' && asset.currency === currency;
+
+    return isOwnMoney ? null : { quantity, price };
   }
 
   /**

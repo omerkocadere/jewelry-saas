@@ -12,20 +12,7 @@
 
   <!-- Filters stack on a phone and spread from `sm` up. A filter row that scrolls sideways is a row
        whose last control nobody reaches. -->
-  <form [formRoot]="filterForm" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-    <p-floatlabel variant="on">
-      <p-select
-        inputId="saleKind"
-        [formField]="filterForm.kind"
-        [options]="kindOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [showClear]="true"
-        fluid
-      />
-      <label for="saleKind">{{ t('sale.kindLabel') }}</label>
-    </p-floatlabel>
-
+  <form [formRoot]="filterForm" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
     <p-floatlabel variant="on">
       <p-select
         inputId="saleStatus"
@@ -69,30 +56,35 @@
           [routerLink]="['/sales', sale.id]"
           class="bg-content border-surface rounded-border hover:bg-highlight flex flex-col gap-2 border p-3"
         >
-          <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <p class="truncate font-medium tabular-nums">{{ sale.documentNo }}</p>
-              <p class="text-muted-color truncate text-sm">
+              <p class="truncate text-lg font-semibold tabular-nums">{{ sale.documentNo }}</p>
+              <p class="text-muted-color truncate text-base">
                 {{ sale.customerName ?? t('sale.walkIn') }}
               </p>
             </div>
 
-            <!-- What the fiş left between the two of them. The figure this list is scanned for. -->
+            <!-- What the fiş left between the two of them. The figure this list is scanned for.
+
+                 `settlement`, never a bare `number`: a fiş carries the currency it was written in,
+                 and a lira amount and a dollar amount look identical without their symbol. The two
+                 totals underneath get it too — they are the same money and would otherwise read as
+                 a different, unitless quantity. -->
             <div class="shrink-0 text-right">
               <p
-                class="text-lg font-semibold tabular-nums"
-                [class]="residualTone(sale.currentAccountAmount)"
+                class="text-2xl font-bold tabular-nums"
+                [class]="balanceTone(sale.currentAccountAmount)"
               >
-                {{ sale.currentAccountAmount | number: '1.2-2' }}
+                {{ sale.currentAccountAmount | settlement: sale.currency }}
               </p>
-              <p class="text-muted-color text-xs tabular-nums">
-                {{ sale.itemsTotal | number: '1.2-2' }} / {{ sale.tendersTotal | number: '1.2-2' }}
+              <p class="text-muted-color text-sm tabular-nums">
+                {{ sale.itemsTotal | settlement: sale.currency }} /
+                {{ sale.tendersTotal | settlement: sale.currency }}
               </p>
             </div>
           </div>
 
           <div class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-            <p-tag [value]="t('sale.kind.' + sale.kind)" severity="secondary" />
             @if (sale.status === 'Cancelled') {
               <p-tag [value]="t('sale.status.Cancelled')" severity="danger" />
             }
@@ -100,13 +92,6 @@
             <span aria-hidden="true">·</span>
             <span class="truncate">{{ sale.vaultName }}</span>
 
-            @if (sale.pureGoldIn > 0 || sale.pureGoldOut > 0) {
-              <span aria-hidden="true">·</span>
-              <span class="tabular-nums">
-                {{ t('sale.pureGoldShort') }}
-                {{ sale.pureGoldIn - sale.pureGoldOut | number: '1.2-2' }}
-              </span>
-            }
           </div>
         </a>
       </li>

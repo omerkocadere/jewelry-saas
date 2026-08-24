@@ -1524,7 +1524,7 @@
   "sale.itemsTotal": "Summe verkauft",
   "sale.ledgerRegister": "Auf das Konto gebucht",
   "sale.lineTotal": "Positionssumme",
-  "sale.listSubtitle": "Verkaufs-, Ankaufs- und gemischte Belege",
+  "sale.listSubtitle": "Was die Kasse verkauft und angenommen hat, und was bleibt",
   "sale.listTitle": "Belege",
   "sale.loadError": "Beleg konnte nicht geladen werden",
   "sale.marketRate": "Marktkurs",

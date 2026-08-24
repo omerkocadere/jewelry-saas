@@ -32,16 +32,15 @@
     </app-page-header>
 
     <div class="flex flex-wrap items-center gap-2">
-      <p-tag [value]="t('sale.kind.' + s.kind)" severity="secondary" />
       @if (s.status === 'Cancelled') {
         <p-tag [value]="t('sale.status.Cancelled')" severity="danger" />
       } @else {
         <p-tag [value]="t('sale.status.Completed')" severity="success" />
       }
-      <span class="text-muted-color text-sm">{{ s.occurredAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+      <span class="text-muted-color text-base">{{ s.occurredAt | date: 'dd.MM.yyyy HH:mm' }}</span>
 
       @if (s.customerId) {
-        <a [routerLink]="['/customers', s.customerId]" class="text-primary truncate text-sm">
+        <a [routerLink]="['/customers', s.customerId]" class="text-primary truncate text-base">
           {{ s.customerName }}
         </a>
       }
@@ -59,96 +58,81 @@
     }
 
     <!-- The two baskets stay apart at every width: what left and what arrived is the only
-         distinction this document exists to record. -->
+         distinction this document exists to record. Stacked on a phone, side by side from `lg` —
+         a row is a name, a small multiplication and an amount, and three of those never needed
+         two columns on a 375 px screen. -->
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <section
-        class="bg-content border-surface rounded-border flex flex-col gap-2 border p-4"
-        [attr.aria-label]="t('sale.itemsBasket')"
-      >
-        <header class="flex items-baseline justify-between gap-2">
-          <h2 class="text-lg font-semibold">{{ t('sale.itemsBasket') }}</h2>
-          <span class="font-semibold tabular-nums">{{ s.itemsTotal | number: '1.2-2' }}</span>
-        </header>
+      @for (basket of baskets(); track basket.key) {
+        <section
+          class="bg-content border-surface rounded-border flex flex-col gap-2 border p-4"
+          [attr.aria-label]="basket.title"
+        >
+          <header class="flex items-baseline justify-between gap-2">
+            <h2 class="text-lg font-semibold">{{ basket.title }}</h2>
+            <span class="text-lg font-semibold tabular-nums">
+              {{ basket.total | settlement: s.currency }}
+            </span>
+          </header>
 
-        @if (!s.items.length) {
-          <p class="text-muted-color py-2 text-center text-sm">{{ t('sale.itemsEmpty') }}</p>
-        }
-
-        <ul class="flex flex-col">
-          @for (item of s.items; track item.id) {
-            <li class="border-surface flex items-start gap-2 border-b py-2 last:border-b-0">
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-medium">{{ itemLabel(item) }}</p>
-                <p class="text-muted-color text-xs tabular-nums">
-                  {{ item.quantity | number: '1.0-2' }} × {{ item.unitPrice | number: '1.2-2' }}
-                  @if (item.pureGoldGrams > 0) {
-                    · {{ t('sale.pureGoldShort') }} {{ item.pureGoldGrams | number: '1.2-3' }}
-                  }
-                </p>
-              </div>
-              <span class="shrink-0 text-sm font-semibold tabular-nums">{{
-                item.lineTotal | number: '1.2-2'
-              }}</span>
-            </li>
+          @if (!basket.lines.length) {
+            <p class="text-muted-color py-2 text-center text-sm">{{ basket.emptyMessage }}</p>
           }
-        </ul>
-      </section>
 
-      <section
-        class="bg-content border-surface rounded-border flex flex-col gap-2 border p-4"
-        [attr.aria-label]="t('sale.tendersBasket')"
-      >
-        <header class="flex items-baseline justify-between gap-2">
-          <h2 class="text-lg font-semibold">{{ t('sale.tendersBasket') }}</h2>
-          <span class="font-semibold tabular-nums">{{ s.tendersTotal | number: '1.2-2' }}</span>
-        </header>
-
-        @if (!s.tenders.length) {
-          <p class="text-muted-color py-2 text-center text-sm">{{ t('sale.tendersEmpty') }}</p>
-        }
-
-        <ul class="flex flex-col">
-          @for (tender of s.tenders; track tender.id) {
-            <li class="border-surface flex items-start gap-2 border-b py-2 last:border-b-0">
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-medium">
-                  {{ t('sale.tenderKind.' + tender.tenderKind) }}
-                  <span class="text-muted-color font-normal">· {{ tenderLabel(tender) }}</span>
-                </p>
-                <p class="text-muted-color text-xs tabular-nums">
-                  {{ tender.quantity | number: '1.0-2' }} × {{ tender.unitPrice | number: '1.2-2' }}
-                  @if (tender.instalments && tender.instalments > 1) {
-                    · {{ tender.instalments }} {{ t('sale.instalmentsShort') }}
-                  }
-                  @if (tender.bankAccountName) {
-                    · {{ tender.bankAccountName }}
-                  }
-                </p>
-
-                <!-- Only shown when it differs: on every line but a shop-borne card commission it
-                     would be the same number printed twice. -->
-                @if (tender.netAmount !== tender.lineAmount) {
-                  <p class="text-muted-color text-xs tabular-nums">
-                    {{ t('sale.netAfterCommission') }}: {{ tender.netAmount | number: '1.2-2' }}
+          <ul class="flex flex-col">
+            @for (line of basket.lines; track line.id) {
+              <li class="border-surface flex items-start gap-3 border-b py-2 last:border-b-0">
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-base font-medium">
+                    {{ line.label }}
+                    @if (line.sublabel) {
+                      <span class="text-muted-color font-normal">· {{ line.sublabel }}</span>
+                    }
                   </p>
-                }
-              </div>
-              <span class="shrink-0 text-sm font-semibold tabular-nums">{{
-                tender.lineAmount | number: '1.2-2'
-              }}</span>
-            </li>
-          }
-        </ul>
-      </section>
+
+                  <!-- Everything under the name is muted and one step down: it explains the amount
+                       on the right, it is not a second amount. -->
+                  <p class="text-muted-color text-sm tabular-nums">
+                    @if (line.unit; as unit) {
+                      {{ unit.quantity | number: '1.0-2' }} ×
+                      {{ unit.price | settlement: s.currency }}
+                    }
+                    @if (line.pureGold; as pureGold) {
+                      @if (line.unit) {
+                        ·
+                      }
+                      {{ t('sale.pureGoldShort') }} {{ pureGold | number: '1.2-3' }}
+                      {{ t('valuable.grams') }}
+                    }
+                    @for (note of line.notes; track note) {
+                      · {{ note }}
+                    }
+                  </p>
+
+                  @if (line.netAmount !== null) {
+                    <p class="text-muted-color text-sm tabular-nums">
+                      {{ t('sale.netAfterCommission') }}:
+                      {{ line.netAmount | settlement: s.currency }}
+                    </p>
+                  }
+                </div>
+
+                <span class="shrink-0 text-base font-semibold tabular-nums">
+                  {{ line.amount | settlement: s.currency }}
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
     </div>
 
     <!-- The three numbers the whole document reduces to, plus the metal that actually moved. -->
     <section class="bg-content border-surface rounded-border flex flex-col gap-2 border p-4">
-      <div class="flex items-baseline justify-between gap-3 text-sm">
+      <div class="flex items-baseline justify-between gap-3 text-base">
         <span class="text-muted-color">{{ t('sale.itemsTotal') }}</span>
         <span class="tabular-nums">{{ s.itemsTotal | settlement: s.currency }}</span>
       </div>
-      <div class="flex items-baseline justify-between gap-3 text-sm">
+      <div class="flex items-baseline justify-between gap-3 text-base">
         <span class="text-muted-color">{{ t('sale.tendersTotal') }}</span>
         <span class="tabular-nums">{{ s.tendersTotal | settlement: s.currency }}</span>
       </div>
@@ -163,7 +147,7 @@
           }
         </div>
         <span
-          class="shrink-0 text-xl font-semibold tabular-nums"
+          class="shrink-0 text-2xl font-bold tabular-nums"
           [class.text-accent-error]="s.currentAccountAmount > 0"
           [class.text-accent-success]="s.currentAccountAmount < 0"
         >
@@ -179,17 +163,17 @@
             <span class="font-medium">{{ t('sale.ledgerRegister') }}</span>
             @if (metal.rate) {
               <p class="text-muted-color text-sm tabular-nums">
-                {{ t('sale.rateUsed') }} {{ metal.rate | number: '1.2-2' }}
+                {{ t('sale.rateUsed') }} {{ metal.rate | settlement: s.currency }}
               </p>
             }
           </div>
-          <span class="shrink-0 text-xl font-semibold tabular-nums">
+          <span class="shrink-0 text-2xl font-bold tabular-nums">
             {{ metal.amount | settlement: metal.unit }}
           </span>
         </div>
       }
 
-      <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2 text-sm">
+      <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2 text-base">
         <span class="text-muted-color">{{ t('sale.pureGold') }}</span>
         <span class="tabular-nums">
           +{{ s.pureGoldIn | number: '1.2-3' }} / −{{ s.pureGoldOut | number: '1.2-3' }}
