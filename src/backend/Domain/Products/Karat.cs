@@ -74,6 +74,16 @@ public static class KaratFineness
         Karat.Karat24
     );
 
+    /// <summary>
+    /// The hallmarks a stamped bar (gram altın) may be held at — the subset of <see cref="GoldKarats"/>
+    /// the provider quotes a direct market price for (<c>GRAM_ALTIN</c> / <c>AYAR_22</c> /
+    /// <c>AYAR_14</c>; see <c>docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md</c>). Scrap keeps the full
+    /// set — the shop's own milyem prices any hallmark — but a bar has nothing to price 8K/10K/18K/21K
+    /// at: the market prints no bar quote for them, and deriving one by fineness ratio was the exact
+    /// discount-nobody-agreed-to bug <see cref="ValuationMath.Bullion"/> exists to avoid.
+    /// </summary>
+    public static readonly FrozenSet<Karat> GoldBarKarats = FrozenSet.Create(Karat.Karat14, Karat.Karat22, Karat.Karat24);
+
     public static readonly FrozenSet<Karat> SilverKarats = FrozenSet.Create(
         Karat.Silver800,
         Karat.Silver835,
