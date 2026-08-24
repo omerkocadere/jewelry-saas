@@ -23,12 +23,12 @@ import { PhonePipe } from '@shared/phone';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { balanceToneClass, formatMoney, SettlementPipe } from '@shared/money';
 import {
+  GIVEN_VALUABLE_KINDS,
   GoldCoinCatalog,
   isPricedAtPar,
   kindIcon,
   kindTone,
   ValuableNamer,
-  VALUABLE_KINDS,
 } from '@shared/valuables/valuable';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
@@ -162,31 +162,13 @@ export class PosScreen {
   protected readonly isAdmin = inject(SessionStore).isTenantAdmin;
 
   /**
-   * The seven tender buttons, A–Z by the label the seller is actually reading.
+   * The giving grid — what the drawer hands over — with anything it is out of greyed rather than
+   * merely refused later.
    *
-   * <p>Sorted here rather than reordering {@link TENDER_ORDER}, because "alphabetical" is a different
-   * order in each of the three languages — "Nakit" sits sixth in Turkish and "Cash" first in English.
-   * A static array can only be alphabetical in one of them; collating the translated strings is
-   * alphabetical in whichever is on screen.</p>
-   *
-   * <p><code>localeCompare</code> with the app's locale, not a bare <code>&lt;</code>: Turkish orders
-   * ç, ğ, ı, ö, ş, ü after their bare forms rather than after z, so codepoint order would put "Çeyrek"
-   * past every unaccented word.</p>
-   */
-  /**
-   * The two button grids — the same substances, in the same words, in the same order.
-   *
-   * <p><b>Substances first, then the rails.</b> Both lists are collated A–Z on the label the screen
-   * actually shows, and Kart and Havale are appended after rather than sorted in among them. That is
-   * what makes the tender basket's first five buttons the items basket's five, position for
-   * position: a seller who has learned where Hurda sits does not hunt for it on the other side.</p>
-   *
-   * <p>Collated rather than sorted on the source lists: alphabetical is a different order in each
-   * language, and `localeCompare` puts ç, ğ, ı, ö, ş, ü beside their bare forms the way a Turkish
-   * reader expects rather than after z.</p>
-   */
-  /**
-   * The sell grid, with anything the drawer is out of greyed rather than merely refused later.
+   * <p><b>Four buttons, not six.</b> {@link GIVEN_VALUABLE_KINDS} drops the two hurdas: a shop takes
+   * scrap in and never hands it back, so those buttons were a tap that could only end in a dialog
+   * nobody wanted. The taking grid still carries both, which is the one place the two grids
+   * deliberately differ — everything the drawer gives, it can also take.</p>
    *
    * <p>The coarsest of the three gates, and the first one a seller meets: a kind is closed off only
    * when every row under it is empty, because pressing it would otherwise open a dialog whose every
@@ -197,13 +179,29 @@ export class PosScreen {
     const stocked = kindsInStock(this.activeVault(), this.draft.items());
 
     return this.sortByLabel(
-      VALUABLE_KINDS.map((value) => ({
+      GIVEN_VALUABLE_KINDS.map((value) => ({
         ...this.toButton(value, `${kindIcon(value)} ${kindTone(value)}`),
         disabled: !stocked.has(value),
       })),
     );
   });
 
+  /**
+   * The eight tender buttons: substances A–Z, then the two rails.
+   *
+   * <p><b>Substances first, then the rails.</b> Kart and Havale are appended rather than sorted in
+   * among the metals, so the row a seller reaches for over-the-counter value stays contiguous and the
+   * kinds this grid shares with the giving one keep the same relative order in both.</p>
+   *
+   * <p>Collated here rather than reordering {@link TENDER_ORDER}, because "alphabetical" is a
+   * different order in each of the three languages — "Nakit" sits sixth in Turkish and "Cash" first
+   * in English. A static array can only be alphabetical in one of them; collating the translated
+   * strings is alphabetical in whichever is on screen.</p>
+   *
+   * <p><code>localeCompare</code> with the app's locale, not a bare <code>&lt;</code>: Turkish orders
+   * ç, ğ, ı, ö, ş, ü after their bare forms rather than after z, so codepoint order would put "Çeyrek"
+   * past every unaccented word.</p>
+   */
   protected readonly tenderButtons = computed<KindButton<TenderKind>[]>(() => {
     const buttons = TENDER_ORDER.map((value) =>
       this.toButton(value, `${tenderIcon(value)} ${tenderTone(value)}`),

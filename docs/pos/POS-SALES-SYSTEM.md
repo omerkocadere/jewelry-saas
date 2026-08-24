@@ -127,9 +127,14 @@ negotiated, and a feed being down must not stop a sale.
 The two baskets are the same list of substances read in two directions, so they share their
 vocabulary, their buttons and their pricing:
 
-- **One grid** (`KindButtons`) — the sell side offers every `ValuableKind`, the buy side adds the two
-  payment rails (Kart, Havale) **after** them rather than sorted in among them, so the tender basket's
-  first buttons sit exactly where the items basket's do.
+- **One grid** (`KindButtons`) — the giving side offers `GIVEN_VALUABLE_KINDS`, the taking side every
+  `ValuableKind` plus the two payment rails (Kart, Havale) **after** them rather than sorted in among
+  them, so the substances the two sides share keep the same relative order.
+- **Hurda is taken, never given.** `GIVEN_VALUABLE_KINDS` is `VALUABLE_KINDS` less ScrapGold and
+  ScrapSilver: a shop takes scrap in to melt it and does not hand it back over the counter, so those
+  two buttons could only ever open a dialog nobody wanted. It still leaves a drawer — to a refinery or
+  another branch — as a `Withdrawal` or a `TransferOut`, so nothing is trapped by the shorter list.
+  This is the one place the two grids deliberately differ.
 - **One name per substance** (`kindLabelKey`) — a drawer of hurda gümüş cannot be called one thing on
   one side of the counter and another on the other.
 - **One shape per substance, one tone per metal** (`kindIcon` + `kindTone`, and the rails' own pair in

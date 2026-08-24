@@ -28,6 +28,27 @@ export const VALUABLE_KINDS: readonly ValuableKind[] = [
   'SilverBar',
 ] as const;
 
+/** True when the kind is scrap — metal taken by weight to be melted, not an object with a price. */
+function isScrap(kind: ValuableKind): boolean {
+  return kind === 'ScrapGold' || kind === 'ScrapSilver';
+}
+
+/**
+ * The kinds a drawer hands over the counter — {@link VALUABLE_KINDS} less the two scraps.
+ *
+ * <p><b>Hurda only ever moves one way at a till.</b> A shop takes scrap in to melt it; it does not
+ * hand scrap back to a customer, so the two buttons that offered it on the giving side could only
+ * ever open a dialog nobody wanted. The taking side keeps both — that is where hurda belongs, and it
+ * is the substance that walks in the door most.</p>
+ *
+ * <p>Scrap still leaves a drawer, just never through a fiş: it goes to a refinery or another branch
+ * as a withdrawal or a transfer, which is what those movement types are for. Nothing is trapped by
+ * this list.</p>
+ */
+export const GIVEN_VALUABLE_KINDS: readonly ValuableKind[] = VALUABLE_KINDS.filter(
+  (kind) => !isScrap(kind),
+);
+
 /** The karats each metal kind may be held at. Mirrors `KaratFineness.GoldKarats` / `SilverKarats`. */
 export const GOLD_KARATS: readonly Karat[] = [
   '8K',
