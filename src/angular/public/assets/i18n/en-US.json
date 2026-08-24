@@ -466,6 +466,7 @@
   "customer.address": "Address",
   "customer.allNotesShown": "All conversations shown.",
   "customer.allShown": "All customers shown.",
+  "customer.balanceState.All": "All accounts",
   "customer.balanceState.Creditor": "We owe",
   "customer.balanceState.Debtor": "Owes us",
   "customer.balanceState.Settled": "Settled",

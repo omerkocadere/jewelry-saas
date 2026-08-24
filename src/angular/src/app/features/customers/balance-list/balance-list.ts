@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
@@ -25,14 +26,13 @@ import { Tag } from 'primeng/tag';
 import { balanceToneClass, SETTLEMENT_UNITS, SettlementPipe } from '@shared/valuables/settlement';
 
 interface BalanceFilters {
-  agedUnit: SettlementUnit;
-  balanceState: CustomerBalanceFilter;
+  /** `null` — what the select's clear button writes — is every account. */
+  balanceState: CustomerBalanceFilter | null;
   searchTerm: string;
 }
 
 const defaults = (): BalanceFilters => ({
-  agedUnit: 'TRY',
-  balanceState: 'Debtor',
+  balanceState: null,
   searchTerm: '',
 });
 
@@ -64,6 +64,7 @@ const defaults = (): BalanceFilters => ({
     InfiniteScrollFooter,
     SettlementPipe,
     PhonePipe,
+    FormsModule,
     SIGNAL_FORM,
   ],
   providers: [TableState],
@@ -79,12 +80,21 @@ export class BalanceList {
   private readonly filters = signal<BalanceFilters>(defaults());
   protected readonly filterForm = form(this.filters);
 
+  /**
+   * Which register the ageing columns describe — a view mode, not a filter: it changes what the
+   * numbers mean, never which rows come back. Held outside {@link filters} so the panel's badge and
+   * its Clear button count only what actually narrows the list, and so clearing the filters does not
+   * throw away the register the user is reading. `params` reads it, which is all it takes to refetch.
+   */
+  protected readonly agedUnit = signal<SettlementUnit>('TRY');
+
   protected readonly balanceTone = balanceToneClass;
 
   protected readonly unitOptions = computed(() =>
     SETTLEMENT_UNITS.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
   );
 
+  /** Three narrowings; clearing the select (its placeholder) is the fourth choice — all of them. */
   protected readonly stateOptions = computed(() =>
     (['Debtor', 'Creditor', 'Settled'] as CustomerBalanceFilter[]).map((value) => ({
       value,
@@ -100,7 +110,7 @@ export class BalanceList {
         clear: () => this.filters.set(defaults()),
         params: (f, page): GetBalancesParams => ({
           ...page,
-          AgedUnit: f.agedUnit,
+          AgedUnit: this.agedUnit(),
           BalanceState: f.balanceState,
           SearchTerm: f.searchTerm || undefined,
         }),
@@ -116,8 +126,6 @@ export class BalanceList {
     () => this.table.status() !== 'loading' && this.rows().length === 0,
   );
 
-  /** The unit the ageing columns describe, for the column headings and the card caption. */
-  protected readonly agedUnit = computed(() => this.filters().agedUnit);
 
   protected whatsappFor(phone: string | null | undefined): string | null {
     return phone ? whatsappUrl(phone) : null;

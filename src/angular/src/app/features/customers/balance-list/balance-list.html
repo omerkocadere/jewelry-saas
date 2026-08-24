@@ -2,8 +2,10 @@
   <app-page-header [title]="t('currentAccount.title')" [subtitle]="t('currentAccount.subtitle')" />
 
   <app-filter-panel>
-    <form [formRoot]="filterForm">
-      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      <!-- `contents` so the form disappears from the layout and its two fields sit in the grid
+           alongside the unit select, which is not a filter and so is not in the form. -->
+      <form [formRoot]="filterForm" class="contents">
         <input
           pInputText
           type="search"
@@ -13,25 +15,30 @@
           [placeholder]="t('customer.searchPlaceholder')"
         />
 
+        <!-- Cleared is the default and means every account. The placeholder says so, which is why
+             there is no fourth option in the list. -->
         <p-select
           [formField]="filterForm.balanceState"
           [options]="stateOptions()"
           optionLabel="label"
           optionValue="value"
           [ariaLabel]="t('customer.balanceStateFilter')"
+          [placeholder]="t('customer.balanceState.All')"
+          [showClear]="true"
           fluid
         />
+      </form>
 
-        <p-select
-          [formField]="filterForm.agedUnit"
-          [options]="unitOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [ariaLabel]="t('currentAccount.agedUnit')"
-          fluid
-        />
-      </div>
-    </form>
+      <!-- Picks the register the ageing columns are counted in; it never removes a row. -->
+      <p-select
+        [(ngModel)]="agedUnit"
+        [options]="unitOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [ariaLabel]="t('currentAccount.agedUnit')"
+        fluid
+      />
+    </div>
   </app-filter-panel>
 
   @if (table.status() === 'error') {

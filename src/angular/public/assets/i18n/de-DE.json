@@ -466,6 +466,7 @@
   "customer.address": "Adresse",
   "customer.allNotesShown": "Alle Gespräche angezeigt.",
   "customer.allShown": "Alle Kunden angezeigt.",
+  "customer.balanceState.All": "Alle Konten",
   "customer.balanceState.Creditor": "Gläubiger",
   "customer.balanceState.Debtor": "Schuldner",
   "customer.balanceState.Settled": "Ausgeglichen",

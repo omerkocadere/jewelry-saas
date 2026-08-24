@@ -1,4 +1,4 @@
-using KuyumSmart.Application.CurrentAccounts.Common;
+﻿using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Valuables;
@@ -28,7 +28,11 @@ public sealed record GetCurrentAccountBalancesQuery
     /// </remarks>
     public SettlementUnit? AgedUnit { get; init; }
 
-    /// <summary>Defaults to debtors — nobody opens this screen to look at settled customers.</summary>
+    /// <summary>
+    /// Unset means the whole book — every account, whatever it owes. Narrowing to debtors is the
+    /// screen's usual errand but not its only one: a shop reconciling asks who is in credit, and a
+    /// default that hid them made an empty table look like missing data.
+    /// </summary>
     /// <inheritdoc cref="AgedUnit" path="/remarks"/>
     public CustomerBalanceFilter? BalanceState { get; init; }
 }
@@ -43,7 +47,7 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
     {
         var term = request.SearchTerm?.Trim();
         var agedUnit = request.AgedUnit ?? SettlementUnit.TRY;
-        var balanceState = request.BalanceState ?? CustomerBalanceFilter.Debtor;
+        var balanceState = request.BalanceState;
 
         var query = context
             .CurrentAccounts.WhereIf(term, a => a.Customer!.FullName.Contains(term!))
