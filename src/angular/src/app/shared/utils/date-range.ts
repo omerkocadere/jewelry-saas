@@ -21,6 +21,18 @@ export function completeRangeOnly(range: DateRange | undefined): DateRange {
   return isCompleteRange(range) ? range : null;
 }
 
+/**
+ * A picked day as `yyyy-MM-dd` — the day the jeweler pointed at, read off the clock they picked it
+ * on.
+ *
+ * <p>Never `toISOString()`. A `Date` is an instant, and the instant behind local midnight is 21:00
+ * the day before at UTC+3; any backend that then takes its *date* lands a day early. Sending the
+ * calendar day itself leaves nothing to slip.</p>
+ */
+export function formatDay(date: Date | null | undefined): string | undefined {
+  return date ? format(date, 'yyyy-MM-dd') : undefined;
+}
+
 /** `{ after, before }` as `yyyy-MM-dd`, or undefined while the range is incomplete. */
 export function formatRange(
   range: DateRange | undefined,

@@ -15,16 +15,31 @@ namespace KuyumSmart.Application.Sales.GetSalesSummary;
 /// <c>VaultMovement</c> — the money is at the bank, not in the çekmece, and booking it as drawer cash
 /// would inflate every morning count by exactly the card total. So the split comes off the documents,
 /// which is why <c>SaleDocuments</c> carries an index on <c>(VaultId, OccurredAt)</c>.</para>
+///
+/// <para>Selects through <see cref="ISaleFilter"/> like the list and the export, so the three cannot
+/// disagree about which fişler a day holds — the summary totalling rows the list does not show is the
+/// one bug this screen must never have.</para>
 /// </remarks>
-public sealed record GetSalesSummaryQuery : IQuery<SalesSummaryDto>, ITenantScoped
+public sealed record GetSalesSummaryQuery : IQuery<SalesSummaryDto>, ITenantScoped, ISaleFilter
 {
     public int? VaultId { get; init; }
 
-    /// <summary>Inclusive. Defaults to today when the caller sends neither bound.</summary>
-    public DateTimeOffset? From { get; init; }
+    /// <inheritdoc cref="ISaleFilter.From" />
+    /// <remarks>Falls back to today, as does <see cref="To"/> — a bare call answers for the day.</remarks>
+    public DateOnly? From { get; init; }
 
-    /// <summary>Inclusive to the end of that day.</summary>
-    public DateTimeOffset? To { get; init; }
+    /// <inheritdoc cref="ISaleFilter.To" />
+    /// <remarks><inheritdoc cref="From" path="/remarks" /></remarks>
+    public DateOnly? To { get; init; }
+
+    /// <summary>
+    /// Takings, so a cancelled fiş is not netted off — it is not counted at all. A day whose takings
+    /// and reversals both show reads as twice the business that happened.
+    /// </summary>
+    SaleDocumentStatus? ISaleFilter.Status => SaleDocumentStatus.Completed;
+
+    /// <summary>Never narrowed to one customer: the question is what the drawer took, from anyone.</summary>
+    int? ISaleFilter.CustomerId => null;
 }
 
 internal sealed class GetSalesSummaryQueryHandler(
@@ -38,12 +53,13 @@ internal sealed class GetSalesSummaryQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var today = timeProvider.GetUtcNow();
-        var from = (request.From ?? today).Date;
+        var today = timeProvider.GetUtcToday();
+        var from = request.From ?? today;
+        var to = request.To ?? today;
 
-        // Exclusive upper bound over a full day: the client sends midnight, and a fiş at 14:00 on the
-        // last day of the range belongs in it.
-        var toExclusive = (request.To ?? today).Date.AddDays(1);
+        // Defaulted rather than left open: an omitted bound reads as "the day", and an unbounded
+        // aggregate over every fiş the shop ever wrote is not what anyone asking meant.
+        var filter = request with { From = from, To = to };
 
         var reachable = await context
             .Vaults.AsNoTracking()
@@ -51,17 +67,7 @@ internal sealed class GetSalesSummaryQueryHandler(
             .Select(v => v.Id)
             .ToListAsync(cancellationToken);
 
-        var documents = context
-            .SaleDocuments.AsNoTracking()
-            // Cancelled fişler are excluded rather than netted: a day whose takings and reversals both
-            // show reads as twice the business that happened.
-            .Where(d =>
-                d.Status == SaleDocumentStatus.Completed
-                && reachable.Contains(d.VaultId)
-                && d.OccurredAt >= from
-                && d.OccurredAt < toExclusive
-            )
-            .WhereIf(request.VaultId, d => d.VaultId == request.VaultId!.Value);
+        var documents = context.SaleDocuments.AsNoTracking().ApplySaleFilters(filter, reachable);
 
         var totals = await documents
             .GroupBy(_ => 1)
@@ -100,7 +106,7 @@ internal sealed class GetSalesSummaryQueryHandler(
         return Result.Success(
             new SalesSummaryDto(
                 from,
-                toExclusive.AddDays(-1),
+                to,
                 totals?.DocumentCount ?? 0,
                 totals?.ItemsTotal ?? 0m,
                 totals?.TendersTotal ?? 0m,

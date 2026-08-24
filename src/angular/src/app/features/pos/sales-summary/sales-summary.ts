@@ -7,6 +7,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
+import { formatDay } from '@shared/utils/date-range';
 import { PageHeader, StatCard } from '@shared/ui';
 import { SettlementPipe } from '@shared/valuables/settlement';
 import { DatePicker } from 'primeng/datepicker';
@@ -51,9 +52,7 @@ export class SalesSummary {
   // A factory, not a constant: `clear` would hand its result straight to the model, and a shared
   // object would let one visit's dates alias the next one's.
   private static today() {
-    const now = new Date();
-
-    return { vaultId: null as number | null, from: now, to: now };
+    return { vaultId: null as number | null, from: new Date(), to: new Date() };
   }
 
   private readonly criteria = signal(SalesSummary.today());
@@ -81,8 +80,8 @@ export class SalesSummary {
     stream: ({ params }) =>
       this.api.getSummary({
         VaultId: params.vaultId ?? undefined,
-        From: params.from?.toISOString(),
-        To: params.to?.toISOString(),
+        From: formatDay(params.from),
+        To: formatDay(params.to),
       } satisfies GetSummaryParams),
   });
 

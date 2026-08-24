@@ -34,7 +34,7 @@ internal sealed class SalesCalendar
 
         // Inclusive: a 400-day window ends today and opens 399 days earlier.
         DailyCutoff = Today.AddDays(-(DailyDays - 1));
-        HourlyStart = AtMidnightUtc(Today.AddDays(-(HourlyDays - 1)));
+        HourlyStart = Today.AddDays(-(HourlyDays - 1)).AtMidnightUtc();
     }
 
     public DateOnly Today { get; }
@@ -51,13 +51,13 @@ internal sealed class SalesCalendar
     public DateTimeOffset HourlyStart { get; }
 
     /// <summary>Midnight UTC opening each pulse period — the <c>SoldAt</c> cutoffs the leader query compares against.</summary>
-    public DateTimeOffset DayStartUtc => AtMidnightUtc(Today);
+    public DateTimeOffset DayStartUtc => Today.AtMidnightUtc();
 
     /// <inheritdoc cref="DayStartUtc"/>
-    public DateTimeOffset WeekStartUtc => AtMidnightUtc(WeekStart);
+    public DateTimeOffset WeekStartUtc => WeekStart.AtMidnightUtc();
 
     /// <inheritdoc cref="DayStartUtc"/>
-    public DateTimeOffset MonthStartUtc => AtMidnightUtc(MonthStart);
+    public DateTimeOffset MonthStartUtc => MonthStart.AtMidnightUtc();
 
     /// <summary>
     /// Where the leader query's source has to open: the earliest of the three pulse periods.
@@ -70,7 +70,7 @@ internal sealed class SalesCalendar
     /// already excluded, so the week's leader would be picked from a truncated total from the 1st
     /// until the first Monday, every month.
     /// </remarks>
-    public DateTimeOffset LeaderStartUtc => AtMidnightUtc(WeekStart < MonthStart ? WeekStart : MonthStart);
+    public DateTimeOffset LeaderStartUtc => (WeekStart < MonthStart ? WeekStart : MonthStart).AtMidnightUtc();
 
     /// <summary>The same three boundaries, for the client to cut the daily series on — see <see cref="SalesPeriodStartsDto"/>.</summary>
     public SalesPeriodStartsDto PeriodStarts =>
@@ -166,6 +166,4 @@ internal sealed class SalesCalendar
 
         return best;
     }
-
-    private static DateTimeOffset AtMidnightUtc(DateOnly date) => new(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 }
