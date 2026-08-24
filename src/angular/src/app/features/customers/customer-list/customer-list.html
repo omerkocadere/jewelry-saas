@@ -1,7 +1,7 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('customer.title')" [subtitle]="t('customer.subtitle')">
     <ng-template #actions>
-      <button pButton type="button" severity="success" (click)="formVisible.set(true)">
+      <button pButton type="button" severity="success" (click)="openCreate()">
         <i class="pi pi-user-plus"></i>
         {{ t('customer.add') }}
       </button>
@@ -90,7 +90,7 @@
             <div class="min-w-0">
               <div class="truncate font-semibold">{{ row.fullName }}</div>
               @if (row.phoneNumber) {
-                <div class="text-muted-color text-sm">{{ row.phoneNumber }}</div>
+                <div class="text-muted-color text-sm">{{ row.phoneNumber | phone }}</div>
               }
             </div>
             <i class="pi pi-chevron-right text-muted-color mt-1 shrink-0"></i>
@@ -172,14 +172,22 @@
             <th scope="col" class="text-right">{{ t('customer.balances') }}</th>
             <th scope="col">{{ t('customer.city') }}</th>
             <th scope="col">{{ t('customer.lastMovement') }}</th>
-            <th scope="col" class="w-20 text-center">{{ t('common.actions') }}</th>
+            <th scope="col" class="w-28 text-center">{{ t('common.actions') }}</th>
           </tr>
         </ng-template>
 
         <ng-template #body let-row>
-          <tr>
+          <!-- The whole row opens the card, the way the product list works. `tabindex` + Enter
+               because a `tr` is not focusable and the actions cell alone would otherwise be the only
+               keyboard route to a customer. -->
+          <tr
+            class="cursor-pointer"
+            tabindex="0"
+            (click)="openCustomer(row.id)"
+            (keydown.enter)="openCustomer(row.id)"
+          >
             <td class="font-medium">{{ row.fullName }}</td>
-            <td>{{ row.phoneNumber }}</td>
+            <td>{{ row.phoneNumber | phone }}</td>
             <td>
               <div class="flex flex-wrap gap-1">
                 @for (tag of row.tags; track tag.id) {
@@ -200,21 +208,40 @@
             </td>
             <td>{{ row.city }}</td>
             <td>{{ row.lastMovementAt | date: 'shortDate' }}</td>
+            <!-- No "view" button any more: the row itself is that. `stopPropagation` on each
+                 action, or editing a customer would also navigate away from the list behind the
+                 dialog. Icon-only, so `aria-label` is the whole accessible name. -->
             <td class="text-center">
-              <!-- Icon-only, so `aria-label` is the whole accessible name. -->
-              <button
-                pButton
-                type="button"
-                iconOnly
-                size="small"
-                [text]="true"
-                [raised]="true"
-                severity="info"
-                [attr.aria-label]="t('common.viewDetails')"
-                (click)="openCustomer(row.id)"
-              >
-                <i class="pi pi-eye"></i>
-              </button>
+              <div class="flex justify-center gap-2">
+                <button
+                  pButton
+                  type="button"
+                  iconOnly
+                  size="small"
+                  [text]="true"
+                  [raised]="true"
+                  severity="info"
+                  [attr.aria-label]="t('common.edit')"
+                  (click)="editCustomer(row.id); $event.stopPropagation()"
+                >
+                  <i class="pi pi-pencil"></i>
+                </button>
+                @if (session.isTenantAdmin()) {
+                  <button
+                    pButton
+                    type="button"
+                    iconOnly
+                    size="small"
+                    [text]="true"
+                    [raised]="true"
+                    severity="danger"
+                    [attr.aria-label]="t('common.delete')"
+                    (click)="deleteCustomer(row); $event.stopPropagation()"
+                  >
+                    <i class="pi pi-trash"></i>
+                  </button>
+                }
+              </div>
             </td>
           </tr>
         </ng-template>
@@ -231,4 +258,8 @@
   }
 </div>
 
-<app-customer-form-dialog [(visible)]="formVisible" (saved)="onSaved()" />
+<app-customer-form-dialog
+  [(visible)]="formVisible"
+  [customerId]="editingId()"
+  (saved)="onSaved()"
+/>

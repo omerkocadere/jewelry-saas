@@ -1,6 +1,13 @@
 <!-- `pb-24` on the phone leaves room for the sticky action bar; from `sm` up the bar is inline and
      the padding goes away. -->
 <div class="max-w-9xl mx-auto flex flex-col gap-4 pb-24 sm:pb-0">
+  <!-- Above the card and outside every branch: the way back has to exist while the card is still
+       loading and while it has failed, which is exactly when it is needed most. -->
+  <a pButton [routerLink]="['/customers']" [text]="true" severity="secondary" class="self-start">
+    <i class="pi pi-arrow-left"></i>
+    {{ t('common.back') }}
+  </a>
+
   @if (failed()) {
     <p-message severity="error" class="w-full">{{ t('customer.loadError') }}</p-message>
   } @else if (loading()) {
@@ -15,7 +22,7 @@
             <h1 class="truncate text-xl font-semibold sm:text-2xl">{{ customer.fullName }}</h1>
             <div class="text-muted-color flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               @if (customer.phoneNumber) {
-                <span>{{ customer.phoneNumber }}</span>
+                <span>{{ customer.phoneNumber | phone }}</span>
               }
               @if (customer.city) {
                 <span>{{ customer.city }}</span>
@@ -26,7 +33,7 @@
 
           <!-- Icon-only: three labels do not fit at 375px, and `aria-label` is the whole accessible
                name for each. -->
-          <div class="flex shrink-0 gap-1">
+          <div class="flex shrink-0 items-center gap-1">
             @if (whatsappHref(); as href) {
               <a
                 pButton
@@ -38,7 +45,7 @@
                 rel="noopener"
                 [attr.aria-label]="t('customer.openWhatsapp')"
               >
-                <i class="pi pi-whatsapp"></i>
+                <i class="pi pi-whatsapp text-xl"></i>
               </a>
             }
             <button
@@ -219,7 +226,7 @@
 
     <app-customer-form-dialog
       [(visible)]="editVisible"
-      [customer]="editable()"
+      [customerId]="customer.id"
       (saved)="onEdited()"
     />
 

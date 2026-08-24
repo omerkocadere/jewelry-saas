@@ -1,6 +1,6 @@
 # Customer & Current Account
 
-**Last Updated**: August 23, 2026
+**Last Updated**: August 24, 2026
 
 The customer card, the relationship kept around it, and the running account — cari hesap — that
 records what the customer owes the shop or the shop owes them, in lira and in grams of fine gold at
@@ -180,6 +180,16 @@ country code or a trunk zero. Anything else keeps its digits: guessing a country
 people who are not the same. Blank returns `null`, never `""` — the index is filtered on `NOT NULL`,
 and an empty string would let exactly one customer have "no phone number". The index is also filtered
 on `IsDeleted = 0`, so a number frees up when its card is removed.
+
+On screen and in the box, the same number is its ten subscriber digits without the trunk zero —
+`532 111 22 33`. `shared/pipes/phone.pipe.ts` owns that shape for both: `formatPhone` renders a row
+and seeds the form, and `Normalize`'s own "ten digits, no zero" branch puts the zero back on save, so
+neither side restates the other's rule.
+
+**A foreign number must never meet the mask.** `[pInputMask]` holds ten digits and would keep the
+first ten of a stored `+49…` without saying so. The form decides once per opening — masked unless the
+card it opened on is not Turkish — and carries a toggle beside the box, because *adding* a foreign
+customer has no stored number to infer that from.
 
 The frontend's `whatsappUrl(phone, message?)` reverses the fold: wa.me wants `905321112233` and opens
 a chat with nobody if handed the local form. `whatsappSupportUrl` is one caller of it, not a second

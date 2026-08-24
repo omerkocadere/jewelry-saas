@@ -1,9 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { CustomersService } from '@core/api/customers/customers.service';
-import type { CustomerDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
@@ -22,6 +21,7 @@ import { CustomerNotes } from './customer-notes/customer-notes';
 import { CustomerFormDialog } from '../customer-form-dialog/customer-form-dialog';
 import { balanceToneClass, SettlementPipe } from '@shared/valuables/settlement';
 import { whatsappUrl } from '@shared/ui';
+import { PhonePipe } from '@shared/pipes/phone.pipe';
 
 type DetailTab = 'notes' | 'entries' | 'crm';
 
@@ -41,6 +41,7 @@ type DetailTab = 'notes' | 'entries' | 'crm';
   imports: [
     DatePipe,
     GramPipe,
+    RouterLink,
     ButtonDirective,
     Card,
     Message,
@@ -52,6 +53,7 @@ type DetailTab = 'notes' | 'entries' | 'crm';
     StatCard,
     StatIcon,
     SettlementPipe,
+    PhonePipe,
     CustomerNotes,
     CustomerEntries,
     CustomerCrmPanel,
@@ -105,9 +107,6 @@ export class CustomerDetail {
 
   protected readonly editVisible = signal(false);
   protected readonly collectionVisible = signal(false);
-
-  /** The dialog edits the card it is given, so it only opens once one has loaded. */
-  protected readonly editable = computed<CustomerDto | null>(() => this.card() ?? null);
 
   protected onEdited(): void {
     this.cardResource.reload();

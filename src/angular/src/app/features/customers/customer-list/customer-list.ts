@@ -12,8 +12,8 @@ import type {
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { tagSeverity } from '../tag-severity';
-import { NavigationStore } from '@core/state';
-import { TableState, TableStateDirective } from '@core/ui';
+import { NavigationStore, SessionStore } from '@core/state';
+import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { SIGNAL_FORM } from '@shared/forms';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, PageHeader } from '@shared/ui';
@@ -27,6 +27,7 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { CustomerFormDialog } from '../customer-form-dialog/customer-form-dialog';
 import { balanceToneClass, SettlementPipe } from '@shared/valuables/settlement';
+import { PhonePipe } from '@shared/pipes/phone.pipe';
 
 interface CustomerFilters {
   type: CustomerType | null;
@@ -76,6 +77,7 @@ const noFilters = (): CustomerFilters => ({
     InfiniteScrollFooter,
     CustomerFormDialog,
     SettlementPipe,
+    PhonePipe,
     SIGNAL_FORM,
   ],
   providers: [TableState],
@@ -85,6 +87,8 @@ export class CustomerList {
   private readonly api = inject(CustomersService);
   private readonly tagsApi = inject(CustomerTagsService);
   private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmDialogHelper);
+  protected readonly session = inject(SessionStore);
   protected readonly nav = inject(NavigationStore);
   protected readonly table = inject(TableState<CustomerListItemDto>);
   protected readonly t = injectT();
@@ -125,6 +129,8 @@ export class CustomerList {
 
   // ── Dialog state ─────────────────────────────────────────────────
   protected readonly formVisible = signal(false);
+  /** Which card the form dialog is editing — `null` opens it on a blank one. */
+  protected readonly editingId = signal<number | null>(null);
 
   constructor() {
     // Accumulate only on the phone: the card list scrolls, the desktop table pages. `first` is
@@ -159,6 +165,33 @@ export class CustomerList {
 
   protected openCustomer(id: number): void {
     void this.router.navigate(['/customers', id]);
+  }
+
+  protected openCreate(): void {
+    this.editingId.set(null);
+    this.formVisible.set(true);
+  }
+
+  /**
+   * The id, not the row: a `CustomerListItemDto` carries half of what the form writes, so the dialog
+   * fetches the full card itself.
+   */
+  protected editCustomer(id: number): void {
+    this.editingId.set(id);
+    this.formVisible.set(true);
+  }
+
+  /**
+   * Delete is admin-only here, matching the card. The usual rejection — an unsettled current account
+   * — comes back from the server named, and the error interceptor already reports it, so the helper
+   * owns the dialog, the call and the toast and there is nothing to add.
+   */
+  protected deleteCustomer(row: CustomerListItemDto): void {
+    this.confirm.confirmDelete(() => this.api.deleteCustomer(row.id), {
+      message: this.t('customer.deleteConfirm', { name: row.fullName }),
+      successMessage: this.t('customer.deleteSuccess'),
+      onSuccess: () => this.table.reload(),
+    });
   }
 
   protected onSaved(): void {

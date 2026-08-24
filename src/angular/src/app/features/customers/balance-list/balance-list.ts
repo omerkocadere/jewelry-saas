@@ -13,6 +13,7 @@ import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
+import { PhonePipe } from '@shared/pipes/phone.pipe';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, PageHeader, whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -62,6 +63,7 @@ const defaults = (): BalanceFilters => ({
     InfiniteScroll,
     InfiniteScrollFooter,
     SettlementPipe,
+    PhonePipe,
     SIGNAL_FORM,
   ],
   providers: [TableState],

@@ -53,7 +53,7 @@
             >
               <div class="truncate font-semibold">{{ row.customerFullName }}</div>
               @if (row.phoneNumber) {
-                <div class="text-muted-color text-sm">{{ row.phoneNumber }}</div>
+                <div class="text-muted-color text-sm">{{ row.phoneNumber | phone }}</div>
               }
             </button>
 
@@ -178,7 +178,7 @@
           <tr>
             <td>
               <div class="font-medium">{{ row.customerFullName }}</div>
-              <div class="text-muted-color text-sm">{{ row.phoneNumber }}</div>
+              <div class="text-muted-color text-sm">{{ row.phoneNumber | phone }}</div>
               @if (row.isOverLimit) {
                 <p-tag severity="danger" [value]="t('currentAccount.overLimit')" />
               }
