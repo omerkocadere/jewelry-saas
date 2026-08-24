@@ -65,8 +65,8 @@ belirtilmeden yazılsaydı `HAS_EUR` baştan beri yalnızca `eds`'ten gelecekti.
 | `ATA_YENI` | `galaxy2` | `ATA_YENI` | — | TL / adet |
 | `GREMSE_ESKI` | `galaxy2` | `GREMESE_ESKI` | — | TL / adet |
 | `GREMSE_YENI` | `galaxy2` | `GREMESE_YENI` | — | TL / adet |
-| `BESIBIRLIK_ESKI` | `galaxy2` | `ATA5_ESKI` | — | TL / adet |
-| `BESIBIRLIK_YENI` | `galaxy2` | `ATA5_YENI` | — | TL / adet |
+| `ATA5_ESKI` | `galaxy2` | `ATA5_ESKI` | — | TL / adet |
+| `ATA5_YENI` | `galaxy2` | `ATA5_YENI` | — | TL / adet |
 
 Bütün semboller `galaxy2` altında `datshop-currency.csv`'de birebir bu adlarla var — coinler
 `SARRAFIYE`, döviz çiftleri `DOVIZ`, metaller `MADEN` kategorisinde (kategori sadece kataloglamak
@@ -163,6 +163,8 @@ adlara gidiliyor, ara adım yok.
 | — | `GRAM_USD` (bu sürümde yeni) |
 | — | `GRAM_EUR` (bu sürümde yeni) |
 | — | `XAG_USD` (bu sürümde yeni — daha önce sözleşmede hiç yoktu) |
+| `BESIBIRLIK_ESKI` | `ATA5_ESKI` |
+| `BESIBIRLIK_YENI` | `ATA5_YENI` |
 
 Kolon **adı** saklıyor, sayıyı değil. Yazıcı eski adı yazmaya devam ettiği sürece o satırlar
 okunmayacak; altın bayatlar ve satıcı fiyatı elle yazar. Uygulama **çökmez** — tanımadığı kodları
@@ -178,8 +180,30 @@ UPDATE dbo.ExchangeRates SET CurrencyCode = N'HAS_ALTIN' WHERE CurrencyCode = N'
 UPDATE dbo.ExchangeRates SET CurrencyCode = N'HAS_USD'   WHERE CurrencyCode = N'XAU_USD';
 UPDATE dbo.ExchangeRates SET CurrencyCode = N'HAS_EUR'   WHERE CurrencyCode = N'XAU_EUR';
 UPDATE dbo.ExchangeRates SET CurrencyCode = N'GUMUS_TL'  WHERE CurrencyCode = N'XAG_TRY';
+UPDATE dbo.ExchangeRates SET CurrencyCode = N'ATA5_ESKI' WHERE CurrencyCode = N'BESIBIRLIK_ESKI';
+UPDATE dbo.ExchangeRates SET CurrencyCode = N'ATA5_YENI' WHERE CurrencyCode = N'BESIBIRLIK_YENI';
 COMMIT;
 ```
 
 Geçmişi çevirmek zorunlu değil — uygulama yalnızca tazelik penceresi içindeki satırlara bakıyor. Eski
 satırlar çevrilmezse anomali karşılaştırması bir pencere boyunca temelsiz kalır, o kadar.
+
+## Ayrı ve daha acil: `GoldCoins.RateSymbol` — bu tablo değil, ama aynı enum
+
+`ExchangeRates.CurrencyCode` bu doküman gibi eski değerleri **sessizce eleyip geçiyor** (yukarı bak).
+`GoldCoins.RateSymbol` (`Domain/Valuables/GoldCoinCatalog.cs`, aynı `CurrencyCode?` enum'unu kullanan
+ayrı bir tablo) böyle davranmıyor — EF o satırı okurken tanımadığı bir string'e denk gelirse
+`InvalidOperationException` fırlatıyor ve **uygulama açılışta çöküyor** (`GoldCoinSeeder` her
+başlangıçta bu tabloyu okuyor). Bu, `BESIBIRLIK_ESKI`/`BESIBIRLIK_YENI` → `ATA5_ESKI`/`ATA5_YENI`
+rename'i test veritabanında canlı olarak tetikledi (2026-08-24) ve `GoldCoins` tablosunda elle
+düzeltildi. Yeni kod prod'a çıkmadan **önce** aynı UPDATE prod'da da çalıştırılmalı, yoksa uygulama
+açılışta düşer:
+
+```sql
+UPDATE dbo.GoldCoins SET RateSymbol = N'ATA5_ESKI' WHERE RateSymbol = N'BESIBIRLIK_ESKI';
+UPDATE dbo.GoldCoins SET RateSymbol = N'ATA5_YENI' WHERE RateSymbol = N'BESIBIRLIK_YENI';
+```
+
+`GoldCoins.Code` (aynı tabloda, i18n anahtarı — `goldCoin.BESIBIRLIK_ESKI` çeviri anahtarına karşılık
+gelir) **buna dahil değil, dokunulmaz**: `CurrencyCode` enum'undan tamamen ayrı bir kimlik, sadece
+metin olarak aynı geldiği için karışıyor.

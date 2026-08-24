@@ -14,4 +14,5 @@ export const ValuableKind = {
   ScrapGold: 'ScrapGold',
   GoldBar: 'GoldBar',
   ScrapSilver: 'ScrapSilver',
+  SilverBar: 'SilverBar',
 } as const;

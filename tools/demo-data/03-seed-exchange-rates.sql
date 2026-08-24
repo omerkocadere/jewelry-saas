@@ -54,7 +54,7 @@ DECLARE @Provider int = 1;  /* Provider.Harem */
 DECLARE @Now datetimeoffset(7) = SYSDATETIMEOFFSET();
 
 /* CurrencyCode kolonu STRING olarak saklaniyor (HasConversion<string>), int degil.
-   20 karakter, tabloyla ayni: sarrafiye kodlari paritelerden uzun - BESIBIRLIK_YENI on bes harf.
+   20 karakter, tabloyla ayni: sarrafiye kodlari paritelerden uzun - CEYREK_ESKI/GREMSE_ESKI on bir harf.
    Dar birakilirsa SQL kesmez, "String or binary data would be truncated" ile duser. */
 DECLARE @Rates TABLE (
     CurrencyCode nvarchar(20) NOT NULL PRIMARY KEY,
@@ -135,8 +135,8 @@ VALUES
     (N'ATA_YENI',         44204.000,  44579.000),
     (N'GREMSE_ESKI',     106037.000, 107396.000),   -- Harem: GREMESE_ESKI
     (N'GREMSE_YENI',     107363.000, 108729.000),
-    (N'BESIBIRLIK_ESKI', 219364.000, 221743.000),   -- Harem: ATA5_ESKI
-    (N'BESIBIRLIK_YENI', 220027.000, 223410.000);
+    (N'ATA5_ESKI', 219364.000, 221743.000),   -- Harem: ATA5_ESKI
+    (N'ATA5_YENI', 220027.000, 223410.000);
 
 BEGIN TRY
     BEGIN TRANSACTION;

@@ -42,6 +42,16 @@ public static class PureMetal
         gramWeight * fineness * count;
 
     /// <summary>
+    /// Fine gold grams in <paramref name="weightInGrams"/> of a stamped bar (gram altın) at
+    /// <paramref name="purity"/> — <see cref="KaratExtensions.GetBarFineness"/>, not
+    /// <see cref="KaratExtensions.GetFineness"/>. The one place both the quote
+    /// (<c>ValuationService.ValueBullionAsync</c> / <c>ValuationMath.Bullion</c>) and the drawer/vault
+    /// balance (<see cref="GoldOf"/> below) compute a bar's fine gold, so the two can never disagree.
+    /// </summary>
+    public static decimal BarGrams(Karat purity, decimal weightInGrams) =>
+        weightInGrams * purity.GetBarFineness();
+
+    /// <summary>
     /// Fine <b>gold</b> grams in <paramref name="quantity"/> of <paramref name="asset"/>.
     /// </summary>
     /// <param name="coins">
@@ -69,12 +79,26 @@ public static class PureMetal
                 coin.Fineness,
                 quantity
             ),
-            ValuableKind.ScrapGold or ValuableKind.GoldBar when asset.Purity is { } purity => Grams(purity, quantity),
+            ValuableKind.ScrapGold when asset.Purity is { } purity => Grams(purity, quantity),
+            ValuableKind.GoldBar when asset.Purity is { } purity => BarGrams(purity, quantity),
             _ => 0m,
         };
 
     /// <summary>Fine <b>silver</b> grams in <paramref name="quantity"/> of <paramref name="asset"/>.</summary>
-    /// <remarks>The counterpart of <see cref="GoldOf"/>; gold and cash carry none.</remarks>
+    /// <remarks>
+    /// <para>The counterpart of <see cref="GoldOf"/>; gold and cash carry none.</para>
+    ///
+    /// <para><b>A silver bar uses <see cref="Grams"/>, not <see cref="BarGrams"/>.</b> The 995 figure
+    /// that makes a gold ingot differ from its hallmark
+    /// (<see cref="KaratFineness.GoldBar24KaratFineness"/>) is a fact about the Turkish gold-ingot
+    /// market; a 999 silver bar is 999, and routing it through the gold rule would quietly shave
+    /// four milyem off every silver ingot the drawer holds.</para>
+    /// </remarks>
     public static decimal SilverOf(ValuableRef asset, decimal quantity) =>
-        asset is { Kind: ValuableKind.ScrapSilver, Purity: { } purity } ? Grams(purity, quantity) : 0m;
+        asset switch
+        {
+            { Kind: ValuableKind.ScrapSilver, Purity: { } purity } => Grams(purity, quantity),
+            { Kind: ValuableKind.SilverBar, Purity: { } purity } => Grams(purity, quantity),
+            _ => 0m,
+        };
 }

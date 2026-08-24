@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Domain.ExchangeRates;
@@ -36,6 +37,7 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
             ValuableKind.Cash => await ValueCashAsync(asset, quantity, currency, cancellationToken),
             ValuableKind.GoldCoin => await ValueCoinAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.GoldBar => await ValueBullionAsync(asset, quantity, side, currency, cancellationToken),
+            ValuableKind.SilverBar => await ValueSilverBullionAsync(asset, quantity, side, currency, cancellationToken),
             _ => await ValueScrapAsync(asset, quantity, side, currency, cancellationToken),
         };
     }
@@ -110,24 +112,30 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
     }
 
     /// <summary>
-    /// Stamped bullion, priced off the market's own quote for a bar.
+    /// Stamped bullion, priced off the market's own quote for that exact hallmark of bar.
     /// </summary>
     /// <remarks>
-    /// <para><b>A gram bar is a product, not raw metal.</b> It has its own market with its own two
-    /// sides — the provider files it under <c>SARRAFIYE</c> beside the coins — and pricing it off has
-    /// was wrong twice over: it used the metal's quote instead of the bar's, and it multiplied that by
-    /// a fineness, when <see cref="CurrencyCode.GRAM_ALTIN"/> already <i>is</i> the price of one gram of
-    /// 24-karat bar. Measured live: bar 7090,00/7176,93 against has 7126,48/7163,45, so the shop was
-    /// overpaying about 27 lira a gram buying and undercharging about the same selling.</para>
+    /// <para><b>A gram bar is a product, not raw metal, and each hallmark is its own product.</b> It
+    /// has its own market with its own two sides — the provider files it under <c>SARRAFIYE</c> beside
+    /// the coins — and pricing it off has was wrong twice over: it used the metal's quote instead of
+    /// the bar's, and it multiplied that by a fineness. Measured live: 24K bar 7090,00/7176,93 against
+    /// has 7126,48/7163,45, so the shop was overpaying about 27 lira a gram buying and undercharging
+    /// about the same selling.</para>
     ///
-    /// <para>The hallmark arithmetic — a 24-karat bar landing on exactly the quote, a lower one on its
-    /// share of it — lives in <see cref="ValuationMath.Bullion"/>, where tests can pin it without a
-    /// database or a rate feed.</para>
+    /// <para><b>22K and 14K bar are not derived from the 24K quote either.</b> The provider quotes all
+    /// three directly (<c>GRAM_ALTIN</c>/<c>AYAR_22</c>/<c>AYAR_14</c> — see
+    /// <c>docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md</c>), and no fineness ratio is ever applied to
+    /// get from one to another. <see cref="ValuableRef.IsValid"/> keeps a bar to exactly these three
+    /// hallmarks (<c>KaratFineness.GoldBarKarats</c>) for the same reason — the market prints no bar
+    /// quote for 8K/10K/18K/21K, so there is nothing honest to price one at.</para>
+    ///
+    /// <para>The line arithmetic lives in <see cref="ValuationMath.Bullion"/>, where tests can pin it
+    /// without a database or a rate feed.</para>
     ///
     /// <para>Always priced off the lira quote and cross-converted: <see cref="CurrencyCode.GRAM_USD"/>/
-    /// <see cref="CurrencyCode.GRAM_EUR"/> exist as their own direct quotes (see
-    /// <c>docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md</c>), but this method doesn't read them — a
-    /// document in another currency converts at the ordinary cross-rate, same as the coins.</para>
+    /// <see cref="CurrencyCode.GRAM_EUR"/> exist as their own direct quotes, but this method doesn't
+    /// read them — a document in another currency converts at the ordinary cross-rate, same as the
+    /// coins.</para>
     /// </remarks>
     private async Task<Result<ValuationResult>> ValueBullionAsync(
         ValuableRef asset,
@@ -138,9 +146,17 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
     )
     {
         var purity = asset.Purity!.Value;
-        var pureGrams = PureMetal.Grams(purity, grams);
+        var pureGrams = PureMetal.BarGrams(purity, grams);
 
-        var quote = await exchangeRates.GetQuoteAsync(CurrencyCode.GRAM_ALTIN, cancellationToken);
+        var code = purity switch
+        {
+            Karat.Karat24 => CurrencyCode.GRAM_ALTIN,
+            Karat.Karat22 => CurrencyCode.AYAR_22,
+            Karat.Karat14 => CurrencyCode.AYAR_14,
+            _ => throw new UnreachableException($"No bar quote for {purity} — ValuableRef.IsValid should have rejected it"),
+        };
+
+        var quote = await exchangeRates.GetQuoteAsync(code, cancellationToken);
 
         if (quote is null)
             return Result.Success(ValuationResult.Unquoted(pureGrams));
@@ -150,6 +166,48 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
         return await InDisplayCurrencyAsync(barGramInLira, currency, cancellationToken) is { } barGram
             ? Result.Success(ValuationMath.Bullion(purity, grams, barGram))
             : Result.Success(ValuationResult.Unquoted(pureGrams));
+    }
+
+    /// <summary>
+    /// Silver bullion, priced off the two sides of the silver quote.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Why this is not <see cref="ValueBullionAsync"/> with a different symbol.</b> Gold has a
+    /// bar market of its own — <c>GRAM_ALTIN</c> is quoted apart from <c>HAS_ALTIN</c>, on a spread
+    /// twice as wide, which is the whole reason a gold bar is not priced off the metal. Silver has no
+    /// such instrument: the provider publishes exactly one, <c>GUMUS_TL</c>, a gram of fine silver
+    /// (see <c>docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md</c>). So a 999 bar is priced at the metal
+    /// quote itself, and the shop's spread is the market's own bid/ask rather than a milyem.</para>
+    ///
+    /// <para><b>What separates it from scrap is the spread, not the metal.</b> Hurda silver reads one
+    /// side of the same rate and applies the shop's own milyem, because alloy of unknown provenance is
+    /// bought under its mark. A stamped ingot is not, and paying for one at hurda milyem is exactly
+    /// the mistake this kind exists to prevent.</para>
+    ///
+    /// <para>If the feed ever gains a silver-ingot symbol, this is the one method that changes —
+    /// swap the code below and the two sides keep their meaning.</para>
+    /// </remarks>
+    private async Task<Result<ValuationResult>> ValueSilverBullionAsync(
+        ValuableRef asset,
+        decimal grams,
+        ValuationSide side,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken
+    )
+    {
+        var quote = await exchangeRates.GetQuoteAsync(CurrencyCode.GUMUS_TL, cancellationToken);
+
+        if (quote is null)
+            return Result.Success(ValuationResult.Unquoted());
+
+        var gramInLira = side == ValuationSide.Buy ? quote.Buy : quote.Sell;
+
+        // 999 is the quote's own basis, so the bar lands on exactly the quoted price — the fineness
+        // ratio that a gold bar needs would be 1 here, and writing it would only invite someone to
+        // generalise it to a hallmark this kind does not have.
+        return await InDisplayCurrencyAsync(gramInLira, currency, cancellationToken) is { } gramRate
+            ? Result.Success(ValuationMath.SilverBullion(grams, gramRate))
+            : Result.Success(ValuationResult.Unquoted());
     }
 
     /// <summary>

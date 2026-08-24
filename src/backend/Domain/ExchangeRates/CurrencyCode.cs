@@ -126,9 +126,9 @@ public enum CurrencyCode
     /// <summary>Yeni gremse, lira per coin.</summary>
     GREMSE_YENI = 109,
 
-    /// <summary>Eski beşibirlik, lira per coin. The provider calls it ATA5.</summary>
-    BESIBIRLIK_ESKI = 110,
+    /// <summary>Eski beşibirlik, lira per coin.</summary>
+    ATA5_ESKI = 110,
 
     /// <summary>Yeni beşibirlik, lira per coin.</summary>
-    BESIBIRLIK_YENI = 111,
+    ATA5_YENI = 111,
 }

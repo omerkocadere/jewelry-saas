@@ -8,7 +8,7 @@ public sealed class ExchangeRateConfiguration : IEntityTypeConfiguration<Exchang
     public void Configure(EntityTypeBuilder<ExchangeRate> builder)
     {
         // CurrencyCode stored as string for readability (e.g., "HAS_ALTIN").
-        // 20, not 10: the coin symbols are longer — BESIBIRLIK_YENI is fifteen characters, and at 10
+        // 20, not 10: the coin symbols are longer — CEYREK_ESKI/GREMSE_ESKI are eleven characters, and at 10
         // the insert fails rather than truncates, so the coin would simply never get a price.
         builder.Property(r => r.CurrencyCode).HasConversion<string>().HasMaxLength(20);
 

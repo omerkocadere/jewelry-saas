@@ -101,32 +101,36 @@ public static class ValuationMath
         );
 
     /// <summary>
-    /// Values stamped bullion off the market's own quote for a bar.
+    /// Values stamped bullion off the market's own quote for that exact hallmark of bar.
     /// </summary>
+    /// <param name="purity">
+    /// One of <c>KaratFineness.GoldBarKarats</c> (24K/22K/14K) — the only hallmarks the market quotes
+    /// a bar at. Used only to book <see cref="ValuationResult.PureGoldGrams"/>, via
+    /// <see cref="KaratExtensions.GetBarFineness"/> — not <see cref="KaratExtensions.GetFineness"/>,
+    /// since a certified 24K bar is stamped 995 milyem, not the 999.9 has-altın figure. Plays no part
+    /// in the price either way.
+    /// </param>
     /// <param name="barGramRate">
-    /// What the market pays or charges for one gram of <b>24-karat</b> bar, in the display currency —
-    /// one side of <c>CurrencyCode.GRAM_ALTIN</c>, converted if the document is not in lira.
+    /// What the market pays or charges for one gram of bar <b>at this exact hallmark</b>, in the
+    /// display currency — <c>CurrencyCode.GRAM_ALTIN</c> at 24K, <c>AYAR_22</c> at 22K, <c>AYAR_14</c>
+    /// at 14K, converted if the document is not in lira.
     /// </param>
     /// <remarks>
-    /// <para><b>A 24-karat bar comes out at exactly the quote.</b> That is the point of this existing
-    /// separately from <see cref="Metal"/>: the quote already <i>is</i> the price of a gram of bar, so
-    /// multiplying it by a fineness — as pricing bullion off the has rate did — invents a discount
-    /// nobody agreed to. The ratio below is 1 at 24 karat and says so by construction.</para>
+    /// <para><b>Every supported hallmark comes out at exactly its own quote.</b> That is the point of
+    /// this existing separately from <see cref="Metal"/>: the quote already <i>is</i> the price of a
+    /// gram of bar at that hallmark, so multiplying it by a fineness — as pricing bullion off the has
+    /// rate did, and as deriving 22K/14K from the 24K quote did next — invents a discount nobody agreed
+    /// to. Three hallmarks, three independent market prices, no ratio between them.</para>
     ///
-    /// <para><b>Lower hallmarks scale by their share of fine gold.</b> The counter lets a bar be
-    /// booked at any hallmark, and a 22-karat one holds 916⁄999 of what the quoted bar holds. Dividing
-    /// by 24-karat's fineness first turns the quote back into the has-gram price it implies; the
-    /// chosen hallmark is then applied to that.</para>
-    ///
-    /// <para><c>rateUsed</c> is the bar quote, not the implied has figure. It is what the seller sees
+    /// <para><c>rateUsed</c> is the bar quote, not an implied has figure. It is what the seller sees
     /// on screen as "piyasa kuru", and the number they can recognise is the one the market published
-    /// for a bar — the implied has rate is arithmetic nobody quoted.</para>
+    /// for that hallmark of bar.</para>
     /// </remarks>
     public static ValuationResult Bullion(Karat purity, decimal grams, decimal barGramRate) =>
         Line(
-            unitPrice: purity.GetFineness() / KaratFineness.Karat24Fineness * barGramRate,
+            unitPrice: barGramRate,
             quantity: grams,
-            pureGrams: PureMetal.Grams(purity, grams),
+            pureGrams: PureMetal.BarGrams(purity, grams),
             rateUsed: barGramRate
         );
 
@@ -167,6 +171,28 @@ public static class ValuationMath
             // instead would name a number that took no part in the price.
             rateUsed: quotedPrice
         );
+
+    /// <summary>
+    /// Values silver bullion (gümüş külçe) at the quoted price of a gram of fine silver.
+    /// </summary>
+    /// <param name="grams">Weight on the scale.</param>
+    /// <param name="gramRate">
+    /// One side of the silver quote — <c>GUMUS_TL</c>, a gram of fine silver — in the display
+    /// currency. The bid when the shop is buying, the ask when it is selling.
+    /// </param>
+    /// <remarks>
+    /// <para><b>No fineness ratio, and no hallmark argument.</b> A silver bar exists at 999 only
+    /// (<see cref="KaratFineness.SilverBarKarats"/>), which is the quote's own basis, so the bar
+    /// lands on exactly the quoted price. Taking a purity here would be an invitation to multiply by
+    /// a fineness — the arithmetic that cost about 27 lira a gram on gold before
+    /// <see cref="Bullion"/> stopped doing it.</para>
+    ///
+    /// <para><c>PureGoldGrams</c> is zero: silver carries no gold, and a line that said otherwise
+    /// would overstate the shop's gold position by the whole silver drawer. The fine-silver figure is
+    /// the drawer's own, from <see cref="PureMetal.SilverOf"/>.</para>
+    /// </remarks>
+    public static ValuationResult SilverBullion(decimal grams, decimal gramRate) =>
+        Line(unitPrice: gramRate, quantity: grams, pureGrams: 0m, rateUsed: gramRate);
 
     /// <summary>
     /// Values cash.

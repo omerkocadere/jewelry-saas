@@ -89,8 +89,8 @@ public static class HaremFeedMapper
         ["ATA_YENI"] = CurrencyCode.ATA_YENI,
         ["GREMESE_ESKI"] = CurrencyCode.GREMSE_ESKI,
         ["GREMESE_YENI"] = CurrencyCode.GREMSE_YENI,
-        ["ATA5_ESKI"] = CurrencyCode.BESIBIRLIK_ESKI,
-        ["ATA5_YENI"] = CurrencyCode.BESIBIRLIK_YENI,
+        ["ATA5_ESKI"] = CurrencyCode.ATA5_ESKI,
+        ["ATA5_YENI"] = CurrencyCode.ATA5_YENI,
     };
 
     /// <summary>

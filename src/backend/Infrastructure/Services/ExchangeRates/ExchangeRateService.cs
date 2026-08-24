@@ -3,6 +3,7 @@ using System.Diagnostics;
 using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 using Microsoft.Extensions.Caching.Hybrid;
 
 namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
@@ -104,6 +105,23 @@ public partial class ExchangeRateService(
         var rate = await GetPreferredRateAsync(symbol, cancellationToken);
 
         return rate is null ? null : new Quote(rate.BuyingPrice, rate.SellingPrice, rate.Provider, rate.QueryDate);
+    }
+
+    /// <inheritdoc />
+    public async Task<MetalRate?> GetMetalGramRateAsync(
+        SettlementUnit metalUnit,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!metalUnit.IsMetal())
+            throw new ArgumentException($"{metalUnit} is money, not a weight unit.", nameof(metalUnit));
+
+        // Straight off GetMetalRatesAsync so this and product pricing can never drift onto different
+        // instruments: both read HAS_ALTIN/GUMUS_TL for the requested currency, never a bar quote.
+        var metals = await GetMetalRatesAsync(currency, cancellationToken);
+
+        return metalUnit == SettlementUnit.PureSilverGram ? metals.Silver : metals.Gold;
     }
 
     // -------------------------------------------------------------------------
@@ -493,8 +511,8 @@ public partial class ExchangeRateService(
         CurrencyCode.ATA_YENI,
         CurrencyCode.GREMSE_ESKI,
         CurrencyCode.GREMSE_YENI,
-        CurrencyCode.BESIBIRLIK_ESKI,
-        CurrencyCode.BESIBIRLIK_YENI,
+        CurrencyCode.ATA5_ESKI,
+        CurrencyCode.ATA5_YENI,
     ]);
 
     [LoggerMessage(LogLevel.Error, "Exchange rate invalid for {CurrencyCode}. Reason: {Reason}")]

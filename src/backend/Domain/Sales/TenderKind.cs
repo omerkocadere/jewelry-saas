@@ -36,6 +36,9 @@ public enum TenderKind
 
     /// <summary>Scrap silver the customer brought in.</summary>
     ScrapSilver = 7,
+
+    /// <summary>Silver bullion by weight (gümüş külçe) the customer brought in.</summary>
+    SilverBar = 8,
 }
 
 /// <summary>Classification helpers for <see cref="TenderKind"/>.</summary>
@@ -53,7 +56,8 @@ public static class TenderKindExtensions
             is TenderKind.ScrapGold
                 or TenderKind.GoldCoin
                 or TenderKind.GoldBar
-                or TenderKind.ScrapSilver;
+                or TenderKind.ScrapSilver
+                or TenderKind.SilverBar;
 
     /// <summary>
     /// True when something physical reached the drawer and the morning count will find it.
@@ -74,6 +78,7 @@ public static class TenderKindExtensions
             TenderKind.GoldCoin => ValuableKind.GoldCoin,
             TenderKind.GoldBar => ValuableKind.GoldBar,
             TenderKind.ScrapSilver => ValuableKind.ScrapSilver,
+            TenderKind.SilverBar => ValuableKind.SilverBar,
             _ => ValuableKind.Cash,
         };
 

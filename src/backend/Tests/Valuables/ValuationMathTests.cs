@@ -219,28 +219,65 @@ public class ValuationMathTests
     }
 
     [Fact]
-    public void Bullion_At24Karat_IsExactlyTheQuote()
+    public void SilverBullion_IsExactlyTheQuote()
     {
-        // The whole reason bullion has its own method. KULCEALTIN already is the price of a gram of
-        // bar; the old path read the *has* rate and then multiplied it by 0.999, so a bar was priced
-        // off the wrong instrument and then discounted for good measure.
-        var result = ValuationMath.Bullion(Karat.Karat24, grams: 1m, barGramRate: 7102.00m);
+        // 999 is the silver quote's own basis (GUMUS_TL is a gram of fine silver), so a bar lands on
+        // the quoted price with no fineness in between — the arithmetic that cost ~27 lira a gram on
+        // gold before Bullion stopped doing it.
+        var result = ValuationMath.SilverBullion(grams: 1m, gramRate: 74.20m);
 
-        Assert.Equal(7102.00m, result.UnitPrice);
-        Assert.Equal(7102.00m, result.RateUsed);
+        Assert.Equal(74.20m, result.UnitPrice);
+        Assert.Equal(74.20m, result.RateUsed);
     }
 
     [Fact]
-    public void Bullion_BelowTwentyFourKarat_TakesItsShareOfTheQuotedBar()
+    public void SilverBullion_PaysMoreThanScrapForTheSameGram()
     {
-        // A 22-karat bar holds 916⁄999 of what the quoted 24-karat bar holds.
-        var result = ValuationMath.Bullion(Karat.Karat22, grams: 1m, barGramRate: 7102.00m);
+        // The reason SilverBar exists. A 999 ingot booked as hurda is paid at the shop's milyem —
+        // here 0.930 against a metal quote of 74.20 — which is a discount that belongs to alloy of
+        // unknown provenance, not to a stamped bar.
+        var bar = ValuationMath.SilverBullion(grams: 1000m, gramRate: 74.20m);
+        var asScrap = ValuationMath.Metal(Karat.Silver999, grams: 1000m, payableFineness: 0.930m, gramRate: 74.20m);
 
-        Assert.Equal(Math.Round(0.916m / 0.999m * 7102.00m, 2), result.UnitPrice);
+        Assert.True(bar.Amount > asScrap.Amount);
+        // The bar pays the full 74,20 a gram; hurda pays 69,01 (the milyem, rounded to the kuruş the
+        // seller reads). Over a kilo that is 5.190 lira left on the counter.
+        Assert.Equal(74.20m, bar.UnitPrice);
+        Assert.Equal(69.01m, asScrap.UnitPrice);
+        Assert.Equal(5190.00m, bar.Amount - asScrap.Amount);
+    }
 
-        // RateUsed stays the published bar quote, not the implied has figure: it is labelled "piyasa
-        // kuru" on screen, and 7109,11 is a number no market ever printed.
-        Assert.Equal(7102.00m, result.RateUsed);
+    [Fact]
+    public void SilverBullion_CarriesNoGold()
+    {
+        // The fine-silver figure is the drawer's own — PureMetal.SilverOf. A silver line that
+        // reported has grams would overstate the shop's gold position by the whole silver drawer.
+        Assert.Equal(0m, ValuationMath.SilverBullion(grams: 1000m, gramRate: 74.20m).PureGoldGrams);
+    }
+
+    [Theory]
+    [InlineData(24, 7102.00)]
+    [InlineData(22, 6890.00)]
+    [InlineData(14, 4390.00)]
+    public void Bullion_IsExactlyTheQuoteForItsOwnHallmark(int karat, decimal barGramRate)
+    {
+        // The whole reason bullion has its own method. GRAM_ALTIN/AYAR_22/AYAR_14 each already are
+        // the price of a gram of bar at that exact hallmark — no fineness ratio between them, and none
+        // of them read off the *has* rate the way the old path did.
+        var result = ValuationMath.Bullion((Karat)karat, grams: 1m, barGramRate);
+
+        Assert.Equal(barGramRate, result.UnitPrice);
+        Assert.Equal(barGramRate, result.RateUsed);
+    }
+
+    [Fact]
+    public void Bullion_At24Karat_BooksTheBarsCertifiedFineness_NotTheHasFigure()
+    {
+        // A certified gram altın bar is stamped 995 milyem — see KaratFineness.GoldBar24KaratFineness
+        // and sorular.md. 10 g × 0.995, not the 0.999 GetFineness() would give a 24K scrap line.
+        var result = ValuationMath.Bullion(Karat.Karat24, grams: 10m, barGramRate: 7102.00m);
+
+        Assert.Equal(9.950m, result.PureGoldGrams);
     }
 
     [Fact]

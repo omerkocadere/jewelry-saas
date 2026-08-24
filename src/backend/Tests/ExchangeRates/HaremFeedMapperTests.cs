@@ -182,8 +182,8 @@ public class HaremFeedMapperTests
     [InlineData(CurrencyCode.TAM_YENI, 43078)]
     [InlineData(CurrencyCode.GREMSE_ESKI, 106037)] // provider spells it GREMESE
     [InlineData(CurrencyCode.GREMSE_YENI, 107363)]
-    [InlineData(CurrencyCode.BESIBIRLIK_ESKI, 219364)] // provider calls it ATA5
-    [InlineData(CurrencyCode.BESIBIRLIK_YENI, 220027)]
+    [InlineData(CurrencyCode.ATA5_ESKI, 219364)]
+    [InlineData(CurrencyCode.ATA5_YENI, 220027)]
     public void CoinsTheProviderNamesDifferently_LandOnOurName(CurrencyCode code, decimal bid)
     {
         Assert.Equal(bid, Map()[code].Bid);
@@ -204,7 +204,7 @@ public class HaremFeedMapperTests
     {
         // ATA5_YENI sits under DOVIZ in this capture and SARRAFIYE in another. Matching on category
         // would drop it in one of the two, and nothing on screen would say why.
-        Assert.Equal(220027m, Map()[CurrencyCode.BESIBIRLIK_YENI].Bid);
+        Assert.Equal(220027m, Map()[CurrencyCode.ATA5_YENI].Bid);
     }
 
     // ── What must not get in ──────────────────────────────────────────────────

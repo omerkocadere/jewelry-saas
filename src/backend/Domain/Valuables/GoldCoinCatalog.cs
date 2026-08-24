@@ -79,8 +79,8 @@ public static class GoldCoinCatalog
             Define(Hamit, AtaGrams, 10, rateSymbol: null),
             Define(GremseEski, AtaGrams * 2.5m, 11, CurrencyCode.GREMSE_ESKI),
             Define(GremseYeni, AtaGrams * 2.5m, 12, CurrencyCode.GREMSE_YENI),
-            Define(BesibirlikEski, AtaGrams * 5, 13, CurrencyCode.BESIBIRLIK_ESKI),
-            Define(BesibirlikYeni, AtaGrams * 5, 14, CurrencyCode.BESIBIRLIK_YENI),
+            Define(BesibirlikEski, AtaGrams * 5, 13, CurrencyCode.ATA5_ESKI),
+            Define(BesibirlikYeni, AtaGrams * 5, 14, CurrencyCode.ATA5_YENI),
         ];
 
     private static GoldCoin Define(string code, decimal gramWeight, int displayOrder, CurrencyCode? rateSymbol) =>

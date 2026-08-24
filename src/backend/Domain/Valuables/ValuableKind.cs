@@ -28,4 +28,15 @@ public enum ValuableKind
 
     /// <summary>Scrap silver, held by millesimal purity. Quantity is grams.</summary>
     ScrapSilver = 5,
+
+    /// <summary>
+    /// Silver bullion by weight (gümüş külçe), held at 999. Quantity is grams.
+    /// </summary>
+    /// <remarks>
+    /// Separate from <see cref="ScrapSilver"/> for the same reason <see cref="GoldBar"/> is separate
+    /// from <see cref="ScrapGold"/>, and it is not cosmetic: booked as scrap, a certified ingot is
+    /// paid for under the shop's hurda milyem — a discount that belongs to metal of unknown alloy,
+    /// not to a stamped 999 bar. The drawer counts the two apart for the same reason.
+    /// </remarks>
+    SilverBar = 6,
 }

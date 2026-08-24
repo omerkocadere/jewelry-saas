@@ -32,11 +32,22 @@ public class PureMetalOfValuableTests
     }
 
     [Fact]
-    public void ABar_IsWeighedTheSameWay()
+    public void ABar_IsWeighedAtItsCertifiedFineness_NotTheHasFigure()
     {
-        // 999‰, not 1000: a 24K bar is 9.99 g of fine gold, which is the number the trade quotes and
-        // the one KaratFineness carries.
-        Assert.Equal(9.990m, PureMetal.GoldOf(ValuableRef.GoldBar(Karat.Karat24), 10m, Coins));
+        // 995‰, not 999.9: a certified Turkish gram altın bar (Darphane/GMR/İAR) is stamped 995
+        // milyem, a different number from the "has altın" reference KaratFineness carries for scrap.
+        // GetBarFineness is what keeps this and ValuationService.ValueBullionAsync from disagreeing.
+        Assert.Equal(9.950m, PureMetal.GoldOf(ValuableRef.GoldBar(Karat.Karat24), 10m, Coins));
+    }
+
+    [Fact]
+    public void ScrapAtTheSameKarat_StillBooksTheHasFigure()
+    {
+        // The open half of this change (see sorular.md): only the bar side moved to 995. 22K bar and
+        // 22K scrap already share one fineness (916, the jewelry hallmark) because the market's own
+        // AYAR_22 quote is that hallmark — 24K is the one karat where "hurda" and "gram altın" may
+        // turn out to mean two different physical things.
+        Assert.Equal(9.990m, PureMetal.GoldOf(ValuableRef.ScrapGold(Karat.Karat24), 10m, Coins));
     }
 
     [Fact]
@@ -80,5 +91,19 @@ public class PureMetalOfValuableTests
     public void Gold_CarriesNoSilver()
     {
         Assert.Equal(0m, PureMetal.SilverOf(ValuableRef.ScrapGold(Karat.Karat22), 28.25m));
+    }
+
+    [Fact]
+    public void SilverBar_IsWeighedAtItsOwnHallmark()
+    {
+        // 999, not the 995 a certified *gold* ingot is stamped at. Routing silver through the gold
+        // bar rule would shave four milyem off every ingot the drawer holds.
+        Assert.Equal(99.9m, PureMetal.SilverOf(ValuableRef.SilverBar(Karat.Silver999), 100m));
+    }
+
+    [Fact]
+    public void SilverBar_CarriesNoGold()
+    {
+        Assert.Equal(0m, PureMetal.GoldOf(ValuableRef.SilverBar(Karat.Silver999), 100m, Coins));
     }
 }
