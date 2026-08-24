@@ -302,14 +302,17 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 : Result.Failure<LedgerResidual>(SaleErrors.ResidualCurrencyMismatch);
         }
 
-        var metals = await exchangeRates.GetMetalRatesAsync(request.Currency, cancellationToken);
-        var isSilver = unit == SettlementUnit.PureSilverGram;
-        var gramRate = (isSilver ? metals.Silver : metals.Gold)?.Price;
+        // The same call the POS screen previews the conversion with — see
+        // IExchangeRateService.GetMetalGramRateAsync. One door, so the grams the seller says out loud
+        // and the grams written here cannot come off two different instruments.
+        var gramRate = (await exchangeRates.GetMetalGramRateAsync(unit, request.Currency, cancellationToken))?.Price;
 
         if (gramRate is not > 0m)
         {
             return Result.Failure<LedgerResidual>(
-                isSilver ? ExchangeRateErrors.SilverRateUnavailable : ExchangeRateErrors.GoldRateUnavailable
+                unit == SettlementUnit.PureSilverGram
+                    ? ExchangeRateErrors.SilverRateUnavailable
+                    : ExchangeRateErrors.GoldRateUnavailable
             );
         }
 

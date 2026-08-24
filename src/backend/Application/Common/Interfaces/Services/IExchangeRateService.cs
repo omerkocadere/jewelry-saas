@@ -1,6 +1,7 @@
 using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Common.Interfaces.Services;
 
@@ -93,4 +94,33 @@ public interface IExchangeRateService
     /// supply the spread, and applying the market's on top would charge it twice.</para>
     /// </remarks>
     Task<Quote?> GetQuoteAsync(CurrencyCode symbol, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The gram rate money converts into <paramref name="metalUnit"/> at — has altın for
+    /// <see cref="SettlementUnit.PureGoldGram"/>, fine silver for <see cref="SettlementUnit.PureSilverGram"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The one door for money ↔ metal-gram conversion, and it exists so there is only one.</b>
+    /// A debt carried in grams is settled in grams, so the figure the seller reads out loud at the
+    /// counter and the figure the completing handler writes to the ledger have to be the same number.
+    /// They were not: the screen priced the conversion off the <i>bar</i> quote
+    /// (<c>GRAM_ALTIN</c>, a manufactured product) while the handler used the <i>has</i> rate
+    /// (<c>HAS_ALTIN</c>, the metal) — 0.6% apart, which on a 100.000 TL residual is ~0.09 g the
+    /// customer never agreed to.</para>
+    ///
+    /// <para><b>Has, not bullion.</b> <see cref="SettlementUnit.PureGoldGram"/> is fine gold by
+    /// definition, so a gram bar's own quote is the wrong instrument no matter how close it trades.
+    /// Callers that want a bar's price want <see cref="GetQuoteAsync"/>.</para>
+    ///
+    /// <para><c>null</c> is an ordinary answer — the feed is down or the rate is anomalous. A caller
+    /// writing a ledger entry must refuse; a caller drawing a preview leaves the figure blank.</para>
+    /// </remarks>
+    /// <param name="metalUnit">A weight unit. Money units are a programmer error, not a runtime case.</param>
+    /// <param name="currency">The money being converted from.</param>
+    /// <exception cref="ArgumentException"><paramref name="metalUnit"/> is a currency, not a weight.</exception>
+    Task<MetalRate?> GetMetalGramRateAsync(
+        SettlementUnit metalUnit,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    );
 }
