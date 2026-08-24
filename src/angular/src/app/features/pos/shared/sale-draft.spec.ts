@@ -4,6 +4,7 @@ import {
   isPaymentRail,
   kindLabelKey,
   tenderIcon,
+  tenderTone,
   tenderValuableKind,
   TENDER_ORDER,
 } from './sale-draft';
@@ -58,6 +59,46 @@ describe('tenderIcon', () => {
   it('gives the payment rails their own', () => {
     expect(tenderIcon('CreditCard')).toBe('pi-credit-card');
     expect(tenderIcon('BankTransfer')).toBe('pi-building-columns');
+  });
+});
+
+/**
+ * The other half of the icon. Because the shapes above are shared per substance on purpose, tone is
+ * the only thing standing between "Gram Altın" and "Gram Gümüş" on the grid — the two buttons were
+ * literally the same picture until it existed, which is the bug this block exists to keep fixed.
+ */
+describe('tenderTone', () => {
+  it('separates the two metals that share a shape', () => {
+    expect(tenderIcon('GoldBar')).toBe(tenderIcon('SilverBar'));
+    expect(tenderTone('GoldBar')).not.toBe(tenderTone('SilverBar'));
+
+    expect(tenderIcon('ScrapGold')).toBe(tenderIcon('ScrapSilver'));
+    expect(tenderTone('ScrapGold')).not.toBe(tenderTone('ScrapSilver'));
+  });
+
+  it('gives one metal one tone, whatever shape it arrives in', () => {
+    // A drawer of gold reads as gold whether it walked in as hurda, as a coin or as a bar.
+    expect(tenderTone('ScrapGold')).toBe(tenderTone('GoldBar'));
+    expect(tenderTone('GoldCoin')).toBe(tenderTone('GoldBar'));
+    expect(tenderTone('ScrapSilver')).toBe(tenderTone('SilverBar'));
+  });
+
+  it('gives each of the three money buttons its own tone', () => {
+    // They sit next to each other in the grid. Falling through to Cash's green — which is what
+    // `tenderValuableKind` alone would have done, since both rails are made of cash — would have
+    // painted all three the same and undone the reason for tinting them at all.
+    const money = ['Cash', 'CreditCard', 'BankTransfer'] as const;
+    const tones = money.map(tenderTone);
+
+    expect(new Set(tones).size).toBe(money.length);
+  });
+
+  it('never leaves a tender untinted', () => {
+    // The same shape of regression `tenderValuableKind` guards: a kind added to the enum and not to
+    // either tone map would silently rejoin the pile of identical grey buttons.
+    for (const tender of Object.values(TenderKind)) {
+      expect(tenderTone(tender)).not.toBe('');
+    }
   });
 });
 

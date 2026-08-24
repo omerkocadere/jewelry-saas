@@ -117,7 +117,7 @@
           <header class="flex items-baseline justify-between gap-2">
             <h2 class="text-lg font-semibold">{{ t('sale.itemsBasket') }}</h2>
             <span class="text-lg font-semibold tabular-nums">{{
-              draft.itemsTotal() | number: '1.2-2'
+              draft.itemsTotal() | settlement: draft.currency()
             }}</span>
           </header>
 
@@ -161,14 +161,19 @@
               <li class="border-surface flex items-center gap-2 border-b py-2 last:border-b-0">
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-sm font-medium">{{ line.label }}</p>
+                  <!-- Both halves carry their unit, and they are routinely different money: a cash
+                       line counts the customer's banknotes and is priced in the shop's. The rate is
+                       dropped where there is none — a lira against a lira is 1. -->
                   <p class="text-muted-color text-xs tabular-nums">
-                    {{ line.productId ? 1 : (line.quantity | number: '1.0-2') }} ×
-                    {{ line.unitPrice | number: '1.2-2' }}
+                    {{ itemQuantity(line) }}
+                    @if (itemShowsRate(line)) {
+                      × {{ line.unitPrice | settlement: draft.currency() }}
+                    }
                   </p>
                 </div>
 
                 <span class="shrink-0 text-sm font-semibold tabular-nums">
-                  {{ lineTotal(line) | number: '1.2-2' }}
+                  {{ lineTotal(line) | settlement: draft.currency() }}
                 </span>
 
                 <button
@@ -197,7 +202,7 @@
           <header class="flex items-baseline justify-between gap-2">
             <h2 class="text-lg font-semibold">{{ t('sale.tendersBasket') }}</h2>
             <span class="text-lg font-semibold tabular-nums">{{
-              draft.tendersTotal() | number: '1.2-2'
+              draft.tendersTotal() | settlement: draft.currency()
             }}</span>
           </header>
 
@@ -229,7 +234,10 @@
                     <span class="text-muted-color font-normal">· {{ line.label }}</span>
                   </p>
                   <p class="text-muted-color text-xs tabular-nums">
-                    {{ line.quantity | number: '1.0-2' }} × {{ line.unitPrice | number: '1.2-2' }}
+                    {{ tenderQuantity(line) }}
+                    @if (tenderShowsRate(line)) {
+                      × {{ line.unitPrice | settlement: draft.currency() }}
+                    }
                     @if (line.instalments && line.instalments > 1) {
                       · {{ line.instalments }} {{ t('sale.instalmentsShort') }}
                     }
@@ -237,7 +245,7 @@
                 </div>
 
                 <span class="shrink-0 text-sm font-semibold tabular-nums">
-                  {{ lineTotal(line) | number: '1.2-2' }}
+                  {{ lineTotal(line) | settlement: draft.currency() }}
                 </span>
 
                 <button
@@ -320,10 +328,16 @@
                         }}</span>
                       }
                     </span>
+                    <!-- A raw JS number until now — "12450.5", no separator, no kuruş, no symbol —
+                         and painted red whichever way the debt ran. It is a lira balance, so it says
+                         so, and the colour follows the app-wide rule: red is what they owe us. -->
                     @if (match.tryBalance !== 0) {
-                      <span class="text-accent-error shrink-0 text-xs tabular-nums">{{
-                        match.tryBalance
-                      }}</span>
+                      <span
+                        class="shrink-0 text-xs tabular-nums"
+                        [class]="balanceTone(match.tryBalance)"
+                      >
+                        {{ match.tryBalance | settlement: 'TRY' }}
+                      </span>
                     }
                   </button>
                 </li>
@@ -336,11 +350,11 @@
       <!-- Three numbers, one line: taken, given, and what is between them. -->
       <div class="flex items-baseline justify-between gap-3 text-sm">
         <span class="text-muted-color">{{ t('sale.itemsTotal') }}</span>
-        <span class="tabular-nums">{{ draft.itemsTotal() | number: '1.2-2' }}</span>
+        <span class="tabular-nums">{{ draft.itemsTotal() | settlement: draft.currency() }}</span>
       </div>
       <div class="flex items-baseline justify-between gap-3 text-sm">
         <span class="text-muted-color">{{ t('sale.tendersTotal') }}</span>
-        <span class="tabular-nums">{{ draft.tendersTotal() | number: '1.2-2' }}</span>
+        <span class="tabular-nums">{{ draft.tendersTotal() | settlement: draft.currency() }}</span>
       </div>
       <div class="flex items-baseline justify-between gap-3">
         <span class="font-medium">{{ t('sale.remaining') }}</span>
@@ -349,7 +363,7 @@
           [class.text-accent-error]="draft.currentAccountAmount() > 0"
           [class.text-accent-success]="draft.currentAccountAmount() < 0"
         >
-          {{ draft.currentAccountAmount() | number: '1.2-2' }}
+          {{ draft.currentAccountAmount() | settlement: draft.currency() }}
         </span>
       </div>
 

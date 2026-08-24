@@ -15,9 +15,9 @@ import { KindButtons, type KindButton } from './kind-buttons';
 })
 class HostComponent {
   readonly options = signal<KindButton<ValuableKind>[]>([
-    { value: 'GoldBar', label: 'Gram Altın', icon: 'pi-bookmark-fill' },
-    { value: 'ScrapGold', label: 'Hurda Altın', icon: 'pi-replay' },
-    { value: 'Cash', label: 'Nakit', icon: 'pi-money-bill' },
+    { value: 'GoldBar', label: 'Gram Altın', icon: 'ki-ingot text-tender-gold' },
+    { value: 'ScrapGold', label: 'Hurda Altın', icon: 'pi-hammer text-tender-gold' },
+    { value: 'Cash', label: 'Nakit', icon: 'pi-money-bill text-tender-cash' },
   ]);
 
   readonly picked = signal<ValuableKind | null>(null);

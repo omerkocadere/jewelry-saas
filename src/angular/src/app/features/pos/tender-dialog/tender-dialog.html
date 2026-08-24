@@ -1,7 +1,7 @@
 <app-dialog
   [(visible)]="visible"
   [title]="t(labelKey(tenderKind()))"
-  icon="pi pi-wallet"
+  icon="pi-wallet"
   submitFor="tenderForm"
   [submitLabel]="t('sale.addLine')"
   width="max-w-lg"
@@ -18,11 +18,15 @@
       [selectedKind]="valuableKind()"
     />
 
+    <!-- `currency` is the money the fiş is written in — what the price is quoted in — and
+         `quantityUnit` is the banknote a cash tender counts. 100 $ at 41,20 ₺ needs both. -->
     <app-valuable-line-fields
       idPrefix="tender"
       [quantity]="tenderForm.quantity"
       [unitPrice]="tenderForm.unitPrice"
       [kind]="valuableKind()"
+      [currency]="currency()"
+      [quantityUnit]="assetCurrency()"
       [pricedAtPar]="quote.pricedAtPar()"
       [rate]="quote.rate()"
       [isQuoting]="quote.isQuoting()"
@@ -109,7 +113,9 @@
     <!-- What the row will come to, before it is committed. -->
     <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
       <span class="text-muted-color text-sm">{{ t('sale.lineTotal') }}</span>
-      <span class="text-lg font-semibold tabular-nums">{{ lineAmount() | number: '1.2-2' }}</span>
+      <span class="text-lg font-semibold tabular-nums">{{
+        lineAmount() | settlement: currency()
+      }}</span>
     </div>
 
     <app-field-error [field]="tenderForm" />

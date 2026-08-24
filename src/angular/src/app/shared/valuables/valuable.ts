@@ -1,5 +1,5 @@
 import { formatNumber } from '@angular/common';
-import { inject, Injectable, LOCALE_ID } from '@angular/core';
+import { computed, inject, Injectable, LOCALE_ID } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
 import type {
@@ -10,7 +10,7 @@ import type {
   ValuableKind,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { computed } from '@angular/core';
+import { formatMoney } from '@shared/valuables/settlement';
 
 /**
  * The kinds a drawer holds, in the order the sales call listed them — scrap first, because it is
@@ -134,19 +134,69 @@ export interface ValuableStock {
   quantityOf(ref: ValuableRef): number;
 }
 
-/** The icon a kind gets, so a drawer reads at a glance on a phone. */
+/**
+ * The shape a kind gets, so a drawer reads at a glance on a phone.
+ *
+ * <p>Four of these are PrimeIcons and two are ours. The split is not arbitrary: PrimeIcons has a real
+ * banknote and a real hammer, so cash and hurda use them, but it has no ingot and no minted coin —
+ * the glyphs that stood in for those were a bookmark and a filled dot. The `ki-*` two are drawn in
+ * PrimeIcons' own grammar so the grid reads as one set; see `src/styles/valuable-icons.css` for the
+ * drawings and for why they are classes and not a component.</p>
+ *
+ * <p>Hurda wears the hammer rather than the broken chain that was drawn for it first: two links at
+ * 45° carried too little ink to survive an 18 px box, and a glyph a seller has to lean in to
+ * identify is a glyph that gets pressed wrongly. The hammer is what the metal is going to meet.</p>
+ *
+ * <p><b>A bar is a bar; the label says which metal.</b> Two kinds sharing a shape is the point —
+ * a shape answers "what is this", and inventing a second bar silhouette for silver would say the two
+ * are different objects when they are the same object in a different metal. Which metal is
+ * {@link kindTone}'s job, and the two functions are meant to be used together.</p>
+ */
 const KIND_ICONS: Record<ValuableKind, string> = {
   Cash: 'pi-money-bill',
-  GoldCoin: 'pi-circle-fill',
-  ScrapGold: 'pi-replay',
-  GoldBar: 'pi-bookmark-fill',
-  ScrapSilver: 'pi-replay',
-  // A bar is a bar; the label says which metal. Two kinds sharing a shape is the point.
-  SilverBar: 'pi-bookmark-fill',
+  GoldCoin: 'ki-coin',
+  ScrapGold: 'pi-hammer',
+  GoldBar: 'ki-ingot',
+  ScrapSilver: 'pi-hammer',
+  SilverBar: 'ki-ingot',
 };
 
 export function kindIcon(kind: ValuableKind): string {
   return KIND_ICONS[kind];
+}
+
+/**
+ * The colour that says which metal — the other half of {@link kindIcon}.
+ *
+ * <p>Because the shapes are shared per substance, this is the only thing separating "Gram Altın"
+ * from "Gram Gümüş" in the POS grid. It is never the only thing separating them <i>on screen</i>:
+ * every place that paints a tone also prints the kind's label beside it, so the colour is redundant
+ * rather than load-bearing and the grid stays readable to a colour-blind seller (WCAG 1.4.1).</p>
+ *
+ * <p>Deliberately a separate function rather than baked into {@link kindIcon}: the movements list
+ * paints its icons `text-muted-color` on purpose, and an icon string that carried its own colour
+ * would put two competing `text-*` utilities on one element, where the winner is decided by
+ * stylesheet order rather than by the screen that asked.</p>
+ *
+ * <p>Cash is green because every till in the world is, which is the one association on this grid that
+ * costs nothing to learn. The two payment rails have their own tones a layer up, in `sale-draft.ts`,
+ * because that is where a card stops being made of cash.</p>
+ *
+ * <p>Full literal class strings, never built by interpolation: Tailwind's scanner matches source
+ * text rather than evaluated output, so a `` `text-metal-${x}` `` would ship with no styles at
+ * all.</p>
+ */
+const KIND_TONES: Record<ValuableKind, string> = {
+  Cash: 'text-tender-cash',
+  GoldCoin: 'text-tender-gold',
+  ScrapGold: 'text-tender-gold',
+  GoldBar: 'text-tender-gold',
+  ScrapSilver: 'text-tender-silver',
+  SilverBar: 'text-tender-silver',
+};
+
+export function kindTone(kind: ValuableKind): string {
+  return KIND_TONES[kind];
 }
 
 /** True when the kind is counted in pieces rather than weighed or counted as money. */
@@ -190,9 +240,12 @@ export function needsPurity(kind: ValuableKind): boolean {
  */
 export function isPricedAtPar(
   kind: ValuableKind,
-  currency: SettlementUnit,
+  currency: SettlementUnit | null,
   quotedIn: DisplayCurrency,
 ): boolean {
+  // Nullable because `ValuableRef.currency` is: every kind but `Cash` carries null there, and the
+  // callers that ask this about a whole basket row would otherwise have to assert a value they know
+  // is absent. The kind is checked first, so null never reaches the comparison.
   return needsCurrency(kind) && currency === quotedIn;
 }
 
@@ -285,13 +338,7 @@ export class ValuableNamer {
    */
   quantity(asset: ValuableRef, quantity: number): string {
     if (asset.kind === 'Cash') {
-      return new Intl.NumberFormat(this.locale, {
-        style: 'currency',
-        currency: asset.currency ?? 'TRY',
-        currencyDisplay: 'narrowSymbol',
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }).format(quantity);
+      return formatMoney(quantity, this.locale, asset.currency ?? 'TRY');
     }
 
     if (isCountedInPieces(asset.kind)) {

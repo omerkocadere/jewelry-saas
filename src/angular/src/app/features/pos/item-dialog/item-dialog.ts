@@ -1,10 +1,10 @@
-import { DecimalPipe } from '@angular/common';
 import { computed, inject, input, linkedSignal, model, output, Component } from '@angular/core';
 import { form, maxLength, min, validate } from '@angular/forms/signals';
 import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
+import { SettlementPipe } from '@shared/valuables/settlement';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import {
   defaultPurity,
@@ -34,7 +34,7 @@ import { injectValuableQuote } from '../shared/valuable-quote';
  */
 @Component({
   selector: 'app-item-dialog',
-  imports: [DecimalPipe, AppDialog, ValuableLineFields, ValuablePicker, SIGNAL_FORM],
+  imports: [AppDialog, SettlementPipe, ValuableLineFields, ValuablePicker, SIGNAL_FORM],
   templateUrl: './item-dialog.html',
 })
 export class ItemDialog {
@@ -121,12 +121,21 @@ export class ItemDialog {
     },
   );
 
+  /**
+   * The money the line itself is in, for a cash line — the banknote the customer is being handed,
+   * which is not necessarily the one the fiş is written in.
+   *
+   * Named once and read three times: the quote asks the server to price this against the document's
+   * currency, the quantity box formats in it, and the emitted line carries it.
+   */
+  protected readonly assetCurrency = computed(() => this.draft().currency);
+
   // The shop is selling: this line is leaving the drawer.
   protected readonly quote = injectValuableQuote(
     {
       visible: this.visible,
       kind: this.kind,
-      currency: computed(() => this.draft().currency),
+      currency: this.assetCurrency,
       purity: computed(() => this.draft().purity),
       goldCoinId: computed(() => this.draft().goldCoinId),
       side: 'Sell',

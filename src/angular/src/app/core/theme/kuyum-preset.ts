@@ -235,6 +235,60 @@ export const KuyumPreset = definePreset(Aura, {
         lime: 'light-dark({lime.200}, color-mix(in srgb, {lime.700}, transparent 64%))',
       },
 
+      // What a POS line is made of — the five instruments value arrives and leaves in.
+      //
+      // The glyphs deliberately share a shape per substance (a bar is a bar, hurda is hurda), so on
+      // the counter grid tone is the whole difference between "Gram Altın" and "Gram Gümüş". It also
+      // makes the grid hittable without reading: a seller reaching for cash goes for the green
+      // button, not for the third one along, which is the difference between a tap and a squint with
+      // a customer waiting.
+      //
+      // Kept out of `accent` on purpose. `accent.success` is also green and `accent.info` is also
+      // blue, but those two carry state — "this went well", "read this" — and a banknote is not a
+      // success. Colour here says what a thing is made of, never how it is going.
+      //
+      // Bir POS satırının neyden yapıldığı — değerin gelip gittiği beş araç.
+      //
+      // Glifler her madde için bilerek aynı şekli paylaşır (külçe külçedir, hurda hurdadır); bu
+      // yüzden tezgâh ızgarasında "Gram Altın" ile "Gram Gümüş" arasındaki tüm fark tondur. Ayrıca
+      // ızgarayı okumadan basılabilir hale getirir: nakde uzanan bir satıcı yeşil butona gider,
+      // soldan üçüncüsüne değil — müşteri beklerken tek dokunuşla gözünü kısmak arasındaki fark bu.
+      //
+      // Bilerek `accent`'ın dışında. `accent.success` de yeşil, `accent.info` de mavi; ama o ikisi
+      // durum taşır — "bu iyi gitti", "şunu oku" — ve bir banknot bir başarı değildir. Buradaki renk
+      // bir şeyin neyden yapıldığını söyler, nasıl gittiğini asla.
+      tender: {
+        // gold — #b45309 light / #fbbf24 dark. The brand ramp itself, because the brand ramp is
+        // amber because gold is amber; the name is what lets a screen say "gold" and not "primary".
+        // altın — açık modda #b45309 / koyu modda #fbbf24. Marka rampasının kendisi; çünkü marka
+        // rampası amber, çünkü altın amber. Ad, bir ekranın "primary" değil "altın" diyebilmesi için.
+        gold: 'light-dark({primary.700}, {primary.400})',
+        // silver — #475569 light / #cbd5e1 dark. Slate in both schemes rather than `{surface.*}`,
+        // which is slate in light but zinc in dark: silver's blue cast is what reads as polished
+        // metal, and a neutral grey loses it exactly where the icon sits on a dark panel. Kept off
+        // `{surface.500}` too — that is what `text-muted-color` resolves to in light mode, and an
+        // icon painted in it reads as disabled rather than as metal.
+        // gümüş — açık modda #475569 / koyu modda #cbd5e1. İki şemada da slate; `{surface.*}` değil,
+        // çünkü o açık modda slate ama koyu modda zinc: gümüşün maviye çalan tonu, parlatılmış maden
+        // gibi okunmasını sağlayan şey ve nötr bir gri bunu tam da ikonun koyu panelde durduğu yerde
+        // kaybediyor. `{surface.500}`'ten de uzak tutuldu — açık modda `text-muted-color` ona
+        // çözülüyor ve o tonla boyanan bir ikon maden gibi değil, devre dışı gibi okunuyor.
+        silver: 'light-dark({slate.600}, {slate.300})',
+        // cash — #15803d light / #4ade80 dark. Money green, the one colour association on this grid
+        // that needs no learning.
+        // nakit — açık modda #15803d / koyu modda #4ade80. Para yeşili; bu ızgarada öğrenilmesi
+        // gerekmeyen tek renk çağrışımı.
+        cash: 'light-dark({green.700}, {green.400})',
+        // card — #7c3aed light / #a78bfa dark. Violet, not the `accent.help` purple beside it: the
+        // two rails sit next to each other in the grid and have to separate at a glance.
+        // kart — açık modda #7c3aed / koyu modda #a78bfa. Yanındaki `accent.help` moru değil violet:
+        // iki ödeme kanalı ızgarada yan yana duruyor ve bir bakışta ayrılmaları gerekiyor.
+        card: 'light-dark({violet.600}, {violet.400})',
+        // transfer — #2563eb light / #60a5fa dark. Bank blue, which is what the glyph is too.
+        // havale — açık modda #2563eb / koyu modda #60a5fa. Banka mavisi; glifin kendisi de o zaten.
+        transfer: 'light-dark({blue.600}, {blue.400})',
+      },
+
       // Solid background for a graphic marker with its own white label (a "SOLD" stamp on a product
       // photo) — deliberately not light-dark(), a stamp shouldn't shift tone between schemes.
       //

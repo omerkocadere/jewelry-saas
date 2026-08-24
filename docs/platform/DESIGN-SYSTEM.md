@@ -27,6 +27,9 @@ means the wrong name.
 
 - **`accent-{primary|error|warn|info|success|help}`** — a state that calls for action.
 - **`category-{teal|cyan|indigo|pink|fuchsia|lime}`** — one of many, no severity meaning.
+- **`tender-{gold|silver|cash|card|transfer}`** — what a POS line is made of, never how it is going.
+  Its green and blue are deliberately not `accent-success` / `accent-info`; a banknote is not a success.
+  It is the only thing separating "Gram Altın" from "Gram Gümüş", which share a glyph on purpose.
 - **`stamp-{name}`** — a solid marker with its own white label ("SOLD" over a photo), same in both schemes.
 - **Tinted panel** = `bg-accent-{name}-surface` + `border-accent-{name}-surface-edge`. Never
   `bg-accent-warn/10` — light and dark don't use the same opacity, so a call-site fraction is wrong in one
@@ -98,6 +101,9 @@ so it never wanted `p-button-icon-only`, and a decorative glyph has no accessibl
 - **A Tailwind utility reaches a `pi` only because `styles.css` imports PrimeIcons into a `primeicons`
   layer declared ahead of everything else.** Imported bare, `.pi` is unlayered and silently beats
   `display`, `line-height`, `font-style`, `font-weight` and `text-transform` from any utility.
+- **PrimeIcons is the icon set; a glyph it genuinely lacks goes in `styles/valuable-icons.css` as a
+  `.ki-*` mask class, inside `@layer components`** — same trap one line up, and the file says which
+  glyphs earned their place. Never a second icon family: a grid mixing two reads worse than a bad glyph.
 
 **Colour marks what needs doing, not what differs.** A verdict column names the state and the panel behind
 it lists the ways out. An explanation panel quotes only figures in the row — never a cause.

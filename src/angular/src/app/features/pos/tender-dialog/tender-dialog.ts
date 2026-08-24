@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   computed,
   inject,
@@ -22,6 +21,7 @@ import type {
 import { injectT } from '@core/i18n';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
+import { SettlementPipe } from '@shared/valuables/settlement';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import {
   defaultPurity,
@@ -64,12 +64,12 @@ const INSTALMENT_CHOICES = [1, 2, 3, 6, 9, 12] as const;
 @Component({
   selector: 'app-tender-dialog',
   imports: [
-    DecimalPipe,
     AppDialog,
     FloatLabel,
     InputNumber,
     Select,
     SelectButton,
+    SettlementPipe,
     ValuableLineFields,
     ValuablePicker,
     SIGNAL_FORM,
@@ -145,11 +145,17 @@ export class TenderDialog {
   );
 
   // The shop is buying: a tender is metal or money walking in.
+  /**
+   * The money the line itself is in, for a cash line — the banknote the customer is handing over,
+   * which is not necessarily the one the fiş is written in.
+   */
+  protected readonly assetCurrency = computed(() => this.draft().currency);
+
   protected readonly quote = injectValuableQuote(
     {
       visible: this.visible,
       kind: this.valuableKind,
-      currency: computed(() => this.draft().currency),
+      currency: this.assetCurrency,
       purity: computed(() => this.draft().purity),
       goldCoinId: computed(() => this.draft().goldCoinId),
       side: 'Buy',

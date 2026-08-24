@@ -6,15 +6,16 @@
       severity="secondary"
       [outlined]="false"
       [disabled]="option.disabled ?? false"
-      class="flex h-20 flex-col items-center justify-center gap-1"
+      class="flex h-22 flex-col items-center justify-center gap-1.5"
       [attr.aria-label]="option.label"
       (click)="picked.emit(option.value)"
     >
-      <i class="pi {{ option.icon }} text-lg" aria-hidden="true"></i>
+      <i class="pi {{ option.icon }} text-2xl" aria-hidden="true"></i>
       <!-- Wrapped to two lines, not truncated: at 375 px a third of the row is about 105 px, and
            "Hurda Gümüş" came out as "Hurda Güm…" — which reads as hurda-something on a screen that
-           now offers two different silvers. Two lines of text-xs plus the icon still clear h-20. -->
-      <span class="line-clamp-2 w-full text-center text-xs leading-tight">{{ option.label }}</span>
+           now offers two different silvers. Two lines of text-sm plus a 24 px glyph come to 63 px,
+           which is what h-22 is sized around; shrink the box and the second line clips. -->
+      <span class="line-clamp-2 w-full text-center text-sm leading-tight">{{ option.label }}</span>
     </button>
   }
 </div>

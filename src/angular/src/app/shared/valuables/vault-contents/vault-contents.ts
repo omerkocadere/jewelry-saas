@@ -2,7 +2,7 @@ import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import type { VaultSummaryDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { kindIcon, ValuableNamer } from '@shared/valuables/valuable';
+import { kindIcon, kindTone, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
  * What a drawer holds — the fine-gold headline, the cash kept apart by currency, then a row per coin,
@@ -44,6 +44,7 @@ export class VaultContents {
   readonly showTotal = input(true);
 
   protected readonly icon = kindIcon;
+  protected readonly tone = kindTone;
 
   protected readonly cash = computed(() => this.vault()?.cashByCurrency ?? []);
   protected readonly balances = computed(() => this.vault()?.balances ?? []);

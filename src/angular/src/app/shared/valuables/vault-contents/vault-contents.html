@@ -40,7 +40,10 @@
       @for (row of balances(); track row.asset.assetKey) {
         <li class="flex items-center justify-between gap-2 text-sm">
           <span class="text-muted-color flex min-w-0 items-center gap-2">
-            <i class="pi {{ icon(row.asset.kind) }} shrink-0" aria-hidden="true"></i>
+            <i
+              class="pi {{ icon(row.asset.kind) }} {{ tone(row.asset.kind) }} shrink-0"
+              aria-hidden="true"
+            ></i>
             <span class="truncate">{{ namer.label(row.asset) }}</span>
           </span>
 

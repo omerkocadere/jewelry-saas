@@ -1,7 +1,7 @@
 <app-dialog
   [(visible)]="visible"
   [title]="t(labelKey(kind()))"
-  [icon]="'pi ' + icon(kind())"
+  [icon]="icon(kind())"
   submitFor="saleItemForm"
   [submitLabel]="t('sale.addLine')"
   width="max-w-lg"
@@ -19,11 +19,16 @@
       [stock]="stock()"
     />
 
+    <!-- Two currencies reach these fields and they are routinely different: `currency` is the money
+         the fiş is written in, which is what the price is quoted in, and `quantityUnit` is the
+         banknote a cash line counts. -->
     <app-valuable-line-fields
       idPrefix="saleItem"
       [quantity]="itemForm.quantity"
       [unitPrice]="itemForm.unitPrice"
       [kind]="kind()"
+      [currency]="currency()"
+      [quantityUnit]="assetCurrency()"
       [onHand]="availableLabel()"
       [pricedAtPar]="quote.pricedAtPar()"
       [rate]="quote.rate()"
@@ -32,7 +37,9 @@
 
     <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
       <span class="text-muted-color text-sm">{{ t('sale.lineTotal') }}</span>
-      <span class="text-lg font-semibold tabular-nums">{{ lineAmount() | number: '1.2-2' }}</span>
+      <span class="text-lg font-semibold tabular-nums">{{
+        lineAmount() | settlement: currency()
+      }}</span>
     </div>
 
     <app-field-error [field]="itemForm" />

@@ -16,11 +16,20 @@ import type {
   ValuableKind,
   VaultSummaryDto,
 } from '@core/api/models';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { PhonePipe } from '@shared/pipes/phone.pipe';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
-import { GoldCoinCatalog, kindIcon, VALUABLE_KINDS } from '@shared/valuables/valuable';
+import { balanceToneClass, SettlementPipe } from '@shared/valuables/settlement';
+import {
+  GoldCoinCatalog,
+  isPricedAtPar,
+  kindIcon,
+  kindTone,
+  ValuableNamer,
+  VALUABLE_KINDS,
+} from '@shared/valuables/valuable';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { FormsModule } from '@angular/forms';
@@ -36,10 +45,14 @@ import { KindButtons, type KindButton } from '../shared/kind-buttons/kind-button
 import { TenderDialog } from '../tender-dialog/tender-dialog';
 import {
   isPaymentRail,
+  itemAsset,
   kindLabelKey,
   SaleDraft,
+  tenderAsset,
   TENDER_ORDER,
   tenderIcon,
+  tenderTone,
+  tenderValuableKind,
   type DraftItem,
   type DraftTender,
 } from '../shared/sale-draft';
@@ -67,6 +80,7 @@ type Basket = 'items' | 'tenders';
   imports: [
     DecimalPipe,
     PhonePipe,
+    SettlementPipe,
     FormsModule,
     RouterLink,
     ButtonDirective,
@@ -96,11 +110,23 @@ export class PosScreen {
   private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
-  // Injected but not read here: every basket line names its valuable through ValuableNamer, and the
-  // catalog has to be in flight before the first coin line paints or it renders as "unknown".
+  // The catalog has to be in flight before the first coin line paints, or it renders as "unknown".
+  // Not read here directly — `namer` is what reads it.
   private readonly catalog = inject(GoldCoinCatalog);
 
-  protected readonly draft = new SaleDraft();
+  // Names every basket row's quantity in the unit that row is counted in. The one place that knows
+  // whether "100" means pieces, grams or dollars.
+  private readonly namer = inject(ValuableNamer);
+
+  /**
+   * The basket, denominated in the shop's own money.
+   *
+   * <p>`preferredCurrency` is passed in rather than defaulted inside {@link SaleDraft}, which is what
+   * it used to be: a `signal('TRY')` nothing ever wrote to. Every fiş a USD or EUR shop completed was
+   * therefore written to the ledger as lira — `CompleteSaleDocumentCommand.currency` is read straight
+   * off this — while the summary screen printed those same figures under a dollar sign.</p>
+   */
+  protected readonly draft = new SaleDraft(inject(LookupData).preferredCurrency);
 
   protected readonly basket = signal<Basket>('items');
   /**
@@ -149,14 +175,16 @@ export class PosScreen {
 
     return this.sortByLabel(
       VALUABLE_KINDS.map((value) => ({
-        ...this.toButton(value, kindIcon(value)),
+        ...this.toButton(value, `${kindIcon(value)} ${kindTone(value)}`),
         disabled: !stocked.has(value),
       })),
     );
   });
 
   protected readonly tenderButtons = computed<KindButton<TenderKind>[]>(() => {
-    const buttons = TENDER_ORDER.map((value) => this.toButton(value, tenderIcon(value)));
+    const buttons = TENDER_ORDER.map((value) =>
+      this.toButton(value, `${tenderIcon(value)} ${tenderTone(value)}`),
+    );
 
     return [
       ...this.sortByLabel(buttons.filter((b) => !isPaymentRail(b.value))),
@@ -414,6 +442,54 @@ export class PosScreen {
   protected onTenderAdded(tender: DraftTender): void {
     this.draft.addTender(tender);
   }
+
+  /**
+   * What a sell-side row is counted in — "3 adet", "14,20 gr", "100,00 $".
+   *
+   * <p>A basket row used to print a bare decimal for both halves of "quantity × price", and the two
+   * halves are routinely different money: a cash line counts the customer's banknotes and is priced
+   * in the shop's. "100,00 × 41,20" is not a row anyone can check.</p>
+   *
+   * <p>Barcoded stock is one physical piece — that is why {@link lineTotal} ignores its quantity —
+   * so it says 1 and nothing else.</p>
+   */
+  protected itemQuantity(line: DraftItem): string {
+    const asset = itemAsset(line);
+
+    return asset === null ? '1' : this.namer.quantity(asset, line.quantity);
+  }
+
+  /** The same, for what the till is taking in. A card slip and a wire are both money. */
+  protected tenderQuantity(line: DraftTender): string {
+    return this.namer.quantity(tenderAsset(line), line.quantity);
+  }
+
+  /**
+   * Whether a row has a rate worth printing beside its quantity.
+   *
+   * A lira against a lira is 1, every time — see {@link isPricedAtPar}. "1.000,00 ₺ × 1,00 ₺" is the
+   * same figure twice with a multiplication sign between them, and it is the commonest row there is.
+   */
+  protected itemShowsRate(line: DraftItem): boolean {
+    return line.kind === null || !isPricedAtPar(line.kind, line.currency, this.draft.currency());
+  }
+
+  protected tenderShowsRate(line: DraftTender): boolean {
+    return !isPricedAtPar(
+      tenderValuableKind(line.tenderKind),
+      line.currency,
+      this.draft.currency(),
+    );
+  }
+
+  /**
+   * The colour a customer's standing balance is drawn in — the same rule the cari screens use.
+   *
+   * Positive means they owe us. This search list painted every balance red, including the ones where
+   * the shop is the one that owes, which is the direction a seller least wants to misread while
+   * picking a name.
+   */
+  protected readonly balanceTone = balanceToneClass;
 
   /** A product line is one piece; everything else multiplies out. Mirrors the backend exactly. */
   protected lineTotal(line: {

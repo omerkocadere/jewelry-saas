@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+import { computed, signal, type Signal } from '@angular/core';
 import type {
   CommissionBearer,
   DisplayCurrency,
@@ -8,7 +8,7 @@ import type {
   TenderKind,
   ValuableKind,
 } from '@core/api/models';
-import { kindIcon } from '@shared/valuables/valuable';
+import { kindIcon, kindTone, type ValuableRef } from '@shared/valuables/valuable';
 
 /**
  * One line in the basket, plus the label the screen prints for it.
@@ -49,8 +49,26 @@ export class SaleDraft {
    */
   readonly currentAccountUnit = signal<SettlementUnit | null>(null);
   readonly customerName = signal<string | null>(null);
-  readonly currency = signal<DisplayCurrency>('TRY');
   readonly notes = signal('');
+
+  /**
+   * The money this fiş is written in — the shop's, supplied by the screen.
+   *
+   * <p>This used to be `signal<DisplayCurrency>('TRY')` with no writer anywhere in the app, so a shop
+   * whose preferred currency was USD or EUR had every document written to the ledger as lira, while
+   * the summary screen printed those same figures with a dollar sign. The value has to come from
+   * {@link LookupData.preferredCurrency}, which is the one place that knows it.</p>
+   *
+   * <p>Read-only rather than writable: nothing at the counter changes a document's currency halfway
+   * through a basket, and every price already typed would mean something else if it could. If a
+   * per-fiş picker is ever wanted, it belongs on a `linkedSignal` over this source — not on a default
+   * that silently stands in for the answer.</p>
+   */
+  readonly currency: Signal<DisplayCurrency>;
+
+  constructor(currency: Signal<DisplayCurrency>) {
+    this.currency = currency;
+  }
 
   readonly items = signal<DraftItem[]>([]);
   readonly tenders = signal<DraftTender[]>([]);
@@ -109,6 +127,37 @@ export class SaleDraft {
     this.items.set([]);
     this.tenders.set([]);
   }
+}
+
+/**
+ * The valuable a sell-side row is made of, or null for barcoded stock.
+ *
+ * <p>Null is not a missing answer here: a scanned product is one physical piece out of the case, not
+ * a quantity of a substance, which is exactly why {@link lineTotal} ignores its quantity. Callers
+ * that name a row have to say what they print for it, and this makes them.</p>
+ */
+export function itemAsset(line: DraftItem): ValuableRef | null {
+  return line.kind === null
+    ? null
+    : {
+        kind: line.kind,
+        currency: line.currency,
+        purity: line.purity,
+        goldCoinId: line.goldCoinId,
+      };
+}
+
+/**
+ * The substance a tender row is made of — a card slip and a wire are both money, which is what
+ * {@link tenderValuableKind} is for.
+ */
+export function tenderAsset(line: DraftTender): ValuableRef {
+  return {
+    kind: tenderValuableKind(line.tenderKind),
+    currency: line.currency,
+    purity: line.purity,
+    goldCoinId: line.goldCoinId,
+  };
 }
 
 /** A product line is one piece; everything else multiplies out. */
@@ -185,6 +234,28 @@ export function isPaymentRail(kind: TenderKind): boolean {
 
 export function tenderIcon(kind: TenderKind): string {
   return PAYMENT_RAILS[kind] ?? kindIcon(tenderValuableKind(kind));
+}
+
+/**
+ * The tones the payment rails get, on the same reasoning as {@link PAYMENT_RAILS} above.
+ *
+ * <p>Falling through to `Cash`'s green — which is what {@link tenderValuableKind} would have made
+ * them do — would have painted the three money buttons one colour, and they sit next to each other.
+ * A rail is money, but it is not the till.</p>
+ */
+const PAYMENT_RAIL_TONES: Partial<Record<TenderKind, string>> = {
+  CreditCard: 'text-tender-card',
+  BankTransfer: 'text-tender-transfer',
+};
+
+/**
+ * The tone that goes with {@link tenderIcon} — see {@link kindTone}.
+ *
+ * <p>Substances fall through to the tone their own metal already has, exactly as their icon does, so
+ * one drawer of gold cannot read gold on one basket and something else on the other.</p>
+ */
+export function tenderTone(kind: TenderKind): string {
+  return PAYMENT_RAIL_TONES[kind] ?? kindTone(tenderValuableKind(kind));
 }
 
 /**
