@@ -19,10 +19,9 @@ public sealed record GetSalesExportQuery : IQuery<byte[]>, ITenantScoped, ISaleF
 {
     public int? VaultId { get; init; }
     public int? CustomerId { get; init; }
-    public SaleDocumentKind? Kind { get; init; }
     public SaleDocumentStatus? Status { get; init; }
-    public DateTimeOffset? From { get; init; }
-    public DateTimeOffset? To { get; init; }
+    public DateOnly? From { get; init; }
+    public DateOnly? To { get; init; }
     public ExportFormat? Format { get; init; }
 }
 
@@ -55,7 +54,6 @@ internal sealed class GetSalesExportQueryHandler(
             {
                 DocumentNo = d.DocumentNo,
                 OccurredAt = d.OccurredAt,
-                Kind = d.Kind,
                 Status = d.Status,
                 CustomerName = context.Customers.Where(c => c.Id == d.CustomerId).Select(c => c.FullName).FirstOrDefault(),
                 VaultName = context.Vaults.Where(v => v.Id == d.VaultId).Select(v => v.Name).FirstOrDefault(),
@@ -79,7 +77,6 @@ internal sealed class GetSalesExportQueryHandler(
         [
             (localizer["Export.DocumentNo"], r => r.DocumentNo),
             (localizer["Export.Date"], r => r.OccurredAt),
-            (localizer["Export.DocumentKind"], r => localizer[$"Export.SaleKind.{r.Kind}"]),
             (localizer["Export.State"], r => localizer[$"Export.SaleStatus.{r.Status}"]),
             (localizer["Export.Customer"], r => r.CustomerName),
             (localizer["Export.Vault"], r => r.VaultName),
@@ -107,7 +104,6 @@ internal sealed class SaleExportRow
 {
     public string DocumentNo { get; init; } = string.Empty;
     public DateTimeOffset OccurredAt { get; init; }
-    public SaleDocumentKind Kind { get; init; }
     public SaleDocumentStatus Status { get; init; }
     public string? CustomerName { get; init; }
     public string? VaultName { get; init; }

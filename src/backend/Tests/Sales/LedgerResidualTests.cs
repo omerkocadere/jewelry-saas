@@ -90,7 +90,6 @@ public class LedgerResidualTests
         Assert.Throws<InvalidOperationException>(() =>
             SaleDocument.Complete(
                 "FIS-2026-00002",
-                SaleDocumentKind.Sale,
                 storeId: 1,
                 vaultId: 2,
                 customerId: 4,
@@ -109,7 +108,6 @@ public class LedgerResidualTests
 
         var document = SaleDocument.Complete(
             "FIS-2026-00003",
-            SaleDocumentKind.Sale,
             storeId: 1,
             vaultId: 2,
             customerId: 4,

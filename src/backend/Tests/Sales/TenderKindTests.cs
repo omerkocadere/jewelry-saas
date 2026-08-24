@@ -7,40 +7,47 @@ namespace KuyumSmart.Tests.Sales;
 /// Pins what each way of paying actually does to the shop.
 /// </summary>
 /// <remarks>
-/// Three separate questions hang off this enum, and getting any of them wrong is silent: whether the
-/// customer handed over metal (which makes the document a purchase), whether anything physical
-/// reached the drawer (which decides the morning count), and whether the line needs a bank account or
-/// an instalment count.
+/// Three separate questions hang off this enum, and getting any of them wrong is silent: what the
+/// tender is made of (which drawer row it lands on), whether anything physical reached the drawer
+/// (which decides the morning count), and whether the line needs a bank account or an instalment
+/// count.
 /// </remarks>
 public class TenderKindTests
 {
     [Theory]
-    [InlineData(TenderKind.ScrapGold)]
-    [InlineData(TenderKind.GoldCoin)]
-    [InlineData(TenderKind.GoldBar)]
-    [InlineData(TenderKind.ScrapSilver)]
-    public void MetalTenders_AreValuables(TenderKind kind)
+    [InlineData(TenderKind.ScrapGold, ValuableKind.ScrapGold)]
+    [InlineData(TenderKind.GoldCoin, ValuableKind.GoldCoin)]
+    [InlineData(TenderKind.GoldBar, ValuableKind.GoldBar)]
+    [InlineData(TenderKind.ScrapSilver, ValuableKind.ScrapSilver)]
+    [InlineData(TenderKind.SilverBar, ValuableKind.SilverBar)]
+    [InlineData(TenderKind.Cash, ValuableKind.Cash)]
+    [InlineData(TenderKind.CreditCard, ValuableKind.Cash)]
+    [InlineData(TenderKind.BankTransfer, ValuableKind.Cash)]
+    public void EachTender_NamesTheValuableItIsMadeOf(TenderKind kind, ValuableKind expected)
     {
-        // A valuable tender is metal walking in, which is the shop buying. It is what turns a sale
-        // into the jeweler's "karma fiş".
-        Assert.True(kind.IsValuable());
+        // The instrument and the substance are different axes: a card and a banknote are both money,
+        // and only one of them can be counted at close of day. Pinning the mapping keeps a tender's
+        // ValuableRef from disagreeing with the button the seller pressed.
+        Assert.Equal(expected, kind.ToValuableKind());
+    }
+
+    [Fact]
+    public void EveryTender_NamesASubstance()
+    {
+        // The mapping is a total record on the frontend and a switch here. A kind added to the enum
+        // without a substance would fall through to cash, and a silver ingot would be booked as
+        // banknotes — nothing would fail, the money would simply land in the wrong drawer row.
+        foreach (var kind in Enum.GetValues<TenderKind>())
+            Assert.True(Enum.IsDefined(kind.ToValuableKind()), $"{kind} maps to no valuable.");
     }
 
     [Theory]
     [InlineData(TenderKind.Cash)]
-    [InlineData(TenderKind.CreditCard)]
-    [InlineData(TenderKind.BankTransfer)]
-    public void MoneyTenders_AreNotValuables(TenderKind kind)
-    {
-        Assert.False(kind.IsValuable());
-    }
-
-    [Theory]
-    [InlineData(TenderKind.Cash)]
     [InlineData(TenderKind.ScrapGold)]
     [InlineData(TenderKind.GoldCoin)]
     [InlineData(TenderKind.GoldBar)]
     [InlineData(TenderKind.ScrapSilver)]
+    [InlineData(TenderKind.SilverBar)]
     public void WhatArrivesPhysically_MovesTheDrawer(TenderKind kind)
     {
         Assert.True(kind.MovesTheDrawer());
@@ -58,28 +65,12 @@ public class TenderKindTests
     }
 
     [Fact]
-    public void EveryValuableTender_AlsoMovesTheDrawer()
+    public void EveryMetalTender_AlsoMovesTheDrawer()
     {
-        // Metal that pays for a purchase is metal now sitting in the drawer. A valuable that did not
-        // move the drawer would be stock the shop owns and cannot count.
-        foreach (var kind in Enum.GetValues<TenderKind>().Where(k => k.IsValuable()))
-            Assert.True(kind.MovesTheDrawer(), $"{kind} is a valuable that never reaches a drawer.");
-    }
-
-    [Theory]
-    [InlineData(TenderKind.Cash, ValuableKind.Cash)]
-    [InlineData(TenderKind.CreditCard, ValuableKind.Cash)]
-    [InlineData(TenderKind.BankTransfer, ValuableKind.Cash)]
-    [InlineData(TenderKind.ScrapGold, ValuableKind.ScrapGold)]
-    [InlineData(TenderKind.GoldCoin, ValuableKind.GoldCoin)]
-    [InlineData(TenderKind.GoldBar, ValuableKind.GoldBar)]
-    [InlineData(TenderKind.ScrapSilver, ValuableKind.ScrapSilver)]
-    public void EachTender_NamesTheValuableItIsMadeOf(TenderKind kind, ValuableKind expected)
-    {
-        // The instrument and the substance are different axes: a card and a banknote are both money,
-        // and only one of them can be counted at close of day. Pinning the mapping keeps a tender's
-        // ValuableRef from disagreeing with the button the seller pressed.
-        Assert.Equal(expected, kind.ToValuableKind());
+        // Metal that pays for a purchase is metal now sitting in the drawer. Metal that did not move
+        // the drawer would be stock the shop owns and cannot count.
+        foreach (var kind in Enum.GetValues<TenderKind>().Where(k => k.ToValuableKind() != ValuableKind.Cash))
+            Assert.True(kind.MovesTheDrawer(), $"{kind} is metal that never reaches a drawer.");
     }
 
     [Fact]

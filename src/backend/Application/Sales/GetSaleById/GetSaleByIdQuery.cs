@@ -51,7 +51,6 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             new SaleDocumentDto(
                 document.Id,
                 document.DocumentNo,
-                document.Kind,
                 document.Status,
                 document.OccurredAt,
                 document.StoreId,

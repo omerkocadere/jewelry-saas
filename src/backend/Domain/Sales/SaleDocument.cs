@@ -12,7 +12,8 @@ namespace KuyumSmart.Domain.Sales;
 /// <para><b>One shape for sale, purchase and both.</b> A jeweler's counter does not separate them —
 /// "100.000'lik seti aldı, 30.000'lik hurda verdi, 50.000 nakit verdi" is one conversation and has to
 /// be one document. Two entities would mean the residual is computed twice, from two sides, and the
-/// two answers would eventually disagree. <see cref="Kind"/> is derived from the lines.</para>
+/// two answers would eventually disagree. What the document turned out to be is read off
+/// <see cref="Items"/> and <see cref="Tenders"/>, never stored beside them.</para>
 ///
 /// <para><b>Not soft-deletable, on purpose.</b> A mistake is <see cref="Cancel"/>led, which writes the
 /// reversing drawer movements and ledger entries. A delete would leave the drawer holding metal that
@@ -28,8 +29,6 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>Human-facing number, unique per tenant and year. See <c>SaleDocumentNumber</c>.</summary>
     public string DocumentNo { get; private set; } = string.Empty;
-
-    public SaleDocumentKind Kind { get; private set; }
 
     public SaleDocumentStatus Status { get; private set; }
 
@@ -127,7 +126,6 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     /// </exception>
     public static SaleDocument Complete(
         string documentNo,
-        SaleDocumentKind kind,
         int storeId,
         int vaultId,
         int? customerId,
@@ -161,7 +159,6 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         return new SaleDocument
         {
             DocumentNo = documentNo,
-            Kind = kind,
             Status = SaleDocumentStatus.Completed,
             StoreId = storeId,
             VaultId = vaultId,

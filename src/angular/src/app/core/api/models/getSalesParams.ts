@@ -5,13 +5,11 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { SaleDocumentKind } from './saleDocumentKind';
 import type { SaleDocumentStatus } from './saleDocumentStatus';
 
 export type GetSalesParams = {
   VaultId?: number;
   CustomerId?: number;
-  Kind?: SaleDocumentKind;
   Status?: SaleDocumentStatus;
   From?: string;
   To?: string;

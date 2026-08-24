@@ -2,19 +2,23 @@ using KuyumSmart.Domain.Sales;
 
 namespace KuyumSmart.Application.Sales.Common;
 
-/// <summary>What narrows a fiş list — implemented by both the paged query and the export.</summary>
+/// <summary>What narrows a fiş list — implemented by the paged query, the export and the summary.</summary>
 /// <remarks>
 /// The export must select exactly what the screen selects, or the jeweler filters a list, exports it,
-/// and gets a different set of rows than the one they were looking at.
+/// and gets a different set of rows than the one they were looking at. The summary totals the same
+/// rows, so it answers through here too rather than repeating the predicates.
 /// </remarks>
 internal interface ISaleFilter
 {
     int? VaultId { get; }
     int? CustomerId { get; }
-    SaleDocumentKind? Kind { get; }
     SaleDocumentStatus? Status { get; }
-    DateTimeOffset? From { get; }
-    DateTimeOffset? To { get; }
+
+    /// <summary>Inclusive, and a calendar day rather than an instant — see <see cref="SaleFilters"/>.</summary>
+    DateOnly? From { get; }
+
+    /// <summary>Inclusive to the end of that day.</summary>
+    DateOnly? To { get; }
 }
 
 internal static class SaleFilters
@@ -27,15 +31,23 @@ internal static class SaleFilters
         this IQueryable<SaleDocument> query,
         ISaleFilter filter,
         IReadOnlyCollection<int> reachableVaultIds
-    ) =>
-        query
+    )
+    {
+        // Days in, instants out — the conversion happens once, here, at an explicit UTC anchor.
+        // Carrying instants instead is what slid the summary a day back: a browser at UTC+3 sends
+        // local midnight as 21:00Z, and *that* instant's date is the day before the one picked.
+        var fromUtc = filter.From?.AtMidnightUtc();
+
+        // Exclusive upper bound over a full day: the caller names the last day, and a fiş at 14:00 on
+        // it belongs in the range.
+        var toExclusiveUtc = filter.To?.AtMidnightUtc().AddDays(1);
+
+        return query
             .Where(d => reachableVaultIds.Contains(d.VaultId))
             .WhereIf(filter.VaultId, d => d.VaultId == filter.VaultId!.Value)
             .WhereIf(filter.CustomerId, d => d.CustomerId == filter.CustomerId!.Value)
-            .WhereIf(filter.Kind, d => d.Kind == filter.Kind!.Value)
             .WhereIf(filter.Status, d => d.Status == filter.Status!.Value)
-            .WhereIf(filter.From, d => d.OccurredAt >= filter.From!.Value)
-            // Exclusive upper bound over a full day: the client sends midnight, and a fiş at 14:00 on
-            // the last day of the range belongs in it.
-            .WhereIf(filter.To, d => d.OccurredAt < filter.To!.Value.AddDays(1));
+            .WhereIf(fromUtc, d => d.OccurredAt >= fromUtc!.Value)
+            .WhereIf(toExclusiveUtc, d => d.OccurredAt < toExclusiveUtc!.Value);
+    }
 }

@@ -6,13 +6,11 @@
  * OpenAPI spec version: v1
  */
 import type { DisplayCurrency } from './displayCurrency';
-import type { SaleDocumentKind } from './saleDocumentKind';
 import type { SaleDocumentStatus } from './saleDocumentStatus';
 
 export interface SaleDocumentListItemDto {
   id: number;
   documentNo: string;
-  kind: SaleDocumentKind;
   status: SaleDocumentStatus;
   occurredAt: string;
   /** @nullable */

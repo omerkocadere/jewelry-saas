@@ -10,7 +10,7 @@ using KuyumSmart.Application.Sales.GetSalesSummary;
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
-/// Counter documents — sale, purchase and karma fiş.
+/// Counter documents — what the customer took away, what they handed over, and what is left between.
 /// </summary>
 /// <remarks>
 /// <para><b>Every seller may write one.</b> Ringing up a sale is the job, and the shop's own

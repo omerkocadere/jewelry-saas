@@ -11,7 +11,6 @@ namespace KuyumSmart.Application.Sales.Common;
 public sealed record SaleDocumentListItemDto(
     int Id,
     string DocumentNo,
-    SaleDocumentKind Kind,
     SaleDocumentStatus Status,
     DateTimeOffset OccurredAt,
     int? CustomerId,
@@ -68,7 +67,6 @@ public sealed record SaleTenderDto(
 public sealed record SaleDocumentDto(
     int Id,
     string DocumentNo,
-    SaleDocumentKind Kind,
     SaleDocumentStatus Status,
     DateTimeOffset OccurredAt,
     int StoreId,
@@ -111,8 +109,8 @@ public sealed record TenderTotalDto(TenderKind TenderKind, int LineCount, decima
 /// position, and the lira is only what it cost.
 /// </param>
 public sealed record SalesSummaryDto(
-    DateTimeOffset From,
-    DateTimeOffset To,
+    DateOnly From,
+    DateOnly To,
     int DocumentCount,
     decimal ItemsTotal,
     decimal TendersTotal,

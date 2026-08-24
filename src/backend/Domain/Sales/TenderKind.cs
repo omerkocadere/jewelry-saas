@@ -45,21 +45,6 @@ public enum TenderKind
 public static class TenderKindExtensions
 {
     /// <summary>
-    /// True when the customer paid with metal rather than money — which is the shop buying.
-    /// </summary>
-    /// <remarks>
-    /// This is what makes a document a purchase or a "karma fiş". Being paid is not the same as
-    /// buying: a plain cash sale has tenders too.
-    /// </remarks>
-    public static bool IsValuable(this TenderKind kind) =>
-        kind
-            is TenderKind.ScrapGold
-                or TenderKind.GoldCoin
-                or TenderKind.GoldBar
-                or TenderKind.ScrapSilver
-                or TenderKind.SilverBar;
-
-    /// <summary>
     /// True when something physical reached the drawer and the morning count will find it.
     /// </summary>
     /// <remarks>

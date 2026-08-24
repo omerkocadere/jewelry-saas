@@ -21,9 +21,8 @@ was left between the two.
 5. [What a completed document writes](#what-a-completed-document-writes)
 6. [Cancelling reverses, never deletes](#cancelling-reverses-never-deletes)
 7. [Money & metal invariants](#money--metal-invariants)
-8. [Worked example](#worked-example)
-9. [Things that will bite](#things-that-will-bite)
-10. [Where things live](#where-things-live)
+8. [Things that will bite](#things-that-will-bite)
+9. [Where things live](#where-things-live)
 
 ---
 
@@ -33,17 +32,15 @@ A jeweler's counter does not separate buying from selling. *"100.000'lik seti al
 verdi, 50.000 nakit verdi"* is one conversation, so it is one `SaleDocument`: `Items` are what the
 customer took, `Tenders` are what they handed over.
 
-`SaleDocumentKind` is **derived from the lines**, never chosen:
+Two entities instead of one would compute the residual twice, from two sides, and the two answers
+would eventually disagree.
 
-| Items | Valuable tenders | Kind |
-| --- | --- | --- |
-| yes | no | `Sale` |
-| no | yes | `Purchase` |
-| yes | yes | `Mixed` |
-
-A *valuable* tender is metal walking in — scrap, coins, bullion, silver. Being paid in cash or by card
-is not: every sale has tenders, and a plain cash sale is a `Sale`. Two entities instead of one would
-compute the residual twice, from two sides, and the two answers would eventually disagree.
+**A document has no type, and deliberately not.** `SaleDocumentKind` — satış / alım / karma, derived
+from "are there items" and "is any tender metal" — drove nothing, and could not be right anyway:
+**paying a customer for their hurda puts a cash line in the items basket**, because that is how money
+leaves the drawer, so every purchase read as items *and* a valuable tender and was stamped `Mixed`.
+Which way the goods went is `ItemsTotal`, `TendersTotal` and the residual — the document's own
+arithmetic rather than a stored guess about it.
 
 **There is no `Draft` status and no `Returned` status.** The basket lives on the seller's phone until
 they hit "fişi tamamla" — a half-written document on the server would be a drawer movement nobody can
@@ -71,8 +68,9 @@ Two refusals follow from it:
 - **`CurrentAccountAmount ≠ 0` requires a customer.** Veresiye with nobody's name on it is a debt the
   shop cannot collect. `SaleErrors.CustomerRequiredForCredit` (400); `SaleDocument.Complete` throws if
   a second caller ever skips the handler.
-- **A document with neither items nor valuable tenders has no kind.** `SaleErrors.Empty` (400);
-  `SaleDocumentKindExtensions.Classify` throws on the same input.
+- **A document with no lines at all is not a document.** `SaleErrors.Empty` (400). Tenders with no
+  items is an ordinary purchase and items with no tenders an ordinary veresiye; only an empty basket
+  is refused.
 
 The totals are **stored, not recomputed on read**. They are what the two parties agreed — a negotiated
 coin price, an agreed dollar rate — and no later change to a price list may restate a closed fiş. The
@@ -134,6 +132,12 @@ vocabulary, their buttons and their pricing:
   first buttons sit exactly where the items basket's do.
 - **One name per substance** (`kindLabelKey`) — a drawer of hurda gümüş cannot be called one thing on
   one side of the counter and another on the other.
+- **One shape per substance, one tone per metal** (`kindIcon` + `kindTone`, and the rails' own pair in
+  `sale-draft.ts`) — a bar is a bar and hurda is hurda, so the glyph answers "what is this" and the
+  colour answers "which metal". Splitting the glyph instead would claim gold and silver bars are
+  different objects; keeping them identical without the tone is what made "Gram Altın" and "Gram
+  Gümüş" the same picture. Both are `text-*` classes, so a screen that wants its own colour — the
+  movements list paints icons muted — takes the shape and leaves the tone.
 - **One quote** (`injectValuableQuote`) — the request, the fifteen-second refresh, the par-money rule
   and the fill-while-untouched effect. It was written twice and the copies had drifted: only the sell
   dialog refreshed, so a tender left open was booked at the rate it opened on.
@@ -227,32 +231,6 @@ a second line for the same product is the same ring sold twice and is refused.
 
 ---
 
-## Worked example
-
-The Nasip Kısmet scenario, verified end to end against a live drawer.
-
-Opening: the drawer holds 28.25 g of 22K scrap, 10 g of 24K bullion and 12.400 TL.
-
-The fiş: 10 g of 24K bullion out at 10.000/g; the customer hands over 30 g of 22K scrap at 1.000/g and
-50.000 in cash.
-
-| | |
-| --- | --- |
-| `ItemsTotal` | 100.000 |
-| `TendersTotal` | 80.000 |
-| `CurrentAccountAmount` | **20.000** → customer required |
-| `Kind` | `Mixed` (items **and** a valuable tender) |
-| `PureGoldOut` | 10 × 0.999 = **9.990 g** |
-| `PureGoldIn` | 30 × 0.916 = **27.480 g** |
-
-Afterwards: drawer 68.25 g scrap · 62.400 TL · no bullion, fine gold 62.517 g. Ledger: 20.000 TRY,
-entry type `Sale`, `SourceKind = SaleDocument`. Day summary: `Cash 50.000`, `ScrapGold 30.000`.
-
-Cancelling puts every figure back exactly — 38.25 g scrap, 10 g bullion, 12.400 TL, fine gold 45.027 g,
-ledger zero — and the movement history shows the originals beside their reversals.
-
----
-
 ## Things that will bite
 
 - **A card total that appears in a drawer.** If `MovesTheDrawer` ever returns true for `CreditCard` or
@@ -265,6 +243,11 @@ ledger zero — and the movement history shows the originals beside their revers
 - **`GroupBy` projected straight into a record constructor.** EF rewrites the aggregates as
   `AsQueryable()` calls and refuses to translate. Project to an anonymous type and map after
   materialisation — `GetSalesSummaryQuery` records the shape.
+- **A day filter carried as an instant.** `From`/`To` on the fiş list, the export and the summary are
+  `DateOnly`, anchored to midnight UTC in `SaleFilters` alone, and the client sends `yyyy-MM-dd`. A
+  `Date` put through `toISOString()` reads correctly and moves the whole range a day back at UTC+3,
+  because the instant behind local midnight is 21:00 the day before. All three select through the one
+  `ISaleFilter`, so they cannot disagree about which fişler a day holds.
 - **Loading an entity outside `ExecuteInTransactionAsync` and mutating it inside.** It clears the
   change tracker before each attempt, so that entity is detached when the action runs — and detachment
   is asymmetric: rows the action `Add`s still save, while every *mutation* writes nothing, silently.

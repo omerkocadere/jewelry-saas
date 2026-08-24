@@ -150,11 +150,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var residual = residualResult.Value;
 
-        var kind = SaleDocumentKindExtensions.Classify(
-            hasItems: items.Count > 0,
-            hasValuableTenders: tenders.Any(t => t.TenderKind.IsValuable())
-        );
-
         var tenantId = currentUser.TenantId!.Value;
         var documentNo = await SaleDocumentNumbering.NextAsync(context, tenantId, occurredAt.Year, cancellationToken);
 
@@ -162,7 +157,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var document = SaleDocument.Complete(
             documentNo,
-            kind,
             storeId,
             request.VaultId,
             request.CustomerId,

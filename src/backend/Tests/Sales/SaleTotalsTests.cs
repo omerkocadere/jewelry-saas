@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Sales;
 namespace KuyumSmart.Tests.Sales;
 
 /// <summary>
-/// Pins the document's balance arithmetic and what it classifies the document as.
+/// Pins the document's balance arithmetic.
 /// </summary>
 /// <remarks>
 /// <para>Everything a fiş asserts about money reduces to one subtraction: what the customer took away
@@ -48,6 +48,19 @@ public class SaleTotalsTests
     }
 
     [Fact]
+    public void APurchasePaidFromTheDrawer_Settles()
+    {
+        // Hurda in, nakit out — the counter's commonest deal, and the one the document has to add up
+        // for without anything on it being called a "kind". The cash the shop hands over is an item,
+        // so both totals carry the same figure and nothing is left on account.
+        var totals = new SaleTotals(7_085.81m, 7_085.81m, PureGoldOut: 0m, PureGoldIn: 0.995m);
+
+        Assert.Equal(0m, totals.CurrentAccountAmount);
+        Assert.True(totals.IsSettled);
+        Assert.Equal(0.995m, totals.NetPureGold);
+    }
+
+    [Fact]
     public void PureGoldMovesBothWays_AndTheNetIsWhatTheShopGained()
     {
         // 3.21 g of çeyrek in, 12.40 g of set out. The shop is 9.19 g of has lighter, which is the
@@ -55,32 +68,5 @@ public class SaleTotalsTests
         var totals = new SaleTotals(100_000m, 100_000m, PureGoldOut: 12.40m, PureGoldIn: 3.21m);
 
         Assert.Equal(-9.19m, totals.NetPureGold);
-    }
-
-    [Theory]
-    [InlineData(true, false, SaleDocumentKind.Sale)]
-    [InlineData(false, true, SaleDocumentKind.Purchase)]
-    [InlineData(true, true, SaleDocumentKind.Mixed)]
-    public void TheKind_ComesFromWhatIsOnTheDocument(bool hasItems, bool hasValuableTenders, SaleDocumentKind expected)
-    {
-        // Derived, never typed: a seller who has to pick "satış / alım / karma" from a list will
-        // eventually pick the wrong one, and then a purchase reports as revenue.
-        Assert.Equal(expected, SaleDocumentKindExtensions.Classify(hasItems, hasValuableTenders));
-    }
-
-    [Fact]
-    public void APlainCashSale_IsASaleAndNotMixed()
-    {
-        // The trap this classification exists for. A cash sale has both items and tenders, but the
-        // customer sold the shop nothing — "mixed" is about metal walking in, not about being paid.
-        Assert.Equal(SaleDocumentKind.Sale, SaleDocumentKindExtensions.Classify(hasItems: true, hasValuableTenders: false));
-    }
-
-    [Fact]
-    public void AnEmptyDocument_HasNoKind()
-    {
-        // Nothing bought and nothing sold is not a document. The command refuses it; this pins that
-        // the classifier does not invent a kind for it either.
-        Assert.Throws<ArgumentException>(() => SaleDocumentKindExtensions.Classify(false, false));
     }
 }

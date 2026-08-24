@@ -23,7 +23,6 @@ public class SaleDocumentTests
     ) =>
         SaleDocument.Complete(
             documentNo: "FIS-2026-00001",
-            kind: SaleDocumentKind.Sale,
             storeId: 1,
             vaultId: 2,
             customerId: customerId,

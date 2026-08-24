@@ -6,7 +6,6 @@
  * OpenAPI spec version: v1
  */
 import type { DisplayCurrency } from './displayCurrency';
-import type { SaleDocumentKind } from './saleDocumentKind';
 import type { SaleDocumentStatus } from './saleDocumentStatus';
 import type { SaleItemDto } from './saleItemDto';
 import type { SaleTenderDto } from './saleTenderDto';
@@ -15,7 +14,6 @@ import type { SettlementUnit } from './settlementUnit';
 export interface SaleDocumentDto {
   id: number;
   documentNo: string;
-  kind: SaleDocumentKind;
   status: SaleDocumentStatus;
   occurredAt: string;
   storeId: number;

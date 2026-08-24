@@ -229,7 +229,6 @@ export * from './resetUserPasswordCommand';
 export * from './reviewTransferRequestBody';
 export * from './reviewVaultTransferCommand';
 export * from './saleDocumentDto';
-export * from './saleDocumentKind';
 export * from './saleDocumentListItemDto';
 export * from './saleDocumentStatus';
 export * from './saleItemDto';

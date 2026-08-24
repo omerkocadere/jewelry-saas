@@ -6,13 +6,11 @@
  * OpenAPI spec version: v1
  */
 import type { ExportFormat } from './exportFormat';
-import type { SaleDocumentKind } from './saleDocumentKind';
 import type { SaleDocumentStatus } from './saleDocumentStatus';
 
 export type ExportSalesParams = {
   VaultId?: number;
   CustomerId?: number;
-  Kind?: SaleDocumentKind;
   Status?: SaleDocumentStatus;
   From?: string;
   To?: string;

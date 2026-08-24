@@ -19,13 +19,13 @@ public sealed record GetSalesQuery : QueryParamsBase, IQuery<PaginatedList<SaleD
 
     public int? CustomerId { get; init; }
 
-    public SaleDocumentKind? Kind { get; init; }
-
     public SaleDocumentStatus? Status { get; init; }
 
-    public DateTimeOffset? From { get; init; }
+    /// <inheritdoc cref="ISaleFilter.From" />
+    public DateOnly? From { get; init; }
 
-    public DateTimeOffset? To { get; init; }
+    /// <inheritdoc cref="ISaleFilter.To" />
+    public DateOnly? To { get; init; }
 }
 
 internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -52,7 +52,6 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
             .Select(d => new SaleDocumentListItemDto(
                 d.Id,
                 d.DocumentNo,
-                d.Kind,
                 d.Status,
                 d.OccurredAt,
                 d.CustomerId,
