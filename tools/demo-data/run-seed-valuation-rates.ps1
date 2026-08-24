@@ -91,7 +91,7 @@ SELECT 'Sarrafiye marji : ' + CAST(COUNT(*) AS varchar(12)) + ' satir (bos olmas
 SELECT 'Sarrafiye kuru  : ' + CAST(COUNT(DISTINCT CurrencyCode) AS varchar(12)) + ' sembol' FROM ExchangeRates WHERE CurrencyCode LIKE '%[_]ESKI' OR CurrencyCode LIKE '%[_]YENI';
 SELECT 'Gram altin kuru : ' + ISNULL((
     SELECT TOP 1 CAST(BuyingPrice AS varchar(20)) FROM ExchangeRates
-    WHERE CurrencyCode = 'XAU_TRY' ORDER BY QueryDate DESC, Id DESC), '(YOK - once 03 kos)');
+    WHERE CurrencyCode = 'HAS_TRY' ORDER BY QueryDate DESC, Id DESC), '(YOK - once 03 kos)');
 '@
 
 Write-Host 'Mevcut durum:' -ForegroundColor Yellow

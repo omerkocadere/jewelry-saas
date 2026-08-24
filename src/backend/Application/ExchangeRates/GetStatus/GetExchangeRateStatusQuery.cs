@@ -74,7 +74,7 @@ public partial class GetExchangeRateStatusQueryHandler(
                 {
                     Status = status,
                     Timestamp = now,
-                    Gold = Mask(gold) with { Pair = $"XAU/{displayCurrency}" },
+                    Gold = Mask(gold) with { Pair = $"HAS/{displayCurrency}" },
                     Silver = Mask(silver) with { Pair = $"XAG/{displayCurrency}" },
                     Fiat1 = Mask(fiat1.Apply(await FetchAsync(fiat1.DbPair))),
                     Fiat2 = Mask(fiat2.Apply(await FetchAsync(fiat2.DbPair))),
@@ -94,7 +94,7 @@ public partial class GetExchangeRateStatusQueryHandler(
                 {
                     Status = HealthStatus.Unhealthy,
                     Timestamp = now,
-                    Gold = RateItem.Unavailable with { Pair = $"XAU/{displayCurrency}" },
+                    Gold = RateItem.Unavailable with { Pair = $"HAS/{displayCurrency}" },
                     Silver = RateItem.Unavailable with { Pair = $"XAG/{displayCurrency}" },
                     Fiat1 = RateItem.Unavailable with { Pair = fiat1.Pair },
                     Fiat2 = RateItem.Unavailable with { Pair = fiat2.Pair },
@@ -117,10 +117,10 @@ public partial class GetExchangeRateStatusQueryHandler(
     private static CurrencyCode MetalCode(MetalType metal, DisplayCurrency currency) =>
         (metal, currency) switch
         {
-            (MetalType.Gold, DisplayCurrency.TRY) => CurrencyCode.XAU_TRY,
-            (MetalType.Gold, DisplayCurrency.USD) => CurrencyCode.XAU_USD,
-            (MetalType.Gold, DisplayCurrency.EUR) => CurrencyCode.XAU_EUR,
-            (MetalType.Silver, DisplayCurrency.TRY) => CurrencyCode.XAG_TRY,
+            (MetalType.Gold, DisplayCurrency.TRY) => CurrencyCode.HAS_ALTIN,
+            (MetalType.Gold, DisplayCurrency.USD) => CurrencyCode.HAS_USD,
+            (MetalType.Gold, DisplayCurrency.EUR) => CurrencyCode.HAS_EUR,
+            (MetalType.Silver, DisplayCurrency.TRY) => CurrencyCode.GUMUS_TL,
             (MetalType.Silver, DisplayCurrency.USD) => CurrencyCode.XAG_USD,
             (MetalType.Silver, DisplayCurrency.EUR) => CurrencyCode.XAG_EUR,
             _ => throw new UnreachableException($"No metal rate for {metal}/{currency}"),

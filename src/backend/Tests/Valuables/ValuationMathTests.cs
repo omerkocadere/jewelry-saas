@@ -219,6 +219,42 @@ public class ValuationMathTests
     }
 
     [Fact]
+    public void Bullion_At24Karat_IsExactlyTheQuote()
+    {
+        // The whole reason bullion has its own method. KULCEALTIN already is the price of a gram of
+        // bar; the old path read the *has* rate and then multiplied it by 0.999, so a bar was priced
+        // off the wrong instrument and then discounted for good measure.
+        var result = ValuationMath.Bullion(Karat.Karat24, grams: 1m, barGramRate: 7102.00m);
+
+        Assert.Equal(7102.00m, result.UnitPrice);
+        Assert.Equal(7102.00m, result.RateUsed);
+    }
+
+    [Fact]
+    public void Bullion_BelowTwentyFourKarat_TakesItsShareOfTheQuotedBar()
+    {
+        // A 22-karat bar holds 916⁄999 of what the quoted 24-karat bar holds.
+        var result = ValuationMath.Bullion(Karat.Karat22, grams: 1m, barGramRate: 7102.00m);
+
+        Assert.Equal(Math.Round(0.916m / 0.999m * 7102.00m, 2), result.UnitPrice);
+
+        // RateUsed stays the published bar quote, not the implied has figure: it is labelled "piyasa
+        // kuru" on screen, and 7109,11 is a number no market ever printed.
+        Assert.Equal(7102.00m, result.RateUsed);
+    }
+
+    [Fact]
+    public void Bullion_IsWorthMoreThanTheSameWeightOfScrap_AtTheSameHallmark()
+    {
+        // Same 22 karat, same gram, two different things. Scrap carries the shop's milyem — it has to
+        // be assayed and melted; an assayed bar does not. Collapsing the two is what the split fixes.
+        var bar = ValuationMath.Bullion(Karat.Karat22, grams: 1m, barGramRate: 7102.00m);
+        var scrap = ValuationMath.Metal(Karat.Karat22, grams: 1m, payableFineness: 0.890m, gramRate: 7099.14m);
+
+        Assert.True(bar.UnitPrice > scrap.UnitPrice);
+    }
+
+    [Fact]
     public void Unquoted_CarriesNoPriceAtAll_ButStillKnowsTheMetal()
     {
         // Zero used to stand for "no price", and the POS pre-filled it into the field — a çeyrek

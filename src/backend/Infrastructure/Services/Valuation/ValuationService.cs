@@ -35,7 +35,8 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
         {
             ValuableKind.Cash => await ValueCashAsync(asset, quantity, currency, cancellationToken),
             ValuableKind.GoldCoin => await ValueCoinAsync(asset, quantity, side, currency, cancellationToken),
-            _ => await ValueMetalAsync(asset, quantity, side, currency, cancellationToken),
+            ValuableKind.GoldBar => await ValueBullionAsync(asset, quantity, side, currency, cancellationToken),
+            _ => await ValueScrapAsync(asset, quantity, side, currency, cancellationToken),
         };
     }
 
@@ -71,15 +72,19 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
         );
     }
 
-    /// <summary>Scrap and bullion, priced per gram of fine metal.</summary>
+    /// <summary>Scrap, priced per gram against the has rate and the shop's own milyem.</summary>
     /// <remarks>
-    /// <b>A missing gram rate is unquoted, not an error.</b> It used to fail the request outright,
-    /// which meant that whenever the provider dropped out — and it drops out often — the counter could
-    /// not take scrap at all, with a customer standing there. The scale still read a weight and the
-    /// jeweler still knew the price; only the software refused. Now it does what it already did for
-    /// sterling: hands back no price and lets the seller type one.
+    /// <para><b>Scrap reads one side of the market, not two.</b> The spread here is the shop's, not
+    /// the market's: it buys 22-karat at 890 milyem and sells it at 916, and that gap is the margin.
+    /// Laying the market's bid/ask on top would charge the same spread twice.</para>
+    ///
+    /// <para><b>A missing gram rate is unquoted, not an error.</b> It used to fail the request
+    /// outright, which meant that whenever the provider dropped out — and it drops out often — the
+    /// counter could not take scrap at all, with a customer standing there. The scale still read a
+    /// weight and the jeweler still knew the price; only the software refused. Now it does what it
+    /// already did for sterling: hands back no price and lets the seller type one.</para>
     /// </remarks>
-    private async Task<Result<ValuationResult>> ValueMetalAsync(
+    private async Task<Result<ValuationResult>> ValueScrapAsync(
         ValuableRef asset,
         decimal grams,
         ValuationSide side,
@@ -99,11 +104,52 @@ internal sealed class ValuationService(IApplicationDbContext dbContext, IExchang
         if (rate is not > 0m)
             return Result.Success(ValuationResult.Unquoted(pureGrams));
 
-        // The bullion-vs-scrap rule lives in ValuationRates, where it is pinned by tests that need
-        // neither a database nor a rate feed.
         var fineness = ValuationRates.PayableFinenessFor(asset, await ScrapRateAsync(purity, cancellationToken), side);
 
         return Result.Success(ValuationMath.Metal(purity, grams, fineness, rate.Value));
+    }
+
+    /// <summary>
+    /// Stamped bullion, priced off the market's own quote for a bar.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>A gram bar is a product, not raw metal.</b> It has its own market with its own two
+    /// sides — the provider files it under <c>SARRAFIYE</c> beside the coins — and pricing it off has
+    /// was wrong twice over: it used the metal's quote instead of the bar's, and it multiplied that by
+    /// a fineness, when <see cref="CurrencyCode.GRAM_ALTIN"/> already <i>is</i> the price of one gram of
+    /// 24-karat bar. Measured live: bar 7090,00/7176,93 against has 7126,48/7163,45, so the shop was
+    /// overpaying about 27 lira a gram buying and undercharging about the same selling.</para>
+    ///
+    /// <para>The hallmark arithmetic — a 24-karat bar landing on exactly the quote, a lower one on its
+    /// share of it — lives in <see cref="ValuationMath.Bullion"/>, where tests can pin it without a
+    /// database or a rate feed.</para>
+    ///
+    /// <para>Always priced off the lira quote and cross-converted: <see cref="CurrencyCode.GRAM_USD"/>/
+    /// <see cref="CurrencyCode.GRAM_EUR"/> exist as their own direct quotes (see
+    /// <c>docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md</c>), but this method doesn't read them — a
+    /// document in another currency converts at the ordinary cross-rate, same as the coins.</para>
+    /// </remarks>
+    private async Task<Result<ValuationResult>> ValueBullionAsync(
+        ValuableRef asset,
+        decimal grams,
+        ValuationSide side,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken
+    )
+    {
+        var purity = asset.Purity!.Value;
+        var pureGrams = PureMetal.Grams(purity, grams);
+
+        var quote = await exchangeRates.GetQuoteAsync(CurrencyCode.GRAM_ALTIN, cancellationToken);
+
+        if (quote is null)
+            return Result.Success(ValuationResult.Unquoted(pureGrams));
+
+        var barGramInLira = side == ValuationSide.Buy ? quote.Buy : quote.Sell;
+
+        return await InDisplayCurrencyAsync(barGramInLira, currency, cancellationToken) is { } barGram
+            ? Result.Success(ValuationMath.Bullion(purity, grams, barGram))
+            : Result.Success(ValuationResult.Unquoted(pureGrams));
     }
 
     /// <summary>

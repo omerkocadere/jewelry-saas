@@ -117,7 +117,7 @@ BEGIN TRY
        bakista. Gumus altin kuruyla fiyatlanmaz, o yuzden listede yok. */
     DECLARE @Gram decimal(18, 3) = (
         SELECT TOP 1 BuyingPrice FROM ExchangeRates
-        WHERE CurrencyCode = 'XAU_TRY' ORDER BY QueryDate DESC, Id DESC
+        WHERE CurrencyCode = 'HAS_ALTIN' ORDER BY QueryDate DESC, Id DESC
     );
 
     IF @Gram IS NULL

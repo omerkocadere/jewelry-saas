@@ -11,7 +11,7 @@ public class ExchangeRate : BaseEntity<int>
     public Provider Provider { get; set; }
 
     /// <summary>
-    /// Currency pair code (e.g., XAU_TRY, USD_TRY).
+    /// Currency pair code (e.g., HAS_ALTIN, USD_TRY).
     /// </summary>
     public CurrencyCode CurrencyCode { get; set; }
 

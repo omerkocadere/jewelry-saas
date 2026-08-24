@@ -99,7 +99,7 @@ Inherits from `BaseEntity<int>` (Id only, no audit fields).
 | Property       | Type             | Description                                  |
 | -------------- | ---------------- | -------------------------------------------- |
 | `Provider`     | `Provider`       | Data source (`Harem` = 1, `Altinkaynak` = 2) |
-| `CurrencyCode` | `CurrencyCode`   | Currency pair (e.g. `XAU_TRY`, `USD_TRY`)    |
+| `CurrencyCode` | `CurrencyCode`   | Currency pair (e.g. `HAS_TRY`, `USD_TRY`)    |
 | `BuyingPrice`  | `decimal(18,3)`  | Bid price — used for precious metal rates    |
 | `SellingPrice` | `decimal(18,3)`  | Ask price — used for fiat conversion rates   |
 | `RateDate`     | `DateTimeOffset` | When the rate was effective at the source    |
@@ -113,9 +113,9 @@ Inherits from `BaseEntity<int>` (Id only, no audit fields).
 
 | Code      | Description                      |
 | --------- | -------------------------------- |
-| `XAU_TRY` | Gold gram rate in Turkish Lira   |
-| `XAU_USD` | Gold gram rate in US Dollar      |
-| `XAU_EUR` | Gold gram rate in Euro           |
+| `HAS_TRY` | Gold gram rate in Turkish Lira   |
+| `HAS_USD` | Gold gram rate in US Dollar      |
+| `HAS_EUR` | Gold gram rate in Euro           |
 | `XAG_TRY` | Silver gram rate in Turkish Lira |
 | `XAG_USD` | Silver gram rate in US Dollar    |
 | `XAG_EUR` | Silver gram rate in Euro         |
@@ -315,9 +315,9 @@ public sealed record MetalRatesResult(MetalRate? Gold, MetalRate? Silver);
 
 | MetalType | DisplayCurrency | CurrencyCode | Price field used |
 | --------- | --------------- | ------------ | ---------------- |
-| Gold      | TRY             | `XAU_TRY`    | `BuyingPrice`    |
-| Gold      | USD             | `XAU_USD`    | `BuyingPrice`    |
-| Gold      | EUR             | `XAU_EUR`    | `BuyingPrice`    |
+| Gold      | TRY             | `HAS_TRY`    | `BuyingPrice`    |
+| Gold      | USD             | `HAS_USD`    | `BuyingPrice`    |
+| Gold      | EUR             | `HAS_EUR`    | `BuyingPrice`    |
 | Silver    | TRY             | `XAG_TRY`    | `BuyingPrice`    |
 | Silver    | USD             | `XAG_USD`    | `BuyingPrice`    |
 | Silver    | EUR             | `XAG_EUR`    | `BuyingPrice`    |

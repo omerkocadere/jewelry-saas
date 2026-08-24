@@ -50,25 +50,6 @@ public class ValuationRatesTests
     }
 
     [Fact]
-    public void PayableFineness_ForBullion_IgnoresTheTenantsScrapSpread()
-    {
-        var scrapSpread = new TenantScrapRate
-        {
-            Purity = Karat.Karat24,
-            BuyFineness = 0.890m,
-            SellFineness = 0.999m,
-        };
-
-        // A stamped bar is assayed — it is bought and sold at its hallmark. Applying the scrap milyem
-        // to it would underpay the customer by the shop's entire margin on metal it never had to
-        // assess.
-        Assert.Equal(
-            KaratFineness.Karat24Fineness,
-            ValuationRates.PayableFinenessFor(ValuableRef.GoldBar(Karat.Karat24), scrapSpread, ValuationSide.Buy)
-        );
-    }
-
-    [Fact]
     public void PayableFineness_ForScrap_AppliesTheTenantsSpread()
     {
         var scrapSpread = new TenantScrapRate

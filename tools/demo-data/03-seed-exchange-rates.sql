@@ -83,10 +83,24 @@ DECLARE @Rates TABLE (
    -------------------------------------------------------------------------- */
 INSERT INTO @Rates (CurrencyCode, BuyingPrice, SellingPrice)
 VALUES
-    (N'XAU_TRY', 6627.340, 6667.350),   -- ALTIN, "has fiyati" TRY/gram
-    (N'XAU_USD',  145.395,  145.411),   -- XAUUSD 4522.29/ons -> gram
-    (N'XAU_EUR',  125.160,  125.409),   -- XAUEUR 3892.9214/ons -> gram
-    (N'XAG_TRY',  105.810,  114.993),   -- GUMTRY, TRY/gram
+    (N'HAS_ALTIN', 6627.340, 6667.350), -- ALTIN,   "has fiyati" TRY/gram
+    (N'HAS_USD',  145.275,  145.753),   -- USDPURE, USD/gram (XAUUSD DEGIL: o ons)
+    (N'HAS_EUR',  125.291,  125.469),   -- PAREUR,  EUR/gram (XAUEUR ons, EURKG kilo)
+
+    /* KULCE. Has DEGIL: basilmis gram altin (24 ayar) ayri bir urun, Harem'de
+       ayri sembol ve ayri makas. Alisi has'in altinda, satisi ustunde - has'tan
+       fiyatlamak kuyumcuya iki yonde de kaybettiriyordu. Sadece TL; baska para
+       birimindeki fis capraz kurdan cevrilir, sarrafiyede oldugu gibi. */
+    (N'GRAM_ALTIN', 6594.180, 6687.450), -- KULCEALTIN, TRY/gram
+
+    /* AYAR22 / AYAR14. Bitmis taki fiyati, hurda DEGIL - kuyumcunun kendi
+       milyemi hurdada gecerliligini koruyor (04 numarali script). Bunlar
+       24 ayarin yaninda ikinci ve ucuncu gram-altin katmani: carpan yok,
+       saglayici dogrudan bu ayarda kote ediyor. */
+    (N'AYAR_22', 6028.550, 6313.750), -- AYAR22, TRY/gram
+    (N'AYAR_14', 3621.110, 4833.620), -- AYAR14, TRY/gram
+
+    (N'GUMUS_TL',  105.810,  114.993),   -- GUMTRY, TRY/gram
     (N'XAG_USD',    2.319,    2.514),   -- GUMUSD, USD/gram (XAGUSD DEGIL)
     (N'XAG_EUR',    2.000,    2.164),   -- turetildi: GUMUSD / EURUSD
     (N'USD_TRY',   45.619,   45.744),
@@ -173,7 +187,7 @@ BEGIN TRY
         RAISERROR (N'Beklenen satir sayisi yazilmadi (%d).', 16, 1, @Written);
     END;
 
-    /* Yirmi bir sembolun yirmi biri de yazilmali: eksik kalan biri asagida
+    /* @Rates icindeki her sembol yazilmali: eksik kalan biri asagida
        "saglayici coktu" diye okunur, "bu dosyada bosluk var" diye degil. */
     IF EXISTS (
         SELECT 1 FROM @Rates AS r

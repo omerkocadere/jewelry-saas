@@ -67,11 +67,21 @@ Price the scrap at 916 and the shop buys at a loss. Book the stock at 890 and th
 drifts below the metal actually in the drawer. `ValuationMath` keeps them apart by construction:
 `PureMetal.Grams` only ever takes a `Karat`.
 
-### 2. Bullion is priced at its hallmark, scrap is not
+### 2. Has altın and gram altın are two instruments, not one
 
-A stamped bar is assayed. Applying the scrap milyem to it underpays the customer by the shop's whole
-margin on metal it never had to assess. `ValuationRates.PayableFinenessFor` is the one place that
-rule lives.
+**Has** is the metal — the reference scrap is valued against, `CurrencyCode.HAS_TRY`, feed symbol
+`ALTIN`. **Gram altın** is a stamped bar, a manufactured product with its own market: `GRAM_TRY`,
+feed symbol `KULCEALTIN`, which the provider files under `SARRAFIYE` beside the coins. The bar bids
+under has and asks over it, on a spread twice as wide. Pricing a bar off has cost the shop about
+27 lira a gram on each side of the trade.
+
+So bullion follows the coin rule, not the scrap rule: the market's two sides are the two sides of the
+trade, and the quote already **is** the price of a gram of bar — multiplying it by a fineness invents
+a discount nobody agreed to. `ValuationMath.Bullion` is where that lives; a 24-karat bar comes out at
+exactly the quote by construction, and a lower hallmark takes its share of fine gold.
+
+Scrap keeps the other rule: one reference gram rate, and the shop's own buying and selling milyem as
+the spread. Laying the market's bid/ask on top of that would charge the same spread twice.
 
 ### 3. A coin's price is quoted, never derived from its weight
 

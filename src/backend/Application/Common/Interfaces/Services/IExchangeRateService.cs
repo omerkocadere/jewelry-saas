@@ -1,5 +1,6 @@
 using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Common.Interfaces.Services;
 
@@ -12,7 +13,7 @@ public sealed record MetalRate(decimal Price, Provider Source);
 /// <summary>
 /// Metal gram rates returned by <see cref="IExchangeRateService.GetMetalRatesAsync"/>.
 /// Rates are denominated in the <see cref="DisplayCurrency"/> requested by the caller
-/// (e.g. <c>XAU_USD</c> when <c>DisplayCurrency.USD</c> is requested).
+/// (e.g. <c>HAS_USD</c> when <c>DisplayCurrency.USD</c> is requested).
 /// </summary>
 public sealed record MetalRatesResult(MetalRate? Gold, MetalRate? Silver);
 
@@ -26,9 +27,10 @@ public sealed record MetalRatesResult(MetalRate? Gold, MetalRate? Silver);
 /// deciding whether to trust it needs to see how old.
 /// </param>
 /// <remarks>
-/// <b>Both sides, unlike <see cref="MetalRate"/>.</b> A gram rate needs only one because the shop's
-/// own fineness supplies the other; a minted coin has no fineness to apply, so the market's two sides
-/// are the two sides of the trade.
+/// <para><b>Both sides, unlike <see cref="MetalRate"/>.</b> Scrap needs only one, because the shop's
+/// buying and selling fineness are what separate the two sides of that trade. Anything the shop does
+/// not re-fine has no fineness to apply — a minted coin, a 24-karat bar — and there the market's two
+/// sides <i>are</i> the two sides of the trade.</para>
 /// </remarks>
 public sealed record Quote(decimal Buy, decimal Sell, Provider Source, DateTimeOffset AsOf);
 
@@ -46,13 +48,13 @@ public interface IExchangeRateService
     /// Always returns <see cref="Result{T}.IsSuccess"/> = <see langword="true"/> — check
     /// <see cref="RateItem.Price"/> for business-level validity (null means unavailable).
     /// </summary>
-    /// <param name="currencyCode">Currency code to check (e.g. XAU_TRY, XAG_TRY, USD_TRY, EUR_TRY)</param>
+    /// <param name="currencyCode">Currency code to check (e.g. HAS_ALTIN, GUMUS_TL, USD_TRY, EUR_TRY)</param>
     /// <param name="cancellationToken">Cancellation token</param>
     Task<Result<RateItem>> GetRateStatusAsync(CurrencyCode currencyCode, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Fetches validated metal gram rates for gold and silver directly in the requested
-    /// <paramref name="currency"/> (e.g. <c>XAU_USD</c> + <c>XAG_USD</c> when <c>DisplayCurrency.USD</c>).
+    /// <paramref name="currency"/> (e.g. <c>HAS_USD</c> + <c>XAG_USD</c> when <c>DisplayCurrency.USD</c>).
     /// No intermediate TRY conversion — uses the direct provider rate for each metal/currency pair.
     /// </summary>
     /// <param name="currency">Display currency requested by the caller.</param>
@@ -85,9 +87,10 @@ public interface IExchangeRateService
     /// freshness window, or zeroed by the provider — outcomes a shop sees often. The counter's
     /// response is the same for all three: no price is offered and the seller types one.</para>
     ///
-    /// <para>Used for minted coins, where the market's own bid and ask are the price. Metals go
-    /// through <see cref="GetMetalRatesAsync"/> instead: there the shop's fineness supplies the
-    /// spread and only one side of the market is needed.</para>
+    /// <para>Used for anything the shop trades as a finished article — a minted coin, a stamped bar —
+    /// where the market's own bid and ask are the two prices. Scrap goes through
+    /// <see cref="GetMetalRatesAsync"/> instead: there the shop's own buying and selling fineness
+    /// supply the spread, and applying the market's on top would charge it twice.</para>
     /// </remarks>
     Task<Quote?> GetQuoteAsync(CurrencyCode symbol, CancellationToken cancellationToken = default);
 }

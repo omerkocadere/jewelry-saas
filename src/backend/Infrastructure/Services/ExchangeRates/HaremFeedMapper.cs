@@ -12,16 +12,18 @@ public sealed record FeedQuote(CurrencyCode CurrencyCode, decimal Bid, decimal A
 /// Translates a Harem Altın price payload into <see cref="ExchangeRate"/> quotes.
 /// </summary>
 /// <remarks>
-/// <para><b>The feed mixes units.</b> Turkish gold is quoted per gram (<c>ALTIN</c>, "has fiyatı")
-/// while the international symbols (<c>XAUUSD</c>, <c>XAUEUR</c>) are per troy ounce.
-/// <see cref="ExchangeRate.BuyingPrice"/> is read straight back as a gram rate by
-/// <c>ExchangeRateService.GetMetalRatesAsync</c>, so an unconverted ounce misprices every product and
-/// every tender by a factor of 31 — and still looks like a price. Everything here is normalised to
-/// <b>price per gram</b> for metals and to the quoted pair for currencies.</para>
+/// <para><b>The feed mixes units, and the answer is to pick the symbol that needs no arithmetic.</b>
+/// The payload carries the same gold three ways: per gram (<c>ALTIN</c>, <c>USDPURE</c>,
+/// <c>PAREUR</c>), per kilogram (<c>EURKG</c>) and per troy ounce (<c>XAUUSD</c>, <c>XAUEUR</c>).
+/// <see cref="ExchangeRate.BuyingPrice"/> is read straight back as a gram rate, so an unconverted
+/// ounce misprices every product by a factor of 31 and still looks like a price. Rather than divide,
+/// this maps only the per-gram symbols — a conversion that is never written cannot be written
+/// wrongly.</para>
 ///
-/// <para>Silver is the exception that is not converted but re-sourced: the feed's <c>XAGUSD</c> ounce
-/// price does not reconcile with its own <c>GUMTRY ÷ USDTRY</c>, while <c>GUMUSD</c> does. The gram
-/// quote wins.</para>
+/// <para>Silver follows the same rule for a sharper reason: the feed's <c>XAGUSD</c> ounce price does
+/// not reconcile with its own <c>GUMTRY ÷ USDTRY</c>, while the gram quote <c>GUMUSD</c> does. Those
+/// two are not the same silver, so converting the ounce would have produced a defensible-looking
+/// number that was simply wrong.</para>
 ///
 /// <para><b>Symbols are matched, categories are never read.</b> The same <c>ALTIN</c> arrived as
 /// <c>MADEN</c> in one capture and <c>GRAM ALTIN</c> in another; a coin sat under <c>SARRAFIYE</c> in
@@ -33,9 +35,6 @@ public sealed record FeedQuote(CurrencyCode CurrencyCode, decimal Bid, decimal A
 /// </remarks>
 public static class HaremFeedMapper
 {
-    /// <summary>Grams in a troy ounce. The whole reason this class exists.</summary>
-    private const decimal GramsPerTroyOunce = 31.1034768m;
-
     /// <summary>Feed symbols that are already a per-gram or per-unit price for a pair we store.</summary>
     /// <remarks>
     /// <para>Minted coins sit here too: they are quoted per piece in lira, which is already the unit
@@ -50,15 +49,30 @@ public static class HaremFeedMapper
     /// rows held a gram figure where others held lira. The plain symbol was present and consistent in
     /// both, and its bid/ask already say everything the counter needs.</para>
     ///
-    /// <para><b>Deliberately absent: <c>AYAR22</c>, <c>AYAR14</c>, <c>KULCEALTIN</c>.</b> The provider
-    /// publishes no scrap price at all. Those three quote something else — finished 22K and 14K, and
-    /// bullion — and reading them as scrap would have the shop selling scrap at jewelry prices. What a
-    /// shop pays for scrap stays its own milyem, on its valuation settings.</para>
+    /// <para><b><c>AYAR22</c>, <c>AYAR14</c> are their own retail tier, not scrap.</b> They quote
+    /// finished 22K and 14K gram gold and go straight to <see cref="CurrencyCode.AYAR_22"/> /
+    /// <see cref="CurrencyCode.AYAR_14"/> with no fineness multiplier — a third and fourth
+    /// gram-gold tier alongside 24K <see cref="CurrencyCode.GRAM_ALTIN"/>. What a shop pays for
+    /// <i>scrap</i> is a separate question and still stays the counter's own milyem, on its valuation
+    /// settings; the provider quotes no scrap price at all.</para>
+    ///
+    /// <para><b>Has and bullion are two symbols, not one.</b> <c>ALTIN</c> is the metal — the reference
+    /// scrap is valued against. <c>KULCEALTIN</c> is a stamped bar, a manufactured product the provider
+    /// files under <c>SARRAFIYE</c> with the coins, quoted a little under has on the bid and over it on
+    /// the ask. Reading a bar off <c>ALTIN</c> loses the shop about 27 lira a gram on each side.</para>
     /// </remarks>
     private static readonly Dictionary<string, CurrencyCode> AsQuoted = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["ALTIN"] = CurrencyCode.XAU_TRY, // "has fiyatı" — TRY per gram of fine gold
-        ["GUMTRY"] = CurrencyCode.XAG_TRY,
+        // Gold per gram, three currencies, three unrelated provider names. All three are already per
+        // gram — no ounce or kilo arithmetic anywhere in this table, which is the point of choosing
+        // these symbols over XAUUSD/XAUEUR (ounces) or EURKG (kilos).
+        ["ALTIN"] = CurrencyCode.HAS_ALTIN, // "has fiyatı" — TRY per gram of fine gold
+        ["USDPURE"] = CurrencyCode.HAS_USD,
+        ["PAREUR"] = CurrencyCode.HAS_EUR,
+        ["KULCEALTIN"] = CurrencyCode.GRAM_ALTIN, // stamped bar (24 ayar), lira per gram
+        ["AYAR22"] = CurrencyCode.AYAR_22, // finished 22K jewelry, quoted directly — no multiplier
+        ["AYAR14"] = CurrencyCode.AYAR_14, // finished 14K jewelry, quoted directly — no multiplier
+        ["GUMTRY"] = CurrencyCode.GUMUS_TL,
         ["GUMUSD"] = CurrencyCode.XAG_USD, // per gram, and the only silver quote that cross-checks
         ["USDTRY"] = CurrencyCode.USD_TRY,
         ["EURTRY"] = CurrencyCode.EUR_TRY,
@@ -77,13 +91,6 @@ public static class HaremFeedMapper
         ["GREMESE_YENI"] = CurrencyCode.GREMSE_YENI,
         ["ATA5_ESKI"] = CurrencyCode.BESIBIRLIK_ESKI,
         ["ATA5_YENI"] = CurrencyCode.BESIBIRLIK_YENI,
-    };
-
-    /// <summary>Feed symbols quoted per troy ounce, which have to be divided down to a gram.</summary>
-    private static readonly Dictionary<string, CurrencyCode> PerOunce = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["XAUUSD"] = CurrencyCode.XAU_USD,
-        ["XAUEUR"] = CurrencyCode.XAU_EUR,
     };
 
     /// <summary>
@@ -122,21 +129,6 @@ public static class HaremFeedMapper
         {
             if (Take(bySymbol, symbol) is { } quote)
                 mapped.Add(new FeedQuote(code, quote.Bid, quote.Ask, quote.RateDate));
-        }
-
-        foreach (var (symbol, code) in PerOunce)
-        {
-            if (Take(bySymbol, symbol) is { } quote)
-            {
-                mapped.Add(
-                    new FeedQuote(
-                        code,
-                        quote.Bid / GramsPerTroyOunce,
-                        quote.Ask / GramsPerTroyOunce,
-                        quote.RateDate
-                    )
-                );
-            }
         }
 
         // XAG_EUR is not quoted anywhere in the feed. Derived from the two that are, because a missing

@@ -7,11 +7,16 @@ namespace KuyumSmart.Tests.ExchangeRates;
 /// Pins the translation from a Harem price feed to <see cref="ExchangeRate"/> rows.
 /// </summary>
 /// <remarks>
-/// <para><b>The feed mixes units and the mistake is silent.</b> Turkish gold is quoted per gram
-/// (<c>ALTIN</c>) but the international symbols (<c>XAUUSD</c>, <c>XAUEUR</c>) are per troy ounce.
-/// <c>ExchangeRate.BuyingPrice</c> is read straight back as a gram rate by
-/// <c>GetMetalRatesAsync</c>, so an unconverted ounce price misprices every product and every tender
-/// by a factor of 31 — a number that still looks like a price.</para>
+/// <para><b>The feed carries the same gold several ways and the mistake is silent.</b> Per gram
+/// (<c>ALTIN</c>, <c>USDPURE</c>, <c>PAREUR</c>), per troy ounce (<c>XAUUSD</c>, <c>XAUEUR</c>), and
+/// again as a manufactured bar (<c>KULCEALTIN</c>). <c>ExchangeRate.BuyingPrice</c> is read straight
+/// back as a gram rate, so an unconverted ounce misprices every product by a factor of 31 — a number
+/// that still looks like a price. Only the per-gram symbols are mapped: a conversion that is never
+/// written cannot be written wrongly.</para>
+///
+/// <para><b>Has and bullion are different instruments.</b> <c>ALTIN</c> is the metal, the reference
+/// scrap is valued against; <c>KULCEALTIN</c> is a stamped bar with its own market, bid under has and
+/// ask over it. Pricing a bar off has cost the shop on both sides of the trade.</para>
 ///
 /// <para>The feed cross-checks itself, which is what these tests use: a gram price in USD times
 /// <c>USDTRY</c> must land on the lira gram price.</para>
@@ -34,8 +39,11 @@ public class HaremFeedMapperTests
     private const string Payload = """
         {"type":"prices","data":{"success":true,"data":[
           {"symbol":"ALTIN","category":"MADEN","bid":6627.34,"ask":6667.35,"timestamp":"2026-05-22T05:41:03.981Z"},
+          {"symbol":"USDPURE","category":"DOVIZ","bid":145.2100,"ask":145.8300,"timestamp":"2026-05-22T05:41:03.981Z"},
+          {"symbol":"PAREUR","category":"MADEN","bid":125.2400,"ask":125.5100,"timestamp":"2026-05-22T05:41:03.997Z"},
           {"symbol":"XAUUSD","category":"MADEN","bid":4522.29,"ask":4522.80,"timestamp":"2026-05-22T05:41:03.981Z"},
           {"symbol":"XAUEUR","category":"MADEN","bid":3892.9214,"ask":3900.6468,"timestamp":"2026-05-22T05:41:03.997Z"},
+          {"symbol":"EURKG","category":"DOVIZ","bid":125240,"ask":125510,"timestamp":"2026-05-22T05:41:03.997Z"},
           {"symbol":"GUMTRY","category":"MADEN","bid":105.8103,"ask":114.9932,"timestamp":"2026-05-22T05:41:03.981Z"},
           {"symbol":"GUMUSD","category":"MADEN","bid":2.3193,"ask":2.5138,"timestamp":"2026-05-22T05:41:03.981Z"},
           {"symbol":"XAGUSD","category":"MADEN","bid":76.138,"ask":76.189,"timestamp":"2026-05-22T05:41:03.997Z"},
@@ -72,21 +80,38 @@ public class HaremFeedMapperTests
     [Fact]
     public void GoldInLira_IsTakenAsQuoted_BecauseTurkishGoldIsPricedPerGram()
     {
-        Assert.Equal(6627.34m, Map()[CurrencyCode.XAU_TRY].Bid);
+        Assert.Equal(6627.34m, Map()[CurrencyCode.HAS_ALTIN].Bid);
     }
 
     [Fact]
-    public void GoldInDollars_IsConvertedFromOuncesToGrams()
+    public void GoldInDollarsAndEuros_ComeFromTheGramSymbols_NotTheOunceOrKiloOnes()
     {
-        // 4522.29 / 31.1034768 = 145.3950…  Left unconverted it would be 4522.29, and every gram
-        // priced in dollars would come out 31 times too high.
-        Assert.Equal(145.3950m, Map()[CurrencyCode.XAU_USD].Bid, precision: 4);
+        // The payload prices the same gold five ways. USDPURE and PAREUR are already per gram and are
+        // taken as they stand; XAUUSD and XAUEUR are per ounce and EURKG per kilo, and all three are
+        // left unmapped. No division is written anywhere, which is the only way to be sure none is
+        // written wrongly.
+        var rates = Map();
+
+        Assert.Equal(145.2100m, rates[CurrencyCode.HAS_USD].Bid);
+        Assert.Equal(125.2400m, rates[CurrencyCode.HAS_EUR].Bid);
+
+        // 4522.29 read as a gram price is 31× too high; 125240 is 1000×. Neither may reach a row.
+        Assert.DoesNotContain(rates.Values, q => q.Bid is 4522.29m or 3892.9214m or 125240m);
     }
 
     [Fact]
-    public void GoldInEuros_IsConvertedFromOuncesToGrams()
+    public void Bullion_IsItsOwnQuote_NotTheHasPrice()
     {
-        Assert.Equal(125.1603m, Map()[CurrencyCode.XAU_EUR].Bid, precision: 4);
+        // KULCEALTIN is a manufactured bar, ALTIN is the metal, and the provider prices them apart:
+        // the bar bids under has and asks over it. Reading a bar off has overpays the customer buying
+        // and undercharges them selling — about 27 lira a gram each way on the live feed.
+        var rates = Map();
+
+        Assert.Equal(6594.18m, rates[CurrencyCode.GRAM_ALTIN].Bid);
+        Assert.Equal(6687.45m, rates[CurrencyCode.GRAM_ALTIN].Ask);
+
+        Assert.True(rates[CurrencyCode.GRAM_ALTIN].Bid < rates[CurrencyCode.HAS_ALTIN].Bid);
+        Assert.True(rates[CurrencyCode.GRAM_ALTIN].Ask > rates[CurrencyCode.HAS_ALTIN].Ask);
     }
 
     [Fact]
@@ -95,9 +120,9 @@ public class HaremFeedMapperTests
         // USD per gram × USDTRY must land on the lira gram price. This is the assertion that would
         // have caught an ounce slipping through, and it uses only numbers from the feed itself.
         var rates = Map();
-        var impliedTry = rates[CurrencyCode.XAU_USD].Bid * rates[CurrencyCode.USD_TRY].Bid;
+        var impliedTry = rates[CurrencyCode.HAS_USD].Bid * rates[CurrencyCode.USD_TRY].Bid;
 
-        Assert.Equal((double)rates[CurrencyCode.XAU_TRY].Bid, (double)impliedTry, tolerance: 10.0);
+        Assert.Equal((double)rates[CurrencyCode.HAS_ALTIN].Bid, (double)impliedTry, tolerance: 10.0);
     }
 
     [Fact]
@@ -114,7 +139,7 @@ public class HaremFeedMapperTests
         var rates = Map();
         var impliedTry = rates[CurrencyCode.XAG_USD].Bid * rates[CurrencyCode.USD_TRY].Bid;
 
-        Assert.Equal((double)rates[CurrencyCode.XAG_TRY].Bid, (double)impliedTry, tolerance: 0.5);
+        Assert.Equal((double)rates[CurrencyCode.GUMUS_TL].Bid, (double)impliedTry, tolerance: 0.5);
     }
 
     // ── Straight pairs ────────────────────────────────────────────────────────
@@ -127,7 +152,7 @@ public class HaremFeedMapperTests
     [InlineData(CurrencyCode.USD_TRY, 45.6193, 45.7442)]
     [InlineData(CurrencyCode.EUR_TRY, 52.8955, 53.1396)]
     [InlineData(CurrencyCode.EUR_USD, 1.1595, 1.1617)]
-    [InlineData(CurrencyCode.XAG_TRY, 105.8103, 114.9932)]
+    [InlineData(CurrencyCode.GUMUS_TL, 105.8103, 114.9932)]
     [InlineData(CurrencyCode.CEYREK_ESKI, 10690, 10806)]
     [InlineData(CurrencyCode.CEYREK_YENI, 10803, 10900)]
     [InlineData(CurrencyCode.YARIM_ESKI, 21207, 21446)]
@@ -207,14 +232,17 @@ public class HaremFeedMapperTests
     }
 
     [Fact]
-    public void ScrapAndBullionSymbols_AreIgnored_BecauseTheProviderQuotesNoScrap()
+    public void JewelryTiers_MapToTheirOwnGramAltinCode_NotScrap()
     {
-        // AYAR22 / AYAR14 / KULCEALTIN price finished goods and bullion, not scrap. Read as scrap,
-        // AYAR14's ask puts the shop selling scrap 24% over hallmark — a jewelry price. What a shop
-        // pays for scrap stays its own milyem.
-        var mapped = Map();
+        // AYAR22 and AYAR14 price finished jewelry, quoted directly — a third and fourth gram-gold
+        // retail tier alongside 24-karat GRAM_ALTIN, no fineness multiplier applied. What a shop pays
+        // for scrap is a different question and still stays the counter's own milyem.
+        var rates = Map();
 
-        Assert.DoesNotContain(mapped.Values, q => q.Bid is 6028.55m or 3621.11m or 6594.18m);
+        Assert.Equal(6028.55m, rates[CurrencyCode.AYAR_22].Bid);
+        Assert.Equal(6313.75m, rates[CurrencyCode.AYAR_22].Ask);
+        Assert.Equal(3621.11m, rates[CurrencyCode.AYAR_14].Bid);
+        Assert.Equal(4833.62m, rates[CurrencyCode.AYAR_14].Ask);
     }
 
     [Fact]
@@ -235,9 +263,16 @@ public class HaremFeedMapperTests
         // A symbol nobody maps reads downstream as a provider outage rather than a gap in this file.
         // Reşat and hamit are absent from the enum for exactly that reason: no provider quotes them,
         // so giving them a code would report a permanent outage instead of "type a price".
+        //
+        // GRAM_USD/GRAM_EUR are the deliberate exception: this direct Harem Altın capture carries no
+        // kilo-scale bar quote in dollars or euros at all (checked — the sample has no *KG/*PURE
+        // symbol beyond gram-has USDPURE/PAREUR). Those two codes are written by the separate SQL-view
+        // writer described in docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md, which reads a different
+        // aggregator feed (galaxy2's USDKG/EURKG) that this JSON shape has no equivalent of.
         var mapped = Map().Keys.ToHashSet();
+        var exempt = new HashSet<CurrencyCode> { CurrencyCode.GRAM_USD, CurrencyCode.GRAM_EUR };
 
-        Assert.DoesNotContain(Enum.GetValues<CurrencyCode>(), c => !mapped.Contains(c));
+        Assert.DoesNotContain(Enum.GetValues<CurrencyCode>(), c => !mapped.Contains(c) && !exempt.Contains(c));
     }
 
     [Fact]
@@ -247,7 +282,7 @@ public class HaremFeedMapperTests
         // only evidence that a provider has gone quiet while still answering.
         Assert.Equal(
             DateTimeOffset.Parse("2026-05-22T05:41:03.981Z", System.Globalization.CultureInfo.InvariantCulture),
-            Map()[CurrencyCode.XAU_TRY].RateDate
+            Map()[CurrencyCode.HAS_ALTIN].RateDate
         );
     }
 

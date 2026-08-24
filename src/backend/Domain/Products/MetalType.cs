@@ -6,9 +6,9 @@ namespace KuyumSmart.Domain.Products;
 /// </summary>
 public enum MetalType
 {
-    /// <summary>Gold — uses <see cref="ExchangeRates.CurrencyCode.XAU_TRY"/> gram rate.</summary>
+    /// <summary>Gold — uses <see cref="ExchangeRates.CurrencyCode.HAS_ALTIN"/> gram rate.</summary>
     Gold = 0,
 
-    /// <summary>Silver — uses <see cref="ExchangeRates.CurrencyCode.XAG_TRY"/> gram rate.</summary>
+    /// <summary>Silver — uses <see cref="ExchangeRates.CurrencyCode.GUMUS_TL"/> gram rate.</summary>
     Silver = 1,
 }

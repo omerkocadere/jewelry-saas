@@ -267,6 +267,16 @@ public partial class ExchangeRateService(
         // present" — and the catch above turns that into every rate reading as Missing, which looks
         // exactly like a dead feed rather than a query bug. Adding a column to the entity means adding
         // it here too.
+        //
+        // The CurrencyCode filter is not an optimisation; it is what keeps this table's contents from
+        // being able to take the whole feed down. The rows are written by a SQL job outside this
+        // codebase, so a symbol can appear here that our enum has never heard of. Materialising one
+        // throws "Cannot convert string value 'X' … to any value in the mapped 'CurrencyCode' enum",
+        // and because that happens while building the shared snapshot it fails EVERY rate read at
+        // once — silver, dollars, coins, not merely the unknown row. Filtering in SQL means an unknown
+        // code is simply not loaded, which is all we could have done with it anyway.
+        var known = Enum.GetNames<CurrencyCode>();
+
         var rows = await dbContext
             .ExchangeRates.FromSql(
                 $"""
@@ -276,6 +286,7 @@ public partial class ExchangeRateService(
                         ROW_NUMBER() OVER (PARTITION BY [Provider], [CurrencyCode] ORDER BY [QueryDate] DESC, [Id] DESC) AS [_rn]
                     FROM [ExchangeRates]
                     WHERE [QueryDate] >= {cutoff}
+                      AND [CurrencyCode] IN (SELECT [value] FROM STRING_SPLIT({string.Join(',', known)}, ','))
                 ) AS [ranked]
                 WHERE [_rn] <= {n}
                 """
@@ -341,15 +352,15 @@ public partial class ExchangeRateService(
 
     /// <summary>
     /// Maps a <see cref="MetalType"/> + <see cref="DisplayCurrency"/> to the corresponding
-    /// direct metal <see cref="CurrencyCode"/> (e.g. Gold + USD → XAU_USD).
+    /// direct metal <see cref="CurrencyCode"/> (e.g. Gold + USD → HAS_USD).
     /// </summary>
     private static CurrencyCode MapToMetalCurrencyCode(MetalType metal, DisplayCurrency currency) =>
         (metal, currency) switch
         {
-            (MetalType.Gold, DisplayCurrency.TRY) => CurrencyCode.XAU_TRY,
-            (MetalType.Gold, DisplayCurrency.USD) => CurrencyCode.XAU_USD,
-            (MetalType.Gold, DisplayCurrency.EUR) => CurrencyCode.XAU_EUR,
-            (MetalType.Silver, DisplayCurrency.TRY) => CurrencyCode.XAG_TRY,
+            (MetalType.Gold, DisplayCurrency.TRY) => CurrencyCode.HAS_ALTIN,
+            (MetalType.Gold, DisplayCurrency.USD) => CurrencyCode.HAS_USD,
+            (MetalType.Gold, DisplayCurrency.EUR) => CurrencyCode.HAS_EUR,
+            (MetalType.Silver, DisplayCurrency.TRY) => CurrencyCode.GUMUS_TL,
             (MetalType.Silver, DisplayCurrency.USD) => CurrencyCode.XAG_USD,
             (MetalType.Silver, DisplayCurrency.EUR) => CurrencyCode.XAG_EUR,
             _ => throw new UnreachableException($"No metal rate for {metal}/{currency}"),
@@ -467,8 +478,8 @@ public partial class ExchangeRateService(
     // price, which is the designed path and not an incident. Paging someone at 3am for a sarrafiye
     // nobody is trading at 3am is how an Error log stops being read.
     private static readonly FrozenSet<CurrencyCode> s_secondaryCurrencyCodes = FrozenSet.ToFrozenSet([
-        CurrencyCode.XAU_USD,
-        CurrencyCode.XAU_EUR,
+        CurrencyCode.HAS_USD,
+        CurrencyCode.HAS_EUR,
         CurrencyCode.XAG_USD,
         CurrencyCode.XAG_EUR,
         CurrencyCode.EUR_USD,

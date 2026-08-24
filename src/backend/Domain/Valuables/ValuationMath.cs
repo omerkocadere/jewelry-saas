@@ -101,6 +101,36 @@ public static class ValuationMath
         );
 
     /// <summary>
+    /// Values stamped bullion off the market's own quote for a bar.
+    /// </summary>
+    /// <param name="barGramRate">
+    /// What the market pays or charges for one gram of <b>24-karat</b> bar, in the display currency —
+    /// one side of <c>CurrencyCode.GRAM_ALTIN</c>, converted if the document is not in lira.
+    /// </param>
+    /// <remarks>
+    /// <para><b>A 24-karat bar comes out at exactly the quote.</b> That is the point of this existing
+    /// separately from <see cref="Metal"/>: the quote already <i>is</i> the price of a gram of bar, so
+    /// multiplying it by a fineness — as pricing bullion off the has rate did — invents a discount
+    /// nobody agreed to. The ratio below is 1 at 24 karat and says so by construction.</para>
+    ///
+    /// <para><b>Lower hallmarks scale by their share of fine gold.</b> The counter lets a bar be
+    /// booked at any hallmark, and a 22-karat one holds 916⁄999 of what the quoted bar holds. Dividing
+    /// by 24-karat's fineness first turns the quote back into the has-gram price it implies; the
+    /// chosen hallmark is then applied to that.</para>
+    ///
+    /// <para><c>rateUsed</c> is the bar quote, not the implied has figure. It is what the seller sees
+    /// on screen as "piyasa kuru", and the number they can recognise is the one the market published
+    /// for a bar — the implied has rate is arithmetic nobody quoted.</para>
+    /// </remarks>
+    public static ValuationResult Bullion(Karat purity, decimal grams, decimal barGramRate) =>
+        Line(
+            unitPrice: purity.GetFineness() / KaratFineness.Karat24Fineness * barGramRate,
+            quantity: grams,
+            pureGrams: PureMetal.Grams(purity, grams),
+            rateUsed: barGramRate
+        );
+
+    /// <summary>
     /// Values minted coins (sarrafiye) off the market's own quote for them.
     /// </summary>
     /// <param name="pureGoldGramsPerCoin">Fine gold in one piece — <see cref="GoldCoin.PureGoldGrams"/>.</param>

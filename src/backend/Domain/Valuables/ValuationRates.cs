@@ -28,13 +28,14 @@ public static class ValuationRates
         };
 
     /// <summary>
-    /// Fineness to price <paramref name="asset"/> against, applying the rule that separates assayed
-    /// bullion from scrap.
+    /// Fineness to price <paramref name="asset"/>'s scrap against.
     /// </summary>
     /// <remarks>
-    /// A stamped bar is assayed, so it is bought and sold at its hallmark; only scrap carries the
-    /// shop's milyem spread. Pricing a bar at the scrap rate would underpay the customer by the
-    /// shop's entire margin on metal it never had to assess.
+    /// <para>Scrap only. Bullion used to arrive here too and was special-cased back out again — a
+    /// stamped bar is assayed, so it carries no milyem spread — but a bar no longer reaches this at
+    /// all: it is priced off the market's own quote for a bar, in
+    /// <c>ValuationService.ValueBullionAsync</c>. The branch that used to sit here would now be a
+    /// second, unreachable statement of that rule, which is worse than none.</para>
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// <paramref name="asset"/> carries no purity — it is cash or a coin, neither of which is priced
@@ -45,7 +46,7 @@ public static class ValuationRates
         if (asset.Purity is not { } purity)
             throw new InvalidOperationException($"{asset.AssetKey} is not priced by fineness.");
 
-        return asset.Kind == ValuableKind.GoldBar ? purity.GetFineness() : PayableFineness(purity, rate, side);
+        return PayableFineness(purity, rate, side);
     }
 
     /// <summary>

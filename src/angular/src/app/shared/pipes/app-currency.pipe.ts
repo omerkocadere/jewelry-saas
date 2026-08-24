@@ -45,7 +45,7 @@ export class AppCurrencyPipe implements PipeTransform {
   //
   // `DisplayCurrency`, not `string`: `Intl.NumberFormat` throws `RangeError` on a code it doesn't
   // recognise, and thrown inside change detection that tears down the whole view rather than one
-  // cell. The app's generated `CurrencyCode` (`XAU_TRY`, `EUR_TRY`, …) is assignable to `string` and
+  // cell. The app's generated `CurrencyCode` (`HAS_TRY`, `EUR_TRY`, …) is assignable to `string` and
   // every member of it would throw, so the narrower type is what makes that unrepresentable.
   transform(value: number | null | undefined, currencyCode?: DisplayCurrency | null): string {
     if (value == null || !Number.isFinite(value)) return '';

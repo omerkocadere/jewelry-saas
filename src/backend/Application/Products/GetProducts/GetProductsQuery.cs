@@ -80,7 +80,7 @@ internal sealed class GetProductsQueryHandler(
     )
     {
         // Fetch all rates at once — used for both price sorting and per-item enrichment.
-        // Metal rates are already in the display currency (e.g. XAU_USD when display=USD).
+        // Metal rates are already in the display currency (e.g. HAS_USD when display=USD).
         // Conversion rates are multipliers: sourcePrice × factor = displayPrice.
         // PreferredCurrency is read fresh from the DB so currency changes take effect immediately.
         var displayCurrency = currentUser.TenantId.HasValue
