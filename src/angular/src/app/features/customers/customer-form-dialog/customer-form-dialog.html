@@ -19,45 +19,22 @@
     </div>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <!-- Two boxes rather than one with a switchable mask: a Turkish number is grouped as it is
-           typed, and a foreign one is left exactly as dictated. The toggle is what makes the second
-           reachable at all when adding — there is no stored number yet to infer it from. -->
+      <!-- `inputmode="tel"` puts the numeric keypad under a thumb at the counter. No mask: the
+           server canonicalises whatever is typed into E.164. -->
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
-          @if (foreignPhone()) {
-            <input
-              pInputText
-              id="customerPhone"
-              type="tel"
-              inputmode="tel"
-              fluid
-              [formField]="customerForm.phoneNumber"
-            />
-          } @else {
-            <input
-              pInputText
-              id="customerPhone"
-              type="tel"
-              inputmode="tel"
-              fluid
-              [pInputMask]="phoneMask"
-              [formField]="customerForm.phoneNumber"
-            />
-          }
+          <input
+            pInputText
+            id="customerPhone"
+            type="tel"
+            inputmode="tel"
+            autocomplete="tel"
+            fluid
+            [formField]="customerForm.phoneNumber"
+          />
           <label for="customerPhone">{{ t('customer.phoneNumber') }}</label>
         </p-floatlabel>
         <app-field-error [field]="customerForm.phoneNumber" [label]="t('customer.phoneNumber')" />
-        <button
-          pButton
-          type="button"
-          size="small"
-          [text]="true"
-          severity="secondary"
-          class="self-start"
-          (click)="foreignPhone.set(!foreignPhone())"
-        >
-          {{ foreignPhone() ? t('customerForm.turkishPhone') : t('customerForm.foreignPhone') }}
-        </button>
       </div>
 
       <div class="flex flex-col gap-2">

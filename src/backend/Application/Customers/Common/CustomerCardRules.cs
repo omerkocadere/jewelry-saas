@@ -32,9 +32,15 @@ internal static class CustomerCardRules
 
         validator.RuleFor(x => x.Type).IsInEnum().WithName(localizer["PropertyName.Type"]);
 
-        // 30 rather than the 11 a Turkish number needs: a foreign customer's number is stored as
-        // typed, and PhoneNumbers.Normalize keeps its country code.
-        validator.RuleFor(x => x.PhoneNumber).MaximumLength(30).WithName(localizer["PropertyName.PhoneNumber"]);
+        // Validity, not length: E.164 is at most sixteen characters, and "is this a real number
+        // anywhere" is the rule that actually matters. A foreign number carries its own + country
+        // code — the message says so, because a London number typed as 07911… reads as Turkish.
+        validator
+            .RuleFor(x => x.PhoneNumber)
+            .Must(phone => CustomerPhoneNumber.TryNormalize(phone, out _))
+            .When(x => !string.IsNullOrWhiteSpace(x.PhoneNumber))
+            .WithMessage(localizer["Validation.PhoneNumber.Invalid"])
+            .WithName(localizer["PropertyName.PhoneNumber"]);
 
         validator
             .RuleFor(x => x.Email)

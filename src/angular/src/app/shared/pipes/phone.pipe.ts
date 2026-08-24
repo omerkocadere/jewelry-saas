@@ -1,50 +1,29 @@
 import { Pipe, type PipeTransform } from '@angular/core';
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
 
 /**
- * One shape for a phone number, on screen and in the box it is typed into.
+ * A stored E.164 number (`+905321112233`) as the shop writes it: `532 111 22 33`.
  *
- * The server stores a Turkish number as `05321112233` — see `Domain/Customers/PhoneNumbers.cs`,
- * where the trunk zero is what the unique index compares. Nobody reads it that way, so both the
- * mask and the pipe here work in the ten subscriber digits the counter actually dictates and let
- * `PhoneNumbers.Normalize` put the zero back on save. The rule is not repeated on this side: strip
- * a leading zero, and the server's own "ten digits, no zero" branch restores it.
+ * A local number is the international format with the country code taken off: libphonenumber's
+ * national format carries the trunk zero — `0532 …`, `(0380) …` for a landline — and nobody here
+ * writes it. Taking the code off rather than editing the zero out leaves every group where the
+ * library put it. A foreign number keeps its code, so the country stays visible. Verbatim when it
+ * will not parse, which is data written before E.164.
  *
- * A foreign number is deliberately left alone in both directions. The server keeps those as typed
- * because guessing a country code merges two people who are not the same, and grouping one by
- * Turkish rules would render a number nobody recognises.
+ * Exported as a function too: the edit dialog seeds its box with it, and the row and the box have to
+ * read the same.
  */
+export function formatPhone(e164: string | null | undefined): string {
+  if (!e164) return '';
 
-/**
- * What the counter types: ten subscriber digits, no trunk zero, in `532 111 22 33` groups.
- *
- * PrimeNG's alphabet — `9` is a digit slot, `a` a letter, `*` either. The `[pInputMask]` directive
- * leaves the *masked* text in the model (only the component form has `unmask`), which is why
- * {@link formatPhone} both renders a row and seeds the box: one function, one shape, and the
- * server's `Normalize` strips the spaces on the way in.
- */
-export const TURKISH_PHONE_MASK = '999 999 99 99';
+  const parsed = parsePhoneNumberFromString(e164);
+  if (!parsed) return e164;
 
-/** The stored shape of a Turkish number — trunk zero plus ten subscriber digits. */
-const TURKISH_LOCAL = /^0\d{10}$/;
+  const international = parsed.formatInternational();
 
-/** True when the number is one {@link TURKISH_PHONE_MASK} can hold. A foreign number is not. */
-export function isTurkishLocal(value: string | null | undefined): boolean {
-  return value !== null && value !== undefined && TURKISH_LOCAL.test(value);
-}
-
-/**
- * The ten subscriber digits a masked input binds to, or `null` when the number is foreign and so
- * belongs in a plain box.
- */
-export function toSubscriber(value: string | null | undefined): string | null {
-  return isTurkishLocal(value) ? value!.slice(1) : null;
-}
-
-/** A stored number as it is read aloud: `532 111 22 33`. A foreign one comes back untouched. */
-export function formatPhone(value: string | null | undefined): string {
-  const s = toSubscriber(value);
-  if (s === null) return value ?? '';
-  return `${s.slice(0, 3)} ${s.slice(3, 6)} ${s.slice(6, 8)} ${s.slice(8)}`;
+  return parsed.country === 'TR'
+    ? international.replace(`+${parsed.countryCallingCode} `, '')
+    : international;
 }
 
 @Pipe({ name: 'phone' })

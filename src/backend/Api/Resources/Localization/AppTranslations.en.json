@@ -306,6 +306,8 @@
   "Validation.Product.Images.NewImagesUnordered": "Every uploaded new image must be referenced in the image order.",
   "Validation.BulkMove.TooManyIds": "Cannot move more than {0} products at once.",
   "Validation.BulkDelete.TooManyIds": "Cannot delete more than {0} products at once.",
+  "Customer.PhoneInvalid": "Enter a valid phone number. A number from outside Turkey needs its + country code (e.g. +44).",
+  "Validation.PhoneNumber.Invalid": "Enter a valid phone number. A number from outside Turkey needs its + country code (e.g. +44).",
   "Validation.Enum.Invalid": "A valid value must be selected.",
   "Validation.ProductIds.Duplicate": "Duplicate product IDs are not allowed.",
 

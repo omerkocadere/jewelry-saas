@@ -13,6 +13,16 @@ public static class CustomerErrors
         Error.Conflict("Customer.PhoneAlreadyExists", "A customer with phone number '{0}' already exists.", phoneNumber);
 
     /// <summary>
+    /// The validator rejects an undiallable number first; this is the guard for a caller that
+    /// reached the handler without one. Not a "wrong format" — libphonenumber accepts any country's,
+    /// so failing it means the digits are a real number nowhere.
+    /// </summary>
+    public static readonly Error PhoneInvalid = Error.Validation(
+        "Customer.PhoneInvalid",
+        "That is not a phone number. A number from outside Turkey needs its + country code."
+    );
+
+    /// <summary>
     /// Deleting a customer who still owes money — or is owed it — would erase the debt with no
     /// record. Settle the account first.
     /// </summary>

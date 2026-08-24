@@ -13,9 +13,7 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { formatPhone, isTurkishLocal, TURKISH_PHONE_MASK } from '@shared/pipes/phone.pipe';
-import { ButtonDirective } from 'primeng/button';
-import { InputMaskDirective } from 'primeng/inputmask';
+import { formatPhone } from '@shared/pipes/phone.pipe';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
@@ -53,17 +51,7 @@ interface CustomerFormModel {
  */
 @Component({
   selector: 'app-customer-form-dialog',
-  imports: [
-    AppDialog,
-    ButtonDirective,
-    FloatLabel,
-    InputMaskDirective,
-    InputText,
-    Select,
-    Textarea,
-    ToggleSwitch,
-    SIGNAL_FORM,
-  ],
+  imports: [AppDialog, FloatLabel, InputText, Select, Textarea, ToggleSwitch, SIGNAL_FORM],
   templateUrl: './customer-form-dialog.html',
 })
 export class CustomerFormDialog {
@@ -162,24 +150,6 @@ export class CustomerFormDialog {
 
   /** Corporate identity fields only exist for a company — see the template. */
   protected readonly isCorporate = computed(() => this.draft().type === 'Corporate');
-
-  protected readonly phoneMask = TURKISH_PHONE_MASK;
-
-  /**
-   * Whether the phone box is a plain one rather than a masked Turkish number.
-   *
-   * Decided when the dialog opens, off the card it opened on, and re-decided on every open — never
-   * per keystroke, which would flip the box out from under whoever is typing. A card already
-   * holding a foreign number opens plain, so correcting an address cannot silently truncate it to
-   * ten digits; everything else opens masked, which is the shop's every other customer.
-   *
-   * Writable, because that seed cannot cover *adding* a foreign customer — there is no number yet
-   * to read the intent off. The template offers a toggle for exactly that case.
-   */
-  protected readonly foreignPhone = linkedSignal({
-    source: () => ({ open: this.visible(), card: this.editing() }),
-    computation: ({ card }) => card?.phoneNumber != null && !isTurkishLocal(card.phoneNumber),
-  });
 
   protected readonly customerForm = form(
     this.draft,

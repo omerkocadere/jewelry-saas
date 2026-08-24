@@ -36,9 +36,9 @@ internal sealed class GetCustomersQueryHandler(IApplicationDbContext context)
     {
         var term = request.SearchTerm?.Trim();
 
-        // A phone number is stored canonically, so "0532 111" has to be reduced the same way before it
-        // can match. Without this the search box finds nothing the moment someone types a space.
-        var digits = term is null ? null : string.Concat(term.Where(char.IsAsciiDigit));
+        // A phone number is stored as E.164, so a typed "0532 111" has to be reduced the same way
+        // before it can match — see CustomerPhoneNumber.ToSearchDigits for what "the same way" means.
+        var digits = CustomerPhoneNumber.ToSearchDigits(term);
         var searchesByPhone = !string.IsNullOrEmpty(digits);
 
         var query = context

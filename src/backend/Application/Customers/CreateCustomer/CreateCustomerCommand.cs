@@ -35,7 +35,8 @@ internal sealed class CreateCustomerCommandHandler(IApplicationDbContext context
         return context.ExecuteInTransactionAsync(
             async ct =>
             {
-                var phoneNumber = PhoneNumbers.Normalize(request.PhoneNumber);
+                if (!CustomerPhoneNumber.TryNormalize(request.PhoneNumber, out var phoneNumber))
+                    return Result.Failure<int>(CustomerErrors.PhoneInvalid);
 
                 if (phoneNumber is not null && await PhoneTakenAsync(phoneNumber, ct))
                     return Result.Failure<int>(CustomerErrors.PhoneAlreadyExists(phoneNumber));

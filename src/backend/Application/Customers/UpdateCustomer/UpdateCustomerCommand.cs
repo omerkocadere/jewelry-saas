@@ -40,7 +40,8 @@ internal sealed class UpdateCustomerCommandHandler(IApplicationDbContext context
         if (customer is null)
             return Result.Failure(CustomerErrors.NotFound(request.Id));
 
-        var phoneNumber = PhoneNumbers.Normalize(request.PhoneNumber);
+        if (!CustomerPhoneNumber.TryNormalize(request.PhoneNumber, out var phoneNumber))
+            return Result.Failure(CustomerErrors.PhoneInvalid);
 
         if (
             phoneNumber is not null

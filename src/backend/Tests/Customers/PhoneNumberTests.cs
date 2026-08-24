@@ -13,14 +13,19 @@ namespace KuyumSmart.Tests.Customers;
 /// different customers with a third of the history each, and the shop finds out when someone denies
 /// a debt that is on the other card.</para>
 ///
-/// <para>Turkish mobile numbers are canonicalised to the eleven-digit <c>0XXXXXXXXXX</c> form the
-/// counter dictates aloud. Anything that is not recognisably a Turkish number keeps its digits as
-/// typed — guessing a country code for a foreign customer would merge two people who are not the
-/// same.</para>
+/// <para>That form is E.164, and it is canonical for every country rather than for Turkey alone —
+/// which is what makes a London customer an ordinary row instead of a number kept "as typed" with
+/// nothing to compare it against.</para>
 /// </remarks>
 public class PhoneNumberTests
 {
-    private const string Canonical = "05321112233";
+    private const string Canonical = "+905321112233";
+
+    private static string? Normalize(string? typed)
+    {
+        Assert.True(CustomerPhoneNumber.TryNormalize(typed, out var e164));
+        return e164;
+    }
 
     [Theory]
     [InlineData("05321112233")]
@@ -28,42 +33,38 @@ public class PhoneNumberTests
     [InlineData("0532-111-22-33")]
     [InlineData("(0532) 111 22 33")]
     [InlineData(" 05321112233 ")]
+    [InlineData("532 111 22 33")]
     public void HowItWasTyped_DoesNotChangeWhoItIs(string typed)
     {
-        Assert.Equal(Canonical, PhoneNumbers.Normalize(typed));
+        Assert.Equal(Canonical, Normalize(typed));
     }
 
     [Theory]
     [InlineData("+905321112233")]
     [InlineData("+90 532 111 22 33")]
-    [InlineData("905321112233")]
     [InlineData("00905321112233")]
     public void TheCountryCode_IsTheSameNumber(string typed)
     {
         // A customer who gave their number to WhatsApp in international form and to the shop in local
         // form is one customer.
-        Assert.Equal(Canonical, PhoneNumbers.Normalize(typed));
+        Assert.Equal(Canonical, Normalize(typed));
     }
 
-    [Fact]
-    public void TenDigitsWithoutTheLeadingZero_IsStillATurkishNumber()
+    [Theory]
+    [InlineData("+44 7911 123456", "+447911123456")]
+    [InlineData("+49 176 12345678", "+4917612345678")]
+    public void AForeignNumber_IsCanonicalisedLikeAnyOther(string typed, string expected)
     {
-        Assert.Equal(Canonical, PhoneNumbers.Normalize("532 111 22 33"));
-    }
-
-    [Fact]
-    public void AForeignNumber_KeepsItsDigits()
-    {
-        // No country code is guessed. Folding an unrecognised number into the Turkish shape would
-        // merge two people who are not the same person.
-        Assert.Equal("+4917612345678", PhoneNumbers.Normalize("+49 176 1234 5678"));
+        // The point of E.164: a foreign number gets the same protection from duplicates as a local
+        // one, rather than being stored however it happened to be typed.
+        Assert.Equal(expected, Normalize(typed));
     }
 
     [Fact]
     public void ALandline_IsCanonicalisedLikeAMobile()
     {
         // Kurumsal cards carry these, and they collide the same way.
-        Assert.Equal("03801234567", PhoneNumbers.Normalize("0380 123 45 67"));
+        Assert.Equal("+903801234567", Normalize("0380 123 45 67"));
     }
 
     [Theory]
@@ -74,14 +75,21 @@ public class PhoneNumberTests
     {
         // The unique index is filtered on NOT NULL — an empty string would defeat it, so blank must
         // come back as null and not as "".
-        Assert.Null(PhoneNumbers.Normalize(typed));
+        Assert.Null(Normalize(typed));
     }
 
-    [Fact]
-    public void TextThatIsNotANumberAtAll_ComesBackAsNull()
+    [Theory]
+    [InlineData("yok")]
+    [InlineData("123")]
+    [InlineData("0532 111 22")]
+    [InlineData("07911 123456")]
+    public void SomethingThatIsNoNumberAnywhere_IsRejected(string typed)
     {
-        // Nothing to compare, and storing "yok" would let exactly one customer have it.
-        Assert.Null(PhoneNumbers.Normalize("yok"));
+        // Rejected, not stored as typed. The last one is the trap worth pinning: a London number
+        // without its +44 is read against Turkey, where no such number exists — so the counter is
+        // told to add the country code instead of the shop keeping a number it cannot dial.
+        Assert.False(CustomerPhoneNumber.TryNormalize(typed, out var e164));
+        Assert.Null(e164);
     }
 
     [Fact]
@@ -89,8 +97,19 @@ public class PhoneNumberTests
     {
         // The value is written on create and re-read on update; a non-idempotent rule would drift the
         // stored number every time the card was saved.
-        var once = PhoneNumbers.Normalize("+90 532 111 22 33");
+        var once = Normalize("+90 532 111 22 33");
 
-        Assert.Equal(once, PhoneNumbers.Normalize(once));
+        Assert.Equal(once, Normalize(once));
+    }
+
+    [Theory]
+    [InlineData("0532 111", "532111")]
+    [InlineData("532111", "532111")]
+    [InlineData("+90 532 111", "90532111")]
+    public void SearchDropsTheTrunkZero_SoATypedNumberReachesAStoredOne(string typed, string expected)
+    {
+        // The stored form has no trunk zero. Left in, a counter typing the number the way they
+        // dictate it would match nothing at all.
+        Assert.Equal(expected, CustomerPhoneNumber.ToSearchDigits(typed));
     }
 }

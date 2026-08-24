@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Customers.SearchCustomers;
@@ -23,7 +24,7 @@ internal sealed class SearchCustomersQueryHandler(IApplicationDbContext context)
     )
     {
         var term = request.Term?.Trim();
-        var digits = term is null ? null : string.Concat(term.Where(char.IsAsciiDigit));
+        var digits = CustomerPhoneNumber.ToSearchDigits(term);
         var searchesByPhone = !string.IsNullOrEmpty(digits);
 
         var customers = await context

@@ -303,6 +303,8 @@
   "Validation.Product.Image.ContentType.Invalid": "Dosya bir görsel olmalıdır.",
   "Validation.BulkMove.TooManyIds": "Tek seferde en fazla {0} ürün taşınabilir.",
   "Validation.BulkDelete.TooManyIds": "Tek seferde en fazla {0} ürün silinebilir.",
+  "Customer.PhoneInvalid": "Geçerli bir telefon numarası girin. Yurt dışı numarası için başına + ve ülke kodunu yazın (örn. +44).",
+  "Validation.PhoneNumber.Invalid": "Geçerli bir telefon numarası girin. Yurt dışı numarası için başına + ve ülke kodunu yazın (örn. +44).",
   "Validation.Enum.Invalid": "Geçerli bir değer seçilmelidir.",
   "Validation.ProductIds.Duplicate": "Tekrar eden ürün ID'leri kabul edilmez.",
   "Validation.Product.Images.TotalMaxCount": "Toplam görsel sayısı (mevcut + yeni) {0} adedi geçemez.",

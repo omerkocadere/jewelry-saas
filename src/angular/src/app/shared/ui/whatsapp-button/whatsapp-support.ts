@@ -13,26 +13,19 @@
 /** wa.me format: country code + number, no leading + or 0. */
 export const SUPPORT_WHATSAPP_NUMBER = '905523409795';
 
-/** Turkey. Applied only to a number that is recognisably a local one — see {@link toWaMeNumber}. */
-const TURKEY_CODE = '90';
-
-/** Trunk zero plus the subscriber digits — how a Turkish number is stored and dictated. */
-const LOCAL_LENGTH = 11;
-
 /**
- * A phone number in the form wa.me wants: digits only, country code first, no `+` and no trunk zero.
+ * A phone number in the form wa.me wants: digits only, country code first, no `+`.
  *
- * `05321112233` is what the counter types and what the server stores, and handing wa.me that opens
- * a chat with nobody. Only a recognisably Turkish local number gets the country code put back —
- * anything else is passed through as typed, because guessing a country code opens someone else's
- * conversation.
+ * A customer's number is stored as E.164 (`+905321112233`), so this is the `+` and nothing else —
+ * the country code is already there. The old rule that put `90` back on an eleven-digit local
+ * number is gone with the local storage format that needed it; the one number still written by
+ * hand is {@link SUPPORT_WHATSAPP_NUMBER}, which is kept in the same shape for the same reason.
+ *
+ * Stripping every non-digit rather than just the `+`: a card written before E.164 may still hold a
+ * grouped number, and wa.me takes digits only.
  */
 function toWaMeNumber(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-
-  return digits.length === LOCAL_LENGTH && digits.startsWith('0')
-    ? TURKEY_CODE + digits.slice(1)
-    : digits;
+  return phone.replace(/\D/g, '');
 }
 
 /** A wa.me link to `phone`, optionally with `message` pre-typed. */

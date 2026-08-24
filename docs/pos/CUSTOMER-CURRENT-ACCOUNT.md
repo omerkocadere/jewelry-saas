@@ -175,25 +175,35 @@ The unique index compares stored text, so without a canonical form `0532 111 22 
 and `+90 532 111 22 33` are three customers with a third of the history each — and the shop finds out
 when someone denies a debt sitting on another card.
 
-`PhoneNumbers.Normalize` folds a recognisably **Turkish** number to `0XXXXXXXXXX`, with or without a
-country code or a trunk zero. Anything else keeps its digits: guessing a country code merges two
-people who are not the same. Blank returns `null`, never `""` — the index is filtered on `NOT NULL`,
-and an empty string would let exactly one customer have "no phone number". The index is also filtered
-on `IsDeleted = 0`, so a number frees up when its card is removed.
+That form is **E.164** — `+905321112233` — and it is canonical for every country rather than for
+Turkey alone, which is what makes a London customer an ordinary row instead of a number kept "as
+typed" with nothing to compare against. `CustomerPhoneNumber.TryNormalize` parses with Google's
+libphonenumber and a default region of `TR`; a number carrying its own `+` ignores that default.
+Blank returns `null`, never `""` — the index is filtered on `NOT NULL`, and an empty string would let
+exactly one customer have "no phone number". It is also filtered on `IsDeleted = 0`, so a number
+frees up when its card is removed.
 
-On screen and in the box, the same number is its ten subscriber digits without the trunk zero —
-`532 111 22 33`. `shared/pipes/phone.pipe.ts` owns that shape for both: `formatPhone` renders a row
-and seeds the form, and `Normalize`'s own "ten digits, no zero" branch puts the zero back on save, so
-neither side restates the other's rule.
+**Text that is a real number nowhere is rejected, not stored.** `CustomerCardRules` turns the
+rejection into a field error. The trap it catches is a foreign number typed without its country code:
+`07911 123456` is read against Turkey, where no such number exists, so the message names the `+`
+rather than the shop keeping a number it cannot dial.
 
-**A foreign number must never meet the mask.** `[pInputMask]` holds ten digits and would keep the
-first ten of a stored `+49…` without saying so. The form decides once per opening — masked unless the
-card it opened on is not Turkish — and carries a toggle beside the box, because *adding* a foreign
-customer has no stored number to infer that from.
+**Search works on digits, not on E.164** — half a number will not parse.
+`CustomerPhoneNumber.ToSearchDigits` drops a leading zero because the stored form has none; left in,
+a counter typing the number the way they dictate it would match nothing.
 
-The frontend's `whatsappUrl(phone, message?)` reverses the fold: wa.me wants `905321112233` and opens
-a chat with nobody if handed the local form. `whatsappSupportUrl` is one caller of it, not a second
-link shape.
+On screen the number is the international format with the country code taken off — `532 111 22 33`.
+`formatPhone` in `shared/pipes/phone.pipe.ts` renders a row and seeds the edit box, so the two cannot
+read differently. Taking the code off rather than editing the trunk zero out is deliberate:
+libphonenumber's *national* format writes a landline as `(0380) 123 45 67`, parentheses and all. A
+foreign number keeps its code so the country stays visible.
+
+**The box has no mask.** A mask is one fixed pattern and a phone number is not one pattern, so the
+field is a plain `[formField]` input like every other in the form and the server canonicalises
+whatever is typed. `inputmode="tel"` is what raises the numeric keypad at the counter.
+
+`whatsappUrl(phone, message?)` now only strips the `+`: wa.me wants `905321112233`, and E.164 already
+carries the country code. `whatsappSupportUrl` is one caller of it, not a second link shape.
 
 ---
 

@@ -303,6 +303,8 @@
   "Validation.Product.Image.ContentType.Invalid": "Datei muss ein Bild sein.",
   "Validation.BulkMove.TooManyIds": "Es können nicht mehr als {0} Produkte auf einmal verschoben werden.",
   "Validation.BulkDelete.TooManyIds": "Es können nicht mehr als {0} Produkte auf einmal gelöscht werden.",
+  "Customer.PhoneInvalid": "Geben Sie eine gültige Telefonnummer ein. Eine Nummer außerhalb der Türkei braucht ihre + Ländervorwahl (z. B. +44).",
+  "Validation.PhoneNumber.Invalid": "Geben Sie eine gültige Telefonnummer ein. Eine Nummer außerhalb der Türkei braucht ihre + Ländervorwahl (z. B. +44).",
   "Validation.Enum.Invalid": "Ein gültiger Wert muss ausgewählt werden.",
   "Validation.ProductIds.Duplicate": "Doppelte Produkt-IDs sind nicht erlaubt.",
   "Validation.Product.Images.TotalMaxCount": "Gesamtbildanzahl (bestehend + neu) darf {0} nicht überschreiten.",
