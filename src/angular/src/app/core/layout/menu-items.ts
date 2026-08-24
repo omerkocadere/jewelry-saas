@@ -122,8 +122,54 @@ export function getMenuItems(
       description: t('nav.desc.products'),
       routerLink: '/products',
     },
-    // Above the catalogue: ringing up a sale is the job, and everything else on this menu is
-    // preparation for it or a look back at it.
+    {
+      label: t('nav.kiosk'),
+      icon: 'pi pi-qrcode',
+      description: t('nav.desc.kiosk'),
+      routerLink: '/kiosk',
+    },
+    // Store-management block — TenantAdmin and StockOfficer only. It sits directly under the kiosk
+    // because that is the order of the day: stock arrives and is transferred, counted and dressed
+    // for sale before anything can be rung up.
+    // Module-gated items render locked (non-clickable, lock icon) when the plan lacks the module —
+    // mirrors the backend ModuleGateBehaviour so users never click into a "module not enabled" error.
+    ...(session.canManageStore()
+      ? [
+          {
+            label: t('nav.transfers'),
+            icon: 'pi pi-arrow-right-arrow-left',
+            description: t('nav.desc.transfers'),
+            routerLink: '/transfers',
+          },
+          {
+            label: t('nav.inventory'),
+            icon: 'pi pi-wifi',
+            description: t('nav.desc.inventory'),
+            routerLink: '/inventory',
+            locked: !session.hasModule('Rfid'),
+          },
+          {
+            label: t('nav.aiStudio'),
+            icon: 'pi pi-sparkles',
+            description: t('nav.desc.aiStudio'),
+            routerLink: '/ai-studio',
+            locked: !session.hasModule('AiStudio'),
+          },
+          {
+            label: t('nav.eInvoice'),
+            icon: 'pi pi-file-edit',
+            description: t('nav.desc.eInvoice'),
+            disabled: true,
+          },
+          {
+            label: t('nav.eCommerce'),
+            icon: 'pi pi-shopping-cart',
+            description: t('nav.desc.eCommerce'),
+            disabled: true,
+          },
+        ]
+      : []),
+    // Ringing up a sale is the job; everything below is a look back at it or the ledger it feeds.
     {
       label: t('nav.pos'),
       icon: 'pi pi-shopping-cart',
@@ -178,53 +224,7 @@ export function getMenuItems(
       description: t('nav.desc.vaultCounts'),
       routerLink: '/my-vault/counts',
     },
-    {
-      label: t('nav.kiosk'),
-      icon: 'pi pi-qrcode',
-      description: t('nav.desc.kiosk'),
-      routerLink: '/kiosk',
-    },
   ];
-
-  // Store-management section — TenantAdmin and StockOfficer only.
-  // Module-gated items render locked (non-clickable, lock icon) when the plan lacks the module —
-  // mirrors the backend ModuleGateBehaviour so users never click into a "module not enabled" error.
-  if (session.canManageStore()) {
-    items.push(
-      {
-        label: t('nav.transfers'),
-        icon: 'pi pi-arrow-right-arrow-left',
-        description: t('nav.desc.transfers'),
-        routerLink: '/transfers',
-      },
-      {
-        label: t('nav.inventory'),
-        icon: 'pi pi-wifi',
-        description: t('nav.desc.inventory'),
-        routerLink: '/inventory',
-        locked: !session.hasModule('Rfid'),
-      },
-      {
-        label: t('nav.aiStudio'),
-        icon: 'pi pi-sparkles',
-        description: t('nav.desc.aiStudio'),
-        routerLink: '/ai-studio',
-        locked: !session.hasModule('AiStudio'),
-      },
-      {
-        label: t('nav.eInvoice'),
-        icon: 'pi pi-file-edit',
-        description: t('nav.desc.eInvoice'),
-        disabled: true,
-      },
-      {
-        label: t('nav.eCommerce'),
-        icon: 'pi pi-shopping-cart',
-        description: t('nav.desc.eCommerce'),
-        disabled: true,
-      },
-    );
-  }
 
   // Tenant Management menu for Admin role (with nested children)
   if (session.isTenantAdmin()) {
