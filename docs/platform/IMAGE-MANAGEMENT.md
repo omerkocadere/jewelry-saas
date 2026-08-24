@@ -112,13 +112,13 @@ Display sizes are picked per frontend surface for the **common device** (1× des
 
 ### Device consumption (RFID handheld)
 
-The RFID terminal does not build CDN URLs itself. It calls `GET /api/Products/image/{shortCode}?size=small|medium|large` and follows the **302** to the signed CloudFront URL — no bytes proxied through the API, so CDN caching applies normally. `size` is case-insensitive; `source` is rejected (400) so the 2048px master is never reachable anonymously. Full contract and the ShortCode-vs-EPC rationale → [INVENTORY-SCAN.md](INVENTORY-SCAN.md).
+The RFID terminal does not build CDN URLs itself. It calls `GET /api/Products/image/{shortCode}?size=small|medium|large` and follows the **302** to the signed CloudFront URL — no bytes proxied through the API, so CDN caching applies normally. `size` is case-insensitive; `source` is rejected (400) so the 2048px master is never reachable anonymously. Full contract and the ShortCode-vs-EPC rationale → [INVENTORY-SCAN.md](../rfid/INVENTORY-SCAN.md).
 
 All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding) and never upscale. A 1000×600 image resized to max 160px → 160×96, not 160×160; a 1500px image at the source cap stays 1500px.
 
 **Why 2048px source (`WebpEncoding.SourceMaxDimension`):**
 
-- Sized for the AI provider — the per-tier edit model (default `fal-ai/nano-banana-2/edit`, native ~2K output ≈ 4 MP; see [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md)). A 2048px-longest-side image is ~3–4 MP at most: at/above the model's output resolution, so no usable detail is lost feeding it as the reference.
+- Sized for the AI provider — the per-tier edit model (default `fal-ai/nano-banana-2/edit`, native ~2K output ≈ 4 MP; see [AI-JEWELRY-IMAGE-PLAYBOOK.md](../ai-studio/AI-JEWELRY-IMAGE-PLAYBOOK.md)). A 2048px-longest-side image is ~3–4 MP at most: at/above the model's output resolution, so no usable detail is lost feeding it as the reference.
 - **Hard upper bound on purpose:** a larger source (e.g. 4096px ≈ 16 MP) is downscaled by the provider anyway and only wastes upload/bandwidth — and per-MP-billed models (the legacy FLUX path) would even charge for the oversized reference input. 2048 guarantees we never push an oversized image through.
 - 2× AI upscaling (2048 → 4096px) is sufficient for print-quality output.
 - **Both pipelines cap at the same 2048** — `ProductImageService` and `AiStudioAssetService.UploadSourceAsync`. Previously only the product pipeline downscaled; AI Studio stored sources at full resolution (up to the 8000px validation limit), so a direct API upload without the frontend pushed a multi-megapixel original to the provider. Now fixed.

@@ -7,21 +7,19 @@ specialist docs — this file points, it does not restate them.
 
 | Subsystem             | Doc                                                                                                 |
 | --------------------- | --------------------------------------------------------------------------------------------------- |
-| AI Studio             | [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) · [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md) |
-| API client            | [API-CLIENT.md](API-CLIENT.md)                                                                      |
-| Auth & sessions       | [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md) · [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md) · [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md) · [IMPERSONATION.md](IMPERSONATION.md) |
-| Caching               | [CACHE-SYSTEM.md](CACHE-SYSTEM.md)                                                                  |
-| Customers & cari      | [CUSTOMER-CURRENT-ACCOUNT.md](CUSTOMER-CURRENT-ACCOUNT.md) · [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md) |
+| AI Studio             | [AI-STUDIO-SYSTEM.md](ai-studio/AI-STUDIO-SYSTEM.md) · [AI-JEWELRY-IMAGE-PLAYBOOK.md](ai-studio/AI-JEWELRY-IMAGE-PLAYBOOK.md) |
+| API client            | [API-CLIENT.md](platform/API-CLIENT.md)                                                                      |
+| Auth & sessions       | [COOKIE-AUTH-MIGRATION.md](auth/COOKIE-AUTH-MIGRATION.md) · [CONCURRENT-SESSION-LIMIT.md](auth/CONCURRENT-SESSION-LIMIT.md) · [CROSS-TAB-AUTH-SYNC.md](auth/CROSS-TAB-AUTH-SYNC.md) · [IMPERSONATION.md](auth/IMPERSONATION.md) |
+| Caching               | [CACHE-SYSTEM.md](platform/CACHE-SYSTEM.md)                                                                  |
 | Dashboard             | [DASHBOARD-THRESHOLDS.md](DASHBOARD-THRESHOLDS.md)                                                  |
-| Data access           | [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md)                              |
-| Frontend              | [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) · [I18N-GUIDE.md](I18N-GUIDE.md) · [PWA-SETUP.md](PWA-SETUP.md) |
-| Inventory & transfers | [INVENTORY-SCAN.md](INVENTORY-SCAN.md) · [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md)               |
-| Vaults & cash         | [VAULT-CASH-SYSTEM.md](VAULT-CASH-SYSTEM.md)                                                        |
-| Media & labels        | [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md) · [ZPL.md](ZPL.md)                                       |
-| POS & sales           | [POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md)                                                          |
-| Pricing               | [PRICING-MODES.md](PRICING-MODES.md)                                                                |
+| Data access           | [EF-GLOBAL-QUERY-FILTER-WARNING.md](platform/EF-GLOBAL-QUERY-FILTER-WARNING.md)                              |
+| Frontend              | [DESIGN-SYSTEM.md](platform/DESIGN-SYSTEM.md) · [I18N-GUIDE.md](platform/I18N-GUIDE.md) · [PWA-SETUP.md](platform/PWA-SETUP.md) |
+| Inventory & transfers | [INVENTORY-SCAN.md](rfid/INVENTORY-SCAN.md) · [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md)               |
+| Media & labels        | [IMAGE-MANAGEMENT.md](platform/IMAGE-MANAGEMENT.md) · [ZPL.md](rfid/ZPL.md) · [RFID-DEVICE-PRODUCT-IMAGE.md](rfid/RFID-DEVICE-PRODUCT-IMAGE.md) |
+| POS, cash & cari      | [POS-SALES-SYSTEM.md](pos/POS-SALES-SYSTEM.md) · [VAULT-CASH-SYSTEM.md](pos/VAULT-CASH-SYSTEM.md) · [CUSTOMER-CURRENT-ACCOUNT.md](pos/CUSTOMER-CURRENT-ACCOUNT.md) · [VALUABLES-AND-VALUATION.md](pos/VALUABLES-AND-VALUATION.md) |
+| Pricing               | [PRICING-MODES.md](PRICING-MODES.md) · [EXCHANGE-RATE-CONTRACT.md](exchange-rates/EXCHANGE-RATE-CONTRACT.md) |
 | Product & billing     | [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md) · [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
-| Realtime              | [SSE-SCALING.md](SSE-SCALING.md)                                                                    |
+| Realtime              | [SSE-SCALING.md](platform/SSE-SCALING.md)                                                                    |
 
 ## Terminology
 
@@ -393,4 +391,4 @@ platform-owned showcase (`AiStudioInspiration`, deliberately **not** `ITenantEnt
 onto their own products. The source tenant is never disclosed.
 
 > Everything else — pipeline, credits, providers, the gallery's isolation design — is in
-> [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md).
+> [AI-STUDIO-SYSTEM.md](ai-studio/AI-STUDIO-SYSTEM.md).

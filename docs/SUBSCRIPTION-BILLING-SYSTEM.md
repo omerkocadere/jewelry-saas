@@ -182,7 +182,7 @@ public enum PaymentMethod { Manual = 0, BankTransfer = 1, CreditCard = 2 }
 public enum PaymentPurpose { Subscription = 0, CreditPurchase = 1 }
 ```
 
-> **AI Studio credits are a separate billing axis.** The `AiStudio` module flag only gates access; actual image generation is paid for from a **prepaid credit wallet** that is fully independent of subscription billing (own entities, FIFO lots, ledger). See [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md).
+> **AI Studio credits are a separate billing axis.** The `AiStudio` module flag only gates access; actual image generation is paid for from a **prepaid credit wallet** that is fully independent of subscription billing (own entities, FIFO lots, ledger). See [AI-STUDIO-SYSTEM.md](ai-studio/AI-STUDIO-SYSTEM.md).
 
 ### Status Computation
 
@@ -650,7 +650,7 @@ public sealed class SubscriptionOptions
 
 ## Related Docs
 
-- [CACHE-SYSTEM.md](CACHE-SYSTEM.md) — cache tags, invalidation patterns
-- [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md) — single-active-session enforcement (relies on `SeatCount`)
-- [IMPERSONATION.md](IMPERSONATION.md) — SuperAdmin impersonation flow
+- [CACHE-SYSTEM.md](platform/CACHE-SYSTEM.md) — cache tags, invalidation patterns
+- [CONCURRENT-SESSION-LIMIT.md](auth/CONCURRENT-SESSION-LIMIT.md) — single-active-session enforcement (relies on `SeatCount`)
+- [IMPERSONATION.md](auth/IMPERSONATION.md) — SuperAdmin impersonation flow
 - [PROJECT-PLAN-REFERENCE.md](PROJECT-PLAN-REFERENCE.md) — system reference index

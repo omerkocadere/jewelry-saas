@@ -384,7 +384,7 @@ On page refresh, `AuthService.initialize()` → `fetchCurrentUserProfile()` rest
 ## Cross-Tab Synchronization
 
 **File**: `src/angular/src/app/core/auth/cross-tab-auth.channel.ts`
-**Detailed doc**: `docs/CROSS-TAB-AUTH-SYNC.md`
+**Detailed doc**: `docs/auth/CROSS-TAB-AUTH-SYNC.md`
 
 Uses the native browser `BroadcastChannel` API (channel name: `kuyumsmart-auth`). SSR-safe — gracefully no-ops when `BroadcastChannel` is undefined.
 

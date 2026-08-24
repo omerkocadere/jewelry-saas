@@ -564,7 +564,7 @@ The frontend always sends the type explicitly — no server-side heuristic detec
 **No auto-refresh** — manual refresh via "Yenile" button (unchanged).
 
 > For multi-server (load balancer) considerations and the Redis Pub/Sub migration path,
-> see [SSE-SCALING.md](SSE-SCALING.md).
+> see [SSE-SCALING.md](../platform/SSE-SCALING.md).
 
 ### 2.7 StateChanged in QR Scans
 

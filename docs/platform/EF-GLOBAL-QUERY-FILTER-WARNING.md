@@ -80,7 +80,7 @@ var names = await dbContext.Users.ResolveAsync(
 
 `Application/Common/UserNames/UserNameExtensions.cs` owns that bypass and is the only place in the
 codebase that lifts `SoftDelete` off users — rules in
-[PROJECT-PLAN-REFERENCE.md → Naming a deleted user](PROJECT-PLAN-REFERENCE.md#naming-a-deleted-user).
+[PROJECT-PLAN-REFERENCE.md → Naming a deleted user](../PROJECT-PLAN-REFERENCE.md#naming-a-deleted-user).
 
 > **Consequence for projections.** A user's name can no longer be read off a navigation
 > (`src.CreatedByUser!.FirstName`) or an inline JOIN in a Mapster config — the filter rides along and

@@ -65,7 +65,7 @@ via **explicit interface implementation** so the metadata stays off the JSON/Ope
 TTL 30 min. `ITenantScoped` queries get auto-prefixed keys `t:{tenantId}:{key}`. **Always use the
 constants in `Application/Common/CacheTags.cs`** — never an inline tag string; add the constant first
 for a new cacheable aggregate. Mapster does entity → DTO.
-→ **[docs/CACHE-SYSTEM.md](../../docs/CACHE-SYSTEM.md)**
+→ **[docs/platform/CACHE-SYSTEM.md](../../docs/platform/CACHE-SYSTEM.md)**
 
 **Queries must use the fluent helpers** in `Application/Common/Extensions/QueryableExtensions.cs` —
 never raw `if` blocks or inline `.Where()` for optional filters. `.WhereIf(...)` skips null/whitespace
@@ -133,7 +133,7 @@ can't lock users out of account management. Rejections return 429 with a localiz
 
 > **`[FromForm]` endpoints must always call `.DisableAntiforgery()`** — otherwise the app throws at
 > startup, since KuyumSmart deliberately omits `UseAntiforgery()` (CSRF is handled by `SameSite=Lax`
-> cookies). Rationale: `docs/COOKIE-AUTH-MIGRATION.md`.
+> cookies). Rationale: `docs/auth/COOKIE-AUTH-MIGRATION.md`.
 
 Angular builds to `src/backend/Api/wwwroot`, served via StaticFiles with `index.html` fallback.
 
@@ -145,7 +145,7 @@ ASP.NET Core Identity, cookie-based (`.KuyumSmart.Auth`, 7-day sliding). Securit
 every 5 min so password/role changes propagate fast. Cookies: dev `SameSite=None; Secure`, prod
 `SameSite=Lax`; the frontend sends `withCredentials: true`. SuperAdmin impersonation rides a runtime
 claim that survives SecurityStamp revalidation.
-→ **[docs/COOKIE-AUTH-MIGRATION.md](../../docs/COOKIE-AUTH-MIGRATION.md)**, **[docs/IMPERSONATION.md](../../docs/IMPERSONATION.md)**
+→ **[docs/auth/COOKIE-AUTH-MIGRATION.md](../../docs/auth/COOKIE-AUTH-MIGRATION.md)**, **[docs/auth/IMPERSONATION.md](../../docs/auth/IMPERSONATION.md)**
 
 ## Subscriptions & module gating
 

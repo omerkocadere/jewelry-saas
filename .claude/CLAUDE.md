@@ -10,8 +10,8 @@ Infrastructure implements Application interfaces) · `src/angular` · `docs/` ·
 
 **Where the rest lives.** `.claude/rules/backend.md` and `.claude/rules/frontend.md` load
 automatically when you open a matching file — read the relevant one before writing code there.
-Deep dives live in `docs/` (`ls` it; filenames say what they cover) — read
-`AI-JEWELRY-IMAGE-PLAYBOOK.md` before any AI Studio work.
+Deep dives live in `docs/` (topic subfolders, `ls -R` it; filenames say what they cover) — read
+`docs/ai-studio/AI-JEWELRY-IMAGE-PLAYBOOK.md` before any AI Studio work.
 After adding a feature, run the `update-reference` skill to keep `docs/` in sync.
 
 ---

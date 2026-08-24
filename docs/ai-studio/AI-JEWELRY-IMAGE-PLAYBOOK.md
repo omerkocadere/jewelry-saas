@@ -797,4 +797,4 @@ karesinden ayıran araçların gerçekte neler olduğunu bulmak için.
 
 ### İlgili Dokümanlar
 
-[AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) · [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md)
+[AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) · [IMAGE-MANAGEMENT.md](../platform/IMAGE-MANAGEMENT.md)

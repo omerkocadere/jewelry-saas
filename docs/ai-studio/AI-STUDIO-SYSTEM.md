@@ -813,7 +813,7 @@ yolu adlandırır; tek tıklık bir "kalanları tekrar dene" bilerek yok (§12).
 **Kütüphane frontend'i** — paged galeri. Yıldız hem burada hem İlham Galerisi'nde
 `injectOptimisticFavorites` üzerinden gider: yazımlar **satır başına** gruplanır, yoksa bir karonun
 tıklaması komşusunun debounce sayacını sıfırlar. İndirme `HttpClient` blob ile yapılır (auth cookie
-taşınsın diye; üretilen istemci binary yanıtı metin olarak tipler — bkz. [API-CLIENT.md](API-CLIENT.md)).
+taşınsın diye; üretilen istemci binary yanıtı metin olarak tipler — bkz. [API-CLIENT.md](../platform/API-CLIENT.md)).
 
 ### Kütüphanenin ikinci kitlesi — SuperAdmin küratör
 
@@ -1202,7 +1202,7 @@ kardinaliteli).
 **KuyumSmart AI+** tüm AI destekli içerik/görsel/kampanya kabiliyetlerinin çatı adıdır; **AI Studio** ilk
 ve şu an tek modülüdür.
 
-> Ürün konumlandırması ve müşteriye dönük özellik seti: [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md).
+> Ürün konumlandırması ve müşteriye dönük özellik seti: [KUYUMSMART-CONTEXT.md](../KUYUMSMART-CONTEXT.md).
 
 **Neden prepaid kredi — neden seat veya aylık abonelik değil** ("abonelik yapsak mı?" tartışması yeniden
 açılırsa buradan başla):

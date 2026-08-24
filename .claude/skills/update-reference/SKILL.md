@@ -54,32 +54,33 @@ are not references — propose deleting them.
 
 | Doc | Owns |
 | --- | --- |
-| `AI-STUDIO-SYSTEM.md` | AI Studio implementation: credits, pipeline, entities, composer, library/export |
-| `AI-JEWELRY-IMAGE-PLAYBOOK.md` | Image-quality standard: model choice, prompt recipe, creative rules |
-| `CACHE-SYSTEM.md` | Cacheable queries, `CacheTags`, invalidation |
-| `CUSTOMER-CURRENT-ACCOUNT.md` | Customer card, CRM, cari ledger, ageing, statement, KVKK consent |
-| `VALUABLES-AND-VALUATION.md` | Unbarcoded valuables, coin catalog, fineness and buying-rate arithmetic |
-| `VAULT-CASH-SYSTEM.md` | Vaults (kasa/depo/çekmece): drawer balances, movement ledger, user↔vault authorization |
-| `POS-SALES-SYSTEM.md` | Sale/purchase documents (fiş): multi-tender, balance invariant, cancellation, bank accounts |
+| `ai-studio/AI-STUDIO-SYSTEM.md` | AI Studio implementation: credits, pipeline, entities, composer, library/export |
+| `ai-studio/AI-JEWELRY-IMAGE-PLAYBOOK.md` | Image-quality standard: model choice, prompt recipe, creative rules |
+| `platform/CACHE-SYSTEM.md` | Cacheable queries, `CacheTags`, invalidation |
+| `pos/CUSTOMER-CURRENT-ACCOUNT.md` | Customer card, CRM, cari ledger, ageing, statement, KVKK consent |
+| `pos/VALUABLES-AND-VALUATION.md` | Unbarcoded valuables, coin catalog, fineness and buying-rate arithmetic |
+| `pos/VAULT-CASH-SYSTEM.md` | Vaults (kasa/depo/çekmece): drawer balances, movement ledger, user↔vault authorization |
+| `pos/POS-SALES-SYSTEM.md` | Sale/purchase documents (fiş): multi-tender, balance invariant, cancellation, bank accounts |
 | `SUBSCRIPTION-BILLING-SYSTEM.md` | Plans, limits, billing, `TenantModules` |
-| `INVENTORY-SCAN.md` | `InventoryStock`, RFID/QR scan workflow |
+| `rfid/INVENTORY-SCAN.md` | `InventoryStock`, RFID/QR scan workflow |
 | `PRICING-MODES.md` | `PricingMode`, karat constants, gram vs fixed |
-| `IMAGE-MANAGEMENT.md` | Image pipeline, size variants, S3 keys, signed URLs |
-| `COOKIE-AUTH-MIGRATION.md` | Cookie auth, SameSite, CSRF, identity endpoints |
-| `IMPERSONATION.md` | SuperAdmin assuming a tenant user's identity; cookie-claim session lifecycle |
-| `CONCURRENT-SESSION-LIMIT.md` | Session version, last-login-wins eviction |
-| `CROSS-TAB-AUTH-SYNC.md` | `BroadcastChannel` auth sync between tabs (`core/auth/`) |
-| `I18N-GUIDE.md` | i18n setup, language detection, `injectT()` |
-| `API-CLIENT.md` | Orval config, generated client structure, tag → service mapping |
-| `DESIGN-SYSTEM.md` | PrimeNG-first rule, design tokens, layout patterns |
-| `RFID-DEVICE-PRODUCT-IMAGE.md` | RFID device pairing and its product-image flow |
+| `platform/IMAGE-MANAGEMENT.md` | Image pipeline, size variants, S3 keys, signed URLs |
+| `auth/COOKIE-AUTH-MIGRATION.md` | Cookie auth, SameSite, CSRF, identity endpoints |
+| `auth/IMPERSONATION.md` | SuperAdmin assuming a tenant user's identity; cookie-claim session lifecycle |
+| `auth/CONCURRENT-SESSION-LIMIT.md` | Session version, last-login-wins eviction |
+| `auth/CROSS-TAB-AUTH-SYNC.md` | `BroadcastChannel` auth sync between tabs (`core/auth/`) |
+| `platform/I18N-GUIDE.md` | i18n setup, language detection, `injectT()` |
+| `platform/API-CLIENT.md` | Orval config, generated client structure, tag → service mapping |
+| `platform/DESIGN-SYSTEM.md` | PrimeNG-first rule, design tokens, layout patterns |
+| `rfid/RFID-DEVICE-PRODUCT-IMAGE.md` | RFID device pairing and its product-image flow |
 | `DASHBOARD-THRESHOLDS.md` | The numbers on `/home` that decide what the reader is told |
-| `ZPL.md` | Zebra ZD621R RFID label printing |
-| `PWA-SETUP.md` | Manifest, icons, service worker policy |
-| `SSE-SCALING.md` | The two SSE buses and how far they scale |
+| `rfid/ZPL.md` | Zebra ZD621R RFID label printing |
+| `platform/PWA-SETUP.md` | Manifest, icons, service worker policy |
+| `platform/SSE-SCALING.md` | The two SSE buses and how far they scale |
 | `TRANSFER-REQUESTS.md` | Inter-store transfer lifecycle, SSE notifications, audit trail |
-| `EF-GLOBAL-QUERY-FILTER-WARNING.md` | `PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning` |
+| `platform/EF-GLOBAL-QUERY-FILTER-WARNING.md` | `PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning` |
 | `KUYUMSMART-CONTEXT.md` | Product positioning and customer-facing feature set |
+| `exchange-rates/EXCHANGE-RATE-CONTRACT.md` | `ExchangeRates` writer contract: source/symbol mapping, kg→gram exception |
 
 ## After a change
 

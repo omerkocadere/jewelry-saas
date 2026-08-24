@@ -49,7 +49,7 @@ takes one params object — `getProducts({ PageNumber: 1, PageSize: 20 })`.
   never fetched, `EMPTY` errors outright.
 
 Orval emits **no** `httpResource` wrappers: its request callback always returns a request, so it can
-never go idle. Details in `docs/API-CLIENT.md`.
+never go idle. Details in `docs/platform/API-CLIENT.md`.
 
 ## TableState
 
@@ -141,11 +141,11 @@ What that means concretely:
 Reach for what already exists — `NavigationStore.isMobile`, `mediaQuerySignal(BREAKPOINT.*)`
 (`@core/utils`), `p-drawer` + `appScrollBlocker`. **Control sizing is already solved and is not your
 job:** `src/styles/touch.css` steps every control to 44 px under `(pointer: coarse)`. See
-`docs/DESIGN-SYSTEM.md` — and never hand a control a bigger `size` for mobile yourself.
+`docs/platform/DESIGN-SYSTEM.md` — and never hand a control a bigger `size` for mobile yourself.
 
 ## Styling
 
-> **Read `docs/DESIGN-SYSTEM.md` before writing UI.** It owns the colour vocabulary, the button and
+> **Read `docs/platform/DESIGN-SYSTEM.md` before writing UI.** It owns the colour vocabulary, the button and
 > panel shapes, and the two error/empty-state shapes — pick one, never invent a third, and don't
 > restate its rules here or in CLAUDE.md.
 
