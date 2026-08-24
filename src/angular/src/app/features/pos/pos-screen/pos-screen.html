@@ -8,7 +8,16 @@
   class="max-w-9xl mx-auto flex flex-col gap-4 lg:px-4"
   [class]="gate() === 'ready' ? 'pb-56 sm:pb-44' : ''"
 >
-  <app-page-header [title]="t('sale.posTitle')" [subtitle]="t('sale.posSubtitle')" />
+  <app-page-header [title]="t('sale.posTitle')" [subtitle]="t('sale.posSubtitle')">
+    <ng-template #actions>
+      <!-- Gated on the same state as the counter itself. The header renders in all four gate states,
+           so an ungated trigger would offer to open a drawer while the list is still loading, or on
+           a shop that has none — a panel whose only possible answer is "kasa boş". -->
+      @if (gate() === 'ready') {
+        <app-vault-contents-drawer [vault]="activeVault()" />
+      }
+    </ng-template>
+  </app-page-header>
 
   @switch (gate()) {
     <!-- Not "assume there is a drawer until proven otherwise": see PosScreen.gate. Two panels the
@@ -56,21 +65,21 @@
 
     @default {
       <!-- Which drawer everything moves through. Hidden entirely on a single-drawer shop — a select
-           with one option is a control that asks a question with one answer. -->
+           with one option is a control that asks a question with one answer. Looking *inside* that
+           drawer is a page action and lives in the header; it belongs to neither basket, and a row in
+           only one of them would break the symmetry the seller reads the two panels by. -->
       @if (vaults().length > 1) {
-        <div class="flex flex-col gap-2">
-          <p-floatlabel variant="on">
-            <p-select
-              inputId="posVault"
-              [(ngModel)]="draft.vaultId"
-              [options]="vaults()"
-              optionLabel="name"
-              optionValue="id"
-              fluid
-            />
-            <label for="posVault">{{ t('sale.vault') }}</label>
-          </p-floatlabel>
-        </div>
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="posVault"
+            [(ngModel)]="draft.vaultId"
+            [options]="vaults()"
+            optionLabel="name"
+            optionValue="id"
+            fluid
+          />
+          <label for="posVault">{{ t('sale.vault') }}</label>
+        </p-floatlabel>
       }
 
       <!-- Which basket, on a phone. From `lg` up both are on screen and these become labels.
@@ -112,8 +121,14 @@
             }}</span>
           </header>
 
-          <!-- The scanner's row. First control in the basket because it is the one a jeweler uses for
-           nine lines out of ten. -->
+          <!-- The same grid the tender basket uses. Both baskets ask the same question about the
+               same substances, so they ask it the same way — see `KindButtons`. A kind the drawer
+               holds none of arrives greyed, so the refusal lands before the dialog rather than after
+               the fiş. -->
+          <app-kind-buttons [options]="itemButtons()" (picked)="openItem($event)" />
+          <!-- The scanner's row, under the kinds so both baskets read the same top-down: what you
+               are adding, then how, then the lines. It is still the control nine lines out of ten
+               come through — the buttons above it are for the metal that has no barcode. -->
           <div class="flex gap-2">
             <input
               pInputText
@@ -170,16 +185,6 @@
               </li>
             }
           </ul>
-
-          <button
-            pButton
-            type="button"
-            [outlined]="true"  
-            (click)="itemDialogVisible.set(true)"
-          >
-            <i class="pi pi-plus" aria-hidden="true"></i>
-            <span>{{ t('sale.addValuable') }}</span>
-          </button>
         </section>
 
         <!-- ══ What the customer is handing over ══ -->
@@ -196,25 +201,19 @@
             }}</span>
           </header>
 
-          <!-- A–Z by label, collated in the language on screen — see `tenderOrder`.
+          <app-kind-buttons [options]="tenderButtons()" (picked)="openTender($event)" />
 
-           Three across at 375 px, not four: four fits the touch target but truncates "Sarrafiye" and
-           "Gram Altın" to "Sarra…", and a tender button nobody can read is a tender pressed wrongly. -->
-          <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            @for (kind of tenderOrder(); track kind) {
-              <button
-                pButton
-                type="button"
-                severity="secondary"
-                [outlined]="false"
-                class="flex h-20 flex-col items-center justify-center gap-1"
-                [attr.aria-label]="t('sale.tenderKind.' + kind)"
-                (click)="openTender(kind)"
-              >
-                <i class="pi {{ tenderIcon(kind) }} text-lg" aria-hidden="true"></i>
-                <span class="w-full truncate text-xs">{{ t('sale.tenderKind.' + kind) }}</span>
+          <!-- Nothing to scan into a tender, so the row is held open rather than closed up: on a desk
+               the two baskets sit side by side, and a list that started 44 px higher than the one
+               beside it read as a rendering fault. `invisible` keeps the space and takes the control
+               out of the tab order; on a phone only one basket is on screen, so it collapses. -->
+          <div class="hidden lg:flex" aria-hidden="true">
+            <div class="invisible flex w-full gap-2">
+              <input pInputText type="text" class="min-w-0 flex-1" tabindex="-1" />
+              <button pButton type="button" class="shrink-0" tabindex="-1">
+                <i class="pi pi-barcode"></i>
               </button>
-            }
+            </div>
           </div>
 
           @if (draft.tenders().length === 0) {
@@ -317,7 +316,7 @@
                       <span class="block truncate text-sm">{{ match.fullName }}</span>
                       @if (match.phoneNumber) {
                         <span class="text-muted-color block truncate text-xs">{{
-                          match.phoneNumber
+                          match.phoneNumber | phone
                         }}</span>
                       }
                     </span>
@@ -400,9 +399,13 @@
   </div>
 }
 
+<!-- `stock` only on the sell side. What the drawer *receives* is never capped by what it already
+     holds, so the tender dialog below is deliberately given none. -->
 <app-item-dialog
   [(visible)]="itemDialogVisible"
+  [kind]="activeItemKind()"
   [currency]="draft.currency()"
+  [stock]="stock()"
   (added)="onItemAdded($event)"
 />
 

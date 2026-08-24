@@ -1,51 +1,51 @@
-import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type { VaultSummaryDto } from '@core/api/models';
-import { RouterLink } from '@angular/router';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
+import { GoldCoinCatalog } from '@shared/valuables/valuable';
+import { VaultContents } from '@shared/valuables/vault-contents/vault-contents';
 import { ButtonDirective } from 'primeng/button';
 import { Skeleton } from 'primeng/skeleton';
 import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dialog';
-import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
  * ⭐ "Kasamda ne var" — every drawer this user works, and what is in each.
  *
- * The one screen in this phase that exists *because* of the phone. A jeweler at the counter with a
+ * <p>The one screen in this phase that exists *because* of the phone. A jeweler at the counter with a
  * customer waiting needs one number — how much fine gold is in the drawer — and needs it without
  * scrolling, tapping through, or waiting on a second request. So the list arrives with its contents
- * already in it, the fine-gold total is the largest thing on each card, and the button that records
- * a movement sits on the card rather than behind it.
+ * already in it, and the button that records a movement sits on the card rather than behind it.</p>
  *
- * There is no table variant. On a desk the same cards simply sit in a grid: a drawer's contents are
+ * <p>There is no table variant. On a desk the same cards simply sit in a grid: a drawer's contents are
  * a handful of unlike rows — pieces, grams, lira — and a table of them would need a column per unit,
- * which is a table with one number per column and nothing to sort by.
+ * which is a table with one number per column and nothing to sort by.</p>
+ *
+ * <p>The contents themselves are {@link VaultContents}, shared with the POS counter. This screen owns
+ * only the frame around them: which drawers, their names, and the way in to a movement.</p>
  */
 @Component({
   selector: 'app-my-vault',
   imports: [
-    CurrencyPipe,
-    DecimalPipe,
     RouterLink,
     ButtonDirective,
     Skeleton,
     EmptyState,
     LoadError,
     PageHeader,
+    VaultContents,
     VaultMovementDialog,
   ],
   templateUrl: './my-vault.html',
 })
 export class MyVault {
   private readonly api = inject(VaultsService);
-  protected readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
 
-  // Injected but not read here: the drawer names its coins through ValuableNamer, and the catalog
+  // Injected but not read here: the cards name their coins through `ValuableNamer`, and the catalog
   // has to be in flight before the first card paints or every coin row renders as "unknown" and
   // then flips.
   private readonly catalog = inject(GoldCoinCatalog);
@@ -72,8 +72,6 @@ export class MyVault {
     () => !this.isLoading() && !this.isError() && this.vaults().length === 0,
   );
 
-  protected readonly icon = kindIcon;
-
   /**
    * Whether to offer the way out of an empty screen.
    *
@@ -97,10 +95,5 @@ export class MyVault {
 
   protected onMovementRecorded(): void {
     this.resource.reload();
-  }
-
-  /** True when the drawer holds nothing at all — a new drawer, or one that has been emptied. */
-  protected isDrawerEmpty(vault: VaultSummaryDto): boolean {
-    return vault.balances.length === 0 && vault.cashByCurrency.length === 0;
   }
 }

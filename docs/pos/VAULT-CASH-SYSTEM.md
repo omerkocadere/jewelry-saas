@@ -1,6 +1,6 @@
 # Vault & Cash System
 
-**Last Updated**: August 23, 2026
+**Last Updated**: August 24, 2026
 
 The drawers — kasa, depo, çekmece — that hold the unbarcoded valuables a jeweler's counter trades in,
 and the immutable history that explains what is in them.
@@ -282,6 +282,7 @@ adjusting by the older difference would undo that sale.
 | Count handlers | `Application/VaultCounts/` |
 | Routes and policies | `Api/Endpoints/Vaults.cs`, `VaultTransfers.cs`, `VaultCounts.cs` |
 | Screens | `angular/src/app/features/vaults/` |
+| A drawer's contents, rendered the same on "Kasam" and at the counter | `shared/valuables/vault-contents/` |
 | Tests | `Tests/Vaults/` |
 
 The endpoint policies decide only which **kind** of operation a role may attempt; which drawer it

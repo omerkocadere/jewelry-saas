@@ -2,13 +2,13 @@ import { computed, signal } from '@angular/core';
 import type {
   CommissionBearer,
   DisplayCurrency,
-  Karat,
   SaleItemInput,
   SaleTenderInput,
   SettlementUnit,
   TenderKind,
   ValuableKind,
 } from '@core/api/models';
+import { kindIcon } from '@shared/valuables/valuable';
 
 /**
  * One line in the basket, plus the label the screen prints for it.
@@ -120,6 +120,16 @@ function lineTotal(line: {
   return round(line.productId != null ? line.unitPrice : line.unitPrice * line.quantity);
 }
 
+/**
+ * What a line comes to while it is still being typed — zero until both halves are there.
+ *
+ * Shares {@link round} with the basket totals on purpose: a dialog that rounded differently would
+ * show one number and add another, and the two are read within a second of each other.
+ */
+export function lineTotalOf(quantity: number | null, unitPrice: number | null): number {
+  return quantity !== null && unitPrice !== null ? round(quantity * unitPrice) : 0;
+}
+
 function sum(values: number[]): number {
   return round(values.reduce((total, value) => total + value, 0));
 }
@@ -129,8 +139,12 @@ function sum(values: number[]): number {
  *
  * Without it a basket of three lines drifts by a kuruş against the fiş it produces, and the seller
  * watches "kalan 0,01" refuse to close a sale that is paid in full.
+ *
+ * Exported for {@link ./vault-stock}, which subtracts basket quantities from drawer balances and
+ * needs the identical rule: every quantity the backend stores is `(18,2)` or `(9,2)`, so a remainder
+ * left at 7.100000000000001 would refuse a line for 7,10 that the drawer can cover exactly.
  */
-function round(value: number): number {
+export function round(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
@@ -139,14 +153,6 @@ export interface CardTerms {
   instalments: number | null;
   commissionRate: number | null;
   commissionBearer: CommissionBearer | null;
-}
-
-/** The parts of a valuable a line points at. */
-export interface ValuablePick {
-  kind: ValuableKind;
-  currency: SettlementUnit | null;
-  purity: Karat | null;
-  goldCoinId: number | null;
 }
 
 /** The buttons the tender basket offers, in the order the jeweler listed them on the call. */
@@ -158,36 +164,65 @@ export const TENDER_ORDER: readonly TenderKind[] = [
   'BankTransfer',
   'Cash',
   'ScrapSilver',
+  'SilverBar',
 ] as const;
 
-const TENDER_ICONS: Record<TenderKind, string> = {
-  ScrapGold: 'pi-replay',
-  GoldCoin: 'pi-circle-fill',
-  GoldBar: 'pi-bookmark-fill',
+/**
+ * The two tenders that are not a substance: money arriving down a wire rather than over the counter.
+ *
+ * They are the whole difference between the two baskets — a till sells gold, silver and notes, but
+ * it does not sell a card payment. Everything else falls through to the icon its own metal already
+ * has, so the same drawer of gold cannot show one icon on one basket and another on the other.
+ */
+const PAYMENT_RAILS: Partial<Record<TenderKind, string>> = {
   CreditCard: 'pi-credit-card',
   BankTransfer: 'pi-building-columns',
-  Cash: 'pi-money-bill',
-  ScrapSilver: 'pi-replay',
 };
 
-export function tenderIcon(kind: TenderKind): string {
-  return TENDER_ICONS[kind];
+export function isPaymentRail(kind: TenderKind): boolean {
+  return kind in PAYMENT_RAILS;
 }
 
-/** The substance a tender is made of. Mirrors `TenderKindExtensions.ToValuableKind`. */
+export function tenderIcon(kind: TenderKind): string {
+  return PAYMENT_RAILS[kind] ?? kindIcon(tenderValuableKind(kind));
+}
+
+/**
+ * What a counter calls a substance on a button — "Hurda", "Sarrafiye", "Gram Altın".
+ *
+ * <p>Both baskets read it, so the same thing cannot be called two names depending on which side of
+ * the counter it is on. It is deliberately not `valuable.kind.*`: that is the longer form a drawer
+ * row needs to tell hurda altın from hurda gümüş, and it does not fit a 105 px button.</p>
+ *
+ * <p>One key set serves both because every {@link ValuableKind} is spelled exactly like its
+ * {@link TenderKind} — `tenderValuableKind` is the identity on all five substances.</p>
+ */
+export function kindLabelKey(kind: ValuableKind | TenderKind): string {
+  return `sale.tenderKind.${kind}`;
+}
+
+/**
+ * The substance a tender is made of. Mirrors `TenderKindExtensions.ToValuableKind`.
+ *
+ * <p><b>A total record, deliberately not a switch with a default.</b> It was one, and adding
+ * `SilverBar` to the enum silently mapped it to cash — the tender dialog would have asked which
+ * currency a silver ingot was in and booked the line as banknotes. Nothing failed to compile and
+ * nothing failed at runtime; the money would simply have landed in the wrong drawer. Written this
+ * way, the next kind added to `TenderKind` cannot build until someone says what it is made of.</p>
+ */
+const TENDER_SUBSTANCE: Record<TenderKind, ValuableKind> = {
+  ScrapGold: 'ScrapGold',
+  GoldCoin: 'GoldCoin',
+  GoldBar: 'GoldBar',
+  ScrapSilver: 'ScrapSilver',
+  SilverBar: 'SilverBar',
+  Cash: 'Cash',
+  CreditCard: 'Cash',
+  BankTransfer: 'Cash',
+};
+
 export function tenderValuableKind(kind: TenderKind): ValuableKind {
-  switch (kind) {
-    case 'ScrapGold':
-      return 'ScrapGold';
-    case 'GoldCoin':
-      return 'GoldCoin';
-    case 'GoldBar':
-      return 'GoldBar';
-    case 'ScrapSilver':
-      return 'ScrapSilver';
-    default:
-      return 'Cash';
-  }
+  return TENDER_SUBSTANCE[kind];
 }
 
 /** True for the one tender that is split over months. */

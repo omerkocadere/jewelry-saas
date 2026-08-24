@@ -1,65 +1,75 @@
 import { DecimalPipe } from '@angular/common';
-import {
-  computed,
-  effect,
-  inject,
-  input,
-  linkedSignal,
-  model,
-  output,
-  untracked,
-  Component,
-  LOCALE_ID,
-} from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { form, maxLength, min } from '@angular/forms/signals';
-import { ValuationsService } from '@core/api/valuations/valuations.service';
-import type { DisplayCurrency, Karat, SettlementUnit, ValuableKind } from '@core/api/models';
+import { computed, inject, input, linkedSignal, model, output, Component } from '@angular/core';
+import { form, maxLength, min, validate } from '@angular/forms/signals';
+import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import {
-  isCountedInPieces,
+  defaultPurity,
+  kindIcon,
   needsCoin,
   needsCurrency,
   ValuableNamer,
+  type ValuableRef,
+  type ValuableStock,
 } from '@shared/valuables/valuable';
-import { FloatLabel } from 'primeng/floatlabel';
-import { InputNumber } from 'primeng/inputnumber';
-import type { DraftItem } from '../shared/sale-draft';
+import { kindLabelKey, lineTotalOf, type DraftItem } from '../shared/sale-draft';
+import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
+import { injectValuableQuote } from '../shared/valuable-quote';
 
 /**
- * Adds one unbarcoded line to the basket — a coin out of the drawer, a gram of bullion, or cash
- * handed back as change.
+ * Adds one unbarcoded line to what the till is handing out — a coin out of the drawer, a gram of
+ * bullion, or notes given as change.
  *
  * <p>Barcoded stock does not come through here: it is scanned on the POS screen itself, which is how
  * a jeweler actually works. A dialog would put two taps between the scanner and the basket.</p>
  *
- * <p>The valuable is picked by {@link ValuablePicker} — two steps, kind then detail.</p>
+ * <p>The kind arrives from the button the seller pressed, so {@link ValuablePicker} is left with the
+ * one detail that kind still needs — a coin to name, a karat, or which note.</p>
+ *
+ * <p>Pricing, refreshing and the par-money rule are not here: they are the same on both sides of the
+ * counter and live in {@link injectValuableQuote}. What is here is what a <i>sale</i> line is.</p>
  */
 @Component({
   selector: 'app-item-dialog',
-  imports: [DecimalPipe, AppDialog, FloatLabel, InputNumber, ValuablePicker, SIGNAL_FORM],
+  imports: [DecimalPipe, AppDialog, ValuableLineFields, ValuablePicker, SIGNAL_FORM],
   templateUrl: './item-dialog.html',
 })
 export class ItemDialog {
-  protected readonly locale = inject(LOCALE_ID);
-  private readonly valuations = inject(ValuationsService);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
 
   readonly visible = model.required<boolean>();
+
+  /** What is being handed out, decided by the button rather than asked again inside the dialog. */
+  readonly kind = input.required<ValuableKind>();
   readonly currency = input.required<DisplayCurrency>();
+
+  /**
+   * What the drawer can still hand out. Drives three things: which coins and karats the picker greys
+   * out, the "kasada" line under the quantity, and the cap on the quantity itself.
+   *
+   * <p>Required here — unlike on {@link ValuablePicker}, where it is optional — because a sale line
+   * always comes out of a drawer. There is no shape of this dialog that should be unbounded, which is
+   * exactly what separates it from the tender dialog next door.</p>
+   */
+  readonly stock = input.required<ValuableStock>();
+
   readonly added = output<DraftItem>();
 
+  /** The header wears the icon and the wording of the button that opened it. */
+  protected readonly icon = kindIcon;
+  protected readonly labelKey = kindLabelKey;
+
   private readonly draft = linkedSignal({
-    source: this.visible,
+    // Re-seeded on both, not only on open: pressing a different kind while the dialog is up has to
+    // reset the karat and the price, or a scrap line silently becomes a coin line at scrap's price.
+    source: () => ({ visible: this.visible(), kind: this.kind() }),
     computation: () => ({
-      kind: 'GoldCoin' as ValuableKind,
       currency: 'TRY' as SettlementUnit,
-      purity: '22K' as Karat,
+      purity: defaultPurity(this.kind()),
       goldCoinId: null as number | null,
       quantity: null as number | null,
       unitPrice: null as number | null,
@@ -67,123 +77,134 @@ export class ItemDialog {
     }),
   });
 
-  protected readonly kind = computed(() => this.draft().kind);
+  protected readonly itemForm = form(
+    this.draft,
+    (path) => {
+      requiredWhenTouched(path.quantity);
+      requiredWhenTouched(path.unitPrice);
 
-  // ── The live quote ───────────────────────────────────────────────────
-  //
-  // Only the fields that identify the valuable. Reading the whole draft is a feedback loop: it is a
-  // new object on every edit, the effect below writes the quoted price into it, and that write would
-  // re-trigger this resource, which writes again.
-  private readonly quoted = computed(
-    () => {
-      const { kind, currency, purity, goldCoinId } = this.draft();
+      min(path.quantity, 0.01);
+      min(path.unitPrice, 0);
+      maxLength(path.description, 500);
 
-      return { kind, currency, purity, goldCoinId };
+      // Gated on touched by `requiredWhen` — see its docblock; PrimeNG paints p-invalid from
+      // invalid(), so a bare conditional validate reddens the select the moment the dialog opens.
+      requiredWhen(path.goldCoinId, () => needsCoin(this.kind()), 'coinRequired');
+
+      // The last of the three drawer gates, and the only one that can catch a *quantity*: the kind
+      // buttons and the picker between them make an empty valuable unreachable, but neither knows
+      // that the seller typed 5 against a drawer holding 3.
+      //
+      // `validate` and not `max(path.quantity, …)`: the built-in reports `kind: 'max'`, whose message
+      // can only say "en fazla 3" — and 3 what is the whole question, since adet, gram and lira all
+      // reach this one field. The error carries the drawer figure already formatted in its own unit,
+      // and `ValidationMessage` interpolates it (the error object is the parameter bag).
+      validate(path.quantity, ({ value }) => {
+        const wanted = value();
+        if (wanted === null) return undefined;
+
+        const onHand = this.available();
+
+        return wanted > onHand
+          ? { kind: 'exceedsVaultStock', available: this.namer.quantity(this.asset(), onHand) }
+          : undefined;
+      });
     },
     {
-      equal: (a, b) =>
-        a.kind === b.kind &&
-        a.currency === b.currency &&
-        a.purity === b.purity &&
-        a.goldCoinId === b.goldCoinId,
+      // No API call here — this only appends to the in-memory basket (`SaleDraft`) — but the action
+      // still has to live here rather than in a hand-rolled `(submit)` on the `<form>`: `FormRoot`
+      // only runs the framework's `submit()` — which marks the whole tree touched before checking
+      // validity — when a submission action is configured. Without one it silently no-ops, and a
+      // separate `(submit)` handler fires anyway without ever touching the fields, so an empty
+      // required box never turns red.
+      submission: { action: async () => this.addLine() },
     },
   );
 
-  private readonly quote = rxResource({
-    params: () => {
-      // Kept mounted by the POS screen so it opens instantly; a closed dialog asks for nothing.
-      if (!this.visible()) return undefined;
-
-      const { kind, currency, purity, goldCoinId } = this.quoted();
-
-      if (kind === 'GoldCoin' && goldCoinId === null) return undefined;
-
-      return {
-        Kind: kind,
-        Currency: kind === 'Cash' ? currency : undefined,
-        // Numeric on the query string — `Enum.TryParse`, not the JSON converter. See `Karat.cs`.
-        Purity: kind === 'Cash' || kind === 'GoldCoin' ? undefined : toKaratQueryValue(purity),
-        GoldCoinId: kind === 'GoldCoin' ? (goldCoinId ?? undefined) : undefined,
-        Quantity: 1,
-        // The shop is selling: this line is leaving the drawer.
-        Side: 'Sell' as const,
-        QuoteIn: this.currency(),
-      };
+  // The shop is selling: this line is leaving the drawer.
+  protected readonly quote = injectValuableQuote(
+    {
+      visible: this.visible,
+      kind: this.kind,
+      currency: computed(() => this.draft().currency),
+      purity: computed(() => this.draft().purity),
+      goldCoinId: computed(() => this.draft().goldCoinId),
+      side: 'Sell',
+      quoteIn: this.currency,
     },
-    stream: ({ params }) => this.valuations.valueValuable(params),
-  });
-
-  protected readonly quotedRate = computed(() => this.quote.value()?.rateUsed ?? null);
-  protected readonly isQuoting = computed(() => this.quote.isLoading());
-
-  constructor() {
-    // Fills the price only while the seller has not touched it — a rate arriving a second late must
-    // not wipe a number they have already negotiated.
-    effect(() => {
-      const suggested = this.quote.value()?.unitPrice;
-
-      // undefined is "no answer yet"; null is an answer, and writing it leaves the field empty on
-      // purpose. A zero would let the piece leave the shop for nothing.
-      if (suggested === undefined) return;
-
-      untracked(() => {
-        if (this.itemForm.unitPrice().dirty()) return;
-        this.draft.update((draft) => ({ ...draft, unitPrice: suggested }));
-      });
-    });
-  }
-
-  protected readonly quantityLabel = computed(() => {
-    if (needsCurrency(this.kind())) return this.t('valuable.amount');
-
-    return isCountedInPieces(this.kind()) ? this.t('valuable.pieces') : this.t('valuable.grams');
-  });
-
-  protected readonly quantityFractionDigits = computed(() =>
-    isCountedInPieces(this.kind()) ? 0 : 2,
+    {
+      dirty: computed(() => this.itemForm.unitPrice().dirty()),
+      set: (unitPrice) => this.draft.update((draft) => ({ ...draft, unitPrice })),
+    },
   );
 
+  /** What the line comes to, so the seller sees it before they commit the row. */
   protected readonly lineAmount = computed(() => {
     const { quantity, unitPrice } = this.draft();
 
-    return quantity !== null && unitPrice !== null
-      ? Math.round(quantity * unitPrice * 100) / 100
-      : 0;
+    return lineTotalOf(quantity, unitPrice);
   });
 
-  protected readonly itemForm = form(this.draft, (path) => {
-    requiredWhenTouched(path.quantity);
-    requiredWhenTouched(path.unitPrice);
+  /**
+   * Which valuable this line is for, as the drawer spells it.
+   *
+   * <p>Exactly one discriminator, matching the kind — the shape `ValuableRef` promises and the drawer
+   * stores. A payload carrying all three is refused, and rightly: 22-karat lira is not a thing.</p>
+   *
+   * <p>Derived once and read by all three of the stock check, the message and the emitted line, so
+   * the row that lands in the basket cannot name a different valuable from the one that was allowed
+   * out of the drawer.</p>
+   */
+  private readonly asset = computed<ValuableRef>(() => {
+    const kind = this.kind();
+    const { currency, purity, goldCoinId } = this.draft();
 
-    min(path.quantity, 0.01);
-    min(path.unitPrice, 0);
-    maxLength(path.description, 500);
-
-    // Gated on touched by `requiredWhen` — see its docblock; PrimeNG paints p-invalid from
-    // invalid(), so a bare conditional validate reddens the select the moment the dialog opens.
-    requiredWhen(path.goldCoinId, () => needsCoin(this.kind()), 'coinRequired');
+    return {
+      kind,
+      currency: needsCurrency(kind) ? currency : null,
+      purity: needsCurrency(kind) || needsCoin(kind) ? null : purity,
+      goldCoinId: needsCoin(kind) ? goldCoinId : null,
+    };
   });
 
-  protected submit(): void {
-    const draft = this.draft();
-    if (draft.quantity === null || draft.unitPrice === null) return;
+  /**
+   * How much of this exact valuable the drawer can still give out.
+   *
+   * Recomputed as the picker moves, so switching from a çeyrek the drawer is out of to one it holds
+   * lifts the cap in the same breath the seller changes the select.
+   */
+  private readonly available = computed(() => this.stock().quantityOf(this.asset()));
 
-    const currency = draft.kind === 'Cash' ? draft.currency : null;
-    const purity = draft.kind === 'Cash' || draft.kind === 'GoldCoin' ? null : draft.purity;
-    const goldCoinId = draft.kind === 'GoldCoin' ? draft.goldCoinId : null;
+  /**
+   * The drawer figure printed under the quantity, in the unit this kind is counted in.
+   *
+   * Null while the valuable is not yet identified: a coin dialog opens with no coin picked, and
+   * "Kasada: 0 adet" against no coin at all reads as a drawer that is empty.
+   */
+  protected readonly availableLabel = computed(() => {
+    const asset = this.asset();
+
+    if (needsCoin(asset.kind) && asset.goldCoinId === null) return null;
+
+    return this.namer.quantity(asset, this.available());
+  });
+
+  private addLine(): undefined {
+    const { quantity, unitPrice, description } = this.draft();
+    if (quantity === null || unitPrice === null) return undefined;
+
+    const asset = this.asset();
 
     this.added.emit({
       productId: null,
-      kind: draft.kind,
-      currency,
-      purity,
-      goldCoinId,
-      quantity: draft.quantity,
-      unitPrice: draft.unitPrice,
-      description: draft.description || null,
-      label: this.namer.label({ kind: draft.kind, currency, purity, goldCoinId, assetKey: '' }),
+      ...asset,
+      quantity,
+      unitPrice,
+      description: description || null,
+      label: this.namer.label(asset),
     });
 
     this.visible.set(false);
+    return undefined;
   }
 }

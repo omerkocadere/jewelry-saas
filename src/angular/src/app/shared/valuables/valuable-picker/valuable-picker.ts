@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
+import { Component, computed, effect, inject, input, untracked, LOCALE_ID } from '@angular/core';
 import type { Field } from '@angular/forms/signals';
 import type { Karat, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
@@ -7,19 +7,28 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 import { SETTLEMENT_UNITS } from '@shared/valuables/settlement';
 import {
-  GOLD_KARATS,
+  defaultPurity,
   GoldCoinCatalog,
   needsCoin,
   needsCurrency,
   needsPurity,
-  SILVER_KARATS,
+  purityOptionsFor,
   VALUABLE_KINDS,
+  type ValuableRef,
+  type ValuableStock,
 } from '@shared/valuables/valuable';
 
 /** The currencies cash can be. A metal unit is not a banknote. */
 const CASH_CURRENCIES = SETTLEMENT_UNITS.filter(
   (u) => u !== 'PureGoldGram' && u !== 'PureSilverGram',
 );
+
+/** One row of a `p-select`: what it picks, what it says, and whether it may be chosen at all. */
+interface PickerOption<T> {
+  readonly value: T;
+  readonly label: string;
+  readonly disabled: boolean;
+}
 
 /**
  * Picks a valuable in two steps — kind, then the one detail that kind needs.
@@ -32,6 +41,9 @@ const CASH_CURRENCIES = SETTLEMENT_UNITS.filter(
  * <p>{@link selectedKind} is a plain value rather than something read back out of {@link kind}: the
  * branching is the caller's own model, which it already holds, and introspecting a bound field to
  * recover a value the parent has in hand is indirection for nothing.</p>
+ *
+ * <p>Pass {@link stock} on a screen that is spending, and the same principle extends to quantity: a
+ * coin the drawer does not hold becomes unreachable rather than refused four fields later.</p>
  */
 @Component({
   selector: 'app-valuable-picker',
@@ -46,10 +58,10 @@ export class ValuablePicker {
   /**
    * The kind field, when the caller wants the first step asked.
    *
-   * <p>Omitted by the POS tender dialog, where the kind is the icon the seller already pressed and is
-   * not a field of the form at all. Absence <i>is</i> the instruction — a separate `showKind` flag
-   * could be set while no field was bound, or a field bound while the flag was off, and neither
-   * mistake shows up until the screen is open.</p>
+   * <p>Omitted by both POS dialogs, where the kind is the button the seller already pressed and is not
+   * a field of the form at all. Absence <i>is</i> the instruction — a separate `showKind` flag could be
+   * set while no field was bound, or a field bound while the flag was off, and neither mistake shows
+   * up until the screen is open.</p>
    */
   readonly kind = input<Field<ValuableKind>>();
   readonly currency = input.required<Field<SettlementUnit>>();
@@ -62,8 +74,45 @@ export class ValuablePicker {
   /** Narrows the first step. A count sheet offers everything; a screen that only moves metal does not. */
   readonly kinds = input<readonly ValuableKind[]>(VALUABLE_KINDS);
 
+  /**
+   * What is on hand, when the caller is spending rather than receiving. An option this cannot cover is
+   * shown greyed and renamed "kasada yok" instead of being offered.
+   *
+   * <p><b>Optional, and absence is the instruction.</b> Only the sell side passes one: money and metal
+   * coming <i>in</i> are never limited by what the drawer already holds, and a count sheet exists
+   * precisely to record the two çeyrek the book does not know about. A picker handed a stock it should
+   * not have would refuse exactly the rows those screens are for.</p>
+   *
+   * <p>Disabled rather than dropped, because a seller who cannot find Reşat in the list has no way to
+   * tell an empty drawer from a broken screen. The row stays, and it says which.</p>
+   */
+  readonly stock = input<ValuableStock>();
+
   /** Distinguishes this picker's inputs when a screen shows more than one. */
   readonly idPrefix = input('valuable');
+
+  constructor() {
+    // The karat follows the kind. A seller who picks "Gram Altın" has already said 24K, and carrying
+    // the previous kind's karat over is how a bar came up quoted at 22K — or worse, how silver came
+    // up at 22K, which is not a hallmark sterling has and which the backend answers with a 400 after
+    // the rest of the form is filled in.
+    //
+    // Deliberately not "only when the carried-over karat is invalid": 22K is a hallmark a bar can be,
+    // so that test would have left this bug exactly where it was.
+    let previous: ValuableKind | null = null;
+
+    effect(() => {
+      const kind = this.selectedKind();
+      const seen = previous;
+      previous = kind;
+
+      // Skipped on the first run so a dialog opened on a saved row keeps the karat it was saved with;
+      // seeding the right one at open is the caller's job — see `defaultPurity`.
+      if (seen === null || seen === kind || !needsPurity(kind)) return;
+
+      untracked(() => this.purity()().value.set(defaultPurity(kind)));
+    });
+  }
 
   protected readonly needsCurrency = computed(() => needsCurrency(this.selectedKind()));
   protected readonly needsCoin = computed(() => needsCoin(this.selectedKind()));
@@ -74,30 +123,64 @@ export class ValuablePicker {
    *
    * Collated rather than sorted on {@link VALUABLE_KINDS}: alphabetical is a different order in each
    * language, and `localeCompare` puts ç, ğ, ı, ö, ş, ü beside their bare forms the way a Turkish
-   * reader expects rather than after z. Matches the POS tender buttons, which sort the same way.
+   * reader expects rather than after z. Matches the POS kind buttons, which sort the same way.
+   *
+   * Never gated on {@link stock}: a kind holds many valuables, and "the drawer has no 24K scrap" is
+   * not "the drawer has no scrap". The caller that owns the kind — the POS counter's button grid —
+   * decides that, because only it knows the whole family.
    */
   protected readonly kindOptions = computed(() => {
     const collator = new Intl.Collator(this.locale);
+
     return this.kinds()
-      .map((value) => ({ value, label: this.t(`valuable.kind.${value}`) }))
+      .map((value) => ({ value, label: this.t(`valuable.kind.${value}`), disabled: false }))
       .sort((a, b) => collator.compare(a.label, b.label));
   });
 
   protected readonly currencyOptions = computed(() =>
-    CASH_CURRENCIES.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
+    CASH_CURRENCIES.map((value) =>
+      this.gateOnStock(value, this.t(`settlementUnit.${value}`), {
+        kind: 'Cash',
+        currency: value,
+        purity: null,
+        goldCoinId: null,
+      }),
+    ),
   );
 
   protected readonly purityOptions = computed(() => {
-    const karats = this.selectedKind() === 'ScrapSilver' ? SILVER_KARATS : GOLD_KARATS;
+    const kind = this.selectedKind();
 
-    return karats.map((value) => ({ value, label: value }));
+    return purityOptionsFor(kind).map((value) =>
+      this.gateOnStock(value, value, { kind, currency: null, purity: value, goldCoinId: null }),
+    );
   });
 
   // selectableCoins, not coins: a coin the shop has switched off must still resolve its name on an
   // existing drawer row, but offering it here would book a new one against a price nobody quotes.
   protected readonly coinOptions = computed(() =>
-    this.catalog
-      .selectableCoins()
-      .map((coin) => ({ value: coin.id, label: this.t(`goldCoin.${coin.code}`) })),
+    this.catalog.selectableCoins().map((coin) =>
+      this.gateOnStock(coin.id, this.t(`goldCoin.${coin.code}`), {
+        kind: 'GoldCoin',
+        currency: null,
+        purity: null,
+        goldCoinId: coin.id,
+      }),
+    ),
   );
+
+  /**
+   * Turns one option into a row, greyed and renamed when {@link stock} cannot cover it.
+   *
+   * The suffix rides on the label rather than a `#item` template, so it survives into the closed
+   * select too: a dialog that opens on a karat the drawer is out of says so on the control itself,
+   * without anyone opening it.
+   */
+  private gateOnStock<T>(value: T, label: string, ref: ValuableRef): PickerOption<T> {
+    const stock = this.stock();
+
+    if (!stock || stock.quantityOf(ref) > 0) return { value, label, disabled: false };
+
+    return { value, label: `${label} — ${this.t('valuable.notInVault')}`, disabled: true };
+  }
 }

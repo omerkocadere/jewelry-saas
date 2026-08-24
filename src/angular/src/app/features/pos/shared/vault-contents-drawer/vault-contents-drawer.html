@@ -1,0 +1,35 @@
+<!-- `w-full sm:w-auto` matches what `PageHeader` does with its actions row: full width under the
+     title on a phone, back on the title's own row from `sm`. Never icon-only — "kasada ne var" is not
+     a gesture anyone would guess from a box icon, and the header has room for the words. -->
+<button
+  pButton
+  type="button"
+  severity="secondary"
+  [outlined]="true"
+  class="w-full shrink-0 sm:w-auto"
+  (click)="visible.set(true)"
+>
+  <i class="pi pi-inbox" aria-hidden="true"></i>
+  <span>{{ t('vault.contents') }}</span>
+</button>
+
+<!-- `w-full` first, capped at `sm:w-md` — the rows are a short name and a short number, so the 2xl
+     the guide drawer uses would be mostly empty space. `appScrollBlocker` is not optional on a drawer
+     that sets `blockScroll`: the item dialog can be opened from behind it, and closing that dialog
+     would otherwise take this drawer's body lock with it. -->
+<p-drawer
+  appScrollBlocker
+  [(visible)]="visible"
+  position="right"
+  [header]="vault()?.name ?? t('vault.contents')"
+  [blockScroll]="true"
+  styleClass="w-full sm:w-md"
+  [closeButtonProps]="closeButtonProps"
+>
+  <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
+
+  <!-- The empty drawer says so from inside `VaultContents`, so there is no branch here. -->
+  <div class="flex flex-col gap-3">
+    <app-vault-contents [vault]="vault()" />
+  </div>
+</p-drawer>

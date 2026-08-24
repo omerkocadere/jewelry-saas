@@ -35,6 +35,7 @@ import {
   needsCoin,
   needsCurrency,
   ValuableNamer,
+  type ValuableRef,
 } from '@shared/valuables/valuable';
 
 /**
@@ -228,12 +229,11 @@ export class TransferDialog {
       return;
     }
 
-    const asset = {
+    const asset: ValuableRef = {
       kind: line.kind,
       currency: line.currency,
       purity: line.purity,
       goldCoinId: line.goldCoinId,
-      assetKey: '',
     };
 
     this.addError.set(null);

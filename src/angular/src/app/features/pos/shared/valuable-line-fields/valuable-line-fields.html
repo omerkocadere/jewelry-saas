@@ -1,0 +1,59 @@
+<!-- Side by side from `sm` up; stacked on a phone, where two number pads on one row are two targets
+     nobody hits. Par money has no price beside it, so the amount takes the whole row. -->
+<div class="grid grid-cols-1 gap-4" [class.sm:grid-cols-2]="!pricedAtPar()">
+  <div class="flex flex-col gap-2">
+    <p-floatlabel variant="on">
+      <p-inputnumber
+        [locale]="locale"
+        [inputId]="idPrefix() + 'Quantity'"
+        [formField]="quantity()"
+        mode="decimal"
+        [minFractionDigits]="quantityFractionDigits()"
+        [maxFractionDigits]="quantityFractionDigits()"
+        [min]="0"
+        [suffix]="' ' + quantityLabel()"
+        fluid
+      />
+      <label [for]="idPrefix() + 'Quantity'">{{ t('vault.quantity') }}</label>
+    </p-floatlabel>
+    <app-field-error [field]="quantity()" [label]="t('vault.quantity')" />
+
+    <!-- Under the field it caps, not up beside the picker: this is the ceiling on the number being
+         typed. Absent entirely on the buy side, and while a coin line has no coin picked yet —
+         "Kasada: 0 adet" over no coin at all reads as a drawer that is empty. -->
+    @if (onHand(); as available) {
+      <p class="text-muted-color text-sm">{{ t('sale.inVault') }}: {{ available }}</p>
+    }
+  </div>
+
+  @if (!pricedAtPar()) {
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-inputnumber
+          [locale]="locale"
+          [inputId]="idPrefix() + 'UnitPrice'"
+          [formField]="unitPrice()"
+          mode="decimal"
+          [minFractionDigits]="2"
+          [maxFractionDigits]="2"
+          [min]="0"
+          fluid
+        />
+        <label [for]="idPrefix() + 'UnitPrice'">{{ t('sale.unitPrice') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="unitPrice()" [label]="t('sale.unitPrice')" />
+
+      <!-- The quote behind the pre-filled number, or the reason there is none. A jeweler about to
+           argue the price down needs to see what they are arguing against. -->
+      <p class="text-muted-color text-sm">
+        @if (isQuoting()) {
+          {{ t('sale.quoting') }}
+        } @else if (rate() !== null) {
+          {{ t('sale.marketRate') }}: {{ rate() | number: '1.2-2' }}
+        } @else {
+          {{ t('sale.noQuote') }}
+        }
+      </p>
+    </div>
+  }
+</div>

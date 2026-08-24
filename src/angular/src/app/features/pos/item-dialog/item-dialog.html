@@ -1,73 +1,34 @@
 <app-dialog
   [(visible)]="visible"
-  [title]="t('sale.addValuable')"
-  icon="pi pi-plus"
+  [title]="t(labelKey(kind()))"
+  [icon]="'pi ' + icon(kind())"
   submitFor="saleItemForm"
   [submitLabel]="t('sale.addLine')"
   width="max-w-lg"
 >
-  <form
-    id="saleItemForm"
-    [formRoot]="itemForm"
-    (submit)="submit()"
-    class="mt-2 flex flex-col gap-4"
-  >
-    <!-- Kind then detail — see ValuablePicker for why it is two steps and not one flat list. -->
+  <form id="saleItemForm" [formRoot]="itemForm" class="mt-2 flex flex-col gap-4">
+    <!-- Only what this line still needs. The kind came from the button the seller pressed, so the
+         picker is told not to ask it again. `stock` greys out the coins and karats the drawer is out
+         of, so an impossible line cannot be built in the first place. -->
     <app-valuable-picker
       idPrefix="saleItem"
-      [kind]="itemForm.kind"
       [currency]="itemForm.currency"
       [purity]="itemForm.purity"
       [goldCoinId]="itemForm.goldCoinId"
       [selectedKind]="kind()"
+      [stock]="stock()"
     />
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-inputnumber
-            [locale]="locale"
-            inputId="saleItemQuantity"
-            [formField]="itemForm.quantity"
-            mode="decimal"
-            [minFractionDigits]="quantityFractionDigits()"
-            [maxFractionDigits]="quantityFractionDigits()"
-            [min]="0"
-            [suffix]="' ' + quantityLabel()"
-            fluid
-          />
-          <label for="saleItemQuantity">{{ t('vault.quantity') }}</label>
-        </p-floatlabel>
-        <app-field-error [field]="itemForm.quantity" [label]="t('vault.quantity')" />
-      </div>
-
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-inputnumber
-            [locale]="locale"
-            inputId="saleItemUnitPrice"
-            [formField]="itemForm.unitPrice"
-            mode="decimal"
-            [minFractionDigits]="2"
-            [maxFractionDigits]="2"
-            [min]="0"
-            fluid
-          />
-          <label for="saleItemUnitPrice">{{ t('sale.unitPrice') }}</label>
-        </p-floatlabel>
-        <app-field-error [field]="itemForm.unitPrice" [label]="t('sale.unitPrice')" />
-
-        <p class="text-muted-color text-xs">
-          @if (isQuoting()) {
-            {{ t('sale.quoting') }}
-          } @else if (quotedRate() !== null) {
-            {{ t('sale.marketRate') }}: {{ quotedRate() }}
-          } @else {
-            {{ t('sale.noQuote') }}
-          }
-        </p>
-      </div>
-    </div>
+    <app-valuable-line-fields
+      idPrefix="saleItem"
+      [quantity]="itemForm.quantity"
+      [unitPrice]="itemForm.unitPrice"
+      [kind]="kind()"
+      [onHand]="availableLabel()"
+      [pricedAtPar]="quote.pricedAtPar()"
+      [rate]="quote.rate()"
+      [isQuoting]="quote.isQuoting()"
+    />
 
     <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
       <span class="text-muted-color text-sm">{{ t('sale.lineTotal') }}</span>

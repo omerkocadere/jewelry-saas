@@ -62,77 +62,8 @@
           </button>
         </header>
 
-        <!-- ── The headline. The reason the screen exists. ──
-             Largest thing on the card and above the detail, because it is the number the jeweler
-             came for; the rows below explain it. -->
-        <div
-          class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2"
-        >
-          <span class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</span>
-          <span class="text-xl font-semibold tabular-nums">
-            {{ vault.totalPureGoldGrams | number: '1.2-2' }} {{ t('valuable.grams') }}
-          </span>
-        </div>
-
-        @if (isDrawerEmpty(vault)) {
-          <p class="text-muted-color py-2 text-center text-sm">{{ t('vault.empty') }}</p>
-        }
-
-        <!-- ── Cash, kept apart by currency ──
-             Never summed with the metal above, and never with each other. -->
-        @if (vault.cashByCurrency.length) {
-          <ul class="flex flex-col gap-1">
-            @for (cash of vault.cashByCurrency; track cash.currency) {
-              <li class="flex items-center justify-between gap-2 text-sm">
-                <span class="text-muted-color flex min-w-0 items-center gap-2">
-                  <i class="pi pi-money-bill shrink-0" aria-hidden="true"></i>
-                  <span class="truncate">{{ t('settlementUnit.' + cash.currency) }}</span>
-                </span>
-                <span class="shrink-0 font-medium tabular-nums">
-                  {{ cash.amount | currency: cash.currency : 'symbol-narrow' }}
-                </span>
-              </li>
-            }
-          </ul>
-        }
-
-        <!-- ── Coins, scrap and bullion ──
-             Each row prints its own unit: pieces for a coin, grams for anything weighed. The fine
-             weight rides alongside so the headline above can be checked without arithmetic. -->
-        @if (vault.balances.length) {
-          <ul class="border-surface flex flex-col gap-1 border-t pt-2">
-            @for (row of vault.balances; track row.asset.assetKey) {
-              <li class="flex items-center justify-between gap-2 text-sm">
-                <span class="text-muted-color flex min-w-0 items-center gap-2">
-                  <i class="pi {{ icon(row.asset.kind) }} shrink-0" aria-hidden="true"></i>
-                  <span class="truncate">{{ namer.label(row.asset) }}</span>
-                </span>
-
-                <span class="flex shrink-0 items-baseline gap-2">
-                  <span class="font-medium tabular-nums">{{
-                    namer.quantity(row.asset, row.quantity)
-                  }}</span>
-                  @if (row.pureGoldGrams > 0) {
-                    <span class="text-muted-color text-xs tabular-nums">
-                      ≈ {{ row.pureGoldGrams | number: '1.2-2' }} {{ t('valuable.grams') }}
-                    </span>
-                  }
-                </span>
-              </li>
-            }
-          </ul>
-        }
-
-        @if (vault.totalPureSilverGrams > 0) {
-          <div
-            class="border-surface flex items-baseline justify-between gap-2 border-t pt-2 text-sm"
-          >
-            <span class="text-muted-color">{{ t('vault.totalPureSilver') }}</span>
-            <span class="font-medium tabular-nums">
-              {{ vault.totalPureSilverGrams | number: '1.2-2' }} {{ t('valuable.grams') }}
-            </span>
-          </div>
-        }
+        <!-- The four numbers themselves, shared with the counter's "kasada ne var" disclosure. -->
+        <app-vault-contents [vault]="vault" />
       </section>
     }
   </div>

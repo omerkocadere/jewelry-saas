@@ -1,17 +1,12 @@
 <app-dialog
   [(visible)]="visible"
-  [title]="t('sale.tenderKind.' + tenderKind())"
+  [title]="t(labelKey(tenderKind()))"
   icon="pi pi-wallet"
   submitFor="tenderForm"
   [submitLabel]="t('sale.addLine')"
   width="max-w-lg"
 >
-  <form
-    id="tenderForm"
-    [formRoot]="tenderForm"
-    (submit)="submit()"
-    class="mt-2 flex flex-col gap-4"
-  >
+  <form id="tenderForm" [formRoot]="tenderForm" class="mt-2 flex flex-col gap-4">
     <!-- Only what this tender still needs. The kind came from the icon the seller pressed, so the
          picker is told not to ask it again — at 375 px every question skipped is a question with a
          customer waiting. -->
@@ -23,56 +18,15 @@
       [selectedKind]="valuableKind()"
     />
 
-    <!-- Quantity and price side by side from `sm` up; stacked on a phone, where two number pads on
-         one row are two targets nobody hits. -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-inputnumber
-            [locale]="locale"
-            inputId="tenderQuantity"
-            [formField]="tenderForm.quantity"
-            mode="decimal"
-            [minFractionDigits]="quantityFractionDigits()"
-            [maxFractionDigits]="quantityFractionDigits()"
-            [min]="0"
-            [suffix]="' ' + quantityLabel()"
-            fluid
-          />
-          <label for="tenderQuantity">{{ t('vault.quantity') }}</label>
-        </p-floatlabel>
-        <app-field-error [field]="tenderForm.quantity" [label]="t('vault.quantity')" />
-      </div>
-
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-inputnumber
-            [locale]="locale"
-            inputId="tenderUnitPrice"
-            [formField]="tenderForm.unitPrice"
-            mode="decimal"
-            [minFractionDigits]="2"
-            [maxFractionDigits]="2"
-            [min]="0"
-            fluid
-          />
-          <label for="tenderUnitPrice">{{ t('sale.unitPrice') }}</label>
-        </p-floatlabel>
-        <app-field-error [field]="tenderForm.unitPrice" [label]="t('sale.unitPrice')" />
-
-        <!-- The quote behind the pre-filled number, or the reason there is none. A jeweler who is
-             about to argue the price down needs to see what they are arguing against. -->
-        <p class="text-muted-color text-xs">
-          @if (isQuoting()) {
-            {{ t('sale.quoting') }}
-          } @else if (quotedRate() !== null) {
-            {{ t('sale.marketRate') }}: {{ quotedRate() }}
-          } @else {
-            {{ t('sale.noQuote') }}
-          }
-        </p>
-      </div>
-    </div>
+    <app-valuable-line-fields
+      idPrefix="tender"
+      [quantity]="tenderForm.quantity"
+      [unitPrice]="tenderForm.unitPrice"
+      [kind]="valuableKind()"
+      [pricedAtPar]="quote.pricedAtPar()"
+      [rate]="quote.rate()"
+      [isQuoting]="quote.isQuoting()"
+    />
 
     <!-- ── Card: months, and whose commission ── -->
     @if (needsCard()) {

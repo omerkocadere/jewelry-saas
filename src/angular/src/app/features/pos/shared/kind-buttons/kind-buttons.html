@@ -1,0 +1,20 @@
+<div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+  @for (option of options(); track option.value) {
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      [outlined]="false"
+      [disabled]="option.disabled ?? false"
+      class="flex h-20 flex-col items-center justify-center gap-1"
+      [attr.aria-label]="option.label"
+      (click)="picked.emit(option.value)"
+    >
+      <i class="pi {{ option.icon }} text-lg" aria-hidden="true"></i>
+      <!-- Wrapped to two lines, not truncated: at 375 px a third of the row is about 105 px, and
+           "Hurda Gümüş" came out as "Hurda Güm…" — which reads as hurda-something on a screen that
+           now offers two different silvers. Two lines of text-xs plus the icon still clear h-20. -->
+      <span class="line-clamp-2 w-full text-center text-xs leading-tight">{{ option.label }}</span>
+    </button>
+  }
+</div>

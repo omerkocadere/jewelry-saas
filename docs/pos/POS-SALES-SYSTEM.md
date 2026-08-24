@@ -1,6 +1,6 @@
 # POS & Sales Documents
 
-**Last Updated**: August 23, 2026
+**Last Updated**: August 24, 2026
 
 The counter document — fiş — that records what a customer took away, what they handed over, and what
 was left between the two.
@@ -17,12 +17,13 @@ was left between the two.
 1. [One shape for sale, purchase and both](#one-shape-for-sale-purchase-and-both)
 2. [The balance invariant](#the-balance-invariant)
 3. [Two axes on a tender](#two-axes-on-a-tender)
-4. [What a completed document writes](#what-a-completed-document-writes)
-5. [Cancelling reverses, never deletes](#cancelling-reverses-never-deletes)
-6. [Money & metal invariants](#money--metal-invariants)
-7. [Worked example](#worked-example)
-8. [Things that will bite](#things-that-will-bite)
-9. [Where things live](#where-things-live)
+4. [Both baskets ask the same question the same way](#both-baskets-ask-the-same-question-the-same-way)
+5. [What a completed document writes](#what-a-completed-document-writes)
+6. [Cancelling reverses, never deletes](#cancelling-reverses-never-deletes)
+7. [Money & metal invariants](#money--metal-invariants)
+8. [Worked example](#worked-example)
+9. [Things that will bite](#things-that-will-bite)
+10. [Where things live](#where-things-live)
 
 ---
 
@@ -120,6 +121,37 @@ the same percentage twice and understate the day's takings.
 is **fetched by the handler, never accepted from the client** — a client-supplied rate is a record of
 what the shop was told it was quoted. A rate-feed failure is swallowed to `null`: the price was
 negotiated, and a feed being down must not stop a sale.
+
+---
+
+## Both baskets ask the same question the same way
+
+The two baskets are the same list of substances read in two directions, so they share their
+vocabulary, their buttons and their pricing:
+
+- **One grid** (`KindButtons`) — the sell side offers every `ValuableKind`, the buy side adds the two
+  payment rails (Kart, Havale) **after** them rather than sorted in among them, so the tender basket's
+  first buttons sit exactly where the items basket's do.
+- **One name per substance** (`kindLabelKey`) — a drawer of hurda gümüş cannot be called one thing on
+  one side of the counter and another on the other.
+- **One quote** (`injectValuableQuote`) — the request, the fifteen-second refresh, the par-money rule
+  and the fill-while-untouched effect. It was written twice and the copies had drifted: only the sell
+  dialog refreshed, so a tender left open was booked at the rate it opened on.
+
+What genuinely differs stays in the dialogs: the sell side bounds a line by what the drawer holds, the
+buy side carries instalments, whose commission it is, and which account a wire landed in. **Money in
+the document's own currency shows no unit price at all** — a lira against a lira has no rate, the field
+could only ever read 1,00, and being editable it could book 100 lira of cash as 105.
+
+**The sell side is gated three times, from one source.** `vaultStock(vault, basket)` answers "how much
+is left" for the kind buttons, the picker's coin and karat options and the `exceedsVaultStock`
+validator alike, so the three cannot disagree about the same drawer. It subtracts **what the basket has
+already promised** from the balance — three çeyrek in the drawer with two in the basket leaves one, and
+checking the raw balance instead re-creates the refusal this exists to prevent.
+
+None of it is the authority: two sellers on one drawer still race, and `InsufficientQuantity` settles
+that. And **the buy side is never gated** — what a drawer receives is not bounded by what it holds,
+which is why `ValuablePicker`'s `stock` is optional and the tender dialog passes none.
 
 ---
 
@@ -256,6 +288,11 @@ ledger zero — and the movement history shows the originals beside their revers
 | Endpoints | `Api/Endpoints/Sales.cs`, `BankAccounts.cs`, `Valuations.cs` |
 | POS screen, fiş list and detail | `src/angular/src/app/features/pos/` |
 | Basket state and its arithmetic | `features/pos/shared/sale-draft.ts` |
+| Live price, refresh and the par rule, shared by both dialogs | `features/pos/shared/valuable-quote.ts` |
+| Quantity + price fields, shared by both dialogs | `features/pos/shared/valuable-line-fields/` |
+| The kind buttons both baskets open from | `features/pos/shared/kind-buttons/` |
+| What the drawer can still give out, and which kinds it still covers | `features/pos/shared/vault-stock.ts` |
+| "Kasada ne var" — the header trigger and the panel it opens | `features/pos/shared/vault-contents-drawer/` |
 
 **Cache:** the documents are never cached — a seller refreshes the list while working. Completing or
 cancelling invalidates `CacheTags.SalesReport` and `CacheTags.TenantReport`, because step 2 above moves

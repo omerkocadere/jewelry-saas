@@ -4,22 +4,25 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { lastValueFrom } from 'rxjs';
 import { CustomersService } from '@core/api/customers/customers.service';
+import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import { ProductsService } from '@core/api/products/products.service';
 import { SalesService } from '@core/api/sales/sales.service';
-import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type {
   CompleteSaleDocumentCommand,
   SettlementUnit,
   CustomerOptionDto,
   TenderKind,
+  ValuableKind,
   VaultSummaryDto,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import { ToastHelper } from '@core/ui';
+import { PhonePipe } from '@shared/pipes/phone.pipe';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
-import { GoldCoinCatalog } from '@shared/valuables/valuable';
+import { GoldCoinCatalog, kindIcon, VALUABLE_KINDS } from '@shared/valuables/valuable';
+import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
+import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { FormsModule } from '@angular/forms';
 import { SessionStore } from '@core/state/session.store';
 import { ButtonDirective } from 'primeng/button';
@@ -29,8 +32,11 @@ import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
 import { ItemDialog } from '../item-dialog/item-dialog';
+import { KindButtons, type KindButton } from '../shared/kind-buttons/kind-buttons';
 import { TenderDialog } from '../tender-dialog/tender-dialog';
 import {
+  isPaymentRail,
+  kindLabelKey,
   SaleDraft,
   TENDER_ORDER,
   tenderIcon,
@@ -60,6 +66,7 @@ type Basket = 'items' | 'tenders';
   selector: 'app-pos-screen',
   imports: [
     DecimalPipe,
+    PhonePipe,
     FormsModule,
     RouterLink,
     ButtonDirective,
@@ -72,7 +79,9 @@ type Basket = 'items' | 'tenders';
     LoadError,
     PageHeader,
     ItemDialog,
+    KindButtons,
     TenderDialog,
+    VaultContentsDrawer,
   ],
   templateUrl: './pos-screen.html',
 })
@@ -81,7 +90,7 @@ export class PosScreen {
   private readonly productsApi = inject(ProductsService);
   private readonly customersApi = inject(CustomersService);
   private readonly salesApi = inject(SalesService);
-  private readonly valuations = inject(ValuationsService);
+  private readonly exchangeRates = inject(ExchangeRatesService);
   private readonly toast = inject(ToastHelper);
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
@@ -94,8 +103,6 @@ export class PosScreen {
   protected readonly draft = new SaleDraft();
 
   protected readonly basket = signal<Basket>('items');
-  protected readonly tenderIcon = tenderIcon;
-
   /**
    * Whether to offer the "create a drawer" way out.
    *
@@ -117,12 +124,55 @@ export class PosScreen {
    * ç, ğ, ı, ö, ş, ü after their bare forms rather than after z, so codepoint order would put "Çeyrek"
    * past every unaccented word.</p>
    */
-  protected readonly tenderOrder = computed(() => {
-    const collator = new Intl.Collator(this.locale);
-    return [...TENDER_ORDER].sort((a, b) =>
-      collator.compare(this.t('sale.tenderKind.' + a), this.t('sale.tenderKind.' + b)),
+  /**
+   * The two button grids — the same substances, in the same words, in the same order.
+   *
+   * <p><b>Substances first, then the rails.</b> Both lists are collated A–Z on the label the screen
+   * actually shows, and Kart and Havale are appended after rather than sorted in among them. That is
+   * what makes the tender basket's first five buttons the items basket's five, position for
+   * position: a seller who has learned where Hurda sits does not hunt for it on the other side.</p>
+   *
+   * <p>Collated rather than sorted on the source lists: alphabetical is a different order in each
+   * language, and `localeCompare` puts ç, ğ, ı, ö, ş, ü beside their bare forms the way a Turkish
+   * reader expects rather than after z.</p>
+   */
+  /**
+   * The sell grid, with anything the drawer is out of greyed rather than merely refused later.
+   *
+   * <p>The coarsest of the three gates, and the first one a seller meets: a kind is closed off only
+   * when every row under it is empty, because pressing it would otherwise open a dialog whose every
+   * answer is "kasada yok". {@link ValuablePicker} takes it from there per coin and per karat, and the
+   * quantity field per line.</p>
+   */
+  protected readonly itemButtons = computed<KindButton<ValuableKind>[]>(() => {
+    const stocked = kindsInStock(this.activeVault(), this.draft.items());
+
+    return this.sortByLabel(
+      VALUABLE_KINDS.map((value) => ({
+        ...this.toButton(value, kindIcon(value)),
+        disabled: !stocked.has(value),
+      })),
     );
   });
+
+  protected readonly tenderButtons = computed<KindButton<TenderKind>[]>(() => {
+    const buttons = TENDER_ORDER.map((value) => this.toButton(value, tenderIcon(value)));
+
+    return [
+      ...this.sortByLabel(buttons.filter((b) => !isPaymentRail(b.value))),
+      ...this.sortByLabel(buttons.filter((b) => isPaymentRail(b.value))),
+    ];
+  });
+
+  private toButton<T extends ValuableKind | TenderKind>(value: T, icon: string): KindButton<T> {
+    return { value, label: this.t(kindLabelKey(value)), icon };
+  }
+
+  private sortByLabel<T extends string>(buttons: KindButton<T>[]): KindButton<T>[] {
+    const collator = new Intl.Collator(this.locale);
+
+    return buttons.sort((a, b) => collator.compare(a.label, b.label));
+  }
 
   // ── The drawer everything moves through ──────────────────────────────
   private readonly vaultsResource = rxResource({
@@ -146,6 +196,20 @@ export class PosScreen {
   protected readonly activeVault = computed(
     () => this.vaults().find((v) => v.id === this.draft.vaultId()) ?? null,
   );
+
+  /**
+   * What the drawer can still hand out — its balances less what the basket has already promised.
+   *
+   * <p>The one source for all three refusals on the sell side: the kind buttons, the coin and karat
+   * selects inside the dialog, and the quantity on a line. Computed here because this is the only
+   * place that holds both halves of the subtraction, and passed down rather than re-derived so the
+   * three can never disagree about what is left.</p>
+   *
+   * <p>Not a substitute for the server's own check — two sellers on one drawer will still race, and
+   * `Vault.InsufficientQuantity` is what settles that. This is about the seller who never had a
+   * chance: the one who filled in four fields against a drawer that was empty the whole time.</p>
+   */
+  protected readonly stock = computed(() => vaultStock(this.activeVault(), this.draft.items()));
 
   /**
    * Which of the four screens to draw, resolved in one place so the template never renders two of
@@ -285,22 +349,23 @@ export class PosScreen {
   /**
    * The fine-gram rate, fetched only while the seller is carrying the residual in metal.
    *
-   * <p>Priced through the same door every line uses, so the gram figure on screen and the one the
-   * backend converts at come from one rate feed rather than two. It is still a preview: the handler
-   * fetches its own rate at the moment of completion, because a rate the client sent would be a
-   * record of what the shop was told it was quoted.</p>
+   * <p><b>The same endpoint the completing handler converts at</b> — both reach
+   * `IExchangeRateService.GetMetalGramRateAsync`, so the grams the seller reads out loud and the
+   * grams written to the ledger cannot come off two different instruments. This used to ask for a
+   * 24K <i>bar</i> quote and divide by that: a bar is a manufactured product priced apart from has,
+   * so a 100.000 TL residual previewed at 13,981 g and recorded at 14,069 g.</p>
+   *
+   * <p>Still a preview — the handler re-fetches at the moment of completion, because a rate the
+   * client sent would be a record of what the shop was told it was quoted, not what the market
+   * said. Only the instrument is now guaranteed to match; the rate may still have moved.</p>
    */
   private readonly gramRate = rxResource({
-    params: () =>
-      this.draft.currentAccountUnit() === null ? undefined : { currency: this.draft.currency() },
-    stream: ({ params }) =>
-      this.valuations.valueValuable({
-        Kind: 'GoldBar',
-        Purity: toKaratQueryValue('24K'),
-        Quantity: 1,
-        Side: 'Sell',
-        QuoteIn: params.currency,
-      }),
+    params: () => {
+      const unit = this.draft.currentAccountUnit();
+
+      return unit === null ? undefined : { Unit: unit, Currency: this.draft.currency() };
+    },
+    stream: ({ params }) => this.exchangeRates.getMetalGramRate(params),
   });
 
   /**
@@ -312,7 +377,7 @@ export class PosScreen {
   protected readonly residualInGrams = computed(() => {
     if (this.draft.currentAccountUnit() === null) return null;
 
-    const rate = this.gramRate.hasValue() ? this.gramRate.value().rateUsed : null;
+    const rate = this.gramRate.hasValue() ? this.gramRate.value().gramRate : null;
 
     return rate && rate > 0 ? this.draft.currentAccountAmount() / rate : null;
   });
@@ -329,7 +394,13 @@ export class PosScreen {
   // ── Line dialogs ─────────────────────────────────────────────────────
   protected readonly itemDialogVisible = signal(false);
   protected readonly tenderDialogVisible = signal(false);
+  protected readonly activeItemKind = signal<ValuableKind>('GoldCoin');
   protected readonly activeTenderKind = signal<TenderKind>('Cash');
+
+  protected openItem(kind: ValuableKind): void {
+    this.activeItemKind.set(kind);
+    this.itemDialogVisible.set(true);
+  }
 
   protected openTender(kind: TenderKind): void {
     this.activeTenderKind.set(kind);

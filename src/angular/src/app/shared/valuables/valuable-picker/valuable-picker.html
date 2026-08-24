@@ -25,6 +25,7 @@
           [options]="currencyOptions()"
           optionLabel="label"
           optionValue="value"
+          optionDisabled="disabled"
           fluid
         />
         <label [for]="idPrefix() + 'Currency'">{{ t('valuable.currency') }}</label>
@@ -42,6 +43,7 @@
           [options]="coinOptions()"
           optionLabel="label"
           optionValue="value"
+          optionDisabled="disabled"
           fluid
         />
         <label [for]="idPrefix() + 'Coin'">{{ t('valuable.coin') }}</label>
@@ -59,6 +61,7 @@
           [options]="purityOptions()"
           optionLabel="label"
           optionValue="value"
+          optionDisabled="disabled"
           fluid
         />
         <label [for]="idPrefix() + 'Purity'">{{ t('valuable.purity') }}</label>

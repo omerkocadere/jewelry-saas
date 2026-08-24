@@ -1,59 +1,65 @@
 import { DecimalPipe } from '@angular/common';
 import {
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
   model,
   output,
-  untracked,
   Component,
   LOCALE_ID,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, min, maxLength } from '@angular/forms/signals';
+import { form, maxLength, min } from '@angular/forms/signals';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
-import { ValuationsService } from '@core/api/valuations/valuations.service';
 import type {
   BankAccountDto,
   CommissionBearer,
   DisplayCurrency,
-  Karat,
   SettlementUnit,
   TenderKind,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import {
-  isCountedInPieces,
+  defaultPurity,
   needsCoin,
   needsCurrency,
   ValuableNamer,
+  type ValuableRef,
 } from '@shared/valuables/valuable';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
-import type { DraftTender } from '../shared/sale-draft';
-import { allowsInstalments, requiresBankAccount, tenderValuableKind } from '../shared/sale-draft';
+import {
+  allowsInstalments,
+  kindLabelKey,
+  lineTotalOf,
+  requiresBankAccount,
+  tenderValuableKind,
+  type DraftTender,
+} from '../shared/sale-draft';
+import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
+import { injectValuableQuote } from '../shared/valuable-quote';
 
-/** What a Turkish POS actually offers. Anything longer is typed as a plain number by the operator. */
-const INSTALMENT_CHOICES = [1, 3, 6, 9, 12] as const;
+/** The instalment counts a Turkish counter actually offers. */
+const INSTALMENT_CHOICES = [1, 2, 3, 6, 9, 12] as const;
 
 /**
- * Adds one line to the tender basket — what the customer is handing over.
+ * Adds one line to what the till is taking in — notes, a card slip, a wire, or metal over the
+ * counter.
  *
- * <p>The tender kind arrives from the icon the seller pressed, so this dialog never asks it again;
- * it asks only what that kind still needs. At 375 px every question skipped is a question the
- * jeweler does not answer with a customer waiting.</p>
+ * <p>The kind is the icon the seller pressed, so it is never asked again; the picker is left with
+ * the one detail that kind still needs.</p>
  *
- * <p><b>The live rate pre-fills the price and nothing more.</b> "Sana doları 41'den alayım" is the
- * whole reason the field is editable — the quote is a starting point, and once the seller has typed
- * over it a newly-arrived rate must not overwrite their number.</p>
+ * <p>Pricing, refreshing and the par-money rule live in {@link injectValuableQuote}, shared with the
+ * sell side — they were duplicated here, and the copy had drifted: the sell dialog refreshed its
+ * quote every fifteen seconds and this one never did, so a tender left open was booked at whatever
+ * the rate was when it opened. What stays here is what a <i>tender</i> is: instalments, whose
+ * commission it is, and which account a wire landed in.</p>
  */
 @Component({
   selector: 'app-tender-dialog',
@@ -64,14 +70,15 @@ const INSTALMENT_CHOICES = [1, 3, 6, 9, 12] as const;
     InputNumber,
     Select,
     SelectButton,
+    ValuableLineFields,
     ValuablePicker,
     SIGNAL_FORM,
   ],
   templateUrl: './tender-dialog.html',
 })
 export class TenderDialog {
+  // Read by the commission-rate input, which is this dialog's own field.
   protected readonly locale = inject(LOCALE_ID);
-  private readonly valuations = inject(ValuationsService);
   private readonly bankAccounts = inject(BankAccountsService);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
@@ -81,6 +88,9 @@ export class TenderDialog {
   readonly currency = input.required<DisplayCurrency>();
   readonly added = output<DraftTender>();
 
+  protected readonly labelKey = kindLabelKey;
+
+  /** The substance behind the instrument — a card slip and a banknote are both money. */
   protected readonly valuableKind = computed(() => tenderValuableKind(this.tenderKind()));
 
   protected readonly needsCard = computed(() => allowsInstalments(this.tenderKind()));
@@ -92,7 +102,9 @@ export class TenderDialog {
     source: () => ({ visible: this.visible(), kind: this.tenderKind() }),
     computation: () => ({
       currency: 'TRY' as SettlementUnit,
-      purity: (this.valuableKind() === 'ScrapSilver' ? '925' : '22K') as Karat,
+      // The kind is fixed by the icon the seller pressed, so it names the karat outright — a gram
+      // altın tender opens on 24K, sterling on 925. See `defaultPurity`.
+      purity: defaultPurity(this.valuableKind()),
       goldCoinId: null as number | null,
       quantity: null as number | null,
       unitPrice: null as number | null,
@@ -104,80 +116,57 @@ export class TenderDialog {
     }),
   });
 
-  // ── The live quote ───────────────────────────────────────────────────
-  //
-  // <p><b>Only the fields that identify the valuable.</b> Reading the whole draft here is a feedback
-  // loop, not merely a waste: `draft` is a new object on every edit, the effect below writes the
-  // quoted price into it, and that write would re-trigger this resource, which writes again. It also
-  // costs a request per keystroke of a gram weight. `equal` stops the propagation when the valuable
-  // itself has not changed.</p>
-  //
-  // <p>Asked for one unit, not the quantity on screen: the field the seller reads is the unit
-  // price.</p>
-  private readonly quoted = computed(
-    () => {
-      const { currency, purity, goldCoinId } = this.draft();
+  protected readonly tenderForm = form(
+    this.draft,
+    (path) => {
+      requiredWhenTouched(path.quantity);
+      requiredWhenTouched(path.unitPrice);
 
-      return { kind: this.valuableKind(), currency, purity, goldCoinId };
+      min(path.quantity, 0.01);
+
+      // Zero is allowed. A commission-free card and a gift are both real; negative would be a refund
+      // smuggled into a tender line, where nothing reverses it.
+      min(path.unitPrice, 0);
+      maxLength(path.description, 500);
+
+      // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
+      // bare conditional validate turns the select red the moment the dialog opens on that shape.
+      requiredWhen(path.goldCoinId, () => needsCoin(this.valuableKind()), 'coinRequired');
+      requiredWhen(path.bankAccountId, () => this.needsBank(), 'bankAccountRequired');
     },
     {
-      equal: (a, b) =>
-        a.kind === b.kind &&
-        a.currency === b.currency &&
-        a.purity === b.purity &&
-        a.goldCoinId === b.goldCoinId,
+      // No API call — this appends to the in-memory basket — but the action still has to live here:
+      // `FormRoot` only runs the framework's `submit()`, which marks the whole tree touched before
+      // checking validity, when a submission action is configured. A hand-rolled `(submit)` on the
+      // form fires without ever touching the fields, so an empty required box never turns red. This
+      // dialog had exactly that, and its required boxes stayed white.
+      submission: { action: async () => this.addLine() },
     },
   );
 
-  private readonly quote = rxResource({
-    params: () => {
-      // The POS screen keeps this component mounted so the dialog can open instantly; a closed one
-      // must still ask for nothing.
-      if (!this.visible()) return undefined;
-
-      const { kind, currency, purity, goldCoinId } = this.quoted();
-
-      // A coin nobody has picked yet has no price. Returning undefined is what keeps the request from
-      // going out at all — a null parameter is a valid value and would be sent.
-      if (kind === 'GoldCoin' && goldCoinId === null) return undefined;
-
-      return {
-        Kind: kind,
-        Currency: kind === 'Cash' ? currency : undefined,
-        // Numeric on the query string. Query binding goes through `Enum.TryParse`, not the JSON
-        // converter, so it wants "22" where every response body says "22K" — see `Karat.cs`.
-        Purity: kind === 'Cash' || kind === 'GoldCoin' ? undefined : toKaratQueryValue(purity),
-        GoldCoinId: kind === 'GoldCoin' ? (goldCoinId ?? undefined) : undefined,
-        Quantity: 1,
-        // The shop is buying: a tender is metal or money walking in.
-        Side: 'Buy' as const,
-        QuoteIn: this.currency(),
-      };
+  // The shop is buying: a tender is metal or money walking in.
+  protected readonly quote = injectValuableQuote(
+    {
+      visible: this.visible,
+      kind: this.valuableKind,
+      currency: computed(() => this.draft().currency),
+      purity: computed(() => this.draft().purity),
+      goldCoinId: computed(() => this.draft().goldCoinId),
+      side: 'Buy',
+      quoteIn: this.currency,
     },
-    stream: ({ params }) => this.valuations.valueValuable(params),
+    {
+      dirty: computed(() => this.tenderForm.unitPrice().dirty()),
+      set: (unitPrice) => this.draft.update((draft) => ({ ...draft, unitPrice })),
+    },
+  );
+
+  /** What the line comes to, so the seller sees it before they commit the row. */
+  protected readonly lineAmount = computed(() => {
+    const { quantity, unitPrice } = this.draft();
+
+    return lineTotalOf(quantity, unitPrice);
   });
-
-  /** Null when nothing quotes this valuable — sterling, or a rate feed that is down. */
-  protected readonly quotedRate = computed(() => this.quote.value()?.rateUsed ?? null);
-
-  protected readonly isQuoting = computed(() => this.quote.isLoading());
-
-  constructor() {
-    // The quote fills the price only while the seller has not touched it. Without the dirty check a
-    // rate arriving a second late would wipe the number they just negotiated.
-    effect(() => {
-      const suggested = this.quote.value()?.unitPrice;
-
-      // undefined is "no answer yet". null is an answer — nobody quotes this — and writing it leaves
-      // the field empty, which is the point: a zero here is a çeyrek sold for nothing.
-      if (suggested === undefined) return;
-
-      untracked(() => {
-        if (this.tenderForm.unitPrice().dirty()) return;
-        this.draft.update((draft) => ({ ...draft, unitPrice: suggested }));
-      });
-    });
-  }
 
   // ── Options ──────────────────────────────────────────────────────────
   protected readonly instalmentOptions = INSTALMENT_CHOICES.map((value) => ({
@@ -205,61 +194,28 @@ export class TenderDialog {
       .map((a: BankAccountDto) => ({ value: a.id, label: a.name })),
   );
 
-  /** Pieces for a coin, grams for anything weighed, money for cash. */
-  protected readonly quantityLabel = computed(() => {
-    if (needsCurrency(this.valuableKind())) return this.t('valuable.amount');
-
-    return isCountedInPieces(this.valuableKind())
-      ? this.t('valuable.pieces')
-      : this.t('valuable.grams');
-  });
-
-  protected readonly quantityFractionDigits = computed(() =>
-    isCountedInPieces(this.valuableKind()) ? 0 : 2,
-  );
-
-  /** What the line comes to, so the seller sees it before they commit the row. */
-  protected readonly lineAmount = computed(() => {
-    const { quantity, unitPrice } = this.draft();
-
-    return quantity !== null && unitPrice !== null
-      ? Math.round(quantity * unitPrice * 100) / 100
-      : 0;
-  });
-
-  protected readonly tenderForm = form(this.draft, (path) => {
-    requiredWhenTouched(path.quantity);
-    requiredWhenTouched(path.unitPrice);
-
-    min(path.quantity, 0.01);
-
-    // Zero is allowed. A commission-free card and a gift are both real; negative would be a refund
-    // smuggled into a tender line, where nothing reverses it.
-    min(path.unitPrice, 0);
-    maxLength(path.description, 500);
-
-    // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
-    // bare conditional validate turns the select red the moment the dialog opens on that shape.
-    requiredWhen(path.goldCoinId, () => needsCoin(this.valuableKind()), 'coinRequired');
-    requiredWhen(path.bankAccountId, () => this.needsBank(), 'bankAccountRequired');
-  });
-
-  protected submit(): void {
+  private addLine(): undefined {
     const draft = this.draft();
-    if (draft.quantity === null || draft.unitPrice === null) return;
+    if (draft.quantity === null || draft.unitPrice === null) return undefined;
 
     const kind = this.valuableKind();
     const card = this.needsCard();
 
-    const currency = kind === 'Cash' ? draft.currency : null;
-    const purity = kind === 'Cash' || kind === 'GoldCoin' ? null : draft.purity;
-    const goldCoinId = kind === 'GoldCoin' ? draft.goldCoinId : null;
+    // Exactly one discriminator, matching the kind — the shape `ValuableRef` promises, and the same
+    // one the drawer stores. A payload carrying all three is refused, and rightly: 22-karat lira is
+    // not a thing.
+    const asset: ValuableRef = {
+      kind,
+      currency: needsCurrency(kind) ? draft.currency : null,
+      purity: needsCurrency(kind) || needsCoin(kind) ? null : draft.purity,
+      goldCoinId: needsCoin(kind) ? draft.goldCoinId : null,
+    };
 
     this.added.emit({
       tenderKind: this.tenderKind(),
-      currency,
-      purity,
-      goldCoinId,
+      currency: asset.currency,
+      purity: asset.purity,
+      goldCoinId: asset.goldCoinId,
       quantity: draft.quantity,
       unitPrice: draft.unitPrice,
       instalments: card ? draft.instalments : null,
@@ -267,9 +223,10 @@ export class TenderDialog {
       commissionBearer: card && draft.commissionRate !== null ? draft.commissionBearer : null,
       bankAccountId: this.needsBank() ? draft.bankAccountId : null,
       description: draft.description || null,
-      label: this.namer.label({ kind, currency, purity, goldCoinId, assetKey: '' }),
+      label: this.namer.label(asset),
     });
 
     this.visible.set(false);
+    return undefined;
   }
 }
