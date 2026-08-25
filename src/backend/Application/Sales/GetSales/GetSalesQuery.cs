@@ -61,7 +61,7 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
                 d.PureGoldIn,
                 d.SellerFullName
             ))
-            .PageByAsync(request);
+            .PageByAsync(request, cancellationToken);
 
         return Result.Success(page);
     }

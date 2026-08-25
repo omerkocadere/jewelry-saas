@@ -1,7 +1,6 @@
-import { HttpContext } from '@angular/common/http';
 import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
 import type { AiStudioJobDto, AiStudioJobStatus } from '@core/api/models';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { exhaustMap, Observable, retry, takeWhile, timer } from 'rxjs';
 
 /** Minimum wait before the first poll — AI jobs always take several seconds, so polling at t=0 is a guaranteed wasted request. */
@@ -46,5 +45,5 @@ export function pollJobUntilTerminal$(
  * The error still reaches the subscriber, which is expected to ignore it.
  */
 export function activeJob$(client: AiStudioService): Observable<AiStudioJobDto | void> {
-  return client.getActiveJob({ context: new HttpContext().set(SUPPRESS_ERRORS, 'all') });
+  return client.getActiveJob(suppressErrors());
 }

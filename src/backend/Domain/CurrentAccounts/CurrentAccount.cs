@@ -23,9 +23,13 @@ public sealed class CurrentAccount : FullAuditableEntity<int>, ITenantEntity
     public Customer? Customer { get; set; }
 
     /// <summary>
-    /// Most the customer may owe before the counter warns. <c>null</c> — the default — means no
-    /// ceiling.
+    /// Most the customer may owe before the shop flags them as over the line. <c>null</c> — the
+    /// default — means no ceiling.
     /// </summary>
+    /// <remarks>
+    /// Advisory, deliberately: the balances list badges the accounts past it, and nothing blocks a
+    /// sale over it — the jeweler at the counter knows things the limit does not.
+    /// </remarks>
     public decimal? CreditLimit { get; private set; }
 
     /// <summary>
@@ -74,8 +78,9 @@ public sealed class CurrentAccount : FullAuditableEntity<int>, ITenantEntity
     /// their limit.
     /// </summary>
     /// <remarks>
-    /// <para>Asked about the balance a sale <i>would</i> produce, not the one that already exists —
-    /// the limit is there to be checked before the goods leave the counter.</para>
+    /// <para>Takes the balance to test rather than reading one, so a caller may ask about the
+    /// balance an entry <i>would</i> produce as easily as the one that exists. Either way the answer
+    /// is a flag, not a block — see <see cref="CreditLimit"/>.</para>
     ///
     /// <para>The limit is a ceiling the customer may reach, not one they must stay under, and a
     /// credit balance (the shop owing them) can never exceed it — there is no risk in that

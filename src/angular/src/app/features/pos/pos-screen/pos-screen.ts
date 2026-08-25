@@ -3,11 +3,13 @@ import { Component, computed, effect, inject, signal, untracked, LOCALE_ID } fro
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { lastValueFrom } from 'rxjs';
+import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import { CustomersService } from '@core/api/customers/customers.service';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import { ProductsService } from '@core/api/products/products.service';
 import { SalesService } from '@core/api/sales/sales.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
+import { suppressErrors } from '@core/interceptors';
 import type {
   CompleteSaleDocumentCommand,
   SettlementUnit,
@@ -21,7 +23,14 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { PhonePipe } from '@shared/phone';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
-import { balanceToneClass, formatMoney, SettlementPipe } from '@shared/money';
+import {
+  balanceToneClass,
+  exceedsCreditLimit,
+  formatGrams,
+  formatMoney,
+  isMetalUnit,
+  SettlementPipe,
+} from '@shared/money';
 import {
   GIVEN_VALUABLE_KINDS,
   GoldCoinCatalog,
@@ -107,6 +116,7 @@ export class PosScreen {
   private readonly vaultsApi = inject(VaultsService);
   private readonly productsApi = inject(ProductsService);
   private readonly customersApi = inject(CustomersService);
+  private readonly currentAccountsApi = inject(CurrentAccountsService);
   private readonly salesApi = inject(SalesService);
   private readonly exchangeRates = inject(ExchangeRatesService);
   private readonly toast = inject(ToastHelper);
@@ -205,9 +215,11 @@ export class PosScreen {
   }
 
   // ── The drawer everything moves through ──────────────────────────────
+  // Toast suppressed: the template shows this failure inline, and without this the same failure
+  // would hit the seller twice.
   private readonly vaultsResource = rxResource({
     params: () => ({}),
-    stream: () => this.vaultsApi.getMyVaults(),
+    stream: () => this.vaultsApi.getMyVaults(suppressErrors()),
   });
 
   /**
@@ -362,6 +374,57 @@ export class PosScreen {
   protected clearCustomer(): void {
     this.draft.customerId.set(null);
     this.draft.customerName.set(null);
+  }
+
+  /**
+   * The picked customer's limit and open balances — asked the moment a name goes on the fiş, so the
+   * answer is on screen before the residual is agreed out loud. Not suppressed: this fetch has no
+   * inline error state, so the toast is its only report, and {@link creditWarning} simply stays
+   * silent.
+   */
+  private readonly creditStanding = rxResource({
+    params: () => {
+      const id = this.draft.customerId();
+
+      return id === null ? undefined : { id };
+    },
+    stream: ({ params }) => this.currentAccountsApi.getCreditStanding(params.id),
+  });
+
+  /**
+   * A flag, not a block — the balances list's own rule ({@link exceedsCreditLimit}), asked
+   * prospectively: the balance this fiş would leave, against the customer's limit in the residual's
+   * own unit.
+   *
+   * <p>Null whenever there is no answer: no debt on this fiş, the limit kept in a different unit,
+   * the gram rate not in yet, or the standing fetch failed. A warning that cannot be computed must
+   * never block the sale, which is also why `canComplete` does not read it.</p>
+   */
+  protected readonly creditWarning = computed(() => {
+    if (this.draft.currentAccountAmount() <= 0 || !this.creditStanding.hasValue()) return null;
+
+    const { creditLimit, creditLimitUnit, balances } = this.creditStanding.value();
+    const unit: SettlementUnit = this.draft.currentAccountUnit() ?? this.draft.currency();
+    const residual = isMetalUnit(unit) ? this.residualInGrams() : this.draft.currentAccountAmount();
+
+    if (creditLimit == null || residual === null) return null;
+
+    const balance = balances.find((b) => b.unit === unit)?.balance ?? 0;
+    const prospective = balance + residual;
+
+    if (!exceedsCreditLimit(creditLimit, creditLimitUnit, unit, prospective)) return null;
+
+    return {
+      prospective: this.settlementLabel(prospective, unit),
+      limit: this.settlementLabel(creditLimit, unit),
+    };
+  });
+
+  /** The same spelling `SettlementPipe` prints — the warning must read like the figures around it. */
+  private settlementLabel(value: number, unit: SettlementUnit): string {
+    return isMetalUnit(unit)
+      ? `${formatGrams(value, this.locale)} gr`
+      : formatMoney(value, this.locale, unit);
   }
 
   /**

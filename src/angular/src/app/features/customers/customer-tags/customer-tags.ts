@@ -4,6 +4,7 @@ import { form, maxLength } from '@angular/forms/signals';
 import { CustomerTagsService } from '@core/api/customer-tags/customer-tags.service';
 import type { CustomerTagDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
@@ -49,9 +50,11 @@ export class CustomerTags {
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
+  // Toast suppressed: the template shows a failure inline, and without this the same failure would
+  // hit the user twice.
   private readonly resource = rxResource({
     params: () => ({}),
-    stream: () => this.api.getCustomerTags(),
+    stream: () => this.api.getCustomerTags(suppressErrors()),
   });
 
   protected readonly tags = valueOr(this.resource, []);

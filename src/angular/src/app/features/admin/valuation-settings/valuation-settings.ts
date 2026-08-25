@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import type { CoinMarginDto, ScrapRateDto } from '@core/api/models';
 import { ValuationSettingsService } from '@core/api/valuation-settings/valuation-settings.service';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { LoadError, PageHeader } from '@shared/ui';
@@ -42,9 +43,11 @@ export class ValuationSettings {
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
+  // Toast suppressed: the template shows a failure inline, and without this the same failure would
+  // hit the user twice.
   private readonly resource = rxResource({
     params: () => ({}),
-    stream: () => this.api.getValuationSettings(),
+    stream: () => this.api.getValuationSettings(suppressErrors()),
   });
 
   /**
@@ -90,8 +93,12 @@ export class ValuationSettings {
   protected readonly unquotedCoins = computed(() => this.coinMargins().filter((m) => !m.isQuoted));
 
   /** Gold and silver are two trades; a shop that buys neither should not scroll past the other. */
-  protected readonly goldRates = computed(() => this.scrapRates().filter((r) => !this.isSilver(r.purity)));
-  protected readonly silverRates = computed(() => this.scrapRates().filter((r) => this.isSilver(r.purity)));
+  protected readonly goldRates = computed(() =>
+    this.scrapRates().filter((r) => !this.isSilver(r.purity)),
+  );
+  protected readonly silverRates = computed(() =>
+    this.scrapRates().filter((r) => this.isSilver(r.purity)),
+  );
 
   /** `925` and friends are silver; everything at or under 24 is a gold karat. */
   private isSilver(purity: string): boolean {

@@ -161,9 +161,10 @@ than checking modules inside a handler. Status (`Active`/`Overdue`/`Suspended`/`
 ## Conventions
 
 - **Entities** PascalCase singular (`Product`); **DTOs** suffixed by purpose (`ProductDto`, `CreateProductRequest`).
-- **Decimal precision:** `HasPrecision(18, 2)` for prices, `(9, 2)` for gram weights — a jeweler's
-  scale reads 2 decimals, **never 3**. Computed pure-metal grams may be rounded to 3 in memory, but
-  stored weight columns are always `(9, 2)`. **Strings:** init `= string.Empty;` or configure in EF.
+- **Decimal precision:** `HasPrecision(18, 2)` for prices, `(9, 2)` for weighed grams — a jeweler's
+  scale reads 2 decimals, **never 3**. Computed fine-metal grams are the one carve-out: a product of
+  weight and fineness, not something anyone weighed, stored `(12, 3)` (`SaleDocument.PureGoldOut` is
+  the reference). **Strings:** init `= string.Empty;` or configure in EF.
 - **Indexes:** never add a standalone `HasIndex(e => e.TenantId)` — `ApplicationDbContext` creates it
   already. Do add explicit unique/composite indexes, e.g. `HasIndex(...).HasFilter("[Status] = 1").IsUnique()`.
 - **Enum default:** with `HasDefaultValue(MyEnum.NonZero)`, also call `.HasSentinel(MyEnum.NonZero)`

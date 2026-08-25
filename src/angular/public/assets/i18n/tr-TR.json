@@ -1511,6 +1511,7 @@
   "sale.complete": "Fişi tamamla",
   "sale.completed": "Fiş kesildi",
   "sale.customerOwes": "Müşteri borçlu",
+  "sale.creditLimitWarning": "Kredi limiti aşılıyor: borç {{prospective}} olacak (limit {{limit}})",
   "sale.customerRequired": "Tamamı tahsil edilmedi — müşteri seçilmesi gerekir",
   "sale.documentNo": "Fiş No",
   "sale.findCustomer": "Müşteri ara",

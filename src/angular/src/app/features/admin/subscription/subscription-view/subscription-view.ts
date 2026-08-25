@@ -1,5 +1,4 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -33,7 +32,7 @@ import { SubscriptionPlansService } from '@core/api/subscription-plans/subscript
 import { SubscriptionsService } from '@core/api/subscriptions/subscriptions.service';
 import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { CreditBalanceCard } from '@features/admin/subscription/subscription-view/credit-balance-card/credit-balance-card';
@@ -222,9 +221,7 @@ export class SubscriptionView {
     // Suppress the interceptor's auto-toast — the template surfaces the failure inline via
     // loadError() (frontend.md § API & Errors).
     stream: ({ params: tenantId }) =>
-      this.client.getSubscriptionByTenant(tenantId, {
-        context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
-      }),
+      this.client.getSubscriptionByTenant(tenantId, suppressErrors()),
   });
 
   // Available plans (DB-driven). SuperAdmin-only endpoint, so nobody else asks.

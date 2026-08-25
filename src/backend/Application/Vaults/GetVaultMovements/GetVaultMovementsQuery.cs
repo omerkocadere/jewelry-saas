@@ -70,7 +70,7 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
                 m.Description,
                 m.ActorFullName
             ))
-            .PageByAsync(request);
+            .PageByAsync(request, cancellationToken);
 
         // AssetKey is a switch over the four columns — computable in SQL only as a CASE chain nobody
         // would keep in step with ValuableRef. Filled after materialisation, from the one implementation.

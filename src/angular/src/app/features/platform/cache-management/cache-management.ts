@@ -1,11 +1,10 @@
-import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { CacheManagementService } from '@core/api/cache-management/cache-management.service';
 import type { CacheTagInfo } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -51,7 +50,7 @@ export class CacheManagement {
    * without it the same failure would hit the user twice, as a global toast and as the inline message.
    */
   readonly tagsResource = rxResource({
-    stream: () => this.api.getTags({ context: new HttpContext().set(SUPPRESS_ERRORS, 'all') }),
+    stream: () => this.api.getTags(suppressErrors()),
   });
 
   /**

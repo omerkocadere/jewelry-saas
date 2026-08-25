@@ -73,7 +73,7 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
                     .ToList(),
                 LastMovementAt = a.Entries.Max(e => (DateTimeOffset?)e.OccurredAt),
             })
-            .PageByAsync(request);
+            .PageByAsync(request, cancellationToken);
 
         // Only for the page in hand. Ageing needs every movement behind a balance, and a tenant-wide
         // fetch would drag years of ledger through memory to draw fifty rows. Skipped outright on an

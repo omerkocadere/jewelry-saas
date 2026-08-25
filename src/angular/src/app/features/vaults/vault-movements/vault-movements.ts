@@ -4,6 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import type { GetMovementsParams, VaultMovementDto } from '@core/api/models';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { EmptyState, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
@@ -51,7 +52,10 @@ export class VaultMovements {
     this.movements.withInfiniteScroll().connectSource({
       criteria: computed(() => ({ vaultId: this.id() })),
       params: (_, page): GetMovementsParams => ({ ...page }),
-      fetch: (params) => this.api.getMovements(this.id(), params),
+      // Suppressed because the template renders the failure inline — otherwise one failed page
+      // reaches the user twice. The header's summary fetch is NOT suppressed: it has no inline
+      // error state, so the toast is its only report.
+      fetch: (params) => this.api.getMovements(this.id(), params, suppressErrors()),
     });
   }
 

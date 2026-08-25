@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import type { DisplayCurrency, ValuableRefDto } from '@core/api/models';
 import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
@@ -89,9 +90,11 @@ export class SaleDetail {
   /** From the route. `numberAttribute` because a route param arrives as a string. */
   readonly id = input.required({ transform: numberAttribute });
 
+  // Toast suppressed: the template shows a failure inline, and without this the same failure would
+  // hit the user twice.
   private readonly resource = rxResource({
     params: () => ({ id: this.id() }),
-    stream: ({ params }) => this.api.getSaleById(params.id),
+    stream: ({ params }) => this.api.getSaleById(params.id, suppressErrors()),
   });
 
   protected readonly sale = valueOr(this.resource, null);
@@ -297,5 +300,4 @@ export class SaleDetail {
       onSuccess: () => this.resource.reload(),
     });
   }
-
 }

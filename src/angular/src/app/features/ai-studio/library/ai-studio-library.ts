@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
@@ -9,7 +8,7 @@ import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai
 import type { AiStudioLibraryItemDto, GetLibraryParams, ProductSearchDto } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, InfiniteScroll, TableState, ToastHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
@@ -372,10 +371,7 @@ export class AiStudioLibrary {
         }),
         // Toast suppressed: the grid renders this failure inline as a <p-message>, so without it one
         // failed page hits the user twice.
-        fetch: (params) =>
-          this.client.getLibrary(params, {
-            context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
-          }),
+        fetch: (params) => this.client.getLibrary(params, suppressErrors()),
       });
   }
 

@@ -3,6 +3,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import type { BankAccountDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
@@ -40,9 +41,11 @@ export class BankAccounts {
   private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
 
+  // Toast suppressed: the template shows a failure inline, and without this the same failure would
+  // hit the user twice.
   private readonly resource = rxResource({
     params: () => ({}),
-    stream: () => this.api.getBankAccounts(),
+    stream: () => this.api.getBankAccounts(suppressErrors()),
   });
 
   protected readonly accounts = valueOr(this.resource, []);

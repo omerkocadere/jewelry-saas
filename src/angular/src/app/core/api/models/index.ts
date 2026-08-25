@@ -78,6 +78,7 @@ export * from './currentAccountStatementDto';
 export * from './customer360Dto';
 export * from './customerBalanceFilter';
 export * from './customerBalanceRowDto';
+export * from './customerCreditStandingDto';
 export * from './customerDto';
 export * from './customerListItemDto';
 export * from './customerMeasurementDto';

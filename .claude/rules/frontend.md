@@ -172,10 +172,18 @@ wrong, fix the OpenAPI document — never re-declare the shape here; `Api/Extens
 owns it.
 
 **A 400 that names fields is toasted**, flattened into one line, unless the caller claims it via
-**`SUPPRESS_ERRORS`** (`@core/interceptors/http-context`). One token, not two booleans, because the
-levels are a scale: **`'fields'`** silences that toast alone (a 500 keeps its dialog) and is what
-`submitToApi` sets; **`'all'`** silences dialogs too, for a call whose failure is an expected answer
-like the startup session probe's 401.
+**`suppressErrors()`** (`@core/interceptors`) — never a hand-built `HttpContext`. One scale, not two
+booleans: **`'fields'`** silences that toast alone (a 500 keeps its dialog) and is what `submitToApi`
+sets; **`'all'`** — the helper's default — silences dialogs too, for a call whose failure is an
+expected answer like the startup session probe's 401.
+
+**Who claims a failure is a rule, not a taste.** The global interceptor is the default reporter —
+never write error plumbing just to get a toast. But a request whose failure the screen already shows
+(an `<app-load-error>` with its retry, a lookup where "not found" is the answer) passes
+`suppressErrors()` on the call, or one failure hits the user twice: panel plus toast. A second
+resource on the same screen with no inline error state passes nothing — the toast is its only
+report. This omission slipped through review four times; re-check it whenever a template gains an
+`<app-load-error>`.
 
 ## Forms
 

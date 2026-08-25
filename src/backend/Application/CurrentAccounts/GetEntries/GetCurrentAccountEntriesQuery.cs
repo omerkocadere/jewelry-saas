@@ -59,7 +59,7 @@ internal sealed class GetCurrentAccountEntriesQueryHandler(IApplicationDbContext
                 e.Description,
                 e.ActorFullName
             ))
-            .PageByAsync(request);
+            .PageByAsync(request, cancellationToken);
 
         return Result.Success(page);
     }

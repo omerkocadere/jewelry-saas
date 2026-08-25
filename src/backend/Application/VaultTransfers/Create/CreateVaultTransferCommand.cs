@@ -206,7 +206,18 @@ internal sealed class CreateVaultTransferCommandHandler(
 
         context.Notifications.AddRange(rows);
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A drawer balance's RowVersion moved — someone else worked one of these drawers in the
+            // same instant, and this write lost the race. Retryable and never merged: the quantity
+            // this handler read is stale, and merging would invent metal. The failure also rolls the
+            // transfer row back, so no header survives without the movements that explain it.
+            return Result.Failure<(int, List<Notification>, string, NotificationType)>(VaultErrors.BalanceChanged);
+        }
 
         return Result.Success((transfer.Id, rows, payload, type));
     }

@@ -30,7 +30,10 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         // Customer lists page newest-first; index-ordered Top-N, mirroring Product/TransferRequest.
         builder.HasIndex(c => new { c.TenantId, c.Created });
 
-        // Cascade: the account exists only for this customer and is soft-deleted with it.
+        // Restrict, deliberately not Cascade: the account fronts a financial ledger, and no hard
+        // delete of a customer card may take it along silently. Customer deletion is soft —
+        // DeleteCustomerCommand refuses while any balance is open — so this FK exists to stop the
+        // one path that bypasses that guard, a raw hard delete, from reaching the books.
         builder
             .HasOne(c => c.CurrentAccount)
             .WithOne(a => a.Customer)

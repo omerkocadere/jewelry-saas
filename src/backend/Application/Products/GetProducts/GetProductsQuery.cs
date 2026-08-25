@@ -156,7 +156,7 @@ internal sealed class GetProductsQueryHandler(
             query = filteredQuery.OrderBy(orderByClause);
         }
 
-        var paginatedProducts = await query.ProjectToPagedAsync<ProductSummaryDto>(request);
+        var paginatedProducts = await query.ProjectToPagedAsync<ProductSummaryDto>(request, cancellationToken);
 
         // SoldByUserId rides along so the seller snapshot can be marked too — one query for all three.
         var userNames = await context.Users.ResolveAsync(

@@ -65,14 +65,40 @@ public static class QueryableExtensions
     // Applies pagination with AsNoTracking for better performance
     public static Task<PaginatedList<TEntity>> PageByAsync<TEntity>(
         this IQueryable<TEntity> query,
-        QueryParamsBase pagingParams
+        QueryParamsBase pagingParams,
+        CancellationToken cancellationToken = default
     )
         where TEntity : class
     {
         return PaginatedList<TEntity>.CreateAsync(
             query.AsNoTracking(),
             pagingParams.PageNumberValue,
-            pagingParams.PageSizeValue
+            pagingParams.PageSizeValue,
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// Pages <paramref name="query"/> but counts <paramref name="countedOn"/> — for a projection
+    /// whose per-row subqueries would make the COUNT pay for data nobody reads. Hand it the filtered
+    /// entity query the projection was built from; the page itself still comes from the projection.
+    /// </summary>
+    public static async Task<PaginatedList<TDto>> PageByAsync<TDto, TSource>(
+        this IQueryable<TDto> query,
+        QueryParamsBase pagingParams,
+        IQueryable<TSource> countedOn,
+        CancellationToken cancellationToken = default
+    )
+        where TDto : class
+    {
+        var totalCount = await countedOn.CountAsync(cancellationToken);
+
+        return await PaginatedList<TDto>.CreateAsync(
+            query.AsNoTracking(),
+            totalCount,
+            pagingParams.PageNumberValue,
+            pagingParams.PageSizeValue,
+            cancellationToken
         );
     }
 
@@ -90,7 +116,8 @@ public static class QueryableExtensions
     // Note: Uses non-generic IQueryable to allow single type parameter inference (like ProjectToListAsync)
     public static Task<PaginatedList<TDestination>> ProjectToPagedAsync<TDestination>(
         this IQueryable queryable,
-        QueryParamsBase pagingParams
+        QueryParamsBase pagingParams,
+        CancellationToken cancellationToken = default
     )
         where TDestination : class
     {
@@ -98,7 +125,8 @@ public static class QueryableExtensions
         return PaginatedList<TDestination>.CreateAsync(
             projectedQuery,
             pagingParams.PageNumberValue,
-            pagingParams.PageSizeValue
+            pagingParams.PageSizeValue,
+            cancellationToken
         );
     }
 

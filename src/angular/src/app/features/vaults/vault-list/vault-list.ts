@@ -5,6 +5,7 @@ import { VaultsService } from '@core/api/vaults/vaults.service';
 import type { GetVaultsParams, VaultDto } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
@@ -86,7 +87,9 @@ export class VaultList {
           IsActive: f.isActive ?? undefined,
           SearchTerm: f.searchTerm || undefined,
         }),
-        fetch: (params) => this.api.getVaults(params),
+        // Suppressed because the template renders the failure inline — otherwise one failed page
+        // reaches the user twice.
+        fetch: (params) => this.api.getVaults(params, suppressErrors()),
       });
   }
 

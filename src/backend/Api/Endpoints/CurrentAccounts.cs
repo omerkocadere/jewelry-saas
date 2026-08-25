@@ -1,6 +1,7 @@
 ﻿using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.CurrentAccounts.Export;
 using KuyumSmart.Application.CurrentAccounts.GetBalances;
+using KuyumSmart.Application.CurrentAccounts.GetCreditStanding;
 using KuyumSmart.Application.CurrentAccounts.GetEntries;
 using KuyumSmart.Application.CurrentAccounts.GetStatement;
 using KuyumSmart.Application.CurrentAccounts.PostEntry;
@@ -37,6 +38,11 @@ public sealed class CurrentAccounts : IEndpointGroup
             .Produces<CurrentAccountStatementDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        reads
+            .MapGet(GetCreditStanding, "{customerId:int}/credit-standing")
+            .Produces<CustomerCreditStandingDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         // The same page the screen shows, as a file. A read, so the same policy: the customer asking
         // for their ekstre is standing at the counter, not waiting for an admin.
         reads
@@ -67,6 +73,16 @@ public sealed class CurrentAccounts : IEndpointGroup
 
     [EndpointSummary("One customer's ledger movements")]
     private static async Task<IResult> GetEntries([AsParameters] GetCurrentAccountEntriesQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("One customer's risk position: credit limit and open balances")]
+    private static async Task<IResult> GetCreditStanding(
+        [AsParameters] GetCustomerCreditStandingQuery query,
+        ISender sender
+    )
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);

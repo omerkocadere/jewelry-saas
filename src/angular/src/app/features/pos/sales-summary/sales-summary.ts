@@ -6,6 +6,7 @@ import { SalesService } from '@core/api/sales/sales.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
@@ -75,14 +76,20 @@ export class SalesSummary {
     valueOr(this.vaultResource, [])().map((v) => ({ value: v.id, label: v.name })),
   );
 
+  // Toast suppressed: the template shows a failure inline, and without this the same failure would
+  // hit the user twice. The options fetch above is NOT suppressed — it has no inline error state,
+  // so the toast is its only report.
   private readonly resource = rxResource({
     params: () => this.criteria(),
     stream: ({ params }) =>
-      this.api.getSummary({
-        VaultId: params.vaultId ?? undefined,
-        From: formatDay(params.from),
-        To: formatDay(params.to),
-      } satisfies GetSummaryParams),
+      this.api.getSummary(
+        {
+          VaultId: params.vaultId ?? undefined,
+          From: formatDay(params.from),
+          To: formatDay(params.to),
+        } satisfies GetSummaryParams,
+        suppressErrors(),
+      ),
   });
 
   protected readonly summary = valueOr(this.resource, null);

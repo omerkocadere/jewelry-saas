@@ -44,7 +44,7 @@ internal sealed class GetVaultsQueryHandler(IApplicationDbContext context)
                 v.IsActive,
                 v.AssignedUsers.Count
             ))
-            .PageByAsync(request);
+            .PageByAsync(request, cancellationToken);
 
         return Result.Success(page);
     }

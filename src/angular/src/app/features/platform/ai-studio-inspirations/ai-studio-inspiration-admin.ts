@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import { computed, inject, linkedSignal, signal, Component, LOCALE_ID } from '@angular/core';
 import { form, maxLength, min } from '@angular/forms/signals';
 import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai-studio-inspirations.service';
@@ -7,7 +6,7 @@ import type {
   GetInspirationsForCurationParams,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import {
@@ -97,10 +96,7 @@ export class AiStudioInspirationAdmin {
       params: (f, page): GetInspirationsForCurationParams => ({ ...page, IsActive: f.isActive }),
       // Suppressed because the template renders the failure inline — otherwise one failed page
       // reaches the curator twice.
-      fetch: (params) =>
-        this.api.getInspirationsForCuration(params, {
-          context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
-        }),
+      fetch: (params) => this.api.getInspirationsForCuration(params, suppressErrors()),
     });
   }
 

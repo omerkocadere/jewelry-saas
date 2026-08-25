@@ -12,6 +12,7 @@ import type {
 } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
@@ -90,7 +91,9 @@ export class InventoryScanList {
         Statuses: f.statuses?.length ? f.statuses : undefined,
         ScannedByUserIds: f.scannedByUserIds?.length ? f.scannedByUserIds : undefined,
       }),
-      fetch: (params) => this.api.getInventoryStockList(params),
+      // Suppressed because the template renders the failure inline — otherwise one failed page
+      // reaches the user twice.
+      fetch: (params) => this.api.getInventoryStockList(params, suppressErrors()),
     });
   }
 

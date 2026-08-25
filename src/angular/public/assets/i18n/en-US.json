@@ -1511,6 +1511,7 @@
   "sale.complete": "Complete document",
   "sale.completed": "Document completed",
   "sale.customerOwes": "The customer owes",
+  "sale.creditLimitWarning": "Credit limit exceeded: balance would reach {{prospective}} (limit {{limit}})",
   "sale.customerRequired": "Not settled in full — a customer must be named",
   "sale.documentNo": "Document No",
   "sale.findCustomer": "Find a customer",

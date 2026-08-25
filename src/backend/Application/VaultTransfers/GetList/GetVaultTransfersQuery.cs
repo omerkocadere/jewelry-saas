@@ -76,7 +76,7 @@ internal sealed class GetVaultTransfersQueryHandler(
                 t.Items.Select(i => new VaultTransferLineRow(i.Kind, i.Currency, i.Purity, i.GoldCoinId, i.Quantity))
                     .ToList()
             ))
-            .PageByAsync(request);
+            .PageByAsync(request, cancellationToken);
 
         var mapped = await VaultTransferMapper.MapAsync(page.Items, context, coinCatalog, cancellationToken);
 

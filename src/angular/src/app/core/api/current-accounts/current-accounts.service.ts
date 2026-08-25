@@ -14,6 +14,7 @@ import { Observable } from 'rxjs';
 
 import type {
   CurrentAccountStatementDto,
+  CustomerCreditStandingDto,
   ExportStatementParams,
   GetBalancesParams,
   GetEntriesParams,
@@ -313,6 +314,44 @@ export class CurrentAccountsService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,
+    });
+  }
+  /**
+   * @summary One customer's risk position: credit limit and open balances
+   */
+  getCreditStanding<TData = CustomerCreditStandingDto>(
+    customerId: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getCreditStanding<TData = CustomerCreditStandingDto>(
+    customerId: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getCreditStanding<TData = CustomerCreditStandingDto>(
+    customerId: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getCreditStanding<TData = CustomerCreditStandingDto>(
+    customerId: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/credit-standing`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/credit-standing`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/credit-standing`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
     });
   }
   /**

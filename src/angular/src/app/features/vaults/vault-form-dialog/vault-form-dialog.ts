@@ -1,16 +1,7 @@
-import {
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  linkedSignal,
-  model,
-  output,
-  signal,
-} from '@angular/core';
-import { form, maxLength, required } from '@angular/forms/signals';
+import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
+import { form, maxLength } from '@angular/forms/signals';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { valueOr } from '@core/utils/resource-value';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type { CreateVaultCommand, UpdateVaultCommand, VaultDto } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
@@ -92,16 +83,26 @@ export class VaultFormDialog {
     stream: ({ params }) => this.api.getVaultUsers(params.id),
   });
 
-  protected readonly assignedUserIds = signal<number[]>([]);
+  /** Who is on the drawer as the server last said — `undefined` while loading, and after a failed
+   *  fetch. `valueOr`, never a bare `value()`: reading an errored resource throws. */
+  private readonly assignedFromServer = valueOr(this.assignedResource, undefined);
 
-  constructor() {
-    // Seeded from the fetch rather than from `linkedSignal`, because the source is a request that
-    // resolves after the dialog is already open — a linked signal would seed once, from empty.
-    effect(() => {
-      const assigned = this.assignedResource.value();
-      this.assignedUserIds.set(assigned?.map((u) => u.userId) ?? []);
-    });
-  }
+  /**
+   * Seeded from the fetch, writable by the multiselect in between. A linked signal recomputes with
+   * its source, so the request resolving after the dialog is already open reseeds it — and closing
+   * the dialog (params back to `undefined`) resets it to empty for the next open.
+   */
+  protected readonly assignedUserIds = linkedSignal(
+    () => this.assignedFromServer()?.map((u) => u.userId) ?? [],
+  );
+
+  /**
+   * Editing an existing drawer before its staff list has landed — or after that fetch failed.
+   * Saving then would write an empty list over whoever is on the drawer, so the footer's submit
+   * waits on it. The failure itself is the global toast's to report: this dialog shows no inline
+   * error, and reopening retries the fetch.
+   */
+  protected readonly staffPending = computed(() => this.isEdit() && !this.assignedResource.hasValue());
 
   private readonly draft = linkedSignal({
     source: () => ({ vault: this.vault(), open: this.visible() }),
@@ -121,7 +122,7 @@ export class VaultFormDialog {
       maxLength(path.name, 100);
       maxLength(path.code, 20);
       maxLength(path.description, 500);
-      required(path.storeId);
+      requiredWhenTouched(path.storeId);
     },
     {
       submission: {

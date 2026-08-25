@@ -14,11 +14,33 @@ public class PaginatedList<T>(IReadOnlyCollection<T> items, int totalCount, int 
     public PaginatedList<TResult> Map<TResult>(Func<T, TResult> mapper) =>
         new([.. Items.Select(mapper)], TotalCount, PageNumber, PageSize);
 
-    public static async Task<PaginatedList<T>> CreateAsync(IQueryable<T> source, int pageNumber, int pageSize)
+    public static async Task<PaginatedList<T>> CreateAsync(
+        IQueryable<T> source,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default
+    )
     {
-        var count = await source.CountAsync();
-        var items = await source.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync();
+        var count = await source.CountAsync(cancellationToken);
 
-        return new PaginatedList<T>(items, count, pageNumber, pageSize);
+        return await CreateAsync(source, count, pageNumber, pageSize, cancellationToken);
+    }
+
+    /// <summary>
+    /// The overload for a caller that has already counted — on a cheaper query than
+    /// <paramref name="source"/>, typically the entity query behind a projection whose per-row
+    /// subqueries a COUNT has no reason to pay for.
+    /// </summary>
+    public static async Task<PaginatedList<T>> CreateAsync(
+        IQueryable<T> source,
+        int totalCount,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var items = await source.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+
+        return new PaginatedList<T>(items, totalCount, pageNumber, pageSize);
     }
 }

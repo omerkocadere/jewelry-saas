@@ -12,6 +12,7 @@ import type {
   GetCustomersParams,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
@@ -149,7 +150,9 @@ export class CustomerList {
           BalanceState: f.balanceState,
           MarketingConsent: f.marketingConsent,
         }),
-        fetch: (params) => this.api.getCustomers(params),
+        // Suppressed because the template renders the failure inline — otherwise one failed page
+        // reaches the user twice.
+        fetch: (params) => this.api.getCustomers(params, suppressErrors()),
       });
   }
 

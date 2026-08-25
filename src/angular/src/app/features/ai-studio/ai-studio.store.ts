@@ -1,10 +1,9 @@
-import { HttpContext } from '@angular/common/http';
 import { computed, DestroyRef, inject, signal, Service } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { AiStudioCreditsService } from '@core/api/ai-studio-credits/ai-studio-credits.service';
 import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
 import type { AiStudioChannel, AiStudioJobDto } from '@core/api/models';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { map, Observable, Subscription, tap } from 'rxjs';
 import { AiStudioDirectionCatalog } from './ai-studio-direction-catalog';
 import { activeJob$, pollJobUntilTerminal$ } from './job-polling';
@@ -81,8 +80,7 @@ export class AiStudioStore {
   // Toast suppressed on the same contract as the direction catalog: the create page renders this failure
   // inline off `channelsError`, so without it one failed request hits the user twice.
   private readonly catalogResource = rxResource({
-    stream: () =>
-      this.jobs.getRenderCatalog({ context: new HttpContext().set(SUPPRESS_ERRORS, 'all') }),
+    stream: () => this.jobs.getRenderCatalog(suppressErrors()),
   });
 
   /** The loaded catalog, or undefined. GUARDED: reading the value of an errored resource throws, and the

@@ -29,7 +29,7 @@ internal sealed class GetCustomerNotesQueryHandler(IApplicationDbContext context
                 n.Created,
                 n.CreatedBy,
             })
-            .PageByAsync(request);
+            .PageByAsync(request, cancellationToken);
 
         // Resolved after paging, against a user query that lifts the soft-delete filter: a note whose
         // author has since left the shop still has to say who wrote it.

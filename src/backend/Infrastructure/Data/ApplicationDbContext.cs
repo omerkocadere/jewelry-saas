@@ -143,9 +143,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     /// made it a rule every new money column had to remember — and the one that forgets does not fail,
     /// it silently takes the provider's default and only differs when a figure needs the precision.</para>
     ///
-    /// <para>Only a default: gram weights stay <c>(9,2)</c> — a jeweler's scale reads two decimals,
-    /// never three — and rates keep their own wider scales. Those are declared at the property, which
-    /// is now what a non-default precision <i>means</i> when you read one.</para>
+    /// <para>Only a default: weighed grams stay <c>(9,2)</c> — a jeweler's scale reads two decimals,
+    /// never three — computed fine-metal grams take <c>(12,3)</c>, being a product of weight and
+    /// fineness rather than something anyone weighed, and rates keep their own wider scales. All
+    /// declared at the property, which is now what a non-default precision <i>means</i> when you
+    /// read one.</para>
     /// </remarks>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

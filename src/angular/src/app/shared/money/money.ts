@@ -214,3 +214,22 @@ export function balanceToneClass(balance: number): string {
   if (balance < 0) return 'text-accent-success';
   return 'text-muted-color';
 }
+
+/**
+ * The frontend spelling of the backend's `CurrentAccount.Exceeds` — one balance against the
+ * customer's risk limit, in one unit.
+ *
+ * <p>A flag, not a block: the POS warns off this and never refuses the sale — the jeweler at the
+ * counter knows things the limit does not. A limit in lira says nothing about gold, so a unit
+ * mismatch is simply "no answer"; and the limit is a ceiling the customer may <i>reach</i>, not one
+ * they must stay under — `&gt;`, never `&gt;=`. Change either rule in both spellings or the badge on
+ * the balances list and the warning at the counter will disagree about the same customer.</p>
+ */
+export function exceedsCreditLimit(
+  creditLimit: number | null | undefined,
+  creditLimitUnit: SettlementUnit | null | undefined,
+  unit: SettlementUnit,
+  balance: number,
+): boolean {
+  return creditLimit != null && creditLimitUnit === unit && balance > creditLimit;
+}

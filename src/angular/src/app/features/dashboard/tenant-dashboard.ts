@@ -1,5 +1,4 @@
 import { formatNumber } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, LOCALE_ID, model } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -7,7 +6,7 @@ import type { SalesReportDto, StoreDto, TenantReportDto } from '@core/api/models
 import { ReportsService } from '@core/api/reports/reports.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { formatGrams } from '@shared/money';
 import {
   ChartCard,
@@ -118,11 +117,7 @@ export class TenantDashboard {
 
   reportResource = rxResource<TenantReportDto, { storeId: number | undefined }>({
     params: () => ({ storeId: this.storeId() }),
-    stream: ({ params }) =>
-      this.api.getTenantReport(
-        { StoreId: params.storeId },
-        { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') },
-      ),
+    stream: ({ params }) => this.api.getTenantReport({ StoreId: params.storeId }, suppressErrors()),
   });
 
   // The sales half. A second resource rather than a wider first one: the two are cached under
@@ -131,11 +126,7 @@ export class TenantDashboard {
   // other on screen.
   salesResource = rxResource<SalesReportDto, { storeId: number | undefined }>({
     params: () => ({ storeId: this.storeId() }),
-    stream: ({ params }) =>
-      this.api.getSalesReport(
-        { StoreId: params.storeId },
-        { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') },
-      ),
+    stream: ({ params }) => this.api.getSalesReport({ StoreId: params.storeId }, suppressErrors()),
   });
 
   // `hasValue()` guard: reading `value()` of an errored resource THROWS (ResourceValueError). The

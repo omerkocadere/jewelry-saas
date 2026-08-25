@@ -53,7 +53,7 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
                 s => s.Participants.Any(p => request.ScannedByUserIds!.Contains(p.UserId))
             )
             .OrderBy(request.OrderBy ?? "Created desc")
-            .ProjectToPagedAsync<InventoryStockReportDto>(request);
+            .ProjectToPagedAsync<InventoryStockReportDto>(request, cancellationToken);
 
         // One query for the whole page's participants, however many each scan has. Resolved here
         // rather than joined in the projection because the user rows carry the soft-delete filter,

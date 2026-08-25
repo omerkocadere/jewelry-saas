@@ -11,12 +11,20 @@ import type {
   SettlementUnit,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
 import { PhonePipe } from '@shared/phone';
-import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader, whatsappUrl } from '@shared/ui';
+import {
+  EmptyState,
+  FilterPanel,
+  InfiniteScrollFooter,
+  LoadError,
+  PageHeader,
+  whatsappUrl,
+} from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { InputText } from 'primeng/inputtext';
@@ -111,7 +119,9 @@ export class BalanceList {
           BalanceState: f.balanceState,
           SearchTerm: f.searchTerm || undefined,
         }),
-        fetch: (params) => this.api.getBalances(params),
+        // Suppressed because the template renders the failure inline — otherwise one failed page
+        // reaches the user twice.
+        fetch: (params) => this.api.getBalances(params, suppressErrors()),
       });
   }
 

@@ -41,7 +41,7 @@ internal sealed class GetCreditLedgerQueryHandler(IApplicationDbContext dbContex
 
         var paged = await query
             .OrderBy(request.OrderBy ?? "Created desc")
-            .ProjectToPagedAsync<CreditTransactionDto>(request);
+            .ProjectToPagedAsync<CreditTransactionDto>(request, cancellationToken);
 
         return paged;
     }

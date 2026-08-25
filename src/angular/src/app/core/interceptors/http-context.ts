@@ -1,4 +1,4 @@
-import { HttpContextToken } from '@angular/common/http';
+import { HttpContext, HttpContextToken } from '@angular/common/http';
 
 /**
  * How much of {@link errorInterceptor}'s default reporting a request opts out of. Ascending
@@ -13,6 +13,25 @@ import { HttpContextToken } from '@angular/common/http';
 export type ErrorSuppression = 'none' | 'fields' | 'all';
 
 export const SUPPRESS_ERRORS = new HttpContextToken<ErrorSuppression>(() => 'none');
+
+/**
+ * The request options for a call whose failure the caller reports itself.
+ *
+ * The division of labour it encodes: the global interceptor is the default reporter for every
+ * failed request — a screen never writes error plumbing just to get a toast. But a request whose
+ * failure the screen already shows — an `<app-load-error>` panel with its retry, a lookup where "not
+ * found" is the answer — claims that failure here, or the user gets it twice: once from the panel,
+ * once from a toast the panel made redundant. Everything without an inline error state passes
+ * nothing and keeps the toast.
+ *
+ * ```ts
+ * stream: () => this.api.getBankAccounts(suppressErrors()),
+ * fetch: (params) => this.api.getCustomers(params, suppressErrors()),
+ * ```
+ */
+export const suppressErrors = (level: Exclude<ErrorSuppression, 'none'> = 'all') => ({
+  context: new HttpContext().set(SUPPRESS_ERRORS, level),
+});
 
 /**
  * How long a request may go **silent** before {@link timeoutInterceptor} fails it. `0` disables it.

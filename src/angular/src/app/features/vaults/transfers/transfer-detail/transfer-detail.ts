@@ -6,6 +6,7 @@ import type { VaultTransferDto } from '@core/api/models';
 import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state/session.store';
 import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
@@ -28,16 +29,7 @@ import { transferSeverity } from '../transfer-status';
  */
 @Component({
   selector: 'app-transfer-detail',
-  imports: [
-    ButtonDirective,
-    DatePipe,
-    GramPipe,
-    LoadError,
-    PageHeader,
-    RouterLink,
-    Skeleton,
-    Tag,
-  ],
+  imports: [ButtonDirective, DatePipe, GramPipe, LoadError, PageHeader, RouterLink, Skeleton, Tag],
   templateUrl: './transfer-detail.html',
 })
 export class TransferDetail {
@@ -52,9 +44,12 @@ export class TransferDetail {
   /** From the route. `numberAttribute` because a route param arrives as a string. */
   readonly id = input.required({ transform: numberAttribute });
 
+  // Toast suppressed: the template shows this failure inline, and without this the same failure
+  // would hit the user twice. The options fetch below is NOT suppressed — it has no inline error
+  // state, so the toast is its only report.
   private readonly resource = rxResource({
     params: () => ({ id: this.id() }),
-    stream: ({ params }) => this.api.getTransfer(params.id),
+    stream: ({ params }) => this.api.getTransfer(params.id, suppressErrors()),
   });
 
   // Names only. Fetched to answer one question — does this user work the receiving drawer — which
@@ -159,9 +154,13 @@ export class TransferDetail {
   }
 
   private async run(call: () => Observable<unknown>, successKey: string): Promise<void> {
-    await runBusy(this.busy, () => lastValueFrom(call()), () => {
-      this.toast.success(this.t(successKey));
-      this.resource.reload();
-    });
+    await runBusy(
+      this.busy,
+      () => lastValueFrom(call()),
+      () => {
+        this.toast.success(this.t(successKey));
+        this.resource.reload();
+      },
+    );
   }
 }

@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type { SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
@@ -75,14 +76,20 @@ export class CustomerStatement {
 
   protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
 
+  // Toast suppressed: the template shows a failure inline, and without this the same failure would
+  // hit the user twice.
   private readonly resource = rxResource({
     params: () => ({ id: this.customerId(), ...this.criteria() }),
     stream: ({ params }) =>
-      this.api.getStatement(params.id, {
-        Unit: params.unit,
-        From: params.from.toISOString(),
-        To: params.to.toISOString(),
-      }),
+      this.api.getStatement(
+        params.id,
+        {
+          Unit: params.unit,
+          From: params.from.toISOString(),
+          To: params.to.toISOString(),
+        },
+        suppressErrors(),
+      ),
   });
 
   protected readonly statement = valueOr(this.resource, null);

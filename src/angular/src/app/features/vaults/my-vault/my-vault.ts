@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type { VaultSummaryDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog } from '@shared/valuables/valuable';
@@ -50,9 +51,11 @@ export class MyVault {
   // then flips.
   private readonly catalog = inject(GoldCoinCatalog);
 
+  // Toast suppressed: the template shows a failure inline, and without this the same failure would
+  // hit the user twice.
   private readonly resource = rxResource({
     params: () => ({}),
-    stream: () => this.api.getMyVaults(),
+    stream: () => this.api.getMyVaults(suppressErrors()),
   });
 
   // `hasValue()`, not `value() ?? []`: in Angular 22 `value()` THROWS while the resource is in an

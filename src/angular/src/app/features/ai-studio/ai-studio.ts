@@ -1,5 +1,5 @@
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -23,7 +23,7 @@ import type {
 } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import type { ApiProblem } from '@core/interceptors/error/http-utils';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
@@ -282,10 +282,7 @@ export class AiStudio {
    *  failed request hits the user twice. */
   private readonly productResource = rxResource({
     params: () => this.productContextId() ?? undefined,
-    stream: ({ params }) =>
-      this.productsClient.getProductById(params, {
-        context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
-      }),
+    stream: ({ params }) => this.productsClient.getProductById(params, suppressErrors()),
   });
 
   protected readonly product = computed(() =>
@@ -467,8 +464,7 @@ export class AiStudio {
     params: () => (this.editSeedAsset() ? undefined : (this.editAssetId() ?? undefined)),
     // Suppressed for the same reason as the others here: the stage renders this failure inline off
     // {@link editAssetError}.
-    stream: ({ params }) =>
-      this.aiClient.getAsset(params, { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') }),
+    stream: ({ params }) => this.aiClient.getAsset(params, suppressErrors()),
   });
 
   /** Prefer the in-hand seed (its URL is already cached); the resource only backs the refresh path. */

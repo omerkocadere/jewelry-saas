@@ -326,6 +326,15 @@
         </div>
       }
 
+      <!-- A flag, not a block: the sale still completes — the jeweler at the counter knows things
+           the limit does not. The figures repeat in text what the colour alone may not carry. -->
+      @if (creditWarning(); as warning) {
+        <p class="text-accent-warn text-xs">
+          <i class="pi pi-exclamation-triangle mr-1" aria-hidden="true"></i>
+          {{ t('sale.creditLimitWarning', warning) }}
+        </p>
+      }
+
       @if (needsCustomer()) {
         <p class="text-accent-error text-xs">{{ t('sale.customerRequired') }}</p>
       }

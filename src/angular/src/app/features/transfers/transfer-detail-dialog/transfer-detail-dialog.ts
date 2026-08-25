@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import type { ReviewTransferRequestBody, TransferRequestDetailDto } from '@core/api/models';
 import { TransferRequestsService } from '@core/api/transfer-requests/transfer-requests.service';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore, TransferAlertsStore } from '@core/state';
 import { FileDownloadHelper, ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
@@ -60,9 +61,11 @@ export class TransferDetailDialog {
    * be on screen, and reopening the same row is a real parameter change rather than a no-op that
    * would need `reload()`.
    */
+  // Toast suppressed: the dialog shows a failure inline, and without this the same failure would
+  // hit the user twice.
   private readonly resource = rxResource({
     params: () => (this.visible() ? (this.transferId() ?? undefined) : undefined),
-    stream: ({ params: id }) => this.api.getTransferRequestDetail(id),
+    stream: ({ params: id }) => this.api.getTransferRequestDetail(id, suppressErrors()),
   });
 
   // `hasValue()` and not `?? null`: reading `value()` of an errored resource THROWS
@@ -148,7 +151,9 @@ export class TransferDetailDialog {
   protected readonly exportFn = (): Observable<Blob> =>
     this.api.exportTransferRequest(this.detail()!.id);
 
-  protected readonly exportFileName = timestampedFileName(this.t('export.filePrefix.transferItems'));
+  protected readonly exportFileName = timestampedFileName(
+    this.t('export.filePrefix.transferItems'),
+  );
 
   /**
    * Approve, reject and cancel are one flow: lock the dialog, POST, then toast, refresh the

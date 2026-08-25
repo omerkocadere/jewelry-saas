@@ -1511,6 +1511,7 @@
   "sale.complete": "Beleg abschließen",
   "sale.completed": "Beleg erstellt",
   "sale.customerOwes": "Der Kunde schuldet",
+  "sale.creditLimitWarning": "Kreditlimit überschritten: Saldo würde {{prospective}} erreichen (Limit {{limit}})",
   "sale.customerRequired": "Nicht vollständig beglichen — ein Kunde muss genannt werden",
   "sale.documentNo": "Belegnummer",
   "sale.findCustomer": "Kunde suchen",

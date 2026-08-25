@@ -42,15 +42,10 @@ internal sealed class GetCustomersQueryHandler(IApplicationDbContext context)
             .WhereIf(request.MarketingConsent, c => c.MarketingConsent == request.MarketingConsent!.Value)
             .WhereBalanceState(request.BalanceState);
 
-        // Counted on the entity query, before the per-row subqueries are projected: a COUNT that drags
-        // the balance and tag lookups along with it pays for data nobody reads.
-        var totalCount = await query.CountAsync(cancellationToken);
-
-        var items = await query
+        // `countedOn: query` — the COUNT runs on the entity query, before the per-row subqueries are
+        // projected: one that drags the balance and tag lookups along with it pays for data nobody reads.
+        var page = await query
             .OrderBy(request.OrderBy ?? nameof(Customer.FullName))
-            .Skip((request.PageNumberValue - 1) * request.PageSizeValue)
-            .Take(request.PageSizeValue)
-            .AsNoTracking()
             .Select(c => new CustomerListItemDto(
                 c.Id,
                 c.FullName,
@@ -66,10 +61,8 @@ internal sealed class GetCustomersQueryHandler(IApplicationDbContext context)
                     .ToList(),
                 c.CurrentAccount.Entries.Max(e => (DateTimeOffset?)e.OccurredAt)
             ))
-            .ToListAsync(cancellationToken);
+            .PageByAsync(request, countedOn: query, cancellationToken);
 
-        return Result.Success(
-            new PaginatedList<CustomerListItemDto>(items, totalCount, request.PageNumberValue, request.PageSizeValue)
-        );
+        return Result.Success(page);
     }
 }

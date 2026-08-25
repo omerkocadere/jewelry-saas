@@ -1,5 +1,4 @@
 import { Location } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
@@ -8,7 +7,7 @@ import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai
 import type { AiStudioInspirationDto, GetInspirationsParams } from '@core/api/models';
 import { AiStudioInspirationView } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { ImagePreview, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
@@ -161,10 +160,7 @@ export class AiStudioInspirations {
         }),
         // Toast suppressed — the grid renders the failure inline, so the global handler would hit the
         // user a second time for one failed page.
-        fetch: (params) =>
-          this.client.getInspirations(params, {
-            context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
-          }),
+        fetch: (params) => this.client.getInspirations(params, suppressErrors()),
       });
   }
 

@@ -103,6 +103,14 @@ only in its own unit — a lira cap says nothing about a gold debt — and a cre
 exceed it. `CurrentAccount.Exceeds` is the static form for callers holding the limit as two projected
 columns; the balances list reads fifty accounts at a time and has no reason to materialise them.
 
+**The limit is advisory everywhere — a flag, never a block.** The balances list badges accounts past
+it, and the POS warns prospectively — `GetCustomerCreditStandingQuery` hands the counter the limit
+and open balances the moment a name goes on the fiş, and the frontend's `exceedsCreditLimit`
+(`@shared/money`) is the same rule in its second spelling; change one and the badge and the warning
+disagree about the same customer. Nothing refuses the sale: the jeweler at the counter knows things
+the limit does not, and a warning that cannot be computed (rate not in, fetch failed) stays silent
+rather than blocking.
+
 A `DbUpdateConcurrencyException` becomes 409 `CurrentAccount.Conflict.BalanceChanged`: **retry, do
 not merge** — the balance the caller read is stale.
 

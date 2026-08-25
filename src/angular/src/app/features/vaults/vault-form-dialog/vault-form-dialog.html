@@ -2,6 +2,7 @@
   [(visible)]="visible"
   [title]="isEdit() ? t('vault.edit') : t('vault.create')"
   [busy]="vaultForm().submitting()"
+  [submitDisabled]="staffPending()"
   submitFor="vaultForm"
   [submitLabel]="t('common.save')"
   width="max-w-lg"

@@ -83,7 +83,7 @@ internal sealed class GetVaultCountsQueryHandler(IApplicationDbContext context, 
                     })
                     .FirstOrDefault(),
             })
-            .PageByAsync(request);
+            .PageByAsync(request, cancellationToken);
 
         var names = await context.Users.ResolveAsync(page.Items.Select(i => i.CreatedBy), cancellationToken);
 
