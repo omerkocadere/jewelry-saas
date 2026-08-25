@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
@@ -9,7 +8,7 @@ import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai
 import type { AiStudioLibraryItemDto, GetLibraryParams, ProductSearchDto } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, InfiniteScroll, TableState, ToastHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
@@ -19,6 +18,7 @@ import {
   ImagePreview,
   InfiniteScrollFooter,
   injectTenantUsers,
+  LoadError,
   PageHeader,
   TenantAutocomplete,
   UserFilter,
@@ -60,22 +60,23 @@ const PAGE_SIZE = 24;
   selector: 'app-ai-studio-library',
   imports: [
     AppDialog,
-    RouterLink,
-    SIGNAL_FORM,
+    AutoComplete,
     ButtonModule,
-    PageHeader,
-    FilterPanel,
     Card,
+    FilterPanel,
     ImagePreview,
     InfiniteScroll,
     InfiniteScrollFooter,
+    LoadError,
     Message,
-    Skeleton,
-    AutoComplete,
+    PageHeader,
+    RouterLink,
     SelectModule,
+    SIGNAL_FORM,
+    Skeleton,
     Tag,
-    Tooltip,
     TenantAutocomplete,
+    Tooltip,
     UserFilter,
   ],
   providers: [TableState],
@@ -111,6 +112,18 @@ export class AiStudioLibrary {
   private readonly directionCatalog = inject(AiStudioDirectionCatalog);
   protected readonly directions = this.directionCatalog.directions;
   protected readonly directionsError = this.directionCatalog.error;
+
+  /**
+   * The retry that goes with {@link directionsError}.
+   *
+   * Re-exposed rather than reaching {@link directionCatalog} from the template: Angular 22 templates
+   * see only `protected` and `public` members, so `(retry)="directionCatalog.reload()"` compiled
+   * under `ng serve` and failed the production build outright — the one build nobody runs while
+   * writing a template. Same shape as `directions` and `directionsError` above.
+   */
+  protected reloadDirections(): void {
+    this.directionCatalog.reload();
+  }
 
   // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
   // would let one screen's cleared arrays alias the next one's.
@@ -177,7 +190,9 @@ export class AiStudioLibrary {
 
   private inspirationIdFor(asset: AiStudioLibraryItemDto): number | null {
     const overrides = this.inspirationOverrides();
-    return overrides.has(asset.id) ? (overrides.get(asset.id) ?? null) : (asset.inspirationId ?? null);
+    return overrides.has(asset.id)
+      ? (overrides.get(asset.id) ?? null)
+      : (asset.inspirationId ?? null);
   }
 
   protected isPromoted(asset: AiStudioLibraryItemDto): boolean {
@@ -340,24 +355,24 @@ export class AiStudioLibrary {
   constructor() {
     // Any filter change goes back to page 1, and the accumulator restarts when page 1 arrives, so
     // infinite scroll stays correct. 200ms debounce — the toggles here have no free-text field.
-    this.library.withPageSize(PAGE_SIZE).withInfiniteScroll().connectSource({
-      criteria: this.criteria,
-      debounceMs: 200,
-      clear: () => this.criteria.set(AiStudioLibrary.filterDefaults()),
-      params: (f, page): GetLibraryParams => ({
-        ...page,
-        TenantId: f.tenantId,
-        FavoritesOnly: f.favoritesOnly,
-        CreativeDirectionKey: f.creativeDirectionKey,
-        CreatedByUserIds: f.createdByUserIds,
-      }),
-      // Toast suppressed: the grid renders this failure inline as a <p-message>, so without it one
-      // failed page hits the user twice.
-      fetch: (params) =>
-        this.client.getLibrary(params, {
-          context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
+    this.library
+      .withPageSize(PAGE_SIZE)
+      .withInfiniteScroll()
+      .connectSource({
+        criteria: this.criteria,
+        debounceMs: 200,
+        clear: () => this.criteria.set(AiStudioLibrary.filterDefaults()),
+        params: (f, page): GetLibraryParams => ({
+          ...page,
+          TenantId: f.tenantId,
+          FavoritesOnly: f.favoritesOnly,
+          CreativeDirectionKey: f.creativeDirectionKey,
+          CreatedByUserIds: f.createdByUserIds,
         }),
-    });
+        // Toast suppressed: the grid renders this failure inline as a <p-message>, so without it one
+        // failed page hits the user twice.
+        fetch: (params) => this.client.getLibrary(params, suppressErrors()),
+      });
   }
 
   protected isFavorite(asset: AiStudioLibraryItemDto): boolean {

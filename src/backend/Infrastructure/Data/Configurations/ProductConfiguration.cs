@@ -34,7 +34,6 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Workmanship).HasPrecision(8, 3);
 
         // FixedCost: cost basis in FixedCostCurrency (maliyet fiyatı); null in weight-based (GramBased) mode
-        builder.Property(p => p.FixedCost).HasPrecision(18, 2);
 
         // FixedCostCurrency: currency of FixedCost, copied from tenant at creation; null in GramBased mode
         builder.Property(p => p.FixedCostCurrency).IsRequired(false);
@@ -145,7 +144,6 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // Sale metadata — populated by MarkAsSoldCommand. Indexed for tenant-scoped reports
         // and the "filter by seller" UI in the product list.
         // ============================================================
-        builder.Property(p => p.SoldPrice).HasPrecision(18, 2);
         builder.Property(p => p.SoldCurrencyCode).IsRequired(false);
         builder.Property(p => p.SoldByUserFullName).HasMaxLength(200);
 

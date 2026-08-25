@@ -60,7 +60,9 @@
             <!-- `w-px` shrinks both to their content, so the trailing width lands on the name column
                  instead of stretching a two-word verdict away from the button that explains it. -->
             <th scope="col" class="w-px whitespace-nowrap">{{ t('reports.action.column') }}</th>
-            <th scope="col" class="w-px whitespace-nowrap">{{ t('reports.action.explainColumn') }}</th>
+            <th scope="col" class="w-px whitespace-nowrap">
+              {{ t('reports.action.explainColumn') }}
+            </th>
           }
         </tr>
       </ng-template>
@@ -95,7 +97,10 @@
                      body tone either way, so the number is never the thing being dimmed. -->
                 <span class="inline-flex items-center gap-1">
                   @if (item.arrowIcon) {
-                    <i class="pi text-xs {{ item.arrowIcon }} {{ item.tone }}" aria-hidden="true"></i>
+                    <i
+                      class="pi text-xs {{ item.arrowIcon }} {{ item.tone }}"
+                      aria-hidden="true"
+                    ></i>
                   }
                   {{ item.stockSharePercent | number: '1.0-1' }}%
                 </span>
@@ -111,7 +116,10 @@
                  reader can see rather than a click they have to guess is there. -->
             <td class="whitespace-nowrap" [class]="item.action ? '' : 'text-muted-color'">
               @if (item.statusIcon) {
-                <i class="pi text-xs me-1.5 {{ item.statusIcon }} {{ item.tone }}" aria-hidden="true"></i>
+                <i
+                  class="pi text-xs me-1.5 {{ item.statusIcon }} {{ item.tone }}"
+                  aria-hidden="true"
+                ></i>
               }
               {{ item.statusLabel }}
             </td>
@@ -182,8 +190,8 @@
 
       <ng-template #emptymessage>
         <tr>
-          <td [attr.colspan]="columnCount()" class="text-center text-muted-color py-4">
-            {{ t('reports.noDataFound') }}
+          <td [attr.colspan]="columnCount()">
+            <app-empty-state icon="pi pi-chart-bar" [message]="t('reports.noDataFound')" />
           </td>
         </tr>
       </ng-template>
@@ -203,7 +211,9 @@
     @if (hasStockShare()) {
       <div>
         <dt class="font-medium text-color">{{ t('reports.columnStockShare') }}</dt>
-        <dd class="text-sm text-muted-color mt-0.5 m-0">{{ t('reports.rankingHelpStockShare') }}</dd>
+        <dd class="text-sm text-muted-color mt-0.5 m-0">
+          {{ t('reports.rankingHelpStockShare') }}
+        </dd>
       </div>
     }
     <div>

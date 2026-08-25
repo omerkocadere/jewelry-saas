@@ -1,17 +1,23 @@
 import { DatePipe } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DashboardService } from '@core/api/dashboard/dashboard.service';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type { HealthStatus } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import {
   getAccessLevelDisplay,
   getSubscriptionStatusDisplay,
 } from '@features/admin/subscription/subscription.utils';
-import { ChartCard, ChartCardConfig, PageHeader, SummaryCard, SummaryCardData } from '@shared/ui';
+import {
+  ChartCard,
+  ChartCardConfig,
+  EmptyState,
+  PageHeader,
+  SummaryCard,
+  SummaryCardData,
+} from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -48,6 +54,7 @@ interface HealthStatusDisplay {
     TagModule,
     SkeletonModule,
     ButtonModule,
+    EmptyState,
     PageHeader,
     DatePipe,
     SummaryCard,
@@ -69,10 +76,7 @@ export class Dashboard {
   // hit the user twice. Health is NOT suppressed — it has no inline error state, so the toast is its
   // only report.
   private readonly statsResource = rxResource({
-    stream: () =>
-      this.dashboardClient.getDashboardStatistics({
-        context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
-      }),
+    stream: () => this.dashboardClient.getDashboardStatistics(suppressErrors()),
   });
 
   // Exchange rate status (health + rates) - always returns 200

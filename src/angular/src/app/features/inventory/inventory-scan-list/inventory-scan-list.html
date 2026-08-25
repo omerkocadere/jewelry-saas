@@ -81,7 +81,7 @@
 
   <!-- Error -->
   @if (inventoryTable.status() === 'error') {
-    <p-message severity="error" class="w-full">{{ t('inventory.loadError') }}</p-message>
+    <app-load-error [message]="t('inventory.loadError')" (retry)="inventoryTable.reload()" />
   } @else {
     <p-card>
       <p-table
@@ -177,7 +177,11 @@
                   <!-- Projected rather than passed through [value] — a tag's value is a string and
                        cannot carry the deleted marker. -->
                   <p-tag severity="warn" [pt]="{ root: { class: 'whitespace-nowrap' } }">
-                    <app-user-name [name]="p.user.displayName" [deleted]="p.user.isDeleted" fallback="" />
+                    <app-user-name
+                      [name]="p.user.displayName"
+                      [deleted]="p.user.isDeleted"
+                      fallback=""
+                    />
                   </p-tag>
                 }
               </div>
@@ -211,10 +215,7 @@
         <ng-template #emptymessage>
           <tr>
             <td colspan="13">
-              <div class="flex flex-col items-center justify-center py-12 gap-3">
-                <i class="pi pi-inbox text-5xl text-muted-color"></i>
-                <p class="text-muted-color font-medium text-sm">{{ t('inventory.empty') }}</p>
-              </div>
+              <app-empty-state [message]="t('inventory.empty')" />
             </td>
           </tr>
         </ng-template>

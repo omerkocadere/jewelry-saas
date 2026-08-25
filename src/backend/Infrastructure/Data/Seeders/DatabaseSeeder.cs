@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -67,6 +68,12 @@ public static partial class DatabaseSeeder
 
             // 6. Seed the AI Studio creative direction catalog (editable by SuperAdmin afterwards)
             await CreativeDirectionSeeder.SeedAsync(context, logger);
+
+            // 7. Sync the sarrafiye catalog (global data; mint specifications owned by GoldCoinCatalog).
+            // Takes the cache because every reader goes through GoldCoinCatalogReader's cached snapshot —
+            // a corrected weight that is not invalidated stays invisible until the TTL turns over.
+            var cache = services.GetRequiredService<ICacheService>();
+            await GoldCoinSeeder.SeedAsync(context, cache, logger);
 
             LogSeedingCompleted(logger);
         }

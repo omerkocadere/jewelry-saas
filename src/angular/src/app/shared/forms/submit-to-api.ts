@@ -2,7 +2,7 @@ import { HttpContext, HttpErrorResponse, HttpStatusCode } from '@angular/common/
 import { isDevMode } from '@angular/core';
 import { FieldTree, TreeValidationResult } from '@angular/forms/signals';
 import type { ApiProblem } from '@core/interceptors/error/http-utils';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { lastValueFrom, Observable } from 'rxjs';
 
 /**
@@ -44,7 +44,7 @@ export async function submitToApi<T>(
   form: FieldTree<T>,
   call: (options: { context: HttpContext }) => Observable<unknown>,
 ): Promise<TreeValidationResult> {
-  const options = { context: new HttpContext().set(SUPPRESS_ERRORS, 'fields') };
+  const options = suppressErrors('fields');
 
   try {
     // The generated client returns an Observable; a submit action needs a Promise.

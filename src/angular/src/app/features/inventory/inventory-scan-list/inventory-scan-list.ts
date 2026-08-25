@@ -12,11 +12,12 @@ import type {
 } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { LabeledOption } from '@shared/types';
-import { FilterPanel, PageHeader, UserName } from '@shared/ui';
+import { EmptyState, FilterPanel, LoadError, PageHeader, UserName } from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
@@ -31,17 +32,19 @@ import { Tooltip } from 'primeng/tooltip';
 @Component({
   selector: 'app-inventory-scan-list',
   imports: [
-    DatePipe,
-    DecimalPipe,
-    SIGNAL_FORM,
-    RouterLink,
-    PageHeader,
-    FilterPanel,
     ButtonModule,
     Card,
     DatePickerModule,
+    DatePipe,
+    DecimalPipe,
+    EmptyState,
+    FilterPanel,
+    LoadError,
     MessageModule,
+    PageHeader,
+    RouterLink,
     SelectModule,
+    SIGNAL_FORM,
     TableModule,
     TableStateDirective,
     TagModule,
@@ -88,7 +91,9 @@ export class InventoryScanList {
         Statuses: f.statuses?.length ? f.statuses : undefined,
         ScannedByUserIds: f.scannedByUserIds?.length ? f.scannedByUserIds : undefined,
       }),
-      fetch: (params) => this.api.getInventoryStockList(params),
+      // Suppressed because the template renders the failure inline — otherwise one failed page
+      // reaches the user twice.
+      fetch: (params) => this.api.getInventoryStockList(params, suppressErrors()),
     });
   }
 

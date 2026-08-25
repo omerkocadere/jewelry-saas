@@ -31,10 +31,10 @@ Both modes share `ProfitMargin` as the markup percentage. The key difference is 
 
 **`MetalType`** (`Domain/Products/MetalType.cs`)
 
-| Value    | Int | Spot Rate Pair                    |
-| -------- | --- | --------------------------------- |
-| `Gold`   | 0   | `XAU_{currency}` (e.g. `XAU_USD`) |
-| `Silver` | 1   | `XAG_{currency}` (e.g. `XAG_TRY`) |
+| Value    | Int | Spot Rate Pair                                |
+| -------- | --- | ---------------------------------------------- |
+| `Gold`   | 0   | `HAS_ALTIN` (TRY), `HAS_USD`, `HAS_EUR`        |
+| `Silver` | 1   | `GUMUS_TL` (TRY), `XAG_USD`, `XAG_EUR`         |
 
 Only relevant for GramBased products. Determines which metal gram rate is fetched from the exchange rate service.
 
@@ -253,7 +253,7 @@ Product pricing relies on two service methods from `IExchangeRateService`:
 | `GetMetalRatesAsync(DisplayCurrency)`      | `MetalRatesResult` (gold/silver gram rates)      | GramBased price calculation         |
 | `GetConversionRatesAsync(DisplayCurrency)` | `IReadOnlyDictionary<DisplayCurrency, decimal?>` | FixedCost cross-currency conversion |
 
-Both use **direct cross-rates** (e.g. `XAU_USD` for gold in USD, `EUR_USD` for euros in dollars). There is no intermediate TRY conversion.
+Both use **direct cross-rates** (e.g. `HAS_USD` for gold in USD, `EUR_USD` for euros in dollars). There is no intermediate TRY conversion.
 
 Rates are fetched **once per query** and reused across all products in the response.
 
@@ -456,7 +456,7 @@ The handler explicitly clears opposing-mode fields on every update — the clien
 
 1. **Nullable enums over sentinel values**: `Purity`, `MetalType` and `FixedCostCurrency` are nullable enum columns (`Karat?`, `MetalType?`, `DisplayCurrency?`); neither `Karat` nor `DisplayCurrency` declares a `None` member. A mode's unused fields are simply null, so "not applicable" is one concept in the schema rather than two (null for decimals, a magic zero for enums). The trade-off is explicit null handling in C#, which the nullable reference types already force anyway.
 
-2. **Direct cross-rates (no TRY intermediary)**: Metal rates are fetched directly in the display currency (e.g. `XAU_USD`). No `XAU_TRY / USD_TRY` conversion chain — eliminates compounding rounding errors.
+2. **Direct cross-rates (no TRY intermediary)**: Metal rates are fetched directly in the display currency (e.g. `HAS_USD`). No `HAS_ALTIN / USD_TRY` conversion chain — eliminates compounding rounding errors.
 
 3. **SQL-level price sorting**: The pricing formula is duplicated as an EF expression tree rather than sorting in memory. This keeps `OFFSET/FETCH` pagination correct and avoids loading all products into memory.
 

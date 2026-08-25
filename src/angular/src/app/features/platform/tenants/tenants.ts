@@ -8,6 +8,7 @@ import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
+import { valueOr } from '@core/utils/resource-value';
 import { SubscriptionView } from '@features/admin/subscription/subscription-view/subscription-view';
 import {
   getDaysUntilExpiryDisplay,
@@ -16,7 +17,7 @@ import {
 } from '@features/admin/subscription/subscription.utils';
 import { UserManagement } from '@features/admin/user-management/user-management';
 import { SIGNAL_FORM } from '@shared/forms';
-import { FilterPanel, PageHeader } from '@shared/ui';
+import { EmptyState, FilterPanel, PageHeader } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -42,6 +43,7 @@ import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
     SelectModule,
     Tooltip,
     NgxMaskPipe,
+    EmptyState,
     PageHeader,
     CreateTenantDialog,
     TenantFormDialog,
@@ -81,8 +83,10 @@ export class Tenants {
     stream: () => this.plansClient.getAll({ activeOnly: true }),
   });
 
+  private readonly plans = valueOr(this.plansResource, []);
+
   readonly planOptions = computed(() =>
-    (this.plansResource.hasValue() ? (this.plansResource.value() ?? []) : []).map((plan) => ({
+    this.plans().map((plan) => ({
       label: plan.name,
       value: plan.id,
     })),

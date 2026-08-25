@@ -7,6 +7,7 @@ using KuyumSmart.Infrastructure.Services;
 using KuyumSmart.Infrastructure.Services.AiStudio;
 using KuyumSmart.Infrastructure.Services.Background;
 using KuyumSmart.Infrastructure.Services.Caching;
+using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -51,6 +52,10 @@ public static class DependencyInjection
         // QR sessions would otherwise permanently block their store. Note: BusinessMetricsService is registered
         // conditionally inside OpenTelemetryExtensions, only when OTel is enabled.
         services.AddHostedService<QrScanAutoCancelService>();
+
+        // Stands in for the price feed until the real one exists. Guards itself on Development AND
+        // ExchangeRate:UseDevFeed, so registering it unconditionally here is safe.
+        services.AddHostedService<DevExchangeRateFeedService>();
 
         services.AddHangfireInfrastructure(configuration, env);
         services.AddAiStudioInfrastructure(configuration);

@@ -1,8 +1,7 @@
-import { HttpContext } from '@angular/common/http';
 import { computed, inject, Service } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { AiStudioDirectionsService } from '@core/api/ai-studio-directions/ai-studio-directions.service';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { TranslocoService } from '@jsverse/transloco';
 
 /**
@@ -32,14 +31,15 @@ export class AiStudioDirectionCatalog {
   // same failure would hit the user twice, as a global toast and as the inline message.
   private readonly resource = rxResource({
     params: () => ({ lang: this.activeLang() }),
-    stream: () =>
-      this.client.getDirections(
-        { activeOnly: true },
-        { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') },
-      ),
+    stream: () => this.client.getDirections({ activeOnly: true }, suppressErrors()),
   });
 
   readonly directions = computed(() => (this.resource.hasValue() ? this.resource.value() : []));
   readonly loading = computed(() => this.resource.isLoading());
   readonly error = computed(() => this.resource.error() != null);
+
+  /** Re-fetches after a failed load — every screen that renders {@link error} offers the retry. */
+  reload(): void {
+    this.resource.reload();
+  }
 }

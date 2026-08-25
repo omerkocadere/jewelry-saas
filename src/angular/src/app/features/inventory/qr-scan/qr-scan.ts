@@ -23,7 +23,7 @@ import { injectScanner } from '@core/scanning';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { PRODUCT_CODE_MAX_LENGTH, PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
-import { AppDialog, PageHeader, UserName } from '@shared/ui';
+import { AppDialog, EmptyState, PageHeader, UserName } from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -47,6 +47,7 @@ type ParticipantView = WithRelativeTime<ParticipantSummaryDto>;
   selector: 'app-qr-scan',
   imports: [
     AppDialog,
+    EmptyState,
     PageHeader,
     ButtonDirective,
     Card,

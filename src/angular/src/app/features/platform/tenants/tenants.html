@@ -260,11 +260,8 @@
 
       <ng-template #emptymessage>
         <tr>
-          <td colspan="7" class="text-center py-8">
-            <div class="flex flex-col items-center gap-3">
-              <i class="pi pi-inbox text-4xl text-muted-color"></i>
-              <p class="text-muted-color">{{ t('tenantList.emptyMessage') }}</p>
-            </div>
+          <td colspan="7">
+            <app-empty-state icon="pi pi-building" [message]="t('tenantList.emptyMessage')" />
           </td>
         </tr>
       </ng-template>

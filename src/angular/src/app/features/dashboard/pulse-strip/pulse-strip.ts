@@ -37,7 +37,11 @@ import { labelledOptions } from '../selectors';
  * to: nothing on the card said the figure was has. The gold labels are the ones the twelve-month
  * cards below already use, so the two rows now say the same words for the same quantity.
  */
-const METRIC_LABEL: Record<RankingMetric, string> = { gold: 'Gold', silver: 'Silver', count: 'Count' };
+const METRIC_LABEL: Record<RankingMetric, string> = {
+  gold: 'Gold',
+  silver: 'Silver',
+  count: 'Count',
+};
 
 /** A leader card's answer: who or what, and how much they moved. Null when nothing sold. */
 interface Leader {
@@ -133,9 +137,7 @@ export class PulseStrip {
   private readonly rate = computed(() => sellingRate(this.soldPoints(), this.today()));
 
   /** @see expectedForPeriod — what a normal period would have reached by this point in it. */
-  private readonly expected = computed(() =>
-    expectedForPeriod(this.soldPoints(), this.window()),
-  );
+  private readonly expected = computed(() => expectedForPeriod(this.soldPoints(), this.window()));
 
   /**
    * Everything on the wire, summed — a shop-level reading that does not move with the selector.

@@ -53,11 +53,7 @@ const GRAIN_DAYS: Record<PulsePeriod, number> = { day: 1, week: 7, month: RATE_D
  * 847 g a week. The badge above it is unchanged either way, because the divisor cancels on both
  * sides of a percentage.
  */
-export function rateAtGrain(
-  current: Totals,
-  period: PulsePeriod,
-  metric: RankingMetric,
-): number {
+export function rateAtGrain(current: Totals, period: PulsePeriod, metric: RankingMetric): number {
   return valueOf(scaleTotals(current, GRAIN_DAYS[period] / RATE_DAYS), metric);
 }
 
@@ -122,7 +118,10 @@ export function sellingRate(
  * is already printed on the card, so breaking on it is both meaningful and legible: of two
  * four-piece categories, the one carrying more gold led.
  */
-export function rankTotals(total: Totals, metric: RankingMetric): [value: number, tieBreak: number] {
+export function rankTotals(
+  total: Totals,
+  metric: RankingMetric,
+): [value: number, tieBreak: number] {
   return metric === 'count'
     ? [total.count, Math.max(total.gold, total.silver)]
     : [valueOf(total, metric), total.count];

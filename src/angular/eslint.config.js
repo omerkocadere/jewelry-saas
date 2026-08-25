@@ -20,6 +20,41 @@ module.exports = defineConfig([
     ],
     processor: angular.processInlineTemplates,
     rules: {
+      // `resource.value()` THROWS while the resource is in an error state — Angular 22 raises
+      // `ResourceValueError` from inside the value computed, so a `??` or `?.` after it is dead code
+      // and the throw lands in change detection, taking the whole view down rather than one cell.
+      // `defaultValue` does not save it either; only `hasValue()` and `snapshot()` are safe reads.
+      //
+      // Sixteen call sites in this repo got this wrong while thirty got it right, with the rule
+      // written out in a comment in five of them. It is not a knowledge problem: nothing at the call
+      // site says `value()` can throw, because every other signal read in Angular is total. So the
+      // reminder goes here, where it fires before the code is ever run.
+      //
+      // Signal Forms also has a `.value()`, and its shape (`field().value() ?? {}`) does not match
+      // either selector — measured, zero false positives across the app.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "LogicalExpression[operator='??'] > CallExpression.left[callee.property.name='value']",
+          message:
+            "resource.value() throws in the error state, so this ?? never runs. Use valueOr(resource, fallback) from @core/utils/resource-value, or guard with hasValue().",
+        },
+        {
+          // `maybeResource()?.value() ?? x` — the same dead fallback behind an optional chain, which
+          // the selector above cannot see because `??`'s left is then a ChainExpression.
+          selector:
+            "LogicalExpression[operator='??'] > ChainExpression.left CallExpression[callee.property.name='value']",
+          message:
+            "resource.value() throws in the error state, so this ?? never runs. Use valueOr(resource, fallback) from @core/utils/resource-value, or guard with hasValue().",
+        },
+        {
+          selector:
+            "MemberExpression[optional=true][object.type='CallExpression'][object.callee.property.name='value']",
+          message:
+            "resource.value() throws in the error state, so this ?. never runs. Use valueOr(resource, fallback) from @core/utils/resource-value, or guard with hasValue().",
+        },
+      ],
       "@angular-eslint/directive-selector": [
         "error",
         {

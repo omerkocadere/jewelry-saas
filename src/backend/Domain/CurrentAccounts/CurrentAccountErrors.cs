@@ -1,0 +1,62 @@
+namespace KuyumSmart.Domain.CurrentAccounts;
+
+public static class CurrentAccountErrors
+{
+    public static Error NotFound(int customerId) =>
+        Error.NotFound("CurrentAccount.Get.NotFound", "Customer {0} has no current account.", customerId);
+
+    public static readonly Error Inactive = Error.Conflict(
+        "CurrentAccount.Inactive",
+        "This current account is closed and takes no new entries."
+    );
+
+    /// <summary>
+    /// Raised when DbUpdateConcurrencyException is caught — two sellers posted to the same customer
+    /// at once and the second lost the race. Retry, do not merge: the balance the caller read is stale.
+    /// </summary>
+    public static readonly Error BalanceChanged = Error.Conflict(
+        "CurrentAccount.Conflict.BalanceChanged",
+        "The balance was changed by another operation. Please reload and try again."
+    );
+
+    /// <summary>
+    /// Only a correction, an opening balance or a counter collection is typed in by hand. A sale or a
+    /// purchase is a consequence of a document, and one posted directly would be a debt with nothing
+    /// behind it.
+    /// </summary>
+    public static Error EntryTypeNotPostable(CurrentAccountEntryType entryType) =>
+        Error.Validation(
+            "CurrentAccount.EntryTypeNotPostable",
+            "A {0} entry comes from a document and cannot be posted by hand.",
+            entryType
+        );
+
+    /// <summary>
+    /// A drawer was named on an entry settled in grams of fine metal.
+    /// </summary>
+    /// <remarks>
+    /// <para>A drawer holds 22-karat scrap, çeyrek and bullion; it has no row that means "has gram",
+    /// which is a settlement unit and not a thing anyone can hand over. The customer physically brings
+    /// 15 g of 22-karat scrap and that settles 13,74 g of a debt — two different facts, and only the
+    /// first belongs in a drawer.</para>
+    ///
+    /// <para>Refused rather than silently ignored: a seller who named a drawer expects the till to
+    /// move, and a field that does nothing is how a till comes to disagree with what is in it.</para>
+    /// </remarks>
+    public static readonly Error VaultNotForMetalUnit = Error.Validation(
+        "CurrentAccount.VaultNotForMetalUnit",
+        "A vault cannot take an entry settled in fine grams — record the metal itself on a document."
+    );
+
+    /// <summary>
+    /// A drawer was named on a correction or an opening balance.
+    /// </summary>
+    /// <remarks>
+    /// Nothing physically moved. Both are paper: one fixes a figure, the other records what a customer
+    /// walked in owing. A drawer movement behind either would invent money the till never held.
+    /// </remarks>
+    public static readonly Error VaultNotForCorrection = Error.Validation(
+        "CurrentAccount.VaultNotForCorrection",
+        "A correction or opening balance moves no money and cannot name a vault."
+    );
+}

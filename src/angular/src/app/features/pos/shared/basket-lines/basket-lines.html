@@ -1,0 +1,37 @@
+<ul class="flex flex-col">
+  @for (row of rows(); track row.index) {
+    <li class="border-surface flex items-center gap-2 border-b py-2 last:border-b-0">
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-sm font-medium">
+          {{ row.label }}
+          @if (row.sublabel) {
+            <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
+          }
+        </p>
+        <p class="text-muted-color text-xs tabular-nums">
+          {{ row.quantity }}
+          @if (row.rate) {
+            × {{ row.rate }}
+          }
+          @if (row.instalments) {
+            · {{ row.instalments }} {{ t('sale.instalmentsShort') }}
+          }
+        </p>
+      </div>
+
+      <span class="shrink-0 text-sm font-semibold tabular-nums">{{ row.total }}</span>
+
+      <button
+        pButton
+        type="button"
+        severity="danger"
+        [text]="true"
+        class="shrink-0"
+        [attr.aria-label]="t('common.remove')"
+        (click)="removed.emit(row.index)"
+      >
+        <i class="pi pi-times" aria-hidden="true"></i>
+      </button>
+    </li>
+  }
+</ul>

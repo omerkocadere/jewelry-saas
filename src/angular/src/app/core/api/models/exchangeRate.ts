@@ -15,5 +15,7 @@ export interface ExchangeRate {
   sellingPrice: number;
   rateDate: string;
   queryDate: string;
+  /** @nullable */
+  sourceSymbol?: string | null;
   id: number;
 }

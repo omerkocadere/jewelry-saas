@@ -97,7 +97,8 @@ export class ExchangeRateBar {
       ['Altinkaynak', item.altinkaynak],
     ] as const) {
       const pct = comparison?.deviationPercent;
-      if (pct != null) lines.push(this.t('rateBar.providerDeviation', { name, pct: pct.toFixed(1) }));
+      if (pct != null)
+        lines.push(this.t('rateBar.providerDeviation', { name, pct: pct.toFixed(1) }));
     }
     return lines.length > 0 ? lines.join('\n') : null;
   }

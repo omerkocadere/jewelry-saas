@@ -1,5 +1,5 @@
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -23,7 +23,7 @@ import type {
 } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import type { ApiProblem } from '@core/interceptors/error/http-utils';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
@@ -55,7 +55,7 @@ import { ImageTilePicker } from './image-tile-picker/image-tile-picker';
 import { ModeBanner } from './mode-banner/mode-banner';
 import { productDisplayLabel } from './product-label';
 import { ShowcaseDismissedFlag } from './showcase-dismissed-flag';
-import { AppDialog, ImagePreview, PageHeader } from '@shared/ui';
+import { AppDialog, ImagePreview, LoadError, PageHeader } from '@shared/ui';
 
 /** Builds a transparent SVG placeholder data-URI in the given pixel shape. */
 function channelSpacerUri(width: number, height: number): string {
@@ -93,30 +93,31 @@ function parsePositiveId(raw: string | undefined): number | null {
 @Component({
   selector: 'app-ai-studio',
   imports: [
+    AiStudioGuide,
     AppDialog,
-    RouterLink,
-    FormsModule,
-    DecimalPipe,
-    NgTemplateOutlet,
-    PageHeader,
+    ArrowsH,
     ButtonModule,
     Card,
+    ChannelPicker,
     CheckboxModule,
     CompareModule,
-    ArrowsH,
+    DecimalPipe,
+    DirectionPicker,
+    FormsModule,
     ImagePreview,
+    ImageTilePicker,
+    LoadError,
     Message,
+    ModeBanner,
+    NgTemplateOutlet,
+    PageHeader,
+    ProductDetail,
+    RouterLink,
     SelectButton,
     Skeleton,
     Tag,
     Textarea,
     Tooltip,
-    AiStudioGuide,
-    ChannelPicker,
-    DirectionPicker,
-    ImageTilePicker,
-    ModeBanner,
-    ProductDetail,
   ],
   providers: [AiStudioStore],
   templateUrl: './ai-studio.html',
@@ -281,10 +282,7 @@ export class AiStudio {
    *  failed request hits the user twice. */
   private readonly productResource = rxResource({
     params: () => this.productContextId() ?? undefined,
-    stream: ({ params }) =>
-      this.productsClient.getProductById(params, {
-        context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
-      }),
+    stream: ({ params }) => this.productsClient.getProductById(params, suppressErrors()),
   });
 
   protected readonly product = computed(() =>
@@ -292,6 +290,10 @@ export class AiStudio {
   );
   protected readonly productLoading = computed(() => this.productResource.isLoading());
   protected readonly productError = computed(() => this.productResource.error() != null);
+
+  protected reloadProduct(): void {
+    this.productResource.reload();
+  }
 
   /** Banner label: "CODE — name" (name optional). */
   protected readonly productLabel = computed(() => {
@@ -462,8 +464,7 @@ export class AiStudio {
     params: () => (this.editSeedAsset() ? undefined : (this.editAssetId() ?? undefined)),
     // Suppressed for the same reason as the others here: the stage renders this failure inline off
     // {@link editAssetError}.
-    stream: ({ params }) =>
-      this.aiClient.getAsset(params, { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') }),
+    stream: ({ params }) => this.aiClient.getAsset(params, suppressErrors()),
   });
 
   /** Prefer the in-hand seed (its URL is already cached); the resource only backs the refresh path. */
@@ -478,6 +479,10 @@ export class AiStudio {
     () => this.editAssetResource.isLoading() && this.editAsset() == null,
   );
   protected readonly editAssetError = computed(() => this.editAssetResource.error() != null);
+
+  protected reloadEditAsset(): void {
+    this.editAssetResource.reload();
+  }
 
   /** The ONE instructed change — cleared whenever the source asset changes (chained edits). */
   protected readonly editInstruction = linkedSignal<number | null, string>({

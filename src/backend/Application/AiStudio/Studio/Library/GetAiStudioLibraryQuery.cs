@@ -91,7 +91,7 @@ internal sealed class GetAiStudioLibraryQueryHandler(
                     .Select(i => (int?)i.Id)
                     .FirstOrDefault(),
             })
-            .PageByAsync(request);
+            .PageByAsync(request, cancellationToken);
 
         return paged.Map(item =>
             item with

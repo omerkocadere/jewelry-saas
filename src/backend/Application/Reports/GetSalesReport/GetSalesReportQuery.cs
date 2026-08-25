@@ -112,6 +112,7 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                             : p.Purity == Karat.Karat10 ? KaratFineness.Karat10Fineness
                             : p.Purity == Karat.Karat14 ? KaratFineness.Karat14Fineness
                             : p.Purity == Karat.Karat18 ? KaratFineness.Karat18Fineness
+                            : p.Purity == Karat.Karat21 ? KaratFineness.Karat21Fineness
                             : p.Purity == Karat.Karat22 ? KaratFineness.Karat22Fineness
                             : p.Purity == Karat.Karat24 ? KaratFineness.Karat24Fineness
                             : 0m

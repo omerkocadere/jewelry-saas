@@ -1,8 +1,8 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { GramPipe } from '@shared/pipes/gram.pipe';
-import { CardHeader } from '@shared/ui';
+import { GramPipe } from '@shared/money';
+import { CardHeader, EmptyState } from '@shared/ui';
 import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 
@@ -24,7 +24,7 @@ export interface DistributionTableRow {
  */
 @Component({
   selector: 'app-distribution-table',
-  imports: [TableModule, CardModule, CardHeader, DecimalPipe, GramPipe],
+  imports: [EmptyState, TableModule, CardModule, CardHeader, DecimalPipe, GramPipe],
   templateUrl: './distribution-table.html',
 })
 export class DistributionTable {

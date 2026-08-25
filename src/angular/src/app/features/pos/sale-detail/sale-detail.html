@@ -1,0 +1,210 @@
+<div data-print="page" class="max-w-9xl mx-auto flex flex-col gap-4">
+  @if (isError()) {
+    <app-load-error [message]="t('sale.loadError')" (retry)="reload()" />
+  }
+
+  @if (isLoading()) {
+    <p-skeleton height="20rem" />
+  }
+
+  @if (sale(); as s) {
+    <!-- Paper only. On screen the shop's own name is redundant — the jeweler knows where they work —
+         but the customer keeps this page, and a receipt with no shop on it names nobody. -->
+    <div data-print="only" class="hidden border-b pb-3 text-center">
+      <p class="text-lg font-semibold">{{ shopName() }}</p>
+      <p class="text-sm tracking-wide">{{ t('sale.receiptTitle') }}</p>
+    </div>
+
+    <app-page-header [title]="s.documentNo" [subtitle]="s.vaultName + ' · ' + s.sellerFullName">
+      <ng-template #actions>
+        <button data-print="hide" pButton severity="secondary" outlined type="button" (click)="print()">
+          <i class="pi pi-print" aria-hidden="true"></i>
+          <span>{{ t('sale.print') }}</span>
+        </button>
+
+        @if (whatsappHref(); as href) {
+          <a data-print="hide" pButton severity="success" outlined [href]="href" target="_blank" rel="noopener">
+            <i class="pi pi-whatsapp" aria-hidden="true"></i>
+            <span>{{ t('sale.shareWhatsapp') }}</span>
+          </a>
+        }
+      </ng-template>
+    </app-page-header>
+
+    <div class="flex flex-wrap items-center gap-2">
+      @if (s.status === 'Cancelled') {
+        <p-tag [value]="t('sale.status.Cancelled')" severity="danger" />
+      } @else {
+        <p-tag [value]="t('sale.status.Completed')" severity="success" />
+      }
+      <span class="text-muted-color text-base">{{ s.occurredAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+
+      @if (s.customerId) {
+        <a [routerLink]="['/customers', s.customerId]" class="text-primary truncate text-base">
+          {{ s.customerName }}
+        </a>
+      }
+    </div>
+
+    @if (s.status === 'Cancelled' && s.cancelledAt) {
+      <p-message severity="warn" class="w-full">
+        {{
+          t('sale.cancelledOn', {
+            date: (s.cancelledAt | date: 'dd.MM.yyyy HH:mm') ?? '',
+            by: s.cancelledByFullName ?? '',
+          })
+        }}
+      </p-message>
+    }
+
+    <!-- The two baskets stay apart at every width: what left and what arrived is the only
+         distinction this document exists to record. Stacked on a phone, side by side from `lg` —
+         a row is a name, a small multiplication and an amount, and three of those never needed
+         two columns on a 375 px screen. -->
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      @for (basket of baskets(); track basket.key) {
+        <section
+          class="bg-content border-surface rounded-border flex flex-col gap-2 border p-4"
+          [attr.aria-label]="basket.title"
+        >
+          <header class="flex items-baseline justify-between gap-2">
+            <h2 class="text-lg font-semibold">{{ basket.title }}</h2>
+            <span class="text-lg font-semibold tabular-nums">
+              {{ basket.total | settlement: s.currency }}
+            </span>
+          </header>
+
+          @if (!basket.lines.length) {
+            <p class="text-muted-color py-2 text-center text-sm">{{ basket.emptyMessage }}</p>
+          }
+
+          <ul class="flex flex-col">
+            @for (line of basket.lines; track line.id) {
+              <li class="border-surface flex items-start gap-3 border-b py-2 last:border-b-0">
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-base font-medium">
+                    {{ line.label }}
+                    @if (line.sublabel) {
+                      <span class="text-muted-color font-normal">· {{ line.sublabel }}</span>
+                    }
+                  </p>
+
+                  <!-- Everything under the name is muted and one step down: it explains the amount
+                       on the right, it is not a second amount. -->
+                  <p class="text-muted-color text-sm tabular-nums">
+                    @if (line.unit; as unit) {
+                      {{ unit.quantity | number: '1.0-2' }} ×
+                      {{ unit.price | settlement: s.currency }}
+                    }
+                    @if (line.pureGold; as pureGold) {
+                      @if (line.unit) {
+                        ·
+                      }
+                      {{ t('sale.pureGoldShort') }} {{ pureGold | number: '1.2-3' }}
+                      {{ t('valuable.grams') }}
+                    }
+                    @for (note of line.notes; track note) {
+                      · {{ note }}
+                    }
+                  </p>
+
+                  @if (line.netAmount !== null) {
+                    <p class="text-muted-color text-sm tabular-nums">
+                      {{ t('sale.netAfterCommission') }}:
+                      {{ line.netAmount | settlement: s.currency }}
+                    </p>
+                  }
+                </div>
+
+                <span class="shrink-0 text-base font-semibold tabular-nums">
+                  {{ line.amount | settlement: s.currency }}
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+
+    <!-- The three numbers the whole document reduces to, plus the metal that actually moved. -->
+    <section class="bg-content border-surface rounded-border flex flex-col gap-2 border p-4">
+      <div class="flex items-baseline justify-between gap-3 text-base">
+        <span class="text-muted-color">{{ t('sale.itemsTotal') }}</span>
+        <span class="tabular-nums">{{ s.itemsTotal | settlement: s.currency }}</span>
+      </div>
+      <div class="flex items-baseline justify-between gap-3 text-base">
+        <span class="text-muted-color">{{ t('sale.tendersTotal') }}</span>
+        <span class="tabular-nums">{{ s.tendersTotal | settlement: s.currency }}</span>
+      </div>
+
+      <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
+        <div class="min-w-0">
+          <span class="font-medium">{{ t('sale.remaining') }}</span>
+          <!-- In words, not only in colour: print drops the colour, and this is the number the
+               customer came for. -->
+          @if (residualDirection(); as direction) {
+            <p class="text-muted-color text-sm">{{ direction }}</p>
+          }
+        </div>
+        <span
+          class="shrink-0 text-2xl font-bold tabular-nums"
+          [class.text-accent-error]="s.currentAccountAmount > 0"
+          [class.text-accent-success]="s.currentAccountAmount < 0"
+        >
+          {{ s.currentAccountAmount | settlement: s.currency }}
+        </span>
+      </div>
+
+      <!-- Only when the debt was agreed in metal. Then the lira above is what the goods came to and
+           this is what is actually owed — indistinguishable on the page without this line. -->
+      @if (metalResidual(); as metal) {
+        <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
+          <div class="min-w-0">
+            <span class="font-medium">{{ t('sale.ledgerRegister') }}</span>
+            @if (metal.rate) {
+              <p class="text-muted-color text-sm tabular-nums">
+                {{ t('sale.rateUsed') }} {{ metal.rate | settlement: s.currency }}
+              </p>
+            }
+          </div>
+          <span class="shrink-0 text-2xl font-bold tabular-nums">
+            {{ metal.amount | settlement: metal.unit }}
+          </span>
+        </div>
+      }
+
+      <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2 text-base">
+        <span class="text-muted-color">{{ t('sale.pureGold') }}</span>
+        <span class="tabular-nums">
+          +{{ s.pureGoldIn | number: '1.2-3' }} / −{{ s.pureGoldOut | number: '1.2-3' }}
+          {{ t('valuable.grams') }}
+        </span>
+      </div>
+
+      @if (s.notes) {
+        <p class="text-muted-color border-surface border-t pt-2 text-sm">{{ s.notes }}</p>
+      }
+    </section>
+
+    <!-- Paper only, and not negotiable: a page that lists goods and a price, handed over at a
+         counter, is taken for a fatura unless it says otherwise. -->
+    <p data-print="only" class="hidden pt-2 text-center text-xs">
+      {{ t('sale.notAnInvoice') }}
+    </p>
+
+    @if (canCancel()) {
+      <button
+        data-print="hide"
+        pButton
+        type="button"
+        severity="danger"
+        [outlined]="true"
+        class="w-full sm:w-auto sm:self-end"
+        (click)="cancel()"
+      >
+        <i class="pi pi-times-circle" aria-hidden="true"></i>
+        <span>{{ t('sale.cancelTitle') }}</span>
+      </button>
+    }
+  }
+</div>

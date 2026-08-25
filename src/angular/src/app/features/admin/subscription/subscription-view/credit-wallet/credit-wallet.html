@@ -330,11 +330,8 @@
       </ng-template>
       <ng-template #emptymessage>
         <tr>
-          <td [attr.colspan]="sessionStore.isSuperAdmin() ? 5 : 3" class="text-center">
-            <div class="p-4">
-              <i class="pi pi-inbox text-4xl text-muted-color mb-2"></i>
-              <p class="text-muted-color">{{ t('aiStudioCredits.noBalance') }}</p>
-            </div>
+          <td [attr.colspan]="sessionStore.isSuperAdmin() ? 5 : 3">
+            <app-empty-state icon="pi pi-wallet" [message]="t('aiStudioCredits.noBalance')" />
           </td>
         </tr>
       </ng-template>

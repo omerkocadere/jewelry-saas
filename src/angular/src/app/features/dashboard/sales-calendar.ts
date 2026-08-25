@@ -88,7 +88,11 @@ export function sumTotals(readings: readonly Totals[]): Totals {
  * measure was three edits and a grep for one copy would not find the other.
  */
 export function scaleTotals(totals: Totals, factor: number): Totals {
-  return { count: totals.count * factor, gold: totals.gold * factor, silver: totals.silver * factor };
+  return {
+    count: totals.count * factor,
+    gold: totals.gold * factor,
+    silver: totals.silver * factor,
+  };
 }
 
 /** The same sum in place, for the bucket loops that would otherwise reallocate once per point. */

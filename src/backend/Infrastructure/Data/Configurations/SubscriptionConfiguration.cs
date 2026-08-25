@@ -8,7 +8,7 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
     public void Configure(EntityTypeBuilder<Subscription> builder)
     {
         builder.Property(s => s.CancellationReason).HasMaxLength(1000);
-        builder.Property(s => s.MonthlyDiscount).HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(s => s.MonthlyDiscount).HasDefaultValue(0m);
 
         builder
             .HasOne(s => s.Plan)

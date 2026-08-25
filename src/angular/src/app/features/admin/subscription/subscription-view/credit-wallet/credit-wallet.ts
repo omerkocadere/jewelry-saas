@@ -14,6 +14,7 @@ import type {
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { TableState, ToastHelper } from '@core/ui';
+import { EmptyState } from '@shared/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { ButtonModule } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -49,6 +50,7 @@ import { CreditWalletStore } from './credit-wallet.store';
     Textarea,
     FormsModule,
     SelectButton,
+    EmptyState,
   ],
   providers: [TableState],
   templateUrl: './credit-wallet.html',

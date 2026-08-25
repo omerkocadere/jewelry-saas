@@ -49,7 +49,16 @@ takes one params object — `getProducts({ PageNumber: 1, PageSize: 20 })`.
   never fetched, `EMPTY` errors outright.
 
 Orval emits **no** `httpResource` wrappers: its request callback always returns a request, so it can
-never go idle. Details in `docs/API-CLIENT.md`.
+never go idle. Details in `docs/platform/API-CLIENT.md`.
+
+**Reading a resource's value — `valueOr`, never `value() ?? x`.** `resource.value()` **throws**
+(`ResourceValueError`) while the resource is in an error state, so a `??` or `?.` after it is dead
+code — and the throw lands in change detection, blanking the whole view rather than one cell. A
+`defaultValue` does not save it; only `hasValue()` and `snapshot()` are safe reads. Use
+`valueOr(resource, fallback)` (`@core/utils/resource-value`), and **hoist it to a field** — it builds
+a computed, so calling it inside another computed rebuilds one per evaluation. An ESLint rule
+(`no-restricted-syntax` in `eslint.config.js`) fails the build on both broken shapes; Signal Forms'
+own `.value()` does not match it.
 
 ## TableState
 
@@ -112,9 +121,40 @@ Hiding a control is an honest UI, **never** a security boundary — the endpoint
 Transloco. `en-US` (default), `tr-TR`, `de-DE`; files in `public/assets/i18n/{lang}.json`. Use
 `injectT()` — `t('products.title')` in a template, `this.t('key', { count: 5 })` in TypeScript.
 
+## Mobile-first — not negotiable
+
+> **The jeweler is standing at the counter holding a phone.** Sales, collections, drawer counts and
+> transfers are done on it, with a customer waiting. A screen that only works on a desk is a screen
+> that does not work.
+
+**Design the 375 px layout first, then widen.** Write the phone template, get the flow complete on
+it, and add `sm:` / `lg:` / `xl:` to open it up. The reverse — building for a desk and adding
+breakpoints to shrink it — produces a phone screen with a desktop's information architecture:
+horizontal tables, filter rows nobody can reach, a submit button below the fold.
+
+What that means concretely:
+
+- **Every flow must be completable on a phone.** If a step needs a wide screen, the flow is wrong,
+  not the phone.
+- **Wide content scrolls inside its own container**, never the page body. A `p-table` that forces the
+  page sideways is a bug.
+- **The primary action stays reachable** — a sticky bar at the bottom of the viewport, not a footer
+  that scrolls away under a long form or basket.
+- **Breakpoints reflect the container, not the viewport.** The open sidebar takes ~224 px off the
+  content box, so `md:grid-cols-6` fires while the columns are still 150 px wide. Measure the
+  container; `transfer-list.html` records the numbers that made this rule.
+- **A label that will not fit gets `[iconOnly]` plus an `aria-label`**, never `hidden lg:inline`.
+- **Verify at 375×667 before saying it's done**, with the Playwright MCP if it is a real screen.
+  "Looks fine on my monitor" is not verification.
+
+Reach for what already exists — `NavigationStore.isMobile`, `mediaQuerySignal(BREAKPOINT.*)`
+(`@core/utils`), `p-drawer` + `appScrollBlocker`. **Control sizing is already solved and is not your
+job:** `src/styles/touch.css` steps every control to 44 px under `(pointer: coarse)`. See
+`docs/platform/DESIGN-SYSTEM.md` — and never hand a control a bigger `size` for mobile yourself.
+
 ## Styling
 
-> **Read `docs/DESIGN-SYSTEM.md` before writing UI.** It owns the colour vocabulary, the button and
+> **Read `docs/platform/DESIGN-SYSTEM.md` before writing UI.** It owns the colour vocabulary, the button and
 > panel shapes, and the two error/empty-state shapes — pick one, never invent a third, and don't
 > restate its rules here or in CLAUDE.md.
 
@@ -132,10 +172,18 @@ wrong, fix the OpenAPI document — never re-declare the shape here; `Api/Extens
 owns it.
 
 **A 400 that names fields is toasted**, flattened into one line, unless the caller claims it via
-**`SUPPRESS_ERRORS`** (`@core/interceptors/http-context`). One token, not two booleans, because the
-levels are a scale: **`'fields'`** silences that toast alone (a 500 keeps its dialog) and is what
-`submitToApi` sets; **`'all'`** silences dialogs too, for a call whose failure is an expected answer
-like the startup session probe's 401.
+**`suppressErrors()`** (`@core/interceptors`) — never a hand-built `HttpContext`. One scale, not two
+booleans: **`'fields'`** silences that toast alone (a 500 keeps its dialog) and is what `submitToApi`
+sets; **`'all'`** — the helper's default — silences dialogs too, for a call whose failure is an
+expected answer like the startup session probe's 401.
+
+**Who claims a failure is a rule, not a taste.** The global interceptor is the default reporter —
+never write error plumbing just to get a toast. But a request whose failure the screen already shows
+(an `<app-load-error>` with its retry, a lookup where "not found" is the answer) passes
+`suppressErrors()` on the call, or one failure hits the user twice: panel plus toast. A second
+resource on the same screen with no inline error state passes nothing — the toast is its only
+report. This omission slipped through review four times; re-check it whenever a template gains an
+`<app-load-error>`.
 
 ## Forms
 

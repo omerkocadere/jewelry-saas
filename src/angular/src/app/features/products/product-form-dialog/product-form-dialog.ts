@@ -46,9 +46,8 @@ import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
-import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
+import { CURRENCY_OPTIONS, GramPipe } from '@shared/money';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
-import { GramPipe } from '@shared/pipes/gram.pipe';
 import { AppDialog } from '@shared/ui';
 import {
   deriveCostFromWorkmanship,

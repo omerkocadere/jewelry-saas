@@ -1,0 +1,233 @@
+{
+  "_comment": "TEST DATA — a real Harem Altın capture from 2026-05-22T05:41Z, trimmed to the symbols HaremFeedMapper reads plus the sarrafiye rows kept for reference. Values are verbatim; do not hand-edit them into something 'rounder'. Replace this file wholesale with a fresh capture. Read only by DevExchangeRateFeedService, which never runs outside Development.",
+  "type": "prices",
+  "data": {
+    "success": true,
+    "data": [
+      {
+        "symbol": "ALTIN",
+        "category": "MADEN",
+        "description": "Has Fiyatı — TRY per gram",
+        "bid": 6627.34,
+        "ask": 6667.35,
+        "timestamp": "2026-05-22T05:41:03.981Z"
+      },
+      {
+        "symbol": "XAUUSD",
+        "category": "MADEN",
+        "description": "Gold per troy ounce",
+        "bid": 4522.29,
+        "ask": 4522.8,
+        "timestamp": "2026-05-22T05:41:03.981Z"
+      },
+      {
+        "symbol": "XAUEUR",
+        "category": "MADEN",
+        "description": "Gold per troy ounce",
+        "bid": 3892.9214,
+        "ask": 3900.6468,
+        "timestamp": "2026-05-22T05:41:03.997Z"
+      },
+      {
+        "symbol": "GUMTRY",
+        "category": "MADEN",
+        "description": "Silver — TRY per gram",
+        "bid": 105.8103,
+        "ask": 114.9932,
+        "timestamp": "2026-05-22T05:41:03.981Z"
+      },
+      {
+        "symbol": "GUMUSD",
+        "category": "MADEN",
+        "description": "Silver — USD per gram",
+        "bid": 2.3193,
+        "ask": 2.5138,
+        "timestamp": "2026-05-22T05:41:03.981Z"
+      },
+      {
+        "symbol": "XAGUSD",
+        "category": "MADEN",
+        "description": "Silver per troy ounce — deliberately unmapped, see HaremFeedMapper",
+        "bid": 76.138,
+        "ask": 76.189,
+        "timestamp": "2026-05-22T05:41:03.997Z"
+      },
+      {
+        "symbol": "USDTRY",
+        "category": "DOVIZ",
+        "description": "",
+        "bid": 45.6193,
+        "ask": 45.7442,
+        "timestamp": "2026-05-22T05:38:15.023Z"
+      },
+      {
+        "symbol": "EURTRY",
+        "category": "DOVIZ",
+        "description": "",
+        "bid": 52.8955,
+        "ask": 53.1396,
+        "timestamp": "2026-05-22T05:40:59.964Z"
+      },
+      {
+        "symbol": "EURUSD",
+        "category": "PARITE",
+        "description": "",
+        "bid": 1.1595,
+        "ask": 1.1617,
+        "timestamp": "2026-05-22T05:40:36.652Z"
+      },
+      {
+        "symbol": "GBPTRY",
+        "category": "DOVIZ",
+        "description": "No CurrencyCode member yet — the counter types sterling by hand",
+        "bid": 60.8725,
+        "ask": 61.3411,
+        "timestamp": "2026-05-22T05:41:01.966Z"
+      },
+      {
+        "symbol": "CADTRY",
+        "category": "DOVIZ",
+        "description": "No CurrencyCode member yet",
+        "bid": 32.7767,
+        "ask": 33.0603,
+        "timestamp": "2026-05-22T05:41:01.966Z"
+      },
+      {
+        "symbol": "AYAR22",
+        "category": "SARRAFIYE",
+        "description": "22 AYAR",
+        "bid": 6028.55,
+        "ask": 6313.75,
+        "timestamp": "2026-05-22T02:41:05.622Z"
+      },
+      {
+        "symbol": "AYAR14",
+        "category": "SARRAFIYE",
+        "description": "14 AYAR",
+        "bid": 3621.11,
+        "ask": 4833.62,
+        "timestamp": "2026-05-22T02:41:05.622Z"
+      },
+      {
+        "symbol": "KULCEALTIN",
+        "category": "SARRAFIYE",
+        "description": "KULCE ALTIN",
+        "bid": 6594.18,
+        "ask": 6687.45,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "CEYREK_YENI",
+        "category": "SARRAFIYE",
+        "description": "YENI CEYREK",
+        "bid": 10803,
+        "ask": 10900,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "CEYREK_ESKI",
+        "category": "SARRAFIYE",
+        "description": "ESKI CEYREK",
+        "bid": 10690,
+        "ask": 10806,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "YARIM_YENI",
+        "category": "SARRAFIYE",
+        "description": "YENI YARIM",
+        "bid": 21605,
+        "ask": 21793,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "YARIM_ESKI",
+        "category": "SARRAFIYE",
+        "description": "ESKI YARIM",
+        "bid": 21207,
+        "ask": 21446,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "TEK_YENI",
+        "category": "SARRAFIYE",
+        "description": "YENI TAM",
+        "bid": 43078,
+        "ask": 43445,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "TEK_ESKI",
+        "category": "SARRAFIYE",
+        "description": "ESKI TAM",
+        "bid": 42514,
+        "ask": 42858,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "ATA_YENI",
+        "category": "SARRAFIYE",
+        "description": "YENI ATA",
+        "bid": 44204,
+        "ask": 44579,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "ATA_ESKI",
+        "category": "SARRAFIYE",
+        "description": "ESKI ATA",
+        "bid": 43840,
+        "ask": 44225,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "GREMESE_YENI",
+        "category": "SARRAFIYE",
+        "description": "YENI GREMSE",
+        "bid": 107363,
+        "ask": 108729,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "GREMESE_ESKI",
+        "category": "SARRAFIYE",
+        "description": "ESKI GREMSE",
+        "bid": 106037,
+        "ask": 107396,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "ATA5_YENI",
+        "category": "SARRAFIYE",
+        "description": "YENI ATA5",
+        "bid": 220027,
+        "ask": 223410,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "ATA5_ESKI",
+        "category": "SARRAFIYE",
+        "description": "ESKI ATA5",
+        "bid": 219364,
+        "ask": 221743,
+        "timestamp": "2026-05-22T02:41:04.142Z"
+      },
+      {
+        "symbol": "USDPURE",
+        "category": "DOVIZ",
+        "description": "Has Fiyati — USD per gram",
+        "bid": 145.2749,
+        "ask": 145.7529,
+        "timestamp": "2026-05-22T05:41:03.981Z"
+      },
+      {
+        "symbol": "PAREUR",
+        "category": "MADEN",
+        "description": "Has Fiyati — EUR per gram",
+        "bid": 125.2912,
+        "ask": 125.4686,
+        "timestamp": "2026-05-22T05:41:03.981Z"
+      }
+    ]
+  }
+}

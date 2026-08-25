@@ -1,0 +1,130 @@
+<div class="mx-auto flex max-w-3xl flex-col gap-4 pb-24">
+  <app-page-header [title]="t('vaultTransfer.detailTitle')">
+    <!-- PageHeader projects a #actions template, not plain content. Written as bare children the
+         button renders nowhere and nothing says so. -->
+    <ng-template #actions>
+      <a pButton [routerLink]="['/my-vault/transfers']" [text]="true">
+        <i class="pi pi-arrow-left" aria-hidden="true"></i>
+        {{ t('common.back') }}
+      </a>
+    </ng-template>
+  </app-page-header>
+
+  @if (isLoading()) {
+    <p-skeleton height="12rem" />
+  } @else if (isError()) {
+    <app-load-error [message]="t('vault.loadError')" (retry)="reload()" />
+  } @else if (transfer(); as transfer) {
+    <section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
+      <div class="flex items-start justify-between gap-2">
+        <p class="min-w-0 text-lg font-medium">
+          {{ transfer.sourceVaultName }}
+          <i class="pi pi-arrow-right text-muted-color mx-1 text-sm" aria-hidden="true"></i>
+          {{ transfer.targetVaultName }}
+        </p>
+        <p-tag
+          [value]="t('vaultTransfer.status.' + transfer.status)"
+          [severity]="severity(transfer.status)"
+          class="shrink-0"
+        />
+      </div>
+
+      <!-- Said in words, because the status alone does not tell a jeweler where the metal physically
+           is. "Pending" is an envelope in transit — in neither drawer — and that is the one thing
+           somebody counting either drawer this afternoon needs to know. -->
+      <p class="text-muted-color text-sm">{{ t('vaultTransfer.whereItIs.' + transfer.status) }}</p>
+
+      @if (transfer.description) {
+        <p class="text-sm">{{ transfer.description }}</p>
+      }
+
+      <dl class="text-muted-color grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+        <div class="flex justify-between gap-2 sm:block">
+          <dt class="sm:text-xs">{{ t('vaultTransfer.startedBy') }}</dt>
+          <dd class="text-color">
+            {{ transfer.initiatedBy.displayName || t('vaultTransfer.unknownUser') }} ·
+            {{ transfer.occurredAt | date: 'dd.MM.yyyy HH:mm' }}
+          </dd>
+        </div>
+
+        @if (transfer.reviewedAt) {
+          <div class="flex justify-between gap-2 sm:block">
+            <dt class="sm:text-xs">{{ t('vaultTransfer.reviewedBy') }}</dt>
+            <dd class="text-color">
+              {{ transfer.reviewedBy?.displayName || t('vaultTransfer.unknownUser') }} ·
+              {{ transfer.reviewedAt | date: 'dd.MM.yyyy HH:mm' }}
+            </dd>
+          </div>
+        }
+      </dl>
+
+      @if (transfer.reviewNote) {
+        <p class="text-sm italic">{{ transfer.reviewNote }}</p>
+      }
+    </section>
+
+    <section class="bg-content border-surface rounded-border border">
+      <ul class="divide-surface divide-y">
+        @for (item of transfer.items; track item.asset.assetKey) {
+          <li class="flex items-center justify-between gap-2 p-3">
+            <span class="min-w-0 truncate">{{ namer.label(item.asset) }}</span>
+            <span class="shrink-0 font-medium tabular-nums">{{
+              namer.quantity(item.asset, item.quantity)
+            }}</span>
+          </li>
+        }
+      </ul>
+
+      @if (transfer.totalPureGoldGrams > 0) {
+        <div class="border-surface flex items-center justify-between gap-2 border-t p-3">
+          <span class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</span>
+          <span class="text-lg font-semibold tabular-nums">
+            {{ transfer.totalPureGoldGrams | gram }} {{ t('valuable.grams') }}
+          </span>
+        </div>
+      }
+    </section>
+
+    <!-- Sticky, because on a phone the line list pushes these below the fold and the whole reason a
+         jeweler opened this screen is to tap one of them. -->
+    @if (canReview() || canCancel()) {
+      <div
+        class="bg-content border-surface fixed right-0 bottom-0 left-(--rail) z-10 border-t p-3 transition-[left] duration-300"
+      >
+        <div class="mx-auto flex max-w-3xl gap-2">
+          @if (canReview()) {
+            <button
+              pButton
+              type="button"
+              severity="danger"
+              [outlined]="true"
+              [disabled]="busy()"
+              class="flex-1"
+              (click)="reject()"
+            >
+              <i class="pi pi-times" aria-hidden="true"></i>
+              {{ t('vaultTransfer.reject') }}
+            </button>
+            <button pButton type="button" [loading]="busy()" class="flex-1" (click)="approve()">
+              <i class="pi pi-check" aria-hidden="true"></i>
+              {{ t('vaultTransfer.approve') }}
+            </button>
+          } @else if (canCancel()) {
+            <button
+              pButton
+              type="button"
+              severity="danger"
+              [outlined]="true"
+              [disabled]="busy()"
+              class="flex-1"
+              (click)="cancel()"
+            >
+              <i class="pi pi-undo" aria-hidden="true"></i>
+              {{ t('vaultTransfer.cancel') }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+  }
+</div>

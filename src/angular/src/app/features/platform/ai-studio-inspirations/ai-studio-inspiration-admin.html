@@ -20,7 +20,7 @@
   </app-filter-panel>
 
   @if (table.status() === 'error') {
-    <p-message severity="error" class="w-full">{{ t('aiStudioInspirations.loadError') }}</p-message>
+    <app-load-error [message]="t('aiStudioInspirations.loadError')" (retry)="table.reload()" />
   }
 
   <p-table
@@ -173,8 +173,8 @@
 
     <ng-template #emptymessage>
       <tr>
-        <td colspan="7" class="text-muted-color py-10 text-center">
-          {{ t('aiStudioInspirations.empty') }}
+        <td colspan="7">
+          <app-empty-state icon="pi pi-images" [message]="t('aiStudioInspirations.empty')" />
         </td>
       </tr>
     </ng-template>
@@ -205,6 +205,7 @@
         {{ t('aiStudioInspirations.sortOrder') }}
       </label>
       <p-inputnumber
+        [locale]="locale"
         inputId="inspirationSortOrder"
         fluid
         [min]="1"

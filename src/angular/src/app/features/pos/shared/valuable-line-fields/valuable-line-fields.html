@@ -1,0 +1,71 @@
+<!-- Stacked on a phone, where two number pads on one row are two targets nobody hits; side by side
+     from `sm` up. Par money has no price beside it, so the amount takes the whole row. -->
+<div class="grid grid-cols-1 gap-4" [class.sm:grid-cols-2]="!pricedAtPar()">
+  <div class="flex flex-col gap-2">
+    <p-floatlabel variant="on">
+      <!-- `currency` mode when the quantity is banknotes, so the box says which ones. A cash line
+           counts the customer's money and the price beside it counts the shop's, and the two boxes
+           were previously indistinguishable. `[currency]` falls back to the document's own so the
+           binding is never fed undefined while a cash line has no currency picked yet — the mode is
+           `decimal` in that moment, which ignores it. -->
+      <p-inputnumber
+        [locale]="locale"
+        [inputId]="idPrefix() + 'Quantity'"
+        [formField]="quantity()"
+        [mode]="quantityMode()"
+        [currency]="quantityCurrency() ?? currency()"
+        currencyDisplay="narrowSymbol"
+        [minFractionDigits]="quantityFractionDigits()"
+        [maxFractionDigits]="quantityFractionDigits()"
+        [min]="0"
+        [suffix]="quantitySuffix()"
+        fluid
+      />
+      <label [for]="idPrefix() + 'Quantity'">{{ t('vault.quantity') }}</label>
+    </p-floatlabel>
+    <app-field-error [field]="quantity()" [label]="t('vault.quantity')" />
+
+    <!-- Under the field it caps, not up beside the picker: this is the ceiling on the number being
+         typed. Absent entirely on the buy side, and while a coin line has no coin picked yet —
+         "Kasada: 0 adet" over no coin at all reads as a drawer that is empty. -->
+    @if (onHand(); as available) {
+      <p class="text-muted-color text-sm">{{ t('sale.inVault') }}: {{ available }}</p>
+    }
+  </div>
+
+  @if (!pricedAtPar()) {
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <!-- The document's money, always — a unit price is quoted in what the fiş is written in,
+             whatever the thing being priced happens to be. -->
+        <p-inputnumber
+          [locale]="locale"
+          [inputId]="idPrefix() + 'UnitPrice'"
+          [formField]="unitPrice()"
+          mode="currency"
+          [currency]="currency()"
+          currencyDisplay="narrowSymbol"
+          [minFractionDigits]="2"
+          [maxFractionDigits]="2"
+          [min]="0"
+          fluid
+        />
+        <label [for]="idPrefix() + 'UnitPrice'">{{ t('sale.unitPrice') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="unitPrice()" [label]="t('sale.unitPrice')" />
+
+      <!-- The quote behind the pre-filled number, or the reason there is none. A jeweler about to
+           argue the price down needs to see what they are arguing against — and in which money, so
+           it carries the unit rather than being a bare decimal under a box that now has one. -->
+      <p class="text-muted-color text-sm">
+        @if (isQuoting()) {
+          {{ t('sale.quoting') }}
+        } @else if (rate() !== null) {
+          {{ t('sale.marketRate') }}: {{ rate() | settlement: currency() }}
+        } @else {
+          {{ t('sale.noQuote') }}
+        }
+      </p>
+    </div>
+  }
+</div>

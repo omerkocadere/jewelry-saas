@@ -156,4 +156,51 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public int CategoryId { get; set; }
     public virtual Category? Category { get; set; }
     public virtual ICollection<ProductImage> Images { get; set; } = [];
+
+    /// <summary>
+    /// Moves the piece off the shelf and stamps who sold it, for how much, and when.
+    /// </summary>
+    /// <remarks>
+    /// <para>The six columns move together or the row is a lie. Every sales report reads
+    /// <c>WHERE SoldAt IS NOT NULL</c> and prints <see cref="SoldPrice"/> beside
+    /// <see cref="SoldByUserFullName"/>, so a caller that sets the state and forgets the seller
+    /// produces a revenue figure that is quietly wrong — and half-set is indistinguishable from
+    /// correct at every point after the write.</para>
+    ///
+    /// <para><see cref="SoldByUserFullName"/> is a snapshot, not a join: the historical record has to
+    /// survive the seller being renamed or removed.</para>
+    /// </remarks>
+    public void MarkSold(
+        decimal price,
+        DisplayCurrency currency,
+        DateTimeOffset soldAt,
+        int? sellerId,
+        string? sellerFullName
+    )
+    {
+        State = ProductState.Sold;
+        SoldPrice = price;
+        SoldCurrencyCode = currency;
+        SoldAt = soldAt;
+        SoldByUserId = sellerId;
+        SoldByUserFullName = sellerFullName;
+    }
+
+    /// <summary>
+    /// Puts the piece back on the shelf and clears the sale stamp.
+    /// </summary>
+    /// <remarks>
+    /// The exact inverse of <see cref="MarkSold"/>, and clearing all six matters as much as setting
+    /// them: a piece back in stock still carrying a <see cref="SoldAt"/> is counted as revenue by
+    /// every report that reads it, and stays associated with a transaction that no longer exists.
+    /// </remarks>
+    public void ReturnToStock()
+    {
+        State = ProductState.Active;
+        SoldPrice = null;
+        SoldCurrencyCode = null;
+        SoldAt = null;
+        SoldByUserId = null;
+        SoldByUserFullName = null;
+    }
 }

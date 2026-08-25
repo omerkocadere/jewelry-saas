@@ -1,6 +1,9 @@
 <p-card>
   <ng-template #header>
-    <app-card-header [title]="t('reports.stockAgeTitle')" [subtitle]="t('reports.stockAgeSubtitle')" />
+    <app-card-header
+      [title]="t('reports.stockAgeTitle')"
+      [subtitle]="t('reports.stockAgeSubtitle')"
+    />
   </ng-template>
 
   @if (hasStock()) {

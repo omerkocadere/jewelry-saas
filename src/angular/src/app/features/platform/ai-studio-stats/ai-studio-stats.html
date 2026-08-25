@@ -37,7 +37,7 @@
 </div>
 
 @if (error()) {
-  <p-message severity="error" class="mt-4 w-full">{{ t('platform.aiStats.loadError') }}</p-message>
+  <app-load-error [message]="t('platform.aiStats.loadError')" (retry)="reload()" class="mt-4 block" />
 } @else if (loading()) {
   <p-skeleton height="16rem" class="mt-4" />
 } @else {
@@ -61,11 +61,8 @@
     </ng-template>
     <ng-template #emptymessage>
       <tr>
-        <td colspan="5" class="text-center">
-          <div class="p-6">
-            <i class="pi pi-chart-bar text-muted-color mb-2 text-4xl"></i>
-            <p class="text-muted-color">{{ t('platform.aiStats.empty') }}</p>
-          </div>
+        <td colspan="5">
+          <app-empty-state icon="pi pi-chart-bar" [message]="t('platform.aiStats.empty')" />
         </td>
       </tr>
     </ng-template>

@@ -1,10 +1,9 @@
-import { HttpContext } from '@angular/common/http';
 import { inject, signal, Service } from '@angular/core';
 import { Router } from '@angular/router';
 import type { LoginCommand, UserProfileDto } from '@core/api/models';
 import { UsersService } from '@core/api/users/users.service';
 import { LanguageManager } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore, SubscriptionStore } from '@core/state';
 import { EMPTY, Observable, catchError, finalize, lastValueFrom, map, tap } from 'rxjs';
 import { CrossTabAuthChannel } from './cross-tab-auth.channel';
@@ -112,9 +111,7 @@ export class AuthManager {
    *   supposed to exist (login, impersonation) — there, a 401 really is a fault worth reporting.
    */
   fetchCurrentUserProfile(anticipates401 = false): Observable<UserProfileDto> {
-    const context = anticipates401 ? new HttpContext().set(SUPPRESS_ERRORS, 'all') : undefined;
-
-    return this.apiClient.getProfile({ context }).pipe(
+    return this.apiClient.getProfile(anticipates401 ? suppressErrors() : {}).pipe(
       tap((profile) => {
         // Roles, store assignment and plan modules all derive from the profile inside
         // SessionStore, so this single write is the whole session update.

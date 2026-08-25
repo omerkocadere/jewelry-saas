@@ -80,7 +80,7 @@ internal sealed class GetProductsQueryHandler(
     )
     {
         // Fetch all rates at once — used for both price sorting and per-item enrichment.
-        // Metal rates are already in the display currency (e.g. XAU_USD when display=USD).
+        // Metal rates are already in the display currency (e.g. HAS_USD when display=USD).
         // Conversion rates are multipliers: sourcePrice × factor = displayPrice.
         // PreferredCurrency is read fresh from the DB so currency changes take effect immediately.
         var displayCurrency = currentUser.TenantId.HasValue
@@ -141,45 +141,13 @@ internal sealed class GetProductsQueryHandler(
             if (!conversionRatesAvailable)
                 return Result.Failure<PaginatedList<ProductSummaryDto>>(ExchangeRateErrors.ConversionRatesUnavailable);
 
-            var goldParam = goldRate.Value;
-            var silverParam = silverRate.Value;
-            var tryParam = tryRateVal;
-            var usdParam = usdRateVal;
-            var eurParam = eurRateVal;
-
-            // IMPORTANT: goldParam/silverParam SQL types are inferred by EF Core 10 from the Workmanship column
-            // precision (currently decimal(8,3) in ProductConfiguration → max 99,999). Do not tighten
-            // Workmanship precision below decimal(8,3) without also re-evaluating this expression.
-            // All values are in display currency — sort order matches displayed prices.
-#pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains
-            Expression<Func<Product, decimal?>> priceExpr = p =>
-                p.PricingMode == PricingMode.GramBased
-                    ? (
-                        p.Workmanship
-                        + (
-                            p.Purity == Karat.Karat8 ? KaratFineness.Karat8Fineness
-                            : p.Purity == Karat.Karat10 ? KaratFineness.Karat10Fineness
-                            : p.Purity == Karat.Karat14 ? KaratFineness.Karat14Fineness
-                            : p.Purity == Karat.Karat18 ? KaratFineness.Karat18Fineness
-                            : p.Purity == Karat.Karat22 ? KaratFineness.Karat22Fineness
-                            : p.Purity == Karat.Karat24 ? KaratFineness.Karat24Fineness
-                            : p.Purity == Karat.Silver800 ? KaratFineness.Silver800Fineness
-                            : p.Purity == Karat.Silver835 ? KaratFineness.Silver835Fineness
-                            : p.Purity == Karat.Silver925 ? KaratFineness.Silver925Fineness
-                            : KaratFineness.Silver999Fineness
-                        )
-                    )
-                        * p.NetWeight
-                        * (p.MetalType == MetalType.Gold ? goldParam : silverParam)
-                        * (1 + p.ProfitMargin / 100m)
-                    : p.FixedCost
-                        * (
-                            p.FixedCostCurrency == DisplayCurrency.USD ? usdParam
-                            : p.FixedCostCurrency == DisplayCurrency.EUR ? eurParam
-                            : tryParam
-                        )
-                        * (1 + p.ProfitMargin / 100m);
-#pragma warning restore S3358
+            var priceExpr = PriceSortExpression(
+                goldRate.Value,
+                silverRate.Value,
+                tryRateVal,
+                usdRateVal,
+                eurRateVal
+            );
 
             query = descending ? filteredQuery.OrderByDescending(priceExpr) : filteredQuery.OrderBy(priceExpr);
         }
@@ -188,7 +156,7 @@ internal sealed class GetProductsQueryHandler(
             query = filteredQuery.OrderBy(orderByClause);
         }
 
-        var paginatedProducts = await query.ProjectToPagedAsync<ProductSummaryDto>(request);
+        var paginatedProducts = await query.ProjectToPagedAsync<ProductSummaryDto>(request, cancellationToken);
 
         // SoldByUserId rides along so the seller snapshot can be marked too — one query for all three.
         var userNames = await context.Users.ResolveAsync(
@@ -225,4 +193,64 @@ internal sealed class GetProductsQueryHandler(
 
         return Result.Success(paginatedProducts);
     }
+
+    /// <summary>
+    /// The SQL ORDER BY key for a price sort: the displayed price, recomputed per row so the
+    /// database can order without materialising the page.
+    /// </summary>
+    /// <remarks>
+    /// <para>All rate arguments are already in display currency, so the ordering matches the prices
+    /// the user sees.</para>
+    ///
+    /// <para><c>KaratFineness.*</c> are consts — the compiler bakes them in as literals.
+    /// <c>KaratExtensions.GetFineness()</c> is a dictionary lookup and cannot be translated
+    /// (Karat.cs), which is why the fineness table is mirrored here as a flat ternary chain. That
+    /// mirror is pinned by <c>PriceSortFinenessChainTests</c>: unlike the sales-report chain this one
+    /// ends in a real fineness rather than <c>0m</c>, so a missing karat sorts as 999‰ silver instead
+    /// of failing loudly.</para>
+    ///
+    /// <para>IMPORTANT: the gold/silver SQL parameter types are inferred by EF Core 10 from the
+    /// adjacent <c>Workmanship</c> column precision (currently <c>decimal(8,3)</c> in
+    /// <c>ProductConfiguration</c> → max 99,999). Do not tighten <c>Workmanship</c> precision below
+    /// <c>decimal(8,3)</c> without re-evaluating this expression.</para>
+    ///
+    /// <para><c>internal</c> rather than <c>private</c> so the chain test can reach it.</para>
+    /// </remarks>
+#pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains
+    internal static Expression<Func<Product, decimal?>> PriceSortExpression(
+        decimal goldRate,
+        decimal silverRate,
+        decimal tryRate,
+        decimal usdRate,
+        decimal eurRate
+    ) =>
+        p =>
+            p.PricingMode == PricingMode.GramBased
+                ? (
+                    p.Workmanship
+                    + (
+                        p.Purity == Karat.Karat8 ? KaratFineness.Karat8Fineness
+                        : p.Purity == Karat.Karat10 ? KaratFineness.Karat10Fineness
+                        : p.Purity == Karat.Karat14 ? KaratFineness.Karat14Fineness
+                        : p.Purity == Karat.Karat18 ? KaratFineness.Karat18Fineness
+                        : p.Purity == Karat.Karat21 ? KaratFineness.Karat21Fineness
+                        : p.Purity == Karat.Karat22 ? KaratFineness.Karat22Fineness
+                        : p.Purity == Karat.Karat24 ? KaratFineness.Karat24Fineness
+                        : p.Purity == Karat.Silver800 ? KaratFineness.Silver800Fineness
+                        : p.Purity == Karat.Silver835 ? KaratFineness.Silver835Fineness
+                        : p.Purity == Karat.Silver925 ? KaratFineness.Silver925Fineness
+                        : KaratFineness.Silver999Fineness
+                    )
+                )
+                    * p.NetWeight
+                    * (p.MetalType == MetalType.Gold ? goldRate : silverRate)
+                    * (1 + p.ProfitMargin / 100m)
+                : p.FixedCost
+                    * (
+                        p.FixedCostCurrency == DisplayCurrency.USD ? usdRate
+                        : p.FixedCostCurrency == DisplayCurrency.EUR ? eurRate
+                        : tryRate
+                    )
+                    * (1 + p.ProfitMargin / 100m);
+#pragma warning restore S3358
 }

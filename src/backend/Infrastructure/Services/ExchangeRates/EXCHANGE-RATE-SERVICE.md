@@ -99,7 +99,7 @@ Inherits from `BaseEntity<int>` (Id only, no audit fields).
 | Property       | Type             | Description                                  |
 | -------------- | ---------------- | -------------------------------------------- |
 | `Provider`     | `Provider`       | Data source (`Harem` = 1, `Altinkaynak` = 2) |
-| `CurrencyCode` | `CurrencyCode`   | Currency pair (e.g. `XAU_TRY`, `USD_TRY`)    |
+| `CurrencyCode` | `CurrencyCode`   | Currency pair (e.g. `HAS_ALTIN`, `USD_TRY`)  |
 | `BuyingPrice`  | `decimal(18,3)`  | Bid price — used for precious metal rates    |
 | `SellingPrice` | `decimal(18,3)`  | Ask price — used for fiat conversion rates   |
 | `RateDate`     | `DateTimeOffset` | When the rate was effective at the source    |
@@ -109,19 +109,28 @@ Inherits from `BaseEntity<int>` (Id only, no audit fields).
 
 **`Provider`** — `None` (0, invalid), `Harem` (1), `Altinkaynak` (2)
 
-**`CurrencyCode`** — 9 supported pairs:
+**`CurrencyCode`** — pairs and metals (full list, mapping and provenance:
+`docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md`):
 
-| Code      | Description                      |
-| --------- | -------------------------------- |
-| `XAU_TRY` | Gold gram rate in Turkish Lira   |
-| `XAU_USD` | Gold gram rate in US Dollar      |
-| `XAU_EUR` | Gold gram rate in Euro           |
-| `XAG_TRY` | Silver gram rate in Turkish Lira |
-| `XAG_USD` | Silver gram rate in US Dollar    |
-| `XAG_EUR` | Silver gram rate in Euro         |
-| `USD_TRY` | US Dollar to Turkish Lira        |
-| `EUR_TRY` | Euro to Turkish Lira             |
-| `EUR_USD` | Euro to US Dollar                |
+| Code            | Description                              |
+| --------------- | ----------------------------------------- |
+| `HAS_ALTIN`     | Has altın (fine gold) gram rate in TRY    |
+| `HAS_USD`       | Has altın gram rate in US Dollar          |
+| `HAS_EUR`       | Has altın gram rate in Euro               |
+| `GUMUS_TL`      | Silver gram rate in Turkish Lira          |
+| `XAG_USD`       | Silver gram rate in US Dollar             |
+| `XAG_EUR`       | Silver gram rate in Euro                  |
+| `USD_TRY`       | US Dollar to Turkish Lira                 |
+| `EUR_TRY`       | Euro to Turkish Lira                      |
+| `EUR_USD`       | Euro to US Dollar                         |
+| `GRAM_ALTIN`    | Stamped bar (24K), gram rate in TRY       |
+| `GRAM_USD`      | Stamped bar (24K), gram rate in US Dollar |
+| `GRAM_EUR`      | Stamped bar (24K), gram rate in Euro      |
+| `AYAR_22`       | Stamped bar, 22K — gram rate in TRY       |
+| `AYAR_14`       | Stamped bar, 14K — gram rate in TRY       |
+
+Plus twelve minted-coin codes (`CEYREK_ESKI`…`ATA5_YENI`), priced per piece rather than per gram —
+see `docs/pos/VALUABLES-AND-VALUATION.md`.
 
 `CurrencyCode` is stored as a **string** in the database (via `HasConversion<string>()`) for readability. `Provider` is stored as **int**.
 
@@ -315,10 +324,10 @@ public sealed record MetalRatesResult(MetalRate? Gold, MetalRate? Silver);
 
 | MetalType | DisplayCurrency | CurrencyCode | Price field used |
 | --------- | --------------- | ------------ | ---------------- |
-| Gold      | TRY             | `XAU_TRY`    | `BuyingPrice`    |
-| Gold      | USD             | `XAU_USD`    | `BuyingPrice`    |
-| Gold      | EUR             | `XAU_EUR`    | `BuyingPrice`    |
-| Silver    | TRY             | `XAG_TRY`    | `BuyingPrice`    |
+| Gold      | TRY             | `HAS_ALTIN`  | `BuyingPrice`    |
+| Gold      | USD             | `HAS_USD`    | `BuyingPrice`    |
+| Gold      | EUR             | `HAS_EUR`    | `BuyingPrice`    |
+| Silver    | TRY             | `GUMUS_TL`   | `BuyingPrice`    |
 | Silver    | USD             | `XAG_USD`    | `BuyingPrice`    |
 | Silver    | EUR             | `XAG_EUR`    | `BuyingPrice`    |
 

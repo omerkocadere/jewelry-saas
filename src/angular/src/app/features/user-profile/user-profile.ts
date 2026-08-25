@@ -6,7 +6,7 @@ import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, matches, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { LanguageSelect, PageHeader } from '@shared/ui';
-import { phoneDigits } from '@shared/utils/phone';
+import { phoneDigits } from '@shared/phone';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabel } from 'primeng/floatlabel';

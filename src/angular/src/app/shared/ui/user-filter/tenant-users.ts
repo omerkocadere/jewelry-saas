@@ -4,6 +4,7 @@ import type { UserSearchDto } from '@core/api/models';
 import { UsersService } from '@core/api/users/users.service';
 import { LookupData } from '@core/data/lookup-data';
 import { SessionStore } from '@core/state';
+import { valueOr } from '@core/utils/resource-value';
 import { map } from 'rxjs';
 
 /** What `<app-user-filter>` needs to decide between its two widgets. */
@@ -57,10 +58,14 @@ export function injectTenantUsers(selectedTenantId: Signal<number | null>): Tena
 
   const showMultiSelect = computed(() => session.canManageStore() || selectedTenantId() !== null);
 
+  // Hoisted rather than built inside the computed below: `valueOr` creates a computed, and creating
+  // one per evaluation would throw away its cache on every read.
+  const searched = valueOr(resource, []);
+
   return {
     users: computed(() => {
       if (session.canManageStore()) return lookup.users();
-      return resource.hasValue() ? (resource.value() ?? []) : [];
+      return searched();
     }),
     showMultiSelect,
     // The autocomplete is the SuperAdmin's widget and only theirs: it searches `Users/search`,

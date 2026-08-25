@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { UpcomingDatesCard } from '@features/customers/upcoming-dates-card/upcoming-dates-card';
 import { TenantDashboard } from '@features/dashboard/tenant-dashboard';
 import { Ripple } from 'primeng/ripple';
 import { injectT } from '@core/i18n';
@@ -23,7 +24,7 @@ export interface QuickAction {
  */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, Ripple, TenantDashboard],
+  imports: [RouterLink, Ripple, TenantDashboard, UpcomingDatesCard],
   templateUrl: './home.html',
 })
 export class Home {

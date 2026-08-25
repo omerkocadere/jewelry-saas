@@ -18,5 +18,7 @@ export const canManageStoreOrSuperAdminGuard: CanMatchFn = () => {
   const session = inject(SessionStore);
   const router = inject(Router);
 
-  return session.canManageStore() || session.isSuperAdmin() ? true : router.createUrlTree(['/home']);
+  return session.canManageStore() || session.isSuperAdmin()
+    ? true
+    : router.createUrlTree(['/home']);
 };

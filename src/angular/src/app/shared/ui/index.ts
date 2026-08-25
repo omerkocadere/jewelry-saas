@@ -25,6 +25,15 @@ export type {
   SingleSeriesConfig,
 } from './chart-card/chart-card';
 export { AppDialog } from './dialog/dialog';
+// The two states every screen ends up drawing. `primeng/card` was already in the closure via
+// FilterPanel; `primeng/message` is what LoadError adds to it. Measured on the production build
+// before and after: `main` 97.40 kB either way, initial total 343.39 kB → 345.34 kB transfer.
+// Two kilobytes for a shape every screen needs is the right trade — but it is not free, so do not
+// add a third export whose module pulls a library without measuring again.
+export { EmptyState } from './empty-state/empty-state';
+export { LoadError } from './load-error/load-error';
+// Only pulls primeng/button, already in the barrel's closure.
+export { ExportButton, timestampedFileName } from './export-button/export-button';
 export { DecorativeLine } from './decorative-line/decorative-line';
 // The SuperAdmin/multi-tenant filter set. Moved here from `features/products/` once the AI Studio
 // library became a second feature needing them — two consumers is what earns `shared/`.
@@ -59,4 +68,8 @@ export type { SummaryCardData } from './summary-card/summary-card';
 // Only pulls primeng/tooltip — a directive with no heavy closure, so it costs the barrel nothing.
 export { UserName } from './user-name/user-name';
 export { WhatsappButton } from './whatsapp-button/whatsapp-button';
-export { SUPPORT_WHATSAPP_NUMBER, whatsappSupportUrl } from './whatsapp-button/whatsapp-support';
+export {
+  SUPPORT_WHATSAPP_NUMBER,
+  whatsappSupportUrl,
+  whatsappUrl,
+} from './whatsapp-button/whatsapp-support';

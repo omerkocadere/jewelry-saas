@@ -1,11 +1,10 @@
-import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { debounce, form, max, maxLength, min, minLength } from '@angular/forms/signals';
 import type { DecodeShortCodeCommand, EncodeShortCodeCommand } from '@core/api/models';
 import { ShortCodesService } from '@core/api/short-codes/short-codes.service';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, requiredWhenTouched } from '@shared/forms';
 import { PageHeader } from '@shared/ui';
@@ -25,13 +24,6 @@ const SHORT_CODE_MAX_LENGTH = 50;
  * ceiling is the type itself — without it a pasted twelve-digit number comes back as a bare 400.
  */
 const MAX_ID = 2_147_483_647;
-
-/**
- * Both panels look things up while the user is still typing, so a code that does not resolve is the
- * answer rather than a fault: `'all'` keeps the global interceptor from raising a dialog over every
- * half-typed value. The message is rendered in the panel instead.
- */
-const lookupOptions = () => ({ context: new HttpContext().set(SUPPRESS_ERRORS, 'all') });
 
 @Component({
   selector: 'app-shortcode-utility',
@@ -83,13 +75,16 @@ export class ShortCodeUtility {
    * `undefined` params, and only that, is how a resource is told to ask for nothing yet — `null` is a
    * value the request would go out with, and faking it inside `stream` would report `resolved` for a
    * code that was never sent.
+   *
+   * Suppressed on both panels: they look things up while the user is still typing, so a code that
+   * does not resolve is the answer rather than a fault, and the message is rendered in the panel.
    */
   protected readonly decoded = rxResource({
     params: (): DecodeShortCodeCommand | undefined => {
       const { shortCode } = this.toDecode();
       return shortCode !== '' && this.decodeForm.shortCode().valid() ? { shortCode } : undefined;
     },
-    stream: ({ params }) => this.api.decodeShortCode(params, lookupOptions()),
+    stream: ({ params }) => this.api.decodeShortCode(params, suppressErrors()),
   });
 
   protected readonly encoded = rxResource({
@@ -99,7 +94,7 @@ export class ShortCodeUtility {
         ? { tenantId, productId }
         : undefined;
     },
-    stream: ({ params }) => this.api.encodeShortCode(params, lookupOptions()),
+    stream: ({ params }) => this.api.encodeShortCode(params, suppressErrors()),
   });
 
   // `hasValue()` guard on both: reading `value()` of an errored resource THROWS (ResourceValueError).

@@ -1,0 +1,371 @@
+<!-- `lg:px-4` on top of <main>'s own inset: at desk width the two baskets ran to within a few pixels
+     of the rail and the window edge, which reads as a page that overflowed rather than one that fits.
+     The sticky bar repeats the same total inset so its labels line up with the panels above them.
+
+     The bottom padding clears that bar and is bound to the gate: only the selling screen has a bar
+     under it, and on the other three it was a screenful of empty page below the panel. -->
+<div
+  class="max-w-9xl mx-auto flex flex-col gap-4 lg:px-4"
+  [class]="gate() === 'ready' ? 'pb-56 sm:pb-44' : ''"
+>
+  <app-page-header [title]="t('sale.posTitle')" [subtitle]="t('sale.posSubtitle')">
+    <ng-template #actions>
+      <!-- Gated on the same state as the counter itself. The header renders in all four gate states,
+           so an ungated trigger would offer to open a drawer while the list is still loading, or on
+           a shop that has none — a panel whose only possible answer is "kasa boş". -->
+      @if (gate() === 'ready') {
+        <app-vault-contents-drawer [vault]="activeVault()" />
+      }
+    </ng-template>
+  </app-page-header>
+
+  @switch (gate()) {
+    <!-- Not "assume there is a drawer until proven otherwise": see PosScreen.gate. Two panels the
+         shape of the two baskets, so the counter does not jump when the answer lands. -->
+    @case ('loading') {
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <p-skeleton height="22rem" />
+        <p-skeleton height="22rem" class="hidden lg:block" />
+      </div>
+    }
+
+    @case ('error') {
+      <app-load-error [message]="t('vault.loadError')" (retry)="reloadVaults()" />
+    }
+
+    <!-- Every sale moves money into a drawer, so without one there is nothing to complete — and a
+         basket that fills for five minutes and then refuses at "fişi tamamla" wastes the one thing
+         the seller does not have with a customer waiting.
+
+         Two panels rather than one with the button behind an @if: the sentence differs as much as the
+         button does. An admin is told to go make one; a seller is told to ask, because
+         /my-vault/manage is behind adminGuard and a button they cannot follow is worse than none. -->
+    @case ('none') {
+      @if (isAdmin()) {
+        <app-empty-state
+          framed
+          icon="pi pi-inbox"
+          [title]="t('sale.noVaultTitle')"
+          [message]="t('sale.noVaultAdmin')"
+        >
+          <button pButton routerLink="/my-vault/manage">
+            <i class="pi pi-plus" aria-hidden="true"></i>
+            {{ t('sale.noVaultCreate') }}
+          </button>
+        </app-empty-state>
+      } @else {
+        <app-empty-state
+          framed
+          icon="pi pi-inbox"
+          [title]="t('sale.noVaultTitle')"
+          [message]="t('vault.noneAssigned')"
+        />
+      }
+    }
+
+    @default {
+      <!-- Which drawer everything moves through. Hidden entirely on a single-drawer shop — a select
+           with one option is a control that asks a question with one answer. Looking *inside* that
+           drawer is a page action and lives in the header; it belongs to neither basket, and a row in
+           only one of them would break the symmetry the seller reads the two panels by. -->
+      @if (vaults().length > 1) {
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="posVault"
+            [(ngModel)]="draft.vaultId"
+            [options]="vaults()"
+            optionLabel="name"
+            optionValue="id"
+            fluid
+          />
+          <label for="posVault">{{ t('sale.vault') }}</label>
+        </p-floatlabel>
+      }
+
+      <!-- Which basket, on a phone. From `lg` up both are on screen and these become labels.
+
+       `class` on the host, not `styleClass`: PrimeNG forwards `styleClass` to each toggle button
+       rather than to the group, so `styleClass="w-full"` makes both halves full width and stacks
+       them. The host element *is* the group root — `pt` reaches the buttons. -->
+      <div class="lg:hidden">
+        <p-selectbutton
+          class="flex w-full"
+          [pt]="{ pcToggleButton: { root: 'flex-1' } }"
+          [(ngModel)]="basket"
+          [options]="[
+            { value: 'items', label: t('sale.itemsBasket') + ' (' + draft.items().length + ')' },
+            {
+              value: 'tenders',
+              label: t('sale.tendersBasket') + ' (' + draft.tenders().length + ')',
+            },
+          ]"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [ariaLabelledBy]="'posBasketSwitch'"
+        />
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <!-- ══ What the customer is taking away ══ -->
+        <section
+          class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4"
+          [class.hidden]="basket() !== 'items'"
+          [class.lg:flex]="true"
+          [attr.aria-label]="t('sale.itemsBasket')"
+        >
+          <header class="flex items-baseline justify-between gap-2">
+            <h2 class="text-lg font-semibold">{{ t('sale.itemsBasket') }}</h2>
+            <span class="text-lg font-semibold tabular-nums">{{
+              draft.itemsTotal() | settlement: draft.currency()
+            }}</span>
+          </header>
+
+          <!-- The same grid the tender basket uses. Both baskets ask the same question about the
+               same substances, so they ask it the same way — see `KindButtons`. A kind the drawer
+               holds none of arrives greyed, so the refusal lands before the dialog rather than after
+               the fiş. -->
+          <app-kind-buttons [options]="itemButtons()" (picked)="openItem($event)" />
+          <!-- The scanner's row, under the kinds so both baskets read the same top-down: what you
+               are adding, then how, then the lines. It is still the control nine lines out of ten
+               come through — the buttons above it are for the metal that has no barcode. -->
+          <div class="flex gap-2">
+            <input
+              pInputText
+              type="text"
+              inputmode="text"
+              class="min-w-0 flex-1"
+              [(ngModel)]="barcode"
+              (keyup.enter)="addByCode()"
+              [placeholder]="t('sale.scanPlaceholder')"
+              [attr.aria-label]="t('sale.scanPlaceholder')"
+            />
+            <button
+              pButton
+              type="button"
+              class="shrink-0"
+              [disabled]="isScanning() || !barcode().trim()"
+              [attr.aria-label]="t('sale.addProduct')"
+              (click)="addByCode()"
+            >
+              <i class="pi pi-barcode" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          @if (draft.items().length === 0) {
+            <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.itemsEmpty') }}</p>
+          }
+
+          <app-basket-lines [rows]="itemRows()" (removed)="draft.removeItem($event)" />
+        </section>
+
+        <!-- ══ What the customer is handing over ══ -->
+        <section
+          class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4"
+          [class.hidden]="basket() !== 'tenders'"
+          [class.lg:flex]="true"
+          [attr.aria-label]="t('sale.tendersBasket')"
+        >
+          <header class="flex items-baseline justify-between gap-2">
+            <h2 class="text-lg font-semibold">{{ t('sale.tendersBasket') }}</h2>
+            <span class="text-lg font-semibold tabular-nums">{{
+              draft.tendersTotal() | settlement: draft.currency()
+            }}</span>
+          </header>
+
+          <app-kind-buttons [options]="tenderButtons()" (picked)="openTender($event)" />
+
+          <!-- Nothing to scan into a tender, so the row is held open rather than closed up: on a desk
+               the two baskets sit side by side, and a list that started 44 px higher than the one
+               beside it read as a rendering fault. `invisible` keeps the space and takes the control
+               out of the tab order; on a phone only one basket is on screen, so it collapses. -->
+          <div class="hidden lg:flex" aria-hidden="true">
+            <div class="invisible flex w-full gap-2">
+              <input pInputText type="text" class="min-w-0 flex-1" tabindex="-1" />
+              <button pButton type="button" class="shrink-0" tabindex="-1">
+                <i class="pi pi-barcode"></i>
+              </button>
+            </div>
+          </div>
+
+          @if (draft.tenders().length === 0) {
+            <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.tendersEmpty') }}</p>
+          }
+
+          <app-basket-lines [rows]="tenderRows()" (removed)="draft.removeTender($event)" />
+        </section>
+      </div>
+    }
+  }
+</div>
+
+<!-- ══ The bar the seller actually watches ══
+     Pinned to the viewport, not to the end of the page: the primary action has to be reachable
+     without scrolling past a basket that grows all afternoon.
+
+     `left-(--rail)`, not `inset-x-0`: <main> is offset by the sidebar and a full-viewport bar runs
+     underneath it, taking the left half of its own contents with it — the labels naming these totals
+     disappeared behind the rail on every desktop. The topbar solves the same problem the same way,
+     and the transition matches so the two edges move together while the rail animates. -->
+@if (gate() === 'ready') {
+  <div
+    class="bg-content border-surface fixed right-0 bottom-0 left-(--rail) z-10 border-t px-4 py-3 shadow-lg transition-[left] duration-300 sm:px-6 lg:px-10"
+  >
+    <div class="max-w-9xl mx-auto flex flex-col gap-2">
+      <!-- Who owes what is left. Only asked for once there is something left to owe — a paid-up sale
+         needs no name, and asking for one anyway is a field between the seller and the receipt. -->
+      @if (draft.customerId() !== null) {
+        <div class="flex items-center gap-2">
+          <i class="pi pi-user text-muted-color shrink-0" aria-hidden="true"></i>
+          <span class="min-w-0 flex-1 truncate text-sm">{{ draft.customerName() }}</span>
+          <button
+            pButton
+            type="button"
+            [text]="true"
+            class="shrink-0"
+            [attr.aria-label]="t('sale.clearCustomer')"
+            (click)="clearCustomer()"
+          >
+            <i class="pi pi-times" aria-hidden="true"></i>
+          </button>
+        </div>
+      } @else {
+        <div class="relative">
+          <input
+            pInputText
+            type="search"
+            class="w-full"
+            [(ngModel)]="customerTerm"
+            [placeholder]="t('sale.findCustomer')"
+            [attr.aria-label]="t('sale.findCustomer')"
+          />
+
+          @if (customerMatches().length) {
+            <ul
+              class="bg-content border-surface rounded-border absolute bottom-full left-0 z-20 mb-1 max-h-56 w-full overflow-y-auto border shadow-lg"
+            >
+              @for (match of customerMatches(); track match.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="hover:bg-highlight flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
+                    (click)="pickCustomer(match)"
+                  >
+                    <span class="min-w-0">
+                      <span class="block truncate text-sm">{{ match.fullName }}</span>
+                      @if (match.phoneNumber) {
+                        <span class="text-muted-color block truncate text-xs">{{
+                          match.phoneNumber | phone
+                        }}</span>
+                      }
+                    </span>
+                    <!-- A raw JS number until now — "12450.5", no separator, no kuruş, no symbol —
+                         and painted red whichever way the debt ran. It is a lira balance, so it says
+                         so, and the colour follows the app-wide rule: red is what they owe us. -->
+                    @if (match.tryBalance !== 0) {
+                      <span
+                        class="shrink-0 text-xs tabular-nums"
+                        [class]="balanceTone(match.tryBalance)"
+                      >
+                        {{ match.tryBalance | settlement: 'TRY' }}
+                      </span>
+                    }
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      <!-- Three numbers, one line: taken, given, and what is between them. -->
+      <div class="flex items-baseline justify-between gap-3 text-sm">
+        <span class="text-muted-color">{{ t('sale.itemsTotal') }}</span>
+        <span class="tabular-nums">{{ draft.itemsTotal() | settlement: draft.currency() }}</span>
+      </div>
+      <div class="flex items-baseline justify-between gap-3 text-sm">
+        <span class="text-muted-color">{{ t('sale.tendersTotal') }}</span>
+        <span class="tabular-nums">{{ draft.tendersTotal() | settlement: draft.currency() }}</span>
+      </div>
+      <div class="flex items-baseline justify-between gap-3">
+        <span class="font-medium">{{ t('sale.remaining') }}</span>
+        <span
+          class="text-xl font-semibold tabular-nums"
+          [class.text-accent-error]="draft.currentAccountAmount() > 0"
+          [class.text-accent-success]="draft.currentAccountAmount() < 0"
+        >
+          {{ draft.currentAccountAmount() | settlement: draft.currency() }}
+        </span>
+      </div>
+
+      <!-- Which register the debt is carried in. Offered only when there is one to carry, and beside
+         the figure rather than buried in a dialog: it is half of what the two of them just agreed. -->
+      @if (!draft.isSettled()) {
+        <!-- The gram figure the seller is agreeing out loud, before they tap rather than on the fiş
+           afterwards. Approximate on purpose: the handler converts at its own rate a moment later. -->
+        @if (residualInGrams(); as grams) {
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="text-muted-color text-sm">{{ t('sale.residualInGrams') }}</span>
+            <span class="text-lg font-semibold tabular-nums">
+              ≈ {{ grams | number: '1.2-3' }} {{ t('valuable.grams') }}
+            </span>
+          </div>
+        }
+
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-muted-color text-sm">{{ t('sale.residualUnit') }}</span>
+          <p-selectbutton
+            [(ngModel)]="draft.currentAccountUnit"
+            [options]="residualUnitOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [allowEmpty]="false"
+            size="small"
+            [ariaLabelledBy]="'residualUnit'"
+          />
+        </div>
+      }
+
+      <!-- A flag, not a block: the sale still completes — the jeweler at the counter knows things
+           the limit does not. The figures repeat in text what the colour alone may not carry. -->
+      @if (creditWarning(); as warning) {
+        <p class="text-accent-warn text-xs">
+          <i class="pi pi-exclamation-triangle mr-1" aria-hidden="true"></i>
+          {{ t('sale.creditLimitWarning', warning) }}
+        </p>
+      }
+
+      @if (needsCustomer()) {
+        <p class="text-accent-error text-xs">{{ t('sale.customerRequired') }}</p>
+      }
+
+      <button
+        pButton
+        type="button"
+        class="w-full"
+        [disabled]="!draft.canComplete() || isCompleting()"
+        [loading]="isCompleting()"
+        (click)="complete()"
+      >
+        <span>{{ t('sale.complete') }}</span>
+      </button>
+    </div>
+  </div>
+}
+
+<!-- `stock` only on the sell side. What the drawer *receives* is never capped by what it already
+     holds, so the tender dialog below is deliberately given none. -->
+<app-item-dialog
+  [(visible)]="itemDialogVisible"
+  [kind]="activeItemKind()"
+  [currency]="draft.currency()"
+  [stock]="stock()"
+  (added)="onItemAdded($event)"
+/>
+
+<app-tender-dialog
+  [(visible)]="tenderDialogVisible"
+  [tenderKind]="activeTenderKind()"
+  [currency]="draft.currency()"
+  (added)="onTenderAdded($event)"
+/>

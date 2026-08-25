@@ -4,17 +4,23 @@ using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
+using KuyumSmart.Domain.Banking;
+using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.TenantCategorySettings;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Transfers;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -65,6 +71,39 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SubscriptionPeriod> SubscriptionPeriods => Set<SubscriptionPeriod>();
     public DbSet<Payment> Payments => Set<Payment>();
 
+    // Customers and their running accounts (cari)
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerSpecialDate> CustomerSpecialDates => Set<CustomerSpecialDate>();
+    public DbSet<CustomerMeasurement> CustomerMeasurements => Set<CustomerMeasurement>();
+    public DbSet<CustomerNote> CustomerNotes => Set<CustomerNote>();
+    public DbSet<CustomerTag> CustomerTags => Set<CustomerTag>();
+    public DbSet<CustomerTagLink> CustomerTagLinks => Set<CustomerTagLink>();
+    public DbSet<CurrentAccount> CurrentAccounts => Set<CurrentAccount>();
+    public DbSet<CurrentAccountBalance> CurrentAccountBalances => Set<CurrentAccountBalance>();
+    public DbSet<CurrentAccountEntry> CurrentAccountEntries => Set<CurrentAccountEntry>();
+
+    // Valuables — the shared vocabulary for unbarcoded valuables (cash, coins, scrap, bullion)
+    public DbSet<GoldCoin> GoldCoins => Set<GoldCoin>();
+    public DbSet<TenantScrapRate> TenantScrapRates => Set<TenantScrapRate>();
+    public DbSet<TenantCoinMargin> TenantCoinMargins => Set<TenantCoinMargin>();
+
+    // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
+    public DbSet<Vault> Vaults => Set<Vault>();
+    public DbSet<VaultUser> VaultUsers => Set<VaultUser>();
+    public DbSet<VaultBalance> VaultBalances => Set<VaultBalance>();
+    public DbSet<VaultMovement> VaultMovements => Set<VaultMovement>();
+    public DbSet<VaultTransfer> VaultTransfers => Set<VaultTransfer>();
+    public DbSet<VaultTransferItem> VaultTransferItems => Set<VaultTransferItem>();
+    public DbSet<VaultCount> VaultCounts => Set<VaultCount>();
+    public DbSet<VaultCountLine> VaultCountLines => Set<VaultCountLine>();
+
+    // Sales (fiş) — the counter document that moves those drawers and that ledger
+    public DbSet<SaleDocument> SaleDocuments => Set<SaleDocument>();
+    public DbSet<SaleDocumentItem> SaleDocumentItems => Set<SaleDocumentItem>();
+    public DbSet<SaleDocumentTender> SaleDocumentTenders => Set<SaleDocumentTender>();
+    public DbSet<SaleDocumentCounter> SaleDocumentCounters => Set<SaleDocumentCounter>();
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+
     // Transfer entities
     public DbSet<TransferRequest> TransferRequests => Set<TransferRequest>();
     public DbSet<TransferRequestItem> TransferRequestItems => Set<TransferRequestItem>();
@@ -95,6 +134,27 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     /// (no tenant filtering).
     /// </summary>
     private int? CurrentTenantId => currentUser?.TenantId;
+
+    /// <summary>
+    /// The house default for money: <c>decimal(18,2)</c>, lira to the kuruş.
+    /// </summary>
+    /// <remarks>
+    /// <para>Declared once rather than per property. It was written out on thirty-one columns, which
+    /// made it a rule every new money column had to remember — and the one that forgets does not fail,
+    /// it silently takes the provider's default and only differs when a figure needs the precision.</para>
+    ///
+    /// <para>Only a default: weighed grams stay <c>(9,2)</c> — a jeweler's scale reads two decimals,
+    /// never three — computed fine-metal grams take <c>(12,3)</c>, being a product of weight and
+    /// fineness rather than something anyone weighed, and rates keep their own wider scales. All
+    /// declared at the property, which is now what a non-default precision <i>means</i> when you
+    /// read one.</para>
+    /// </remarks>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+
+        configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

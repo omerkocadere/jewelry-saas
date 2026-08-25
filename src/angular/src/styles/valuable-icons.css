@@ -1,0 +1,140 @@
+/*
+ * The two jewelry-counter glyphs PrimeIcons has no honest match for.
+ *
+ * PrimeIcons 8 covers most of the POS grid properly — `pi-money-bill` is a banknote,
+ * `pi-credit-card` is a card, `pi-building-columns` is a bank, `pi-hammer` is what hurda is on its
+ * way to meet. It has nothing for a cast bar or a minted coin, and the placeholders that stood in
+ * for those were not near-misses but different objects entirely: a gram bar wore `pi-bookmark-fill`
+ * (a bookmark) and sarrafiye wore `pi-circle-fill` (a filled dot). Worse, gold and silver shared
+ * those placeholders byte for byte, so "Gram Altın" and "Gram Gümüş" were the same picture.
+ *
+ * No general-purpose set fills the gap either — Lucide and Tabler both stop at coins, banknotes and
+ * gems — and pulling a second icon family into an eight-button grid trades one inconsistency for a
+ * louder one. So these two are drawn here, in PrimeIcons 8's own grammar: a 20×20 viewBox,
+ * `fill: none`, 1.5 stroke, round caps and joins, everything inside the 2–18 safe box. They sit
+ * beside a `pi-` icon without announcing themselves.
+ *
+ * Kuyumcu tezgâhının, PrimeIcons'ta dürüst bir karşılığı olmayan iki glifi.
+ *
+ * PrimeIcons 8, POS ızgarasının çoğunu doğru karşılıyor — `pi-money-bill` banknot,
+ * `pi-credit-card` kart, `pi-building-columns` banka, `pi-hammer` de hurdanın yolunun düştüğü şey.
+ * Döküm külçe ve basılı sikke içinse hiçbir şeyi yok ve yerlerini tutan ikonlar "yaklaşık doğru"
+ * bile değildi, tamamen başka nesnelerdi: gram külçe `pi-bookmark-fill` (yer imi), sarrafiye
+ * `pi-circle-fill` (dolu nokta) taşıyordu. Dahası altın ile gümüş bu ikonları birebir paylaşıyordu;
+ * yani "Gram Altın" ile "Gram Gümüş" aynı resimdi.
+ *
+ * Genel amaçlı hiçbir set de bu boşluğu doldurmuyor — Lucide da Tabler da sikke/banknot/taş
+ * seviyesinde kalıyor — ve sekiz butonluk bir ızgaraya ikinci bir ikon ailesi sokmak, bir
+ * tutarsızlığı daha gürültülüsüyle değişmek olurdu. Bu yüzden ikisi burada, PrimeIcons 8'in kendi
+ * dilbilgisiyle çizildi: 20×20 viewBox, `fill: none`, 1.5 kalınlık, yuvarlak uç ve köşeler, her şey
+ * 2–18 güvenli kutusunun içinde. Bir `pi-` ikonunun yanında kendini belli etmeden dururlar.
+ *
+ * ── Why a mask and not an inline <svg> ──
+ * Every call site already renders `<i class="pi {{ icon }}">` and hands the class string around as
+ * data — `KindButton.icon`, `DialogHeader.icon`, `app-empty-state`. A component would have forced
+ * all of that to become markup, including two inputs typed `string` that 28 dialogs pass through.
+ * A mask painted with `currentColor` keeps the icon a *class*, so it inherits colour from
+ * `text-tender-gold`, size from `text-2xl`, and every other utility exactly the way a font glyph
+ * does.
+ *
+ * ── Neden mask, neden satır içi <svg> değil ──
+ * Her kullanım yeri zaten `<i class="pi {{ icon }}">` basıyor ve sınıf metnini veri gibi taşıyor —
+ * `KindButton.icon`, `DialogHeader.icon`, `app-empty-state`. Bileşen yapmak bunların hepsini
+ * işaretlemeye çevirirdi; 28 diyaloğun içinden geçirdiği `string` tipli iki girdi dahil.
+ * `currentColor` ile boyanan bir mask, ikonu *sınıf* olarak bırakır: rengi `text-tender-gold`'dan,
+ * boyutu `text-2xl`'den ve diğer tüm utility'leri bir font glifiyle birebir aynı şekilde miras alır.
+ *
+ * ── Why `@layer components` ──
+ * Same trap `styles.css` documents for `.pi` itself: unlayered CSS beats every layered rule
+ * regardless of specificity, so a bare `display: inline-block` here would silently make `hidden`
+ * inert on these icons. Layered as `components`, every Tailwind utility still outranks it.
+ *
+ * ── Neden `@layer components` ──
+ * `styles.css`'in `.pi` için anlattığı tuzağın aynısı: katmansız CSS, özgüllükten bağımsız olarak
+ * her katmanlı kuralı yener; yani buradaki çıplak bir `display: inline-block` bu ikonlarda `hidden`
+ * sınıfını sessizce etkisiz bırakırdı. `components` katmanında ise her Tailwind utility'si üstte
+ * kalır.
+ *
+ * ── Why no `.ki` base class ──
+ * Each rule is self-sufficient so the `pi` the call sites already print stays inert next to it:
+ * `.pi` contributes only `font-family` to an element that has no glyph content, and touching the
+ * shared base class would have meant editing 35 unrelated call sites for two icons.
+ *
+ * ── Neden `.ki` diye bir temel sınıf yok ──
+ * Her kural kendi kendine yeter, böylece kullanım yerlerinin zaten bastığı `pi` yanında etkisiz
+ * kalır: `.pi` glif içeriği olmayan bir öğeye yalnızca `font-family` katar ve ortak temel sınıfa
+ * dokunmak, iki ikon için 35 alakasız kullanım yerini düzenlemek anlamına gelirdi.
+ */
+
+@layer components {
+  .ki-ingot,
+  .ki-coin {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    /* Sits an icon on the text baseline the way a font glyph does, so a label beside one does not
+     * ride high. Matches the optical offset PrimeIcons' own `.pi` lands on.
+     *
+     * İkonu, bir font glifi gibi yazı taban çizgisine oturtur; böylece yanındaki etiket yukarıda
+     * kalmaz. PrimeIcons'un kendi `.pi`sinin oturduğu optik kaymayla aynı. */
+    vertical-align: -0.125em;
+    background-color: currentColor;
+    -webkit-mask: var(--ki-glyph) center / contain no-repeat;
+    mask: var(--ki-glyph) center / contain no-repeat;
+  }
+
+  /*
+   * Külçe — three cast bars stacked the way a reserve is stacked: two down, one across the top.
+   *
+   * <b>A single bar does not survive this size, and four attempts proved it.</b> Drawn alone — flat,
+   * isometric, tapered, stamped — a trapezoid with a lid-like top face reads as a box or a takeaway
+   * container every time, because at 24 px the taper that makes it an ingot is two pixels of slope.
+   * The stack is what makes it unambiguous: nothing else in a POS is a pyramid of trapezoids, and
+   * the repetition itself says "bullion" before any single shape has to.
+   *
+   * Each bar keeps the draft angle a cast bar has — wide at the top, narrower at the base, the taper
+   * that lets it drop out of the mould. Drawn the other way up the stack reads as a set of tubs.
+   *
+   * Külçe — bir rezervin istiflendiği gibi istiflenmiş üç döküm külçe: altta iki, üstte bir.
+   *
+   * <b>Tek bir külçe bu boyutta ayakta kalmıyor; dört deneme bunu kanıtladı.</b> Tek başına
+   * çizildiğinde — düz, izometrik, daralan, damgalı — kapak gibi duran bir üst yüzü olan yamuk her
+   * seferinde kutu ya da paket servis kabı gibi okunuyor; çünkü 24 px'te onu külçe yapan daralma iki
+   * piksellik bir eğimden ibaret. İstif, belirsizliği ortadan kaldıran şey: bir POS'ta yamuklardan
+   * oluşan bir piramit başka hiçbir şey değildir ve tekrarın kendisi, tek bir şeklin söylemesine
+   * gerek kalmadan "külçe" der.
+   *
+   * Her külçe döküm külçenin açısını korur — üstte geniş, tabanda dar; kalıptan çıkmasını sağlayan
+   * daralma. Ters çizilirse istif bir dizi leğen gibi okunur.
+   */
+  .ki-ingot {
+    --ki-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 5.3h7l-.9 4.7H7.4z'/%3E%3Cpath d='M2.6 10h7l-.9 4.7H3.5z'/%3E%3Cpath d='M10.4 10h7l-.9 4.7h-5.2z'/%3E%3C/svg%3E");
+  }
+
+  /*
+   * Sarrafiye — two minted coins, one lying across the other.
+   *
+   * Two big discs rather than anything cleverer. A lone circle is the shape every icon set spends on
+   * "status" and "radio", and the placeholder this replaces was literally a filled dot. A rim drawn
+   * inside the front coin was tried and dropped twice: a ring inside a ring reads as a target at
+   * 24 px, and adding milling ticks to it turned the whole thing into a life preserver.
+   *
+   * The back coin is an arc that stops where the front coin covers it, so no two strokes cross —
+   * crossing strokes at this size turn into a smudge. Round on purpose: it sits two buttons from
+   * {@link .ki-ingot}'s angular stack, and the silhouettes have to separate before the labels do.
+   *
+   * Sarrafiye — biri diğerinin üzerine binmiş iki basılı sikke.
+   *
+   * Daha zekice bir şey yerine iki iri disk. Yalnız bir çember, her ikon setinin "durum" ve "radio"
+   * için harcadığı şekildir ve yerini aldığı ikon zaten dolu bir noktaydı. Öndeki sikkenin içine
+   * kenar çizmek iki kez denendi ve iki kez elendi: 24 px'te halka içinde halka nişan tahtası gibi
+   * okunuyor, üstüne tırtık eklemek ise her şeyi cankurtaran simidine çeviriyor.
+   *
+   * Arkadaki sikke, öndekinin örttüğü yerde biten bir yay; böylece hiçbir iki çizgi kesişmiyor — bu
+   * boyutta kesişen çizgiler lekeye dönüşür. Yuvarlaklık bilinçli: {@link .ki-ingot}'un köşeli
+   * istifinden iki buton ötede duruyor ve siluetlerin, etiketlerden önce ayrışması gerekiyor.
+   */
+  .ki-coin {
+    --ki-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.88 6.88a5.4 5.4 0 1 1 6.24 6.24'/%3E%3Ccircle cx='7.8' cy='12.2' r='5.4'/%3E%3C/svg%3E");
+  }
+}

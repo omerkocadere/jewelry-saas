@@ -12,4 +12,7 @@ export const NotificationType = {
   TransferRequestCreated: 'TransferRequestCreated',
   TransferRequestApproved: 'TransferRequestApproved',
   TransferRequestRejected: 'TransferRequestRejected',
+  VaultTransferCreated: 'VaultTransferCreated',
+  VaultTransferApproved: 'VaultTransferApproved',
+  VaultTransferRejected: 'VaultTransferRejected',
 } as const;

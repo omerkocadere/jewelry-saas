@@ -1,0 +1,73 @@
+@if (vault(); as drawer) {
+  <!-- ── The headline. The number the jeweler came for. ──
+       Largest thing here and above the detail; the rows below explain it. -->
+  @if (showTotal()) {
+    <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
+      <span class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</span>
+      <span class="text-xl font-semibold tabular-nums">
+        {{ drawer.totalPureGoldGrams | gram }} {{ t('valuable.grams') }}
+      </span>
+    </div>
+  }
+
+  @if (isEmpty()) {
+    <p class="text-muted-color py-2 text-center text-sm">{{ t('vault.empty') }}</p>
+  }
+
+  <!-- ── Cash, kept apart by currency ──
+       Never summed with the metal above, and never with each other. -->
+  @if (cash().length) {
+    <ul class="flex flex-col gap-1">
+      @for (row of cash(); track row.currency) {
+        <li class="flex items-center justify-between gap-2 text-sm">
+          <span class="text-muted-color flex min-w-0 items-center gap-2">
+            <i class="pi pi-money-bill shrink-0" aria-hidden="true"></i>
+            <span class="truncate">{{ t('settlementUnit.' + row.currency) }}</span>
+          </span>
+          <span class="shrink-0 font-medium tabular-nums">
+            {{ row.amount | settlement: row.currency }}
+          </span>
+        </li>
+      }
+    </ul>
+  }
+
+  <!-- ── Coins, scrap and bullion ──
+       Each row prints its own unit: pieces for a coin, grams for anything weighed. The fine weight
+       rides alongside so the headline above can be checked without arithmetic. -->
+  @if (balances().length) {
+    <ul class="border-surface flex flex-col gap-1 border-t pt-2">
+      @for (row of balances(); track row.asset.assetKey) {
+        <li class="flex items-center justify-between gap-2 text-sm">
+          <span class="text-muted-color flex min-w-0 items-center gap-2">
+            <i
+              class="pi {{ icon(row.asset.kind) }} {{ tone(row.asset.kind) }} shrink-0"
+              aria-hidden="true"
+            ></i>
+            <span class="truncate">{{ namer.label(row.asset) }}</span>
+          </span>
+
+          <span class="flex shrink-0 items-baseline gap-2">
+            <span class="font-medium tabular-nums">{{
+              namer.quantity(row.asset, row.quantity)
+            }}</span>
+            @if (row.pureGoldGrams > 0) {
+              <span class="text-muted-color text-xs tabular-nums">
+                ≈ {{ row.pureGoldGrams | gram }} {{ t('valuable.grams') }}
+              </span>
+            }
+          </span>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (drawer.totalPureSilverGrams > 0) {
+    <div class="border-surface flex items-baseline justify-between gap-2 border-t pt-2 text-sm">
+      <span class="text-muted-color">{{ t('vault.totalPureSilver') }}</span>
+      <span class="font-medium tabular-nums">
+        {{ drawer.totalPureSilverGrams | gram }} {{ t('valuable.grams') }}
+      </span>
+    </div>
+  }
+}

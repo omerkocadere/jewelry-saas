@@ -3,6 +3,7 @@ using System.Diagnostics;
 using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 using Microsoft.Extensions.Caching.Hybrid;
 
 namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
@@ -94,6 +95,33 @@ public partial class ExchangeRateService(
             result[source] = await GetConversionFactorAsync(source, target, cancellationToken);
         }
         return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<Quote?> GetQuoteAsync(CurrencyCode symbol, CancellationToken cancellationToken = default)
+    {
+        // Same snapshot, same freshness window, same Harem-first preference as every other read. The
+        // only thing this adds is handing back both sides instead of one.
+        var rate = await GetPreferredRateAsync(symbol, cancellationToken);
+
+        return rate is null ? null : new Quote(rate.BuyingPrice, rate.SellingPrice, rate.Provider, rate.QueryDate);
+    }
+
+    /// <inheritdoc />
+    public async Task<MetalRate?> GetMetalGramRateAsync(
+        SettlementUnit metalUnit,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!metalUnit.IsMetal())
+            throw new ArgumentException($"{metalUnit} is money, not a weight unit.", nameof(metalUnit));
+
+        // Straight off GetMetalRatesAsync so this and product pricing can never drift onto different
+        // instruments: both read HAS_ALTIN/GUMUS_TL for the requested currency, never a bar quote.
+        var metals = await GetMetalRatesAsync(currency, cancellationToken);
+
+        return metalUnit == SettlementUnit.PureSilverGram ? metals.Silver : metals.Gold;
     }
 
     // -------------------------------------------------------------------------
@@ -251,15 +279,32 @@ public partial class ExchangeRateService(
         // The composite index IX_ExchangeRates_Provider_CurrencyCode_QueryDate covers the
         // PARTITION sort key and the range predicate, enabling efficient per-partition seeks.
         // [ExchangeRates] matches the EF convention table name; update here if ToTable() changes.
+        //
+        // EVERY mapped property of ExchangeRate must appear in both SELECT lists. FromSql materializes
+        // the entity, so a property missing from the projection throws "The required column 'X' was not
+        // present" — and the catch above turns that into every rate reading as Missing, which looks
+        // exactly like a dead feed rather than a query bug. Adding a column to the entity means adding
+        // it here too.
+        //
+        // The CurrencyCode filter is not an optimisation; it is what keeps this table's contents from
+        // being able to take the whole feed down. The rows are written by a SQL job outside this
+        // codebase, so a symbol can appear here that our enum has never heard of. Materialising one
+        // throws "Cannot convert string value 'X' … to any value in the mapped 'CurrencyCode' enum",
+        // and because that happens while building the shared snapshot it fails EVERY rate read at
+        // once — silver, dollars, coins, not merely the unknown row. Filtering in SQL means an unknown
+        // code is simply not loaded, which is all we could have done with it anyway.
+        var known = Enum.GetNames<CurrencyCode>();
+
         var rows = await dbContext
             .ExchangeRates.FromSql(
                 $"""
-                SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate]
+                SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate], [SourceSymbol]
                 FROM (
-                    SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate],
+                    SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate], [SourceSymbol],
                         ROW_NUMBER() OVER (PARTITION BY [Provider], [CurrencyCode] ORDER BY [QueryDate] DESC, [Id] DESC) AS [_rn]
                     FROM [ExchangeRates]
                     WHERE [QueryDate] >= {cutoff}
+                      AND [CurrencyCode] IN (SELECT [value] FROM STRING_SPLIT({string.Join(',', known)}, ','))
                 ) AS [ranked]
                 WHERE [_rn] <= {n}
                 """
@@ -325,15 +370,15 @@ public partial class ExchangeRateService(
 
     /// <summary>
     /// Maps a <see cref="MetalType"/> + <see cref="DisplayCurrency"/> to the corresponding
-    /// direct metal <see cref="CurrencyCode"/> (e.g. Gold + USD → XAU_USD).
+    /// direct metal <see cref="CurrencyCode"/> (e.g. Gold + USD → HAS_USD).
     /// </summary>
     private static CurrencyCode MapToMetalCurrencyCode(MetalType metal, DisplayCurrency currency) =>
         (metal, currency) switch
         {
-            (MetalType.Gold, DisplayCurrency.TRY) => CurrencyCode.XAU_TRY,
-            (MetalType.Gold, DisplayCurrency.USD) => CurrencyCode.XAU_USD,
-            (MetalType.Gold, DisplayCurrency.EUR) => CurrencyCode.XAU_EUR,
-            (MetalType.Silver, DisplayCurrency.TRY) => CurrencyCode.XAG_TRY,
+            (MetalType.Gold, DisplayCurrency.TRY) => CurrencyCode.HAS_ALTIN,
+            (MetalType.Gold, DisplayCurrency.USD) => CurrencyCode.HAS_USD,
+            (MetalType.Gold, DisplayCurrency.EUR) => CurrencyCode.HAS_EUR,
+            (MetalType.Silver, DisplayCurrency.TRY) => CurrencyCode.GUMUS_TL,
             (MetalType.Silver, DisplayCurrency.USD) => CurrencyCode.XAG_USD,
             (MetalType.Silver, DisplayCurrency.EUR) => CurrencyCode.XAG_EUR,
             _ => throw new UnreachableException($"No metal rate for {metal}/{currency}"),
@@ -446,12 +491,28 @@ public partial class ExchangeRateService(
 
     // Currency codes that are secondary/optional — invalid state is expected during off-hours
     // and should not trigger an Error alert.
+    //
+    // Every coin is on this list. A missing coin quote does not stop the counter: the seller types a
+    // price, which is the designed path and not an incident. Paging someone at 3am for a sarrafiye
+    // nobody is trading at 3am is how an Error log stops being read.
     private static readonly FrozenSet<CurrencyCode> s_secondaryCurrencyCodes = FrozenSet.ToFrozenSet([
-        CurrencyCode.XAU_USD,
-        CurrencyCode.XAU_EUR,
+        CurrencyCode.HAS_USD,
+        CurrencyCode.HAS_EUR,
         CurrencyCode.XAG_USD,
         CurrencyCode.XAG_EUR,
         CurrencyCode.EUR_USD,
+        CurrencyCode.CEYREK_ESKI,
+        CurrencyCode.CEYREK_YENI,
+        CurrencyCode.YARIM_ESKI,
+        CurrencyCode.YARIM_YENI,
+        CurrencyCode.TAM_ESKI,
+        CurrencyCode.TAM_YENI,
+        CurrencyCode.ATA_ESKI,
+        CurrencyCode.ATA_YENI,
+        CurrencyCode.GREMSE_ESKI,
+        CurrencyCode.GREMSE_YENI,
+        CurrencyCode.ATA5_ESKI,
+        CurrencyCode.ATA5_YENI,
     ]);
 
     [LoggerMessage(LogLevel.Error, "Exchange rate invalid for {CurrencyCode}. Reason: {Reason}")]

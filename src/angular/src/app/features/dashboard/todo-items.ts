@@ -44,7 +44,6 @@ export interface TodoItem {
   target: TodoTarget;
 }
 
-
 /**
  * Recent sales below which a category's coverage is noise rather than a warning.
  *
@@ -210,9 +209,7 @@ function stalled(inventory: TenantReportDto | null): TodoItem[] {
 
   return rows
     .filter((row) => row.status === 'stalled')
-    .filter(
-      (row) => (row.stockCount / inventory.totalProducts) * sold >= STALLED_EXPECTED_SALES,
-    )
+    .filter((row) => (row.stockCount / inventory.totalProducts) * sold >= STALLED_EXPECTED_SALES)
     .map((row) => ({
       kind: 'stalled' as const,
       label: row.categoryName,

@@ -1,0 +1,51 @@
+using KuyumSmart.Application.Vaults.Common;
+
+namespace KuyumSmart.Application.Vaults.GetVaults;
+
+/// <summary>Every drawer in the tenant — the admin list, where staff are assigned.</summary>
+/// <remarks>
+/// Deliberately not narrowed by assignment: this is the screen where assignments are made, and one
+/// that hid the unassigned drawers would hide exactly the ones needing attention. The endpoint's own
+/// policy is what keeps sellers off it.
+/// </remarks>
+public sealed record GetVaultsQuery : QueryParamsBase, IQuery<PaginatedList<VaultDto>>, ITenantScoped
+{
+    public int? StoreId { get; init; }
+
+    /// <summary>Left null the list shows closed drawers too — they are what the filter exists for.</summary>
+    public bool? IsActive { get; init; }
+}
+
+internal sealed class GetVaultsQueryHandler(IApplicationDbContext context)
+    : IQueryHandler<GetVaultsQuery, PaginatedList<VaultDto>>
+{
+    public async Task<Result<PaginatedList<VaultDto>>> Handle(
+        GetVaultsQuery request,
+        CancellationToken cancellationToken
+    )
+    {
+        var page = await context
+            .Vaults.AsNoTracking()
+            .WhereIf(request.StoreId, v => v.StoreId == request.StoreId!.Value)
+            .WhereIf(request.IsActive, v => v.IsActive == request.IsActive!.Value)
+            .WhereIf(
+                request.SearchTerm,
+                v => v.Name.Contains(request.SearchTerm!) || (v.Code != null && v.Code.Contains(request.SearchTerm!))
+            )
+            .OrderBy(v => v.StoreId)
+            .ThenBy(v => v.Name)
+            .Select(v => new VaultDto(
+                v.Id,
+                v.Name,
+                v.Code,
+                v.Description,
+                v.StoreId,
+                v.Store!.Name,
+                v.IsActive,
+                v.AssignedUsers.Count
+            ))
+            .PageByAsync(request, cancellationToken);
+
+        return Result.Success(page);
+    }
+}

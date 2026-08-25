@@ -58,7 +58,7 @@ public class GetAllTenantsQueryHandler(
 
         query = query.OrderBy(request.OrderBy ?? "Created desc");
 
-        var paginatedTenants = await query.PageByAsync(request);
+        var paginatedTenants = await query.PageByAsync(request, cancellationToken);
 
         var tenantDtos = paginatedTenants
             .Items.Select(t => new TenantDto

@@ -54,13 +54,7 @@ public class Stores : IEndpointGroup
     [EndpointSummary("Update an existing store")]
     private static async Task<IResult> UpdateStore(int id, UpdateStoreCommand command, ISender sender)
     {
-        // Ensure ID from route matches command
-        if (id != command.Id)
-        {
-            return Results.BadRequest("Route ID does not match command ID.");
-        }
-
-        var result = await sender.Send(command);
+        var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

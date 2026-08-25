@@ -1,15 +1,13 @@
 import { DecimalPipe } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AiStudioStatsService } from '@core/api/ai-studio-stats/ai-studio-stats.service';
 import type { AiStudioLikeStatRow, JewelryType, StatsDimension } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
-import { PageHeader } from '@shared/ui';
+import { suppressErrors } from '@core/interceptors';
+import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
-import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
@@ -33,11 +31,12 @@ const JEWELRY_TYPES: JewelryType[] = ['Ring', 'Necklace', 'Earring', 'Bracelet',
 @Component({
   selector: 'app-ai-studio-stats',
   imports: [
-    DecimalPipe,
-    FormsModule,
-    PageHeader,
     ButtonModule,
-    Message,
+    DecimalPipe,
+    EmptyState,
+    FormsModule,
+    LoadError,
+    PageHeader,
     SelectButton,
     Skeleton,
     TableModule,
@@ -80,7 +79,7 @@ export class AiStudioStats {
           dimension: params.dimension,
           jewelryType: params.jewelryType ?? undefined,
         },
-        { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') },
+        suppressErrors(),
       ),
   });
 

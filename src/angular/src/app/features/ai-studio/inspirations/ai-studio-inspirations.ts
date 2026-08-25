@@ -1,5 +1,4 @@
 import { Location } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
@@ -8,13 +7,12 @@ import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai
 import type { AiStudioInspirationDto, GetInspirationsParams } from '@core/api/models';
 import { AiStudioInspirationView } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { ImagePreview, InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { ImagePreview, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { Message } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
@@ -61,18 +59,18 @@ const VIEW_BY_MODE: Record<GalleryMode, AiStudioInspirationView> = {
 @Component({
   selector: 'app-ai-studio-inspirations',
   imports: [
-    SIGNAL_FORM,
     ButtonModule,
-    PageHeader,
     Card,
+    FormsModule,
     ImagePreview,
     InfiniteScroll,
     InfiniteScrollFooter,
-    Message,
-    Skeleton,
-    SelectModule,
+    LoadError,
+    PageHeader,
     SelectButton,
-    FormsModule,
+    SelectModule,
+    SIGNAL_FORM,
+    Skeleton,
     Tooltip,
   ],
   providers: [TableState],
@@ -91,6 +89,18 @@ export class AiStudioInspirations {
   private readonly directionCatalog = inject(AiStudioDirectionCatalog);
   protected readonly directions = this.directionCatalog.directions;
   protected readonly directionsError = this.directionCatalog.error;
+
+  /**
+   * The retry that goes with {@link directionsError}.
+   *
+   * Re-exposed rather than reaching {@link directionCatalog} from the template: Angular 22 templates
+   * see only `protected` and `public` members, so `(retry)="directionCatalog.reload()"` compiled
+   * under `ng serve` and failed the production build outright — the one build nobody runs while
+   * writing a template. Same shape as `directions` and `directionsError` above.
+   */
+  protected reloadDirections(): void {
+    this.directionCatalog.reload();
+  }
 
   // A factory, not a constant — `clear` hands the result straight to the model.
   private static filterDefaults() {
@@ -133,25 +143,25 @@ export class AiStudioInspirations {
   protected readonly skeletons = Array.from({ length: 8 });
 
   constructor() {
-    this.gallery.withPageSize(PAGE_SIZE).withInfiniteScroll().connectSource({
-      criteria: this.criteria,
-      debounceMs: 200,
-      clear: () => this.criteria.set(AiStudioInspirations.filterDefaults()),
-      // `params` runs in a reactive computed, so reading the view signal here is all it takes to refetch
-      // when the view changes — no manual reload(). One `View` rather than a pair of booleans: the tabs are
-      // mutually exclusive, and two flags could describe combinations no tab can reach.
-      params: (f, page): GetInspirationsParams => ({
-        ...page,
-        CreativeDirectionKey: f.creativeDirectionKey,
-        View: VIEW_BY_MODE[this.mode()],
-      }),
-      // Toast suppressed — the grid renders the failure inline, so the global handler would hit the
-      // user a second time for one failed page.
-      fetch: (params) =>
-        this.client.getInspirations(params, {
-          context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
+    this.gallery
+      .withPageSize(PAGE_SIZE)
+      .withInfiniteScroll()
+      .connectSource({
+        criteria: this.criteria,
+        debounceMs: 200,
+        clear: () => this.criteria.set(AiStudioInspirations.filterDefaults()),
+        // `params` runs in a reactive computed, so reading the view signal here is all it takes to refetch
+        // when the view changes — no manual reload(). One `View` rather than a pair of booleans: the tabs are
+        // mutually exclusive, and two flags could describe combinations no tab can reach.
+        params: (f, page): GetInspirationsParams => ({
+          ...page,
+          CreativeDirectionKey: f.creativeDirectionKey,
+          View: VIEW_BY_MODE[this.mode()],
         }),
-    });
+        // Toast suppressed — the grid renders the failure inline, so the global handler would hit the
+        // user a second time for one failed page.
+        fetch: (params) => this.client.getInspirations(params, suppressErrors()),
+      });
   }
 
   protected isFavorite(item: AiStudioInspirationDto): boolean {

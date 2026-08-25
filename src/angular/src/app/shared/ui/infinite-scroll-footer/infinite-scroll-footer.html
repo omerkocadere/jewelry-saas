@@ -2,7 +2,10 @@
   aria-live so a screen reader hears the list grow — the visual cue is a spinner that a sighted user
   sees appear at the bottom, and there is no equivalent for anyone who isn't watching that spot.
 -->
-<div aria-live="polite" class="text-muted-color flex items-center justify-center gap-2 py-4 text-sm">
+<div
+  aria-live="polite"
+  class="text-muted-color flex items-center justify-center gap-2 py-4 text-sm"
+>
   @if (state().status() === 'loading') {
     <i class="pi pi-spinner pi-spin"></i>
     <span>{{ t('common.loadingMore') }}</span>

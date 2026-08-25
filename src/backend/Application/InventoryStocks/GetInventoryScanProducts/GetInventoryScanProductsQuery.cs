@@ -33,7 +33,7 @@ internal sealed class GetInventoryScanProductsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var page = await BuildQuery(request).PageByAsync(request);
+        var page = await BuildQuery(request).PageByAsync(request, cancellationToken);
 
         if (
             page.TotalCount == 0

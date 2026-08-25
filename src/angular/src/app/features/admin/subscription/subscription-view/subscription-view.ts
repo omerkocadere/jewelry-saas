@@ -1,5 +1,4 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -33,7 +32,7 @@ import { SubscriptionPlansService } from '@core/api/subscription-plans/subscript
 import { SubscriptionsService } from '@core/api/subscriptions/subscriptions.service';
 import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { CreditBalanceCard } from '@features/admin/subscription/subscription-view/credit-balance-card/credit-balance-card';
@@ -41,8 +40,8 @@ import { CreditWallet } from '@features/admin/subscription/subscription-view/cre
 import { CreditWalletStore } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet.store';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
-import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { AppDialog, PageHeader } from '@shared/ui';
+import { SettlementPipe } from '@shared/money';
+import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
@@ -113,28 +112,30 @@ const AI_PLUS_SLUG = 'ai-plus';
   selector: 'app-subscription-view',
   imports: [
     AppDialog,
-    NgTemplateOutlet,
-    AppCurrencyPipe,
-    SIGNAL_FORM,
-    DatePipe,
     ButtonModule,
     Card,
     Checkbox,
+    CreditBalanceCard,
+    CreditWallet,
+    DatePipe,
+    EmptyState,
+    FloatLabel,
     InputNumber,
     InputText,
+    LoadError,
     Message,
+    NgTemplateOutlet,
+    PageHeader,
     RadioButton,
     Select,
+    SettlementPipe,
+    SIGNAL_FORM,
     Skeleton,
     TableModule,
     TabsModule,
     Tag,
     Textarea,
-    FloatLabel,
     UsageIndicator,
-    CreditWallet,
-    CreditBalanceCard,
-    PageHeader,
   ],
   templateUrl: './subscription-view.html',
   styleUrl: './subscription-view.css',
@@ -220,9 +221,7 @@ export class SubscriptionView {
     // Suppress the interceptor's auto-toast — the template surfaces the failure inline via
     // loadError() (frontend.md § API & Errors).
     stream: ({ params: tenantId }) =>
-      this.client.getSubscriptionByTenant(tenantId, {
-        context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
-      }),
+      this.client.getSubscriptionByTenant(tenantId, suppressErrors()),
   });
 
   // Available plans (DB-driven). SuperAdmin-only endpoint, so nobody else asks.
@@ -249,6 +248,10 @@ export class SubscriptionView {
   loading = computed(() => this.subscriptionResource.isLoading());
   /** Load failed (and not loading) — surface an error instead of the "no subscription" form. */
   readonly loadError = computed(() => this.subscriptionResource.error() !== undefined);
+
+  reloadSubscription(): void {
+    this.subscriptionResource.reload();
+  }
 
   // Tab configuration based on role
   tabs = computed(() => {

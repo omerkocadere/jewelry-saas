@@ -1,13 +1,22 @@
-import { HttpContext } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { computed, inject, linkedSignal, signal, Component, LOCALE_ID } from '@angular/core';
 import { form, maxLength, min } from '@angular/forms/signals';
 import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai-studio-inspirations.service';
-import type { AiStudioInspirationAdminDto, GetInspirationsForCurationParams } from '@core/api/models';
+import type {
+  AiStudioInspirationAdminDto,
+  GetInspirationsForCurationParams,
+} from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, submitToApi } from '@shared/forms';
-import { AppDialog, FilterPanel, ImagePreview, PageHeader } from '@shared/ui';
+import {
+  AppDialog,
+  EmptyState,
+  FilterPanel,
+  ImagePreview,
+  LoadError,
+  PageHeader,
+} from '@shared/ui';
 import { createBusyTracker } from '@shared/utils/busy-tracker';
 import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -36,25 +45,28 @@ import { lastValueFrom } from 'rxjs';
   selector: 'app-ai-studio-inspiration-admin',
   templateUrl: './ai-studio-inspiration-admin.html',
   imports: [
-    PageHeader,
-    FilterPanel,
     AppDialog,
-    SIGNAL_FORM,
-    ImagePreview,
     ButtonModule,
+    EmptyState,
+    FilterPanel,
+    ImagePreview,
+    InputNumberModule,
+    InputTextModule,
+    LoadError,
     MessageModule,
+    PageHeader,
+    SelectModule,
+    SIGNAL_FORM,
     TableModule,
     TableStateDirective,
     TagModule,
-    Tooltip,
-    SelectModule,
-    InputNumberModule,
-    InputTextModule,
     TextareaModule,
+    Tooltip,
   ],
   providers: [TableState],
 })
 export class AiStudioInspirationAdmin {
+  protected readonly locale = inject(LOCALE_ID);
   private readonly api = inject(AiStudioInspirationsService);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);
@@ -84,10 +96,7 @@ export class AiStudioInspirationAdmin {
       params: (f, page): GetInspirationsForCurationParams => ({ ...page, IsActive: f.isActive }),
       // Suppressed because the template renders the failure inline — otherwise one failed page
       // reaches the curator twice.
-      fetch: (params) =>
-        this.api.getInspirationsForCuration(params, {
-          context: new HttpContext().set(SUPPRESS_ERRORS, 'all'),
-        }),
+      fetch: (params) => this.api.getInspirationsForCuration(params, suppressErrors()),
     });
   }
 

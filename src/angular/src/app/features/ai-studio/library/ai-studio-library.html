@@ -49,9 +49,11 @@
            to [] on error, which would otherwise render as an ordinary empty dropdown and read as "this tenant
            has no directions". Same branch the create page's tile grid uses, sized to the filter slot. -->
       @if (directionsError()) {
-        <p-message severity="error" class="w-full sm:w-64">{{
-          t('aiStudio.directionsLoadError')
-        }}</p-message>
+        <app-load-error
+          [message]="t('aiStudio.directionsLoadError')"
+          (retry)="reloadDirections()"
+          class="w-full sm:w-64"
+        />
       } @else {
         <p-select
           [formField]="filterForm.creativeDirectionKey"
@@ -122,7 +124,7 @@
       }
     </div>
   } @else if (library.status() === 'error' && library.accumulatedItems().length === 0) {
-    <p-message severity="error" class="w-full">{{ t('aiStudio.library.loadError') }}</p-message>
+    <app-load-error [message]="t('aiStudio.library.loadError')" (retry)="library.reload()" />
     <!--
       `!library.hasMore()` matters: the infinite-scroll sentinel lives inside the grid branch below, so any
       condition that swaps this card in also unmounts the sentinel and permanently stops paging. Deleting every

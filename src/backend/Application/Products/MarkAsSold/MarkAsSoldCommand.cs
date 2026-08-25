@@ -61,12 +61,13 @@ internal sealed partial class MarkAsSoldCommandHandler(
             return Result.Failure(ProductErrors.MarkAsSoldNotActive(request.Id));
         }
 
-        product.State = ProductState.Sold;
-        product.SoldPrice = request.SalePrice;
-        product.SoldCurrencyCode = request.CurrencyCode;
-        product.SoldAt = DateTimeOffset.UtcNow;
-        product.SoldByUserId = currentUser.UserId;
-        product.SoldByUserFullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
+        product.MarkSold(
+            request.SalePrice,
+            request.CurrencyCode,
+            DateTimeOffset.UtcNow,
+            currentUser.UserId,
+            $"{currentUser.FirstName} {currentUser.LastName}".Trim()
+        );
 
         await context.SaveChangesAsync(cancellationToken);
 

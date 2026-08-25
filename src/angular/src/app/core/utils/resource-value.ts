@@ -1,0 +1,51 @@
+import { computed, type Signal } from '@angular/core';
+
+/**
+ * The narrow slice of `Resource` this file needs: something with a value and a way to ask whether
+ * reading it is safe.
+ *
+ * <p>Structural rather than Angular's `Resource<T>` so the generic stays simple — `hasValue()`
+ * carries a `this`-typed overload that does not resolve against an unbound `T`, and fighting that
+ * would buy nothing. Every `resource()`, `rxResource()` and `httpResource()` satisfies this.</p>
+ */
+interface ReadableResource<T> {
+  hasValue(): boolean;
+  readonly value: Signal<T | undefined>;
+}
+
+/**
+ * A resource's value once it has one, and `fallback` while it is loading or has failed.
+ *
+ * ```ts
+ * protected readonly accounts = valueOr(this.resource, []);
+ * protected readonly sale = valueOr(this.resource, null);
+ * ```
+ *
+ * <p><b>`resource.value()` throws while the resource is in an error state.</b> Not "returns
+ * undefined" — Angular 22's `ResourceImpl` raises `ResourceValueError` from inside the value
+ * computed the moment the stream resolves to an error, so `value() ?? []` never reaches its `??`:
+ * the fallback that looks like the whole point of the line is dead code. It is `hasValue()` that
+ * checks the error state first and is therefore safe to call.</p>
+ *
+ * <p><b>Why this exists rather than the ternary written out per site.</b> It was written out per
+ * site — forty-odd times, with the same paragraph of explanation copied into five of them — and
+ * sixteen of those sites had quietly used `?? []` instead. A read from inside a template computed
+ * throws during change detection, which aborts the render of the whole view rather than one cell:
+ * a failed `/api/BankAccounts` took down the POS screen mid-sale, with a basket on it. The guard
+ * has to be the shortest thing to write, or it keeps being the thing that gets forgotten.</p>
+ *
+ * <p>Loading and failed deliberately give the same answer. A screen that needs to tell them apart
+ * has `isLoading()` and `status()` for exactly that, and every one of them already shows a skeleton
+ * or the error panel off those — see the `LoadError` shape in `docs/platform/DESIGN-SYSTEM.md`.</p>
+ */
+export function valueOr<T, F>(source: ReadableResource<T>, fallback: F): Signal<T | F> {
+  return computed(() => {
+    if (!source.hasValue()) return fallback;
+
+    const value = source.value();
+
+    // `hasValue()` already rules this out; the check is what lets the signature promise `T | F`
+    // rather than leaking `undefined` into every caller's type.
+    return value === undefined ? fallback : value;
+  });
+}

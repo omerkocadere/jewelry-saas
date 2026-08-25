@@ -21,6 +21,9 @@ public static class CacheTags
     /// <summary>Category list cache (global — not tenant-scoped).</summary>
     public const string Categories = "categories";
 
+    /// <summary>Minted-coin catalog cache (global — not tenant-scoped, like <see cref="Categories"/>).</summary>
+    public const string GoldCoins = "gold-coins";
+
     /// <summary>Store list cache (tenant-scoped).</summary>
     public const string Stores = "stores";
 
@@ -37,6 +40,19 @@ public static class CacheTags
     /// stock all afternoon would otherwise keep the dashboard's sales half permanently cold.
     /// </summary>
     public const string SalesReport = "sales-report";
+
+    /// <summary>
+    /// Customer tag catalog cache (tenant-scoped). The customer list itself is deliberately not
+    /// cached: it carries current-account balances, which every collection at the counter changes.
+    /// </summary>
+    public const string CustomerTags = "customer-tags";
+
+    /// <summary>
+    /// The shop's bank accounts (tenant-scoped). A handful of rows that change about never and are
+    /// read on every POS load — unlike the sale documents themselves, which are never cached because
+    /// a seller refreshes the list while working.
+    /// </summary>
+    public const string BankAccounts = "bank-accounts";
 
     /// <summary>Tenant list/search cache (global — SuperAdmin only).</summary>
     public const string Tenants = "tenants";

@@ -1,0 +1,123 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t(labelKey(tenderKind()))"
+  icon="pi-wallet"
+  submitFor="tenderForm"
+  [submitLabel]="t('sale.addLine')"
+  width="max-w-lg"
+>
+  <form id="tenderForm" [formRoot]="tenderForm" class="mt-2 flex flex-col gap-4">
+    <!-- Only what this tender still needs. The kind came from the icon the seller pressed, so the
+         picker is told not to ask it again — at 375 px every question skipped is a question with a
+         customer waiting. -->
+    <app-valuable-picker
+      idPrefix="tender"
+      [currency]="tenderForm.currency"
+      [purity]="tenderForm.purity"
+      [goldCoinId]="tenderForm.goldCoinId"
+      [selectedKind]="valuableKind()"
+    />
+
+    <!-- `currency` is the money the fiş is written in — what the price is quoted in — and
+         `quantityUnit` is the banknote a cash tender counts. 100 $ at 41,20 ₺ needs both. -->
+    <app-valuable-line-fields
+      idPrefix="tender"
+      [quantity]="tenderForm.quantity"
+      [unitPrice]="tenderForm.unitPrice"
+      [kind]="valuableKind()"
+      [currency]="currency()"
+      [quantityUnit]="assetCurrency()"
+      [pricedAtPar]="quote.pricedAtPar()"
+      [rate]="quote.rate()"
+      [isQuoting]="quote.isQuoting()"
+    />
+
+    <!-- ── Card: months, and whose commission ── -->
+    @if (needsCard()) {
+      <div class="flex flex-col gap-4">
+        <div class="flex flex-col gap-2">
+          <span class="text-muted-color text-sm">{{ t('sale.instalments') }}</span>
+          <p-selectbutton
+            [formField]="tenderForm.instalments"
+            [options]="instalmentOptions"
+            optionLabel="label"
+            optionValue="value"
+            [allowEmpty]="false"
+            [ariaLabelledBy]="'tenderInstalments'"
+          />
+          <app-field-error [field]="tenderForm.instalments" [label]="t('sale.instalments')" />
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <p-inputnumber
+                [locale]="locale"
+                inputId="tenderCommissionRate"
+                [formField]="tenderForm.commissionRate"
+                mode="decimal"
+                [minFractionDigits]="2"
+                [maxFractionDigits]="2"
+                [min]="0"
+                [max]="100"
+                suffix="%"
+                fluid
+              />
+              <label for="tenderCommissionRate">{{ t('sale.commissionRate') }}</label>
+            </p-floatlabel>
+            <app-field-error
+              [field]="tenderForm.commissionRate"
+              [label]="t('sale.commissionRate')"
+            />
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <p-select
+                inputId="tenderCommissionBearer"
+                [formField]="tenderForm.commissionBearer"
+                [options]="bearerOptions()"
+                optionLabel="label"
+                optionValue="value"
+                fluid
+              />
+              <label for="tenderCommissionBearer">{{ t('sale.commissionBearerLabel') }}</label>
+            </p-floatlabel>
+            <app-field-error
+              [field]="tenderForm.commissionBearer"
+              [label]="t('sale.commissionBearerLabel')"
+            />
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- ── Transfer: which account it landed in ── -->
+    @if (needsBank()) {
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="tenderBankAccount"
+            [formField]="tenderForm.bankAccountId"
+            [options]="accountOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="tenderBankAccount">{{ t('sale.bankAccount') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="tenderForm.bankAccountId" [label]="t('sale.bankAccount')" />
+      </div>
+    }
+
+    <!-- What the row will come to, before it is committed. -->
+    <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
+      <span class="text-muted-color text-sm">{{ t('sale.lineTotal') }}</span>
+      <span class="text-lg font-semibold tabular-nums">{{
+        lineAmount() | settlement: currency()
+      }}</span>
+    </div>
+
+    <app-field-error [field]="tenderForm" />
+  </form>
+</app-dialog>

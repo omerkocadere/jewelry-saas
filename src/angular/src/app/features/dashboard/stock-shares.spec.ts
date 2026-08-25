@@ -79,18 +79,43 @@ describe('stockShares', () => {
       categoryDistribution: [category(7, 3, 30, 100), category(9, 1, 10, 300)],
     });
 
-    expect(stockShares(inventory, 'category', 'gold')).toEqual(new Map([[7, 75], [9, 25]]));
+    expect(stockShares(inventory, 'category', 'gold')).toEqual(
+      new Map([
+        [7, 75],
+        [9, 25],
+      ]),
+    );
     // The same rows under a different metric are a different split — which is the whole reason the
     // shares are recomputed per metric rather than fixed on the piece count.
-    expect(stockShares(inventory, 'category', 'count')).toEqual(new Map([[7, 75], [9, 25]]));
-    expect(stockShares(inventory, 'category', 'silver')).toEqual(new Map([[7, 25], [9, 75]]));
+    expect(stockShares(inventory, 'category', 'count')).toEqual(
+      new Map([
+        [7, 75],
+        [9, 25],
+      ]),
+    );
+    expect(stockShares(inventory, 'category', 'silver')).toEqual(
+      new Map([
+        [7, 25],
+        [9, 75],
+      ]),
+    );
   });
 
   it('splits a store dimension on store id', () => {
     const inventory = report({ storeDistribution: [store(2, 1, 40), store(5, 3, 10)] });
 
-    expect(stockShares(inventory, 'store', 'gold')).toEqual(new Map([[2, 80], [5, 20]]));
-    expect(stockShares(inventory, 'store', 'count')).toEqual(new Map([[2, 25], [5, 75]]));
+    expect(stockShares(inventory, 'store', 'gold')).toEqual(
+      new Map([
+        [2, 80],
+        [5, 20],
+      ]),
+    );
+    expect(stockShares(inventory, 'store', 'count')).toEqual(
+      new Map([
+        [2, 25],
+        [5, 75],
+      ]),
+    );
   });
 
   it('reads a metal purity list only under its own metric, never both at once', () => {
@@ -101,7 +126,12 @@ describe('stockShares', () => {
 
     // The bug this pins: summing 100 g of gold with 500 g of silver and calling 22k "12.5% of the
     // case" divides two different substances into one percentage.
-    expect(stockShares(inventory, 'purity', 'gold')).toEqual(new Map([[14, 25], [22, 75]]));
+    expect(stockShares(inventory, 'purity', 'gold')).toEqual(
+      new Map([
+        [14, 25],
+        [22, 75],
+      ]),
+    );
     expect(stockShares(inventory, 'purity', 'silver')).toEqual(new Map([[925, 100]]));
   });
 
@@ -111,6 +141,11 @@ describe('stockShares', () => {
       silverPurityDistribution: [purity(925, 1, 500)],
     });
 
-    expect(stockShares(inventory, 'purity', 'count')).toEqual(new Map([[14, 75], [925, 25]]));
+    expect(stockShares(inventory, 'purity', 'count')).toEqual(
+      new Map([
+        [14, 75],
+        [925, 25],
+      ]),
+    );
   });
 });

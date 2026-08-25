@@ -1,13 +1,12 @@
-import { HttpContext } from '@angular/common/http';
 import { Component, computed, ElementRef, inject, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AiStudioDirectionsService } from '@core/api/ai-studio-directions/ai-studio-directions.service';
 import type { DirectionDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { SUPPRESS_ERRORS } from '@core/interceptors';
+import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
-import { PageHeader } from '@shared/ui';
+import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { createBusyTracker } from '@shared/utils/busy-tracker';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
@@ -32,10 +31,12 @@ import { lastValueFrom } from 'rxjs';
   selector: 'app-ai-studio-directions',
   templateUrl: './ai-studio-directions.html',
   imports: [
-    FormsModule,
-    PageHeader,
     ButtonModule,
+    EmptyState,
+    FormsModule,
+    LoadError,
     MessageModule,
+    PageHeader,
     SkeletonModule,
     TagModule,
     ToggleSwitch,
@@ -56,11 +57,7 @@ export class AiStudioDirections {
    * `ai-studio-direction-catalog`.
    */
   readonly directionsResource = rxResource({
-    stream: () =>
-      this.api.getDirections(
-        { activeOnly: false },
-        { context: new HttpContext().set(SUPPRESS_ERRORS, 'all') },
-      ),
+    stream: () => this.api.getDirections({ activeOnly: false }, suppressErrors()),
   });
 
   // `hasValue()` and never a bare `value()`: reading the value of an errored resource THROWS

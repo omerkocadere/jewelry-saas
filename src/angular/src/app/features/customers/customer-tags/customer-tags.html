@@ -1,0 +1,115 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('customerTag.title')" [subtitle]="t('customerTag.subtitle')">
+    <ng-template #actions>
+      <button pButton type="button" (click)="openCreate()">
+        <i class="pi pi-plus" aria-hidden="true"></i>
+        <span>{{ t('customerTag.add') }}</span>
+      </button>
+    </ng-template>
+  </app-page-header>
+
+  @if (isError()) {
+    <app-load-error [message]="t('customerTag.loadError')" (retry)="reload()" />
+  } @else if (isLoading() && !tags().length) {
+    <div class="flex flex-col gap-2">
+      @for (row of [1, 2, 3]; track row) {
+        <p-skeleton height="3.5rem" />
+      }
+    </div>
+  } @else {
+    <ul class="flex flex-col gap-2">
+      @for (tag of tags(); track tag.id) {
+        <li
+          class="bg-content border-surface rounded-border flex items-center justify-between gap-3 border p-3"
+        >
+          <div class="flex min-w-0 items-center gap-3">
+            <p-tag [value]="tag.name" [severity]="severity(tag.color)" />
+            <!-- The count is what makes a refused delete predictable: a tag on eleven customers is
+                 not going anywhere, and the row says so before the click. -->
+            <span class="text-muted-color shrink-0 text-sm tabular-nums">
+              {{ t('customerTag.customerCount', { count: tag.customerCount }) }}
+            </span>
+          </div>
+
+          <div class="flex shrink-0 gap-1">
+            <button
+              pButton
+              iconOnly
+              text
+              severity="secondary"
+              type="button"
+              [attr.aria-label]="t('common.edit')"
+              (click)="openEdit(tag)"
+            >
+              <i class="pi pi-pencil"></i>
+            </button>
+            <button
+              pButton
+              iconOnly
+              text
+              severity="danger"
+              type="button"
+              [attr.aria-label]="t('common.delete')"
+              (click)="confirmDelete(tag)"
+            >
+              <i class="pi pi-trash"></i>
+            </button>
+          </div>
+        </li>
+      } @empty {
+        <app-empty-state
+          icon="pi pi-tags"
+          [title]="t('customerTag.none')"
+          [message]="t('customerTag.noneHint')"
+        />
+      }
+    </ul>
+  }
+
+  <app-dialog
+    [(visible)]="dialogVisible"
+    [title]="dialogTitle()"
+    [editMode]="isEditMode()"
+    [busy]="tagForm().submitting()"
+    submitFor="customerTagForm"
+    [submitLabel]="isEditMode() ? t('common.update') : t('common.create')"
+  >
+    <form id="customerTagForm" [formRoot]="tagForm" class="mt-2 flex flex-col gap-4">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="customerTagName" fluid [formField]="tagForm.name" />
+          <label for="customerTagName">{{ t('customerTag.name') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="tagForm.name" [label]="t('customerTag.name')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="customerTagColor"
+            [formField]="tagForm.color"
+            [options]="colorOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="customerTagColor">{{ t('customerTag.colorLabel') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="tagForm.color" [label]="t('customerTag.colorLabel')" />
+      </div>
+
+      <!-- What the chip will look like. A colour named in a dropdown means nothing until it is on
+           the shape it will be worn on. -->
+      <div class="flex items-center gap-2">
+        <span class="text-muted-color text-sm">{{ t('customerTag.preview') }}</span>
+        <p-tag
+          [value]="tagForm.name().value() || t('customerTag.name')"
+          [severity]="severity(tagForm.color().value())"
+        />
+      </div>
+
+      <!-- A duplicate name belongs to no single field and lands here. -->
+      <app-field-error [field]="tagForm" />
+    </form>
+  </app-dialog>
+</div>

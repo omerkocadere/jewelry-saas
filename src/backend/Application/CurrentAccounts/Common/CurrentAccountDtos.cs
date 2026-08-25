@@ -1,0 +1,77 @@
+using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Valuables;
+
+namespace KuyumSmart.Application.CurrentAccounts.Common;
+
+/// <summary>One movement, as the "Cari Hareketler" tab lists it.</summary>
+/// <param name="Amount">
+/// Signed as stored — positive increases what the customer owes. The statement splits it into borç
+/// and alacak columns; a movement list does not, because a running list reads better with one column
+/// and a sign.
+/// </param>
+public sealed record CurrentAccountEntryDto(
+    int Id,
+    DateTimeOffset OccurredAt,
+    SettlementUnit Unit,
+    decimal Amount,
+    CurrentAccountEntryType EntryType,
+    CurrentAccountSourceKind SourceKind,
+    int? SourceId,
+    string? Description,
+    string ActorFullName
+);
+
+/// <summary>One line of an account statement, in the columns a Turkish ledger prints.</summary>
+public sealed record StatementLineDto(
+    DateTimeOffset OccurredAt,
+    CurrentAccountEntryType EntryType,
+    string? Description,
+    string ActorFullName,
+    decimal Debit,
+    decimal Credit,
+    decimal RunningBalance
+);
+
+/// <summary>An account statement (cari ekstre) for one unit over one period.</summary>
+/// <param name="OpeningBalance">Devir — where the account stood before the first line.</param>
+/// <remarks>
+/// <c>OpeningBalance + TotalDebit − TotalCredit = ClosingBalance</c>. That line is what lets the
+/// customer check the page by hand, which is what the page is for.
+/// </remarks>
+public sealed record CurrentAccountStatementDto(
+    int CustomerId,
+    string CustomerFullName,
+    SettlementUnit Unit,
+    DateTimeOffset From,
+    DateTimeOffset To,
+    decimal OpeningBalance,
+    IReadOnlyList<StatementLineDto> Lines,
+    decimal TotalDebit,
+    decimal TotalCredit,
+    decimal ClosingBalance
+);
+
+/// <summary>Outstanding debt split by how long it has been outstanding.</summary>
+public sealed record AgingBucketsDto(decimal UpTo30, decimal Days31To60, decimal Days61To90, decimal Over90);
+
+/// <summary>One row of the tenant-wide "who owes me" list.</summary>
+/// <param name="Aging">
+/// For <c>AgedUnit</c> only. Ageing is per unit because grams and lira share no scale — adding them
+/// would produce a number in no unit at all.
+/// </param>
+/// <param name="IsOverLimit">
+/// The customer has passed the risk limit the shop set for them. A flag, not a block: the jeweler
+/// standing at the counter knows things the limit does not.
+/// </param>
+public sealed record CustomerBalanceRowDto(
+    int CustomerId,
+    string CustomerFullName,
+    string? PhoneNumber,
+    IReadOnlyList<CurrentAccountBalanceDto> Balances,
+    SettlementUnit AgedUnit,
+    AgingBucketsDto Aging,
+    decimal? CreditLimit,
+    SettlementUnit? CreditLimitUnit,
+    bool IsOverLimit,
+    DateTimeOffset? LastMovementAt
+);

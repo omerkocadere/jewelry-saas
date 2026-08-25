@@ -128,47 +128,103 @@ export function getMenuItems(
       description: t('nav.desc.kiosk'),
       routerLink: '/kiosk',
     },
+    // Store-management block — TenantAdmin and StockOfficer only. It sits directly under the kiosk
+    // because that is the order of the day: stock arrives and is transferred, counted and dressed
+    // for sale before anything can be rung up.
+    // Module-gated items render locked (non-clickable, lock icon) when the plan lacks the module —
+    // mirrors the backend ModuleGateBehaviour so users never click into a "module not enabled" error.
+    ...(session.canManageStore()
+      ? [
+          {
+            label: t('nav.transfers'),
+            icon: 'pi pi-arrow-right-arrow-left',
+            description: t('nav.desc.transfers'),
+            routerLink: '/transfers',
+          },
+          {
+            label: t('nav.inventory'),
+            icon: 'pi pi-wifi',
+            description: t('nav.desc.inventory'),
+            routerLink: '/inventory',
+            locked: !session.hasModule('Rfid'),
+          },
+          {
+            label: t('nav.aiStudio'),
+            icon: 'pi pi-sparkles',
+            description: t('nav.desc.aiStudio'),
+            routerLink: '/ai-studio',
+            locked: !session.hasModule('AiStudio'),
+          },
+          {
+            label: t('nav.eInvoice'),
+            icon: 'pi pi-file-edit',
+            description: t('nav.desc.eInvoice'),
+            disabled: true,
+          },
+          {
+            label: t('nav.eCommerce'),
+            icon: 'pi pi-shopping-cart',
+            description: t('nav.desc.eCommerce'),
+            disabled: true,
+          },
+        ]
+      : []),
+    // Ringing up a sale is the job; everything below is a look back at it or the ledger it feeds.
+    {
+      label: t('nav.pos'),
+      icon: 'pi pi-shopping-cart',
+      description: t('nav.desc.pos'),
+      routerLink: '/pos',
+    },
+    {
+      label: t('nav.sales'),
+      icon: 'pi pi-receipt',
+      description: t('nav.desc.sales'),
+      routerLink: '/sales',
+    },
+    {
+      label: t('nav.salesSummary'),
+      icon: 'pi pi-chart-bar',
+      description: t('nav.desc.salesSummary'),
+      routerLink: '/sales/summary',
+    },
+    {
+      label: t('nav.customers'),
+      icon: 'pi pi-users',
+      description: t('nav.desc.customers'),
+      routerLink: '/customers',
+    },
+    {
+      label: t('nav.currentAccounts'),
+      icon: 'pi pi-wallet',
+      description: t('nav.desc.currentAccounts'),
+      routerLink: '/customers/balances',
+    },
+    {
+      label: t('nav.customerTags'),
+      icon: 'pi pi-tags',
+      description: t('nav.desc.customerTags'),
+      routerLink: '/customers/tags',
+    },
+    {
+      label: t('nav.myVaults'),
+      icon: 'pi pi-inbox',
+      description: t('nav.desc.myVaults'),
+      routerLink: '/my-vault',
+    },
+    {
+      label: t('nav.vaultTransfers'),
+      icon: 'pi pi-arrows-h',
+      description: t('nav.desc.vaultTransfers'),
+      routerLink: '/my-vault/transfers',
+    },
+    {
+      label: t('nav.vaultCounts'),
+      icon: 'pi pi-check-square',
+      description: t('nav.desc.vaultCounts'),
+      routerLink: '/my-vault/counts',
+    },
   ];
-
-  // Store-management section — TenantAdmin and StockOfficer only.
-  // Module-gated items render locked (non-clickable, lock icon) when the plan lacks the module —
-  // mirrors the backend ModuleGateBehaviour so users never click into a "module not enabled" error.
-  if (session.canManageStore()) {
-    items.push(
-      {
-        label: t('nav.transfers'),
-        icon: 'pi pi-arrow-right-arrow-left',
-        description: t('nav.desc.transfers'),
-        routerLink: '/transfers',
-      },
-      {
-        label: t('nav.inventory'),
-        icon: 'pi pi-wifi',
-        description: t('nav.desc.inventory'),
-        routerLink: '/inventory',
-        locked: !session.hasModule('Rfid'),
-      },
-      {
-        label: t('nav.aiStudio'),
-        icon: 'pi pi-sparkles',
-        description: t('nav.desc.aiStudio'),
-        routerLink: '/ai-studio',
-        locked: !session.hasModule('AiStudio'),
-      },
-      {
-        label: t('nav.eInvoice'),
-        icon: 'pi pi-file-edit',
-        description: t('nav.desc.eInvoice'),
-        disabled: true,
-      },
-      {
-        label: t('nav.eCommerce'),
-        icon: 'pi pi-shopping-cart',
-        description: t('nav.desc.eCommerce'),
-        disabled: true,
-      },
-    );
-  }
 
   // Tenant Management menu for Admin role (with nested children)
   if (session.isTenantAdmin()) {
@@ -183,6 +239,12 @@ export function getMenuItems(
           description: t('nav.desc.stores'),
           routerLink: '/admin/stores',
         },
+        {
+          label: t('nav.vaultManagement'),
+          icon: 'pi pi-inbox',
+          description: t('nav.desc.vaultManagement'),
+          routerLink: '/my-vault/manage',
+        },
         // No "Raporlar" entry: the report is the TenantAdmin's landing page now, reached through
         // the first menu item, so a second link to it would just point at where they already are.
         {
@@ -190,6 +252,12 @@ export function getMenuItems(
           icon: 'pi pi-sliders-h',
           description: t('nav.desc.categoryMargins'),
           routerLink: '/admin/tenant-category-settings',
+        },
+        {
+          label: t('nav.valuationSettings'),
+          icon: 'pi pi-percentage',
+          description: t('nav.desc.valuationSettings'),
+          routerLink: '/admin/valuation-settings',
         },
         {
           label: t('nav.subscriptionInfo'),
@@ -202,6 +270,12 @@ export function getMenuItems(
           icon: 'pi pi-users',
           description: t('nav.desc.userManagement'),
           routerLink: '/admin/users',
+        },
+        {
+          label: t('nav.bankAccounts'),
+          icon: 'pi pi-building-columns',
+          description: t('nav.desc.bankAccounts'),
+          routerLink: '/admin/bank-accounts',
         },
         {
           label: t('nav.tenantSettings'),

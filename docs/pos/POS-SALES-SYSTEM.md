@@ -1,0 +1,287 @@
+# POS & Sales Documents
+
+**Last Updated**: August 24, 2026
+
+The counter document — fiş — that records what a customer took away, what they handed over, and what
+was left between the two.
+
+> For the drawers it moves, see [VAULT-CASH-SYSTEM.md](VAULT-CASH-SYSTEM.md).
+> For the ledger it posts to, see [CUSTOMER-CURRENT-ACCOUNT.md](CUSTOMER-CURRENT-ACCOUNT.md).
+> For `ValuableRef` and the fineness arithmetic, see
+> [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md).
+
+---
+
+## Table of Contents
+
+1. [One shape for sale, purchase and both](#one-shape-for-sale-purchase-and-both)
+2. [The balance invariant](#the-balance-invariant)
+3. [Two axes on a tender](#two-axes-on-a-tender)
+4. [Both baskets ask the same question the same way](#both-baskets-ask-the-same-question-the-same-way)
+5. [What a completed document writes](#what-a-completed-document-writes)
+6. [Cancelling reverses, never deletes](#cancelling-reverses-never-deletes)
+7. [Money & metal invariants](#money--metal-invariants)
+8. [Things that will bite](#things-that-will-bite)
+9. [Where things live](#where-things-live)
+
+---
+
+## One shape for sale, purchase and both
+
+A jeweler's counter does not separate buying from selling. *"100.000'lik seti aldı, 30.000'lik hurda
+verdi, 50.000 nakit verdi"* is one conversation, so it is one `SaleDocument`: `Items` are what the
+customer took, `Tenders` are what they handed over.
+
+Two entities instead of one would compute the residual twice, from two sides, and the two answers
+would eventually disagree.
+
+**A document has no type, and deliberately not.** `SaleDocumentKind` — satış / alım / karma, derived
+from "are there items" and "is any tender metal" — drove nothing, and could not be right anyway:
+**paying a customer for their hurda puts a cash line in the items basket**, because that is how money
+leaves the drawer, so every purchase read as items *and* a valuable tender and was stamped `Mixed`.
+Which way the goods went is `ItemsTotal`, `TendersTotal` and the residual — the document's own
+arithmetic rather than a stored guess about it.
+
+**There is no `Draft` status and no `Returned` status.** The basket lives on the seller's phone until
+they hit "fişi tamamla" — a half-written document on the server would be a drawer movement nobody can
+explain if the tab closes. A return is its own document, with its own date, drawer and metal; folding
+it into a status would restate the original's totals and lose what actually came back.
+
+---
+
+## The balance invariant
+
+Everything the document asserts about money is one subtraction, and it lives in exactly one place —
+`SaleTotals`:
+
+```csharp
+public decimal CurrentAccountAmount => ItemsTotal - TendersTotal;
+```
+
+**Positive means the customer owes.** The same convention as the current-account ledger, deliberately,
+because that is where the number goes. A flipped sign does not fail — it reverses a debt, the shop
+chases someone it owes money to, and nothing downstream can catch it, because a reversed balance is a
+perfectly valid number.
+
+Two refusals follow from it:
+
+- **`CurrentAccountAmount ≠ 0` requires a customer.** Veresiye with nobody's name on it is a debt the
+  shop cannot collect. `SaleErrors.CustomerRequiredForCredit` (400); `SaleDocument.Complete` throws if
+  a second caller ever skips the handler.
+- **A document with no lines at all is not a document.** `SaleErrors.Empty` (400). Tenders with no
+  items is an ordinary purchase and items with no tenders an ordinary veresiye; only an empty basket
+  is refused.
+
+The totals are **stored, not recomputed on read**. They are what the two parties agreed — a negotiated
+coin price, an agreed dollar rate — and no later change to a price list may restate a closed fiş. The
+frontend's `SaleDraft` mirrors the same arithmetic and the same rounding, so the number under the
+seller's thumb is the number the server will compute.
+
+**A residual can be carried in grams instead of money.** `CurrentAccountUnit` on the document says
+which, and it is a choice the seller makes out loud — "kalan 20 gram olsun" — never inferred from the
+basket. Gold moves, and which side of the counter that exposure lands on is precisely what the two of
+them are agreeing; a fiş full of gold may still be settled in lira. `LedgerResidual` carries the
+decision and the converted figure together so a unit and an amount cannot travel apart and disagree.
+
+`CurrentAccountAmount` stays money whatever the debt is carried in — it is the balance invariant, and
+`ItemsTotal − TendersTotal` has to keep adding up on the copy the customer walks out with.
+`CurrentAccountUnitAmount` is what the ledger was actually debited, and `CurrentAccountRate` is the
+fine-gram price it was converted at. **The rate is snapshotted, not re-derived**: once converted the
+debt *is* grams, and recomputing it against tomorrow's rate would restate what the two parties settled.
+
+Three refusals guard it: a residual in a *third* currency (`SaleErrors.ResidualCurrencyMismatch` —
+that needs a second rate and the document's own totals would stop explaining the entry beside them),
+a metal residual with no rate in hand (fatal, unlike a line price the seller can simply type), and a
+register chosen on a fiş that settles to zero.
+
+---
+
+## Two axes on a tender
+
+`TenderKind` is the instrument the seller pressed; the `ValuableRef` columns are what it is made of.
+They are not the same question, and the difference is load-bearing.
+
+**A card or a transfer writes no `VaultMovement`.** The money is real and it is at the bank, not in the
+çekmece. Booking it as drawer cash would inflate the expected morning count by exactly the card total,
+and every count from then on comes up short with nothing to point at. `TenderKindExtensions.MovesTheDrawer`
+is the rule; `GetSalesSummaryQuery` is the only place a day's card and transfer totals exist, which is
+why `SaleDocuments` carries an index on `(VaultId, OccurredAt)`.
+
+**There is no `CurrentAccount` tender.** What the customer still owes is the residual, computed. A line
+for it would let one document state the same debt twice and still balance.
+
+**Commission only reduces what the shop keeps when the shop bears it.** When the customer bears it the
+card was charged more to begin with, so `NetAmount` equals `LineAmount` — deducting there would take
+the same percentage twice and understate the day's takings.
+
+**The unit price is the negotiated number.** A live rate pre-fills it and nothing more: *"sana doları
+41'den alayım"* is the whole reason the column exists. `RateUsed` records the market rate beside it and
+is **fetched by the handler, never accepted from the client** — a client-supplied rate is a record of
+what the shop was told it was quoted. A rate-feed failure is swallowed to `null`: the price was
+negotiated, and a feed being down must not stop a sale.
+
+---
+
+## Both baskets ask the same question the same way
+
+The two baskets are the same list of substances read in two directions, so they share their
+vocabulary, their buttons and their pricing:
+
+- **One grid** (`KindButtons`) — the giving side offers `GIVEN_VALUABLE_KINDS`, the taking side every
+  `ValuableKind` plus the two payment rails (Kart, Havale) **after** them rather than sorted in among
+  them, so the substances the two sides share keep the same relative order.
+- **Hurda is taken, never given.** `GIVEN_VALUABLE_KINDS` is `VALUABLE_KINDS` less ScrapGold and
+  ScrapSilver: a shop takes scrap in to melt it and does not hand it back over the counter, so those
+  two buttons could only ever open a dialog nobody wanted. It still leaves a drawer — to a refinery or
+  another branch — as a `Withdrawal` or a `TransferOut`, so nothing is trapped by the shorter list.
+  This is the one place the two grids deliberately differ.
+- **One name per substance** (`kindLabelKey`) — a drawer of hurda gümüş cannot be called one thing on
+  one side of the counter and another on the other.
+- **One shape per substance, one tone per metal** (`kindIcon` + `kindTone`, and the rails' own pair in
+  `sale-draft.ts`) — a bar is a bar and hurda is hurda, so the glyph answers "what is this" and the
+  colour answers "which metal". Splitting the glyph instead would claim gold and silver bars are
+  different objects; keeping them identical without the tone is what made "Gram Altın" and "Gram
+  Gümüş" the same picture. Both are `text-*` classes, so a screen that wants its own colour — the
+  movements list paints icons muted — takes the shape and leaves the tone.
+- **One quote** (`injectValuableQuote`) — the request, the fifteen-second refresh, the par-money rule
+  and the fill-while-untouched effect. It was written twice and the copies had drifted: only the sell
+  dialog refreshed, so a tender left open was booked at the rate it opened on.
+
+What genuinely differs stays in the dialogs: the sell side bounds a line by what the drawer holds, the
+buy side carries instalments, whose commission it is, and which account a wire landed in. **Money in
+the document's own currency shows no unit price at all** — a lira against a lira has no rate, the field
+could only ever read 1,00, and being editable it could book 100 lira of cash as 105.
+
+**The sell side is gated three times, from one source.** `vaultStock(vault, basket)` answers "how much
+is left" for the kind buttons, the picker's coin and karat options and the `exceedsVaultStock`
+validator alike, so the three cannot disagree about the same drawer. It subtracts **what the basket has
+already promised** from the balance — three çeyrek in the drawer with two in the basket leaves one, and
+checking the raw balance instead re-creates the refusal this exists to prevent.
+
+None of it is the authority: two sellers on one drawer still race, and `InsufficientQuantity` settles
+that. And **the buy side is never gated** — what a drawer receives is not bounded by what it holds,
+which is why `ValuablePicker`'s `stock` is optional and the tender dialog passes none.
+
+---
+
+## What a completed document writes
+
+`CompleteSaleDocumentCommand`, all inside one `ExecuteInTransactionAsync`:
+
+1. The document is saved first — its id is what every movement and ledger entry points back at.
+2. Each **valuable** item → `VaultMovement` (`SaleItemOut`). Each **product** item → `Product.State =
+   Sold` plus the `Sold*` fields.
+3. Each tender that `MovesTheDrawer` → `VaultMovement` (`SaleTender`) and its balance row.
+4. A non-zero residual → `CurrentAccountEntry` (`Sale` when positive, `Purchase` when negative) and its
+   balance row, **in the register the seller chose** — see below.
+
+**`Product.Sold*` is deliberately duplicated.** Every sales report, the pulse panel and the sales
+calendar read `Products WHERE SoldAt IS NOT NULL` off a covering index. Writing both is what lets all
+of them keep working unchanged; moving reporting onto `SaleDocument` is its own job, and doing it
+halfway would leave two half-right answers.
+
+**Fine gold is computed server-side, from `PureMetal.GoldOf`.** A client that could send it could tell
+the shop it received more metal than it did.
+
+**The fiş number is `MERGE … WITH (HOLDLOCK)`**, keyed by tenant and year — the same statement
+`ProductCodeCounter` uses. `MAX(DocumentNo) + 1` would hand two sellers the same number in the same
+second, and their customer copies would agree with each other and with nothing else. The sequence is
+burned whether or not the transaction commits: a gap in fiş numbers is a question a jeweler can answer,
+a duplicate is not.
+
+---
+
+## Cancelling reverses, never deletes
+
+`CancelSaleDocumentCommand` writes an opposite for every movement the document produced, and deletes
+nothing. A deleted document leaves the drawer holding metal that nothing explains.
+
+**The reversals come from the drawer's own history, not from the document's lines.** A line says what
+was agreed; a movement says what actually moved, and only the second has to come back out.
+
+`VaultMovementType.Reversal` is the second type with no natural sign — neither direction is a safe
+guess, so the caller says. It is its own type rather than the opposite of the original: reversing a
+tender by writing a `SaleItemOut` would put a sale's worth of metal on the day's outgoing total that no
+customer ever took. Ledger reversals use `CurrentAccountEntryType.Adjustment`, which is what a
+statement should read, with `SourceId` naming the fiş.
+
+**A cancellation can fail with `InsufficientQuantity` (409).** The drawer has already spent what the
+fiş put into it. That is not a bug — the shop settles it with its own movement, because the alternative
+is a balance claiming metal that is not there.
+
+Products go back to `Active` and their `Sold*` fields clear — the mirror of step 2 above. Left out, the
+ring stays marked sold on a fiş that no longer exists.
+
+---
+
+## Money & metal invariants
+
+| Quantity | Precision | Why |
+| --- | --- | --- |
+| Money (totals, prices, line amounts) | `(18,2)` | Lira to the kuruş |
+| Scale readings (`GrossWeight`, `NetWeight`) | `(9,2)` | A jeweler's scale reads two decimals, never three |
+| Fine gold (`PureGold*`) | `(12,3)` | A product of weight × fineness — nobody weighed it |
+| `RateUsed` | `(18,4)` | A gram rate needs the figures, a currency rate needs the decimals |
+| Commission | `(6,2)` | A percentage |
+
+**Rounding happens once, at the unit price.** `SaleDocumentItem` and `SaleDocumentTender` round the
+price and derive the total from it. A total typed independently would print a line whose own arithmetic
+does not add up.
+
+**A line total is never sent by the client.** What a jeweler negotiates is the unit price ("çeyreği
+10.800'den"), so that is the editable field; the total follows.
+
+**A `Product` row is one physical piece.** Its line quantity is fixed at 1 and the input's is ignored;
+a second line for the same product is the same ring sold twice and is refused.
+
+---
+
+## Things that will bite
+
+- **A card total that appears in a drawer.** If `MovesTheDrawer` ever returns true for `CreditCard` or
+  `BankTransfer`, every morning count from that day forward is short and nothing on screen says why.
+- **Reversing by writing the opposite document type** instead of `Reversal`. It balances, and it
+  doubles the day's outgoing metal.
+- **`VaultPosting` consulting the database before `Local`.** One fiş can carry two lira tenders; a
+  second lookup returns a fresh untracked row for a balance this unit of work already changed, and EF
+  then inserts a duplicate against the unique index or applies only the last movement.
+- **`GroupBy` projected straight into a record constructor.** EF rewrites the aggregates as
+  `AsQueryable()` calls and refuses to translate. Project to an anonymous type and map after
+  materialisation — `GetSalesSummaryQuery` records the shape.
+- **A day filter carried as an instant.** `From`/`To` on the fiş list, the export and the summary are
+  `DateOnly`, anchored to midnight UTC in `SaleFilters` alone, and the client sends `yyyy-MM-dd`. A
+  `Date` put through `toISOString()` reads correctly and moves the whole range a day back at UTC+3,
+  because the instant behind local midnight is 21:00 the day before. All three select through the one
+  `ISaleFilter`, so they cannot disagree about which fişler a day holds.
+- **Loading an entity outside `ExecuteInTransactionAsync` and mutating it inside.** It clears the
+  change tracker before each attempt, so that entity is detached when the action runs — and detachment
+  is asymmetric: rows the action `Add`s still save, while every *mutation* writes nothing, silently.
+  The shape it takes here is a ledger entry with no balance behind it, and a product marked sold that
+  is still `Active`. Both were shipped and caught only by checking the database after a live sale.
+  Load inside.
+- **A seller reaching another branch's stock.** The tenant filter does not narrow to a store;
+  `CompleteSaleDocumentCommand` checks `product.StoreId` against the drawer's store by hand.
+
+---
+
+## Where things live
+
+| What | Where |
+| --- | --- |
+| Entities, totals, errors | `Domain/Sales/` |
+| Bank accounts (a lookup, no balances) | `Domain/Banking/` |
+| Handlers | `Application/Sales/`, `Application/BankAccounts/` |
+| Drawer posting, shared with manual movements | `Application/Vaults/Common/VaultPosting.cs` |
+| Live price for a line | `Application/Valuables/ValueValuable/` |
+| Endpoints | `Api/Endpoints/Sales.cs`, `BankAccounts.cs`, `Valuations.cs` |
+| POS screen, fiş list and detail | `src/angular/src/app/features/pos/` |
+| Basket state and its arithmetic | `features/pos/shared/sale-draft.ts` |
+| Live price, refresh and the par rule, shared by both dialogs | `features/pos/shared/valuable-quote.ts` |
+| Quantity + price fields, shared by both dialogs | `features/pos/shared/valuable-line-fields/` |
+| The kind buttons both baskets open from | `features/pos/shared/kind-buttons/` |
+| What the drawer can still give out, and which kinds it still covers | `features/pos/shared/vault-stock.ts` |
+| "Kasada ne var" — the header trigger and the panel it opens | `features/pos/shared/vault-contents-drawer/` |
+
+**Cache:** the documents are never cached — a seller refreshes the list while working. Completing or
+cancelling invalidates `CacheTags.SalesReport` and `CacheTags.TenantReport`, because step 2 above moves
+`Product.Sold*`. `CacheTags.BankAccounts` covers the one lookup that is cached.

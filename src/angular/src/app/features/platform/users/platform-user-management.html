@@ -163,8 +163,8 @@
       </ng-template>
       <ng-template #emptymessage>
         <tr>
-          <td colspan="5" class="text-center py-8 text-muted-color">
-            {{ t('platformUsers.emptyMessage') }}
+          <td colspan="5">
+            <app-empty-state icon="pi pi-users" [message]="t('platformUsers.emptyMessage')" />
           </td>
         </tr>
       </ng-template>

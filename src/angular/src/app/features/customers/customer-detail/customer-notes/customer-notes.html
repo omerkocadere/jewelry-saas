@@ -1,0 +1,85 @@
+<div class="flex flex-col gap-4">
+  <!-- The composer, at the top. This tab is opened to write down what was just said; a box under a
+       year of history is one the jeweler has to scroll to. -->
+  <div class="flex flex-col gap-2">
+    <textarea
+      pTextarea
+      id="noteBody"
+      rows="2"
+      fluid
+      [autoResize]="true"
+      [(ngModel)]="draftBody"
+      [attr.aria-label]="t('customer.notePlaceholder')"
+      [placeholder]="t('customer.notePlaceholder')"
+    ></textarea>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <p-select
+        [(ngModel)]="draftKind"
+        [options]="kindOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [ariaLabel]="t('customer.noteKindLabel')"
+        class="flex-1 sm:flex-none"
+      />
+      <button
+        pButton
+        type="button"
+        severity="success"
+        class="flex-1 sm:flex-none"
+        [disabled]="!canSave()"
+        [loading]="saving()"
+        (click)="addNote()"
+      >
+        <i class="pi pi-plus"></i>
+        {{ t('customer.addNote') }}
+      </button>
+    </div>
+  </div>
+
+  <!-- The feed -->
+  <div class="flex flex-col gap-3">
+    @for (note of notes.accumulatedItems(); track note.id) {
+      <div class="border-surface flex gap-3 border-t pt-3">
+        <i class="pi text-muted-color mt-1 shrink-0" [class]="iconFor(note.kind)"></i>
+
+        <div class="min-w-0 flex-1">
+          <p class="text-sm whitespace-pre-line">{{ note.body }}</p>
+          <div class="text-muted-color mt-1 flex flex-wrap items-center gap-x-2 text-sm">
+            <app-user-name [name]="note.authorFullName" [deleted]="note.authorIsDeleted" />
+            <span>·</span>
+            <span>{{ note.createdAt | date: 'short' }}</span>
+          </div>
+        </div>
+
+        <button
+          pButton
+          type="button"
+          iconOnly
+          size="small"
+          [text]="true"
+          severity="danger"
+          class="shrink-0"
+          [attr.aria-label]="t('common.delete')"
+          (click)="deleteNote(note)"
+        >
+          <i class="pi pi-trash"></i>
+        </button>
+      </div>
+    } @empty {
+      @if (notes.status() !== 'loading') {
+        <app-empty-state icon="pi pi-comments" [message]="t('customer.noNotes')" />
+      }
+    }
+  </div>
+
+  @if (notes.hasMore()) {
+    <div
+      appInfiniteScroll
+      [disabled]="notes.status() === 'loading'"
+      (scrolled)="notes.loadMore()"
+      aria-hidden="true"
+    ></div>
+  }
+  <app-infinite-scroll-footer [state]="notes" [endOfResultsLabel]="t('customer.allNotesShown')" />
+</div>

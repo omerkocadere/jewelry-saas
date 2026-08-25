@@ -454,7 +454,11 @@ export class SalesPanel {
         // Kept even when it is flat on zero. That reads as clutter, but it is the honest picture for
         // a shop in its first year — and a line that appears only once there is history to show
         // would leave the reader unsure whether the comparison is missing or merely empty.
-        { name: this.t('reports.previous12Months'), data: this.previous().map(value), comparison: true },
+        {
+          name: this.t('reports.previous12Months'),
+          data: this.previous().map(value),
+          comparison: true,
+        },
       ],
     };
   });
@@ -502,7 +506,9 @@ export class SalesPanel {
       })),
       // One month name per month rather than fifty-two dates, on whichever column holds that
       // month's first day — resolved once per column instead of per formatter call.
-      monthTicks: new Map(grid.weekStarts.map((start, week) => [weekIso[week], this.monthTick(start)])),
+      monthTicks: new Map(
+        grid.weekStarts.map((start, week) => [weekIso[week], this.monthTick(start)]),
+      ),
     };
   });
 

@@ -1,5 +1,5 @@
-import { booleanAttribute, Component, computed, input, output } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { injectT } from '@core/i18n';
 import { Badge } from 'primeng/badge';
 import { Ripple } from 'primeng/ripple';
@@ -28,7 +28,7 @@ export type NavVariant = 'rail' | 'drawer';
  */
 @Component({
   selector: 'app-nav-menu',
-  imports: [RouterLink, RouterLinkActive, Ripple, Tooltip, Badge],
+  imports: [RouterLink, Ripple, Tooltip, Badge],
   templateUrl: './nav-menu.html',
   // 'display: contents' makes the host element invisible to the layout engine, so the inner <nav>
   // participates directly in the parent flex/grid container instead of being wrapped by an extra
@@ -36,6 +36,8 @@ export type NavVariant = 'rail' | 'drawer';
   host: { class: 'contents' },
 })
 export class NavMenu {
+  private readonly router = inject(Router);
+
   readonly menuItems = input.required<NavMenuItem[]>();
   /** Key of the single expanded parent item, or null when the accordion is fully closed. */
   readonly expandedKey = input<string | null>(null);
@@ -52,6 +54,53 @@ export class NavMenu {
   /** The row's colours, picked by state rather than layered — see the constants for why. */
   protected rowState(active: boolean): string {
     return active ? NAV_ROW_ACTIVE : NAV_ROW_IDLE;
+  }
+
+  /**
+   * Where the router actually settled, path only.
+   *
+   * `lastSuccessfulNavigation` is a signal in v22, so nothing here subscribes to `NavigationEnd` or
+   * has to be unsubscribed. Query string and fragment are cut because no menu link carries either,
+   * and leaving them on would break the prefix test below on the first `?page=2`.
+   */
+  private readonly currentPath = computed(() => {
+    const tree = this.router.lastSuccessfulNavigation()?.finalUrl;
+
+    return (tree ? this.router.serializeUrl(tree) : this.router.url).split(/[?#]/)[0];
+  });
+
+  /**
+   * The one row that describes where the user is — longest link that the URL sits under.
+   *
+   * <p>`routerLinkActive` cannot express this and that is the whole bug: it matches by prefix and
+   * decides each row on its own, so `/my-vault/manage` lit "Kasam" <i>and</i> "Kasa Yönetimi", and
+   * `/customers/tags` lit "Müşteriler" <i>and</i> "Etiketler". Two highlighted rows is not a
+   * highlight; it is the menu refusing to answer the question it exists to answer.</p>
+   *
+   * <p>`[routerLinkActiveOptions]="{exact: true}"` is the documented cure and is the wrong one here:
+   * it would leave `/products/42` with nothing lit at all, because no menu row is the product detail
+   * page. Longest-match is the rule that gets both right — the deepest row that still contains the
+   * URL is the one the user navigated through.</p>
+   *
+   * <p>Computed over the whole tree, not per row, because "longest" is a fact about the set. It is
+   * recomputed once per navigation, over a menu of ~30 links.</p>
+   */
+  protected readonly activeLink = computed(() => {
+    const path = this.currentPath();
+    let best: string | undefined;
+
+    for (const link of links(this.menuItems())) {
+      // `startsWith(link + '/')` and not `startsWith(link)`: '/sales-summary' is not under '/sales'.
+      const contains = path === link || path.startsWith(link + '/');
+
+      if (contains && (best === undefined || link.length > best.length)) best = link;
+    }
+
+    return best;
+  });
+
+  protected isActive(item: NavMenuItem): boolean {
+    return item.routerLink !== undefined && item.routerLink === this.activeLink();
   }
 
   protected readonly isDrawer = computed(() => this.variant() === 'drawer');
@@ -110,5 +159,13 @@ export class NavMenu {
    */
   protected itemId(item: NavMenuItem): string {
     return item.key ?? item.routerLink ?? item.label;
+  }
+}
+
+/** Every `routerLink` in the menu, parents and children alike, in one flat walk. */
+function* links(items: readonly NavMenuItem[]): Generator<string> {
+  for (const item of items) {
+    if (item.routerLink) yield item.routerLink;
+    if (item.children) yield* links(item.children);
   }
 }

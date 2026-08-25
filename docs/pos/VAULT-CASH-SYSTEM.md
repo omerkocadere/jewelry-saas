@@ -1,0 +1,299 @@
+# Vault & Cash System
+
+**Last Updated**: August 24, 2026
+
+The drawers — kasa, depo, çekmece — that hold the unbarcoded valuables a jeweler's counter trades in,
+and the immutable history that explains what is in them.
+
+> For `ValuableRef`, the coin catalog and the fineness arithmetic, see
+> [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md).
+
+---
+
+## Table of Contents
+
+1. [How the parts fit](#how-the-parts-fit)
+2. [Authorization is a row, not a claim](#authorization-is-a-row-not-a-claim)
+3. [The drawer's invariant](#the-drawers-invariant)
+4. [The Ledger](#the-ledger)
+5. [What totals and what does not](#what-totals-and-what-does-not)
+6. [Moving value between drawers](#moving-value-between-drawers)
+7. [Counting a drawer](#counting-a-drawer)
+8. [Worked Example](#worked-example)
+9. [Things that will bite](#things-that-will-bite)
+10. [Where things live](#where-things-live)
+
+---
+
+## How the parts fit
+
+A shop runs several drawers inside one store — the sales call describes seven, each with a till two or
+three sellers share. A drawer holds cash, minted coins, scrap and bullion: things that are counted,
+weighed or tallied, and that have no barcode.
+
+**Barcoded stock is not in a drawer.** A `Product` belongs to its `Store` and moves by
+`TransferRequest`. That split is what lets vaults exist at all without disturbing the transfer and
+inventory flows.
+
+**A drawer and a current account are both "accounts", and forcing them into one abstraction leaks.**
+A `VaultBalance` is a physical count — you can open the drawer and check it. A
+`CurrentAccountBalance` is a settlement figure that exists only by agreement. The rules below are the
+ones that differ.
+
+**A balance is a running total, not a sum over movements.** A drawer open a year has thousands, and
+this is read on every counter screen. `RowVersion` on `VaultBalance` is what makes that safe: two
+sellers taking from the same drawer would otherwise both read "5 çeyrek", both write "4", and lose a
+sale.
+
+**One movement and the balance it moved are written in one `SaveChanges`.** They are the same fact,
+and a balance surviving without the movement that explains it is what the ledger promises cannot
+happen.
+
+Every writer into this ledger is now built — manual movements, the sale document
+([POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md)), transfers and counts. Each added handlers against the
+types `VaultMovementType` and `VaultSourceKind` already named; none reshaped the ledger.
+
+---
+
+## Authorization is a row, not a claim
+
+**This is the single most dangerous thing in the module.**
+
+A user belongs to one store at most and the `store_id` claim carries that single value. But two or
+three sellers share one drawer and one seller works several — the relationship is many-to-many, so it
+**cannot ride in the token**, and no route guard or endpoint policy can answer it. Only `VaultUser`
+can, and only if a handler asks.
+
+The failure is silent: a handler that forgets gives every seller in the tenant the run of every
+drawer, and the response looks exactly like a correct one. The tenant filter does not narrow to a
+store and narrows to a drawer even less.
+
+`VaultAccess` is the **single writer** for that rule — `Accessible()` narrows a query, and
+`FindWritableAsync` loads a drawer for writing or says why not. An admin reaches every drawer in the
+tenant: they are who assigns the rest, and a manager locked out of a drawer cannot fix a miscount in
+it.
+
+The three refusals are deliberately distinct, and the middle one is the reason: not in the tenant is
+404; **in the tenant but not assigned is 403**, because the drawer is a real thing the staff name out
+loud and "no such vault" sends a seller looking for a bug instead of to their manager; closed is 409.
+
+`VaultAssignment.ApplyAsync` is the single writer for the other side of the same rule. It matches
+`TenantId` by hand — `ApplicationUser` is Identity's table and carries **no** global tenant filter, so
+without that check a well-formed id from another shop is accepted and that user gets a drawer they can
+read, write and empty. `null` means "leave assignments alone"; an empty list means "remove them all".
+
+---
+
+## The drawer's invariant
+
+**A drawer cannot hold less than nothing.** That is what a current account does not have — a customer
+may owe the shop or the shop the customer, but a çeyrek that is not there cannot be handed over, and a
+balance that says otherwise is one the morning count contradicts with no way to explain the
+difference.
+
+`VaultBalance.TryApply` enforces it, and **splits its two guards by who made the mistake**:
+
+- Not enough in the drawer returns `false` — an ordinary counter condition the person standing there
+  can fix. The handler turns it into `VaultErrors.InsufficientQuantity` (409). The balance is left
+  untouched; a refusal must not half-apply.
+- A movement addressed to another drawer or another valuable **throws**. Both are programmer errors
+  that would corrupt a balance silently, and swallowing them as a refusal would hide a bug behind a
+  message about stock.
+
+Zero is allowed. An empty drawer is an ordinary drawer.
+
+---
+
+## The Ledger
+
+**Positive means the drawer holds more.** One convention everywhere, and direction is a property of
+the movement type rather than of the caller — a flipped sign does not fail, it produces a drawer
+balance that is a perfectly valid number and wrong.
+
+`VaultMovementTypeExtensions.NaturalSign()` fixes the direction of every type except
+`CountAdjustment`, which returns `null` and makes the caller say: one direction writes off metal that
+is physically there, the other invents metal that is not.
+
+`IsRecordableByHand()` refuses everything a document produces. A tender typed straight onto a drawer
+would be value with nothing behind it and nothing to reverse when the document is cancelled. The
+counter's dialog does not offer those types and the handler rejects them anyway.
+
+A document supplies **two** movement types, not one: whatever the customer handed over is a
+`SaleTender` and whatever left the drawer is a `SaleItemOut`. That covers a purchase too — the shop
+buying scrap is scrap in and cash out — which is why there is no separate purchase type to keep in
+step.
+
+Movements are never edited or deleted; a mistake is corrected by recording the opposite movement.
+`ActorFullName` is snapshotted, never joined: the history has to keep reading after the seller leaves
+and their user row is soft-deleted.
+
+A `DbUpdateConcurrencyException` becomes 409 `Vault.Conflict.BalanceChanged`: **retry, do not merge** —
+the quantity the caller read is stale, and merging would invent metal.
+
+---
+
+## What totals and what does not
+
+`VaultHoldings.Of` is the one place a drawer is reduced to figures, and what it refuses to add is the
+point:
+
+- **Fine gold totals across rows.** Çeyrek, hurda and külçe are only comparable once each is has, and
+  that total is the headline a jeweler reads first.
+- **Cash never joins the metal total, and never sums across currencies.** Lira and grams share no
+  scale, and neither do lira and dollars; a total over either pair is a number in no unit at all — and
+  one that looks entirely plausible on a phone.
+- **A coin missing from the catalog contributes nothing** rather than being valued at a guessed
+  weight. A wrong number under the headline figure is worse than a missing one.
+
+**Fine grams are recomputed on every read, never stored per movement.** A stored copy would be a
+second answer to the same question, free to drift; recomputing means a corrected coin weight fixes
+every drawer at once instead of only the rows written after it. The **price** is the opposite — it was
+negotiated, nothing can re-derive it, so `UnitPrice` / `Amount` / `ValuationCurrency` are snapshotted
+on the movement.
+
+---
+
+## Moving value between drawers
+
+**The value leaves the source drawer when the transfer is created, not when it is accepted.** A
+jeweler who has taken two çeyrek out of the safe and walked them to the front counter no longer has
+them in the safe. So `Pending` *is* in transit — the value is in neither drawer, and neither drawer's
+count should find it. That is the whole reason `VaultTransfer` exists rather than a movement pair, and
+it is what every screen, handler and status label has to keep saying.
+
+**How much approval a handover needs is a tenant setting**, `TenantSettings.VaultTransferApprovalMode`
+— a statement about how much the shop's staff are trusted, not a choice the person starting a transfer
+makes. Two of the three modes land the value at once and differ only in who may start one; only
+`RequireApproval` leaves it in transit, and only its transfers can be refused.
+
+**Both drawers must be in the same store.** Value crossing between branches is a physical journey
+somebody makes, and settling it as a drawer transfer would move metal between towns with one tap and
+no record of the trip.
+
+The reviewer is whoever works the **target** drawer, and never the person who started it — that is
+what the strict mode is for. Admins are exempt; they are who the rule is enforced on behalf of.
+
+---
+
+## Counting a drawer
+
+**The morning check and the evening close are the same operation.** Opening the day is a count whose
+expected figures happen to be yesterday's closing ones. Two entities for it would be two code paths
+for one act, one of which would eventually get the sign wrong.
+
+**An uncounted line is not a line counted as zero.** A drawer carries a dozen asset rows and a seller
+counts the ones that matter; reading the rest as zero writes off the whole drawer on the strength of
+what nobody looked at. `VaultCountLine.CountedQuantity` is null for "nobody looked" and `0` for "the
+seller looked and it was empty", the close acts on only the second, and the screen says so in words
+because the two are one keystroke apart.
+
+**The close settles against the live balance, never against the sheet's frozen expectation.** A sale
+can complete while a sheet is open; adjusting by the difference the sheet showed would undo that sale
+and leave the drawer holding what it held before the customer walked in. The point of a count is to
+leave the drawer holding what was physically counted, and only the live figure gets there — which is
+also why `AppliedDifference` is recorded rather than recomputed from `ExpectedQuantity`.
+
+**Closing writes `CountAdjustment` movements and never sets a balance directly.** A count is the
+operation most tempted to, and a quantity that changed with no movement explaining it is exactly what
+the ledger promises cannot happen.
+
+---
+
+## Worked Example
+
+Two drawers and a count, run against live balances.
+
+**A transfer, while it is still pending.** The safe holds 38,25 g of 22K scrap; 10 g are sent to the
+counter drawer, which is empty.
+
+| | Safe | Counter | In transit |
+| --- | --- | --- | --- |
+| Before | 38,25 g | — | — |
+| Transfer created | **28,25 g** | — | 10 g |
+| Target accepts | 28,25 g | **10 g** | — |
+
+The value leaves the source when the transfer is *created*, not when it is accepted — the jeweler who
+carried it to the counter no longer has it in the safe. `Pending` is that in-transit state, and it is
+the whole reason the entity exists rather than a movement pair.
+
+A refusal returns the 10 g as a `Reversal`, never a `TransferIn`. Crediting the safe with *receiving*
+value it had itself sent would inflate the day's incoming metal by twice the transfer.
+
+**A count that corrects one row and leaves the rest alone.** The sheet is opened on a drawer holding
+62.400 TL and 68,25 g of scrap. The counter weighs the scrap at 68,00 g and does not count the cash.
+
+| Row | Sheet | Live at close | Written |
+| --- | --- | --- | --- |
+| 22K scrap | 68,00 g counted | 68,25 g | `CountAdjustment` **−0,25 g** |
+| Cash TRY | not counted | 62.400,00 | *nothing* |
+
+Two rules are doing the work. An uncounted row is `null`, never zero — treating it as zero would empty
+the drawer of every valuable nobody got to. And the difference is taken against the balance **at close
+time**, not against the figure the sheet snapshotted: a sale can settle while the sheet is open, and
+adjusting by the older difference would undo that sale.
+
+---
+
+## Things that will bite
+
+- **EF adds `WHERE <col> IS NOT NULL` to a unique index over nullable columns**, and every
+  `VaultBalance` row leaves at least two of its three discriminators null — cash sets only `Currency`,
+  scrap only `Purity`, a coin only `GoldCoinId`. The generated filter therefore matches **no rows**
+  and the index constrains nothing. `HasFilter(null)` restores SQL Server's own rule, which treats
+  NULLs as equal. Any future entity holding a `ValuableRef` needs the same.
+- **Joining `Users` carries Identity's soft-delete filter**, so a departed colleague's assignment
+  disappears from the result rather than showing as a leaver — a drawer that reads unstaffed with a row
+  nobody can see to clear. `UserNameExtensions.ResolveAsync` is the one place `WithDeleted()` is
+  allowed and exists for exactly this.
+- **`VaultMovement` → `Vault` is `Restrict`, `VaultBalance` → `Vault` is `Cascade`.** A drawer is
+  closed (`IsActive = false`), never deleted out from under the movements that explain where its
+  contents went; balances are derived from those movements and may go with it.
+- **A non-nullable value type on an `[AsParameters]` query record is required by minimal-API
+  binding** — the request is rejected with 400 before any property initialiser runs. Make such a filter
+  nullable and default it in the handler.
+- **`AssetKey` cannot be computed in SQL.** It is a switch over four columns, translatable only as a
+  CASE chain nobody would keep in step with `ValuableRef`. Movement lists fill it after
+  materialisation, from the one implementation.
+- **Returning a refused transfer as a `TransferIn` instead of a `Reversal`.** It balances, and it
+  credits the source drawer with receiving value it never sent anywhere — inflating the day's incoming
+  metal by the whole transfer. Same reasoning as a cancelled fiş; `VaultTransferPosting` is the one
+  place all three legs are built.
+- **One open count per drawer is a filtered unique index, not a handler check.** Two sheets open at
+  once are two people counting a moving target, and whichever closes second writes adjustments against
+  a balance the first already corrected. The handler checks too, but only so the caller reads a
+  sentence instead of a constraint violation — it loses the race, and losing it is fine.
+- **`ngModel` inside a `<form>` without `name` or `standalone` throws NG01352 and silently never writes
+  back.** The control paints the figure the user typed while the model stays empty, so the button that
+  reads it appears to do nothing. Any add-a-line control that is not a field of the surrounding form
+  needs `[ngModelOptions]="{ standalone: true }"`.
+- **Nothing here is cached except the coin catalog** (`CacheTags.GoldCoins`). Every drawer figure
+  changes with each collection, sale and transfer, and one that is thirty seconds stale is one a seller
+  will act on.
+
+---
+
+## Where things live
+
+| Concern | Where |
+| --- | --- |
+| Entities, sign convention, the negative guard, drawer totals | `Domain/Vaults/` |
+| The authorization rule, handlers, DTOs | `Application/Vaults/` (`Common/VaultAccess.cs` first) |
+| Transfer handlers and the three posting legs | `Application/VaultTransfers/` |
+| Count handlers | `Application/VaultCounts/` |
+| Routes and policies | `Api/Endpoints/Vaults.cs`, `VaultTransfers.cs`, `VaultCounts.cs` |
+| Screens | `angular/src/app/features/vaults/` |
+| A drawer's contents, rendered the same on "Kasam" and at the counter | `shared/valuables/vault-contents/` |
+| Tests | `Tests/Vaults/` |
+
+The endpoint policies decide only which **kind** of operation a role may attempt; which drawer it
+reaches is `VaultAccess`, in the handler. Opening, closing and staffing a drawer is `TenantAdmin`;
+reading one and recording movements against it is open to any tenant role, because the seller at the
+counter is usually `StoreStaff` and a flow the person doing the job cannot complete is a broken flow.
+Who may *start* a transfer is not a policy either: it is the tenant's approval mode, and a policy
+compiled into the route would apply the strictest shop's rule to every shop.
+
+**The drawer screen renders the same cards at every width.** Not a mobile fallback: a drawer's
+contents are a handful of unlike rows — pieces, grams, lira — and a table of them needs a column per
+unit with one number in each. Directions print as a signed quantity rather than a word, because the
+movement type already names the direction for every type but a count adjustment, and colour alone
+never carries meaning.

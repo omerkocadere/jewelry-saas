@@ -75,13 +75,13 @@
 
       <ng-template #emptymessage>
         <tr>
-          <td colspan="2" class="text-center py-8 text-muted-color">
-            <i class="pi pi-inbox text-4xl mb-2"></i>
-            <p>{{ t('storeList.emptyTitle') }}</p>
-            <button pButton type="button" [text]="true" (click)="openCreateDialog()">
-              <i class="pi pi-plus"></i>
-              {{ t('storeList.emptyAction') }}
-            </button>
+          <td colspan="2">
+            <app-empty-state icon="pi pi-shop" [message]="t('storeList.emptyTitle')">
+              <button pButton type="button" [text]="true" (click)="openCreateDialog()">
+                <i class="pi pi-plus" aria-hidden="true"></i>
+                {{ t('storeList.emptyAction') }}
+              </button>
+            </app-empty-state>
           </td>
         </tr>
       </ng-template>

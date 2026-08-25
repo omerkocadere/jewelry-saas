@@ -14,7 +14,7 @@ import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { getBillingCycleOptions } from '@features/admin/subscription/subscription.utils';
-import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
+import { CURRENCY_OPTIONS } from '@shared/money';
 import { SIGNAL_FORM, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { Checkbox } from 'primeng/checkbox';

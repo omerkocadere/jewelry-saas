@@ -107,6 +107,28 @@ export const routes: Routes = [
           import('./features/inventory/inventory.routes').then((m) => m.inventoryRoutes),
       },
       {
+        path: 'customers',
+        loadChildren: () =>
+          import('./features/customers/customers.routes').then((m) => m.customersRoutes),
+      },
+      {
+        // No guard: every tenant role reaches it. Which drawers a seller sees is decided server-side
+        // from VaultUser — a many-to-many assignment that cannot ride in a claim, so no route guard
+        // could answer it anyway.
+        path: 'my-vault',
+        loadChildren: () => import('./features/vaults/vaults.routes').then((m) => m.vaultsRoutes),
+      },
+      {
+        // Same reasoning as the drawer screens: every tenant role rings up a sale, and which drawer
+        // it may move is a server-side question.
+        path: 'pos',
+        loadChildren: () => import('./features/pos/pos.routes').then((m) => m.posRoutes),
+      },
+      {
+        path: 'sales',
+        loadChildren: () => import('./features/pos/pos.routes').then((m) => m.salesRoutes),
+      },
+      {
         path: 'transfers',
         canMatch: [canManageStoreGuard],
         loadComponent: () =>

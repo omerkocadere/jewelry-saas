@@ -39,27 +39,12 @@
       @let mobile = isMobile();
       @let active = hasActiveFilters();
 
-      <!-- No tooltip: it only rendered on mobile, where `tooltipEvent: hover` never fires.
-           `iconOnly` on mobile too - without it the lone icon keeps labelled padding and
-           measures 23.6 px tall, under the 24 px WCAG floor. -->
-      @if (exportFn()) {
-        <button
-          pButton
-          severity="secondary"
-          text
-          size="small"
-          rounded
-          [iconOnly]="mobile"
-          [disabled]="exporting()"
-          [attr.aria-busy]="exporting()"
-          [attr.aria-label]="t('common.exportExcel')"
-          (click)="onExportClick($event)"
-        >
-          <i class="pi" [class]="exporting() ? 'pi-spinner pi-spin' : 'pi-download'"></i>
-          @if (!mobile) {
-            {{ t('common.exportExcel') }}
-          }
-        </button>
+      @if (exportFn(); as fn) {
+        <app-export-button
+          [exportFn]="fn"
+          [fileName]="exportFileName()"
+          [rowCount]="tableState.totalCount()"
+        />
       }
 
       <button

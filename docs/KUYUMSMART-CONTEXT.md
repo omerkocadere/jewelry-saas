@@ -8,7 +8,7 @@
 
 ## KuyumSmart Nedir
 
-**KuyumSmart, kuyumcuların ürünlerini canlı altın kuruyla fiyatlandırdığı, RFID ile stok sayımı yaptığı, satıştan e-fatura kestiği ve AI Studio ile profesyonel ürün görselleri ürettiği bulut tabanlı kuyumcu programıdır.** *(Kanonik cümle — Brand Kit → #mesaj ile birebir aynı tutulur.)* Ürün, stok, satış, şube transferleri, cari hesap ve raporlama aynı sistemde çalışır; ürün sayfası barkod, QR, kiosk veya WhatsApp ile açılır. Kurulum gerektirmez, her cihazdan tarayıcıyla açılır, abonelik modeliyle çalışır.
+**KuyumSmart; kuyumcular için canlı altın kuruyla fiyatlandırma, RFID ile stok sayımı, satıştan e-fatura/e-arşiv kesme ve AI Studio ile yapay zekâ destekli ürün görseli üretimini tek sistemde birleştiren bulut tabanlı kuyumcu programıdır. Stok, satış, cari hesap ve çoklu şube yönetimini de tek bir platform üzerinden sunar; kurulum gerektirmez, her cihazdan tarayıcıyla açılır.** *(Referans cümle — Brand Kit → #mesaj; yüzeye göre uyarlanır.)* Şube transferleri ve raporlama da aynı sistemdedir; ürün sayfası barkod, QR, kiosk veya WhatsApp ile açılır. Abonelik modeliyle çalışır.
 
 KuyumSmart bir kuyumcu, kuyum markası veya kuyumculara web sitesi yapan ajans değildir. Kuyum işletmelerinin günlük operasyonları için teknoloji ve yazılım geliştirir.
 
@@ -79,7 +79,7 @@ QR kodu, barkod, ürün kodu, ayar ve ağırlık tek etikette. PDF termal (A4/A5
 
 #### Satış Kaydı
 
-Her satışta fiyat, para birimi, tarih, saat, personel adı ve şube kalıcı olarak kaydedilir. Metal fiyatı sonradan değişse de, personel ayrılsa da kayıt bozulmaz.
+Her satışta fiyat, para birimi, tarih, saat, personel adı ve şube kalıcı olarak kaydedilir. Metal fiyatı sonradan değişse de, personel ayrılsa da kayıt bozulmaz. **Kapsam sınırı:** kayıt **ürün bazlıdır** — ürün satıldı olarak işaretlenir ve satış bilgisi o üründe kalıcılaşır. Çok kalemli tek satış belgesi (fiş), müşteriye bağlama, çoklu tahsilat ve müşteriden alım yol haritasındadır.
 
 #### Çoklu Mağaza / Şube
 
@@ -253,13 +253,13 @@ LinkedIn Tagline:
 > Kuyumcu programı — canlı altın kuru, RFID sayım, e-fatura, AI Studio ile yapay zekâ destekli ürün görseli.
 
 LinkedIn Sayfa Detayları:
-> KuyumSmart, kuyumcuların ürünlerini canlı altın kuruyla fiyatlandırdığı, RFID ile stok sayımı yaptığı, satıştan e-fatura kestiği ve AI Studio ile profesyonel ürün görselleri ürettiği bulut tabanlı kuyumcu programıdır. Tek sistemde:
+> KuyumSmart; kuyumcular için canlı altın kuruyla fiyatlandırma, RFID ile stok sayımı, satıştan e-fatura/e-arşiv kesme ve AI Studio ile yapay zekâ destekli ürün görseli üretimini tek sistemde birleştiren bulut tabanlı kuyumcu programıdır. Stok, satış, cari hesap ve çoklu şube yönetimini de tek bir platform üzerinden sunar; kurulum gerektirmez, her cihazdan tarayıcıyla açılır.
 > - Fiyat her zaman doğru — canlı kur, ayar, gram, işçilik ve kâr marjı tek hesapta birleşir; ürün barkod, QR, kiosk veya WhatsApp'tan okutulduğunda o anki fiyat hesaplanır.
 > - Stok, gerçekten ne varsa o — RFID ile vitrin turlanır, binlerce etiket topluca taranır; eksik ve fazla ürün otomatik karşılaştırılır.
 > - Fatura, satıştan kopmaz — e-fatura ve e-arşiv satış kaydından doğrudan, GİB uyumlu şekilde kesilir; ayrı bir programa gerek kalmaz.
 > - Ürün olduğu kadar iyi görünsün — AI Studio, yapay zekâ ile kuyumcunun telefonla çektiği tek fotoğraftan profesyonel görseller üretir.
 >
-> Satış kaydı, çoklu şube, cari hesap ve raporlama da aynı sistemde çalışır. Kurulum gerektirmez, her cihazdan tarayıcıyla açılır.
+> Raporlama da aynı sistemdedir.
 >
 > Yazılımı biz geliştiririz, kuyumcunun ihtiyaç duyduğu RFID okuyucu, yazıcı ve etiket gibi donanımı da tedarik ederiz — tek mağazadan çok şubeliye, toptancıdan butik tasarımcıya, kuyumcunun günlük işini anlaşılır teknolojiyle kolaylaştırıyoruz.
 

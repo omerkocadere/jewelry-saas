@@ -1,0 +1,47 @@
+using KuyumSmart.Application.ValuationSettings.Common;
+using KuyumSmart.Application.ValuationSettings.GetSettings;
+using KuyumSmart.Application.ValuationSettings.SaveSettings;
+
+namespace KuyumSmart.Api.Endpoints;
+
+/// <summary>
+/// What the shop buys and sells metal at — its milyem spread on scrap and its premium over melt on
+/// coins.
+/// </summary>
+/// <remarks>
+/// <para><b>This is the shop's margin, so both verbs are TenantAdmin.</b> Even the read: a seller who
+/// could see the buying milyem could work out the markup on every trade they ring up, and unlike a
+/// price list it is not something the shop shows anyone.</para>
+///
+/// <para>The counter never calls this. Pricing goes through <c>Valuations</c>, which resolves these
+/// rates server-side and returns a price — so a seller gets the number without ever holding the
+/// spread that produced it.</para>
+/// </remarks>
+public sealed class ValuationSettings : IEndpointGroup
+{
+    public static void Map(RouteGroupBuilder groupBuilder)
+    {
+        var admin = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        admin.MapGet(GetValuationSettings, string.Empty).Produces<ValuationSettingsDto>(StatusCodes.Status200OK);
+
+        admin
+            .MapPut(SaveValuationSettings, string.Empty)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    [EndpointSummary("The shop's scrap milyem and coin premiums, complete with defaults")]
+    private static async Task<IResult> GetValuationSettings(ISender sender)
+    {
+        var result = await sender.Send(new GetValuationSettingsQuery());
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Replace the whole rate sheet")]
+    private static async Task<IResult> SaveValuationSettings(SaveValuationSettingsCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+}

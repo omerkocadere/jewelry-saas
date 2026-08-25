@@ -1,5 +1,14 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  numberAttribute,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
@@ -21,8 +30,8 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { SIGNAL_FORM } from '@shared/forms';
-import { GramPipe } from '@shared/pipes/gram.pipe';
-import { FilterPanel, PageHeader, UserName } from '@shared/ui';
+import { GramPipe } from '@shared/money';
+import { EmptyState, FilterPanel, PageHeader, UserName } from '@shared/ui';
 import {
   getKaratLabel,
   getMetalTypeOptions,
@@ -64,6 +73,7 @@ type ScanBucket = PurityBreakdownDto | CategoryBreakdownDto;
     DatePipe,
     GramPipe,
     RouterLink,
+    EmptyState,
     PageHeader,
     InventorySummaryCard,
     ProductDetail,
@@ -117,7 +127,8 @@ export class InventoryScanReport {
   }
 
   // Route param
-  id = input.required<string>();
+  /** From the route. `numberAttribute` because a route param arrives as a string. */
+  id = input.required({ transform: numberAttribute });
 
   // Active scan result type (Found / Missing / Surplus) — set by card clicks and the tab strip
   private static readonly SCAN_TYPES = Object.values(InventoryScanProductType);
@@ -143,6 +154,10 @@ export class InventoryScanReport {
   // True when the active scan-result tab is 'Surplus' — toggles current store/state UI.
   readonly isSurplusView = computed(() => this.activeScanType() === 'Surplus');
 
+  // Each tab runs out of rows for its own reason, so each gets its own sentence. The key is built
+  // here rather than switched in the template: the four cases are one fact about the active tab.
+  readonly emptyKey = computed(() => `inventory.report.empty${this.activeScanType()}`);
+
   // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
   // would let one screen's cleared values alias the next one's.
   private static defaults() {
@@ -161,10 +176,10 @@ export class InventoryScanReport {
   protected readonly filterForm = form(this.criteria);
 
   /**
-   * The route param as a number. NaN when the URL segment is not an id at all — `/inventory/foo`
-   * matches the `:id` route, so this has to be checked before anything is requested.
+   * NaN when the URL segment is not an id at all — `/inventory/foo` matches the `:id` route, so this
+   * has to be checked before anything is requested.
    */
-  private readonly scanId = computed(() => Number(this.id()));
+  private readonly scanId = this.id;
 
   // Summary data loading. A bad id surfaces as an error (the template shows it); it is a broken
   // URL, not a "nothing to fetch yet" state.

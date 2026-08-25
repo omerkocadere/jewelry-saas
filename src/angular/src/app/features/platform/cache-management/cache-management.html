@@ -32,9 +32,7 @@
 
   <!-- Error state -->
   @if (tagsResource.error()) {
-    <p-message severity="error" icon="pi pi-exclamation-triangle">
-      {{ t('cache.loadError') }}
-    </p-message>
+    <app-load-error [message]="t('cache.loadError')" (retry)="tagsResource.reload()" />
   }
 
   <!-- Tags Table -->
@@ -120,11 +118,8 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td colspan="4" class="text-center py-8">
-              <div class="flex flex-col items-center gap-2 text-muted-color">
-                <i class="pi pi-inbox text-4xl"></i>
-                <span>{{ t('cache.emptyMessage') }}</span>
-              </div>
+            <td colspan="4">
+              <app-empty-state icon="pi pi-database" [message]="t('cache.emptyMessage')" />
             </td>
           </tr>
         </ng-template>

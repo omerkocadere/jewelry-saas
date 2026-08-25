@@ -19,11 +19,20 @@
 @import 'tailwindcss-primeui';
 @import 'primeicons/primeicons.css' layer(primeicons);
 
+/* The jewelry glyphs PrimeIcons doesn't carry — külçe, hurda, sarrafiye. Imported after the icon
+ * font so the two sets read as one family, and layered internally as `components` so Tailwind
+ * utilities still outrank them; the file's own header says why that matters. */
+@import './styles/valuable-icons.css';
+
 /* The touch tier. Split out because it is the only place a size changes for a finger: keeping it
  * in one file makes "can this reach the desktop?" a question you answer by opening it. Imported
  * rather than added as a second `styles` entry in `angular.json`, so its position in the cascade
  * stays visible here, next to the layer statement it has to outrank. */
 @import './styles/touch.css';
+
+/* The print tier, on the same reasoning as the touch tier above — one file answers "what does this
+ * look like on paper?". Imported last so its `@media print` rules outrank anything above. */
+@import './styles/print.css';
 
 /*
  * Class-based dark mode, aligned with PrimeNG's `darkModeSelector: '.dark'`. ThemeManager puts the
@@ -60,6 +69,15 @@
   --color-accent-info: var(--p-app-accent-info);
   --color-accent-success: var(--p-app-accent-success);
   --color-accent-help: var(--p-app-accent-help);
+
+  /* What a POS line is made of, as a text/icon colour. Shape says what a thing is, this says what
+   * it's made of — see `app.tender` in `kuyum-preset.ts` for why gold and silver share a glyph and
+   * split on tone, and why these are not the `accent-*` green and blue they sit next to. */
+  --color-tender-gold: var(--p-app-tender-gold);
+  --color-tender-silver: var(--p-app-tender-silver);
+  --color-tender-cash: var(--p-app-tender-cash);
+  --color-tender-card: var(--p-app-tender-card);
+  --color-tender-transfer: var(--p-app-tender-transfer);
 
   /* Tinted-panel pair for each accent — `bg-accent-warn-surface` + `border-accent-warn-surface-edge`.
    * Never a bare opacity suffix (`bg-accent-warn/10`) at the call site: see `app.accentSurface` /

@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, input } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { CardHeader } from '@shared/ui';
+import { CardHeader, EmptyState } from '@shared/ui';
 import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -34,7 +34,7 @@ const STATUS_ICON: Record<CoverageStatus, string> = {
  */
 @Component({
   selector: 'app-supply-table',
-  imports: [CardModule, CardHeader, TableModule, TagModule, DecimalPipe],
+  imports: [EmptyState, CardModule, CardHeader, TableModule, TagModule, DecimalPipe],
   templateUrl: './supply-table.html',
 })
 export class SupplyTable {

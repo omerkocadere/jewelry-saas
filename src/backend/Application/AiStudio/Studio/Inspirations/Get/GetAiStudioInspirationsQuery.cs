@@ -113,7 +113,7 @@ internal sealed class GetAiStudioInspirationsQueryHandler(
                 DirectionName = i.CreativeDirectionKey,
                 IsFavorite = favoriteIds.Any(f => f.InspirationId == i.Id),
             })
-            .PageByAsync(request);
+            .PageByAsync(request, cancellationToken);
 
         // CloudFront signing and culture localization are not SQL-translatable, so they run in memory here —
         // same shape as the library query. SourceUrl carries a KEY out of SQL and a URL out of here, exactly like

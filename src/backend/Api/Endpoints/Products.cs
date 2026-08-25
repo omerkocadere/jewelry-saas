@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Products.BulkDelete;
+﻿using KuyumSmart.Application.Products.BulkDelete;
 using KuyumSmart.Application.Products.BulkMoveToStore;
 using KuyumSmart.Application.Products.BulkPermanentDelete;
 using KuyumSmart.Application.Products.Common;
@@ -22,20 +22,12 @@ using KuyumSmart.Application.Products.Search;
 using KuyumSmart.Application.Products.UpdateProduct;
 using KuyumSmart.Domain.Products;
 using Microsoft.AspNetCore.Mvc;
+using KuyumSmart.Application.Common.Helpers;
 
 namespace KuyumSmart.Api.Endpoints;
 
 public class Products : IEndpointGroup
 {
-    private const string ApplicationPdf = "application/pdf";
-    private const string ApplicationZpl = "application/zpl";
-    private const string ApplicationXlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    private const string TextCsv = "text/csv; charset=utf-8";
-
-    /// <summary>What the export declares in OpenAPI — the response is one of the two above, chosen at
-    /// runtime by the <c>Format</c> query param.</summary>
-    private const string ApplicationOctetStream = "application/octet-stream";
-
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         // ── Anonymous ────────────────────────────────────────────────────────────
@@ -92,7 +84,7 @@ public class Products : IEndpointGroup
             // response as `string` — the caller then had to bypass the generated client entirely.
             // The concrete type varies with the `Format` query param, so octet-stream is the honest
             // single answer for the document.
-            .Produces<Stream>(StatusCodes.Status200OK, ApplicationOctetStream);
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.OctetStream);
 
         authenticated.MapGet(GetCategories, "categories").Produces<List<CategoryDto>>(StatusCodes.Status200OK);
 
@@ -130,11 +122,11 @@ public class Products : IEndpointGroup
             .DisableAntiforgery();
 
         // Stream (not byte[]) → binary OpenAPI schema → the generated client returns the PDF bytes.
-        canManageStore.MapPost(GenerateLabels, "labels").Produces<Stream>(StatusCodes.Status200OK, ApplicationPdf);
+        canManageStore.MapPost(GenerateLabels, "labels").Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Pdf);
 
         canManageStore
             .MapPost(GenerateZplLabels, "labels/zpl")
-            .Produces<string>(StatusCodes.Status200OK, ApplicationZpl)
+            .Produces<string>(StatusCodes.Status200OK, ExportContentTypes.Zpl)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         canManageStore
@@ -305,10 +297,7 @@ public class Products : IEndpointGroup
         var result = await sender.Send(query);
         var today = DateOnly.FromDateTime(DateTime.Today);
         return result.Match(
-            bytes =>
-                query.Format == ExportFormat.Csv
-                    ? Results.File(bytes, TextCsv, $"products-{today}.csv")
-                    : Results.File(bytes, ApplicationXlsx, $"products-{today}.xlsx"),
+            bytes => ExportContentTypes.File(bytes, query.Format, $"products-{today}"),
             CustomResults.Problem
         );
     }
@@ -328,7 +317,7 @@ public class Products : IEndpointGroup
     {
         var result = await sender.Send(command);
         return result.Match(
-            bytes => Results.File(bytes, ApplicationPdf, $"qr-labels-{DateTime.UtcNow:yyyyMMdd-HHmmss}.pdf"),
+            bytes => Results.File(bytes, ExportContentTypes.Pdf, $"qr-labels-{DateTime.UtcNow:yyyyMMdd-HHmmss}.pdf"),
             CustomResults.Problem
         );
     }

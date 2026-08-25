@@ -27,7 +27,7 @@ public record ExchangeRateStatusDto
     public required HealthStatus Status { get; init; }
     public required DateTimeOffset Timestamp { get; init; }
 
-    /// <summary>Gold gram rate. <see cref="RateItem.Pair"/> = "XAU/{displayCurrency}" (e.g. "XAU/TRY").</summary>
+    /// <summary>Gold gram rate. <see cref="RateItem.Pair"/> = "HAS/{displayCurrency}" (e.g. "HAS/TRY") — has altın, the gram of fine gold scrap is valued against.</summary>
     public required RateItem Gold { get; init; }
 
     /// <summary>Silver gram rate. <see cref="RateItem.Pair"/> = "XAG/{displayCurrency}" (e.g. "XAG/TRY").</summary>
@@ -42,7 +42,7 @@ public record ExchangeRateStatusDto
     /// <summary>
     /// All raw provider rates, one per <see cref="CurrencyCode"/> enum member, ordered by enum value.
     /// Only populated for SuperAdmin callers. <see cref="RateItem.Pair"/> = "BASE/QUOTE"
-    /// derived from the enum name (e.g. "XAU/TRY", "EUR/USD"). Prices are unmodified provider values.
+    /// derived from the enum name (e.g. "HAS/TRY", "EUR/USD"). Prices are unmodified provider values.
     /// </summary>
     public IReadOnlyList<RateItem> AllRates { get; init; } = [];
 }
@@ -53,7 +53,7 @@ public record ExchangeRateStatusDto
 /// </summary>
 public record RateItem
 {
-    /// <summary>Full pair label built by the backend (e.g. "XAU/TRY", "USD/TRY", "EUR/USD").</summary>
+    /// <summary>Full pair label built by the backend (e.g. "HAS/TRY", "USD/TRY", "EUR/USD").</summary>
     public string Pair { get; init; } = string.Empty;
 
     /// <summary>Validated operational price. Null when no provider is usable.</summary>

@@ -21,7 +21,9 @@ export class WhatsappButton {
 
   protected readonly t = injectT();
 
-  protected readonly href = computed(() => whatsappSupportUrl(this.t('app.whatsappSupportMessage')));
+  protected readonly href = computed(() =>
+    whatsappSupportUrl(this.t('app.whatsappSupportMessage')),
+  );
 
   // The anchor is the button itself. When floating it also anchors the pulse ring (absolute
   // inset-0), so it must establish a positioning context — `fixed` does that; otherwise `relative`.

@@ -91,7 +91,9 @@ describe('foldForChart', () => {
   });
 
   it('does not add a folded row when nothing overflows', () => {
-    const rows = Array.from({ length: 3 }, (_, i) => row({ label: `C${i + 1}`, totalSaleCount: i }));
+    const rows = Array.from({ length: 3 }, (_, i) =>
+      row({ label: `C${i + 1}`, totalSaleCount: i }),
+    );
 
     expect(foldForChart(rows, false, 'Diğer')).toHaveLength(3);
   });

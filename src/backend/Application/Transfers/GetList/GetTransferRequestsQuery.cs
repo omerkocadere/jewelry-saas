@@ -59,7 +59,7 @@ internal sealed class GetTransferRequestsQueryHandler(IApplicationDbContext dbCo
             // explosion risk. AsSingleQuery suppresses EF Core's MultipleCollectionIncludeWarning
             // without adding the extra roundtrip that AsSplitQuery would introduce.
             .AsSingleQuery()
-            .ProjectToPagedAsync<TransferRequestSummaryDto>(request);
+            .ProjectToPagedAsync<TransferRequestSummaryDto>(request, cancellationToken);
 
         // Names resolved after paging rather than joined in: the user rows carry the soft-delete
         // query filter, and lifting it inside this query would also lift it off TransferRequest,

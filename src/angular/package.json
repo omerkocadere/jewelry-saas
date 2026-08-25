@@ -31,6 +31,7 @@
     "barcode-detector": "^3.2.2",
     "browser-image-compression": "^2.0.2",
     "date-fns": "^4.4.0",
+    "libphonenumber-js": "^1.13.11",
     "ngx-mask": "^22.1.0",
     "primeicons": "^8.0.0",
     "primeng": "^22.1.0",

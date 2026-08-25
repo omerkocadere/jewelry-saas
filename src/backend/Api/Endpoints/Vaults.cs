@@ -1,0 +1,152 @@
+using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Application.Vaults.CreateVault;
+using KuyumSmart.Application.Vaults.GetMyVaults;
+using KuyumSmart.Application.Vaults.GetVaultMovements;
+using KuyumSmart.Application.Vaults.GetVaultOptions;
+using KuyumSmart.Application.Vaults.GetVaults;
+using KuyumSmart.Application.Vaults.GetVaultSummary;
+using KuyumSmart.Application.Vaults.GetVaultUsers;
+using KuyumSmart.Application.Vaults.RecordMovement;
+using KuyumSmart.Application.Vaults.UpdateVault;
+
+namespace KuyumSmart.Api.Endpoints;
+
+/// <summary>
+/// Drawers and what is in them.
+/// </summary>
+/// <remarks>
+/// <b>None of these policies decides which drawer a caller reaches.</b> That is
+/// <c>VaultAccess</c>, in the handler, from the <c>VaultUser</c> table — a user belongs to one store
+/// at most and <c>store_id</c> carries a single value, so a many-to-many assignment cannot ride in a
+/// claim. The policies here decide only which <i>kind</i> of operation is open to a role.
+/// </remarks>
+public sealed class Vaults : IEndpointGroup
+{
+    public static void Map(RouteGroupBuilder groupBuilder)
+    {
+        // A seller works their own drawer — reading it and recording what goes in and out is the job.
+        // Which drawer is theirs is settled in the handler, not here.
+        var counter = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
+
+        // Opening a drawer, closing one, and deciding who may work it are the shop's own decisions.
+        var admin = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        counter.MapGet(GetMyVaults, "mine").Produces<IReadOnlyList<VaultSummaryDto>>(StatusCodes.Status200OK);
+
+        // Names only, for a picker. Not behind the admin policy: a seller starting a transfer has to
+        // name the drawer at the other end, which is by definition one they are not assigned to.
+        counter.MapGet(GetVaultOptions, "options").Produces<IReadOnlyList<VaultOptionDto>>(StatusCodes.Status200OK);
+
+        counter
+            .MapGet(GetVaultSummary, "{vaultId:int}")
+            .Produces<VaultSummaryDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        counter
+            .MapGet(GetMovements, "{vaultId:int}/movements")
+            .Produces<PaginatedList<VaultMovementDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        counter
+            .MapPost(RecordMovement, "{vaultId:int}/movements")
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            // Not enough in the drawer, or another seller moved it first. Both are retryable states,
+            // not bad requests.
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        admin.MapGet(GetVaults, string.Empty).Produces<PaginatedList<VaultDto>>(StatusCodes.Status200OK);
+
+        admin
+            .MapGet(GetVaultUsers, "{vaultId:int}/users")
+            .Produces<IReadOnlyList<VaultUserDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        admin
+            .MapPost(CreateVault, string.Empty)
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        admin
+            .MapPut(UpdateVault, "{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    [EndpointSummary("Every drawer this user may work, with what is in each")]
+    private static async Task<IResult> GetMyVaults(ISender sender)
+    {
+        var result = await sender.Send(new GetMyVaultsQuery());
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Every open drawer this user could address, names only")]
+    private static async Task<IResult> GetVaultOptions(ISender sender)
+    {
+        var result = await sender.Send(new GetVaultOptionsQuery());
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("One drawer and its contents")]
+    private static async Task<IResult> GetVaultSummary(int vaultId, ISender sender)
+    {
+        var result = await sender.Send(new GetVaultSummaryQuery(vaultId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("One drawer's movement history")]
+    private static async Task<IResult> GetMovements([AsParameters] GetVaultMovementsQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Record an opening balance, deposit, withdrawal or expense")]
+    private static async Task<IResult> RecordMovement(
+        int vaultId,
+        RecordVaultMovementCommand command,
+        ISender sender
+    )
+    {
+        var result = await sender.Send(command with { VaultId = vaultId });
+
+        return result.Match(
+            id => Results.Created($"/api/Vaults/{vaultId}/movements/{id}", id),
+            CustomResults.Problem
+        );
+    }
+
+    [EndpointSummary("Every drawer in the tenant")]
+    private static async Task<IResult> GetVaults([AsParameters] GetVaultsQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Who is assigned to a drawer")]
+    private static async Task<IResult> GetVaultUsers(int vaultId, ISender sender)
+    {
+        var result = await sender.Send(new GetVaultUsersQuery(vaultId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Open a drawer")]
+    private static async Task<IResult> CreateVault(CreateVaultCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+
+        return result.Match(id => Results.Created($"/api/Vaults/{id}", id), CustomResults.Problem);
+    }
+
+    [EndpointSummary("Rename, move, close or reassign a drawer")]
+    private static async Task<IResult> UpdateVault(int id, UpdateVaultCommand command, ISender sender)
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+}

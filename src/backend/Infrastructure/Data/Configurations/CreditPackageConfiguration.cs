@@ -9,7 +9,5 @@ public sealed class CreditPackageConfiguration : IEntityTypeConfiguration<Credit
     {
         builder.Property(p => p.Name).HasMaxLength(100).IsRequired();
         builder.HasIndex(p => p.Name).IsUnique();
-
-        builder.Property(p => p.Price).HasPrecision(18, 2);
     }
 }

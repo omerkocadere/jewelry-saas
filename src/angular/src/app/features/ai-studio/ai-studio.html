@@ -230,9 +230,10 @@
               @if (productLoading()) {
                 <p-skeleton height="6rem" />
               } @else if (productError()) {
-                <p-message severity="error" class="w-full">{{
-                  t('aiStudio.product.loadError')
-                }}</p-message>
+                <app-load-error
+                  [message]="t('aiStudio.product.loadError')"
+                  (retry)="reloadProduct()"
+                />
               } @else if (product(); as p) {
                 @if (p.images.length === 0) {
                   <p-message severity="warn" class="w-full">{{
@@ -327,9 +328,10 @@
             @if (store.channelsLoading()) {
               <p-skeleton height="6rem" />
             } @else if (store.channelsError()) {
-              <p-message severity="error" class="w-full">{{
-                t('aiStudio.channelsLoadError')
-              }}</p-message>
+              <app-load-error
+                [message]="t('aiStudio.channelsLoadError')"
+                (retry)="store.reloadChannels()"
+              />
             } @else {
               <app-channel-picker [channels]="store.channels()" [(selected)]="channel" />
             }
@@ -614,9 +616,10 @@
               <i class="pi pi-spin pi-spinner text-muted-color text-2xl"></i>
             </div>
           } @else if (editAssetError()) {
-            <p-message severity="error" class="w-full">{{
-              t('aiStudio.edit.loadError')
-            }}</p-message>
+            <app-load-error
+              [message]="t('aiStudio.edit.loadError')"
+              (retry)="reloadEditAsset()"
+            />
           } @else if (editAsset(); as asset) {
             <!-- Image area = the height left under the label (flex-1). The image fits inside it, uncropped
                  (object-contain, width follows the ratio), so it shrinks to the available stage height rather
@@ -653,9 +656,10 @@
           @if (store.directionsLoading()) {
             <p-skeleton height="20rem" />
           } @else if (store.directionsError()) {
-            <p-message severity="error" class="w-full">{{
-              t('aiStudio.directionsLoadError')
-            }}</p-message>
+            <app-load-error
+              [message]="t('aiStudio.directionsLoadError')"
+              (retry)="store.reloadDirections()"
+            />
           } @else {
             <app-direction-picker
               [directions]="store.directions()"

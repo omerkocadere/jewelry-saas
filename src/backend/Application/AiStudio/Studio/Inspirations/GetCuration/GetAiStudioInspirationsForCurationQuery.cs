@@ -64,7 +64,7 @@ internal sealed class GetAiStudioInspirationsForCurationQueryHandler(
                     .Select(t => t.Name)
                     .FirstOrDefault(),
             })
-            .PageByAsync(request);
+            .PageByAsync(request, cancellationToken);
 
         return paged.Map(item =>
             item with

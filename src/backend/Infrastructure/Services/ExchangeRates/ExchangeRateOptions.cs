@@ -25,10 +25,16 @@ public class ExchangeRateOptions
     /// Freshness window (in minutes). A provider whose latest row is older than this is reported
     /// as <c>Missing</c>. Capped at 43200 (30 days) to prevent <see cref="DateTimeOffset"/>
     /// overflow from values approaching <see cref="int.MaxValue"/>.
-    /// Default: 5 minutes
+    /// Default: 15 minutes
     /// </summary>
+    /// <remarks>
+    /// <b>This is how stale a price may be and still be charged.</b> Providers drop out — an unanswered
+    /// call, a zeroed row — and a window covers the short ones without anyone noticing. Fifteen minutes
+    /// is a deliberate trade: gold rarely moves enough in that time to matter, and shortening it makes
+    /// the counter fall back to typed prices during outages a shop sees several times a day.
+    /// </remarks>
     [Range(1, 43200, ErrorMessage = "AnomalyWindowMinutes must be between 1 and 43200 (30 days).")]
-    public int AnomalyWindowMinutes { get; set; } = 5;
+    public int AnomalyWindowMinutes { get; set; } = 15;
 
     /// <summary>
     /// Number of most-recent rows per (Provider, CurrencyCode) pair loaded into the request-scoped
@@ -49,6 +55,24 @@ public class ExchangeRateOptions
     /// </summary>
     [Range(1, 300, ErrorMessage = "SnapshotCacheTtlSeconds must be between 1 and 300.")]
     public int SnapshotCacheTtlSeconds { get; set; } = 5;
+
+    /// <summary>
+    /// Write a captured price feed into <c>ExchangeRates</c> on a tick, standing in for the real
+    /// provider until it exists. <b>Development only</b> — <see cref="DevExchangeRateFeedService"/>
+    /// checks the environment as well, and both must agree before a single row is written.
+    /// Default: false.
+    /// </summary>
+    /// <remarks>
+    /// Off by default on purpose: the failure mode is a shop reading captured prices as live ones,
+    /// which nothing in the number itself gives away.
+    /// </remarks>
+    public bool UseDevFeed { get; set; }
+
+    /// <summary>
+    /// Path to a capture to use instead of the embedded sample. Lets a fresh payload be dropped in
+    /// without a rebuild. Ignored unless <see cref="UseDevFeed"/> is on.
+    /// </summary>
+    public string? DevFeedPath { get; set; }
 
     /// <summary>
     /// Whether to use Altinkaynak as fallback when Harem is unavailable.

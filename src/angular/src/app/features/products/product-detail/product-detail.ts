@@ -25,8 +25,7 @@ import {
 import { MarkAsSoldDialog } from '@features/products/mark-as-sold-dialog/mark-as-sold-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { UserName, WhatsappButton } from '@shared/ui';
-import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { GramPipe } from '@shared/pipes/gram.pipe';
+import { GramPipe, SettlementPipe } from '@shared/money';
 import { getKaratFineness, getKaratLabel } from '@shared/utils/product-helpers';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
@@ -76,7 +75,7 @@ type DetailItem =
     NgTemplateOutlet,
     NgOptimizedImage,
     DatePipe,
-    AppCurrencyPipe,
+    SettlementPipe,
     GramPipe,
     SkeletonModule,
     ProductFormDialog,

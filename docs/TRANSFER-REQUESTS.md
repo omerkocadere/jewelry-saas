@@ -219,7 +219,7 @@ If the user is not connected when the push happens, the event is silently droppe
 
 Lifetime: **Singleton**. Registered in `Infrastructure/DependencyInjection.cs`.
 
-> For multi-instance scaling (sticky sessions vs. Redis Pub/Sub), see [SSE-SCALING.md](SSE-SCALING.md).
+> For multi-instance scaling (sticky sessions vs. Redis Pub/Sub), see [SSE-SCALING.md](platform/SSE-SCALING.md).
 
 ### SSE Stream (`GET /api/Notifications/stream`)
 
@@ -296,7 +296,7 @@ Created, ReviewedByUserId?, ReviewedByFullName?, ReviewedByIsDeleted
 
 **User names do not.** They used to be concatenated in `TransferRequestMappingConfig` off the `CreatedByUser` / `ReviewedByUser` navigations — which carry the soft-delete query filter, so the column went blank the moment either account was deleted. The projection now emits only the IDs (`RequestedByUserId` maps from the audit `CreatedBy`), and `GetTransferRequestsQuery` resolves both names for the current page afterwards via `UserNameExtensions.ResolveAsync`. A deleted requester or reviewer keeps their name and arrives flagged, which the UI marks with a trash icon. Losing the two JOINs also trims the paginated list's SQL.
 
-> Why not simply lift the filter: `IgnoreQueryFilters` is query-level, and `TransferRequest` is itself soft-deletable — see [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md#related-edge-case--ignorequeryfilters-is-query-level-not-per-subquery).
+> Why not simply lift the filter: `IgnoreQueryFilters` is query-level, and `TransferRequest` is itself soft-deletable — see [EF-GLOBAL-QUERY-FILTER-WARNING.md](platform/EF-GLOBAL-QUERY-FILTER-WARNING.md#related-edge-case--ignorequeryfilters-is-query-level-not-per-subquery).
 
 ### TransferRequestDetailDto (detail view)
 

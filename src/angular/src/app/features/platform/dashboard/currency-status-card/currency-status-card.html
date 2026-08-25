@@ -22,13 +22,13 @@
       <div class="flex justify-between text-color">
         <span class="font-medium">{{ t('dashboard.buying') }}:</span>
         <span class="font-semibold text-color">{{
-          data().rate!.buyingPrice | appCurrency: 'TRY'
+          data().rate!.buyingPrice | settlement: 'TRY'
         }}</span>
       </div>
       <div class="flex justify-between text-color">
         <span class="font-medium">{{ t('dashboard.selling') }}:</span>
         <span class="font-semibold text-color">{{
-          data().rate!.sellingPrice | appCurrency: 'TRY'
+          data().rate!.sellingPrice | settlement: 'TRY'
         }}</span>
       </div>
 

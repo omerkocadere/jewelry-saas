@@ -1,0 +1,101 @@
+﻿using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Valuables;
+
+namespace KuyumSmart.Application.Customers.GetCustomer360;
+
+/// <summary>
+/// The 360 header on a customer card: what this customer has been worth, and where they stand today.
+/// </summary>
+/// <param name="UpcomingDays">How far ahead the "yaklaşan tarihler" strip looks.</param>
+public sealed record GetCustomer360Query(int CustomerId, int UpcomingDays = 90)
+    : IQuery<Customer360Dto>,
+        ITenantScoped;
+
+internal sealed class GetCustomer360QueryHandler(IApplicationDbContext context, TimeProvider timeProvider)
+    : IQueryHandler<GetCustomer360Query, Customer360Dto>
+{
+    public async Task<Result<Customer360Dto>> Handle(GetCustomer360Query request, CancellationToken cancellationToken)
+    {
+        var customer = await context
+            .Customers.AsNoTracking()
+            .Where(c => c.Id == request.CustomerId)
+            .Select(c => new
+            {
+                c.Id,
+                c.FullName,
+                Balances = c.CurrentAccount!.Balances.Where(b => b.Balance != 0)
+                    .Select(b => new CurrentAccountBalanceDto(b.Unit, b.Balance))
+                    .ToList(),
+                SpecialDates = c.SpecialDates.Select(d => new
+                    {
+                        d.Id,
+                        d.Kind,
+                        d.Date,
+                        d.Label,
+                    })
+                    .ToList(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (customer is null)
+            return Result.Failure<Customer360Dto>(CustomerErrors.NotFound(request.CustomerId));
+
+        // Off the documents, not the ledger. Reading `Sale` entries would count only what went on
+        // account, so a customer who always pays cash showed as never having bought anything — the
+        // opposite of what a 360 is for. Cancelled fişler are excluded: a reversed sale is not trade.
+        //
+        // TotalPurchases is summed across currencies. It is a rough "what has this customer been
+        // worth" figure, and a shop that rings up in two currencies gets a number in neither — which
+        // is why PureGoldGramsBought sits beside it and is the one a jeweler reads.
+        var trade = await context
+            .SaleDocuments.AsNoTracking()
+            .Where(d => d.CustomerId == request.CustomerId && d.Status == SaleDocumentStatus.Completed)
+            .GroupBy(d => 1)
+            .Select(g => new
+            {
+                Total = g.Sum(d => d.ItemsTotal),
+                Count = g.Count(),
+                // What left the shop to them. PureGoldIn is metal they sold *to* the shop, which is
+                // the opposite trade and must not add to what they bought.
+                PureGold = g.Sum(d => d.PureGoldOut),
+                LastAt = g.Max(d => (DateTimeOffset?)d.OccurredAt),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var totalPurchases = trade?.Total ?? 0m;
+        var documentCount = trade?.Count ?? 0;
+        var pureGoldGrams = trade?.PureGold ?? 0m;
+        var lastPurchaseAt = trade?.LastAt;
+
+        var today = timeProvider.GetUtcToday();
+        var window = SpecialDateWindow.Occurrences(today, request.UpcomingDays).ToHashSet();
+
+        var upcoming = customer
+            .SpecialDates.Where(d => window.Contains(MonthDay.Of(d.Date)))
+            .Select(d => new CustomerSpecialDateDto(
+                d.Id,
+                d.Kind,
+                d.Date,
+                d.Label,
+                SpecialDateWindow.DaysUntil(today, MonthDay.Of(d.Date))
+            ))
+            .OrderBy(d => d.DaysUntil)
+            .ToList();
+
+        return Result.Success(
+            new Customer360Dto(
+                customer.Id,
+                customer.FullName,
+                totalPurchases,
+                pureGoldGrams,
+                documentCount,
+                lastPurchaseAt,
+                customer.Balances,
+                upcoming
+            )
+        );
+    }
+}

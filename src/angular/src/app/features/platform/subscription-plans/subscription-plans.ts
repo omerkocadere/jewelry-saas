@@ -10,8 +10,8 @@ import { SubscriptionPlansService } from '@core/api/subscription-plans/subscript
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
-import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { AppDialog, PageHeader } from '@shared/ui';
+import { SettlementPipe } from '@shared/money';
+import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
@@ -58,8 +58,9 @@ function moduleFlags(enabledModules: string): Record<OptionalModule, boolean> {
   templateUrl: './subscription-plans.html',
   imports: [
     AppDialog,
-    AppCurrencyPipe,
+    SettlementPipe,
     SIGNAL_FORM,
+    EmptyState,
     PageHeader,
     ButtonDirective,
     Card,
