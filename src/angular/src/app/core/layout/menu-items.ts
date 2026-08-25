@@ -1,128 +1,91 @@
 import type { TranslateFn } from '@core/i18n';
 import { SessionStore, SubscriptionStore } from '@core/state';
 
-export interface NavMenuItem {
-  label: string;
-  icon: string;
-  description?: string;
-  routerLink?: string;
-  children?: NavMenuItem[];
-  /**
-   * Stable key for tracking expanded state (must not change with language).
-   * Only parent items carry one — it's what AppShell.expandedKey holds.
-   */
-  key?: string;
-  /** When true the feature itself is not live yet: rendered dimmed and `aria-disabled`, with
-   *  {@link unavailableReason} as the tooltip and accessible name. No badge is drawn — the reason
-   *  text carries it, so the collapsed rail and touch (no hover) are covered too. */
-  disabled?: boolean;
-  /** When true the module is not in the tenant's plan: rendered non-clickable with a lock icon (upsell cue). */
-  locked?: boolean;
-  /** Why a `disabled`/`locked` item can't be opened. Written by {@link decorate}; feeds both the
-   *  tooltip and the accessible name, so the two cannot disagree. */
-  unavailableReason?: string;
-  /** Notification count rendered as a right-aligned badge. Both badge fields are written by
-   *  {@link decorate}, never by the factory itself. */
-  badgeCount?: number;
-  /** Screen-reader text for `badgeCount` — see {@link NavBadge.ariaLabel}. */
-  badgeAriaLabel?: string;
-}
-
 /**
- * One set or the other, never both. The active row deliberately has no hover shade: clicking always
- * hovers, and the second shade lands ~13 frames later, which reads as a flicker.
+ * Why a row is in the menu but cannot be opened.
+ *
+ * Two reasons, and the user has to be able to tell them apart: `module` is a feature this tenant
+ * could buy, `notBuilt` is one nobody has yet. Carried as the reason rather than as a pre-rendered
+ * badge or tooltip string, so the *presentation* of "unavailable" — dimming, the lock glyph, the
+ * explanation, where each of those survives on a 3rem rail — is decided once in `SidebarNav` and
+ * not spread across this factory.
  */
-export const NAV_ROW_IDLE = 'hover:bg-emphasis transition-colors';
-
-export const NAV_ROW_ACTIVE =
-  'bg-highlight text-accent-primary font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-accent-primary after:rounded-r-md';
-
-/** A notification count to hang off a menu item, addressed by that item's `routerLink`. */
-export interface NavBadge {
-  count: number;
-  /**
-   * Screen-reader text for the count. The badge renders a bare number, which says nothing about what
-   * it counts — and on the collapsed rail it degrades to a coloured dot with no number at all.
-   * Supplied by the caller rather than derived here, so the wording can stay specific to whatever
-   * source populated the badge.
-   */
-  ariaLabel: string;
-}
+export type NavUnavailable = 'module' | 'notBuilt';
 
 /**
- * Fills in everything the factory above deliberately doesn't know: the caller's badges (matched on
- * `routerLink`) and the reason a `disabled`/`locked` row can't be opened.
+ * A navigation entry — one row of the sidebar, and the source of the home screen's quick-access
+ * tiles.
  *
- * Both are a single pass at the end rather than lookups inside the factory. That way the factory
- * never names an individual feature — adding a second badge source is a change in the caller alone,
- * which is what its doc claimed while it was in fact reading one hardcoded `'transfers'` key — and
- * the unavailable reason is resolved once per build instead of twice per row per change detection
- * (the template used to call a method for the tooltip and again for the `aria-label`).
- *
- * One walk, not two: the two concerns are independent but the traversal isn't, and a second
- * recursion over the same tree is the kind of thing that silently stops matching the first.
- *
- * `disabled` (not built yet) outranks `locked` (not in the tenant's plan).
- *
- * Mutates in place: every item was constructed fresh a few lines above, so there is nothing shared
- * to copy defensively away from.
+ * Deliberately **not** an extension of PrimeNG's `MenuItem`. Nothing here is ever handed to a
+ * PrimeNG component as a model: the Sidebar is a compound API built from explicit markup, so
+ * inheriting `MenuItem` bought no binding and imported twenty fields this app has no answer for
+ * (`command`, `target`, `expanded`, `queryParams`, …) plus a `routerLink` typed `any`, which is
+ * exactly the field every consumer needs narrowed.
  */
-function decorate(items: NavMenuItem[], badges: Record<string, NavBadge>, t: TranslateFn): void {
-  for (const item of items) {
-    const badge = item.routerLink ? badges[item.routerLink] : undefined;
-    if (badge) {
-      item.badgeCount = badge.count;
-      item.badgeAriaLabel = badge.ariaLabel;
-    }
-
-    if (item.disabled || item.locked) {
-      item.unavailableReason = item.disabled ? t('nav.inactive') : t('nav.moduleLocked');
-    }
-
-    if (item.children) {
-      decorate(item.children, badges, t);
-    }
-  }
+export interface NavItem {
+  /**
+   * Stable identity, unique across the whole tree.
+   *
+   * Not derived from the label: `nav.aiStudio` is emitted twice for a user holding both SuperAdmin
+   * and TenantAdmin — once as a tenant leaf, once as the platform group — and tracking a `@for` on
+   * the label makes that pair collide (NG0955, rows dropped or mis-associated). Not derived from
+   * `routerLink` either, since a group and an unbuilt feature have none.
+   */
+  readonly id: string;
+  readonly label: string;
+  readonly icon: string;
+  /** Absent on a group header and on a feature that is not built yet — both are inert rows. */
+  readonly routerLink?: string;
+  /** Sub-label for the home screen's tiles. Never rendered in the sidebar. */
+  readonly description?: string;
+  /** Set when the row must render inert; absent means the row is a working link. */
+  readonly unavailable?: NavUnavailable;
+  readonly children?: readonly NavItem[];
 }
 
+/** A feature that exists in the product but is not in this tenant's plan. */
+const LOCKED = { unavailable: 'module' } as const satisfies Pick<NavItem, 'unavailable'>;
+
+/** A feature that is not built yet. Same inert row; the reason — and so the wording — differs. */
+const NOT_BUILT = { unavailable: 'notBuilt' } as const satisfies Pick<NavItem, 'unavailable'>;
+
 /**
- * Menu Items Factory - Returns navigation items with hierarchical structure
+ * Menu factory — the whole navigation tree.
  *
- * @param session - User session information
- * @param subscription - Subscription status information
- * @param t - Translation function from injectT()
- * @param badges - Optional map of routerLink → {@link NavBadge}; any menu item whose `routerLink`
- *   has an entry renders a badge. Add new badge sources in AppShell.menuBadges — no changes needed
- *   here.
+ * @param session      who is looking (role and plan modules decide what exists)
+ * @param subscription plan state; PaymentOnly users get no menu at all
+ * @param t            translation function from `injectT()`
  *
- * CRITICAL: PaymentOnly users (inactive subscription) should NOT see navigation menu.
- * They should be automatically redirected to payment page by interceptor.
- * This filtering is defensive programming - interceptor should handle primary blocking.
+ * Notification counts are deliberately absent: they are hung on rows by `SidebarNav`, keyed on
+ * `routerLink`, so this factory names no individual feature's counter and the home screen never
+ * sees one. Add a new source in `AppShell.menuBadges`, never here.
+ *
+ * PaymentOnly users get an empty menu: the interceptor should already have them at
+ * /subscription/payment, and this is the defensive half of that.
  */
 export function getMenuItems(
   session: SessionStore,
   subscription: SubscriptionStore,
   t: TranslateFn,
-  badges: Record<string, NavBadge> = {},
-): NavMenuItem[] {
-  // PaymentOnly users: Return empty menu (they should be at /subscription/payment anyway)
-  if (subscription.isPaymentOnly()) {
-    return [];
-  }
+): NavItem[] {
+  if (subscription.isPaymentOnly()) return [];
 
-  const items: NavMenuItem[] = [
+  const items: NavItem[] = [
     {
+      id: 'home',
       label: t('nav.home'),
       icon: 'pi pi-home',
       routerLink: '/home',
     },
     {
+      id: 'products',
       label: t('nav.products'),
       icon: 'pi pi-tag',
       description: t('nav.desc.products'),
       routerLink: '/products',
     },
     {
+      id: 'kiosk',
       label: t('nav.kiosk'),
       icon: 'pi pi-qrcode',
       description: t('nav.desc.kiosk'),
@@ -131,94 +94,108 @@ export function getMenuItems(
     // Store-management block — TenantAdmin and StockOfficer only. It sits directly under the kiosk
     // because that is the order of the day: stock arrives and is transferred, counted and dressed
     // for sale before anything can be rung up.
-    // Module-gated items render locked (non-clickable, lock icon) when the plan lacks the module —
-    // mirrors the backend ModuleGateBehaviour so users never click into a "module not enabled" error.
+    // Module-gated items render locked when the plan lacks the module — mirrors the backend
+    // ModuleGateBehaviour so users never click into a "module not enabled" error.
     ...(session.canManageStore()
       ? [
           {
+            id: 'transfers',
             label: t('nav.transfers'),
             icon: 'pi pi-arrow-right-arrow-left',
             description: t('nav.desc.transfers'),
             routerLink: '/transfers',
           },
           {
+            id: 'inventory',
             label: t('nav.inventory'),
             icon: 'pi pi-wifi',
             description: t('nav.desc.inventory'),
             routerLink: '/inventory',
-            locked: !session.hasModule('Rfid'),
+            ...(session.hasModule('Rfid') ? {} : LOCKED),
           },
           {
+            id: 'ai-studio',
             label: t('nav.aiStudio'),
             icon: 'pi pi-sparkles',
             description: t('nav.desc.aiStudio'),
             routerLink: '/ai-studio',
-            locked: !session.hasModule('AiStudio'),
+            ...(session.hasModule('AiStudio') ? {} : LOCKED),
           },
           {
+            id: 'e-invoice',
             label: t('nav.eInvoice'),
             icon: 'pi pi-file-edit',
             description: t('nav.desc.eInvoice'),
-            disabled: true,
+            ...NOT_BUILT,
           },
           {
+            id: 'e-commerce',
             label: t('nav.eCommerce'),
             icon: 'pi pi-shopping-cart',
             description: t('nav.desc.eCommerce'),
-            disabled: true,
+            ...NOT_BUILT,
           },
         ]
       : []),
     // Ringing up a sale is the job; everything below is a look back at it or the ledger it feeds.
     {
+      id: 'pos',
       label: t('nav.pos'),
       icon: 'pi pi-shopping-cart',
       description: t('nav.desc.pos'),
       routerLink: '/pos',
     },
     {
+      id: 'sales',
       label: t('nav.sales'),
       icon: 'pi pi-receipt',
       description: t('nav.desc.sales'),
       routerLink: '/sales',
     },
     {
+      id: 'sales-summary',
       label: t('nav.salesSummary'),
       icon: 'pi pi-chart-bar',
       description: t('nav.desc.salesSummary'),
       routerLink: '/sales/summary',
     },
     {
+      id: 'customers',
       label: t('nav.customers'),
       icon: 'pi pi-users',
       description: t('nav.desc.customers'),
       routerLink: '/customers',
     },
     {
+      id: 'customer-balances',
       label: t('nav.currentAccounts'),
       icon: 'pi pi-wallet',
       description: t('nav.desc.currentAccounts'),
       routerLink: '/customers/balances',
     },
     {
+      id: 'customer-tags',
       label: t('nav.customerTags'),
       icon: 'pi pi-tags',
       description: t('nav.desc.customerTags'),
       routerLink: '/customers/tags',
     },
     {
+      id: 'my-vault',
       label: t('nav.myVaults'),
       icon: 'pi pi-inbox',
       description: t('nav.desc.myVaults'),
       routerLink: '/my-vault',
     },
     {
+      id: 'vault-transfers',
       label: t('nav.vaultTransfers'),
       icon: 'pi pi-arrows-h',
       description: t('nav.desc.vaultTransfers'),
       routerLink: '/my-vault/transfers',
     },
     {
+      id: 'vault-counts',
       label: t('nav.vaultCounts'),
       icon: 'pi pi-check-square',
       description: t('nav.desc.vaultCounts'),
@@ -226,58 +203,65 @@ export function getMenuItems(
     },
   ];
 
-  // Tenant Management menu for Admin role (with nested children)
   if (session.isTenantAdmin()) {
     items.push({
+      id: 'admin',
       label: t('nav.management'),
       icon: 'pi pi-cog',
-      key: 'admin',
       children: [
         {
+          id: 'admin-stores',
           label: t('nav.stores'),
           icon: 'pi pi-shop',
           description: t('nav.desc.stores'),
           routerLink: '/admin/stores',
         },
         {
+          id: 'vault-manage',
           label: t('nav.vaultManagement'),
           icon: 'pi pi-inbox',
           description: t('nav.desc.vaultManagement'),
           routerLink: '/my-vault/manage',
         },
         // No "Raporlar" entry: the report is the TenantAdmin's landing page now, reached through
-        // the first menu item, so a second link to it would just point at where they already are.
+        // the first menu item, so a second link to it would point at where they already are.
         {
+          id: 'admin-category-margins',
           label: t('nav.categoryMargins'),
           icon: 'pi pi-sliders-h',
           description: t('nav.desc.categoryMargins'),
           routerLink: '/admin/tenant-category-settings',
         },
         {
+          id: 'admin-valuation',
           label: t('nav.valuationSettings'),
           icon: 'pi pi-percentage',
           description: t('nav.desc.valuationSettings'),
           routerLink: '/admin/valuation-settings',
         },
         {
+          id: 'admin-subscription',
           label: t('nav.subscriptionInfo'),
           icon: 'pi pi-credit-card',
           description: t('nav.desc.subscriptionInfo'),
           routerLink: '/admin/subscription',
         },
         {
+          id: 'admin-users',
           label: t('nav.userManagement'),
           icon: 'pi pi-users',
           description: t('nav.desc.userManagement'),
           routerLink: '/admin/users',
         },
         {
+          id: 'admin-bank-accounts',
           label: t('nav.bankAccounts'),
           icon: 'pi pi-building-columns',
           description: t('nav.desc.bankAccounts'),
           routerLink: '/admin/bank-accounts',
         },
         {
+          id: 'admin-settings',
           label: t('nav.tenantSettings'),
           icon: 'pi pi-sliders-v',
           description: t('nav.desc.tenantSettings'),
@@ -299,29 +283,33 @@ export function getMenuItems(
       // tenants, cache, plans — reached a few times a week at most. The menu should open on the job,
       // not on the tooling.
       {
+        id: 'ai-studio-platform',
         label: t('nav.aiStudio'),
         icon: 'pi pi-sparkles',
-        key: 'ai-studio',
         children: [
           {
+            id: 'ai-studio-library',
             label: t('nav.aiStudioLibrary'),
             icon: 'pi pi-images',
             description: t('nav.desc.aiStudioLibrary'),
             routerLink: '/ai-studio/library',
           },
           {
+            id: 'ai-studio-inspirations',
             label: t('nav.aiStudioInspirations'),
             icon: 'pi pi-star',
             description: t('nav.desc.aiStudioInspirations'),
             routerLink: '/platform/ai-studio-inspirations',
           },
           {
+            id: 'ai-studio-directions',
             label: t('nav.aiStudioDirections'),
             icon: 'pi pi-palette',
             description: t('nav.desc.aiStudioDirections'),
             routerLink: '/platform/ai-studio-directions',
           },
           {
+            id: 'ai-studio-stats',
             label: t('nav.aiStudioStats'),
             icon: 'pi pi-chart-bar',
             description: t('nav.desc.aiStudioStats'),
@@ -330,41 +318,47 @@ export function getMenuItems(
         ],
       },
       {
+        id: 'platform',
         label: t('nav.platformManagement'),
-        icon: 'pi pi-cog',
-        key: 'platform',
+        icon: 'pi pi-server',
         children: [
           {
+            id: 'platform-dashboard',
             label: t('nav.dashboard'),
             icon: 'pi pi-chart-line',
             description: t('nav.desc.dashboard'),
             routerLink: '/platform/dashboard',
           },
           {
+            id: 'platform-tenants',
             label: t('nav.tenantManagement'),
             icon: 'pi pi-building',
             description: t('nav.desc.tenantManagement'),
             routerLink: '/platform/tenants',
           },
           {
+            id: 'platform-shortcode',
             label: t('nav.shortcodeUtility'),
             icon: 'pi pi-key',
             description: t('nav.desc.shortcodeUtility'),
             routerLink: '/platform/shortcode-utility',
           },
           {
+            id: 'platform-cache',
             label: t('nav.cacheManagement'),
-            icon: 'pi pi-server',
+            icon: 'pi pi-database',
             description: t('nav.desc.cacheManagement'),
             routerLink: '/platform/cache',
           },
           {
+            id: 'platform-users',
             label: t('nav.platformUsers'),
             icon: 'pi pi-users',
             description: t('nav.desc.platformUsers'),
             routerLink: '/platform/users',
           },
           {
+            id: 'platform-plans',
             label: t('nav.subscriptionPlans'),
             icon: 'pi pi-id-card',
             description: t('nav.desc.subscriptionPlans'),
@@ -375,6 +369,13 @@ export function getMenuItems(
     );
   }
 
-  decorate(items, badges, t);
   return items;
+}
+
+/** Every entry in the menu, group headers and their children alike, in one flat walk. */
+export function* flatten(items: readonly NavItem[]): Generator<NavItem> {
+  for (const item of items) {
+    yield item;
+    if (item.children) yield* flatten(item.children);
+  }
 }

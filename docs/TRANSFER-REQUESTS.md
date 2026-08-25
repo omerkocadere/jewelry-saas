@@ -364,7 +364,7 @@ Lazy-loaded in `app.routes.ts`:
 
 Transfer signals are split across two surfaces, each carrying the concept it is best at:
 
-- **Sidebar "Transfers" menu badge** = an **action counter** (number of Pending requests awaiting *my* review). Driven by `TransferAlertsStore.pendingCount`. It only drops when a request is actually approved/rejected (by anyone) — never on merely glancing at a list — and never needs manual clearing. On mobile the count shows on the in-drawer item; a small dot mirrors it onto the hamburger button when the drawer is closed.
+- **Sidebar "Transfers" menu badge** = an **action counter** (number of Pending requests awaiting *my* review). Driven by `TransferAlertsStore.pendingCount`, mapped onto the row by `AppShell.menuBadges` (keyed on `routerLink`) and rendered by `SidebarNav`. It only drops when a request is actually approved/rejected (by anyone) — never on merely glancing at a list — and never needs manual clearing. On the collapsed 3rem desktop rail PrimeNG hides `.p-sidebar-menu-badge` outright, so the count degrades to a **dot** on the row's icon, with the number itself kept in the row's screen-reader text.
 - **Notification bell** = the **event feed** (what happened: created/approved/rejected). Carries the durable record for the requester and — since the observer-notification fix — also updates TenantAdmins and target StockOfficers. Its overlay badge is a **dot** (unread exists) — the meaningful number lives on the menu, so the two never compete. The bell appears in the topbar under normal layout and in the sidebar footer when the topbar is hidden (compact/desktop-only mode).
 
 ### Notification Bell

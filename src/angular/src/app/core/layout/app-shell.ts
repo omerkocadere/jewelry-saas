@@ -1,69 +1,99 @@
-import { NgOptimizedImage } from '@angular/common';
-import { Component, computed, inject, linkedSignal } from '@angular/core';
+import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
+import { Component, computed, effect, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthManager, ImpersonationManager } from '@core/auth';
 import { injectT } from '@core/i18n';
 import { NavigationStore, SessionStore, SubscriptionStore, TransferAlertsStore } from '@core/state';
-import { CLOSE_BUTTON_PROPS, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
+import { injectModalHistory } from '@core/ui';
+import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { WhatsappButton } from '@shared/ui';
 import type { MenuItem } from 'primeng/api';
-// The declarable, not `DrawerModule`: this is the eagerly-bundled shell, so anything the module
-// re-exports would ship with it unused. Same reasoning as its child components.
-import { Drawer } from 'primeng/drawer';
+import { ButtonDirective } from 'primeng/button';
+import { blockBodyScroll, unblockBodyScroll } from 'primeng/dom';
+// The declarables, not their module: this is the eagerly-bundled shell, so anything the module
+// re-exports would ship with it unused.
+import {
+  Sidebar,
+  SidebarAside,
+  SidebarBackdrop,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarLayout,
+  SidebarMain,
+  SidebarPanel,
+  SidebarRail,
+  SidebarSpacer,
+  SidebarTrigger,
+} from 'primeng/sidebar';
+import { Tooltip } from 'primeng/tooltip';
 import { filter, map } from 'rxjs';
 import { ImpersonationBadge } from './impersonation-badge/impersonation-badge';
-import { LogoutButton } from './logout-button/logout-button';
-import { getMenuItems, NavBadge, NavMenuItem } from './menu-items';
-import { NavMenu } from './nav-menu/nav-menu';
-import { NavToggle } from './nav-toggle/nav-toggle';
+import { flatten, getMenuItems } from './menu-items';
 import { NotificationBell } from './notification-bell/notification-bell';
+import { SidebarNav, type NavBadge } from './sidebar-nav/sidebar-nav';
 import { SubscriptionBanner } from './subscription-banner/subscription-banner';
 import { UserAvatarMenu } from './user-avatar-menu/user-avatar-menu';
 
+/** The `id` the sidebar answers to — `pSidebarTrigger target` addresses it by this. */
+const NAV_ID = 'app-nav';
+
 /**
- * The three widths the sidebar rail can take, as CSS lengths — see {@link AppShell.railWidth}.
+ * The widths the panel can have, and the `--rail` contract that follows from them.
  *
- * `collapsed` is deliberately not a Tailwind step: 58px is exactly twice the nav icon's distance
- * from the rail's left edge, which is what keeps the icons centred without shifting as the rail
- * animates. nav-menu.html's header comment carries the arithmetic; this is the half it has to match.
+ * `panel` is 14rem rather than PrimeNG's 16rem default: in the layout every pixel it takes comes
+ * off the tables this app is mostly made of, and the labels are short. `icon` is PrimeNG's own 3rem.
  *
- * `open` (224px, i.e. `w-56`) is one stop below the usual `w-64` — the labels are short, and 256px
- * of chrome ate too much of the tables this app is mostly made of.
+ * `overlay` is deliberately *wider* than the panel it replaces, because off-canvas it competes with
+ * nothing — it floats over the page, and the only thing it has to leave room for is a strip of
+ * backdrop big enough to dismiss it with a thumb. 14rem there would be a needlessly cramped column
+ * on the one screen that has room to spare. `min()` keeps that strip usable at every phone width
+ * instead of picking one: 320px caps it on anything wide, and 85% keeps 56px of backdrop on a
+ * 375px screen and 54px even on a 360px one.
  *
- * `mobile` is zero because the drawer overlays rather than displacing, which lets the topbar and
- * `<main>` read `--rail` unconditionally instead of branching on `isMobile()` a second and third time.
+ * `railless` is not a width PrimeNG is ever told — it is what `--rail` reports while the panel
+ * overlays rather than displaces the content.
  */
-const RAIL_WIDTH = {
-  mobile: '0px',
-  collapsed: '58px',
-  open: '224px',
+const NAV_WIDTH = {
+  panel: '14rem',
+  icon: '3rem',
+  overlay: 'min(85vw, 20rem)',
+  railless: '0px',
 } as const;
 
 /**
- * AppShellComponent — Root layout for all authenticated routes.
+ * AppShell — the layout every authenticated route renders into.
  *
- * Layout structure:
- * ┌─────────────────────────────────────────────────┐
- * │  Topbar (glass, hidden in compact mode)         │
- * ├──────────────┬──────────────────────────────────┤
- * │              │                                  │
- * │    Sidebar   │        <router-outlet>           │
- * │ (open/rail)  │                                  │
- * │              │                                  │
- * └──────────────┴──────────────────────────────────┘
+ * The chrome is PrimeNG's `Sidebar`, the compound navigation component: `p-sidebar-layout` wraps an
+ * aside and a `p-sidebar-main`, and one input decides the responsive behaviour — `collapsible` is
+ * `'offcanvas'` below 1024px (the panel slides over the page, behind a backdrop) and `'icon'` above
+ * it (it shrinks to a 3rem rail instead of leaving). PrimeNG owns the widths, the transition, the
+ * backdrop, the rail toggle, the `data-active` row highlight and the keyboard surface.
  *
- * No pixel figures here on purpose — they used to be restated in this comment and drifted from the
- * template within one refactor. The rail width is `railWidth()` below; the breakpoint lives in
- * NavigationStore.
+ * This class owns what PrimeNG cannot know: which items exist for this user, which row the router
+ * is on, where the panel's open state is *kept*, and the `--rail` custom property the four screens
+ * with a pinned bottom bar read. The rows themselves belong to {@link SidebarNav}.
  *
- * Responsive behaviour:
- * - Desktop: Fixed sidebar, topbar starts at the sidebar edge
- * - Mobile:  Full-width topbar with hamburger, sidebar = PrimeNG Drawer overlay
+ * ## The page scrolls; the panel does not scroll with it
  *
- * Compact mode (desktop only):
- * - Topbar is hidden; sidebar gains a logo header + user profile row in footer
- * - Toggle lives in the user profile dropdown menu (profile → "Hide navigation bar")
+ * `p-sidebar-aside` is `position: absolute; height: 100%` of a `p-sidebar` that is a flex item of
+ * the layout — so on a page taller than the viewport it is as tall as the *document*, and the menu
+ * scrolls off the top with everything else. There are two ways out, and only one of them is
+ * mobile-first:
+ *
+ * - Bound the layout to the viewport (`h-svh overflow-hidden`) and scroll inside `p-sidebar-main`.
+ *   This moves the app's scroller off `<body>`, and `blockBodyScroll()` — the whole of PrimeNG's
+ *   scroll lock, `.p-overflow-hidden { overflow: hidden; padding-right: … }` on `<body>` — then
+ *   locks nothing and merely pads. Every modal Dialog and every `[blockScroll]` Drawer in the app
+ *   loses its background lock. On a phone it also pins the browser's own toolbar open for good,
+ *   because only a scrolling *document* collapses it: ~60px off a 667px screen, permanently.
+ * - Pin the aside itself (`fixed h-dvh` on the element, in the template). The document keeps
+ *   scrolling, so the toolbar keeps collapsing and every existing scroll lock keeps working, and
+ *   the panel stays put. Horizontally nothing moves: `.p-sidebar` starts at the viewport's left
+ *   edge, so PrimeNG's `left: 0` / `left: -14rem` mean the same thing either way.
+ *
+ * The second. It is also what shadcn's sidebar — the design PrimeNG ported this from — does.
  */
 @Component({
   selector: 'app-shell',
@@ -71,25 +101,39 @@ const RAIL_WIDTH = {
     RouterOutlet,
     RouterLink,
     NgOptimizedImage,
-    Drawer,
-    DrawerScrollBlocker,
-    NavToggle,
-    LogoutButton,
+    NgTemplateOutlet,
+    ButtonDirective,
+    Tooltip,
+    Sidebar,
+    SidebarAside,
+    SidebarBackdrop,
+    SidebarContent,
+    SidebarFooter,
+    SidebarHeader,
+    SidebarLayout,
+    SidebarMain,
+    SidebarPanel,
+    SidebarRail,
+    SidebarSpacer,
+    SidebarTrigger,
+    SidebarNav,
     SubscriptionBanner,
     ImpersonationBadge,
-    NavMenu,
     NotificationBell,
     WhatsappButton,
     UserAvatarMenu,
   ],
   templateUrl: './app-shell.html',
   host: {
-    // Publishes the rail geometry to the whole subtree — see `railWidth`.
+    // Publishes the sidebar geometry to the whole subtree — see `railWidth`.
     '[style.--rail]': 'railWidth()',
   },
 })
 export class AppShell {
-  protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
+  protected readonly navId = NAV_ID;
+  /** For the template's `[iconWidth]`. Read out of the same object as `railWidth`, so what PrimeNG
+   * draws and what `--rail` reports cannot drift apart. */
+  protected readonly iconWidth = NAV_WIDTH.icon;
 
   protected readonly impersonation = inject(ImpersonationManager);
   protected readonly t = injectT();
@@ -102,75 +146,187 @@ export class AppShell {
   private readonly router = inject(Router);
   private readonly navStore = inject(NavigationStore);
 
-  // ── Layout signals ───────────────────────────────────────────────────────────
-
-  /** Drives the mobile vs desktop layout branches. Breakpoint is NavigationStore's to define. */
-  protected readonly isMobile = this.navStore.isMobile;
+  // ── Routing ──────────────────────────────────────────────────────────────────
 
   /**
-   * Desktop sidebar icon-only rail. Also drives the toggle chevron's rotation.
+   * URL of the most recent completed navigation.
    *
-   * The choice is store-owned: it has to survive the shell being destroyed on the way to a route
-   * outside the shell's group (`/kiosk`, `/login`, the public short-code pages). What is read here
-   * is that choice masked by the breakpoint, because below 768px there is no rail — only the
-   * drawer — so a collapsed rail is not a state the layout can be in.
-   *
-   * The mask lives here rather than in the store because the store's signal is writable and a
-   * `linkedSignal` throws the user's write away whenever anything it reads changes: masking there
-   * made the 768px query a reset trigger, and a resize down to phone width and back discarded a rail
-   * the user had expanded. A `computed` masks the answer without touching the stored choice.
-   *
-   * Every reader goes through this — the template, {@link railWidth}, {@link toggleMenuItem} — while
-   * writes go to `navStore.sidebarCollapsed` directly, and only from the desktop branch.
+   * Seeded with the URL at construction time so a deep link or a browser refresh runs through the
+   * same code path as an in-app navigation.
    */
-  protected readonly sidebarCollapsed = computed(
-    () => !this.isMobile() && this.navStore.sidebarCollapsed(),
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
   );
 
   /**
-   * The rail's current width, published as the `--rail` custom property on the host.
+   * The current URL with the query and fragment cut off — the part a menu link can match, and the
+   * granularity at which "the user is on a different screen now" is true.
    *
-   * One value, three consumers: the topbar's `left`, the rail's own `width`, and `<main>`'s
-   * `margin-left` all read it. They used to be three separate ternaries in the template, each
-   * restating the same two numbers, kept in step only by a comment asking the next reader to move
-   * all three together — and with `w-56` beside `58px`, a grep for one number missed the others.
-   *
-   * The transitions still animate: `--rail` itself is not transitioned (an unregistered custom
-   * property can't be), but changing it changes the computed value of `left`/`width`/`margin-left`,
-   * and those carry the `transition-*` classes.
-   *
-   * Why each width is the number it is: {@link RAIL_WIDTH}.
+   * Declared here rather than beside the menu that also reads it: {@link drawerOpen} sources it,
+   * and a class field cannot read one declared below it.
    */
-  protected readonly railWidth = computed(() => {
-    if (this.isMobile()) return RAIL_WIDTH.mobile;
-    return this.sidebarCollapsed() ? RAIL_WIDTH.collapsed : RAIL_WIDTH.open;
+  private readonly activePath = computed(() => this.currentUrl().split(/[?#]/)[0]);
+
+  // ── Layout ───────────────────────────────────────────────────────────────────
+
+  /**
+   * Whether the sidebar has to leave the layout and become an overlay.
+   *
+   * 1024px, which is the Sidebar component's own documented boundary — "below 1024px the sidebar
+   * turns into an offcanvas overlay with a backdrop; above that it stays in icon mode".
+   * Deliberately *not* `NavigationStore.isMobile`: that is the app's 768px phone/desktop split,
+   * read by the filter panels and export buttons, and it is the wrong question here. Between 768
+   * and 1024 a 14rem panel plus content does not fit, which is exactly the band this covers and
+   * that one doesn't.
+   */
+  protected readonly isOffcanvas = mediaQuerySignal(BREAKPOINT.belowLg);
+
+  /**
+   * Whether the off-canvas panel is showing. Phone-only, transient, and dies with the shell —
+   * parked in a store it outlived the session that opened it.
+   *
+   * A `linkedSignal`, because this fact has a *lifetime*, and the two things that end it are both
+   * states rather than events. Sourcing it on them makes those endings structural, instead of an
+   * obligation on every call site that might one day cause one:
+   *
+   * - **The breakpoint.** Without it the flag outlives the trip out of off-canvas and back, so a
+   *   tablet rotated to landscape and home again, or a laptop undocked and redocked, reopens a
+   *   panel nobody touched. {@link pageLocked} follows it, so the page behind is scroll-locked
+   *   under a backdrop the user never asked for, and their next Back press is spent dismissing it.
+   * - **The path.** A tap on a row is not the only way to leave a page. A guard redirect or an
+   *   interceptor bouncing an unauthorised user navigates with no click anywhere, and PrimeNG's
+   *   outside-click, backdrop and Escape handlers all need a gesture — nothing would close it.
+   *
+   * Safe here in the way it was not for {@link navOpen}: a linked signal discards writes when its
+   * source recomputes, and opening the drawer moves neither the breakpoint nor the path. The only
+   * write it can throw away is a stale one, which is the whole point of using it.
+   *
+   * The path, not the full URL — a filter or a page number written to the query string is the same
+   * screen, and folding the menu away on it would be a reset with no navigation behind it.
+   */
+  private readonly drawerOpen = linkedSignal<{ offcanvas: boolean; path: string }, boolean>({
+    source: () => ({ offcanvas: this.isOffcanvas(), path: this.activePath() }),
+    computation: () => false,
   });
 
   /**
-   * Whether the topbar should be hidden.
-   * Forced to false on mobile — compact mode is desktop-only.
+   * Whether the panel is open, in whichever sense the current breakpoint gives that word.
+   *
+   * Two different facts wear one name here, and keeping them as two signals is the whole point: on
+   * a phone it is *this drawer, right now*, on a desk it is *the width the user chose*, which has
+   * to survive a navigation, a refresh, and a trip through /kiosk.
+   *
+   * Derived, never a `linkedSignal` over the two *together* — though each half is welcome to be
+   * one, and {@link drawerOpen} is. A linked signal throws the user's write away every time its
+   * source recomputes, so any signal that ends up in that source silently becomes a reset, and
+   * these two want opposite sources. The rail has to survive both: with the URL in there the
+   * desktop panel sprang back open on every completed navigation, and with the breakpoint in there
+   * a window dragged narrow and back re-expanded a rail the user had collapsed. The drawer has to
+   * survive neither. One signal cannot hold both answers — that is the shape being wrong, not the
+   * wiring, and it is why there are two, each with the lifetime its own fact has.
    */
-  protected readonly topbarHidden = computed(
-    () => !this.isMobile() && this.navStore.topbarHidden(),
+  protected readonly navOpen = computed(() =>
+    this.isOffcanvas() ? this.drawerOpen() : !this.navStore.railCollapsed(),
   );
 
-  // ── User signals ─────────────────────────────────────────────────────────────
+  /**
+   * Every write PrimeNG makes to `open` lands here: the rail, the trigger, the backdrop, Escape,
+   * and its own outside-click handler. Each goes to whichever signal owns the answer at this width,
+   * so `navOpen()` always agrees with what PrimeNG just set and the binding never fights it.
+   */
+  protected setNavOpen(open: boolean): void {
+    if (this.isOffcanvas()) this.drawerOpen.set(open);
+    else this.navStore.setRailCollapsed(!open);
+  }
+
+  /**
+   * True only while the panel is actually the 3rem rail.
+   *
+   * Masks `NavigationStore.railCollapsed` the way {@link topbarHidden} masks its stored choice: the
+   * store holds what the user picked, this holds what is on screen. Below 1024px the panel is
+   * off-screen or over the page, never narrow, so the stored answer does not apply there and
+   * {@link SidebarNav} must not dress its rows for a rail.
+   */
+  protected readonly railCollapsed = computed(() => !this.isOffcanvas() && !this.navOpen());
+
+  /**
+   * The sidebar's current width, published as the `--rail` custom property on the host.
+   *
+   * PrimeNG's spacer lays `<p-sidebar-main>` out for us, so nothing here offsets the content. This
+   * exists for the one thing flex layout cannot reach: the `position: fixed` action bars on the
+   * POS, count, transfer and sales screens, which are viewport-relative and so have to be told
+   * where the sidebar ends. Zero while off-canvas, because there it overlays rather than displaces.
+   */
+  protected readonly railWidth = computed(() => {
+    if (this.isOffcanvas()) return NAV_WIDTH.railless;
+    return this.navOpen() ? NAV_WIDTH.panel : NAV_WIDTH.icon;
+  });
+
+  /** What PrimeNG is told the expanded panel measures — see {@link NAV_WIDTH}. */
+  protected readonly panelWidth = computed(() =>
+    this.isOffcanvas() ? NAV_WIDTH.overlay : NAV_WIDTH.panel,
+  );
+
+  /**
+   * Whether the topbar is hidden (compact mode, the user's own persisted choice).
+   *
+   * Masked by {@link isOffcanvas}: below 1024px the panel is off-canvas, so the topbar carries the
+   * only `pSidebarTrigger` there is and hiding it would strand the navigation. Above that the
+   * sidebar's own header holds the toggle, so the topbar is free to go.
+   */
+  protected readonly topbarHidden = computed(
+    () => !this.isOffcanvas() && this.navStore.topbarHidden(),
+  );
+
+  /** True while the page behind the open off-canvas panel must not move. */
+  protected readonly pageLocked = computed(() => this.isOffcanvas() && this.navOpen());
+
+  constructor() {
+    // Back closes the panel instead of leaving the page — the same stack every dialog and drawer in
+    // the app is on, and the shell's own panel is the overlay a phone user opens most.
+    //
+    // Only the off-canvas panel is a dismissable overlay: on a desk the panel is part of the
+    // layout, and arming Back for it would park a history entry there for the whole session.
+    injectModalHistory(this.pageLocked, () => {
+      this.drawerOpen.set(false);
+      return true;
+    });
+
+    // Lock the page behind the open panel. Without it a swipe that misses the panel scrolls the
+    // screen underneath, and dismissing the menu leaves the user somewhere else on the page.
+    //
+    // PrimeNG's own primitive, not a hand-rolled one, so this lock and every Dialog's and Drawer's
+    // are the same lock. The marker rides on the aside in the template for the same reason
+    // `DrawerScrollBlocker` sets it: Dialog counts those markers before releasing `<body>`, and a
+    // dialog opened over the menu and then closed would otherwise take this lock with it.
+    effect((onCleanup) => {
+      if (!this.pageLocked()) return;
+      blockBodyScroll();
+      onCleanup(() => unblockBodyScroll());
+    });
+  }
+
+  // ── User ─────────────────────────────────────────────────────────────────────
 
   protected readonly user = this.sessionStore.user;
   protected readonly userInitials = this.sessionStore.userInitials;
 
-  // ── Derived presentation signals ─────────────────────────────────────────────
+  // ── Navigation ───────────────────────────────────────────────────────────────
 
   /**
-   * Navigation menu badges — maps a menu item's routerLink to the count to show on it.
+   * Navigation menu badges — maps a menu row's `routerLink` to the count to show on it.
    *
-   * This is the only place that knows a badge exists: `getMenuItems` matches on routerLink and
-   * never names a feature, so a second source is an entry here and nothing else. The aria label is
-   * built here too, because only this side knows what the number counts.
+   * This is the only place that knows a badge exists: `getMenuItems` names no feature's counter and
+   * `SidebarNav` matches on routerLink, so a second source is an entry here and nothing else. The
+   * aria label is built here too, because only this side knows what the number counts.
    *
    * An absent entry, not a zero one, is how "no badge" is expressed.
    */
-  private readonly menuBadges = computed<Record<string, NavBadge>>(() => {
+  protected readonly menuBadges = computed<Record<string, NavBadge>>(() => {
     const badges: Record<string, NavBadge> = {};
     const pendingTransfers = this.transferAlerts.pendingCount();
 
@@ -184,81 +340,41 @@ export class AppShell {
     return badges;
   });
 
-  /**
-   * Navigation menu tree — recomputed when session/subscription state or any
-   * badge count changes.
-   */
+  /** The navigation tree. Rebuilt when who-you-are or the locale changes. */
   protected readonly menuItems = computed(() =>
-    getMenuItems(this.sessionStore, this.subscriptionStore, this.t, this.menuBadges()),
+    getMenuItems(this.sessionStore, this.subscriptionStore, this.t),
   );
 
   /**
-   * URL of the most recent completed navigation.
+   * The one menu link the current page belongs to, or `undefined` off-menu.
    *
-   * Seeded with the URL at construction time so a deep link or a browser refresh runs
-   * through the same code path as an in-app navigation — that case used to need a
-   * separate imperative call alongside the router subscription.
+   * **Longest match wins, and that is the whole design.** The obvious alternative — a
+   * `routerLinkActive` per row — cannot express this: it matches by prefix, so `/my-vault/manage`
+   * lit "Kasam" *and* "Kasa Yönetimi", and the usual fix (mark the shorter link `exact`) buys the
+   * first row's silence by making `/customers/123` light nothing at all. Which row is active is a
+   * fact about the *set* of links, so it is decided once, here, over the whole set — and
+   * `/products/42` still lights "Ürünler", the row the user actually navigated through.
+   *
+   * It also costs one memoized computed instead of ~23 router subscriptions and content queries,
+   * one per link, for the app's lifetime. PrimeNG's own examples drive `[isActive]` from component
+   * state exactly like this; it ships no router integration of its own.
    */
-  private readonly currentUrl = toSignal(
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map((event) => event.urlAfterRedirects),
-    ),
-    { initialValue: this.router.url },
-  );
+  protected readonly activeLink = computed(() => {
+    const path = this.activePath();
+    let best: string | undefined;
 
-  /**
-   * Mobile drawer open/closed. Two-way bound to `<p-drawer [(visible)]>`, so it must stay writable —
-   * `linkedSignal` is, unlike `computed`.
-   *
-   * Closes on a breakpoint change (never left open behind the desktop layout) and on any completed
-   * navigation, including programmatic ones the tap handler never sees — a guard redirect, or
-   * logging out from inside the drawer. {@link closeMobileDrawer} covers the case no navigation
-   * reports: tapping the entry for the page you are already on.
-   *
-   * Must stay below `currentUrl` — a field initializer only sees fields already initialized.
-   */
-  protected readonly drawerVisible = injectModalHistory(
-    linkedSignal<{ mobile: boolean; url: string }, boolean>({
-      source: () => ({ mobile: this.isMobile(), url: this.currentUrl() }),
-      computation: () => false,
-    }),
-  );
+    for (const { routerLink } of flatten(this.menuItems())) {
+      // `startsWith(link + '/')`, not `startsWith(link)`: '/sales-summary' is not under '/sales'.
+      if (!routerLink || !(path === routerLink || path.startsWith(routerLink + '/'))) continue;
+      if (!best || routerLink.length > best.length) best = routerLink;
+    }
 
-  /**
-   * The one expanded parent nav item, by NavMenuItem.key — null when all are collapsed.
-   *
-   * Accordion: only ever one section is open, so this is a single key rather than a set of
-   * them. A linkedSignal rather than a plain signal because it is both user-writable
-   * (toggleMenuItem) and derived from the active route: landing on a child route has to
-   * open its parent.
-   *
-   * `menuItems` is read *tracked*, so the derivation also re-runs when the menu itself changes.
-   * That matters because `getMenuItems` returns an empty list while SubscriptionStore is still at
-   * its restrictive `PaymentOnly` default — matching a deep link against nothing, and never getting
-   * a second chance, would leave /admin/users with its parent section shut. This read used to be
-   * `untracked` to keep locale changes from re-running route matching; that saved nothing, because
-   * the keys and routerLinks are language-independent, so a rebuild for new labels recomputes the
-   * identical key and linkedSignal drops the write as equal.
-   */
-  protected readonly expandedKey = linkedSignal<string, string | null>({
-    source: this.currentUrl,
-    computation: (url, previous) => {
-      const activeParentKey = this.menuItems().find((item) =>
-        item.children?.some((child) => child.routerLink && url.startsWith(child.routerLink)),
-      )?.key;
-
-      // A route under a parent opens that parent. A route that belongs to no parent (a
-      // top-level item like /products) leaves whatever was open alone — navigating away
-      // from a section shouldn't fold it up behind you.
-      return activeParentKey ?? previous?.value ?? null;
-    },
+    return best;
   });
 
   /**
    * PrimeNG MenuItem[] for the user profile dropdown (topbar + sidebar footer).
-   * Reactively rebuilt whenever locale, mobile state, or topbarHidden changes.
-   * — Desktop only: includes the Hide/Show navbar toggle item.
+   * Rebuilt whenever locale, breakpoint or compact mode changes.
    */
   protected readonly userMenuItems = computed<MenuItem[]>(() => {
     const items: MenuItem[] = [
@@ -270,8 +386,8 @@ export class AppShell {
       { separator: true },
     ];
 
-    // Navbar toggle only makes sense on desktop
-    if (!this.isMobile()) {
+    // Hiding the topbar only makes sense where the sidebar stays in the layout to fall back on.
+    if (!this.isOffcanvas()) {
       items.push(
         {
           label: this.navStore.topbarHidden() ? this.t('app.showNavbar') : this.t('app.hideNavbar'),
@@ -282,7 +398,7 @@ export class AppShell {
       );
     }
 
-    // The theme switch is no longer an item here — it renders as a segmented control in the menu's
+    // The theme switch is not an item here — it renders as a segmented control in the menu's
     // `#start` slot (see UserAvatarMenu), so all three choices stay visible and picking one doesn't
     // close the popup. It still belongs to this menu because the choice is global and persisted.
     items.push({
@@ -294,50 +410,26 @@ export class AppShell {
     return items;
   });
 
-  /** Mobile: opens/closes the drawer. Desktop: collapses/expands the sidebar. */
-  protected toggleSidebar(): void {
-    if (this.isMobile()) this.drawerVisible.update((v) => !v);
-    else this.navStore.sidebarCollapsed.update((v) => !v);
-  }
-
-  /** Expand or collapse a parent menu item. Leaf items have no key and never reach here. */
-  protected toggleMenuItem(item: NavMenuItem): void {
-    const key = item.key;
-    if (!key) {
-      return;
-    }
-
-    // The collapsed rail has no room for a child list and drops it, so a bare toggle here was a
-    // dead click: the only entries with children are Management and Platform Management, which
-    // means every /admin/* and /platform/* page was unreachable from the nav until the user
-    // happened to re-open the rail from the header chevron. Opening a section opens the rail with
-    // it. No mobile guard is needed: `sidebarCollapsed` above is already masked by the breakpoint, so
-    // it reads false wherever there is no rail, and a tap inside the drawer falls through to the
-    // plain accordion below.
-    if (this.sidebarCollapsed()) {
-      this.navStore.sidebarCollapsed.set(false);
-      this.expandedKey.set(key);
-      return;
-    }
-
-    // Accordion: opening a section closes whichever one was open, and tapping the open
-    // section closes it.
-    this.expandedKey.update((current) => (current === key ? null : key));
-  }
-
   /**
-   * Dismiss the mobile drawer after the user taps something inside it.
+   * Close the off-canvas panel after a tap on any link inside it — a menu row, or the wordmark.
    *
-   * Deliberately does *not* navigate: the drawer's links are real routerLinks and already
-   * do that. (The previous version fired router.navigate() on top of the anchor's own
-   * navigation, so every tap started two — the first getting cancelled by the second.)
+   * Bound on the whole panel rather than on the menu, so the header's brand link is covered by the
+   * same rule as the rows; it used to leave the menu hanging open over /home. Only while
+   * off-canvas: in the layout the panel stays put, and folding it away on every click there is the
+   * opposite of what was asked for.
    *
-   * Kept alongside `drawerVisible`'s own URL-driven reset because tapping the entry for the page
-   * you are already on has to close the drawer too, and that navigation is skipped, not
-   * completed — so no router event arrives.
+   * This is one half of the close-on-navigate rule, and the smaller half. {@link drawerOpen} ends
+   * on every completed navigation, including the programmatic ones no click reports. What no router
+   * can report is a tap on the row for the page already on screen: it navigates nowhere, so the
+   * path never changes and nothing resets. The wordmark over /home was exactly that, and covering
+   * it is this handler's whole job.
+   *
+   * Only `(click)`: Enter on an anchor dispatches a click of its own, so the keyboard path arrives
+   * here too.
    */
-  protected closeMobileDrawer(): void {
-    this.drawerVisible.set(false);
+  protected dismissOnLink(event: Event): void {
+    if (!this.isOffcanvas()) return;
+    if ((event.target as Element | null)?.closest('a[href]')) this.drawerOpen.set(false);
   }
 
   /**
