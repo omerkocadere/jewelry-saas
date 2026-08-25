@@ -22,10 +22,11 @@
            `p-button-icon-only` and takes the accessible name with it.
 
            `lg`, not something smaller, because the tightest width is not the narrowest one — the
-           sidebar is what competes for it, not the viewport. Re-measured now that the rail starts
-           collapsed below 1024px (`NavigationStore.sidebarCollapsed`): at 768px the rail is 58px and
-           this row has 647px, comfortably clear. The tight case is 1024px itself, where the rail
-           expands to 224px and the row drops to 402px — the one width where it wraps to two lines.
+           sidebar is what competes for it, not the viewport. Re-measured now that the panel leaves
+           the layout entirely below 1024px (`AppShell.isOffcanvas`): at 768px it costs this row
+           nothing at all and the row has 705px, comfortably clear. The tight case is 1024px itself,
+           where the panel is back at 224px and the row drops to 402px — the one width where it
+           wraps to two lines.
            It wraps rather than overflows. What it DID break was the chip's height, since the chip
            wraps last and lands on that row by itself; that is fixed on the chip, not here. If the
            second line ever matters, the number to change is this breakpoint, not the icon budget. -->
@@ -616,10 +617,7 @@
               <i class="pi pi-spin pi-spinner text-muted-color text-2xl"></i>
             </div>
           } @else if (editAssetError()) {
-            <app-load-error
-              [message]="t('aiStudio.edit.loadError')"
-              (retry)="reloadEditAsset()"
-            />
+            <app-load-error [message]="t('aiStudio.edit.loadError')" (retry)="reloadEditAsset()" />
           } @else if (editAsset(); as asset) {
             <!-- Image area = the height left under the label (flex-1). The image fits inside it, uncropped
                  (object-contain, width follows the ratio), so it shrinks to the available stage height rather

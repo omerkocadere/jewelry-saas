@@ -1,55 +1,40 @@
-import { linkedSignal, signal, Service } from '@angular/core';
+import { signal, Service } from '@angular/core';
 import { injectLocalStorage } from '@core/utils/local-storage';
 import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
+
+/**
+ * The phone/desktop split, for screens that lay themselves out differently on the two — a filter
+ * panel that becomes a drawer, an export button that loses its label.
+ *
+ * Not the navigation's breakpoint. That one is 1024px and belongs to AppShell; this stayed at 768
+ * because it answers a different question, and the two were only ever the same number by accident.
+ */
+const MOBILE_QUERY = BREAKPOINT.belowMd;
 
 /** Persists compact mode across refreshes. */
 const COMPACT_MODE_KEY = 'ks-layout-compact';
 
-/**
- * Below this we swap the desktop sidebar for the mobile drawer.
- *
- * Tailwind's `md`, not `lg`: at `lg` a 1000px-wide window — an ordinary half-screen laptop split —
- * still got the phone layout, which hides the nav behind a tap even though there is room for the
- * rail. 768px leaves 544px of content beside the 224px rail, and the rail collapses to 58px when
- * that is not enough, so the drawer is only needed on genuinely narrow screens.
- */
-const MOBILE_QUERY = BREAKPOINT.belowMd;
+/** Persists the desktop rail choice across refreshes and across the routes that unmount the shell. */
+const RAIL_COLLAPSED_KEY = 'ks-layout-rail-collapsed';
 
 /**
- * Below this the rail starts collapsed.
+ * NavigationStore — the layout facts that outlive the shell, built with signals.
  *
- * The 768-1023px band is the worst layout in the app without this: the desktop rail snaps on at
- * 768px and takes 224px — 29% of the screen — so a 768px tablet is left 496px of content, less than
- * the 592px a 640px phone gets. Two call sites already work around it by hand (`ai-studio.html` and
- * `transfer-list.html` both reach for `lg` and say why). Collapsed, the rail costs 58px and the same
- * tablet keeps 662px.
+ * Three things, and what they have in common is *lifetime*, not readership:
  *
- * A `linkedSignal` rather than a plain default: it follows the breakpoint when the window crosses
- * it, and still lets the user expand the rail on a tablet — that choice just does not outlive the
- * next crossing.
- */
-const RAIL_COLLAPSED_QUERY = BREAKPOINT.belowLg;
-
-/**
- * NavigationStore — the layout facts more than one feature needs, built with signals.
+ * - Are we on a phone (breakpoint: 768px)? Read by the filter panels, the export button, and the
+ *   customer, vault and balance lists.
+ * - Compact mode: is the topbar hidden? Also read by AI Studio, which sizes its canvas against it.
+ * - Is the desktop sidebar collapsed to its icon rail?
  *
- * Holds exactly two things:
- * - Are we on mobile or desktop? (breakpoint: 768px) — also read by FilterPanel
- * - Compact mode: is the topbar hidden? (desktop only, saved in localStorage) — also read by
- *   AI Studio, which sizes its canvas against it
+ * The last one is read by AppShell alone, and still belongs here: `/kiosk`, `/login` and the public
+ * short-code routes sit outside the shell's route group, so the shell is destroyed on the way there
+ * — and a rail the user deliberately collapsed must still be collapsed when they come back.
  *
- * The mobile drawer deliberately does *not* live here — it is transient view state, and parked at
- * root it outlived the shell that rendered it (logging out from inside the drawer left it open over
- * the next session's /home). It is AppShell's own signal, and dies with it.
- *
- * `sidebarCollapsed` stays, even though only AppShell reads it: lifetime decides scope, not
- * readership. `/kiosk`, `/login` and the public short-code routes sit outside the shell's route
- * group, so the shell is destroyed on the way there — and a rail the user deliberately collapsed
- * must still be collapsed when they come back.
- *
- * It is not saved the way `topbarHidden` is, and deliberately so: it is a `linkedSignal` on the
- * breakpoint, so the choice outlives every navigation and only a window that crosses 1024px resets
- * it — see {@link RAIL_COLLAPSED_QUERY} for why that crossing is allowed to win.
+ * Whether the *off-canvas panel* is open deliberately does not live here. That is transient view
+ * state, and parked at root it outlived the shell that rendered it (logging out from inside the
+ * open panel left it open over the next session's /home). It is AppShell's own signal, and dies
+ * with it.
  */
 @Service()
 export class NavigationStore {
@@ -58,42 +43,42 @@ export class NavigationStore {
   /** True when the viewport is narrower than 768px (Tailwind's `md` breakpoint). */
   readonly isMobile = mediaQuerySignal(MOBILE_QUERY);
 
-  /** True below 1024px, where the full-width rail costs more than it gives. */
-  private readonly railStartsCollapsed = mediaQuerySignal(RAIL_COLLAPSED_QUERY);
-
-  /**
-   * The user's rail choice, and only that.
-   * - false → full width, labels visible
-   * - true  → the icon-only rail, labels hidden
-   * The two widths belong to AppShell (`railWidth`), not here.
-   *
-   * Deliberately says nothing about mobile. Below 768px there is no rail to collapse, only the
-   * drawer, so the question has no answer there — but that masking belongs to the reader, not to
-   * this signal, and `AppShell.sidebarCollapsed` is where it happens. Folding `isMobile()` into the
-   * computation here was tried and is wrong: a `linkedSignal` discards the user's write whenever any
-   * signal it *reads* changes, so tracking the 768px query made a trip down to a phone width and
-   * back throw away a rail the user had deliberately expanded — measured, 224px → 58px on a
-   * 900 → 700 → 900 resize that never touches 1024px. The only crossing allowed to win is the one
-   * {@link RAIL_COLLAPSED_QUERY} describes.
-   */
-  readonly sidebarCollapsed = linkedSignal(() => this.railStartsCollapsed());
-
   /**
    * Compact mode: hides the horizontal topbar to save vertical space.
-   * Desktop only — AppShell checks `!isMobile()` before using this.
-   * Defaults to true (sidebar-first layout), so a cleared cache still looks the same —
-   * hence testing against `'false'` rather than `'true'`.
+   *
+   * This is the raw stored choice, which is what the "Show/Hide top bar" menu label has to read.
+   * Whether the topbar is *actually* hidden is `AppShell.topbarHidden`, which masks this below
+   * 1024px and owns the reason why. AI Studio reads this one too, to size its canvas.
+   *
+   * Defaults to true (sidebar-first layout), so a cleared cache still looks the same — hence
+   * testing against `'false'` rather than `'true'`.
    */
   readonly topbarHidden = signal(this.storage.get(COMPACT_MODE_KEY) !== 'false');
 
   /**
-   * Toggles compact mode (shows/hides the topbar).
-   * Only makes sense on desktop — the caller must check `!isMobile()` first.
-   * Saves the new value to localStorage so it survives a refresh.
+   * The desktop sidebar's width choice: false → the 14rem panel, true → the 3rem icon rail.
+   *
+   * Says nothing about a phone, and is not derived from a breakpoint. Below 1024px the panel is
+   * off-canvas — it is off-screen or over the page, never narrow — so "is the rail collapsed?" has
+   * no answer down there and AppShell simply does not ask it.
+   *
+   * Persisted rather than defaulted per session: it is the same kind of fact as compact mode, a
+   * deliberate choice about how much of the screen the chrome may take, and the user should have to
+   * make it once. A `linkedSignal` on the breakpoint was tried and is worse — it threw the choice
+   * away on any resize that crossed the stop, including a laptop being docked.
    */
+  readonly railCollapsed = signal(this.storage.get(RAIL_COLLAPSED_KEY) === 'true');
+
+  /** Toggles compact mode. Saved to localStorage so it survives a refresh. */
   toggleTopbar(): void {
     const hidden = !this.topbarHidden();
     this.topbarHidden.set(hidden);
     this.storage.set(COMPACT_MODE_KEY, String(hidden));
+  }
+
+  /** Collapses or expands the desktop rail. Saved to localStorage so it survives a refresh. */
+  setRailCollapsed(collapsed: boolean): void {
+    this.railCollapsed.set(collapsed);
+    this.storage.set(RAIL_COLLAPSED_KEY, String(collapsed));
   }
 }

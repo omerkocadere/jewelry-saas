@@ -130,7 +130,17 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
   `blockScroll` to **false**, so a drawer that omits it lets the page scroll under the open panel and
   nothing errors. The directive is not optional either: Dialog decides whether it may release the body
   lock by counting `data-p-scrollblocker-active` markers, and Drawer sets none — so a dialog closing
-  inside a drawer takes the drawer's lock with it.
+  inside a drawer takes the drawer's lock with it. `AppShell` locks its own off-canvas navigation
+  panel the same way, by hand, because PrimeNG's `Sidebar` has no `blockScroll` input at all.
+- **`<body>` is the app's scroller, and every scroll lock in the app depends on that.** The whole of
+  PrimeNG's lock is `.p-overflow-hidden { overflow: hidden; padding-right: … }` on `<body>`
+  (`blockBodyScroll`, `@primeuix/utils`). Bounding the shell to the viewport and scrolling inside it
+  instead — `h-svh overflow-hidden` on the layout, `overflow-y-auto` on the content — silently turns
+  that into a no-op for **every** modal and drawer in the app, and leaves the compensating
+  `padding-right` shifting a layout with no scrollbar to compensate for. It also pins a phone's
+  browser toolbar open for good, since only a scrolling document collapses it. The sidebar is kept on
+  screen by pinning the panel (`fixed h-dvh` on `p-sidebar-aside`), never by bounding the page — see
+  `AppShell`'s class docblock.
 - `REQUEST_TIMEOUT_MS` (120s of silence) is the **only timeout in the system**; neither IIS nor Kestrel
   caps handler time. Re-measure before changing it.
 

@@ -142,9 +142,12 @@
        stray margin was pushing the pill 16px further from the viewport bottom than `bottom-2`
        alone said it should sit. -->
   <!-- Dropped whole rather than left to render an empty raised box — see `hasFloatingSelectors`. -->
+  <!-- `z-10`, the same tier the POS, count and transfer bars use: a pinned page control has to stay
+       under the shell's off-canvas backdrop (z-15), or on a phone it goes on floating over the
+       dimmed page with the navigation panel open. -->
   @if (hasFloatingSelectors()) {
     <div
-      class="fixed m-0 bottom-2 sm:bottom-4 left-(--rail) right-0 z-30 flex justify-center px-4 pointer-events-none transition-[left] duration-300"
+      class="fixed m-0 bottom-2 sm:bottom-4 left-(--rail) right-0 z-10 flex justify-center px-4 pointer-events-none transition-[left] duration-250"
     >
       <!-- `bg-emphasis`, not `bg-content`: this floats over both `bg-page` and `bg-content` cards
          (the ranking table, the summary cards) as the user scrolls, and in dark mode those two

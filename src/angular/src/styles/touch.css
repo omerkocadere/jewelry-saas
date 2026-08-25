@@ -65,6 +65,21 @@
     --p-list-option-padding: 0.625rem 0.875rem;
     --p-list-option-font-size: 1rem;
 
+    /*
+     * The navigation panel's own rows.
+     *
+     * Aura pins both to a literal `height: 2rem`, which clamps whatever padding asks for — so the
+     * `navigation.item` tier above reaches the sub-rows' padding and then does nothing. A 32px row
+     * is the smallest target left in the app once the fields, buttons and popup rows had moved, and
+     * it is on the one surface a jeweler opens on every screen: below 1024px this panel is the
+     * whole navigation, full-width over the page, with 23 rows stacked in it.
+     *
+     * Only the height. The 3rem icon rail sizes its rows from `menu.button.icon.only.width`
+     * instead, and it exists only above 1024px, so nothing here can squeeze it.
+     */
+    --p-sidebar-menu-button-height: 2.75rem;
+    --p-sidebar-menu-sub-button-height: 2.75rem;
+
     /* These carry literals instead of the shared padding, so each has to be said out loud. */
     --p-button-sm-icon-only-width: 2.75rem;
     --p-button-icon-only-width: 3rem;
@@ -134,8 +149,8 @@
  * **The width limb is load-bearing, not a shortcut for `coarse`.** Hiding a control is only allowed
  * here because the row does not fit — never because a finger is pointing at it — and a tablet with
  * the room keeps its page links. Measured against this layout: at 1024px the paginator gets 701px
- * and fits; at 768px it gets 611px and does not. 64rem is also where the rail stops starting
- * collapsed, so "too narrow" means one thing on both sides of the app.
+ * and fits; at 768px it gets 611px and does not. 64rem is also where the sidebar stops being part
+ * of the layout (`AppShell.isOffcanvas`), so "too narrow" means one thing across the app.
  *
  * Dokunmatik ve dar ekranda paginator. Sayfa numaralari ve uc-a-git oklari gidiyor, ileri/geri
  * kaliyor; tablet genisliginde hepsi geri gelir.

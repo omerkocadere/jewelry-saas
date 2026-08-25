@@ -23,12 +23,26 @@
     display: block !important;
   }
 
-  /* <main> is offset by the sidebar rail and the fixed topbar. Neither prints, so neither may keep
-   * reserving space — otherwise every page starts with a blank band. */
+  /* <main> keeps screen padding that only exists to hold content off the shell's chrome. None of
+   * that chrome prints, so every page would otherwise start with a blank band. */
   main {
-    margin: 0 !important;
     padding: 0 !important;
+  }
+
+  /* A box that reserves a screenful on screen and must flow on paper.
+   *
+   * The shell's layout is one: PrimeNG gives it `min-height: 100svh` so a short page still fills the
+   * window behind the sidebar. On paper that floor is measured against the *page* box, so a one-line
+   * fiş comes out padded to a full sheet — and a taller one gets a blank trailing page.
+   *
+   * Marked at the source like `hide` and `only` above, rather than matched by `.p-sidebar-*` here:
+   * those are PrimeNG's internal class names, and a rename upstream would break printing silently,
+   * with no compile error and no test — while the constraint being undone is one the shell's own
+   * template sets on itself. */
+  [data-print='flow'] {
+    height: auto !important;
     min-height: 0 !important;
+    overflow: visible !important;
   }
 
   /* The page itself, not only the fiş inside it. Making the receipt's own boxes transparent is not
