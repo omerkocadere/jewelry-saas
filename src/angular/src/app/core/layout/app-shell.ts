@@ -1,5 +1,5 @@
 import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthManager, ImpersonationManager } from '@core/auth';
@@ -146,6 +146,31 @@ export class AppShell {
   private readonly router = inject(Router);
   private readonly navStore = inject(NavigationStore);
 
+  // ── Routing ──────────────────────────────────────────────────────────────────
+
+  /**
+   * URL of the most recent completed navigation.
+   *
+   * Seeded with the URL at construction time so a deep link or a browser refresh runs through the
+   * same code path as an in-app navigation.
+   */
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  /**
+   * The current URL with the query and fragment cut off — the part a menu link can match, and the
+   * granularity at which "the user is on a different screen now" is true.
+   *
+   * Declared here rather than beside the menu that also reads it: {@link drawerOpen} sources it,
+   * and a class field cannot read one declared below it.
+   */
+  private readonly activePath = computed(() => this.currentUrl().split(/[?#]/)[0]);
+
   // ── Layout ───────────────────────────────────────────────────────────────────
 
   /**
@@ -163,8 +188,30 @@ export class AppShell {
   /**
    * Whether the off-canvas panel is showing. Phone-only, transient, and dies with the shell —
    * parked in a store it outlived the session that opened it.
+   *
+   * A `linkedSignal`, because this fact has a *lifetime*, and the two things that end it are both
+   * states rather than events. Sourcing it on them makes those endings structural, instead of an
+   * obligation on every call site that might one day cause one:
+   *
+   * - **The breakpoint.** Without it the flag outlives the trip out of off-canvas and back, so a
+   *   tablet rotated to landscape and home again, or a laptop undocked and redocked, reopens a
+   *   panel nobody touched. {@link pageLocked} follows it, so the page behind is scroll-locked
+   *   under a backdrop the user never asked for, and their next Back press is spent dismissing it.
+   * - **The path.** A tap on a row is not the only way to leave a page. A guard redirect or an
+   *   interceptor bouncing an unauthorised user navigates with no click anywhere, and PrimeNG's
+   *   outside-click, backdrop and Escape handlers all need a gesture — nothing would close it.
+   *
+   * Safe here in the way it was not for {@link navOpen}: a linked signal discards writes when its
+   * source recomputes, and opening the drawer moves neither the breakpoint nor the path. The only
+   * write it can throw away is a stale one, which is the whole point of using it.
+   *
+   * The path, not the full URL — a filter or a page number written to the query string is the same
+   * screen, and folding the menu away on it would be a reset with no navigation behind it.
    */
-  private readonly drawerOpen = signal(false);
+  private readonly drawerOpen = linkedSignal<{ offcanvas: boolean; path: string }, boolean>({
+    source: () => ({ offcanvas: this.isOffcanvas(), path: this.activePath() }),
+    computation: () => false,
+  });
 
   /**
    * Whether the panel is open, in whichever sense the current breakpoint gives that word.
@@ -173,11 +220,14 @@ export class AppShell {
    * a phone it is *this drawer, right now*, on a desk it is *the width the user chose*, which has
    * to survive a navigation, a refresh, and a trip through /kiosk.
    *
-   * Derived, never a `linkedSignal` over the two. A linked signal throws the user's write away
-   * every time its source recomputes, so any signal that ends up in that source silently becomes a
-   * reset: with the URL in there the desktop panel sprang back open on every completed navigation,
-   * and with the breakpoint in there a window dragged narrow and back re-expanded a rail the user
-   * had collapsed. Neither has an owner to blame — that is the shape being wrong, not the wiring.
+   * Derived, never a `linkedSignal` over the two *together* — though each half is welcome to be
+   * one, and {@link drawerOpen} is. A linked signal throws the user's write away every time its
+   * source recomputes, so any signal that ends up in that source silently becomes a reset, and
+   * these two want opposite sources. The rail has to survive both: with the URL in there the
+   * desktop panel sprang back open on every completed navigation, and with the breakpoint in there
+   * a window dragged narrow and back re-expanded a rail the user had collapsed. The drawer has to
+   * survive neither. One signal cannot hold both answers — that is the shape being wrong, not the
+   * wiring, and it is why there are two, each with the lifetime its own fact has.
    */
   protected readonly navOpen = computed(() =>
     this.isOffcanvas() ? this.drawerOpen() : !this.navStore.railCollapsed(),
@@ -296,23 +346,6 @@ export class AppShell {
   );
 
   /**
-   * URL of the most recent completed navigation.
-   *
-   * Seeded with the URL at construction time so a deep link or a browser refresh runs through the
-   * same code path as an in-app navigation.
-   */
-  private readonly currentUrl = toSignal(
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map((event) => event.urlAfterRedirects),
-    ),
-    { initialValue: this.router.url },
-  );
-
-  /** The current URL with the query and fragment cut off — the part a menu link can match. */
-  private readonly activePath = computed(() => this.currentUrl().split(/[?#]/)[0]);
-
-  /**
    * The one menu link the current page belongs to, or `undefined` off-menu.
    *
    * **Longest match wins, and that is the whole design.** The obvious alternative — a
@@ -385,10 +418,11 @@ export class AppShell {
    * off-canvas: in the layout the panel stays put, and folding it away on every click there is the
    * opposite of what was asked for.
    *
-   * This is the *complete* close-on-navigate rule, not half of one. A tap is the only way to
-   * navigate out of an open panel — the outside-click, backdrop, Escape and Back paths all close it
-   * themselves, and logging out unmounts the shell. Anchor taps include the row the user is already
-   * on, which reports no navigation at all and is exactly the case a router subscription misses.
+   * This is one half of the close-on-navigate rule, and the smaller half. {@link drawerOpen} ends
+   * on every completed navigation, including the programmatic ones no click reports. What no router
+   * can report is a tap on the row for the page already on screen: it navigates nowhere, so the
+   * path never changes and nothing resets. The wordmark over /home was exactly that, and covering
+   * it is this handler's whole job.
    *
    * Only `(click)`: Enter on an anchor dispatches a click of its own, so the keyboard path arrives
    * here too.
