@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Infrastructure.Data.Seeders;
@@ -17,7 +18,23 @@ namespace KuyumSmart.Infrastructure.Data.Seeders;
 /// </remarks>
 public static partial class GoldCoinSeeder
 {
-    public static async Task SeedAsync(ApplicationDbContext context, ILogger logger)
+    /// <param name="cache">
+    /// Invalidated whenever a row actually changes — see the remarks on why that is not optional.
+    /// </param>
+    /// <remarks>
+    /// <para><b>Writing the row is only half of applying a spec.</b> Nothing reads
+    /// <c>GoldCoins</c> directly: every caller goes through <c>GoldCoinCatalogReader</c>, which
+    /// holds the whole catalog in a <c>HybridCache</c> entry under
+    /// <see cref="CacheTags.GoldCoins"/>. Saving without dropping that tag leaves the corrected
+    /// weight in the table and the old one in front of it until the TTL turns over — pricing coins
+    /// and booking fine gold off a figure this method has just decided is wrong.</para>
+    ///
+    /// <para>It is worst on the deploy that makes it likeliest. On a rolling restart the instance
+    /// still serving requests holds the stale catalog in a distributed cache the booting instance
+    /// writes past, so both keep using it — which is precisely the case "sync rather than
+    /// seed-once" exists to fix.</para>
+    /// </remarks>
+    public static async Task SeedAsync(ApplicationDbContext context, ICacheService cache, ILogger logger)
     {
         var existing = await context.GoldCoins.ToDictionaryAsync(c => c.Code);
 
@@ -48,7 +65,10 @@ public static partial class GoldCoinSeeder
         }
 
         if (added + updated > 0)
+        {
             await context.SaveChangesAsync();
+            await cache.RemoveByTagAsync(CacheTags.GoldCoins);
+        }
 
         LogGoldCoinsSynced(logger, added, updated);
     }

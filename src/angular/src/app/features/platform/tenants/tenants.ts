@@ -8,6 +8,7 @@ import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
+import { valueOr } from '@core/utils/resource-value';
 import { SubscriptionView } from '@features/admin/subscription/subscription-view/subscription-view';
 import {
   getDaysUntilExpiryDisplay,
@@ -82,8 +83,10 @@ export class Tenants {
     stream: () => this.plansClient.getAll({ activeOnly: true }),
   });
 
+  private readonly plans = valueOr(this.plansResource, []);
+
   readonly planOptions = computed(() =>
-    (this.plansResource.hasValue() ? (this.plansResource.value() ?? []) : []).map((plan) => ({
+    this.plans().map((plan) => ({
       label: plan.name,
       value: plan.id,
     })),

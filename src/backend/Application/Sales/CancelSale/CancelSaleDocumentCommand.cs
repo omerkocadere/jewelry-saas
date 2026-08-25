@@ -99,6 +99,9 @@ internal sealed class CancelSaleDocumentCommandHandler(
             )
             .ToListAsync(ct);
 
+        if (originals.Count == 0)
+            return Result.Success();
+
         var movementContext = new VaultMovementContext(
             at,
             currentUser.UserId,
@@ -107,6 +110,17 @@ internal sealed class CancelSaleDocumentCommandHandler(
             document.Id,
             Description: reason ?? document.DocumentNo
         );
+
+        // The drawers' balances, tracked and in one query, so VaultPosting's Local lookup hits for
+        // every reversal below. Left out, each distinct valuable on the fiş costs its own round trip
+        // while the transaction holds write locks on a drawer the next seller is waiting on — the
+        // same reason CompleteSaleDocumentCommand and VaultTransferPosting preload theirs, and the
+        // same reason ReverseLedgerEntriesAsync preloads the balances it is about to move.
+        //
+        // Read off the movements rather than off document.VaultId: what has to come back out is
+        // wherever it actually went, which is what these rows record.
+        var vaultIds = originals.Select(m => m.VaultId).Distinct().ToList();
+        await context.VaultBalances.Where(b => vaultIds.Contains(b.VaultId)).LoadAsync(ct);
 
         foreach (var original in originals)
         {

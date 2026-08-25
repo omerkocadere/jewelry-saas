@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type { SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
 import { EmptyState, ExportButton, LoadError, PageHeader } from '@shared/ui';
@@ -84,7 +85,7 @@ export class CustomerStatement {
       }),
   });
 
-  protected readonly statement = computed(() => this.resource.value() ?? null);
+  protected readonly statement = valueOr(this.resource, null);
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
 

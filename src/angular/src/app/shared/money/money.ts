@@ -39,9 +39,28 @@ export const SETTLEMENT_UNITS: readonly SettlementUnit[] = [
 ] as const;
 
 /** Grams of fine metal, as opposed to money. */
+export type MetalUnit = Extract<SettlementUnit, 'PureGoldGram' | 'PureSilverGram'>;
+
+/**
+ * The settlement units that are money — the ones `Intl` can format and label.
+ *
+ * <p>A separate name because it is a separate capability, and the type is what enforces it: every
+ * `Intl.NumberFormat` call in this file wants an ISO 4217 code, and `SettlementUnit` is not one.
+ * Callers holding a settlement unit narrow with {@link isMetalUnit} first, which is exactly what
+ * {@link SettlementPipe} does.</p>
+ */
+export type CurrencyUnit = Exclude<SettlementUnit, MetalUnit>;
+
 const METAL_UNITS = new Set<SettlementUnit>(['PureGoldGram', 'PureSilverGram']);
 
-export function isMetalUnit(unit: SettlementUnit): boolean {
+/**
+ * True for grams of fine metal.
+ *
+ * <p>A type guard, not a bare boolean: narrowing in the caller is what makes "branch on this before
+ * you format" a rule the compiler applies rather than one a docblock asks for. `else` gives back a
+ * {@link CurrencyUnit}, which is what {@link formatMoney} and {@link currencySymbol} take.</p>
+ */
+export function isMetalUnit(unit: SettlementUnit): unit is MetalUnit {
   return METAL_UNITS.has(unit);
 }
 
@@ -119,11 +138,12 @@ function formatter(locale: string, currency: string): Intl.NumberFormat {
  * either way (checked across the three locales × three currencies).</p>
  *
  * <p><b>`currency` must be an ISO 4217 code.</b> `Intl.NumberFormat` throws `RangeError` on anything
- * else, and thrown inside change detection that tears down the whole view rather than one cell —
- * which is why callers holding a {@link SettlementUnit} (it spans `PureGoldGram` too) branch on
- * {@link isMetalUnit} before they get here rather than after.</p>
+ * else, and thrown inside change detection that tears down the whole view rather than one cell.
+ * {@link CurrencyUnit} rather than `string` is what stops that at the compiler: a caller holding a
+ * {@link SettlementUnit} (it spans `PureGoldGram` too) has to branch on {@link isMetalUnit} to get
+ * here at all, which is what {@link SettlementPipe} does.</p>
  */
-export function formatMoney(value: number, locale: string, currency: string): string {
+export function formatMoney(value: number, locale: string, currency: CurrencyUnit): string {
   return formatter(locale, currency).format(value);
 }
 
@@ -137,8 +157,15 @@ export function formatMoney(value: number, locale: string, currency: string): st
  * <p>No locale parameter, unlike {@link formatMoney}: only the <i>placement</i> and the separators
  * move between locales, not the narrow symbol. Verified for all four units across `tr-TR`, `en-US`
  * and `de-DE` — identical in every case.</p>
+ *
+ * <p><b>{@link CurrencyUnit}, not {@link SettlementUnit}.</b> It took the wider type and looked like
+ * it handled the difference — the `?? currency` below reads as a fallback for a unit `Intl` cannot
+ * name. It is unreachable: `Intl.NumberFormat` throws `RangeError: Invalid currency code` while it
+ * is being <i>constructed</i>, so `formatToParts` is never reached and neither is the `??`. Nothing
+ * passed a metal unit today, which is the only reason it never fired. The narrower type is the fix —
+ * the call the docblock forbade now does not compile.</p>
  */
-export function currencySymbol(currency: DisplayCurrency | SettlementUnit): string {
+export function currencySymbol(currency: DisplayCurrency | CurrencyUnit): string {
   return (
     formatter('en', currency)
       .formatToParts(0)

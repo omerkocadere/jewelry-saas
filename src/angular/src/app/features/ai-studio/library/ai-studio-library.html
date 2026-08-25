@@ -51,7 +51,7 @@
       @if (directionsError()) {
         <app-load-error
           [message]="t('aiStudio.directionsLoadError')"
-          (retry)="directionCatalog.reload()"
+          (retry)="reloadDirections()"
           class="w-full sm:w-64"
         />
       } @else {

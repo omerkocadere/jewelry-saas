@@ -20,6 +20,7 @@ import type {
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { isMetalUnit, settlementUnitOptions } from '@shared/money';
 import { AppDialog } from '@shared/ui';
@@ -104,9 +105,16 @@ export class CollectionDialog {
     stream: () => this.vaults.getVaultOptions(),
   });
 
-  /** Only drawers this user works — the same line the backend draws before it moves one. */
+  /**
+   * Only drawers this user works — the same line the backend draws before it moves one.
+   *
+   * Read through `valueOr`: an errored resource throws from `value()`, so `?? []` never runs and the
+   * throw lands inside change detection, taking the dialog down instead of leaving the select empty.
+   */
+  private readonly vaultList = valueOr(this.vaultOptions, []);
+
   protected readonly vaultChoices = computed(() =>
-    (this.vaultOptions.value() ?? [])
+    this.vaultList()
       .filter((v) => v.isAssigned)
       .map((v) => ({ value: v.id, label: vaultOptionLabel(v) })),
   );

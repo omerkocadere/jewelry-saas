@@ -25,6 +25,7 @@ import type {
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { runBusy, ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { settlementUnitOptions } from '@shared/money';
 import { formatDay } from '@shared/utils/date-range';
 import { ButtonDirective } from 'primeng/button';
@@ -87,7 +88,7 @@ export class CustomerCrmPanel {
     stream: () => this.tagsApi.getCustomerTags(),
   });
 
-  protected readonly tags = computed(() => this.tagsResource.value() ?? []);
+  protected readonly tags = valueOr(this.tagsResource, []);
 
   // ── Editable copies ──────────────────────────────────────────────
   // Seeded from the card and re-seeded whenever it reloads, so a save elsewhere on the page does not

@@ -9,6 +9,7 @@ import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { EmptyState, PageHeader } from '@shared/ui';
 import { quantityDigits, ValuableNamer } from '@shared/valuables/valuable';
 import { vaultOptionLabel } from '@shared/valuables/vault-option';
@@ -118,7 +119,8 @@ export class CountScreen {
     stream: ({ params }) => this.api.getCount(params.id),
   });
 
-  protected readonly count = computed<VaultCountDto | undefined>(() => this.sheet.value());
+  /** `valueOr`, like `recentItems` above: `value()` throws while the resource is in an error state. */
+  protected readonly count = valueOr<VaultCountDto, undefined>(this.sheet, undefined);
 
   protected readonly isLoading = computed(
     () => this.options.isLoading() || this.recentCounts.isLoading(),

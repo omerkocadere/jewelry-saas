@@ -1,9 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { CustomersService } from '@core/api/customers/customers.service';
 import { injectT } from '@core/i18n';
+import { valueOr } from '@core/utils/resource-value';
 import { whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -36,7 +37,7 @@ export class UpcomingDatesCard {
     stream: ({ params }) => this.api.getUpcomingSpecialDates({ Days: params.days }),
   });
 
-  protected readonly dates = computed(() => this.resource.value() ?? []);
+  protected readonly dates = valueOr(this.resource, []);
 
   protected whatsappFor(phone: string | null | undefined, name: string): string | null {
     return phone ? whatsappUrl(phone, this.t('customer.birthdayMessage', { name })) : null;

@@ -6,7 +6,25 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 
 /// <summary>One quote lifted out of a price feed, in the units this system stores.</summary>
 /// <param name="RateDate">When the market moved, as the feed reports it — not when we looked.</param>
-public sealed record FeedQuote(CurrencyCode CurrencyCode, decimal Bid, decimal Ask, DateTimeOffset RateDate);
+/// <param name="SourceSymbol">
+/// The provider's own name for the instrument this was read from — <c>ALTIN</c>, <c>GUMTRY</c>,
+/// <c>TEK_ESKI</c>, or the pair a derived cross came out of.
+/// </param>
+/// <remarks>
+/// <b><see cref="SourceSymbol"/> is carried, not dropped.</b> It is what
+/// <see cref="ExchangeRate.SourceSymbol"/> exists to store, and the mapping from a feed symbol to a
+/// currency code is the one part of this pipeline no query can show: a rate arriving from the wrong
+/// symbol looks exactly like a rate arriving from the right one. The column was added after prod
+/// carried silver from a source that had stopped publishing a day earlier — and then went on being
+/// written NULL by the only writer there is, because the symbol died here in <c>Parse</c>.
+/// </remarks>
+public sealed record FeedQuote(
+    CurrencyCode CurrencyCode,
+    decimal Bid,
+    decimal Ask,
+    DateTimeOffset RateDate,
+    string SourceSymbol
+);
 
 /// <summary>
 /// Translates a Harem Altın price payload into <see cref="ExchangeRate"/> quotes.
@@ -128,19 +146,31 @@ public static class HaremFeedMapper
         foreach (var (symbol, code) in AsQuoted)
         {
             if (Take(bySymbol, symbol) is { } quote)
-                mapped.Add(new FeedQuote(code, quote.Bid, quote.Ask, quote.RateDate));
+                mapped.Add(new FeedQuote(code, quote.Bid, quote.Ask, quote.RateDate, symbol));
         }
 
         // XAG_EUR is not quoted anywhere in the feed. Derived from the two that are, because a missing
         // pair reads downstream as "silver unavailable" — a different answer, and the wrong one.
+        //
+        // Each side crosses against the OPPOSITE side of EURUSD, which is what makes the derived
+        // quote realisable. Taking the euro bid means selling silver at its bid and buying euros at
+        // the euro ask; the ask is the mirror. Dividing bid by bid and ask by ask — which this did —
+        // narrows the spread from both ends by roughly the EURUSD spread, so the shop's bid sits
+        // above and its ask below what the market would actually give, and it loses on every gram in
+        // both directions. Worked: silver 1,20/1,25 against EURUSD 1,08/1,10 is 1,0909/1,1574, not
+        // the 1,1111/1,1364 the paired division produced.
         if (Take(bySymbol, "GUMUSD") is { } silverUsd && Take(bySymbol, "EURUSD") is { } eurUsd)
         {
             mapped.Add(
                 new FeedQuote(
                     CurrencyCode.XAG_EUR,
-                    silverUsd.Bid / eurUsd.Bid,
-                    silverUsd.Ask / eurUsd.Ask,
-                    silverUsd.RateDate
+                    silverUsd.Bid / eurUsd.Ask,
+                    silverUsd.Ask / eurUsd.Bid,
+                    // The older of the two legs: a cross is only as current as its stalest half, and
+                    // stamping it with the fresher one hides a leg that has stopped moving behind a
+                    // timestamp that has not.
+                    silverUsd.RateDate < eurUsd.RateDate ? silverUsd.RateDate : eurUsd.RateDate,
+                    "GUMUSD/EURUSD"
                 )
             );
         }

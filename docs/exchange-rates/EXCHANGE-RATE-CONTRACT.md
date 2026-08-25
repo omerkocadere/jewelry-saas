@@ -143,13 +143,18 @@ sorun değil — hiçbir `CurrencyCode` onu okumadığı sürece.
 **Fiyat değişmediyse yeni satır atılmayabilir**; mevcut en yeni satırın tarihleri tazelenir. Şart
 değil, ama mevcut tempoda ayda ~155 bin satır birikiyor.
 
-## Adlandırma — hâlâ uygulanmadı
+## Adlandırma — migration'a bağlandı
 
-Prod'daki `ExchangeRates` şu an hâlâ eski adlarla yazıyor (`XAU_TRY`, `XAG_TRY`, `USD_TRY`,
-`EUR_TRY` — 2026-08-24'te doğrulandı, sadece bu dört kod var). Aşağıdaki eşleme daha önce plana
-girmişti, hiç uygulanmadı; yazıcı bu sözleşmeyle birlikte güncellenirken aynı anda yapılmalı. `HAS_TRY`
-ve `XAG_TRY` de bu sözleşmenin önceki bir taslağıydı — asla prod'a çıkmadılar, doğrudan aşağıdaki son
-adlara gidiliyor, ara adım yok.
+> **Artık elle çalıştırılacak bir şey yok.** `20260825094500_NormalizeRenamedCurrencyCodes`
+> aşağıdaki eşlemenin tamamını **her iki tabloda** uyguluyor ve arkasından eşleşmeyen kalıntıyı
+> süpürüyor. Bu bölüm ne yaptığının kaydı olarak duruyor; aşağıdaki SQL blokları da migration'ın
+> ürettiği ifadelerin okunabilir hâli, ayrıca koşturulacak adımlar değil.
+
+Prod'daki `ExchangeRates` bu migration'dan önce hâlâ eski adlarla yazıyordu (`XAU_TRY`, `XAG_TRY`,
+`USD_TRY`, `EUR_TRY` — 2026-08-24'te doğrulandı, sadece bu dört kod vardı). Aşağıdaki eşleme daha
+önce plana girmişti ve bir deploy adımı olarak bekliyordu. `HAS_TRY` ve `XAG_TRY` de bu sözleşmenin
+önceki bir taslağıydı — asla prod'a çıkmadılar, doğrudan aşağıdaki son adlara gidiliyor, ara adım
+yok; taslak adlar eşlemeye girmiyor, süpürme onları siliyor.
 
 | Prod'daki eski ad | Yeni ad |
 | --- | --- |
@@ -171,39 +176,41 @@ okunmayacak; altın bayatlar ve satıcı fiyatı elle yazar. Uygulama **çökmez
 SQL'de eleyip geçiyor (`ExchangeRateService.BuildSnapshotAsync`). Bu koruma yeni: öncesinde tek bir
 bilinmeyen kod bütün kur okumasını 500'e düşürüyordu, altını değil gümüşü, doları, sarrafiyeyi de.
 
-Yazıcı güncellendikten sonra prodda mevcut satırları çevirmek için:
+Migration'ın `ExchangeRates` üzerinde ürettiği ifadeler:
 
 ```sql
-USE KuyumSmart;
-BEGIN TRAN;
 UPDATE dbo.ExchangeRates SET CurrencyCode = N'HAS_ALTIN' WHERE CurrencyCode = N'XAU_TRY';
 UPDATE dbo.ExchangeRates SET CurrencyCode = N'HAS_USD'   WHERE CurrencyCode = N'XAU_USD';
 UPDATE dbo.ExchangeRates SET CurrencyCode = N'HAS_EUR'   WHERE CurrencyCode = N'XAU_EUR';
 UPDATE dbo.ExchangeRates SET CurrencyCode = N'GUMUS_TL'  WHERE CurrencyCode = N'XAG_TRY';
 UPDATE dbo.ExchangeRates SET CurrencyCode = N'ATA5_ESKI' WHERE CurrencyCode = N'BESIBIRLIK_ESKI';
 UPDATE dbo.ExchangeRates SET CurrencyCode = N'ATA5_YENI' WHERE CurrencyCode = N'BESIBIRLIK_YENI';
-COMMIT;
+-- ve ardından: eşlemenin tutmadığı ne kaldıysa (taslak adlar) silinir
 ```
 
-Geçmişi çevirmek zorunlu değil — uygulama yalnızca tazelik penceresi içindeki satırlara bakıyor. Eski
-satırlar çevrilmezse anomali karşılaştırması bir pencere boyunca temelsiz kalır, o kadar.
+Geçmiş **çevriliyor, silinmiyor**: uygulama yalnızca tazelik penceresi içindeki satırlara bakıyor ama
+anomali karşılaştırması pencere içindeki *geçmiş* satırlara dayanıyor, ve tabloyu boşaltmak her kuru
+bir pencere boyunca temelsiz bırakır.
 
-## Ayrı ve daha acil: `GoldCoins.RateSymbol` — bu tablo değil, ama aynı enum
+## Aynı enum'un ikinci tablosu: `GoldCoins.RateSymbol`
 
-`ExchangeRates.CurrencyCode` bu doküman gibi eski değerleri **sessizce eleyip geçiyor** (yukarı bak).
-`GoldCoins.RateSymbol` (`Domain/Valuables/GoldCoinCatalog.cs`, aynı `CurrencyCode?` enum'unu kullanan
-ayrı bir tablo) böyle davranmıyor — EF o satırı okurken tanımadığı bir string'e denk gelirse
-`InvalidOperationException` fırlatıyor ve **uygulama açılışta çöküyor** (`GoldCoinSeeder` her
-başlangıçta bu tabloyu okuyor). Bu, `BESIBIRLIK_ESKI`/`BESIBIRLIK_YENI` → `ATA5_ESKI`/`ATA5_YENI`
-rename'i test veritabanında canlı olarak tetikledi (2026-08-24) ve `GoldCoins` tablosunda elle
-düzeltildi. Yeni kod prod'a çıkmadan **önce** aynı UPDATE prod'da da çalıştırılmalı, yoksa uygulama
-açılışta düşer:
+`ExchangeRates.CurrencyCode` tanımadığı değerleri **sessizce eleyip geçiyor** — `BuildSnapshotAsync`
+sorguyu bilinen adlara filtreliyor, çünkü tek bir bilinmeyen kod bütün kur okumasını (altını değil,
+gümüşü, doları, sarrafiyeyi de) aynı anda düşürüyordu.
 
-```sql
-UPDATE dbo.GoldCoins SET RateSymbol = N'ATA5_ESKI' WHERE RateSymbol = N'BESIBIRLIK_ESKI';
-UPDATE dbo.GoldCoins SET RateSymbol = N'ATA5_YENI' WHERE RateSymbol = N'BESIBIRLIK_YENI';
-```
+`GoldCoins.RateSymbol` (aynı `CurrencyCode?` enum'u, ayrı tablo) böyle bir filtreye sahip değil ve
+sahip olamaz: `GoldCoinSeeder` her açılışta tabloyu bütün olarak okuyor. EF tanımadığı bir string'e
+denk gelirse `InvalidOperationException` fırlatıyor ve **uygulama açılışta çöküyor**. Bu,
+`BESIBIRLIK_*` → `ATA5_*` rename'iyle test veritabanında canlı olarak yaşandı (2026-08-24) ve o gün
+elle düzeltildi — aynı migration artık bunu her veritabanında kendisi yapıyor, üstelik eşlemeye
+girmeyen bir kalıntı bulursa `NULL`'a çekiyor: migration'lar seeder'lardan önce koştuğu için
+`GoldCoinSeeder` doğru sembolü katalogdan hemen geri yazıyor, yani satır kendini onarıyor.
 
 `GoldCoins.Code` (aynı tabloda, i18n anahtarı — `goldCoin.BESIBIRLIK_ESKI` çeviri anahtarına karşılık
-gelir) **buna dahil değil, dokunulmaz**: `CurrencyCode` enum'undan tamamen ayrı bir kimlik, sadece
+gelir) **buna dahil değil, dokunulmuyor**: `CurrencyCode` enum'undan tamamen ayrı bir kimlik, sadece
 metin olarak aynı geldiği için karışıyor.
+
+> **Bir sonraki rename için kural.** `CurrencyCode` üyesi yeniden adlandırmak bir veri
+> migration'ıdır. Enum'u değiştiren commit, `NormalizeRenamedCurrencyCodes` şeklinde bir migration'ı
+> da içermelidir — eşlemeyi ve donmuş `KnownNames` listesini o sürümün üyeleriyle güncelleyerek.
+> Deploy notuna bırakılan bir SQL, unutulduğu gün uygulamayı açılışta düşürüyor.

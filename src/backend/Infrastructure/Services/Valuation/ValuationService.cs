@@ -88,6 +88,11 @@ internal sealed class ValuationService(
     /// counter could not take scrap at all, with a customer standing there. The scale still read a
     /// weight and the jeweler still knew the price; only the software refused. Now it does what it
     /// already did for sterling: hands back no price and lets the seller type one.</para>
+    ///
+    /// <para><b>The fine gold is computed once, above the branch.</b> Both paths hand back the same
+    /// figure, so a request cannot answer differently depending on whether the feed happened to be up
+    /// — which is what happened while the quoted path derived its own from the hallmark and reported
+    /// silver's weight as gold.</para>
     /// </remarks>
     private async Task<Result<ValuationResult>> ValueScrapAsync(
         ValuableRef asset,
@@ -103,15 +108,16 @@ internal sealed class ValuationService(
         var metals = await exchangeRates.GetMetalRatesAsync(currency, cancellationToken);
         var rate = (isSilver ? metals.Silver : metals.Gold)?.Price;
 
-        // Physics is known either way, and the drawer still has to book the metal it received.
-        var pureGrams = isSilver ? 0m : PureMetal.Grams(purity, grams);
+        // Physics is known either way, and the drawer still has to book the metal it received. Silver
+        // carries no gold, and PureMetal.GoldGrams is the one place that rule lives.
+        var pureGoldGrams = PureMetal.GoldGrams(purity, grams);
 
         if (rate is not > 0m)
-            return Result.Success(ValuationResult.Unquoted(pureGrams));
+            return Result.Success(ValuationResult.Unquoted(pureGoldGrams));
 
         var fineness = ValuationRates.PayableFinenessFor(asset, await ScrapRateAsync(purity, cancellationToken), side);
 
-        return Result.Success(ValuationMath.Metal(purity, grams, fineness, rate.Value));
+        return Result.Success(ValuationMath.Scrap(grams, fineness, rate.Value, pureGoldGrams));
     }
 
     /// <summary>

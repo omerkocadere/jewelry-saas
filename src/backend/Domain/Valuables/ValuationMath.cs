@@ -54,15 +54,6 @@ public sealed record ValuationResult(decimal? UnitPrice, decimal? Amount, decima
 public static class ValuationMath
 {
     /// <summary>
-    /// Values metal held by weight — scrap (hurda) or bullion (gram altın / külçe).
-    /// </summary>
-    /// <param name="purity">Hallmark purity. Fixes the fine metal booked into stock.</param>
-    /// <param name="grams">Weight on the scale.</param>
-    /// <param name="payableFineness">
-    /// Fineness actually paid for. The tenant's buying rate for scrap; the hallmark itself for
-    /// assayed bullion.
-    /// </param>
-    /// <summary>
     /// Converts a sum of money into the grams of fine metal it buys at the day's rate.
     /// </summary>
     /// <param name="money">
@@ -91,12 +82,46 @@ public static class ValuationMath
         return Math.Round(money / gramRate, 3, MidpointRounding.AwayFromZero);
     }
 
-    /// <param name="gramRate">Market price of one gram of fine metal, in the display currency.</param>
-    public static ValuationResult Metal(Karat purity, decimal grams, decimal payableFineness, decimal gramRate) =>
+    /// <summary>
+    /// Values scrap (hurda) held by weight — gold or silver, priced per gram against the shop's own
+    /// milyem.
+    /// </summary>
+    /// <param name="grams">Weight on the scale.</param>
+    /// <param name="payableFineness">
+    /// Fineness actually paid for — the tenant's buying or selling rate for this hallmark, or the
+    /// hallmark itself when the shop has set none.
+    /// </param>
+    /// <param name="gramRate">
+    /// Market price of one gram of fine metal <b>of this line's own metal</b>, in the display
+    /// currency: the has rate for gold scrap, the silver rate for silver.
+    /// </param>
+    /// <param name="pureGoldGrams">
+    /// Fine <b>gold</b> this line carries, from <see cref="PureMetal.GoldOf(ValuableRef, decimal, IReadOnlyDictionary{int, GoldCoin})"/>.
+    /// Zero for silver.
+    /// </param>
+    /// <remarks>
+    /// <para><b>The gold weight is supplied, never derived from the hallmark here.</b> It used to be
+    /// <c>PureMetal.Grams(purity, grams)</c>, which converts a 925 mark just as happily as a 916 one
+    /// — so 100 g of hurda gümüş came back as 92.5 g in a field named <c>PureGoldGrams</c>, and the
+    /// shop's gold position grew by the whole silver drawer. Worse, the service already computed the
+    /// right zero and then threw it away on the quoted path only, so the same request answered one
+    /// way with a live silver rate and another way without one.</para>
+    ///
+    /// <para>Passing it in is what makes that impossible: one value, computed once by the caller that
+    /// holds the <see cref="ValuableRef"/>, used on both paths. Same shape as <see cref="Coin"/>,
+    /// which takes the coin's fine gold from the catalog for the same reason — price and metal are
+    /// two independent facts and neither may be inferred from the other.</para>
+    /// </remarks>
+    public static ValuationResult Scrap(
+        decimal grams,
+        decimal payableFineness,
+        decimal gramRate,
+        decimal pureGoldGrams
+    ) =>
         Line(
             unitPrice: payableFineness * gramRate,
             quantity: grams,
-            pureGrams: PureMetal.Grams(purity, grams),
+            pureGrams: pureGoldGrams,
             rateUsed: gramRate
         );
 

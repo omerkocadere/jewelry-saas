@@ -49,9 +49,16 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
         RuleForEach(x => x.CoinMargins)
             .ChildRules(margin =>
             {
+                // Exclusive of 100 on the buy side, and that bound is arithmetic rather than taste:
+                // ValuationMath.Coin prices a purchase at quote × (1 − margin/100), so exactly 100
+                // offers the customer zero for their çeyrek. It passed InclusiveBetween, priced at
+                // 0,00, and pre-filled that into the POS as a genuine quote — IsQuoted is true, so
+                // the nullable-price design that exists to stop a coin leaving for nothing never
+                // saw it. Selling has no such edge: 100 doubles the price, which is merely dear.
                 margin
                     .RuleFor(m => m.BuyMarginPercent)
-                    .InclusiveBetween(0m, MaxMarginPercent)
+                    .GreaterThanOrEqualTo(0m)
+                    .LessThan(MaxMarginPercent)
                     .WithName(localizer["PropertyName.BuyMargin"]);
 
                 margin

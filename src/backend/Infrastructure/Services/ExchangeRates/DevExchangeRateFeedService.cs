@@ -124,6 +124,10 @@ public sealed partial class DevExchangeRateFeedService(
                             // claims to be.
                             RateDate = now,
                             QueryDate = now,
+                            // The provider's own name for the row, carried through the mapper. This
+                            // is the column that lets a symbol→code mapping be checked in the table
+                            // rather than only in the mapper's source — see ExchangeRate.SourceSymbol.
+                            SourceSymbol = quote.SourceSymbol,
                         }
                     );
                 }

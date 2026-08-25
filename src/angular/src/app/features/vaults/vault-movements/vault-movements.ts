@@ -5,6 +5,7 @@ import type { GetMovementsParams, VaultMovementDto } from '@core/api/models';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { EmptyState, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valuable';
 
@@ -36,7 +37,7 @@ export class VaultMovements {
     stream: ({ params }) => this.api.getVaultSummary(params.id),
   });
 
-  protected readonly vault = computed(() => this.vaultResource.value() ?? null);
+  protected readonly vault = valueOr(this.vaultResource, null);
 
   protected readonly isLoading = computed(
     () => this.vaultResource.isLoading() || this.catalog.isLoading(),

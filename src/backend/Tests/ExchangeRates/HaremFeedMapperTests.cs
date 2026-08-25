@@ -170,9 +170,57 @@ public class HaremFeedMapperTests
     [Fact]
     public void SilverInEuros_IsDerived_BecauseTheFeedDoesNotQuoteIt()
     {
-        // GUMUSD ÷ EURUSD = 2.3193 / 1.1595. Derived rather than omitted: a missing pair reads
-        // downstream as "silver unavailable", which is a different and wrong answer.
-        Assert.Equal(2.0003m, Map()[CurrencyCode.XAG_EUR].Bid, precision: 4);
+        // Derived rather than omitted: a missing pair reads downstream as "silver unavailable",
+        // which is a different and wrong answer.
+        var cross = Map()[CurrencyCode.XAG_EUR];
+
+        // Each side crosses against the OPPOSITE side of EURUSD, because that is the trade a shop can
+        // actually put on. Realising the bid means selling silver at 2.3193 USD and buying euros at
+        // the 1.1617 ask; the ask means buying silver at 2.5138 and funding it by selling euros at
+        // the 1.1595 bid.
+        Assert.Equal(1.9965m, cross.Bid, precision: 4);
+        Assert.Equal(2.1680m, cross.Ask, precision: 4);
+    }
+
+    [Fact]
+    public void SilverInEuros_IsNotNarrowerThanTheSilverItCameFrom()
+    {
+        // The bug this pins. Dividing bid by bid and ask by ask gave 2.0003/2.1639 — a bid ABOVE and
+        // an ask BELOW what the market would give, tightened from both ends by roughly the EURUSD
+        // spread. A shop buying silver against a euro document paid over and selling received under,
+        // on every gram, and the quote looked perfectly ordinary.
+        var cross = Map()[CurrencyCode.XAG_EUR];
+        var silver = Map()[CurrencyCode.XAG_USD];
+        var euro = Map()[CurrencyCode.EUR_USD];
+
+        var silverSpread = (silver.Ask - silver.Bid) / silver.Bid;
+        var crossSpread = (cross.Ask - cross.Bid) / cross.Bid;
+
+        Assert.True(crossSpread > silverSpread, "a cross carries both legs' spreads, never fewer");
+        Assert.True(euro.Ask > euro.Bid);
+    }
+
+    [Fact]
+    public void SilverInEuros_IsStampedWithItsStalerLeg()
+    {
+        // A cross is only as current as its oldest half. EURUSD in this capture is 05:40:36 against
+        // silver's 05:41:03, so the derived row carries the euro timestamp — stamping it with the
+        // fresher leg would hide a pair that has stopped moving behind one that has not.
+        Assert.Equal(Map()[CurrencyCode.EUR_USD].RateDate, Map()[CurrencyCode.XAG_EUR].RateDate);
+    }
+
+    [Fact]
+    public void EverySymbolTheProviderUsed_IsCarriedOntoTheRow()
+    {
+        // ExchangeRate.SourceSymbol exists because a rate from the wrong symbol looks exactly like a
+        // rate from the right one, and the mapping is invisible in the table without it. Parse used to
+        // discard the symbol, so the column was NULL on every row the only writer there is wrote.
+        Assert.Equal("ALTIN", Map()[CurrencyCode.HAS_ALTIN].SourceSymbol);
+        Assert.Equal("KULCEALTIN", Map()[CurrencyCode.GRAM_ALTIN].SourceSymbol);
+        Assert.Equal("TEK_ESKI", Map()[CurrencyCode.TAM_ESKI].SourceSymbol);
+        Assert.Equal("GREMESE_YENI", Map()[CurrencyCode.GREMSE_YENI].SourceSymbol);
+        // A derived cross names both legs — there is no single symbol it came from.
+        Assert.Equal("GUMUSD/EURUSD", Map()[CurrencyCode.XAG_EUR].SourceSymbol);
     }
 
     // ── Minted coins ──────────────────────────────────────────────────────────

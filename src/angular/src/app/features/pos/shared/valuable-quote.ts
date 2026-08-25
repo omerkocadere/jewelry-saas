@@ -2,6 +2,7 @@ import { computed, effect, inject, untracked, type Signal } from '@angular/core'
 import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import type { DisplayCurrency, Karat, SettlementUnit, ValuableKind } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
+import { valueOr } from '@core/utils/resource-value';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import {
   isPricedAtPar,
@@ -150,6 +151,22 @@ export function injectValuableQuote(
     stream: ({ params: query }) => valuations.valueValuable(query),
   });
 
+  /**
+   * The answer, or nothing — while it loads, and when the request failed.
+   *
+   * <p>Read through `valueOr` rather than `quote.value()?.…`: an errored resource <i>throws</i> from
+   * `value()`, so the optional chain never runs. That mattered most in the `rate` computed below,
+   * which the dialog binds: a valuation call failing — the rate feed down, a 500, a dropped
+   * connection at the counter — threw during change detection and took the whole POS screen down
+   * with a basket on it. Unquoted is a state this layer already handles everywhere else; an outage
+   * has to land in it too, not on an error boundary.</p>
+   *
+   * <p>Failed and loading both read as `null` here, and the effect below is written to survive that:
+   * `null?.unitPrice` is `undefined`, which is its "no answer yet" case, so a failed quote leaves
+   * whatever the seller has typed alone instead of clearing it.</p>
+   */
+  const quoted = valueOr(quote, null);
+
   effect(() => {
     // Par money is pinned rather than merely hidden, and over a touched field at that: a rate typed
     // against a dollar note would otherwise survive the switch back to lira, on a field that is no
@@ -163,7 +180,7 @@ export function injectValuableQuote(
       return;
     }
 
-    const suggested = quote.value()?.unitPrice;
+    const suggested = quoted()?.unitPrice;
 
     // undefined is "no answer yet". null is an answer — nobody quotes this — and writing it leaves
     // the field empty, which is the point: a zero here is a çeyrek out of the shop for nothing.
@@ -176,7 +193,7 @@ export function injectValuableQuote(
   });
 
   return {
-    rate: computed(() => quote.value()?.rateUsed ?? null),
+    rate: computed(() => quoted()?.rateUsed ?? null),
     isQuoting: computed(() => quote.isLoading()),
     pricedAtPar,
   };

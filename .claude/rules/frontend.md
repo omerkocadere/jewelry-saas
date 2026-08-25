@@ -51,6 +51,15 @@ takes one params object — `getProducts({ PageNumber: 1, PageSize: 20 })`.
 Orval emits **no** `httpResource` wrappers: its request callback always returns a request, so it can
 never go idle. Details in `docs/platform/API-CLIENT.md`.
 
+**Reading a resource's value — `valueOr`, never `value() ?? x`.** `resource.value()` **throws**
+(`ResourceValueError`) while the resource is in an error state, so a `??` or `?.` after it is dead
+code — and the throw lands in change detection, blanking the whole view rather than one cell. A
+`defaultValue` does not save it; only `hasValue()` and `snapshot()` are safe reads. Use
+`valueOr(resource, fallback)` (`@core/utils/resource-value`), and **hoist it to a field** — it builds
+a computed, so calling it inside another computed rebuilds one per evaluation. An ESLint rule
+(`no-restricted-syntax` in `eslint.config.js`) fails the build on both broken shapes; Signal Forms'
+own `.value()` does not match it.
+
 ## TableState
 
 Every `p-table` with `[lazy]="true"` **must** use `TableState<TDto>` from `@core/ui`, provided in the

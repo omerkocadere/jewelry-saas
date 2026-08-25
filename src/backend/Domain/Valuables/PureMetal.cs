@@ -26,6 +26,10 @@ namespace KuyumSmart.Domain.Valuables;
 public static class PureMetal
 {
     /// <summary>Fine-metal grams in <paramref name="weightInGrams"/> of metal at <paramref name="purity"/>.</summary>
+    /// <remarks>
+    /// <b>Whichever metal the mark belongs to.</b> 925 converts exactly as readily as 916, and the
+    /// result is fine <i>silver</i>. Callers filling a gold column want <see cref="GoldGrams"/>.
+    /// </remarks>
     public static decimal Grams(Karat purity, decimal weightInGrams) =>
         weightInGrams * purity.GetFineness();
 
@@ -40,6 +44,19 @@ public static class PureMetal
     /// </remarks>
     public static decimal Grams(decimal gramWeight, decimal fineness, decimal count = 1m) =>
         gramWeight * fineness * count;
+
+    /// <summary>
+    /// Fine <b>gold</b> grams in <paramref name="weightInGrams"/> at <paramref name="purity"/> —
+    /// zero when the mark is a silver one.
+    /// </summary>
+    /// <remarks>
+    /// The whole difference from <see cref="Grams(Karat, decimal)"/>, and it is the difference
+    /// between a gold position and a wrong one: a shop that ran 100 g of 925 through the unfiltered
+    /// conversion booked 92.5 g of gold it had never owned. Every gold-column answer in the codebase
+    /// routes through this or through one of the <c>GoldOf</c> overloads below.
+    /// </remarks>
+    public static decimal GoldGrams(Karat purity, decimal weightInGrams) =>
+        KaratFineness.GoldKarats.Contains(purity) ? Grams(purity, weightInGrams) : 0m;
 
     /// <summary>
     /// Fine gold grams in <paramref name="weightInGrams"/> of a stamped bar (gram altın) at
@@ -79,10 +96,38 @@ public static class PureMetal
                 coin.Fineness,
                 quantity
             ),
-            ValuableKind.ScrapGold when asset.Purity is { } purity => Grams(purity, quantity),
+            ValuableKind.ScrapGold when asset.Purity is { } purity => GoldGrams(purity, quantity),
             ValuableKind.GoldBar when asset.Purity is { } purity => BarGrams(purity, quantity),
             _ => 0m,
         };
+
+    /// <summary>
+    /// Fine <b>gold</b> grams in one <paramref name="product"/> off the shelf.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The metal type is the load-bearing condition, not the purity.</b>
+    /// <see cref="Grams(Karat, decimal)"/> converts at whatever fineness the mark carries, and a
+    /// silver mark carries one: 50 g of 925 comes back as 46.25 g of fine <i>silver</i>. Booked into
+    /// a gold column that is a shop reporting metal it never sold, which is exactly the failure
+    /// <see cref="GoldOf(ValuableRef, decimal, IReadOnlyDictionary{int, GoldCoin})"/> avoids by
+    /// returning zero for the silver kinds. Same question, same name, same answer.</para>
+    ///
+    /// <para>The three conditions mirror <c>GetSalesReportQuery.Measure</c>'s <c>PureGold</c>
+    /// projection exactly — that reads <c>Products WHERE SoldAt IS NOT NULL</c> and this fills
+    /// <c>SaleDocumentItem.PureGoldGrams</c>, so the two ledgers describe the same sale and have to
+    /// agree line for line. A <c>FixedCost</c> row contributes nothing to either: its weight is not a
+    /// billable quantity of metal, it is a piece with a cost.</para>
+    /// </remarks>
+    public static decimal GoldOf(Product product) =>
+        product is
+        {
+            PricingMode: PricingMode.GramBased,
+            MetalType: Products.MetalType.Gold,
+            Purity: { } purity,
+            NetWeight: { } netWeight,
+        }
+            ? GoldGrams(purity, netWeight)
+            : 0m;
 
     /// <summary>Fine <b>silver</b> grams in <paramref name="quantity"/> of <paramref name="asset"/>.</summary>
     /// <remarks>

@@ -16,8 +16,19 @@ internal static class SaleDocumentNumbering
     /// hand them both the same number, and the customer copies would agree with each other and with
     /// nothing else.</para>
     ///
-    /// <para>The sequence is burned whether or not the transaction commits. A gap in fiş numbers is a
-    /// question a jeweler can answer; a duplicate is not.</para>
+    /// <para><b>Called inside the caller's transaction, so the number lives and dies with it.</b> A
+    /// fiş that fails — an insufficient drawer balance, a lost concurrency race — rolls the counter
+    /// back with everything else and leaves no gap, and the seller's retry gets the same number. That
+    /// is the behaviour a Turkish counter wants: a jeweler asked about a missing fiş number has to
+    /// answer for it, and "the software took it and threw it away" is not an answer. This docblock
+    /// used to claim the opposite ("burned whether or not the transaction commits"), which is worth
+    /// knowing if you are reading old reasoning that was built on it.</para>
+    ///
+    /// <para><b>The price is the lock's lifetime, and it is deliberate.</b> The range lock is held
+    /// until <c>WriteAsync</c> commits — past the document insert, every drawer movement and the
+    /// ledger entry — so a tenant's fiş completions serialise on this row. That is a few short
+    /// transactions deep at one shop's counter, and it is what buys gapless numbering. Moving the
+    /// call outside the transaction would release the lock immediately and reintroduce the gaps.</para>
     /// </remarks>
     public static async Task<string> NextAsync(
         IApplicationDbContext context,

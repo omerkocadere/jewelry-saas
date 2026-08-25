@@ -85,6 +85,15 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .When(x => x.CommissionRate is not null)
                 .WithName(localizer["PropertyName.CommissionRate"]);
 
+            // Only a card carries a bank's cut, and only a card has anywhere to record it —
+            // SaleTenderCardTerms is the one place CommissionRate and CommissionBearer live. Sent on
+            // a cash or havale line they used to be accepted and then dropped on the floor, so the
+            // fiş reported a net the shop never received. Refused, so nothing goes missing quietly.
+            RuleFor(x => x.CommissionRate)
+                .Null()
+                .When(x => !x.TenderKind.AllowsInstalments())
+                .WithName(localizer["PropertyName.CommissionRate"]);
+
             // A rate with nobody bearing it cannot say what the shop received.
             RuleFor(x => x.CommissionBearer)
                 .NotNull()

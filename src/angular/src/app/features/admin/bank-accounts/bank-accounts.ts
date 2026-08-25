@@ -4,6 +4,7 @@ import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.servi
 import type { BankAccountDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Skeleton } from 'primeng/skeleton';
@@ -44,7 +45,7 @@ export class BankAccounts {
     stream: () => this.api.getBankAccounts(),
   });
 
-  protected readonly accounts = computed(() => this.resource.value() ?? []);
+  protected readonly accounts = valueOr(this.resource, []);
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
 

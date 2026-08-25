@@ -1,8 +1,10 @@
 import { TenderKind, ValuableKind } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
 import {
+  fineGramsOf,
   isPaymentRail,
   kindLabelKey,
+  round,
   tenderIcon,
   tenderTone,
   tenderValuableKind,
@@ -108,5 +110,73 @@ describe('kindLabelKey', () => {
     // substance has to reach the same key or one grid calls it something the other does not.
     expect(kindLabelKey('SilverBar' as ValuableKind)).toBe(kindLabelKey('SilverBar' as TenderKind));
     expect(kindLabelKey('ScrapSilver' as ValuableKind)).toBe('sale.tenderKind.ScrapSilver');
+  });
+});
+
+/**
+ * The one rule in this file that has a second copy on the other side of the wire.
+ *
+ * <p>Every figure here is also computed by C# `decimal` arithmetic under
+ * `MidpointRounding.AwayFromZero`, and the two have to land on the same number: this is what the
+ * seller reads off the phone and says out loud, and the backend writes its own from the same money
+ * at the same rate. A disagreement is not a rendering glitch — it is the counter and the fiş stating
+ * different debts about a sale the customer has just agreed to.</p>
+ */
+describe('round', () => {
+  it.each([
+    [2.345, 2.35],
+    [2.344, 2.34],
+    [0.005, 0.01],
+    [1.005, 1.01],
+    [10.235, 10.24],
+    [1.0049, 1.0],
+  ])('rounds %d to %d, the way Math.Round(…, AwayFromZero) does', (input, expected) => {
+    expect(round(input)).toBe(expected);
+  });
+
+  it.each([
+    [-2.345, -2.35],
+    [-0.005, -0.01],
+    [-1.005, -1.01],
+    [-10.235, -10.24],
+  ])('rounds %d away from zero, not toward +infinity', (input, expected) => {
+    // The regression. `Math.round(-234.5)` is -234, so the old implementation answered -2.34 where
+    // the backend answers -2.35. Negatives are not an edge case at this counter — every purchase
+    // fiş, the whole hurda side of the trade, leaves a negative residual.
+    expect(round(input)).toBe(expected);
+  });
+
+  it('is symmetric about zero', () => {
+    for (const value of [2.345, 0.005, 1.005, 7.105, 123.456]) {
+      expect(round(-value)).toBe(-round(value));
+    }
+  });
+
+  it('leaves a two-decimal quantity exactly where it was', () => {
+    // vault-stock subtracts basket quantities from drawer balances. Every stored quantity is (18,2)
+    // or (9,2), so a remainder left at 7.100000000000001 refuses a line for 7,10 the drawer covers.
+    expect(round(7.1 + 0.0)).toBe(7.1);
+    expect(round(10.3 - 3.2)).toBe(7.1);
+    expect(round(0.1 + 0.2)).toBe(0.3);
+  });
+});
+
+describe('fineGramsOf', () => {
+  it('mirrors FineGramsOf at three decimals', () => {
+    // The worked figure from LedgerResidualTests: 10.000 TL at 6.625,67 a gram is 1,509 g.
+    expect(fineGramsOf(10_000, 6_625.67)).toBe(1.509);
+  });
+
+  it('keeps a debt the shop owes on the shop"s side of zero', () => {
+    // Signed, exactly as ValuationMath.FineGramsOf is. Dropping the sign here would turn a debt the
+    // shop owes into one it is owed, and the result is a valid number nothing downstream can catch.
+    expect(fineGramsOf(-10_000, 6_625.67)).toBe(-1.509);
+  });
+
+  it('rounds a boundary away from zero on both sides', () => {
+    expect(fineGramsOf(1000.5, 100)).toBe(10.005);
+    expect(fineGramsOf(-1000.5, 100)).toBe(-10.005);
+    expect(fineGramsOf(10.0005, 1)).toBe(10.001);
+    expect(fineGramsOf(-10.0005, 1)).toBe(-10.001);
   });
 });

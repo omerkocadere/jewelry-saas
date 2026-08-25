@@ -6,6 +6,7 @@ import { CustomersService } from '@core/api/customers/customers.service';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { balanceToneClass, GramPipe, SettlementPipe } from '@shared/money';
 import { PhonePipe } from '@shared/phone';
 import { LoadError, StatCard, StatIcon, whatsappUrl } from '@shared/ui';
@@ -84,8 +85,10 @@ export class CustomerDetail {
     stream: ({ params }) => this.customers.getCustomer360(params.id, {}),
   });
 
-  protected readonly card = computed(() => this.cardResource.value());
-  protected readonly summary = computed(() => this.summaryResource.value());
+  // `valueOr`, not a bare `value()`: reading an errored resource throws, and these two are bound by
+  // the template — the throw would land in change detection and blank the page rather than the card.
+  protected readonly card = valueOr(this.cardResource, undefined);
+  protected readonly summary = valueOr(this.summaryResource, undefined);
 
   protected readonly loading = computed(
     () => this.cardResource.isLoading() && this.card() === undefined,

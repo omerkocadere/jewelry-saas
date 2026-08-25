@@ -20,40 +20,53 @@ public class ValuationMathTests
     /// <summary>A round gram rate so the arithmetic in each case stays checkable by eye.</summary>
     private const decimal GramRate = 4000m;
 
+    /// <summary>
+    /// A scrap line composed exactly the way <c>ValuationService.ValueScrapAsync</c> composes it.
+    /// </summary>
+    /// <remarks>
+    /// <b>The fine gold comes from <see cref="PureMetal.GoldGrams"/>, not from the hallmark passed to
+    /// the maths.</b> That is the composition under test: <see cref="ValuationMath.Scrap"/> used to
+    /// derive the figure itself from the purity, which converted a 925 mark just as readily as a 916
+    /// one and reported silver's weight in a field named <c>PureGoldGrams</c>. Pinning the pair here
+    /// means a future signature change cannot quietly reintroduce it.
+    /// </remarks>
+    private static ValuationResult Scrap(Karat purity, decimal grams, decimal payableFineness, decimal gramRate) =>
+        ValuationMath.Scrap(grams, payableFineness, gramRate, PureMetal.GoldGrams(purity, grams));
+
     [Fact]
-    public void Metal_PricesOnThePayableFineness()
+    public void Scrap_PricesOnThePayableFineness()
     {
         // 10 g of 22K bought at 890‰ → 8.9 g payable × 4000 = 35,600, i.e. 3,560/g.
-        var result = ValuationMath.Metal(Karat.Karat22, grams: 10m, payableFineness: 0.890m, GramRate);
+        var result = Scrap(Karat.Karat22, grams: 10m, payableFineness: 0.890m, GramRate);
 
         Assert.Equal(3560m, result.UnitPrice);
         Assert.Equal(35600m, result.Amount);
     }
 
     [Fact]
-    public void Metal_BooksStockOnTheNominalFineness()
+    public void Scrap_BooksStockOnTheNominalFineness()
     {
         // Same purchase: 10 g of 22K really is 9.16 g of fine gold, whatever was paid for it.
-        var result = ValuationMath.Metal(Karat.Karat22, grams: 10m, payableFineness: 0.890m, GramRate);
+        var result = Scrap(Karat.Karat22, grams: 10m, payableFineness: 0.890m, GramRate);
 
         Assert.Equal(9.16m, result.PureGoldGrams);
     }
 
     [Fact]
-    public void Metal_AtNominalFineness_PaysForEveryGramItBooks()
+    public void Scrap_AtNominalFineness_PaysForEveryGramItBooks()
     {
         // Bullion is assayed, so a bar is bought at its hallmark — payable and nominal coincide.
-        var result = ValuationMath.Metal(Karat.Karat24, grams: 5m, payableFineness: 0.999m, GramRate);
+        var result = Scrap(Karat.Karat24, grams: 5m, payableFineness: 0.999m, GramRate);
 
         Assert.Equal(4.995m, result.PureGoldGrams);
         Assert.Equal(4.995m * GramRate, result.Amount);
     }
 
     [Fact]
-    public void Metal_PayingUnderTheHallmark_IsTheShopsMargin()
+    public void Scrap_PayingUnderTheHallmark_IsTheShopsMargin()
     {
-        var nominal = ValuationMath.Metal(Karat.Karat22, 100m, KaratFineness.Karat22Fineness, GramRate);
-        var discounted = ValuationMath.Metal(Karat.Karat22, 100m, 0.890m, GramRate);
+        var nominal = Scrap(Karat.Karat22, 100m, KaratFineness.Karat22Fineness, GramRate);
+        var discounted = Scrap(Karat.Karat22, 100m, 0.890m, GramRate);
 
         // Same metal in the drawer either way…
         Assert.Equal(nominal.PureGoldGrams, discounted.PureGoldGrams);
@@ -62,28 +75,51 @@ public class ValuationMathTests
     }
 
     [Fact]
-    public void Metal_ReportsTheRateItUsed()
+    public void Scrap_ReportsTheRateItUsed()
     {
-        Assert.Equal(GramRate, ValuationMath.Metal(Karat.Karat22, 10m, 0.890m, GramRate).RateUsed);
+        Assert.Equal(GramRate, Scrap(Karat.Karat22, 10m, 0.890m, GramRate).RateUsed);
     }
 
     [Fact]
-    public void Metal_OfNothing_IsWorthNothing()
+    public void Scrap_OfNothing_IsWorthNothing()
     {
-        var result = ValuationMath.Metal(Karat.Karat22, grams: 0m, payableFineness: 0.890m, GramRate);
+        var result = Scrap(Karat.Karat22, grams: 0m, payableFineness: 0.890m, GramRate);
 
         Assert.Equal(0m, result.Amount);
         Assert.Equal(0m, result.PureGoldGrams);
     }
 
     [Fact]
-    public void Metal_PricesSilverOffTheSilverRate()
+    public void Scrap_PricesSilverOffTheSilverRate()
     {
         // The caller passes whichever metal's gram rate applies; the maths does not care which.
-        var result = ValuationMath.Metal(Karat.Silver925, grams: 100m, payableFineness: 0.900m, gramRate: 40m);
+        var result = Scrap(Karat.Silver925, grams: 100m, payableFineness: 0.900m, gramRate: 40m);
 
         Assert.Equal(3600m, result.Amount);
-        Assert.Equal(92.5m, result.PureGoldGrams);
+    }
+
+    [Fact]
+    public void Scrap_Silver_CarriesNoGold()
+    {
+        // 100 g of 925 is 92.5 g of fine SILVER. Booked as gold — which is what happened while the
+        // maths derived the figure from the hallmark — every silver purchase grew the shop's has
+        // position, and the fiş, the sale list and SalesSummaryDto.PureGoldOut all agreed on a number
+        // no metal backed. The silver figure is the drawer's own, from PureMetal.SilverOf.
+        var result = Scrap(Karat.Silver925, grams: 100m, payableFineness: 0.900m, gramRate: 40m);
+
+        Assert.Equal(0m, result.PureGoldGrams);
+    }
+
+    [Fact]
+    public void Scrap_Silver_BooksTheSameGoldWithOrWithoutAQuote()
+    {
+        // The two halves of ValueScrapAsync: an unquoted line hands back PureMetal's figure directly,
+        // a quoted one hands it to the maths. Both must be the same, or a request answers differently
+        // depending on whether the rate feed happened to be up when it arrived.
+        var quoted = Scrap(Karat.Silver925, grams: 100m, payableFineness: 0.900m, gramRate: 40m);
+        var unquoted = ValuationResult.Unquoted(PureMetal.GoldGrams(Karat.Silver925, 100m));
+
+        Assert.Equal(unquoted.PureGoldGrams, quoted.PureGoldGrams);
     }
 
     /// <summary>The provider's bid for an eski çeyrek in the 2026-05-22 capture.</summary>
@@ -201,7 +237,7 @@ public class ValuationMathTests
     {
         // A line's amount is what gets posted to a drawer and a ledger; it cannot carry fractions of
         // a kuruş into a sum that has to balance.
-        var result = ValuationMath.Metal(Karat.Karat22, grams: 3.33m, payableFineness: 0.8905m, gramRate: 4123.77m);
+        var result = Scrap(Karat.Karat22, grams: 3.33m, payableFineness: 0.8905m, gramRate: 4123.77m);
 
         Assert.Equal(Math.Round(result.Amount!.Value, 2), result.Amount);
         Assert.Equal(Math.Round(result.UnitPrice!.Value, 2), result.UnitPrice);
@@ -213,7 +249,7 @@ public class ValuationMathTests
         // The operator sees and can overwrite the unit price, so the line has to read as
         // price × quantity. Deriving the amount from an unrounded intermediate instead would print a
         // line whose own arithmetic does not check out.
-        var result = ValuationMath.Metal(Karat.Karat22, grams: 7.77m, payableFineness: 0.8905m, gramRate: 4123.77m);
+        var result = Scrap(Karat.Karat22, grams: 7.77m, payableFineness: 0.8905m, gramRate: 4123.77m);
 
         Assert.Equal(Math.Round(result.UnitPrice!.Value * 7.77m, 2), result.Amount);
     }
@@ -237,7 +273,7 @@ public class ValuationMathTests
         // here 0.930 against a metal quote of 74.20 — which is a discount that belongs to alloy of
         // unknown provenance, not to a stamped bar.
         var bar = ValuationMath.SilverBullion(grams: 1000m, gramRate: 74.20m);
-        var asScrap = ValuationMath.Metal(Karat.Silver999, grams: 1000m, payableFineness: 0.930m, gramRate: 74.20m);
+        var asScrap = Scrap(Karat.Silver999, grams: 1000m, payableFineness: 0.930m, gramRate: 74.20m);
 
         Assert.True(bar.Amount > asScrap.Amount);
         // The bar pays the full 74,20 a gram; hurda pays 69,01 (the milyem, rounded to the kuruş the
@@ -286,7 +322,7 @@ public class ValuationMathTests
         // Same 22 karat, same gram, two different things. Scrap carries the shop's milyem — it has to
         // be assayed and melted; an assayed bar does not. Collapsing the two is what the split fixes.
         var bar = ValuationMath.Bullion(Karat.Karat22, grams: 1m, barGramRate: 7102.00m);
-        var scrap = ValuationMath.Metal(Karat.Karat22, grams: 1m, payableFineness: 0.890m, gramRate: 7099.14m);
+        var scrap = Scrap(Karat.Karat22, grams: 1m, payableFineness: 0.890m, gramRate: 7099.14m);
 
         Assert.True(bar.UnitPrice > scrap.UnitPrice);
     }

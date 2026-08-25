@@ -7,6 +7,7 @@ import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { formatFineGrams, formatMoney, SettlementPipe } from '@shared/money';
 import { LoadError, PageHeader, whatsappUrl } from '@shared/ui';
 import { isPricedAtPar, ValuableNamer } from '@shared/valuables/valuable';
@@ -93,7 +94,7 @@ export class SaleDetail {
     stream: ({ params }) => this.api.getSaleById(params.id),
   });
 
-  protected readonly sale = computed(() => this.resource.value() ?? null);
+  protected readonly sale = valueOr(this.resource, null);
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
 

@@ -11,6 +11,7 @@ import type {
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { formatPhone } from '@shared/phone';
@@ -106,7 +107,7 @@ export class CustomerFormDialog {
     computation: (card, previous) => (!this.visible() && previous ? previous.value : card),
   });
 
-  protected readonly tags = computed(() => this.tagsResource.value() ?? []);
+  protected readonly tags = valueOr(this.tagsResource, []);
 
   protected readonly typeOptions = computed(() =>
     (['Individual', 'Corporate'] as const).map((value) => ({

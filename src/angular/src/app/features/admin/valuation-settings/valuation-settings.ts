@@ -5,6 +5,7 @@ import type { CoinMarginDto, ScrapRateDto } from '@core/api/models';
 import { ValuationSettingsService } from '@core/api/valuation-settings/valuation-settings.service';
 import { injectT } from '@core/i18n';
 import { runBusy, ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { LoadError, PageHeader } from '@shared/ui';
 import { getKaratFinenessMark, getKaratLabel } from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
@@ -46,6 +47,16 @@ export class ValuationSettings {
     stream: () => this.api.getValuationSettings(),
   });
 
+  /**
+   * The server's answer, or nothing while it loads or after it fails.
+   *
+   * Through `valueOr` rather than `resource.value()?.…`: an errored resource throws from `value()`,
+   * so the optional chain never runs. These two feed `linkedSignal`s that re-run on every reload,
+   * which is exactly when a failure arrives — and the throw would land in change detection and take
+   * the page down instead of showing the error panel `isError` is here for.
+   */
+  private readonly settings = valueOr(this.resource, undefined);
+
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
 
@@ -61,11 +72,11 @@ export class ValuationSettings {
    * keystroke, and mutating the resource value in place would make "discard and reload" impossible.
    */
   protected readonly scrapRates = linkedSignal<ScrapRateDto[]>(() =>
-    (this.resource.value()?.scrapRates ?? []).map((r) => ({ ...r })),
+    (this.settings()?.scrapRates ?? []).map((r) => ({ ...r })),
   );
 
   protected readonly coinMargins = linkedSignal<CoinMarginDto[]>(() =>
-    (this.resource.value()?.coinMargins ?? []).map((m) => ({ ...m })),
+    (this.settings()?.coinMargins ?? []).map((m) => ({ ...m })),
   );
 
   /**

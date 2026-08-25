@@ -470,11 +470,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             {
                 var product = products[productId];
 
-                // Physics, from the product's own karat and net weight — never from the client.
-                var pureGold =
-                    product.Purity is { } purity && product.NetWeight is { } net ? PureMetal.Grams(purity, net) : 0m;
-
-                items.Add(SaleDocumentItem.ForProduct(product, input.UnitPrice, pureGold));
+                // Physics, from the product's own metal, karat and net weight — never from the
+                // client, and never from the karat alone: a silver mark converts just as happily and
+                // would book the bracelet's 46 g into the shop's gold position. PureMetal answers it
+                // for a product exactly as it does for a drawer line.
+                items.Add(SaleDocumentItem.ForProduct(product, input.UnitPrice, PureMetal.GoldOf(product)));
                 continue;
             }
 

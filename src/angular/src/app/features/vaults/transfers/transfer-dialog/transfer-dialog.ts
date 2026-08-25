@@ -22,6 +22,7 @@ import type {
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
@@ -97,7 +98,7 @@ export class TransferDialog {
     stream: () => this.vaults.getVaultOptions(),
   });
 
-  private readonly allVaults = computed<VaultOptionDto[]>(() => this.options.value() ?? []);
+  private readonly allVaults = valueOr<VaultOptionDto[], VaultOptionDto[]>(this.options, []);
 
   /** Value can only leave a drawer this user works. */
   protected readonly sourceOptions = computed(() =>

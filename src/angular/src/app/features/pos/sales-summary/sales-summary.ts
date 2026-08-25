@@ -6,6 +6,7 @@ import { SalesService } from '@core/api/sales/sales.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
+import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { LoadError, PageHeader, StatCard } from '@shared/ui';
@@ -71,7 +72,7 @@ export class SalesSummary {
    * someone else's takings.
    */
   protected readonly vaultOptions = computed(() =>
-    (this.vaultResource.value() ?? []).map((v) => ({ value: v.id, label: v.name })),
+    valueOr(this.vaultResource, [])().map((v) => ({ value: v.id, label: v.name })),
   );
 
   private readonly resource = rxResource({
@@ -84,7 +85,7 @@ export class SalesSummary {
       } satisfies GetSummaryParams),
   });
 
-  protected readonly summary = computed(() => this.resource.value() ?? null);
+  protected readonly summary = valueOr(this.resource, null);
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
 

@@ -91,6 +91,18 @@ export class AiStudioInspirations {
   protected readonly directions = this.directionCatalog.directions;
   protected readonly directionsError = this.directionCatalog.error;
 
+  /**
+   * The retry that goes with {@link directionsError}.
+   *
+   * Re-exposed rather than reaching {@link directionCatalog} from the template: Angular 22 templates
+   * see only `protected` and `public` members, so `(retry)="directionCatalog.reload()"` compiled
+   * under `ng serve` and failed the production build outright — the one build nobody runs while
+   * writing a template. Same shape as `directions` and `directionsError` above.
+   */
+  protected reloadDirections(): void {
+    this.directionCatalog.reload();
+  }
+
   // A factory, not a constant — `clear` hands the result straight to the model.
   private static filterDefaults() {
     return {

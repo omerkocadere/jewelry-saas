@@ -14,6 +14,7 @@ import type {
 import { injectT } from '@core/i18n';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe } from '@shared/money';
 import { PhonePipe } from '@shared/phone';
@@ -109,7 +110,7 @@ export class CustomerList {
     stream: () => this.tagsApi.getCustomerTags(),
   });
 
-  protected readonly tags = computed(() => this.tagsResource.value() ?? []);
+  protected readonly tags = valueOr(this.tagsResource, []);
 
   protected readonly typeOptions = computed(() =>
     (['Individual', 'Corporate'] as const).map((value) => ({

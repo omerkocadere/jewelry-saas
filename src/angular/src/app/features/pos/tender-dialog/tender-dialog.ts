@@ -19,6 +19,7 @@ import type {
   TenderKind,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { valueOr } from '@core/utils/resource-value';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
@@ -195,10 +196,19 @@ export class TenderDialog {
     stream: () => this.bankAccounts.getBankAccounts(),
   });
 
+  /**
+   * The shop's usable accounts, or nothing at all when the list could not be fetched.
+   *
+   * Read through `valueOr`, not `value() ?? []`: an errored resource throws from `value()`, and a
+   * throw here happens inside change detection — so a failed `/api/BankAccounts` aborted the render
+   * of the whole POS screen, mid-sale, instead of leaving one select empty.
+   */
+  private readonly accountList = valueOr<BankAccountDto[], BankAccountDto[]>(this.accounts, []);
+
   protected readonly accountOptions = computed(() =>
-    (this.accounts.value() ?? [])
-      .filter((a: BankAccountDto) => a.isActive)
-      .map((a: BankAccountDto) => ({ value: a.id, label: a.name })),
+    this.accountList()
+      .filter((a) => a.isActive)
+      .map((a) => ({ value: a.id, label: a.name })),
   );
 
   private addLine(): undefined {

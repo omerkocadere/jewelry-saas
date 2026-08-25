@@ -200,7 +200,20 @@ export class TableState<TDto> {
   /** Set by `connectSource`. `debounced()` resolves its first value immediately, so the initial
    * load carries a pre-seeded form's values rather than waiting out the debounce. */
   readonly #debouncedCriteria = signal<Resource<Record<string, unknown>> | null>(null);
-  readonly #debouncedValues = computed(() => this.#debouncedCriteria()?.value() ?? {});
+  /**
+   * The debounced criteria, or nothing before {@link connectSource} has run.
+   *
+   * <p>Guarded on `hasValue()` rather than `value() ?? {}`. `debounced()` wraps a plain signal with
+   * no loader behind it, so it cannot reach the error state and the fallback would in fact be
+   * reachable here — but that is a fact about one Angular helper, not about `Resource`, and the
+   * field is typed as the latter. Reading it the way every other resource in the app is read costs
+   * nothing and spares the next reader from having to know the exception.</p>
+   */
+  readonly #debouncedValues = computed(() => {
+    const criteria = this.#debouncedCriteria();
+
+    return criteria?.hasValue() ? criteria.value() : {};
+  });
 
   /** So FilterPanel can name the threshold in its message. Read off the source rather than copied
    *  out of it, so the two cannot disagree. */

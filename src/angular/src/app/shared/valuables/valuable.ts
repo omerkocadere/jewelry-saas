@@ -10,7 +10,7 @@ import type {
   ValuableKind,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { formatGrams, formatMoney } from '@shared/money';
+import { formatGrams, formatMoney, isMetalUnit } from '@shared/money';
 import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
 
 /**
@@ -406,8 +406,16 @@ export class ValuableNamer {
    * çeyrek, or "12.400 adet" over the till, and neither looks wrong enough to be noticed.
    */
   quantity(asset: ValuableRef, quantity: number): string {
-    if (asset.kind === 'Cash') {
-      return formatMoney(quantity, this.locale, asset.currency ?? 'TRY');
+    const unit = asset.currency ?? 'TRY';
+
+    // A cash reference carries a money unit and never a metal one — `ValuableRef.IsValid` refuses
+    // anything else and the picker offers only currencies. The guard is here because the generated
+    // `SettlementUnit` spans both, and `Intl` answers a metal unit with a `RangeError` thrown while
+    // the formatter is being *constructed* — inside change detection, so it takes the view down
+    // rather than the cell. One branch, and the whole failure mode is gone; a metal unit that
+    // somehow reached here falls through to grams, which is what it is.
+    if (asset.kind === 'Cash' && !isMetalUnit(unit)) {
+      return formatMoney(quantity, this.locale, unit);
     }
 
     if (isCountedInPieces(asset.kind)) {

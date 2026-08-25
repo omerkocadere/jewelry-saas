@@ -8,6 +8,7 @@ import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state/session.store';
 import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { GramPipe } from '@shared/money';
 import { LoadError, PageHeader } from '@shared/ui';
 import { ValuableNamer } from '@shared/valuables/valuable';
@@ -63,7 +64,7 @@ export class TransferDetail {
     stream: () => this.vaults.getVaultOptions(),
   });
 
-  protected readonly transfer = computed<VaultTransferDto | undefined>(() => this.resource.value());
+  protected readonly transfer = valueOr<VaultTransferDto, undefined>(this.resource, undefined);
 
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
@@ -82,7 +83,7 @@ export class TransferDetail {
     if (!transfer) return false;
     if (this.session.isAnyAdmin()) return true;
 
-    return (this.vaultOptions.value() ?? []).some(
+    return valueOr(this.vaultOptions, [])().some(
       (v) => v.id === transfer.targetVaultId && v.isAssigned,
     );
   });

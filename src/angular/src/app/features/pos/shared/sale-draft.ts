@@ -188,17 +188,61 @@ function sum(values: number[]): number {
 }
 
 /**
+ * Moves the decimal point by `places`, through the number's own decimal spelling.
+ *
+ * <p><b>Not `value * 10 ** places`.</b> That multiplication is where binary floating point loses
+ * the boundary: `2.345 * 100` is `234.49999999999997`, so `Math.round` sees a number just under the
+ * half and rounds down, while the backend's `decimal` sees exactly `234.5` and rounds up. Going via
+ * `toString()` asks JavaScript for the shortest decimal that round-trips — "2.345" — and re-parses
+ * "2.345e2", which lands on exactly 234.5. That is the same figure C#'s `decimal` is working with,
+ * which is the whole point.</p>
+ *
+ * <p>The exponent is folded rather than appended: a value already in exponential form stringifies as
+ * `"1e-7"`, and `"1e-7e2"` parses to `NaN`.</p>
+ */
+function shiftPoint(value: number, places: number): number {
+  const [mantissa, exponent = '0'] = value.toString().split('e');
+
+  return Number(`${mantissa}e${Number(exponent) + places}`);
+}
+
+/**
+ * `decimals` places, halves away from zero — the same rule `Math.Round(…, MidpointRounding.AwayFromZero)`
+ * applies on the backend.
+ *
+ * <p>`Math.round` alone rounds halves toward +∞, which agrees with away-from-zero on positives and
+ * disagrees on every negative one: it turns −2.345 into −2.34 where the backend gives −2.35. The
+ * basket is full of negatives — `currentAccountAmount` is negative on every purchase fiş, which is
+ * the whole hurda side of the counter — so the sign is folded out first and back in after.</p>
+ */
+function roundHalfAwayFromZero(value: number, decimals: number): number {
+  if (!Number.isFinite(value)) return value;
+
+  const shifted = shiftPoint(value, decimals);
+  const rounded = shifted < 0 ? -Math.round(-shifted) : Math.round(shifted);
+
+  return shiftPoint(rounded, -decimals);
+}
+
+/**
  * Two decimals, away from zero — the same rule the backend rounds by.
  *
  * Without it a basket of three lines drifts by a kuruş against the fiş it produces, and the seller
  * watches "kalan 0,01" refuse to close a sale that is paid in full.
+ *
+ * <p>This used to be `Math.round((value + Number.EPSILON) * 100) / 100`, which mirrored the backend
+ * on neither half of its claim. `Number.EPSILON` is 2.2e-16 — below the gap between adjacent doubles
+ * for any value above about 1 — so adding it to a price changes nothing at all, and the multiply it
+ * was meant to protect still lost the boundary. And `Math.round` rounds negatives the wrong way
+ * outright. A purchase fiş residual of −2,345 read −2,34 under the seller's thumb and was written as
+ * −2,35 by the fiş.</p>
  *
  * Exported for {@link ./vault-stock}, which subtracts basket quantities from drawer balances and
  * needs the identical rule: every quantity the backend stores is `(18,2)` or `(9,2)`, so a remainder
  * left at 7.100000000000001 would refuse a line for 7,10 that the drawer can cover exactly.
  */
 export function round(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+  return roundHalfAwayFromZero(value, 2);
 }
 
 /**
@@ -209,11 +253,14 @@ export function round(value: number): number {
  * own figure from the same money and the same rate. A raw division here rounds differently at the
  * third decimal, so the preview and the fiş disagree about a debt the customer just agreed to.</p>
  *
+ * <p>Signed, exactly as `FineGramsOf` is: a residual the shop owes stays negative through the
+ * conversion. That is the direction {@link round} used to get wrong — see its note.</p>
+ *
  * <p>Beside {@link round} because it is the same kind of rule: mirror the backend's arithmetic
  * exactly, in the one place that is allowed to know it.</p>
  */
 export function fineGramsOf(money: number, gramRate: number): number {
-  return Math.round((money / gramRate + Number.EPSILON) * 1000) / 1000;
+  return roundHalfAwayFromZero(money / gramRate, 3);
 }
 
 /** The buttons the tender basket offers, in the order the jeweler listed them on the call. */

@@ -29,6 +29,11 @@ public class WorkedExampleTests
     private static decimal CeyrekPureGold =>
         GoldCoinCatalog.All.Single(c => c.Code == GoldCoinCatalog.CeyrekYeni).PureGoldGrams;
 
+    /// <summary>A scrap line, composed the way <c>ValuationService.ValueScrapAsync</c> composes it.</summary>
+    /// <remarks>The fine gold comes from <see cref="PureMetal.GoldGrams"/> — see <c>ValuationMathTests.Scrap</c>.</remarks>
+    private static ValuationResult Scrap(Karat purity, decimal grams, decimal payableFineness, decimal gramRate) =>
+        ValuationMath.Scrap(grams, payableFineness, gramRate, PureMetal.GoldGrams(purity, grams));
+
     [Fact]
     public void TwoCeyrek_PriceOffTheMarketQuote_AndBookTheirFullMetal()
     {
@@ -45,7 +50,7 @@ public class WorkedExampleTests
     [Fact]
     public void ScrapChain_IsPaidAt890_AndBookedAt916()
     {
-        var tender = ValuationMath.Metal(Karat.Karat22, grams: 28.25m, ScrapBuyFineness, GoldGramRate);
+        var tender = Scrap(Karat.Karat22, grams: 28.25m, ScrapBuyFineness, GoldGramRate);
 
         Assert.Equal(3560.00m, tender.UnitPrice);
         Assert.Equal(100_570.00m, tender.Amount);
@@ -55,8 +60,8 @@ public class WorkedExampleTests
     [Fact]
     public void TheMilyemSpread_IsTheShopsMarginOnTheChain()
     {
-        var paid = ValuationMath.Metal(Karat.Karat22, 28.25m, ScrapBuyFineness, GoldGramRate);
-        var atHallmark = ValuationMath.Metal(Karat.Karat22, 28.25m, KaratFineness.Karat22Fineness, GoldGramRate);
+        var paid = Scrap(Karat.Karat22, 28.25m, ScrapBuyFineness, GoldGramRate);
+        var atHallmark = Scrap(Karat.Karat22, 28.25m, KaratFineness.Karat22Fineness, GoldGramRate);
 
         // Same 25.877 g into the drawer either way; 2,938 TL less out of it.
         Assert.Equal(paid.PureGoldGrams, atHallmark.PureGoldGrams);
@@ -71,7 +76,7 @@ public class WorkedExampleTests
         const decimal card = 25_000m;
 
         var coins = ValuationMath.Coin(CeyrekPureGold, 2m, CeyrekBid, CeyrekBuyMargin, ValuationSide.Buy);
-        var scrap = ValuationMath.Metal(Karat.Karat22, 28.25m, ScrapBuyFineness, GoldGramRate);
+        var scrap = Scrap(Karat.Karat22, 28.25m, ScrapBuyFineness, GoldGramRate);
 
         var collected = cash + card + coins.Amount!.Value + scrap.Amount!.Value;
         var pureGoldIn = coins.PureGoldGrams + scrap.PureGoldGrams;

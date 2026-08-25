@@ -1,7 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
-  computed,
   contentChild,
   input,
   linkedSignal,
@@ -15,6 +14,7 @@ import { FormsModule } from '@angular/forms';
 import type { FormValueControl } from '@angular/forms/signals';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { catchError, Observable, of } from 'rxjs';
+import { valueOr } from '@core/utils/resource-value';
 
 export interface EntitySearchResult {
   id: number;
@@ -73,7 +73,7 @@ export class EntityAutocomplete implements FormValueControl<number | null> {
       this.searchFn()(params).pipe(catchError(() => of<EntitySearchResult[]>([]))),
   });
 
-  protected readonly suggestions = computed(() => this.searchResource.value() ?? []);
+  protected readonly suggestions = valueOr(this.searchResource, []);
 
   protected search(event: AutoCompleteCompleteEvent): void {
     this.query.set(event.query.trim() || undefined);

@@ -5,6 +5,7 @@ import { CustomerTagsService } from '@core/api/customer-tags/customer-tags.servi
 import type { CustomerTagDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
@@ -53,7 +54,7 @@ export class CustomerTags {
     stream: () => this.api.getCustomerTags(),
   });
 
-  protected readonly tags = computed(() => this.resource.value() ?? []);
+  protected readonly tags = valueOr(this.resource, []);
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
 

@@ -77,32 +77,16 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
 
         // Only for the page in hand. Ageing needs every movement behind a balance, and a tenant-wide
         // fetch would drag years of ledger through memory to draw fifty rows. Skipped outright on an
-        // empty page: there is nothing to age, and the query would be a round trip for no rows.
+        // empty page — a search that matched nobody, or a debtor filter on a shop with none, which is
+        // the commonest empty state this screen has: there is nothing to age, and the query would be
+        // a round trip for a predicate that can never match.
         var accountIds = page.Items.Select(r => r.AccountId).ToList();
-
-        var movements = await context
-            .CurrentAccountEntries.AsNoTracking()
-            .Where(e => accountIds.Contains(e.CurrentAccountId) && e.Unit == agedUnit)
-            .Select(e => new
-            {
-                e.CurrentAccountId,
-                e.OccurredAt,
-                e.Amount,
-            })
-            .ToListAsync(cancellationToken);
-
         var today = timeProvider.GetUtcToday();
 
-        var agingByAccount = movements
-            .GroupBy(m => m.CurrentAccountId)
-            .ToDictionary(
-                g => g.Key,
-                g =>
-                    CurrentAccountAging.Age(
-                        g.Select(m => new LedgerMovement(DateOnly.FromDateTime(m.OccurredAt.UtcDateTime), m.Amount)),
-                        today
-                    )
-            );
+        Dictionary<int, AgingBuckets> agingByAccount =
+            accountIds.Count == 0
+                ? []
+                : await AgeByAccountAsync(accountIds, agedUnit, today, cancellationToken);
 
         return Result.Success(
             page.Map(r =>
@@ -128,5 +112,36 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
                 );
             })
         );
+    }
+
+    /// <summary>Every movement behind the page's balances, bucketed by age, one account at a time.</summary>
+    private async Task<Dictionary<int, AgingBuckets>> AgeByAccountAsync(
+        List<int> accountIds,
+        SettlementUnit agedUnit,
+        DateOnly today,
+        CancellationToken cancellationToken
+    )
+    {
+        var movements = await context
+            .CurrentAccountEntries.AsNoTracking()
+            .Where(e => accountIds.Contains(e.CurrentAccountId) && e.Unit == agedUnit)
+            .Select(e => new
+            {
+                e.CurrentAccountId,
+                e.OccurredAt,
+                e.Amount,
+            })
+            .ToListAsync(cancellationToken);
+
+        return movements
+            .GroupBy(m => m.CurrentAccountId)
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                    CurrentAccountAging.Age(
+                        g.Select(m => new LedgerMovement(DateOnly.FromDateTime(m.OccurredAt.UtcDateTime), m.Amount)),
+                        today
+                    )
+            );
     }
 }
