@@ -314,10 +314,12 @@ export class AiStudio {
    * and that must not reset a source the user (or this default) already picked — losing it
    * mid-session would silently block the next Generate ({@link canGenerate} requires a source).
    *
-   * The id-keyed `source` alone does NOT provide that: Angular re-runs the computation when ANY
-   * tracked read changes, `product()` included. So the computation keeps `prev.value` while
-   * `prev.source` still equals the id, and reads the gallery through `untracked` — only a real id
-   * change (a different product) re-defaults.
+   * The id-keyed `source` alone does NOT provide that: Angular re-runs the computation whenever
+   * ANY tracked read changes, and `source` itself reads `product()`. What protects the pick is the
+   * `prev.source === id` check — while the id is unchanged the stored value is returned and the
+   * default is never recomputed. `defaultSourceImageId` reads the gallery through `untracked` only
+   * so the helper stays inert wherever it is called from ({@link startOver} included); it adds no
+   * reactive protection here.
    */
   protected readonly sourceImageId = linkedSignal<number | null, number | null>({
     source: () => this.product()?.id ?? null,
@@ -902,8 +904,9 @@ export class AiStudio {
     this.selectedFile.set(null);
     this.previewUrl.set(null);
     // Back to the default, never force-null: a single-photo product's auto-pick must survive Start
-    // Over (there is nothing else to choose), and a null that a later product patch silently
-    // resurrected gave the same user actions two different outcomes.
+    // Over — there is nothing else to choose, and under the linkedSignal a forced null would
+    // persist across every same-id product patch, leaving Generate disabled for the rest of the
+    // session with nothing on screen saying why.
     this.sourceImageId.set(this.defaultSourceImageId());
     this.variationCount.set(this.defaultVariationCount());
     this.userDirection.set('');

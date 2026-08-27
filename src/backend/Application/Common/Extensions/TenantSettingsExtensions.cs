@@ -10,8 +10,11 @@ public static class TenantSettingsExtensions
     /// set would otherwise hand back an arbitrary tenant's row.
     /// </summary>
     /// <remarks>
-    /// This read used to be hand-rolled at four call sites in three shapes — one of them a
-    /// <c>SingleAsync</c> that threw on a missing settings row. One spelling now, the defensive one.
+    /// This read used to be hand-rolled at three call sites in two shapes — two of them a
+    /// <c>SingleAsync</c> that threw on a missing settings row. One spelling for the single-value
+    /// read now, the defensive one. <c>GetTenantSettingsQuery</c> still reads the column itself,
+    /// deliberately: it materialises the whole settings row in one query, and going through this
+    /// helper there would buy a second round-trip for nothing.
     /// </remarks>
     public static async Task<DisplayCurrency> GetPreferredCurrencyAsync(
         this IApplicationDbContext context,
