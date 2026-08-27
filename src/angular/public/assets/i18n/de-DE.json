@@ -1580,6 +1580,7 @@
   "salesSummary.net": "netto",
   "salesSummary.noTenders": "In diesem Zeitraum nichts vereinnahmt.",
   "salesSummary.onAccount": "Auf Rechnung",
+  "salesSummary.otherCurrencyNote": "{{count}} Beleg(e) in anderer Währung — nicht in den Geldsummen enthalten; die Grammsummen umfassen alle Belege.",
   "salesSummary.pureGoldNet": "Feingold (netto)",
   "salesSummary.subtitle": "Was die Kasse eingenommen hat, und womit",
   "salesSummary.tendersTotal": "Vereinnahmt",

@@ -54,16 +54,15 @@ public sealed record CustomerDto(
 /// Computed server-side from the same window the reminder list uses, so a card and the home-screen
 /// card can never disagree about how far away a birthday is.
 /// </param>
-public sealed record CustomerSpecialDateDto(
-    int Id,
-    SpecialDateKind Kind,
-    DateOnly Date,
-    string? Label,
-    int DaysUntil
-);
+public sealed record CustomerSpecialDateDto(int Id, SpecialDateKind Kind, DateOnly Date, string? Label, int DaysUntil);
 
 /// <summary>A measurement kept on a customer card — ring size, bracelet length.</summary>
-public sealed record CustomerMeasurementDto(int Id, CategoryMeasurementType MeasurementType, decimal Value, string? Note);
+public sealed record CustomerMeasurementDto(
+    int Id,
+    CategoryMeasurementType MeasurementType,
+    decimal Value,
+    string? Note
+);
 
 /// <summary>One recorded conversation.</summary>
 /// <param name="AuthorFullName">
@@ -81,11 +80,18 @@ public sealed record CustomerNoteDto(
 );
 
 /// <summary>A customer as the POS autocomplete needs them: enough to pick the right one, nothing more.</summary>
-/// <param name="TryBalance">
-/// The lira position, shown beside the name. A seller choosing a customer mid-sale needs to see that
-/// they already owe 40,000 <i>before</i> the goods leave the counter, not after.
+/// <param name="Balances">
+/// Every open balance, each in its own unit, shown beside the name. A seller choosing a customer
+/// mid-sale needs to see that they already owe 40,000 — or $1,500 — <i>before</i> the goods leave
+/// the counter, not after. This was a lira-only column once, and a USD-preferring shop's dollar
+/// debts were simply invisible in the search list.
 /// </param>
-public sealed record CustomerOptionDto(int Id, string FullName, string? PhoneNumber, decimal TryBalance);
+public sealed record CustomerOptionDto(
+    int Id,
+    string FullName,
+    string? PhoneNumber,
+    IReadOnlyList<CurrentAccountBalanceDto> Balances
+);
 
 /// <summary>
 /// The 360 view — what this customer has been worth, and where they stand.
@@ -94,10 +100,15 @@ public sealed record CustomerOptionDto(int Id, string FullName, string? PhoneNum
 /// Fine gold that left the shop to this customer, in grams. The figure a jeweler actually thinks in:
 /// lira totals across three years of gold prices do not compare, grams do.
 /// </param>
+/// <param name="Currency">
+/// The money <paramref name="TotalPurchases"/> is in — the tenant's preferred currency, which the
+/// sum was also filtered by. Named on the DTO so the label and the figure cannot disagree.
+/// </param>
 /// <param name="DocumentCount">Completed fişler. A cancelled one is not trade and is not counted.</param>
 public sealed record Customer360Dto(
     int CustomerId,
     string FullName,
+    DisplayCurrency Currency,
     decimal TotalPurchases,
     decimal PureGoldGramsBought,
     int DocumentCount,

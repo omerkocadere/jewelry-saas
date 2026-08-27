@@ -5,12 +5,15 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { DisplayCurrency } from './displayCurrency';
 import type { TenderTotalDto } from './tenderTotalDto';
 
 export interface SalesSummaryDto {
   from: string;
   to: string;
+  currency: DisplayCurrency;
   documentCount: number;
+  otherCurrencyDocumentCount: number;
   itemsTotal: number;
   tendersTotal: number;
   currentAccountAmount: number;

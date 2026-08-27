@@ -5,11 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { CurrentAccountBalanceDto } from './currentAccountBalanceDto';
 
 export interface CustomerOptionDto {
   id: number;
   fullName: string;
   /** @nullable */
   phoneNumber: string | null;
-  tryBalance: number;
+  balances: CurrentAccountBalanceDto[];
 }

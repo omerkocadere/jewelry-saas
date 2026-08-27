@@ -98,13 +98,24 @@
       </app-stat-card>
     </div>
 
+    <!-- The honest remainder: money totals cover one currency, and a day that also rang up in
+         another must say so rather than silently thin. The gram figures above span every document. -->
+    @if (s.otherCurrencyDocumentCount > 0) {
+      <p class="text-muted-color text-sm">
+        <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>
+        {{ t('salesSummary.otherCurrencyNote', { count: s.otherCurrencyDocumentCount }) }}
+      </p>
+    }
+
     <!-- The split the screen exists for. Card and transfer money is at the bank, not in the
          çekmece, so this is the only place those two totals appear at all. -->
     <section class="bg-content border-surface rounded-border flex flex-col gap-2 border p-4">
       <h2 class="text-lg font-semibold">{{ t('salesSummary.byTender') }}</h2>
 
       @for (tender of tenders(); track tender.tenderKind) {
-        <div class="border-surface flex items-start justify-between gap-3 border-b py-2 last:border-b-0">
+        <div
+          class="border-surface flex items-start justify-between gap-3 border-b py-2 last:border-b-0"
+        >
           <div class="min-w-0">
             <p class="truncate text-sm font-medium">
               {{ t('sale.tenderKind.' + tender.tenderKind) }}

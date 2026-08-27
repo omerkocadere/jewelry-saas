@@ -1580,6 +1580,7 @@
   "salesSummary.net": "net",
   "salesSummary.noTenders": "Bu aralıkta tahsilat yok.",
   "salesSummary.onAccount": "Cariye kalan",
+  "salesSummary.otherCurrencyNote": "Başka para biriminde {{count}} fiş var — tutar toplamlarına dahil değil; gram toplamları tüm fişleri kapsar.",
   "salesSummary.pureGoldNet": "Has altın (net)",
   "salesSummary.subtitle": "Kasada ne oluştu, hangi tahsilatla",
   "salesSummary.tendersTotal": "Tahsilat",

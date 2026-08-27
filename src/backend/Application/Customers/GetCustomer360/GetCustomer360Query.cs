@@ -10,12 +10,13 @@ namespace KuyumSmart.Application.Customers.GetCustomer360;
 /// The 360 header on a customer card: what this customer has been worth, and where they stand today.
 /// </summary>
 /// <param name="UpcomingDays">How far ahead the "yaklaşan tarihler" strip looks.</param>
-public sealed record GetCustomer360Query(int CustomerId, int UpcomingDays = 90)
-    : IQuery<Customer360Dto>,
-        ITenantScoped;
+public sealed record GetCustomer360Query(int CustomerId, int UpcomingDays = 90) : IQuery<Customer360Dto>, ITenantScoped;
 
-internal sealed class GetCustomer360QueryHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : IQueryHandler<GetCustomer360Query, Customer360Dto>
+internal sealed class GetCustomer360QueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider
+) : IQueryHandler<GetCustomer360Query, Customer360Dto>
 {
     public async Task<Result<Customer360Dto>> Handle(GetCustomer360Query request, CancellationToken cancellationToken)
     {
@@ -27,9 +28,11 @@ internal sealed class GetCustomer360QueryHandler(IApplicationDbContext context, 
                 c.Id,
                 c.FullName,
                 Balances = c.CurrentAccount!.Balances.Where(b => b.Balance != 0)
+                    .OrderBy(b => b.Unit)
                     .Select(b => new CurrentAccountBalanceDto(b.Unit, b.Balance))
                     .ToList(),
-                SpecialDates = c.SpecialDates.Select(d => new
+                SpecialDates = c
+                    .SpecialDates.Select(d => new
                     {
                         d.Id,
                         d.Kind,
@@ -47,16 +50,20 @@ internal sealed class GetCustomer360QueryHandler(IApplicationDbContext context, 
         // account, so a customer who always pays cash showed as never having bought anything — the
         // opposite of what a 360 is for. Cancelled fişler are excluded: a reversed sale is not trade.
         //
-        // TotalPurchases is summed across currencies. It is a rough "what has this customer been
-        // worth" figure, and a shop that rings up in two currencies gets a number in neither — which
-        // is why PureGoldGramsBought sits beside it and is the one a jeweler reads.
+        // TotalPurchases sums only documents in the tenant's preferred currency — the sales summary's
+        // own rule, for the same reason: a sum across currencies is a number in no unit, and stamping
+        // one currency's symbol on it made the wrong magnitude look authoritative. The DTO names the
+        // currency so the label cannot lie. Grams, the count and the last date still span every
+        // document — grams are one unit, and "how many times / how recently" has no currency.
+        var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+
         var trade = await context
             .SaleDocuments.AsNoTracking()
             .Where(d => d.CustomerId == request.CustomerId && d.Status == SaleDocumentStatus.Completed)
             .GroupBy(d => 1)
             .Select(g => new
             {
-                Total = g.Sum(d => d.ItemsTotal),
+                Total = g.Sum(d => d.Currency == currency ? d.ItemsTotal : 0m),
                 Count = g.Count(),
                 // What left the shop to them. PureGoldIn is metal they sold *to* the shop, which is
                 // the opposite trade and must not add to what they bought.
@@ -89,6 +96,7 @@ internal sealed class GetCustomer360QueryHandler(IApplicationDbContext context, 
             new Customer360Dto(
                 customer.Id,
                 customer.FullName,
+                currency,
                 totalPurchases,
                 pureGoldGrams,
                 documentCount,

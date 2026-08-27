@@ -1,16 +1,18 @@
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Domain.Customers;
-using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Customers.SearchCustomers;
 
 /// <summary>Type-ahead customer lookup for the counter.</summary>
 /// <remarks>
 /// Separate from <c>GetCustomersQuery</c> rather than a thin mode of it: this one runs on every
-/// keystroke while a customer waits, so it returns a handful of rows and one balance instead of tags,
-/// cities and a total count nobody is reading mid-sale.
+/// keystroke while a customer waits, so it returns a handful of rows and their open balances instead
+/// of tags, cities and a total count nobody is reading mid-sale.
 /// </remarks>
-public sealed record SearchCustomersQuery(string? Term, int Limit = 10) : IQuery<List<CustomerOptionDto>>, ITenantScoped;
+public sealed record SearchCustomersQuery(string? Term, int Limit = 10)
+    : IQuery<List<CustomerOptionDto>>,
+        ITenantScoped;
 
 internal sealed class SearchCustomersQueryHandler(IApplicationDbContext context)
     : IQueryHandler<SearchCustomersQuery, List<CustomerOptionDto>>
@@ -32,11 +34,13 @@ internal sealed class SearchCustomersQueryHandler(IApplicationDbContext context)
                 c.Id,
                 c.FullName,
                 c.PhoneNumber,
-                // Shown beside the name: a seller picking a customer mid-sale has to see that they
-                // already owe 40,000 before the goods leave the counter, not after.
-                c.CurrentAccount!.Balances.Where(b => b.Unit == SettlementUnit.TRY)
-                    .Select(b => b.Balance)
-                    .FirstOrDefault()
+                // Every open balance, not the lira one: a seller picking a customer mid-sale has to
+                // see what they already owe before the goods leave the counter — and a dollar debt
+                // hidden behind a TRY-only column is exactly what this list exists to prevent.
+                c.CurrentAccount!.Balances.Where(b => b.Balance != 0)
+                    .OrderBy(b => b.Unit)
+                    .Select(b => new CurrentAccountBalanceDto(b.Unit, b.Balance))
+                    .ToList()
             ))
             .ToListAsync(cancellationToken);
 

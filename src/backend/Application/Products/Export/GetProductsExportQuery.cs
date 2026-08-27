@@ -53,13 +53,7 @@ internal sealed class GetProductsExportQueryHandler(
 
         if (request.SoldPriceMin.HasValue || request.SoldPriceMax.HasValue)
         {
-            var displayCurrency = currentUser.TenantId.HasValue
-                ? await dbContext
-                    .TenantSettings.AsNoTracking()
-                    .Where(s => s.TenantId == currentUser.TenantId.Value)
-                    .Select(s => s.PreferredCurrency)
-                    .SingleAsync(cancellationToken)
-                : DisplayCurrency.TRY;
+            var displayCurrency = await dbContext.GetPreferredCurrencyAsync(currentUser, cancellationToken);
 
             var conversionRates = await exchangeRateService.GetConversionRatesAsync(displayCurrency, cancellationToken);
             var tryRate = conversionRates.GetValueOrDefault(DisplayCurrency.TRY);
@@ -137,10 +131,7 @@ internal sealed class GetProductsExportQueryHandler(
             (localizer["Export.CreatedAt"], r => r.Created),
             (localizer["Export.CreatedBy"], r => MarkDeleted(r.CreatedByFullName, r.CreatedByIsDeleted)),
             (localizer["Export.LastModified"], r => r.LastModified),
-            (
-                localizer["Export.LastModifiedBy"],
-                r => MarkDeleted(r.LastModifiedByFullName, r.LastModifiedByIsDeleted)
-            ),
+            (localizer["Export.LastModifiedBy"], r => MarkDeleted(r.LastModifiedByFullName, r.LastModifiedByIsDeleted)),
         ]);
 
         return [.. columns];
