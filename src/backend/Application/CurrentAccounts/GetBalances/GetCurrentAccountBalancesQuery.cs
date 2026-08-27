@@ -54,9 +54,7 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
         var page = await query
             // Biggest debt in the aged register first: this screen is a call list, and a call list
             // sorted by name buries the customer worth phoning.
-            .OrderByDescending(a =>
-                a.Balances.Where(b => b.Unit == agedUnit).Select(b => b.Balance).FirstOrDefault()
-            )
+            .OrderByDescending(a => a.Balances.Where(b => b.Unit == agedUnit).Select(b => b.Balance).FirstOrDefault())
             .ThenBy(a => a.Customer!.FullName)
             .AsNoTracking()
             .Select(a => new
@@ -69,6 +67,7 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
                 a.CreditLimitUnit,
                 Balances = a
                     .Balances.Where(b => b.Balance != 0)
+                    .OrderBy(b => b.Unit)
                     .Select(b => new CurrentAccountBalanceDto(b.Unit, b.Balance))
                     .ToList(),
                 LastMovementAt = a.Entries.Max(e => (DateTimeOffset?)e.OccurredAt),
@@ -84,9 +83,7 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
         var today = timeProvider.GetUtcToday();
 
         Dictionary<int, AgingBuckets> agingByAccount =
-            accountIds.Count == 0
-                ? []
-                : await AgeByAccountAsync(accountIds, agedUnit, today, cancellationToken);
+            accountIds.Count == 0 ? [] : await AgeByAccountAsync(accountIds, agedUnit, today, cancellationToken);
 
         return Result.Success(
             page.Map(r =>

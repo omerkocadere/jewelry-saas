@@ -113,14 +113,27 @@ public sealed record SaleDocumentDto(
 public sealed record TenderTotalDto(TenderKind TenderKind, int LineCount, decimal Amount, decimal Net);
 
 /// <summary>What a drawer took in over a period, and how.</summary>
+/// <param name="Currency">
+/// The money every figure below is in — the tenant's preferred currency, which the query also
+/// filtered the documents by. Summing fişler written in different currencies would add magnitudes
+/// that share no unit, so documents in another currency are not in these totals at all.
+/// </param>
+/// <param name="OtherCurrencyDocumentCount">
+/// Completed documents the money totals exclude because they are written in another currency. The
+/// screen shows this remainder rather than silently thinning the day; the fiş list still holds
+/// every document, and the gram columns span them all.
+/// </param>
 /// <param name="PureGoldIn">
-/// Fine gold the shop bought over the period. A jeweler reads this before the lira total: it is the
-/// position, and the lira is only what it cost.
+/// Fine gold the shop bought over the period — across EVERY document, whatever its currency: grams
+/// are one unit. A jeweler reads this before the lira total: it is the position, and the lira is
+/// only what it cost.
 /// </param>
 public sealed record SalesSummaryDto(
     DateOnly From,
     DateOnly To,
+    DisplayCurrency Currency,
     int DocumentCount,
+    int OtherCurrencyDocumentCount,
     decimal ItemsTotal,
     decimal TendersTotal,
     decimal CurrentAccountAmount,

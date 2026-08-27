@@ -17,8 +17,11 @@ namespace KuyumSmart.Application.Sales.GetSalesSummary;
 /// which is why <c>SaleDocuments</c> carries an index on <c>(VaultId, OccurredAt)</c>.</para>
 ///
 /// <para>Selects through <see cref="ISaleFilter"/> like the list and the export, so the three cannot
-/// disagree about which fişler a day holds — the summary totalling rows the list does not show is the
-/// one bug this screen must never have.</para>
+/// disagree about which fişler a day holds — with one deliberate narrowing: the <b>money</b> figures
+/// sum only documents in the tenant's preferred currency, because a sum across currencies is a
+/// number in no unit. Grams are one unit everywhere, so the gold position spans every document, and
+/// <c>OtherCurrencyDocumentCount</c> is the honest remainder the screen shows instead of silently
+/// thinning the day. The list still shows every document, each row in its own money.</para>
 /// </remarks>
 public sealed record GetSalesSummaryQuery : IQuery<SalesSummaryDto>, ITenantScoped, ISaleFilter
 {
@@ -48,10 +51,7 @@ internal sealed class GetSalesSummaryQueryHandler(
     TimeProvider timeProvider
 ) : IQueryHandler<GetSalesSummaryQuery, SalesSummaryDto>
 {
-    public async Task<Result<SalesSummaryDto>> Handle(
-        GetSalesSummaryQuery request,
-        CancellationToken cancellationToken
-    )
+    public async Task<Result<SalesSummaryDto>> Handle(GetSalesSummaryQuery request, CancellationToken cancellationToken)
     {
         var today = timeProvider.GetUtcToday();
         var from = request.From ?? today;
@@ -59,20 +59,31 @@ internal sealed class GetSalesSummaryQueryHandler(
 
         // Defaulted rather than left open: an omitted bound reads as "the day", and an unbounded
         // aggregate over every fiş the shop ever wrote is not what anyone asking meant.
-        var filter = request with { From = from, To = to };
+        var filter = request with
+        {
+            From = from,
+            To = to,
+        };
 
         var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
 
+        var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+
         var documents = context.SaleDocuments.AsNoTracking().ApplySaleFilters(filter, reachable);
 
+        // Money figures sum only documents in the preferred currency — a document keeps the currency
+        // its prices were agreed in forever, and adding lira and dollar magnitudes yields a number in
+        // no unit. Grams are one unit everywhere, so the gold position spans every document; the
+        // excluded ones are counted rather than vanished, and the screen says so.
         var totals = await documents
             .GroupBy(_ => 1)
             .Select(g => new
             {
-                DocumentCount = g.Count(),
-                ItemsTotal = g.Sum(d => d.ItemsTotal),
-                TendersTotal = g.Sum(d => d.TendersTotal),
-                CurrentAccountAmount = g.Sum(d => d.CurrentAccountAmount),
+                DocumentCount = g.Count(d => d.Currency == currency),
+                OtherCurrencyDocumentCount = g.Count(d => d.Currency != currency),
+                ItemsTotal = g.Sum(d => d.Currency == currency ? d.ItemsTotal : 0m),
+                TendersTotal = g.Sum(d => d.Currency == currency ? d.TendersTotal : 0m),
+                CurrentAccountAmount = g.Sum(d => d.Currency == currency ? d.CurrentAccountAmount : 0m),
                 PureGoldIn = g.Sum(d => d.PureGoldIn),
                 PureGoldOut = g.Sum(d => d.PureGoldOut),
             })
@@ -86,6 +97,7 @@ internal sealed class GetSalesSummaryQueryHandler(
         // whose Select calls a record constructor — it rewrites the aggregates as AsQueryable() calls
         // and gives up. The shape is mapped after materialisation instead.
         var byTender = await documents
+            .Where(d => d.Currency == currency)
             .SelectMany(d => d.Tenders)
             .GroupBy(t => t.TenderKind)
             .Select(g => new
@@ -106,7 +118,9 @@ internal sealed class GetSalesSummaryQueryHandler(
             new SalesSummaryDto(
                 from,
                 to,
+                currency,
                 totals?.DocumentCount ?? 0,
+                totals?.OtherCurrencyDocumentCount ?? 0,
                 totals?.ItemsTotal ?? 0m,
                 totals?.TendersTotal ?? 0m,
                 totals?.CurrentAccountAmount ?? 0m,

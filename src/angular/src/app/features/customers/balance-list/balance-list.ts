@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
 import { Router } from '@angular/router';
@@ -7,9 +7,11 @@ import { CurrentAccountsService } from '@core/api/current-accounts/current-accou
 import type {
   CustomerBalanceFilter,
   CustomerBalanceRowDto,
+  DisplayCurrency,
   GetBalancesParams,
   SettlementUnit,
 } from '@core/api/models';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
@@ -80,6 +82,7 @@ const defaults = (): BalanceFilters => ({
 export class BalanceList {
   private readonly api = inject(CurrentAccountsService);
   private readonly router = inject(Router);
+  private readonly lookup = inject(LookupData);
   protected readonly nav = inject(NavigationStore);
   protected readonly table = inject(TableState<CustomerBalanceRowDto>);
   protected readonly t = injectT();
@@ -92,8 +95,18 @@ export class BalanceList {
    * numbers mean, never which rows come back. Held outside {@link filters} so the panel's badge and
    * its Clear button count only what actually narrows the list, and so clearing the filters does not
    * throw away the register the user is reading. `params` reads it, which is all it takes to refetch.
+   *
+   * Seeded from the tenant's preferred currency, not a hard `'TRY'`: a USD-preferring shop's call
+   * list used to open sorted by an all-zero lira register. A linked signal, because the lookup may
+   * resolve after this screen is already up — but the reseed only lands while the value still
+   * equals the previous seed. Once the jeweler has picked a register themselves, a late lookup (or
+   * an admin saving a currency change) must not flip the columns under them.
    */
-  protected readonly agedUnit = signal<SettlementUnit>('TRY');
+  protected readonly agedUnit = linkedSignal<DisplayCurrency, SettlementUnit>({
+    source: this.lookup.preferredCurrency,
+    computation: (preferred, prev) =>
+      prev !== undefined && prev.value !== prev.source ? prev.value : preferred,
+  });
 
   protected readonly balanceTone = balanceToneClass;
 

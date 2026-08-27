@@ -1580,6 +1580,7 @@
   "salesSummary.net": "net",
   "salesSummary.noTenders": "Nothing taken in this period.",
   "salesSummary.onAccount": "On account",
+  "salesSummary.otherCurrencyNote": "{{count}} document(s) in another currency — excluded from the money totals; the gram totals cover every document.",
   "salesSummary.pureGoldNet": "Fine gold (net)",
   "salesSummary.subtitle": "What the drawer took, and how",
   "salesSummary.tendersTotal": "Taken",

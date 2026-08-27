@@ -32,6 +32,7 @@ internal sealed class GetCustomerCreditStandingQueryHandler(IApplicationDbContex
                 a.CreditLimit,
                 a.CreditLimitUnit,
                 a.Balances.Where(b => b.Balance != 0)
+                    .OrderBy(b => b.Unit)
                     .Select(b => new CurrentAccountBalanceDto(b.Unit, b.Balance))
                     .ToList()
             ))

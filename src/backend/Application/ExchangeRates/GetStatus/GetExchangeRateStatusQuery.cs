@@ -32,14 +32,7 @@ public partial class GetExchangeRateStatusQueryHandler(
         var now = timeProvider.GetUtcNow();
         var isSuperAdmin = currentUser.IsSuperAdmin;
 
-        var displayCurrency = currentUser.TenantId.HasValue
-            ? await dbContext
-                .TenantSettings.AsNoTracking()
-                .Where(s => s.TenantId == currentUser.TenantId.Value)
-                .Select(s => (DisplayCurrency?)s.PreferredCurrency)
-                .FirstOrDefaultAsync(cancellationToken)
-                ?? DisplayCurrency.TRY
-            : DisplayCurrency.TRY;
+        var displayCurrency = await dbContext.GetPreferredCurrencyAsync(currentUser, cancellationToken);
 
         // Resolved once here — reused in both the happy path and the error fallback.
         var (fiat1, fiat2) = FiatRates(displayCurrency);

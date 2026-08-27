@@ -82,14 +82,7 @@ internal sealed class GetProductsQueryHandler(
         // Fetch all rates at once — used for both price sorting and per-item enrichment.
         // Metal rates are already in the display currency (e.g. HAS_USD when display=USD).
         // Conversion rates are multipliers: sourcePrice × factor = displayPrice.
-        // PreferredCurrency is read fresh from the DB so currency changes take effect immediately.
-        var displayCurrency = currentUser.TenantId.HasValue
-            ? await context
-                .TenantSettings.AsNoTracking()
-                .Where(s => s.TenantId == currentUser.TenantId.Value)
-                .Select(s => s.PreferredCurrency)
-                .SingleAsync(cancellationToken)
-            : DisplayCurrency.TRY;
+        var displayCurrency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
 
         var metalRates = await exchangeRateService.GetMetalRatesAsync(displayCurrency, cancellationToken);
         var conversionRates = await exchangeRateService.GetConversionRatesAsync(displayCurrency, cancellationToken);
@@ -141,13 +134,7 @@ internal sealed class GetProductsQueryHandler(
             if (!conversionRatesAvailable)
                 return Result.Failure<PaginatedList<ProductSummaryDto>>(ExchangeRateErrors.ConversionRatesUnavailable);
 
-            var priceExpr = PriceSortExpression(
-                goldRate.Value,
-                silverRate.Value,
-                tryRateVal,
-                usdRateVal,
-                eurRateVal
-            );
+            var priceExpr = PriceSortExpression(goldRate.Value, silverRate.Value, tryRateVal, usdRateVal, eurRateVal);
 
             query = descending ? filteredQuery.OrderByDescending(priceExpr) : filteredQuery.OrderBy(priceExpr);
         }

@@ -131,7 +131,9 @@
           <div>
             <div class="text-muted-color text-sm">{{ t('customer.totalPurchases') }}</div>
             <div class="text-lg font-semibold tabular-nums">
-              {{ s.totalPurchases | settlement: 'TRY' }}
+              <!-- The unit comes off the DTO, never re-derived here: the backend filtered the sum
+                   to that currency, so the label and the figure cannot disagree. -->
+              {{ s.totalPurchases | settlement: s.currency }}
             </div>
           </div>
           <div>

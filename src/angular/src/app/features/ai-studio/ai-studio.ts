@@ -9,6 +9,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -305,8 +306,30 @@ export class AiStudio {
    * every change-detection check while the product hasn't resolved yet. */
   protected readonly productImages = computed(() => this.product()?.images ?? []);
 
-  /** Product mode: the picked gallery image that becomes the render source. */
-  protected readonly sourceImageId = signal<number | null>(null);
+  /**
+   * Product mode: the picked gallery image that becomes the render source. Auto-selects the sole
+   * photo when the product has exactly one — there is nothing to choose between, so the jeweler
+   * shouldn't have to tap it. Linking a rendered variation back into the gallery
+   * ({@link linkToProduct}) patches `product()` to a new object with more images but the SAME id,
+   * and that must not reset a source the user (or this default) already picked — losing it
+   * mid-session would silently block the next Generate ({@link canGenerate} requires a source).
+   *
+   * The id-keyed `source` alone does NOT provide that: Angular re-runs the computation when ANY
+   * tracked read changes, `product()` included. So the computation keeps `prev.value` while
+   * `prev.source` still equals the id, and reads the gallery through `untracked` — only a real id
+   * change (a different product) re-defaults.
+   */
+  protected readonly sourceImageId = linkedSignal<number | null, number | null>({
+    source: () => this.product()?.id ?? null,
+    computation: (id, prev) =>
+      prev !== undefined && prev.source === id ? prev.value : this.defaultSourceImageId(),
+  });
+
+  /** The gallery's own default: the sole photo when there is exactly one, else nothing. */
+  private defaultSourceImageId(): number | null {
+    const images = untracked(this.product)?.images ?? [];
+    return images.length === 1 ? images[0].id : null;
+  }
 
   protected readonly selectedProductImage = computed(
     () => this.product()?.images.find((img) => img.id === this.sourceImageId()) ?? null,
@@ -878,7 +901,10 @@ export class AiStudio {
     this.revokePreview();
     this.selectedFile.set(null);
     this.previewUrl.set(null);
-    this.sourceImageId.set(null);
+    // Back to the default, never force-null: a single-photo product's auto-pick must survive Start
+    // Over (there is nothing else to choose), and a null that a later product patch silently
+    // resurrected gave the same user actions two different outcomes.
+    this.sourceImageId.set(this.defaultSourceImageId());
     this.variationCount.set(this.defaultVariationCount());
     this.userDirection.set('');
   }

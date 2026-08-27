@@ -57,6 +57,7 @@ internal sealed class GetCustomersQueryHandler(IApplicationDbContext context)
                 // Only what is open. A settled customer shows no chips rather than a row of zeros —
                 // the list is scanned for who owes what.
                 c.CurrentAccount!.Balances.Where(b => b.Balance != 0)
+                    .OrderBy(b => b.Unit)
                     .Select(b => new CurrentAccountBalanceDto(b.Unit, b.Balance))
                     .ToList(),
                 c.CurrentAccount.Entries.Max(e => (DateTimeOffset?)e.OccurredAt)

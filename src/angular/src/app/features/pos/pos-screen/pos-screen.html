@@ -259,15 +259,17 @@
                         }}</span>
                       }
                     </span>
-                    <!-- A raw JS number until now — "12450.5", no separator, no kuruş, no symbol —
-                         and painted red whichever way the debt ran. It is a lira balance, so it says
-                         so, and the colour follows the app-wide rule: red is what they owe us. -->
-                    @if (match.tryBalance !== 0) {
-                      <span
-                        class="shrink-0 text-xs tabular-nums"
-                        [class]="balanceTone(match.tryBalance)"
-                      >
-                        {{ match.tryBalance | settlement: 'TRY' }}
+                    <!-- Every open balance, each in its own unit — a dollar debt must show beside
+                         the name as readily as a lira one. Colour follows the app-wide rule: red is
+                         what they owe us. Wrapping, not stacking: on a 375px counter phone a
+                         customer open in three registers must not turn every option into a tower. -->
+                    @if (match.balances.length > 0) {
+                      <span class="flex max-w-[50%] flex-wrap justify-end gap-x-2">
+                        @for (b of match.balances; track b.unit) {
+                          <span class="text-xs tabular-nums" [class]="balanceTone(b.balance)">
+                            {{ b.balance | settlement: b.unit }}
+                          </span>
+                        }
                       </span>
                     }
                   </button>

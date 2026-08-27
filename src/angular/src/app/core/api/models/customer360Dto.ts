@@ -7,10 +7,12 @@
  */
 import type { CurrentAccountBalanceDto } from './currentAccountBalanceDto';
 import type { CustomerSpecialDateDto } from './customerSpecialDateDto';
+import type { DisplayCurrency } from './displayCurrency';
 
 export interface Customer360Dto {
   customerId: number;
   fullName: string;
+  currency: DisplayCurrency;
   totalPurchases: number;
   pureGoldGramsBought: number;
   documentCount: number;

@@ -122,14 +122,17 @@ export class SalesSummary {
   );
 
   /**
-   * The currency these figures are read in — the shop's own, off tenant settings.
+   * The currency these figures are read in — the server's own answer, never re-derived here.
    *
-   * <p>Not a constant, and not per-row: the query sums document totals without filtering by
-   * currency, so a shop that also rings up in USD gets one number covering both. That is the shop's
-   * own setting to fix by ringing up in one currency; hard-coding ₺ here would put a lira symbol on
-   * a dollar sale and make the same mistake invisible.</p>
+   * <p>The summary filters to documents in the tenant's preferred currency and names that currency
+   * on the DTO, so the label and the figures cannot disagree: a shop that changed its preferred
+   * currency mid-period sees only the current currency's documents summed here, while the fiş list
+   * still shows every document in its own money. The lookup fallback covers only the moment before
+   * the first answer arrives.</p>
    */
-  protected readonly currency = this.lookup.preferredCurrency;
+  protected readonly currency = computed(
+    () => this.summary()?.currency ?? this.lookup.preferredCurrency(),
+  );
 
   protected pureGoldNet(summary: SalesSummaryDto): number {
     return summary.pureGoldIn - summary.pureGoldOut;
