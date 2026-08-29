@@ -190,8 +190,9 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// of the wire.</para>
     ///
     /// <para>A rate of 100% the customer bears has no answer — no charge is large enough to leave the
-    /// shop the line — so it falls through untouched rather than dividing by zero. The validator
-    /// refuses that combination long before it arrives; this is the arithmetic staying total.</para>
+    /// shop the line — so it falls through untouched rather than dividing by zero. Both validators
+    /// refuse it before it arrives, bounded by <see cref="SaleTenderCardTerms.CommissionRateCeiling"/>;
+    /// this is the arithmetic staying total regardless.</para>
     /// </remarks>
     private static (decimal Charged, decimal Net) SettleCard(decimal amount, SaleTenderCardTerms? card)
     {
@@ -225,4 +226,18 @@ public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRat
     /// a run the fiş then refuses.
     /// </remarks>
     public const int MaxInstalments = 36;
+
+    /// <summary>
+    /// The <b>exclusive</b> ceiling on a commission rate — a rate must be below it, not at it.
+    /// </summary>
+    /// <remarks>
+    /// <para>Exclusive because 100% has no answer on a customer-borne line: no charge is large enough
+    /// to leave the shop the line, so <c>SettleCard</c> falls through untouched rather than dividing by
+    /// zero. Bounding it here is what makes that fall-through unreachable rather than merely handled.</para>
+    ///
+    /// <para>Here for the same reason as <see cref="MaxInstalments"/>, and with more cause: the sheet
+    /// refused 100 while the fiş accepted it, so a rate the counter could not be offered was still
+    /// storable by typing it — and the fiş's own docblock claimed a guard the fiş did not have.</para>
+    /// </remarks>
+    public const decimal CommissionRateCeiling = 100m;
 }

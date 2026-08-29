@@ -5,8 +5,8 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { BankCardCommissionsDto } from './bankCardCommissionsDto';
+import type { CardCommissionSheetInput } from './cardCommissionSheetInput';
 
 export interface SaveCardCommissionsCommand {
-  sheets: BankCardCommissionsDto[];
+  sheets: CardCommissionSheetInput[];
 }

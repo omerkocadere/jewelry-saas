@@ -82,8 +82,14 @@ public class S3Options
 
     /// <summary>
     /// Every prefix this environment is allowed to write to — the namespace enforced by
-    /// <c>EnvironmentScopedObjectStorage</c>. Derived here, beside the values themselves, so a future prefix
-    /// cannot be added to the options and silently left out of the guard.
+    /// <c>EnvironmentScopedObjectStorage</c>.
+    /// <para>
+    /// Listed by hand, and nothing verifies the list is complete — but omission fails closed, which is why that
+    /// is acceptable. A third <c>…KeyPrefix</c> added above and forgotten here is simply unwritable: the guard
+    /// refuses every key built from it and the first upload throws, naming the key. The dangerous direction —
+    /// a prefix reachable for writing that this environment does not own — cannot be reached by forgetting
+    /// something, only by adding it here deliberately.
+    /// </para>
     /// </summary>
     public IReadOnlyList<string> WritablePrefixes => [ImageKeyPrefix, AiStudioKeyPrefix];
 }

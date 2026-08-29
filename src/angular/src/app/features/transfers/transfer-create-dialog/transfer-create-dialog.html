@@ -47,7 +47,7 @@
         class="shrink-0"
         [severity]="scanner.camera.active() ? 'success' : 'secondary'"
         [outlined]="!scanner.camera.active()"
-        [attr.aria-label]="t(scanner.camera.active() ? 'productMove.cameraStop' : 'productMove.cameraStart')"
+        [attr.aria-label]="t(scanner.camera.active() ? 'camera.stop' : 'camera.start')"
         [disabled]="inProgress()"
         (click)="scanner.camera.toggle()"
       >

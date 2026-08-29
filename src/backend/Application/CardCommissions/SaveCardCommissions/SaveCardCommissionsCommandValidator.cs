@@ -36,7 +36,7 @@ public class SaveCardCommissionsCommandValidator : AbstractValidator<SaveCardCom
 
                         row.RuleFor(r => r.Rate)
                             .GreaterThanOrEqualTo(0m)
-                            .LessThan(100m)
+                            .LessThan(SaleTenderCardTerms.CommissionRateCeiling)
                             .WithMessage(localizer["Validation.CommissionRate.Range"])
                             .WithName(localizer["PropertyName.CommissionRate"]);
                     });

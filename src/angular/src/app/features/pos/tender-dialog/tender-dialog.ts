@@ -22,7 +22,7 @@ import type {
   SettlementUnit,
   TenderKind,
 } from '@core/api/models';
-import { MAX_MONEY_AMOUNT } from '@core/constants';
+import { MAX_COMMISSION_RATE, MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { valueOr } from '@core/utils/resource-value';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
@@ -30,7 +30,6 @@ import { SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
-  isPricedAtPar,
   needsCoin,
   ValuableNamer,
   valuableRefOf,
@@ -51,6 +50,7 @@ import {
   lineTotalOf,
   monthlyInstalmentOf,
   requiresBankAccount,
+  seededQuantity,
   tenderValuableKind,
   type DraftTender,
 } from '../shared/sale-draft';
@@ -110,6 +110,9 @@ export class TenderDialog {
   private readonly cardCommissions = inject(CardCommissionsService);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
+
+  /** The same ceiling the commission sheet caps at — see {@link MAX_COMMISSION_RATE}. */
+  protected readonly maxRate = MAX_COMMISSION_RATE;
 
   readonly visible = model.required<boolean>();
   readonly tenderKind = input.required<TenderKind>();
@@ -214,7 +217,12 @@ export class TenderDialog {
         // altın tender opens on 24K, sterling on 925. See `defaultPurity`.
         purity: defaultPurity(this.valuableKind()),
         goldCoinId: null as number | null,
-        quantity: this.seededQuantity(currency),
+        quantity: seededQuantity(
+          this.valuableKind(),
+          currency,
+          this.currency(),
+          this.suggestedQuantity,
+        ),
         unitPrice: null as number | null,
         instalments: 1 as number | null,
         commissionRate: null as number | null,
@@ -228,28 +236,6 @@ export class TenderDialog {
       };
     },
   });
-
-  /**
-   * What the customer still owes, but only where it is the number this box is actually asking for.
-   *
-   * <p>A money tender's quantity <i>is</i> an amount of money and its unit price is the rate, so
-   * the residual belongs in the quantity box — and only while the line is denominated in the
-   * document's own money. On a dollar line against a lira fiş the same figure is a fortyfold
-   * error; on a gram of hurda it is a weight.</p>
-   *
-   * <p><code>untracked</code>, and that is load-bearing: a `linkedSignal`'s computation subscribes
-   * to whatever it reads, so a tracked read of the residual would re-seed this dialog — clearing
-   * the karat and the price the seller had already chosen — every time a line landed in either
-   * basket. The suggestion is what was outstanding when the dialog opened, which is the moment it
-   * means anything.</p>
-   */
-  private seededQuantity(currency: SettlementUnit): number | null {
-    if (!isPricedAtPar(this.valuableKind(), currency, this.currency())) return null;
-
-    const suggested = untracked(this.suggestedQuantity);
-
-    return suggested !== null && suggested > 0 ? suggested : null;
-  }
 
   protected readonly tenderForm = form(
     this.draft,
@@ -283,6 +269,13 @@ export class TenderDialog {
       // the one genuine question at the counter.
       requiredWhen(path.commissionRate, () => this.needsCard(), 'commissionRateRequired');
       requiredWhen(path.commissionBearer, () => this.needsCard(), 'commissionBearerRequired');
+      // The bounds themselves, and not only as `[min]`/`[max]` on the input: an attribute clamps
+      // silently, so a pasted 150 became 100 with nothing said. These mirror
+      // `SaleTenderCardTerms.CommissionRateCeiling`, the same ceiling the commission sheet enforces —
+      // the input used to stop at 100 while the sheet stopped at 99,99, and 100% is a rate no
+      // customer-borne line has an answer for.
+      min(path.commissionRate, 0);
+      max(path.commissionRate, MAX_COMMISSION_RATE);
       // Kept alongside {@link instalmentFallback}, which is what actually makes it always answered.
       // The validator is the guarantee: a run this terminal does not sell must not leave the dialog,
       // whatever a future edit to the fallback does.
@@ -502,7 +495,12 @@ export class TenderDialog {
     untracked(() => {
       if (this.isEditing() || this.tenderForm.quantity().dirty()) return;
 
-      const outstanding = this.seededQuantity(this.draft().currency);
+      const outstanding = seededQuantity(
+        this.valuableKind(),
+        this.draft().currency,
+        this.currency(),
+        this.suggestedQuantity,
+      );
       if (outstanding === null) return;
 
       const charge = chargeToSettle(outstanding, rate, bearer);

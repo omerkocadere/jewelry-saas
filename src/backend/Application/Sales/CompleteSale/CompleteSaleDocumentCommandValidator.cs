@@ -5,17 +5,6 @@ namespace KuyumSmart.Application.Sales.CompleteSale;
 
 public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSaleDocumentCommand>
 {
-    /// <summary>
-    /// Ceiling on any negotiated price, matching <c>MarkAsSoldCommandValidator</c> and
-    /// <c>ProductCommandValidatorBase</c> — the same figure a product's own sale price is bounded by.
-    /// </summary>
-    /// <remarks>
-    /// Without it a mistyped unit price rides straight through to <c>Product.SoldPrice</c>, where
-    /// every sales report averages it in. The product screen has refused such a figure all along;
-    /// the till, which is where prices are actually typed, did not.
-    /// </remarks>
-    private const decimal MaxUnitPrice = 9_999_999.99m;
-
     public CompleteSaleDocumentCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.VaultId).GreaterThan(0).WithName(localizer["PropertyName.VaultId"]);
@@ -47,10 +36,15 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
 
             // Zero is allowed — a piece thrown in for free is a real thing at a counter. Negative is
             // not: it would be a refund smuggled into a sale line, where nothing reverses it.
+            //
+            // The ceiling is ValidationLimits.MaxTypedAmount, the same one the product screen applies:
+            // a mistyped unit price rides straight through to Product.SoldPrice, where every sales
+            // report averages it in. The product screen has refused such a figure all along; the till,
+            // which is where prices are actually typed, did not.
             RuleFor(x => x.UnitPrice)
                 .GreaterThanOrEqualTo(0)
-                .LessThanOrEqualTo(MaxUnitPrice)
-                .WithMessage(localizer.Format("Validation.Price.Max", MaxUnitPrice))
+                .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
+                .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount))
                 .WithName(localizer["PropertyName.Price"]);
 
             RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
@@ -65,18 +59,18 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
 
             // The ceiling has to sit here too, not only on the price. A money tender counts banknotes:
             // its quantity *is* the amount and its unit price is 1, so bounding the price alone left a
-            // cash or card line free to run to decimal(18,2) — which is the hole `MaxUnitPrice` was
-            // added to close, missed on the commonest line at the counter.
+            // cash or card line free to run to decimal(18,2) — the hole this ceiling was added to
+            // close, missed on the commonest line at the counter.
             RuleFor(x => x.Quantity)
                 .GreaterThan(0)
-                .LessThanOrEqualTo(MaxUnitPrice)
-                .WithMessage(localizer.Format("Validation.Price.Max", MaxUnitPrice))
+                .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
+                .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount))
                 .WithName(localizer["PropertyName.Quantity"]);
 
             RuleFor(x => x.UnitPrice)
                 .GreaterThanOrEqualTo(0)
-                .LessThanOrEqualTo(MaxUnitPrice)
-                .WithMessage(localizer.Format("Validation.Price.Max", MaxUnitPrice))
+                .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
+                .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount))
                 .WithName(localizer["PropertyName.Price"]);
 
             // Exactly the discriminator this tender's substance needs. Without it a line can claim to
@@ -129,9 +123,14 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .When(x => x.TenderKind.AllowsInstalments())
                 .WithName(localizer["PropertyName.CommissionBearer"]);
 
+            // The same bound the commission sheet enforces, from the same constant — they were two
+            // literals before, and they disagreed: the sheet refused 100 and the fiş took it, so a
+            // rate the counter could never be offered was still storable by typing it into the line.
             RuleFor(x => x.CommissionRate)
-                .InclusiveBetween(0, 100)
+                .GreaterThanOrEqualTo(0m)
+                .LessThan(SaleTenderCardTerms.CommissionRateCeiling)
                 .When(x => x.CommissionRate is not null)
+                .WithMessage(localizer["Validation.CommissionRate.Range"])
                 .WithName(localizer["PropertyName.CommissionRate"]);
 
             // Only a card carries a bank's cut, and only a card has anywhere to record it —

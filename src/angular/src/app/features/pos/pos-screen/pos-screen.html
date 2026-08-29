@@ -174,7 +174,7 @@
               [severity]="scanner.camera.active() ? 'success' : 'secondary'"
               [outlined]="!scanner.camera.active()"
               [attr.aria-label]="
-                t(scanner.camera.active() ? 'sale.cameraStop' : 'sale.cameraStart')
+                t(scanner.camera.active() ? 'camera.stop' : 'camera.start')
               "
               (click)="scanner.camera.toggle()"
             >

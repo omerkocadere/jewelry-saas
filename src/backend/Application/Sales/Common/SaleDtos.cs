@@ -132,8 +132,7 @@ public sealed record TenderBankTotalDto(
     string? BankAccountName,
     int LineCount,
     decimal Amount,
-    decimal Charged,
-    decimal Net
+    decimal Charged
 );
 
 /// <summary>
@@ -148,22 +147,24 @@ public sealed record TenderBankTotalDto(
 /// <i>not</i> <paramref name="Amount"/>, because the fee never reached the shop. The gap between the
 /// two is the day's card commission.
 /// </param>
-/// <param name="Net">
-/// What reached the shop after the bank's cut. Equal to <paramref name="Amount"/> for everything
-/// written since the fiş began settling at the net; it still differs on older store-borne cards,
-/// which is the only reason both are carried.
-/// </param>
 /// <param name="ByBank">
 /// Which accounts this instrument's money went to, biggest first — and empty for every instrument the
 /// drawer takes physically, where there is no such question. "Kart geldi" is half an answer for a
 /// shop running three terminals: the reconciliation is per statement, so the split has to be too.
 /// </param>
+/// <remarks>
+/// There is deliberately no <c>Net</c> here, though the column exists. It would equal
+/// <paramref name="Amount"/> on everything written since the fiş began settling at the net, and no
+/// reader wants the one thing it still says about older store-borne cards: what the shop bore is
+/// answered for the whole period by <c>SalesSummaryDto.CommissionBorne</c>, which is why that scalar
+/// was added. Three near-identical money fields per row is a contract that makes every future report
+/// author work out which one they meant.
+/// </remarks>
 public sealed record TenderTotalDto(
     TenderKind TenderKind,
     int LineCount,
     decimal Amount,
     decimal Charged,
-    decimal Net,
     IReadOnlyList<TenderBankTotalDto> ByBank
 );
 

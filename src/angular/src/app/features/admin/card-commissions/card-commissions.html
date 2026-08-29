@@ -14,7 +14,7 @@
         severity="secondary"
         [outlined]="true"
         [disabled]="saving()"
-        (click)="discard()"
+        (click)="reload()"
       >
         <i class="pi pi-undo" aria-hidden="true"></i>
         <span>{{ t('common.cancel') }}</span>
@@ -79,7 +79,7 @@
               [minFractionDigits]="2"
               [maxFractionDigits]="2"
               [min]="0"
-              [max]="99.99"
+              [max]="maxRate"
               suffix="%"
               class="w-28 shrink-0"
               fluid
@@ -108,14 +108,14 @@
              leave the select too narrow to read the run it is offering. -->
         <div class="border-surface flex flex-col gap-2 border-t pt-3 sm:flex-row">
           <p-select
-            [options]="availableRuns(sheet)"
+            [options]="sheet.availableRuns"
             optionLabel="label"
             optionValue="value"
             [ngModel]="pendingFor(sheet.bankAccountId)"
             (ngModelChange)="setPending(sheet.bankAccountId, $event)"
             [placeholder]="t('cardCommission.addRowPlaceholder')"
             [ariaLabel]="t('cardCommission.addRowPlaceholder')"
-            [disabled]="!availableRuns(sheet).length"
+            [disabled]="!sheet.availableRuns.length"
             fluid
             class="sm:max-w-56"
           />

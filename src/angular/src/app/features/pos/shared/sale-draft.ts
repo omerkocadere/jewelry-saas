@@ -1,4 +1,11 @@
-import { computed, linkedSignal, signal, type Signal, type WritableSignal } from '@angular/core';
+import {
+  computed,
+  linkedSignal,
+  signal,
+  untracked,
+  type Signal,
+  type WritableSignal,
+} from '@angular/core';
 import type {
   CommissionBearer,
   DisplayCurrency,
@@ -9,7 +16,7 @@ import type {
   ValuableKind,
   VaultSummaryDto,
 } from '@core/api/models';
-import { kindIcon, kindTone, type ValuableRef } from '@shared/valuables/valuable';
+import { isPricedAtPar, kindIcon, kindTone, type ValuableRef } from '@shared/valuables/valuable';
 
 /**
  * One line in the basket, plus the label the screen prints for it.
@@ -162,15 +169,9 @@ export class SaleDraft {
     this.tenders.update((lines) => coalesce(lines.map((line, i) => (i === index ? tender : line))));
   }
 
-  /**
-   * True when this exact product is already in the basket — one row is one physical piece.
-   *
-   * <p><paramref name="exceptIndex"/> is the row being edited, which must not count as a duplicate
-   * of itself: without it, reopening a scanned line and pressing save reports "zaten fişte" about
-   * the very row the seller is looking at.</p>
-   */
-  hasProduct(productId: number, exceptIndex?: number): boolean {
-    return this.items().some((line, i) => line.productId === productId && i !== exceptIndex);
+  /** True when this exact product is already in the basket — one row is one physical piece. */
+  hasProduct(productId: number): boolean {
+    return this.items().some((line) => line.productId === productId);
   }
 
   /** Clears everything but the drawer, which the seller keeps working out of. */
@@ -313,6 +314,39 @@ export function tenderTotal(line: DraftTender): number {
   return cardSettlement(entered, line.commissionRate, line.commissionBearer)?.netToStore ?? entered;
 }
 
+/**
+ * The outstanding amount, but only where it is the number the quantity box is actually asking for.
+ *
+ * <p>A money line's quantity <i>is</i> an amount of money and its unit price is the rate, so the
+ * residual belongs in the quantity box — and only while the line is denominated in the document's own
+ * money. On a dollar line against a lira fiş the same figure is a fortyfold error; on a gram of scrap
+ * it is a weight.</p>
+ *
+ * <p><b><code>suggested</code> is taken as a getter and read {@link untracked}, and that is
+ * load-bearing.</b> A `linkedSignal`'s computation subscribes to whatever it reads, so a tracked read
+ * of the residual would re-seed the dialog — clearing the karat and the price the seller had already
+ * chosen — every time a line landed in either basket. The suggestion is what was outstanding when the
+ * dialog opened, which is the moment it means anything. Passing the value instead of the getter would
+ * put that read back at the call site, which is where it was tracked before and where both dialogs
+ * had their own copy of this paragraph to keep in step.</p>
+ *
+ * <p>The other arguments are read by the caller on purpose: the kind and the document currency
+ * <i>should</i> re-seed the box when they change, and they are what the dialog's own `source` already
+ * watches.</p>
+ */
+export function seededQuantity(
+  kind: ValuableKind,
+  lineCurrency: SettlementUnit,
+  documentCurrency: DisplayCurrency,
+  suggested: () => number | null,
+): number | null {
+  if (!isPricedAtPar(kind, lineCurrency, documentCurrency)) return null;
+
+  const outstanding = untracked(suggested);
+
+  return outstanding !== null && outstanding > 0 ? outstanding : null;
+}
+
 function sum(values: number[]): number {
   return round(values.reduce((total, value) => total + value, 0));
 }
@@ -407,11 +441,7 @@ export function fineGramsOf(money: number, gramRate: number): number {
  *   <tr><td>Customer</td><td>line ÷ (1 − rate)</td><td>the line</td></tr>
  * </table>
  *
- * <p><b>Grossing up divides; it does not multiply.</b> The bank takes its percentage of what was
- * actually charged, so `line × (1 + rate)` leaves the shop short by the commission on the commission
- * — 62 kuruş on a 1.000 TL sale at 2,5%, every time, in the one case whose entire point is that the
- * customer is paying it. Division is the exact inverse of `SaleDocumentTender.NetOf`, which is the
- * arithmetic the fiş will be written with, and only it makes "müşteri öder" true.</p>
+ * <p>The grossing-up is {@link grossUp}, which is where the reason it divides is written down.</p>
  *
  * <p>Null when there is nothing to say: no rate, a zero rate, or no bearer named. Also null for a
  * customer-borne 100%, which has no answer — no charge large enough exists — rather than an
@@ -424,15 +454,34 @@ export function cardSettlement(
 ): CardSettlement | null {
   if (commissionRate === null || commissionRate <= 0 || bearer === null) return null;
 
-  const remaining = 1 - commissionRate / 100;
-
-  if (bearer === 'Customer') {
-    return remaining > 0
-      ? { charged: round(lineAmount / remaining), netToStore: lineAmount }
-      : null;
+  if (bearer === 'Store') {
+    return { charged: lineAmount, netToStore: round(lineAmount * (1 - commissionRate / 100)) };
   }
 
-  return { charged: lineAmount, netToStore: round(lineAmount * remaining) };
+  const charged = grossUp(lineAmount, commissionRate);
+
+  return charged === null ? null : { charged, netToStore: lineAmount };
+}
+
+/**
+ * What has to be charged so that `amount` survives a `commissionRate` cut.
+ *
+ * <p><b>Grossing up divides; it does not multiply.</b> The bank takes its percentage of what was
+ * actually charged, so `amount × (1 + rate)` leaves the shop short by the commission on the commission
+ * — 62 kuruş on a 1.000 TL sale at 2,5%, every time. Division is the exact inverse of
+ * `SaleDocumentTender.NetOf`, which is the arithmetic the fiş will be written with, and only it makes
+ * "müşteri öder" true.</p>
+ *
+ * <p>One function because both callers below need the same sentence to be true — stated twice it is a
+ * pair of divisions that can drift, and this is not arithmetic anyone re-derives correctly under a
+ * customer's gaze.</p>
+ *
+ * <p>Null at 100% and above, where no charge is large enough; the callers decide what to say instead.</p>
+ */
+function grossUp(amount: number, commissionRate: number): number | null {
+  const remaining = 1 - commissionRate / 100;
+
+  return remaining > 0 ? round(amount / remaining) : null;
 }
 
 /**
@@ -440,8 +489,8 @@ export function cardSettlement(
  *
  * <p>The inverse of {@link cardSettlement}, and the figure the amount box pre-fills with: the box is
  * offered whatever the fiş still needs, and on a store-borne card typing that figure straight in
- * would leave the sale short by the fee. Dividing is what makes "bu kartla kapanır" true — the same
- * division, and the same reason, as grossing up a customer-borne charge.</p>
+ * would leave the sale short by the fee. Dividing is what makes "bu kartla kapanır" true — see
+ * {@link grossUp}.</p>
  *
  * <p>Unchanged when the customer bears the fee, because there the typed figure already is what the
  * shop keeps; and unchanged with no rate to apply, or at 100%, where no charge is large enough.</p>
@@ -453,9 +502,7 @@ export function chargeToSettle(
 ): number {
   if (bearer !== 'Store' || commissionRate === null || commissionRate <= 0) return net;
 
-  const remaining = 1 - commissionRate / 100;
-
-  return remaining > 0 ? round(net / remaining) : net;
+  return grossUp(net, commissionRate) ?? net;
 }
 
 export interface CardSettlement {

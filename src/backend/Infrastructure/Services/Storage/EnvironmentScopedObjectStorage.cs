@@ -43,7 +43,23 @@ public sealed partial class EnvironmentScopedObjectStorage(
     ILogger<EnvironmentScopedObjectStorage> logger
 ) : IObjectStorage
 {
+    /// <summary>The prefixes as configured, used only to say which ones a refusal was measured against.</summary>
     private readonly IReadOnlyList<string> _writablePrefixes = awsOptions.Value.S3.WritablePrefixes;
+
+    /// <summary>
+    /// The same prefixes with the trailing slash already attached, built once.
+    /// <para>
+    /// The slash is what stops <c>product-images</c> from claiming <c>product-images-test/…</c> — precisely the
+    /// neighbouring namespace this guard exists to keep out of reach. It is attached here rather than inside
+    /// the check because it is a process constant: <see cref="DeleteManyAsync"/> measures every key in a
+    /// product's gallery against every prefix, and interpolating there rebuilt the same handful of strings on
+    /// every one of them.
+    /// </para>
+    /// </summary>
+    private readonly string[] _scopePrefixes =
+    [
+        .. awsOptions.Value.S3.WritablePrefixes.Select(prefix => $"{prefix}/"),
+    ];
 
     /// <summary>Provider error code reported for a key this environment may not delete. Not an S3 code — the
     /// request never reaches S3 — but it travels the same <see cref="ObjectDeleteError.Code"/> channel.</summary>
@@ -54,12 +70,11 @@ public sealed partial class EnvironmentScopedObjectStorage(
     // ============================================================
 
     /// <summary>
-    /// A key is in scope when it sits under one of this environment's prefixes. The trailing slash matters:
-    /// without it <c>product-images</c> would also claim <c>product-images-test/…</c>, which is precisely the
-    /// neighbouring namespace this guard exists to keep out of reach.
+    /// A key is in scope when it sits under one of this environment's prefixes — see
+    /// <see cref="_scopePrefixes"/> for why the trailing slash is load-bearing.
     /// </summary>
     private bool IsInScope(string key) =>
-        _writablePrefixes.Any(prefix => key.StartsWith($"{prefix}/", StringComparison.Ordinal));
+        _scopePrefixes.Any(prefix => key.StartsWith(prefix, StringComparison.Ordinal));
 
     private void EnsureInScope(string key, string operation)
     {

@@ -6,7 +6,6 @@ import {
   linkedSignal,
   model,
   output,
-  untracked,
 } from '@angular/core';
 import { form, max, maxLength, min, validate } from '@angular/forms/signals';
 import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
@@ -16,7 +15,6 @@ import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
-  isPricedAtPar,
   kindIcon,
   needsCoin,
   ValuableNamer,
@@ -25,7 +23,7 @@ import {
   type ValuableStock,
 } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
-import { kindLabelKey, type DraftItem } from '../shared/sale-draft';
+import { kindLabelKey, seededQuantity, type DraftItem } from '../shared/sale-draft';
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
 import { injectValuableQuote } from '../shared/valuable-quote';
 
@@ -126,34 +124,12 @@ export class ItemDialog {
         currency,
         purity: defaultPurity(this.kind()),
         goldCoinId: null as number | null,
-        quantity: this.seededQuantity(currency),
+        quantity: seededQuantity(this.kind(), currency, this.currency(), this.suggestedQuantity),
         unitPrice: null as number | null,
         description: '',
       };
     },
   });
-
-  /**
-   * The outstanding amount, but only where it is the number this box is actually asking for.
-   *
-   * <p>A money line's quantity <i>is</i> an amount of money and its unit price is the rate, so the
-   * residual belongs in the quantity box — and only while the line is denominated in the document's
-   * own money. On a dollar line against a lira fiş the same figure is a fortyfold error; on a gram
-   * of scrap it is a weight.</p>
-   *
-   * <p><code>untracked</code>, and that is load-bearing: a `linkedSignal`'s computation subscribes to
-   * whatever it reads, so a tracked read of the residual would re-seed this dialog — clearing the
-   * karat and the price the seller had already chosen — every time a line landed in either basket.
-   * The suggestion is what was outstanding when the dialog opened, which is the moment it means
-   * anything.</p>
-   */
-  private seededQuantity(currency: SettlementUnit): number | null {
-    if (!isPricedAtPar(this.kind(), currency, this.currency())) return null;
-
-    const suggested = untracked(this.suggestedQuantity);
-
-    return suggested !== null && suggested > 0 ? suggested : null;
-  }
 
   protected readonly itemForm = form(
     this.draft,

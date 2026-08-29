@@ -38,6 +38,7 @@ export * from './cancelSaleDocumentCommand';
 export * from './cancelSubscriptionCommand';
 export * from './cancelVaultTransferCommand';
 export * from './cardCommissionRowDto';
+export * from './cardCommissionSheetInput';
 export * from './cashBalanceDto';
 export * from './categoryBreakdownDto';
 export * from './categoryDistributionDto';

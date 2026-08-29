@@ -323,22 +323,15 @@ describe('SaleDraft editing', () => {
     expect(basket.isSettled()).toBe(true);
   });
 
-  it('does not report the row being edited as a duplicate of itself', () => {
-    const basket = draft();
-    basket.addItem(product(7, 100));
-
-    // What the scan check asks on the way in, and what the edit dialog has to ask differently:
-    // without the exception, saving an untouched row reports the very line being looked at.
-    expect(basket.hasProduct(7)).toBe(true);
-    expect(basket.hasProduct(7, 0)).toBe(false);
-  });
-
-  it('still catches the same piece arriving twice while another row is open', () => {
+  it('reports a piece already in the basket, and only that piece', () => {
     const basket = draft();
     basket.addItem(product(7, 100));
     basket.addItem(product(8, 100));
 
-    expect(basket.hasProduct(7, 1)).toBe(true);
+    // What the scan check asks on the way in. Editing a line never asks it: the product-line dialog
+    // reopens a row it already holds and emits it back, so nothing is ever scanned twice.
+    expect(basket.hasProduct(7)).toBe(true);
+    expect(basket.hasProduct(9)).toBe(false);
   });
 });
 

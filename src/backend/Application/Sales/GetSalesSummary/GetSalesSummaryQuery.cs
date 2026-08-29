@@ -119,7 +119,6 @@ internal sealed class GetSalesSummaryQueryHandler(
                 LineCount = g.Count(),
                 Amount = g.Sum(t => t.LineAmount),
                 Charged = g.Sum(t => t.ChargedAmount),
-                Net = g.Sum(t => t.NetAmount),
                 // The fee the shop agreed to swallow. Not derivable from Amount and Net any more:
                 // both arms of SettleCard now leave the line equal to the net, so the difference that
                 // used to expose a store-borne fee is zero. Charged − Net is the bank's cut on every
@@ -140,7 +139,6 @@ internal sealed class GetSalesSummaryQueryHandler(
                 g.Sum(r => r.LineCount),
                 g.Sum(r => r.Amount),
                 g.Sum(r => r.Charged),
-                g.Sum(r => r.Net),
                 // Only where the money lands at a bank. Cash would otherwise carry one nameless row
                 // repeating the total it already sits under.
                 g.Key.RequiresBankAccount()
@@ -152,8 +150,7 @@ internal sealed class GetSalesSummaryQueryHandler(
                                 r.BankAccountId is { } id ? bankNames.GetValueOrDefault(id) : null,
                                 r.LineCount,
                                 r.Amount,
-                                r.Charged,
-                                r.Net
+                                r.Charged
                             )),
                     ]
                     : []

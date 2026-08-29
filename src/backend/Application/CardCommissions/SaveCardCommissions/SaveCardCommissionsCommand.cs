@@ -19,13 +19,29 @@ namespace KuyumSmart.Application.CardCommissions.SaveCardCommissions;
 /// <para>Only the accounts named are touched. A shop editing one terminal cannot be made to resend
 /// the others, and a concurrent edit to a different bank is not something to lose.</para>
 /// </remarks>
-public sealed record SaveCardCommissionsCommand(IReadOnlyList<BankCardCommissionsDto> Sheets)
+public sealed record SaveCardCommissionsCommand(IReadOnlyList<CardCommissionSheetInput> Sheets)
     : ICommand,
         ITenantScoped,
         ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.CardCommissions];
 }
+
+/// <summary>One terminal's sheet as the shop submits it.</summary>
+/// <remarks>
+/// <para>Its own shape rather than the query's <c>BankCardCommissionsDto</c>, which it used to reuse.
+/// That DTO carries <c>BankAccountName</c> for the screen's benefit; the handler never reads it and
+/// the validator never checks it, so the generated client required every caller to send back a
+/// display string the server discards — and a client sending the <i>wrong</i> name was accepted in
+/// silence, which makes the contract lie about what is authoritative here.</para>
+///
+/// <para>It also uncoupled the two directions: a field added to the read shape for the admin screen
+/// would otherwise have changed what the write endpoint accepts.</para>
+/// </remarks>
+public sealed record CardCommissionSheetInput(
+    int BankAccountId,
+    IReadOnlyList<CardCommissionRowDto> Rows
+);
 
 internal sealed class SaveCardCommissionsCommandHandler(IApplicationDbContext context)
     : ICommandHandler<SaveCardCommissionsCommand>
@@ -48,9 +64,11 @@ internal sealed class SaveCardCommissionsCommandHandler(IApplicationDbContext co
             .CardCommissionRates.Where(r => accountIds.Contains(r.BankAccountId))
             .ToListAsync(cancellationToken);
 
+        var byAccount = existing.ToLookup(r => r.BankAccountId);
+
         foreach (var sheet in request.Sheets)
         {
-            var current = existing.Where(r => r.BankAccountId == sheet.BankAccountId).ToDictionary(r => r.Instalments);
+            var current = byAccount[sheet.BankAccountId].ToDictionary(r => r.Instalments);
 
             foreach (var row in sheet.Rows)
             {

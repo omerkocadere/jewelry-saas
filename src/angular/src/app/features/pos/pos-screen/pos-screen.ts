@@ -46,11 +46,9 @@ import {
 import {
   GIVEN_VALUABLE_KINDS,
   GoldCoinCatalog,
-  isPricedAtPar,
   kindIcon,
   kindTone,
   ValuableNamer,
-  type ValuableRef,
 } from '@shared/valuables/valuable';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
@@ -67,22 +65,20 @@ import { ItemDialog } from '../item-dialog/item-dialog';
 import { ProductLineDialog } from '../product-line-dialog/product-line-dialog';
 import { KindButtons, type KindButton } from '../shared/kind-buttons/kind-buttons';
 import { TenderDialog } from '../tender-dialog/tender-dialog';
-import { BasketLines, type BasketRow } from '@features/pos/shared/basket-lines/basket-lines';
+import { BasketLines } from '@features/pos/shared/basket-lines/basket-lines';
 import {
-  cardSettlement,
+  toItemRows,
+  toTenderRows,
+  type BasketRowContext,
+} from '@features/pos/shared/basket-lines/basket-rows';
+import {
   fineGramsOf,
   isPaymentRail,
-  itemAsset,
   kindLabelKey,
-  lineTotal,
-  tenderTotal,
-  monthlyInstalmentOf,
   SaleDraft,
   TENDER_ORDER,
-  tenderAsset,
   tenderIcon,
   tenderTone,
-  tenderValuableKind,
   type DraftItem,
   type DraftTender,
 } from '../shared/sale-draft';
@@ -763,125 +759,34 @@ export class PosScreen {
   }
 
   /**
+   * What the row builders need from this screen — see {@link BasketRowContext}.
+   *
+   * <p>A computed, so a row is rebuilt when the document's own money changes and not on every read of
+   * it. `namer` and `t` are stable for the screen's life; `currency` is the one that moves.</p>
+   */
+  private readonly rowContext = computed<BasketRowContext>(() => ({
+    currency: this.draft.currency(),
+    locale: this.locale,
+    namer: this.namer,
+    t: this.t,
+  }));
+
+  /**
    * The two baskets, with every decision already made.
    *
-   * <p>The template renders these and decides nothing. It used to call four methods per row — what
-   * the quantity is counted in, whether a rate is worth printing, twice over for the two baskets —
-   * and every one of them ran again on every change detection, for figures that only move when a
-   * line is added or dropped. Naming a valuable is not free either: it reaches the coin catalog.</p>
+   * <p>The mapping itself lives beside {@link BasketRow} in `shared/basket-lines/basket-rows.ts`, not
+   * here: it is a pure line → row function that this screen only happens to call, and keeping it here
+   * meant the type and every producer of it sat in two files that had to be edited together — adding
+   * `cardNote` took both.</p>
    *
-   * <p>It is also the shape {@link SaleDetail} already uses for the same rows on the fiş it produces,
-   * so the counter and the receipt now decide these three things in one way rather than two.</p>
+   * <p>It is also the shape {@link SaleDetail} uses for the same rows on the fiş it produces, so the
+   * counter and the receipt decide these things in one way rather than two.</p>
    */
-  protected readonly itemRows = computed<BasketRow[]>(() =>
-    this.draft.items().map((line, index) => {
-      const asset = itemAsset(line);
+  protected readonly itemRows = computed(() => toItemRows(this.draft.items(), this.rowContext()));
 
-      return {
-        index,
-        label: line.label,
-        sublabel: null,
-        // Barcoded stock is one physical piece — which is why `lineTotal` ignores its quantity,
-        // and why saying "1" out loud beside the price adds nothing.
-        quantity: asset === null ? null : this.quantityOf(asset, line),
-        rate: this.rateOf(line, asset?.kind ?? null, line.currency),
-        total: this.money(lineTotal(line)),
-        instalments: null,
-        cardNote: null,
-      };
-    }),
+  protected readonly tenderRows = computed(() =>
+    toTenderRows(this.draft.tenders(), this.rowContext()),
   );
-
-  protected readonly tenderRows = computed<BasketRow[]>(() =>
-    this.draft.tenders().map((line, index) => ({
-      index,
-      // The instrument, then where it went: "Kart · Kuveyt Türk POS".
-      label: this.t(`sale.tenderKind.${line.tenderKind}`),
-      sublabel: line.bankAccountLabel ?? line.label,
-      quantity: this.quantityOf(tenderAsset(line), line),
-      rate: this.rateOf(line, tenderValuableKind(line.tenderKind), line.currency),
-      // What the shop receives, which on a commissioned card is not what was typed — the same rule
-      // the basket total and the fiş are computed with. See `tenderTotal`.
-      total: this.money(tenderTotal(line)),
-      instalments: this.instalmentNoteOf(line),
-      cardNote: this.cardNoteOf(line),
-    })),
-  );
-
-  /**
-   * The run and its monthly figure, or null on anything that is not a card split over months.
-   *
-   * <p>Divides the <b>charged</b> amount, not the line: on a customer-borne card the terminal was
-   * given more than the goods came to, and it is the charge the bank splits into months. Falls back
-   * to the line while there is no commission, so a 0% run still prints its monthly figure — that
-   * number is what the customer asked about and it does not depend on anyone taking a cut.</p>
-   */
-  private instalmentNoteOf(line: DraftTender): string | null {
-    const entered = lineTotal(line);
-    const settlement = cardSettlement(entered, line.commissionRate, line.commissionBearer);
-    const monthly = monthlyInstalmentOf(settlement?.charged ?? entered, line.instalments);
-
-    return monthly === null
-      ? null
-      : `${line.instalments} ${this.t('sale.instalmentsShort')} × ${this.money(monthly)}`;
-  }
-
-  /**
-   * What the terminal was given, printed under the row's own total, or null when the two agree.
-   *
-   * <p>The total is what the shop receives, so the figure it does not state is always the charge —
-   * whichever way the fee was agreed. That used to flip with the bearer, and it flipped because the
-   * total itself did; now that a line settles at the net either way, one label serves both and the
-   * pair reads the same on every card row: charged above the line, received on it.</p>
-   *
-   * <p>Labelled short — "Çekilen", not "Karta çekilecek" — because it rides a detail line beside the
-   * instalments rather than getting a line of its own.</p>
-   */
-  private cardNoteOf(line: DraftTender): string | null {
-    const settlement = cardSettlement(lineTotal(line), line.commissionRate, line.commissionBearer);
-    if (settlement === null) return null;
-
-    return `${this.t('sale.cardChargedShort')} ${this.money(settlement.charged)}`;
-  }
-
-  /**
-   * How much of the substance the row is for, or null when that is the total said twice.
-   *
-   * <p>Money in the fiş's own currency is the case: there is no rate against itself, so the row
-   * would print "₺772,00" immediately above "₺772,00". It is also the commonest row there is — every
-   * cash, havale and card line — so the repetition was on nearly every screen the seller looked at.
-   * Foreign money keeps its quantity, because "$100,00 × ₺41,20" is three facts and the total is
-   * one.</p>
-   */
-  private quantityOf(
-    asset: ValuableRef,
-    line: { quantity: number; currency: SettlementUnit | null },
-  ): string | null {
-    return isPricedAtPar(asset.kind, line.currency, this.draft.currency())
-      ? null
-      : this.namer.quantity(asset, line.quantity);
-  }
-
-  /**
-   * The rate beside a quantity, or null when there is none worth printing.
-   *
-   * A lira against a lira is 1, every time — see {@link isPricedAtPar}. "1.000,00 ₺ × 1,00 ₺" is the
-   * same figure twice with a multiplication sign between them, and it is the commonest row there is.
-   */
-  private rateOf(
-    line: { unitPrice: number },
-    kind: ValuableKind | null,
-    currency: SettlementUnit | null,
-  ): string | null {
-    if (kind !== null && isPricedAtPar(kind, currency, this.draft.currency())) return null;
-
-    return this.money(line.unitPrice);
-  }
-
-  /** The document's money — the same rule the `settlement` pipe renders the totals with. */
-  private money(value: number): string {
-    return formatMoney(value, this.locale, this.draft.currency());
-  }
 
   /**
    * The colour a customer's standing balance is drawn in — the same rule the cari screens use.

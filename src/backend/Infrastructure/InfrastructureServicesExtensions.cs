@@ -43,9 +43,12 @@ internal static class InfrastructureServicesExtensions
         // Registered behind EnvironmentScopedObjectStorage rather than directly: test and production share one
         // bucket and the test database is restored from production, so a test environment holds keys belonging
         // to production and an ordinary delete there would destroy live files. The decorator confines every
-        // mutation to this environment's own prefixes; reads stay open so restored data still displays. Nothing
-        // may resolve S3ObjectStorage as IObjectStorage — that would be a way around the boundary — so the
-        // concrete type is registered under its own name and only the decorator answers the port.
+        // mutation to this environment's own prefixes; reads stay open so restored data still displays.
+        //
+        // S3ObjectStorage is registered under its own concrete type and never as IObjectStorage, so the port has
+        // exactly one answer and no caller can ask for the undecorated one. That closes our seam, not the bucket:
+        // IAmazonS3 above stays publicly resolvable, so this guards the storage port rather than S3 itself —
+        // bucket policy or per-environment credentials are what would make it a boundary the provider enforces.
         services.AddScoped<S3ObjectStorage>();
         services.AddScoped<IObjectStorage>(sp => new EnvironmentScopedObjectStorage(
             sp.GetRequiredService<S3ObjectStorage>(),

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CardCommissionsService } from '@core/api/card-commissions/card-commissions.service';
 import type { BankCardCommissionsDto, CardCommissionRowDto } from '@core/api/models';
+import { MAX_COMMISSION_RATE, MAX_INSTALMENTS } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { runBusy, ToastHelper } from '@core/ui';
@@ -15,14 +16,6 @@ import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { lastValueFrom } from 'rxjs';
-
-/**
- * Longest run the fiş will accept — mirrors `SaleTenderCardTerms.MaxInstalments`.
- *
- * Offering more here would put a run on the sheet that `CompleteSaleDocumentCommandValidator` then
- * refuses, which the seller would discover with a customer already waiting.
- */
-const MAX_INSTALMENTS = 36;
 
 /** One terminal's sheet while it is being edited. */
 interface SheetDraft {
@@ -70,6 +63,9 @@ export class CardCommissions {
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
+  /** Mirrors the domain ceiling — see {@link MAX_COMMISSION_RATE}, which the tender dialog caps at too. */
+  protected readonly maxRate = MAX_COMMISSION_RATE;
+
   // Toast suppressed: the template shows the failure inline with its own retry, and without this the
   // same failure would reach the user twice.
   private readonly resource = rxResource({
@@ -93,13 +89,47 @@ export class CardCommissions {
    * `row.rate` on every keystroke, so sharing the resource's own objects would edit the thing
    * "vazgeç" is supposed to restore from.</p>
    */
-  protected readonly sheets = linkedSignal<SheetDraft[]>(() =>
+  private readonly buffer = linkedSignal<SheetDraft[]>(() =>
     this.saved().map((sheet) => ({
       bankAccountId: sheet.bankAccountId,
       bankAccountName: sheet.bankAccountName,
       rows: sheet.rows.map((row) => ({ ...row })),
     })),
   );
+
+  /** Every run the sheet could offer, labelled once per language rather than per sheet per render. */
+  private readonly allRuns = computed(() =>
+    Array.from({ length: MAX_INSTALMENTS }, (_, index) => ({
+      label: this.t('cardCommission.instalments', { count: index + 1 }),
+      value: index + 1,
+    })),
+  );
+
+  /**
+   * The buffer as the template reads it: each sheet paired with the runs still unclaimed on it.
+   *
+   * <p>A run already on the sheet is not offered again — two rows for 6 taksit are two answers to one
+   * question, and the counter would take whichever came back first.</p>
+   *
+   * <p>A computed rather than the `availableRuns(sheet)` method the template used to call. That method
+   * ran on every change-detection pass and twice per sheet, since `[options]` and `[disabled]` both
+   * asked; each call rebuilt a 36-element array and translated every remaining run. On a screen where
+   * each rate box writes on every keystroke, three terminals meant hundreds of `t()` calls per digit
+   * typed — and `[options]` received a fresh array identity each time, so `p-select` reprocessed its
+   * list continuously instead of never.</p>
+   *
+   * <p>`rows` is carried by reference on purpose: `p-inputnumber` writes straight into `row.rate`, so
+   * copying here would take the seller's keystrokes somewhere {@link save} never reads.</p>
+   */
+  protected readonly sheets = computed(() => {
+    const runs = this.allRuns();
+
+    return this.buffer().map((sheet) => {
+      const taken = new Set(sheet.rows.map((row) => row.instalments));
+
+      return { ...sheet, availableRuns: runs.filter((run) => !taken.has(run.value)) };
+    });
+  });
 
   /** A shop with no terminals has nothing to configure — it needs an account first, not a rate. */
   protected readonly hasAccounts = computed(() => this.sheets().length > 0);
@@ -111,20 +141,6 @@ export class CardCommissions {
    * single selection would jump between them as the shop worked down the page.</p>
    */
   protected readonly pending = signal<Record<number, number | null>>({});
-
-  /**
-   * The runs still unclaimed on a sheet — 1 to 36, less the ones already listed.
-   *
-   * A run already on the sheet is not offered again: two rows for 6 taksit are two answers to one
-   * question, and the counter would take whichever came back first.
-   */
-  protected availableRuns(sheet: SheetDraft): { label: string; value: number }[] {
-    const taken = new Set(sheet.rows.map((row) => row.instalments));
-
-    return Array.from({ length: MAX_INSTALMENTS }, (_, index) => index + 1)
-      .filter((count) => !taken.has(count))
-      .map((count) => ({ label: this.t('cardCommission.instalments', { count }), value: count }));
-  }
 
   protected instalmentLabel(count: number): string {
     return this.t('cardCommission.instalments', { count });
@@ -143,7 +159,7 @@ export class CardCommissions {
     const instalments = this.pendingFor(accountId);
     if (instalments === null) return;
 
-    this.sheets.update((sheets) =>
+    this.buffer.update((sheets) =>
       sheets.map((sheet) =>
         sheet.bankAccountId === accountId
           ? {
@@ -165,7 +181,7 @@ export class CardCommissions {
    * No confirmation: nothing is written until save, and "vazgeç" restores the server's answer whole.
    */
   protected removeRow(accountId: number, instalments: number): void {
-    this.sheets.update((sheets) =>
+    this.buffer.update((sheets) =>
       sheets.map((sheet) =>
         sheet.bankAccountId === accountId
           ? { ...sheet, rows: sheet.rows.filter((row) => row.instalments !== instalments) }
@@ -177,20 +193,28 @@ export class CardCommissions {
   protected async save(): Promise<void> {
     if (this.saving()) return;
 
+    // Mapped rather than sent whole: `SheetDraft` carries the bank's name for the heading, and the
+    // command's own shape has no room for it. Spelled out because TypeScript would not have said so —
+    // excess-property checking skips a variable, so the extra field would have ridden the wire.
+    const sheets = this.buffer().map(({ bankAccountId, rows }) => ({ bankAccountId, rows }));
+
     await runBusy(
       this.saving,
-      () => lastValueFrom(this.api.saveCardCommissions({ sheets: this.sheets() })),
+      () => lastValueFrom(this.api.saveCardCommissions({ sheets })),
       () => {
         this.toast.success(this.t('cardCommission.saved'));
-        this.resource.reload();
+        this.reload();
       },
     );
   }
 
-  protected discard(): void {
-    this.resource.reload();
-  }
-
+  /**
+   * Throws the edit buffer away and asks the server again.
+   *
+   * <p>One method for "vazgeç" and for the load error's retry, because on this screen they are the
+   * same act: the buffer is a `linkedSignal` off the resource, so re-fetching is what restores it.
+   * Two names for one `reload()` was two places to change when that stopped being true.</p>
+   */
   protected reload(): void {
     this.resource.reload();
   }
