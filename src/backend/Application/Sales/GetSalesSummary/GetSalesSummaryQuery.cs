@@ -14,9 +14,9 @@ namespace KuyumSmart.Application.Sales.GetSalesSummary;
 /// <para><b>Two figures per instrument, and the gap between them is the point.</b> <c>Amount</c>
 /// settles the fişler and is what the shop received; <c>Charged</c> is what the terminals were given.
 /// A day's card volume can only be tied out against the bank's statement against the second, and only
-/// the first belongs in the takings — that a day has both is why <c>ChargedAmount</c> is stored.
-/// (<c>Net</c> repeats <c>Amount</c> on everything written since the fiş began settling at the net,
-/// and still differs on older store-borne cards.)</para>
+/// the first belongs in the takings — that a day has both is why <c>ChargedAmount</c> is stored. What
+/// a store-borne fee cost the shop is <c>CommissionBorne</c>, answered once for the period rather than
+/// carried per row.</para>
 ///
 /// <para><b>This is the only place card and transfer totals exist.</b> Neither reaches a
 /// <c>VaultMovement</c> — the money is at the bank, not in the çekmece, and booking it as drawer cash
@@ -129,33 +129,21 @@ internal sealed class GetSalesSummaryQueryHandler(
             })
             .ToListAsync(cancellationToken);
 
-        var bankNames = await BankAccountNamesAsync(byTenderAndBank.Select(r => r.BankAccountId), cancellationToken);
+        var bankNames = await context.BankAccountNamesAsync(
+            byTenderAndBank.Select(r => r.BankAccountId),
+            cancellationToken
+        );
 
-        var tenderTotals = byTenderAndBank
-            .GroupBy(r => r.TenderKind)
-            .OrderBy(g => g.Key)
-            .Select(g => new TenderTotalDto(
-                g.Key,
-                g.Sum(r => r.LineCount),
-                g.Sum(r => r.Amount),
-                g.Sum(r => r.Charged),
-                // Only where the money lands at a bank. Cash would otherwise carry one nameless row
-                // repeating the total it already sits under.
-                g.Key.RequiresBankAccount()
-                    ?
-                    [
-                        .. g.OrderByDescending(r => r.Amount)
-                            .Select(r => new TenderBankTotalDto(
-                                r.BankAccountId,
-                                r.BankAccountId is { } id ? bankNames.GetValueOrDefault(id) : null,
-                                r.LineCount,
-                                r.Amount,
-                                r.Charged
-                            )),
-                    ]
-                    : []
-            ))
-            .ToList();
+        var tenderTotals = TenderBreakdown.Fold(
+            byTenderAndBank.Select(r => new TenderBankRow(
+                r.TenderKind,
+                r.BankAccountId,
+                r.LineCount,
+                r.Amount,
+                r.Charged
+            )),
+            bankNames
+        );
 
         return Result.Success(
             new SalesSummaryDto(
@@ -175,28 +163,4 @@ internal sealed class GetSalesSummaryQueryHandler(
         );
     }
 
-    /// <summary>Names for the accounts the period's rails landed in, keyed by id.</summary>
-    /// <remarks>
-    /// A second round trip rather than a join, because the join would have to be an outer one: a card
-    /// booked before the tender named its terminal has no account at all, and an inner join would drop
-    /// exactly those rows — leaving a breakdown that quietly fails to add up to the total above it.
-    /// </remarks>
-    private async Task<Dictionary<int, string>> BankAccountNamesAsync(
-        IEnumerable<int?> bankAccountIds,
-        CancellationToken cancellationToken
-    )
-    {
-        var ids = bankAccountIds.OfType<int>().Distinct().ToList();
-
-        if (ids.Count == 0)
-            return [];
-
-        // WithDeleted, as on the fiş: an account closed since the money arrived must still name itself,
-        // or a period that reconciled last week reads as landing nowhere today.
-        return await context
-            .BankAccounts.AsNoTracking()
-            .WithDeleted()
-            .Where(a => ids.Contains(a.Id))
-            .ToDictionaryAsync(a => a.Id, a => a.Name, cancellationToken);
-    }
 }

@@ -342,6 +342,7 @@ export * from './vaultDto';
 export * from './vaultMovementDto';
 export * from './vaultMovementType';
 export * from './vaultOptionDto';
+export * from './vaultRailTakingsDto';
 export * from './vaultSourceKind';
 export * from './vaultSummaryDto';
 export * from './vaultTransferApprovalMode';

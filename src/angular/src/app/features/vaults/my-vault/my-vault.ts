@@ -1,8 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { SalesService } from '@core/api/sales/sales.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
-import type { VaultSummaryDto } from '@core/api/models';
+import type { VaultRailTakingsDto, VaultSummaryDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
@@ -31,9 +32,9 @@ import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dia
  *
  * <p><b>Holdings are not the whole day.</b> Card and havale money never reaches a `VaultMovement` — it
  * is at the bank — so a screen showing only what is in the çekmece said nothing at all about a card
- * sale that had just happened at this counter. {@link RailTakings} carries that, one request per card,
- * which is the shape a shop with two or three drawers can afford and the only one that keeps each
- * figure attached to the drawer it belongs to.</p>
+ * sale that had just happened at this counter. {@link RailTakings} carries that, and this screen asks
+ * for every drawer's rails <b>in one request</b>: the block used to own a resource per card, so six
+ * drawers meant six summary calls and each of those ran three aggregates.</p>
  */
 @Component({
   selector: 'app-my-vault',
@@ -52,6 +53,7 @@ import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dia
 })
 export class MyVault {
   private readonly api = inject(VaultsService);
+  private readonly salesApi = inject(SalesService);
   protected readonly t = injectT();
 
   // Injected but not read here: the cards name their coins through `ValuableNamer`, and the catalog
@@ -78,6 +80,38 @@ export class MyVault {
   );
 
   protected readonly isError = computed(() => this.resource.status() === 'error');
+
+  /**
+   * Today's rails for every drawer at once.
+   *
+   * <p>Errors are suppressed rather than toasted: the rails are secondary to what this screen is for,
+   * and a network blip while a jeweler checks a drawer must not throw red over the holdings that did
+   * arrive. Each card says the summary is missing instead — see {@link RailTakings.failed}.</p>
+   */
+  private readonly railsResource = rxResource({
+    params: () => ({}),
+    stream: () => this.salesApi.getVaultRailTakings(suppressErrors()),
+  });
+
+  /**
+   * The rails keyed by drawer, so a card reads its own slice without scanning the list.
+   *
+   * <p>A `Map` rather than a `find` per card: the lookup is in a template binding, so it runs for
+   * every card on every change-detection pass, and building it once per answer is what keeps that
+   * O(1). Drawers that took nothing on the rails are simply absent — the server omits them, and the
+   * block leaves those cards entirely.</p>
+   */
+  private readonly railsByVault = computed(() => {
+    const takings = this.railsResource.hasValue() ? this.railsResource.value() : [];
+
+    return new Map(takings.map((row) => [row.vaultId, row]));
+  });
+
+  protected railsFor(vaultId: number): VaultRailTakingsDto | null {
+    return this.railsByVault().get(vaultId) ?? null;
+  }
+
+  protected readonly railsFailed = computed(() => this.railsResource.status() === 'error');
 
   protected readonly isEmpty = computed(
     () => !this.isLoading() && !this.isError() && this.vaults().length === 0,

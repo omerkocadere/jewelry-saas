@@ -18,7 +18,7 @@
     <p class="text-muted-color text-sm">{{ t('vault.railsHint') }}</p>
 
     <ul class="mt-1 flex flex-col gap-2">
-      @for (row of takings.rows; track row.tenderKind) {
+      @for (row of takings.byTender; track row.tenderKind) {
         <li class="flex flex-col gap-0.5">
           <div class="flex items-center justify-between gap-2 text-sm">
             <span class="text-muted-color flex min-w-0 items-center gap-2">

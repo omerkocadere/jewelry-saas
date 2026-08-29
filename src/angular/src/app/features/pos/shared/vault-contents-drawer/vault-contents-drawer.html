@@ -34,6 +34,6 @@
 
     <!-- Today's card and havale, and which account each landed in. Shared with "Kasam" so the two
          screens cannot come to different answers about the same day. -->
-    <app-rail-takings [vaultId]="railVaultId()" />
+    <app-rail-takings [takings]="rails()" [failed]="railsFailed()" />
   </div>
 </p-drawer>

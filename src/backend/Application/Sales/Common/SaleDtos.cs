@@ -168,6 +168,24 @@ public sealed record TenderTotalDto(
     IReadOnlyList<TenderBankTotalDto> ByBank
 );
 
+/// <summary>
+/// One drawer's takings on the payment rails for the day — card and havale, split by account.
+/// </summary>
+/// <remarks>
+/// <para>A drawer with nothing on the rails today is <b>absent</b> rather than present and empty. The
+/// block leaves the card entirely when there is nothing to say, so a shop that takes no card sees
+/// exactly what it saw before the block existed, and a list of empty shapes would only make the caller
+/// filter them out again.</para>
+/// <para><paramref name="Currency"/> is repeated per drawer rather than hoisted: it is the money every
+/// figure below is read in, and a row that travelled without it could be printed under the wrong
+/// symbol by a caller that only kept the list.</para>
+/// </remarks>
+public sealed record VaultRailTakingsDto(
+    int VaultId,
+    DisplayCurrency Currency,
+    IReadOnlyList<TenderTotalDto> ByTender
+);
+
 /// <summary>What a drawer took in over a period, and how.</summary>
 /// <param name="Currency">
 /// The money every figure below is in — the tenant's preferred currency, which the query also

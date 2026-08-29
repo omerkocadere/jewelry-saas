@@ -103,12 +103,11 @@ export class SalesSummary {
   /**
    * The tenders, biggest first.
    *
-   * <p>Sorted by amount rather than left in the enum's order: at closing time the question is which
-   * instrument carried the day, and reading that off a fixed order means scanning every row.</p>
+   * <p>Ordered by the server — see `TenderBreakdown.Fold`. It used to be re-sorted here and again in
+   * the drawer's rail block, two copies of one rule about how the answer reads, free to disagree
+   * about what "biggest" meant.</p>
    */
-  protected readonly tenders = computed(() =>
-    [...(this.summary()?.byTender ?? [])].sort((a, b) => b.amount - a.amount),
-  );
+  protected readonly tenders = computed(() => this.summary()?.byTender ?? []);
 
   /**
    * The commission the shop bore, as one figure.

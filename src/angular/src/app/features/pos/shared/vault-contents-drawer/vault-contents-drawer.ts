@@ -1,6 +1,9 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import type { VaultSummaryDto } from '@core/api/models';
+import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { CLOSE_BUTTON_PROPS, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
 import { VaultContents } from '@shared/valuables/vault-contents/vault-contents';
 import { ButtonDirective } from 'primeng/button';
@@ -39,6 +42,7 @@ import { RailTakings } from '../rail-takings/rail-takings';
   host: { class: 'contents' },
 })
 export class VaultContentsDrawer {
+  private readonly sales = inject(SalesService);
   protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
   protected readonly t = injectT();
 
@@ -53,13 +57,33 @@ export class VaultContentsDrawer {
   }
 
   /**
-   * Which drawer {@link RailTakings} answers for, and null until the panel is open.
+   * Today's rails, asked for only once the panel is open.
    *
    * <p>The counter renders this component on every sale and the takings are behind a tap, so a
-   * standing id would buy a query nobody asked for. Closing the panel takes it back to null, which is
-   * also what stops the resource.</p>
+   * standing request would buy a query nobody asked for. `undefined` params is the one way to say
+   * "fetch nothing yet" — `null` is a value, and the request would go out.</p>
+   *
+   * <p>Errors are suppressed: the panel is a glance at a drawer, and a blip must not throw red over a
+   * sale in progress. {@link RailTakings.failed} says so in the block itself instead.</p>
    */
-  protected readonly railVaultId = computed(() =>
-    this.visible() ? (this.vault()?.id ?? null) : null,
-  );
+  private readonly railsResource = rxResource({
+    params: () => (this.visible() ? {} : undefined),
+    stream: () => this.sales.getVaultRailTakings(suppressErrors()),
+  });
+
+  /**
+   * This drawer's slice of the answer.
+   *
+   * <p>The endpoint answers for every drawer the user can reach, which is one request either way and
+   * lets "Kasam" draw its whole list from a single call. Here it costs a `find` over a handful of rows
+   * — cheaper than a second endpoint for the same question asked one drawer at a time.</p>
+   */
+  protected readonly rails = computed(() => {
+    const vaultId = this.vault()?.id;
+    if (vaultId === undefined || !this.railsResource.hasValue()) return null;
+
+    return this.railsResource.value().find((row) => row.vaultId === vaultId) ?? null;
+  });
+
+  protected readonly railsFailed = computed(() => this.railsResource.status() === 'error');
 }

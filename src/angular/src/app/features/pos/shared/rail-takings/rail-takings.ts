@@ -1,18 +1,9 @@
-import { Component, computed, inject, input } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { DisplayCurrency, TenderTotalDto } from '@core/api/models';
-import { SalesService } from '@core/api/sales/sales.service';
+import type { VaultRailTakingsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { suppressErrors } from '@core/interceptors';
 import { SettlementPipe } from '@shared/money';
-import { isPaymentRail, tenderIcon, tenderTone } from '../sale-draft';
-
-/** Today's takings down the two rails, with the money they are read in. */
-interface RailSummary {
-  readonly currency: DisplayCurrency;
-  readonly rows: readonly TenderTotalDto[];
-}
+import { tenderIcon, tenderTone } from '../sale-draft';
 
 /**
  * Today's card and havale for one drawer — how much, and into which account.
@@ -27,10 +18,15 @@ interface RailSummary {
  * otherwise read the same number twice under two labels, which teaches the eye to skip the second
  * line — and the second line is where the bank's name is.</p>
  *
- * <p><b>Shared by the counter drawer and "Kasam".</b> Both ask the same question of the same day, and
- * two copies would drift: the counter would gain a figure the drawer screen never showed, or the
- * reverse. {@link vaultId} is what differs — null keeps the resource idle, which is how the drawer
- * pays nothing for a panel nobody opened.</p>
+ * <p><b>Presentational: it owns no request.</b> It used to hold its own resource keyed by a vault id,
+ * which is fine for the counter drawer — one drawer, opened on a tap — and wrong for "Kasam", where
+ * the block is rendered once per card in a list. Six drawers meant six summary requests, each running
+ * three aggregates on the server: eighteen round trips to paint one screen. The hosts now ask
+ * `getVaultRailTakings` once and hand each card its own slice.</p>
+ *
+ * <p>Nothing is drawn for a drawer with no rails today: a shop that takes no card sees exactly what it
+ * saw before this block existed. "We could not ask" is a different fact and says so — see
+ * {@link failed}.</p>
  */
 @Component({
   selector: 'app-rail-takings',
@@ -38,61 +34,25 @@ interface RailSummary {
   templateUrl: './rail-takings.html',
 })
 export class RailTakings {
-  private readonly sales = inject(SalesService);
   protected readonly t = injectT();
 
   protected readonly icon = tenderIcon;
   protected readonly tone = tenderTone;
 
   /**
-   * The drawer to answer for; null asks nothing.
+   * This drawer's rails for the day, or null when it has none.
    *
-   * <p>Null is not "all drawers": a rails figure with no drawer named would sum every counter the
-   * user can reach, which is a different question and one this block does not label itself as
-   * answering.</p>
+   * <p>Null rather than an empty list, because the two say different things: the server omits a
+   * drawer that took nothing on the rails, and the block leaves the page entirely rather than drawing
+   * a heading over nothing.</p>
    */
-  readonly vaultId = input.required<number | null>();
+  readonly takings = input.required<VaultRailTakingsDto | null>();
 
   /**
-   * Today's summary for that drawer.
+   * Whether the host's own ask failed.
    *
-   * <p>Errors are suppressed rather than toasted: this is secondary to what its hosts are for, and a
-   * network blip while a seller glances at the drawer must not throw red over a sale in progress. The
-   * block says the summary is missing instead — see {@link failed}, because "no card today" and "we
-   * could not ask" are different facts and a blank block would state the wrong one.</p>
+   * <p>Said out loud rather than left blank: an empty block reads as "no card today", which is a
+   * different fact from "we could not ask". The host owns the request, so it owns this answer too.</p>
    */
-  private readonly resource = rxResource({
-    params: () => {
-      const vaultId = this.vaultId();
-
-      return vaultId === null ? undefined : { vaultId };
-    },
-    // No From/To: the query defaults both to today, which is the span this block claims.
-    stream: ({ params }) => this.sales.getSummary({ VaultId: params.vaultId }, suppressErrors()),
-  });
-
-  /**
-   * The two instruments whose money is at the bank rather than in the çekmece.
-   *
-   * <p>Cash and metal are deliberately left out: they are balances elsewhere on both hosts, and a
-   * takings figure beside a balance for the same substance is two numbers answering different
-   * questions under one heading. The rails have no balance to be confused with.</p>
-   *
-   * <p>Null rather than an empty list when there is nothing, so the whole block leaves the page: a
-   * shop that takes no card should see exactly what it saw before this existed.</p>
-   */
-  protected readonly takings = computed<RailSummary | null>(() => {
-    const summary = this.resource.value();
-    if (!summary) return null;
-
-    const rows = summary.byTender
-      .filter((total) => isPaymentRail(total.tenderKind) && total.amount !== 0)
-      // Biggest first, on `SalesSummary`'s reasoning: which instrument carried the day is the
-      // question, and a fixed order means reading every row to answer it.
-      .sort((a, b) => b.amount - a.amount);
-
-    return rows.length > 0 ? { currency: summary.currency, rows } : null;
-  });
-
-  protected readonly failed = computed(() => this.resource.status() === 'error');
+  readonly failed = input(false);
 }
