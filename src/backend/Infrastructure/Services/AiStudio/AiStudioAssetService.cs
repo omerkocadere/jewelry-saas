@@ -16,13 +16,22 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// (<see cref="WebpEncoding.SourceQuality"/>, Q90) — one standard for every master that is processed
 /// further rather than merely displayed. Product Large sits a tier below at DisplayQuality; nothing here
 /// does, because these assets are re-encoded downstream and quality lost once compounds.
-/// Keys: <c>{prefix}/{tenantId}/{jobId}/source.webp</c> and <c>{prefix}/{tenantId}/{jobId}/{index}.webp</c>
-/// for job assets, <c>{prefix}/scenes/{directionKey}/{guidv7}.webp</c> for direction cover art (the
-/// "scenes" S3 path segment predates the direction catalog and is left as-is — renaming it would not move
-/// or break any already-uploaded object, but it's a storage-layout detail with no bearing on image quality),
-/// and <c>{prefix}/inspirations/{guidv7}.webp</c> for the platform's own copies of curated gallery images.
-/// The <c>scenes</c> and <c>inspirations</c> segments cannot collide with job keys for the same reason: a job
-/// prefix's first segment is always a numeric tenant id.
+/// <para>
+/// Every key hangs off <see cref="S3Options.AiStudioKeyPrefix"/>, which is per-environment:
+/// <c>{prefix}/{tenantId}/{jobId}/source.webp</c> and <c>{prefix}/{tenantId}/{jobId}/{index}.webp</c> for job
+/// assets, <c>{prefix}/scenes/{directionKey}/{guidv7}.webp</c> for direction cover art, and
+/// <c>{prefix}/inspirations/{guidv7}.webp</c> for the platform's own copies of curated gallery images. The
+/// "scenes" segment predates the direction catalog and is left as-is — a storage-layout detail with no bearing
+/// on image quality. Neither it nor <c>inspirations</c> can collide with a job key, whose first segment is
+/// always a numeric tenant id.
+/// </para>
+/// <para>
+/// Job keys are wholly deterministic — no GUID — and tenant and job ids come from each environment's own
+/// identity sequence, so two environments sharing a prefix would collide by construction rather than by
+/// accident; <see cref="DeleteJobAssetsAsync"/> compounds it by rebuilding the keys it deletes from
+/// configuration rather than from the stored value. The per-environment prefix is what separates them, and
+/// <c>EnvironmentScopedObjectStorage</c> enforces it on every mutation.
+/// </para>
 /// </summary>
 public sealed partial class AiStudioAssetService(
     IObjectStorage storage,

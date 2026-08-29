@@ -1,5 +1,6 @@
 using Amazon.S3;
 using KuyumSmart.Application.Common.Interfaces.Security;
+using KuyumSmart.Infrastructure.Configuration;
 using KuyumSmart.Infrastructure.Services.CloudFront;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Label;
@@ -38,7 +39,19 @@ internal static class InfrastructureServicesExtensions
         services.AddAWSService<IAmazonS3>();
         // Provider-agnostic object storage seam (S3 today, R2-swappable later) — the single place that
         // talks to the storage SDK. Scoped to match the SDK client's lifetime registered by AddAWSService.
-        services.AddScoped<IObjectStorage, S3ObjectStorage>();
+        //
+        // Registered behind EnvironmentScopedObjectStorage rather than directly: test and production share one
+        // bucket and the test database is restored from production, so a test environment holds keys belonging
+        // to production and an ordinary delete there would destroy live files. The decorator confines every
+        // mutation to this environment's own prefixes; reads stay open so restored data still displays. Nothing
+        // may resolve S3ObjectStorage as IObjectStorage — that would be a way around the boundary — so the
+        // concrete type is registered under its own name and only the decorator answers the port.
+        services.AddScoped<S3ObjectStorage>();
+        services.AddScoped<IObjectStorage>(sp => new EnvironmentScopedObjectStorage(
+            sp.GetRequiredService<S3ObjectStorage>(),
+            sp.GetRequiredService<IOptions<AwsOptions>>(),
+            sp.GetRequiredService<ILogger<EnvironmentScopedObjectStorage>>()
+        ));
         services.AddScoped<IProductImageService, ProductImageService>();
 
         // CloudFront signed URL service — Singleton: RSA parameters imported once, per-call RSA instances
