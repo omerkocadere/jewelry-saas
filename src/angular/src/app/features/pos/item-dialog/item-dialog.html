@@ -3,7 +3,8 @@
   [title]="t(labelKey(kind()))"
   [icon]="icon(kind())"
   submitFor="saleItemForm"
-  [submitLabel]="t('sale.addLine')"
+  [editMode]="isEditing()"
+  [submitLabel]="t(isEditing() ? 'sale.saveLine' : 'sale.addLine')"
   width="max-w-lg"
 >
   <form id="saleItemForm" [formRoot]="itemForm" class="mt-2 flex flex-col gap-4">
@@ -34,13 +35,6 @@
       [rate]="quote.rate()"
       [isQuoting]="quote.isQuoting()"
     />
-
-    <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
-      <span class="text-muted-color text-sm">{{ t('sale.lineTotal') }}</span>
-      <span class="text-lg font-semibold tabular-nums">{{
-        lineAmount() | settlement: currency()
-      }}</span>
-    </div>
 
     <app-field-error [field]="itemForm" />
   </form>

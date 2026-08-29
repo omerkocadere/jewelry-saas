@@ -690,6 +690,49 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("BankAccounts");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.Banking.CardCommissionRate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BankAccountId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Instalments")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankAccountId");
+
+                    b.HasIndex("TenantId", "BankAccountId", "Instalments")
+                        .IsUnique();
+
+                    b.ToTable("CardCommissionRates");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", b =>
                 {
                     b.Property<int>("Id")
@@ -2160,6 +2203,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int?>("BankAccountId")
                         .HasColumnType("int");
+
+                    b.Property<decimal>("ChargedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int?>("CommissionBearer")
                         .HasColumnType("int");
@@ -3634,6 +3681,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Inspiration");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Banking.CardCommissionRate", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Banking.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", b =>

@@ -3,7 +3,8 @@
   [title]="t(labelKey(tenderKind()))"
   icon="pi-wallet"
   submitFor="tenderForm"
-  [submitLabel]="t('sale.addLine')"
+  [editMode]="isEditing()"
+  [submitLabel]="t(isEditing() ? 'sale.saveLine' : 'sale.addLine')"
   width="max-w-lg"
 >
   <form id="tenderForm" [formRoot]="tenderForm" class="mt-2 flex flex-col gap-4">
@@ -18,81 +19,9 @@
       [selectedKind]="valuableKind()"
     />
 
-    <!-- `currency` is the money the fiş is written in — what the price is quoted in — and
-         `quantityUnit` is the banknote a cash tender counts. 100 $ at 41,20 ₺ needs both. -->
-    <app-valuable-line-fields
-      idPrefix="tender"
-      [quantity]="tenderForm.quantity"
-      [unitPrice]="tenderForm.unitPrice"
-      [kind]="valuableKind()"
-      [currency]="currency()"
-      [quantityUnit]="assetCurrency()"
-      [pricedAtPar]="quote.pricedAtPar()"
-      [rate]="quote.rate()"
-      [isQuoting]="quote.isQuoting()"
-    />
-
-    <!-- ── Card: months, and whose commission ── -->
-    @if (needsCard()) {
-      <div class="flex flex-col gap-4">
-        <div class="flex flex-col gap-2">
-          <span class="text-muted-color text-sm">{{ t('sale.instalments') }}</span>
-          <p-selectbutton
-            [formField]="tenderForm.instalments"
-            [options]="instalmentOptions"
-            optionLabel="label"
-            optionValue="value"
-            [allowEmpty]="false"
-            [ariaLabelledBy]="'tenderInstalments'"
-          />
-          <app-field-error [field]="tenderForm.instalments" [label]="t('sale.instalments')" />
-        </div>
-
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <p-inputnumber
-                [locale]="locale"
-                inputId="tenderCommissionRate"
-                [formField]="tenderForm.commissionRate"
-                mode="decimal"
-                [minFractionDigits]="2"
-                [maxFractionDigits]="2"
-                [min]="0"
-                [max]="100"
-                suffix="%"
-                fluid
-              />
-              <label for="tenderCommissionRate">{{ t('sale.commissionRate') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="tenderForm.commissionRate"
-              [label]="t('sale.commissionRate')"
-            />
-          </div>
-
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <p-select
-                inputId="tenderCommissionBearer"
-                [formField]="tenderForm.commissionBearer"
-                [options]="bearerOptions()"
-                optionLabel="label"
-                optionValue="value"
-                fluid
-              />
-              <label for="tenderCommissionBearer">{{ t('sale.commissionBearerLabel') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="tenderForm.commissionBearer"
-              [label]="t('sale.commissionBearerLabel')"
-            />
-          </div>
-        </div>
-      </div>
-    }
-
-    <!-- ── Transfer: which account it landed in ── -->
+    <!-- ── Where the money lands ──
+         Above the card terms on purpose: the terminal decides which rate sheet the runs and the
+         percentage below are read from, so it is the first card question, not the last. -->
     @if (needsBank()) {
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
@@ -110,13 +39,150 @@
       </div>
     }
 
-    <!-- What the row will come to, before it is committed. -->
-    <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
-      <span class="text-muted-color text-sm">{{ t('sale.lineTotal') }}</span>
-      <span class="text-lg font-semibold tabular-nums">{{
-        lineAmount() | settlement: currency()
-      }}</span>
-    </div>
+    <!-- ── Card: months, and whose commission ──
+         Held back until the terminal is named. Every control below belongs to that terminal — the
+         runs it sells, the rate it charges — so offering them first meant offering a fallback list
+         that belonged to no bank and a rate that could not fill itself.
+
+         One `@switch` over one state, never a stack of conditions each reading whatever had arrived
+         so far: `cardStage` is what makes the section incapable of stating something and then
+         withdrawing it. The skeleton holds the height the terms will take, so settling on the answer
+         does not move the buttons under the seller's thumb either. -->
+    @if (needsCard()) {
+      @switch (cardStage()) {
+        @case ('loading') {
+          <p-skeleton height="13rem" />
+        }
+        @case ('noTerminal') {
+          <p-message severity="warn">{{ t('sale.noTerminalForCard') }}</p-message>
+        }
+        @case ('chooseTerminal') {
+          <p-message severity="secondary">{{ t('sale.chooseTerminalFirst') }}</p-message>
+        }
+        @case ('terms') {
+          <div class="flex flex-col gap-4">
+            <div class="flex flex-col gap-2">
+              <span class="text-muted-color text-base">{{ t('sale.instalments') }}</span>
+              <p-selectbutton
+                [formField]="tenderForm.instalments"
+                [options]="instalmentOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [allowEmpty]="false"
+                [ariaLabelledBy]="'tenderInstalments'"
+              />
+              <app-field-error [field]="tenderForm.instalments" [label]="t('sale.instalments')" />
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="flex flex-col gap-2">
+                <p-floatlabel variant="on">
+                  <p-inputnumber
+                    [locale]="locale"
+                    inputId="tenderCommissionRate"
+                    [formField]="tenderForm.commissionRate"
+                    mode="decimal"
+                    [minFractionDigits]="2"
+                    [maxFractionDigits]="2"
+                    [min]="0"
+                    [max]="100"
+                    suffix="%"
+                    fluid
+                  />
+                  <label for="tenderCommissionRate">{{ t('sale.commissionRate') }}</label>
+                </p-floatlabel>
+                <app-field-error
+                  [field]="tenderForm.commissionRate"
+                  [label]="t('sale.commissionRate')"
+                />
+                <!-- "Why is this empty" answered where it is asked, rather than leaving the seller to
+                 wonder whether the sheet is broken or the bank simply has none. -->
+                @if (terminalUnconfigured()) {
+                  <p class="text-muted-color text-sm">{{ t('sale.terminalHasNoSheet') }}</p>
+                }
+              </div>
+
+              <div class="flex flex-col gap-2">
+                <p-floatlabel variant="on">
+                  <p-select
+                    inputId="tenderCommissionBearer"
+                    [formField]="tenderForm.commissionBearer"
+                    [options]="bearerOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
+                  <label for="tenderCommissionBearer">{{ t('sale.commissionBearerLabel') }}</label>
+                </p-floatlabel>
+                <app-field-error
+                  [field]="tenderForm.commissionBearer"
+                  [label]="t('sale.commissionBearerLabel')"
+                />
+              </div>
+            </div>
+          </div>
+        }
+      }
+    }
+
+    <!-- ── How much ──
+         Last, and that is the point: on a card the figure this box should open with depends on the
+         terms above it. The residual is what the fiş still needs, and a store-borne fee means the
+         terminal has to be given more than that for the shop to end up with it — so the terms are
+         asked first and the box arrives already holding the charge that closes the sale. Cash and
+         havale have no terms and are unaffected by the order.
+
+         `currency` is the money the fiş is written in — what the price is quoted in — and
+         `quantityUnit` is the banknote a cash tender counts. 100 $ at 41,20 ₺ needs both. -->
+    <app-valuable-line-fields
+      idPrefix="tender"
+      [quantity]="tenderForm.quantity"
+      [unitPrice]="tenderForm.unitPrice"
+      [kind]="valuableKind()"
+      [currency]="currency()"
+      [quantityUnit]="assetCurrency()"
+      [pricedAtPar]="quote.pricedAtPar()"
+      [rate]="quote.rate()"
+      [isQuoting]="quote.isQuoting()"
+      [showTotal]="!needsCard()"
+    />
+
+    <!-- ── What the card does with that amount ──
+         One block, both rows, the same size, in the same order whoever bears the fee. The pair used
+         to be split — one figure labelling the amount box and the other underneath it — which made
+         the screen rearrange itself the moment the bearer changed, on the two numbers the seller is
+         reading out loud to a customer. What the bearer decides is which of them equals what was
+         typed, and that is visible from the figures themselves.
+
+         Absent until there is a commission to apply: with none, both rows are the amount already on
+         screen. -->
+    @if (needsCard() && settlement(); as settlement) {
+      <div class="bg-highlight rounded-border flex flex-col gap-2 px-3 py-3">
+        <div class="flex items-baseline justify-between gap-3">
+          <span class="text-muted-color text-base">{{ t('sale.cardCharged') }}</span>
+          <span class="text-lg font-semibold tabular-nums">
+            {{ settlement.charged | settlement: currency() }}
+          </span>
+        </div>
+        <div class="flex items-baseline justify-between gap-3">
+          <span class="text-muted-color text-base">{{ t('sale.cardNetToStore') }}</span>
+          <span class="text-lg font-semibold tabular-nums">
+            {{ settlement.netToStore | settlement: currency() }}
+          </span>
+        </div>
+      </div>
+    }
+
+    <!-- What the customer actually asks at the counter. Outside the block above because it does not
+         need a commission to exist: a 0% six-month run still has a monthly figure. -->
+    @if (needsCard() && monthly(); as monthly) {
+      <p class="text-muted-color text-base">
+        {{ t('sale.monthlyInstalment') }}:
+        <span class="text-color font-medium tabular-nums">
+          {{ tenderForm.instalments().value() }} × {{ monthly | settlement: currency() }}
+        </span>
+      </p>
+    }
 
     <app-field-error [field]="tenderForm" />
   </form>

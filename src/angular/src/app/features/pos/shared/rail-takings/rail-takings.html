@@ -1,0 +1,85 @@
+<!-- ── Today's card and havale ──
+     Behind its own rule and below whatever the host is really about, because this money is not in the
+     çekmece: it was taken at this counter and is at the bank. Adding it to the cash line above would
+     inflate every closing count by exactly the card total — which is why `TenderKind.MovesTheDrawer()`
+     keeps it out of the balances in the first place. The hint is one line and stays: the two figures
+     are inches apart and only the words separate them. -->
+@if (takings(); as takings) {
+  <div class="border-surface flex flex-col gap-1 border-t pt-3">
+    <div class="flex items-baseline justify-between gap-2">
+      <h3 class="text-sm font-medium">{{ t('vault.railsToday') }}</h3>
+
+      <!-- The way out of "today, this drawer" — a period, every drawer, and the same split. Named
+           rather than an arrow, because the block otherwise looks like the whole answer. -->
+      <a routerLink="/sales/summary" class="text-primary shrink-0 text-sm hover:underline">
+        {{ t('vault.railsAll') }}
+      </a>
+    </div>
+    <p class="text-muted-color text-sm">{{ t('vault.railsHint') }}</p>
+
+    <ul class="mt-1 flex flex-col gap-2">
+      @for (row of takings.rows; track row.tenderKind) {
+        <li class="flex flex-col gap-0.5">
+          <div class="flex items-center justify-between gap-2 text-sm">
+            <span class="text-muted-color flex min-w-0 items-center gap-2">
+              <i
+                class="pi {{ icon(row.tenderKind) }} {{ tone(row.tenderKind) }} shrink-0"
+                aria-hidden="true"
+              ></i>
+              <span class="truncate">{{ t('sale.tenderKind.' + row.tenderKind) }}</span>
+            </span>
+
+            <span class="flex shrink-0 items-baseline gap-2">
+              <span class="font-medium tabular-nums">
+                {{ row.amount | settlement: takings.currency }}
+              </span>
+              <!-- What the terminals were given, where that is not the figure beside it. The
+                   takings are what reached the shop; this is what the bank's statement will say, and
+                   the gap between them is the day's commission. -->
+              @if (row.charged !== row.amount) {
+                <span class="text-muted-color text-sm tabular-nums">
+                  {{ t('sale.cardChargedShort') }}
+                  {{ row.charged | settlement: takings.currency }}
+                </span>
+              }
+            </span>
+          </div>
+
+          <!-- Which account it landed in. `ml-6` sets these under the kind's own text rather than
+               under its icon, so the indent reads as "belonging to the line above". -->
+          @if (row.byBank.length === 1) {
+            <!-- One terminal: its name, not its figure — the figure is the line above, and printing
+                 it twice trains the eye to skip the line carrying the name. -->
+            <p class="text-muted-color ml-6 truncate text-sm">
+              {{ row.byBank[0].bankAccountName ?? t('salesSummary.unknownBank') }}
+            </p>
+          } @else {
+            <ul class="ml-6 flex flex-col gap-0.5">
+              <!-- The nameless row is kept, not hidden: it holds card lines booked before the tender
+                   named its terminal, and dropping it would leave these accounts adding up to less
+                   than the total printed directly above them. -->
+              @for (bank of row.byBank; track bank.bankAccountId) {
+                <li class="text-muted-color flex items-baseline justify-between gap-2 text-sm">
+                  <span class="truncate">
+                    {{ bank.bankAccountName ?? t('salesSummary.unknownBank') }}
+                  </span>
+                  <span class="shrink-0 tabular-nums">
+                    {{ bank.amount | settlement: takings.currency }}
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </li>
+      }
+    </ul>
+  </div>
+}
+
+<!-- Said out loud rather than left blank: an empty block reads as "no card today", which is a
+     different fact from "we could not ask". -->
+@if (failed()) {
+  <p class="text-muted-color border-surface border-t pt-3 text-sm">
+    {{ t('salesSummary.loadError') }}
+  </p>
+}

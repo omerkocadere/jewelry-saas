@@ -113,13 +113,16 @@ export class SalesSummary {
   /**
    * The commission the shop bore, as one figure.
    *
-   * <p>`net` differs from `amount` only where the shop took the card fee rather than passing it on,
-   * so this is money that was rung up and never arrived. Zero on a day with no such tender, and the
-   * row is then not drawn — a permanent "0,00 komisyon" teaches the reader to stop looking at it.</p>
+   * <p><b>The server's answer, not a subtraction over the rows.</b> It used to be `amount − net`,
+   * which worked only while a store-borne card settled the fiş at its full charge. A line now settles
+   * at what the shop received whoever bore the fee, so that difference is zero on every row and the
+   * figure quietly vanished — the bearer is the only thing that still distinguishes the two cases,
+   * and it is not on these totals.</p>
+   *
+   * <p>Zero on a day with no such tender, and the row is then not drawn: a permanent "0,00 komisyon"
+   * teaches the reader to stop looking at it.</p>
    */
-  protected readonly commissionBorne = computed(() =>
-    this.tenders().reduce((total, t) => total + (t.amount - t.net), 0),
-  );
+  protected readonly commissionBorne = computed(() => this.summary()?.commissionBorne ?? 0);
 
   /**
    * The currency these figures are read in — the server's own answer, never re-derived here.

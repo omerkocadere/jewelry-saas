@@ -107,12 +107,49 @@ and every count from then on comes up short with nothing to point at. `TenderKin
 is the rule; `GetSalesSummaryQuery` is the only place a day's card and transfer totals exist, which is
 why `SaleDocuments` carries an index on `(VaultId, OccurredAt)`.
 
+**Both of them name the account instead.** `RequiresBankAccount` covers card as well as havale — the
+exact complement of `MovesTheDrawer`, because money either arrives over the counter or it arrives at a
+bank. Without it a day's POS takings could not be tied to the statement that pays for them, and the
+counter had no way to know which terminal's commission sheet to read.
+
 **There is no `CurrentAccount` tender.** What the customer still owes is the residual, computed. A line
 for it would let one document state the same debt twice and still balance.
 
-**Commission only reduces what the shop keeps when the shop bears it.** When the customer bears it the
-card was charged more to begin with, so `NetAmount` equals `LineAmount` — deducting there would take
-the same percentage twice and understate the day's takings.
+**A card settles the fiş at what the shop receives, never at what the terminal was given.**
+`SaleDocumentTender.SettleCard`:
+
+```
+Net = Charged × (1 − rate)          — whoever bears it, no exceptions
+LineAmount = Net                    — likewise; money the bank kept never arrived
+```
+
+**What the bearer decides is which end the seller typed.** Shop bears: the typed figure is the charge,
+the shop is left with less, and the fiş comes up short by the fee — that remainder lands on the
+customer's cari, which is where the concession becomes visible instead of silently costing the shop a
+slice of every card sale. Customer bears: the typed figure is what the shop wants to keep, and the
+terminal is given more so that it ends up there.
+
+**Grossing up divides.** The bank takes its cut of what the terminal was given, so `line × (1 + rate)`
+leaves the shop short by the commission on the commission — 62 kuruş on 1.000 TL at 2,5%, in the one
+case whose whole point is that the customer is paying it. `cardSettlement` in `sale-draft.ts` is the
+Angular twin, and both sides are pinned to the same figures.
+
+**`ChargedAmount` is stored rather than re-derived**: `GetSalesSummaryQuery` sums it in SQL, and it is
+the only figure that reconciles against the bank's POS statement — takings alone never could, because
+they are what survived the bank's cut. The usual objection to a stored derivation does not apply: the
+rate is frozen on the row, so the inputs cannot move under it. `Charged − LineAmount` **is** the
+commission, whoever bore it; `CommissionBearer` says whose money it was, and it is the only thing that
+does — which is why `SalesSummaryDto.CommissionBorne` is answered by the query rather than subtracted
+on the screen.
+
+**`NetAmount` survives for the fişler written before this rule.** Those settled a store-borne card at
+its full charge, so their `LineAmount` is the charge and only this column says what the shop kept. A
+closed document is never rewritten — its totals and its cari postings are what the two sides agreed at
+the time.
+
+**The rate is a setting; the bearer is not.** `CardCommissionRate` holds what each terminal charges per
+instalment run and pre-fills the line, and the sheet doubles as the list of runs the counter offers.
+Who absorbs the fee stays a per-sale negotiation — see `CommissionBearer`.
 
 **The unit price is the negotiated number.** A live rate pre-fills it and nothing more: *"sana doları
 41'den alayım"* is the whole reason the column exists. `RateUsed` records the market rate beside it and
@@ -166,7 +203,7 @@ which is why `ValuablePicker`'s `stock` is optional and the tender dialog passes
 
 ## What a completed document writes
 
-`CompleteSaleDocumentCommand`, all inside one `ExecuteInTransactionAsync`:
+`CompleteSaleDocumentCommand`, steps 1–4 inside one `ExecuteInTransactionAsync`:
 
 1. The document is saved first — its id is what every movement and ledger entry points back at.
 2. Each **valuable** item → `VaultMovement` (`SaleItemOut`). Each **product** item → `Product.State =
@@ -179,6 +216,12 @@ which is why `ValuablePicker`'s `stock` is optional and the tender dialog passes
 calendar read `Products WHERE SoldAt IS NOT NULL` off a covering index. Writing both is what lets all
 of them keep working unchanged; moving reporting onto `SaleDocument` is its own job, and doing it
 halfway would leave two half-right answers.
+
+**The sale is reported after the commit, never beside step 2.** `ProductSoldRecorder` carries the
+`ProductsSold` counter and the `PROD-SOLD` log line, and `MarkAsSoldCommand` calls the same one — a
+piece sold at the till and a piece sold from the product screen leave one trail, not two. It runs from
+`Handle`, outside the transaction, because `ExecuteInTransactionAsync` retries its action: incremented
+inside, one sale is counted again for every deadlock retried.
 
 **Fine gold is computed server-side, from `PureMetal.GoldOf`.** A client that could send it could tell
 the shop it received more metal than it did.

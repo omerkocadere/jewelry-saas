@@ -1,10 +1,11 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 import type { VaultSummaryDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { CLOSE_BUTTON_PROPS, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
 import { VaultContents } from '@shared/valuables/vault-contents/vault-contents';
 import { ButtonDirective } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
+import { RailTakings } from '../rail-takings/rail-takings';
 
 /**
  * "Kasada ne var" — the button, and the panel it opens over the counter.
@@ -31,7 +32,7 @@ import { DrawerModule } from 'primeng/drawer';
  */
 @Component({
   selector: 'app-vault-contents-drawer',
-  imports: [ButtonDirective, DrawerModule, DrawerScrollBlocker, VaultContents],
+  imports: [ButtonDirective, DrawerModule, DrawerScrollBlocker, RailTakings, VaultContents],
   templateUrl: './vault-contents-drawer.html',
   // `display: contents`, so the trigger is laid out by the caller's own flex row rather than by this
   // tag. The drawer itself renders through PrimeNG's overlay and is unaffected either way.
@@ -50,4 +51,15 @@ export class VaultContentsDrawer {
     // Back closes the panel instead of leaving the counter — the same rule every modal here follows.
     injectModalHistory(this.visible);
   }
+
+  /**
+   * Which drawer {@link RailTakings} answers for, and null until the panel is open.
+   *
+   * <p>The counter renders this component on every sale and the takings are behind a tap, so a
+   * standing id would buy a query nobody asked for. Closing the panel takes it back to null, which is
+   * also what stops the resource.</p>
+   */
+  protected readonly railVaultId = computed(() =>
+    this.visible() ? (this.vault()?.id ?? null) : null,
+  );
 }

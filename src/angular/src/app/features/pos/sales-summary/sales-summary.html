@@ -113,30 +113,75 @@
       <h2 class="text-lg font-semibold">{{ t('salesSummary.byTender') }}</h2>
 
       @for (tender of tenders(); track tender.tenderKind) {
-        <div
-          class="border-surface flex items-start justify-between gap-3 border-b py-2 last:border-b-0"
-        >
-          <div class="min-w-0">
-            <p class="truncate text-sm font-medium">
-              {{ t('sale.tenderKind.' + tender.tenderKind) }}
-            </p>
-            <p class="text-muted-color text-xs tabular-nums">
-              {{ t('salesSummary.lineCount', { count: tender.lineCount }) }}
-            </p>
+        <div class="border-surface flex flex-col border-b py-2 last:border-b-0">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium">
+                {{ t('sale.tenderKind.' + tender.tenderKind) }}
+              </p>
+              <p class="text-muted-color text-sm tabular-nums">
+                {{ t('salesSummary.lineCount', { count: tender.lineCount }) }}
+              </p>
+            </div>
+
+            <div class="shrink-0 text-right">
+              <p class="text-sm font-semibold tabular-nums">
+                {{ tender.amount | settlement: currency() }}
+              </p>
+              <!-- What the terminals were actually given, printed only where it is not the figure
+                   above. This is the number that reconciles against the bank's POS statement — the
+                   takings above it are what survived the bank's cut, so the two can never be the
+                   same on a commissioned card and only one of them belongs in each place. -->
+              @if (tender.charged !== tender.amount) {
+                <p class="text-muted-color text-sm tabular-nums">
+                  {{ t('sale.cardChargedShort') }} {{ tender.charged | settlement: currency() }}
+                </p>
+              }
+            </div>
           </div>
 
-          <div class="shrink-0 text-right">
-            <p class="text-sm font-semibold tabular-nums">
-              {{ tender.amount | settlement: currency() }}
+          <!-- ── Which account the money landed in ──
+               Empty on everything the drawer takes physically, so this whole block belongs to card
+               and havale alone. It is why the screen can be reconciled at all: a POS statement covers
+               one terminal, and a figure pooling three of them cannot be checked against any of
+               them. Indented rather than given a heading — these are a decomposition of the line
+               above, not a second list. -->
+          @if (tender.byBank.length === 1) {
+            <!-- One account: its name, not its figures. Every number would be the line above,
+                 reprinted, which teaches the eye to skip the line carrying the name. -->
+            <p class="text-muted-color mt-1 truncate text-sm">
+              {{ tender.byBank[0].bankAccountName ?? t('salesSummary.unknownBank') }}
             </p>
-            <!-- Only when the shop bore a fee: on every other line it would be the same number
-                 printed twice. -->
-            @if (tender.net !== tender.amount) {
-              <p class="text-muted-color text-xs tabular-nums">
-                {{ t('salesSummary.net') }} {{ tender.net | settlement: currency() }}
-              </p>
-            }
-          </div>
+          } @else if (tender.byBank.length > 1) {
+            <ul class="border-surface mt-2 flex flex-col gap-1 border-l pl-3">
+              <!-- The nameless row is kept, not hidden: it holds card lines booked before the tender
+                   named its terminal, and dropping it would leave these accounts adding up to less
+                   than the total above them. -->
+              @for (bank of tender.byBank; track bank.bankAccountId) {
+                <li class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="truncate text-sm">
+                      {{ bank.bankAccountName ?? t('salesSummary.unknownBank') }}
+                    </p>
+                    <p class="text-muted-color text-sm tabular-nums">
+                      {{ t('salesSummary.lineCount', { count: bank.lineCount }) }}
+                    </p>
+                  </div>
+
+                  <div class="shrink-0 text-right">
+                    <p class="text-sm font-medium tabular-nums">
+                      {{ bank.amount | settlement: currency() }}
+                    </p>
+                    @if (bank.charged !== bank.amount) {
+                      <p class="text-muted-color text-sm tabular-nums">
+                        {{ t('sale.cardChargedShort') }} {{ bank.charged | settlement: currency() }}
+                      </p>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          }
         </div>
       } @empty {
         <p class="text-muted-color py-6 text-center text-sm">{{ t('salesSummary.noTenders') }}</p>

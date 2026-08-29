@@ -31,5 +31,9 @@
   <!-- The empty drawer says so from inside `VaultContents`, so there is no branch here. -->
   <div class="flex flex-col gap-3">
     <app-vault-contents [vault]="vault()" />
+
+    <!-- Today's card and havale, and which account each landed in. Shared with "Kasam" so the two
+         screens cannot come to different answers about the same day. -->
+    <app-rail-takings [vaultId]="railVaultId()" />
   </div>
 </p-drawer>

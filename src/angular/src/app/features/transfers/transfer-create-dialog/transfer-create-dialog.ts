@@ -17,16 +17,16 @@ import { ProductsService } from '@core/api/products/products.service';
 import { TransferRequestsService } from '@core/api/transfer-requests/transfer-requests.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { injectScanner, type ScanSource } from '@core/scanning';
+import { injectScanner } from '@core/scanning';
 import { TransferAlertsStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { AppDialog, ImagePreview } from '@shared/ui';
-import { PRODUCT_CODE_MAX_LENGTH, PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
+import { PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { Tab, TabList, TabPanel, TabPanels, Tabs } from 'primeng/tabs';
 import { Textarea } from 'primeng/textarea';
 import { lastValueFrom } from 'rxjs';
 
@@ -68,9 +68,6 @@ function toMoveItem(
   };
 }
 
-/** Active tab — 'hid' for HID/camera scanner, 'code' for manual keyboard entry. */
-type ScanMode = 'hid' | 'code';
-
 /**
  * Creates a transfer request: pick the products (pre-selected, scanned or typed), pick the target
  * store, submit.
@@ -92,13 +89,9 @@ type ScanMode = 'hid' | 'code';
     ImagePreview,
     Select,
     InputText,
+    Message,
     Textarea,
     TableModule,
-    Tabs,
-    TabList,
-    Tab,
-    TabPanels,
-    TabPanel,
   ],
 })
 export class TransferCreateDialog {
@@ -117,10 +110,6 @@ export class TransferCreateDialog {
   protected readonly t = injectT();
 
   // All dialog state resets when visible changes — linkedSignal guarantees this.
-  protected readonly scanMode = linkedSignal<boolean, ScanMode>({
-    source: this.visible,
-    computation: () => 'hid',
-  });
   protected readonly targetStoreId = linkedSignal<boolean, number | null>({
     source: this.visible,
     computation: () => null,
@@ -144,47 +133,50 @@ export class TransferCreateDialog {
     this.lookup.stores().filter((s) => s.id !== this.sourceStoreId()),
   );
 
-  // Code entry tab state
+  /** What the user typed, or what a reader dropped into the box while it held focus. */
   protected readonly scanCode = signal('');
   protected readonly inProgress = signal(false);
-  /** For the input's `maxlength`, so the template does not carry a second copy of the number. */
-  protected readonly maxCodeLength = PRODUCT_CODE_MAX_LENGTH;
 
   /**
-   * Live only while the dialog is open on its scanner tab.
+   * Live for as long as the dialog is open, whichever instrument the user reaches for.
    *
-   * The code tab is excluded because there the user is typing into a field, and the reader ignores
-   * keystrokes aimed at one anyway — that tab reaches the same queue through
-   * {@link Scanner.submit}. Opening this dialog over the product list quietly takes the reader from
-   * it and closing hands it back; neither side has to know about the other.
+   * <p>This was gated on a "Tarayıcı"/"Kod" tab pair, which made the user declare in advance which
+   * one they were about to use. {@link ScannerHub} already answers that: keystrokes aimed at a text
+   * field are never treated as a scan, so the box and the reader share the dialog without either
+   * knowing about the other, and typing reaches the same queue through {@link Scanner.submit}.</p>
+   *
+   * <p><b>`intercept` is off.</b> It swallows every character and Enter while focus is outside a
+   * text field, and with the tabs gone this surface is live over a dialog full of controls that need
+   * them — the camera toggle, a remove button per row, the store select, the submit. The kiosk can
+   * afford to intercept because it has nothing else on it; this cannot.</p>
+   *
+   * <p>Opening over the product list still quietly takes the reader from it and closing hands it
+   * back: the hub gives it to the last enabled target.</p>
    */
   protected readonly scanner = injectScanner({
-    intercept: true,
-    enabled: computed(() => this.visible() && this.scanMode() === 'hid'),
-    handle: (code, source) => this.addProduct(code, source),
+    enabled: this.visible,
+    handle: (code) => this.addProduct(code),
   });
 
   /**
-   * The code tab's input.
+   * The code box, which the dialog focuses on open.
    *
    * It resolves, despite an earlier note here insisting it could not because `p-dialog` portals the
    * panel to a `div` under `<body>`. Projection moves where a node *renders*, not which view
    * *declares* it, and a view query follows the declaring view — measured: the query is non-null
-   * from the moment the dialog opens, because `p-tabs` renders every panel rather than only the
-   * selected one. That is also why it cannot be the trigger: it never changes.
+   * from the moment the dialog opens. That is also why it cannot be the trigger: it never changes.
    */
   private readonly scanInput = viewChild<ElementRef<HTMLInputElement>>('scanInput');
 
   constructor() {
     // Focus is a non-reactive API, which is the one thing an after-render effect is for.
     //
-    // `scanMode` is the dependency because it is the only thing that changes — the element is there
-    // all along, just inside a panel PrimeNG keeps hidden until its tab is picked, and `.focus()` on
-    // a hidden element is a silent no-op. `afterRenderEffect` and not `effect` for the same reason:
-    // the class that reveals the panel is written during render, so a plain effect would fire while
-    // it is still hidden. That is what the `setTimeout` this replaces was really compensating for.
+    // On open now, rather than on a tab change: the box is the only control here that takes a
+    // keyboard, and a user who came to type a code should not have to click it first. It is still
+    // `afterRenderEffect` and not `effect` — the dialog's content is written during render, and
+    // `.focus()` on an element that is not there yet is a silent no-op.
     afterRenderEffect(() => {
-      if (this.scanMode() !== 'code') return;
+      if (!this.visible()) return;
       this.scanInput()?.nativeElement.focus();
     });
   }
@@ -239,15 +231,12 @@ export class TransferCreateDialog {
    * and there is no X here — the result is folded into `products` or turned into a toast and
    * forgotten. Nor is there a way to await one; the scanner queues on the returned promise.
    *
-   * The code type follows the source. A reader may produce either a ShortCode off a QR label or a
-   * barcode, so `Auto` lets the backend decide by Sqids round-trip. A code read off a printed tag
-   * by eye is a product code and nothing else, and `ProductCode` says so — `Auto` there would put
-   * it through ShortCode detection, and a value that happens to decode is looked up **across
-   * tenants** (`ScanProductQuery` drops the tenant filter on that branch).
+   * No code type: the default keeps the lookup inside this tenant, which is the only thing a
+   * transfer can act on — another shop's piece cannot be moved between our stores. Every kind of
+   * code a label carries still resolves, typed or swept, as long as the piece is ours.
    */
-  private async addProduct(code: string, source: ScanSource): Promise<void> {
-    const codeType = source === 'typed' ? 'ProductCode' : 'Auto';
-    const product = await lastValueFrom(this.productsApi.scanProduct(code, { codeType }));
+  private async addProduct(code: string): Promise<void> {
+    const product = await lastValueFrom(this.productsApi.scanProduct(code));
     const reason = this.rejectionReason(product);
     if (reason) {
       // A toast, and it names the product: with a reader in hand you are looking at the tray, not

@@ -64,6 +64,11 @@
 
         <!-- The four numbers themselves, shared with the counter's "kasada ne var" disclosure. -->
         <app-vault-contents [vault]="vault" />
+
+        <!-- What this drawer took by card and havale today, and into which account. Not a holding —
+             the money is at the bank — which is exactly why it appeared nowhere on this screen and
+             the shop had no way to see a card sale had happened at all. -->
+        <app-rail-takings [vaultId]="vault.id" />
       </section>
     }
   </div>

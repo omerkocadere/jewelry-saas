@@ -1,23 +1,28 @@
 import {
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   LOCALE_ID,
   model,
   output,
+  untracked,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, maxLength, min } from '@angular/forms/signals';
+import { form, max, maxLength, min } from '@angular/forms/signals';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
+import { CardCommissionsService } from '@core/api/card-commissions/card-commissions.service';
 import type {
   BankAccountDto,
+  BankCardCommissionsDto,
   CommissionBearer,
   DisplayCurrency,
   SettlementUnit,
   TenderKind,
 } from '@core/api/models';
+import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { valueOr } from '@core/utils/resource-value';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
@@ -25,6 +30,7 @@ import { SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
+  isPricedAtPar,
   needsCoin,
   ValuableNamer,
   valuableRefOf,
@@ -33,12 +39,17 @@ import {
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
+import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
+import { Skeleton } from 'primeng/skeleton';
 import {
   allowsInstalments,
+  cardSettlement,
+  chargeToSettle,
   kindLabelKey,
   lineTotalOf,
+  monthlyInstalmentOf,
   requiresBankAccount,
   tenderValuableKind,
   type DraftTender,
@@ -46,8 +57,21 @@ import {
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
 import { injectValuableQuote } from '../shared/valuable-quote';
 
-/** The instalment counts a Turkish counter actually offers. */
-const INSTALMENT_CHOICES = [1, 2, 3, 6, 9, 12] as const;
+/**
+ * What to offer when the chosen terminal has no commission sheet yet.
+ *
+ * <p>Not the list any bank sells — no list is, which is why the sheet exists. This is the smallest
+ * set that keeps a shop selling on the day it starts using the app, before anyone has been to
+ * `/admin/card-commissions`. The rate stays blank and the seller types it, exactly as before.</p>
+ */
+const UNCONFIGURED_RUNS = [1, 2, 3, 6, 9, 12] as const;
+
+/**
+ * What the card section of the dialog is showing.
+ *
+ * <p>One value, so the states cannot overlap or race — see {@link TenderDialog.cardStage}.</p>
+ */
+type CardStage = 'loading' | 'noTerminal' | 'chooseTerminal' | 'terms';
 
 /**
  * Adds one line to what the till is taking in — notes, a card slip, a wire, or metal over the
@@ -68,9 +92,11 @@ const INSTALMENT_CHOICES = [1, 2, 3, 6, 9, 12] as const;
     AppDialog,
     FloatLabel,
     InputNumber,
+    Message,
     Select,
     SelectButton,
     SettlementPipe,
+    Skeleton,
     ValuableLineFields,
     ValuablePicker,
     SIGNAL_FORM,
@@ -81,13 +107,34 @@ export class TenderDialog {
   // Read by the commission-rate input, which is this dialog's own field.
   protected readonly locale = inject(LOCALE_ID);
   private readonly bankAccounts = inject(BankAccountsService);
+  private readonly cardCommissions = inject(CardCommissionsService);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
 
   readonly visible = model.required<boolean>();
   readonly tenderKind = input.required<TenderKind>();
   readonly currency = input.required<DisplayCurrency>();
-  readonly added = output<DraftTender>();
+
+  /**
+   * The row being corrected, or null while a new one is being built.
+   *
+   * <p>Part of the re-seeding source as well as its input, so opening the dialog on a second row
+   * while it is already up refills every field rather than leaving the first row's numbers
+   * behind.</p>
+   */
+  readonly editing = input<DraftTender | null>(null);
+
+  /**
+   * What to put in the amount box when a *new* money tender opens — what the customer still owes.
+   *
+   * <p>This is the line that closes most fişler: the goods are agreed and the figure to type is
+   * already on the screen the seller is looking at. Only money, and only money in the document's
+   * own currency — see {@link seededQuantity}.</p>
+   */
+  readonly suggestedQuantity = input<number | null>(null);
+
+  /** The finished line — appended, or written back over the original, as the caller decides. */
+  readonly saved = output<DraftTender>();
 
   protected readonly labelKey = kindLabelKey;
 
@@ -95,27 +142,114 @@ export class TenderDialog {
   protected readonly valuableKind = computed(() => tenderValuableKind(this.tenderKind()));
 
   protected readonly needsCard = computed(() => allowsInstalments(this.tenderKind()));
+
+  /**
+   * The two figures the amount box does not state: what to key into the terminal, and what the shop
+   * is left with. Null until there is a commission to apply — see {@link cardSettlement}.
+   *
+   * <p>Live off the form rather than computed on save, because it is the number the seller reads out
+   * to the customer <i>while</i> agreeing the terms: switching the bearer from "Mağaza" to "Müşteri"
+   * is exactly the moment the charge changes, and a figure that only appeared on the fiş would arrive
+   * after the card had already been swiped.</p>
+   */
+  protected readonly settlement = computed(() =>
+    cardSettlement(
+      lineTotalOf(this.tenderForm.quantity().value(), this.tenderForm.unitPrice().value()),
+      this.tenderForm.commissionRate().value(),
+      this.tenderForm.commissionBearer().value(),
+    ),
+  );
+
+  /**
+   * What each month costs, or null on a single charge.
+   *
+   * <p>Divides the <b>charged</b> figure, which on a customer-borne card is not the line — and it is
+   * the charge the bank splits. Falls back to the line while there is no commission to apply, so a
+   * 0% six-month run still prints its monthly figure: that is the number the customer asks for, and
+   * it does not depend on anyone taking a cut.</p>
+   */
+  protected readonly monthly = computed(() => {
+    const line = lineTotalOf(
+      this.tenderForm.quantity().value(),
+      this.tenderForm.unitPrice().value(),
+    );
+
+    return monthlyInstalmentOf(
+      this.settlement()?.charged ?? line,
+      this.tenderForm.instalments().value(),
+    );
+  });
+
   protected readonly needsBank = computed(() => requiresBankAccount(this.tenderKind()));
 
+  /** Drives the dialog's own wording: a row being corrected is not a row being added. */
+  protected readonly isEditing = computed(() => this.editing() !== null);
+
   private readonly draft = linkedSignal({
-    // Re-seeded on both, not only on open: pressing a different icon while the dialog is up has to
-    // reset the karat and the price, or a scrap line silently becomes a coin line at scrap's price.
-    source: () => ({ visible: this.visible(), kind: this.tenderKind() }),
-    computation: () => ({
-      currency: 'TRY' as SettlementUnit,
-      // The kind is fixed by the icon the seller pressed, so it names the karat outright — a gram
-      // altın tender opens on 24K, sterling on 925. See `defaultPurity`.
-      purity: defaultPurity(this.valuableKind()),
-      goldCoinId: null as number | null,
-      quantity: null as number | null,
-      unitPrice: null as number | null,
-      instalments: 1 as number | null,
-      commissionRate: null as number | null,
-      commissionBearer: 'Store' as CommissionBearer | null,
-      bankAccountId: null as number | null,
-      description: '',
-    }),
+    // Re-seeded on all three, not only on open: pressing a different icon while the dialog is up
+    // has to reset the karat and the price, or a scrap line silently becomes a coin line at
+    // scrap's price — and moving to another row has to bring that row's own numbers with it.
+    source: () => ({ visible: this.visible(), kind: this.tenderKind(), editing: this.editing() }),
+    computation: ({ editing }) => {
+      if (editing !== null) {
+        return {
+          currency: editing.currency ?? ('TRY' as SettlementUnit),
+          purity: editing.purity ?? defaultPurity(this.valuableKind()),
+          goldCoinId: editing.goldCoinId,
+          quantity: editing.quantity as number | null,
+          unitPrice: editing.unitPrice as number | null,
+          instalments: (editing.instalments ?? 1) as number | null,
+          commissionRate: (editing.commissionRate ?? null) as number | null,
+          commissionBearer: editing.commissionBearer as CommissionBearer | null,
+          bankAccountId: (editing.bankAccountId ?? null) as number | null,
+          description: editing.description ?? '',
+        };
+      }
+
+      const currency: SettlementUnit = 'TRY';
+
+      return {
+        currency,
+        // The kind is fixed by the icon the seller pressed, so it names the karat outright — a gram
+        // altın tender opens on 24K, sterling on 925. See `defaultPurity`.
+        purity: defaultPurity(this.valuableKind()),
+        goldCoinId: null as number | null,
+        quantity: this.seededQuantity(currency),
+        unitPrice: null as number | null,
+        instalments: 1 as number | null,
+        commissionRate: null as number | null,
+        // Deliberately unset. It used to open on "Mağaza", so a seller who typed a rate and saved
+        // without touching the select silently signed the shop up for the fee — on the one field
+        // whose own docblock calls it "a real negotiation at the counter, not a setting". Asked
+        // rather than assumed; `requiredWhen` below makes it a question the moment a rate exists.
+        commissionBearer: null as CommissionBearer | null,
+        bankAccountId: null as number | null,
+        description: '',
+      };
+    },
   });
+
+  /**
+   * What the customer still owes, but only where it is the number this box is actually asking for.
+   *
+   * <p>A money tender's quantity <i>is</i> an amount of money and its unit price is the rate, so
+   * the residual belongs in the quantity box — and only while the line is denominated in the
+   * document's own money. On a dollar line against a lira fiş the same figure is a fortyfold
+   * error; on a gram of hurda it is a weight.</p>
+   *
+   * <p><code>untracked</code>, and that is load-bearing: a `linkedSignal`'s computation subscribes
+   * to whatever it reads, so a tracked read of the residual would re-seed this dialog — clearing
+   * the karat and the price the seller had already chosen — every time a line landed in either
+   * basket. The suggestion is what was outstanding when the dialog opened, which is the moment it
+   * means anything.</p>
+   */
+  private seededQuantity(currency: SettlementUnit): number | null {
+    if (!isPricedAtPar(this.valuableKind(), currency, this.currency())) return null;
+
+    const suggested = untracked(this.suggestedQuantity);
+
+    return suggested !== null && suggested > 0 ? suggested : null;
+  }
 
   protected readonly tenderForm = form(
     this.draft,
@@ -128,12 +262,31 @@ export class TenderDialog {
       // Zero is allowed. A commission-free card and a gift are both real; negative would be a refund
       // smuggled into a tender line, where nothing reverses it.
       min(path.unitPrice, 0);
+      // Mirrors the ceiling `CompleteSaleDocumentCommandValidator` now applies to every line.
+      max(path.unitPrice, MAX_MONEY_AMOUNT);
       maxLength(path.description, 500);
 
       // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
       // bare conditional validate turns the select red the moment the dialog opens on that shape.
       requiredWhen(path.goldCoinId, () => needsCoin(this.valuableKind()), 'coinRequired');
       requiredWhen(path.bankAccountId, () => this.needsBank(), 'bankAccountRequired');
+      // ── A card states its commission, under every condition ──
+      //
+      // Both, unconditionally, for any card line. Every earlier attempt at this was conditional —
+      // required only once a sheet existed, or only once the rate was above zero — and each
+      // condition turned out to be a door the line could still leave blank through: an unconfigured
+      // terminal, or a rate that never filled because the terminal itself had not been answered.
+      // A commission-free card is spelled `0`, which is a statement; blank is the absence of one,
+      // and the fiş then records a card the shop knows nothing about.
+      //
+      // With a sheet neither costs the seller anything: the rate arrives filled and the bearer is
+      // the one genuine question at the counter.
+      requiredWhen(path.commissionRate, () => this.needsCard(), 'commissionRateRequired');
+      requiredWhen(path.commissionBearer, () => this.needsCard(), 'commissionBearerRequired');
+      // Kept alongside {@link instalmentFallback}, which is what actually makes it always answered.
+      // The validator is the guarantee: a run this terminal does not sell must not leave the dialog,
+      // whatever a future edit to the fallback does.
+      requiredWhen(path.instalments, () => this.needsCard(), 'instalmentsRequired');
     },
     {
       // No API call — this appends to the in-memory basket — but the action still has to live here:
@@ -141,7 +294,7 @@ export class TenderDialog {
       // checking validity, when a submission action is configured. A hand-rolled `(submit)` on the
       // form fires without ever touching the fields, so an empty required box never turns red. This
       // dialog had exactly that, and its required boxes stayed white.
-      submission: { action: async () => this.addLine() },
+      submission: { action: async () => this.saveLine() },
     },
   );
 
@@ -164,23 +317,133 @@ export class TenderDialog {
     },
     {
       value: computed(() => this.draft().unitPrice),
-      dirty: computed(() => this.tenderForm.unitPrice().dirty()),
+      /**
+       * A line already in the basket counts as negotiated — see the twin note in `ItemDialog`.
+       *
+       * Without the second clause, opening a tender to fix its instalments would silently replace
+       * the rate the two of them agreed with whatever the feed says now.
+       */
+      dirty: computed(() => this.tenderForm.unitPrice().dirty() || this.isEditing()),
       set: (unitPrice) => this.draft.update((draft) => ({ ...draft, unitPrice })),
     },
   );
 
-  /** What the line comes to, so the seller sees it before they commit the row. */
-  protected readonly lineAmount = computed(() => {
-    const { quantity, unitPrice } = this.draft();
-
-    return lineTotalOf(quantity, unitPrice);
+  // ── Options ──────────────────────────────────────────────────
+  /**
+   * Every terminal's sheet.
+   *
+   * <p><b>Fetched with the counter, not with the first card line.</b> This dialog is mounted once per
+   * POS screen, so the gate that used to sit here bought nothing — it did not save a request per
+   * open, it only moved the one request to the moment the seller was waiting on it, which is what
+   * made the answer arrive after the dialog had already drawn a guess. The counter is opened once and
+   * sold from all day; the list is small and cached server-side under its own tag.</p>
+   */
+  private readonly commissions = rxResource({
+    params: () => ({}),
+    stream: () => this.cardCommissions.getCardCommissions(),
   });
 
-  // ── Options ──────────────────────────────────────────────────────────
-  protected readonly instalmentOptions = INSTALMENT_CHOICES.map((value) => ({
-    value,
-    label: `${value}`,
-  }));
+  private readonly commissionSheets = valueOr<BankCardCommissionsDto[], BankCardCommissionsDto[]>(
+    this.commissions,
+    [],
+  );
+
+  /**
+   * The one thing the card section is allowed to be at any instant.
+   *
+   * <p><b>Why a single state and not four conditions.</b> Everything under the terminal — the runs on
+   * offer, the rate, whether a sheet exists at all — is read from two lists that arrive over the
+   * wire, and from a draft that is re-seeded on open. Asking each question separately meant each one
+   * answered from whatever had landed so far, so the section drew a true-for-now statement and then
+   * replaced it: "pick a POS" over a line that already named one, "no sheet for this POS" over a
+   * terminal whose sheet was still in flight, a fallback run list swapped for the real one under the
+   * seller's finger. Every previous fix guarded one of those doors and left the others open.</p>
+   *
+   * <p>So <b>nothing is claimed until everything it depends on has settled</b>. `loading` outranks
+   * every other answer, and it also covers the frame between a sole terminal's list arriving and
+   * {@link soleTerminal} writing it in — that frame is still waiting, not a question. The section
+   * therefore only ever makes one transition, from waiting to the answer, and never contradicts
+   * itself.</p>
+   */
+  protected readonly cardStage = computed<CardStage>(() => {
+    // Nothing is claimed while the panel is shut, and this is the half of the fix that is easy to
+    // miss: `p-dialog` keeps its content alive between openings, so closing re-seeds the draft to a
+    // blank new line and leaves the section sitting on "pick a POS" — off screen, but rendered. The
+    // next opening then had to take that message away, and `p-message` animates its exit, so the
+    // seller watched a prompt fade off a row that had named its terminal all along. A stage that is
+    // only ever `loading` while closed has nothing to withdraw, and the skeleton it draws instead
+    // does not animate.
+    if (!this.visible()) return 'loading';
+
+    if (this.accounts.isLoading() || this.commissions.isLoading()) return 'loading';
+
+    const options = this.accountOptions();
+    if (options.length === 0) return 'noTerminal';
+    if (this.draft().bankAccountId !== null) return 'terms';
+
+    return options.length === 1 ? 'loading' : 'chooseTerminal';
+  });
+
+  /** The chosen terminal has no sheet, so the seller is typing the rate from memory. */
+  protected readonly terminalUnconfigured = computed(
+    () => this.cardStage() === 'terms' && this.sheet().length === 0,
+  );
+
+  /** The chosen terminal's rows. Empty until a bank is picked, or when it has no sheet. */
+  private readonly sheet = computed(() => {
+    const accountId = this.draft().bankAccountId;
+    if (accountId === null) return [];
+
+    return this.commissionSheets().find((s) => s.bankAccountId === accountId)?.rows ?? [];
+  });
+
+  /**
+   * The runs this terminal sells, plus whatever the row being corrected already says.
+   *
+   * <p><b>The row's own count is always in the list.</b> `p-selectbutton` with `allowEmpty` false and
+   * no matching option renders nothing selected while the model still holds the value — so an 18-run
+   * line opened for a price correction lost its instalments silently, and saving wrote back whatever
+   * the seller happened to press next. A stored value is a fact about a fiş; the sheet is a menu.</p>
+   *
+   * <p>Falls back to {@link UNCONFIGURED_RUNS} while the terminal has no sheet, so a shop still sells
+   * on the day it installs the app.</p>
+   */
+  protected readonly instalmentOptions = computed(() => {
+    const configured = this.sheet().map((row) => row.instalments);
+    const offered = configured.length > 0 ? configured : [...UNCONFIGURED_RUNS];
+    const editing = this.editing()?.instalments;
+
+    const runs = new Set<number>(offered);
+    if (editing != null) runs.add(editing);
+
+    return [...runs].sort((a, b) => a - b).map((value) => ({ value, label: `${value}` }));
+  });
+
+  /** The sheet's answer for the run now selected, or null when it has nothing to say. */
+  private readonly quotedRate = computed(() => {
+    const instalments = this.draft().instalments;
+    if (instalments === null) return null;
+
+    return this.sheet().find((row) => row.instalments === instalments)?.rate ?? null;
+  });
+
+  /**
+   * Fills the rate in from the sheet, and stops the moment the seller disagrees with it.
+   *
+   * <p>The same rule {@link injectValuableQuote} applies to a price: a figure a person typed is an
+   * answer, and a feed must not overwrite an answer. `dirty` separates the two, which is also why a
+   * row opened for correction is left alone — its rate came from a person once already.</p>
+   */
+  private readonly quotedRateFill = effect(() => {
+    const quoted = this.quotedRate();
+
+    untracked(() => {
+      if (quoted === null || this.isEditing() || this.tenderForm.commissionRate().dirty()) return;
+      if (this.draft().commissionRate === quoted) return;
+
+      this.draft.update((draft) => ({ ...draft, commissionRate: quoted }));
+    });
+  });
 
   protected readonly bearerOptions = computed(() =>
     (['Store', 'Customer'] as const).map((value) => ({
@@ -189,11 +452,89 @@ export class TenderDialog {
     })),
   );
 
+  // With the counter, on {@link commissions}' reasoning: one request per POS screen either way, and
+  // this way it is finished before anyone presses "Kart".
   private readonly accounts = rxResource({
-    // Only the tender that names one asks for the list — a cash line should not pull the shop's
-    // banking on every open.
-    params: () => (this.needsBank() ? {} : undefined),
+    params: () => ({}),
     stream: () => this.bankAccounts.getBankAccounts(),
+  });
+
+  /**
+   * Keeps the selected run inside what this terminal actually sells.
+   *
+   * <p>A new line opens on a single charge, which is right for most sheets and wrong for a bank that
+   * only sells 3, 6 and 9: `p-selectbutton` with `allowEmpty` false and no matching option renders
+   * nothing selected while the model still holds 1, so the seller saw an unanswered row and the fiş
+   * was written for a run the terminal does not offer. Snapping to the shortest run it does offer
+   * answers a one-run sheet outright and leaves the seller one tap from any other.</p>
+   *
+   * <p>Not gated on `isEditing`, unlike {@link soleTerminal}: a stored run is always in
+   * {@link instalmentOptions} by construction, so a row being corrected never matches this
+   * condition — and if it somehow did, the row would be pointing at a run that no longer exists.</p>
+   */
+  private readonly instalmentFallback = effect(() => {
+    const options = this.instalmentOptions();
+    const chosen = this.draft().instalments;
+
+    if (options.length === 0 || options.some((option) => option.value === chosen)) return;
+
+    untracked(() => this.draft.update((draft) => ({ ...draft, instalments: options[0].value })));
+  });
+
+  /**
+   * Re-offers the outstanding residual as the charge that would actually close it.
+   *
+   * <p>Cash and havale fill the amount box with what the fiş still needs and the seller takes it.
+   * A card could not: on a store-borne fee the bank keeps its cut of whatever is keyed in, so typing
+   * the residual settles less than the residual and the sale stays open by the commission. The
+   * figure that closes it is the residual grossed up — see {@link chargeToSettle} — which is why the
+   * terminal, the run, the rate and the bearer are all asked before the amount.</p>
+   *
+   * <p>Tracks only the two terms, and stops the moment the seller types: the same rule the rate and
+   * the price follow. The residual itself is read untracked, so a line landing in either basket does
+   * not rewrite a figure the seller is halfway through — it is what was outstanding when the dialog
+   * opened, which is the moment it means anything.</p>
+   */
+  private readonly suggestedCharge = effect(() => {
+    const rate = this.tenderForm.commissionRate().value();
+    const bearer = this.tenderForm.commissionBearer().value();
+
+    untracked(() => {
+      if (this.isEditing() || this.tenderForm.quantity().dirty()) return;
+
+      const outstanding = this.seededQuantity(this.draft().currency);
+      if (outstanding === null) return;
+
+      const charge = chargeToSettle(outstanding, rate, bearer);
+      if (this.draft().quantity === charge) return;
+
+      this.draft.update((draft) => ({ ...draft, quantity: charge }));
+    });
+  });
+
+  /**
+   * The only terminal, chosen for the seller.
+   *
+   * <p>Naming a bank on every card line is right for a shop with three POS and pure friction for the
+   * many with one. A select holding a single option asks a question with one answer, so it is
+   * answered — and the field stays on screen, because a shop that adds a second terminal has to see
+   * where the first one was going.</p>
+   *
+   * <p>New lines only: a row being corrected already carries what it was booked against, including
+   * an account since closed.</p>
+   */
+  private readonly soleTerminal = effect(() => {
+    const options = this.accountOptions();
+    // Tracked, and that is the whole fix: the list is fetched once and never changes again, so an
+    // effect watching only it ran on the first open and never afterwards — while `draft` is a
+    // linkedSignal that re-seeds this back to null every time the dialog opens. Reading the field
+    // here is what brings the effect back for the second line, and the third.
+    const chosen = this.draft().bankAccountId;
+
+    if (chosen !== null || this.isEditing() || !this.needsBank() || options.length !== 1) return;
+
+    // Converges after one extra run: the write makes `chosen` non-null and the guard above returns.
+    untracked(() => this.draft.update((draft) => ({ ...draft, bankAccountId: options[0].value })));
   });
 
   /**
@@ -211,7 +552,13 @@ export class TenderDialog {
       .map((a) => ({ value: a.id, label: a.name })),
   );
 
-  private addLine(): undefined {
+  private chosenAccountLabel(bankAccountId: number | null): string | null {
+    if (bankAccountId === null) return null;
+
+    return this.accountOptions().find((o) => o.value === bankAccountId)?.label ?? null;
+  }
+
+  private saveLine(): undefined {
     const draft = this.draft();
     if (draft.quantity === null || draft.unitPrice === null) return undefined;
 
@@ -220,7 +567,7 @@ export class TenderDialog {
 
     const asset: ValuableRef = valuableRefOf(kind, draft);
 
-    this.added.emit({
+    this.saved.emit({
       tenderKind: this.tenderKind(),
       currency: asset.currency,
       purity: asset.purity,
@@ -233,6 +580,10 @@ export class TenderDialog {
       bankAccountId: this.needsBank() ? draft.bankAccountId : null,
       description: draft.description || null,
       label: this.namer.label(asset),
+      // Resolved here because here is where the list already is. The basket prints it without
+      // owning a copy of the shop's banking, and a row keeps the name it was booked under even if
+      // the account is closed later.
+      bankAccountLabel: this.needsBank() ? this.chosenAccountLabel(draft.bankAccountId) : null,
     });
 
     this.visible.set(false);

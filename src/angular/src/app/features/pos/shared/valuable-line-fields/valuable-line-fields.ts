@@ -1,10 +1,12 @@
-import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, LOCALE_ID } from '@angular/core';
 import type { Field } from '@angular/forms/signals';
 import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { FormsModule } from '@angular/forms';
 import { SIGNAL_FORM } from '@shared/forms';
 import { isMetalUnit, SettlementPipe } from '@shared/money';
 import { isCountedInPieces, needsCurrency, quantityDigits } from '@shared/valuables/valuable';
+import { lineTotalOf, round } from '../sale-draft';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import type { InputNumberMode } from 'primeng/types/inputnumber';
@@ -30,7 +32,7 @@ import type { InputNumberMode } from 'primeng/types/inputnumber';
  */
 @Component({
   selector: 'app-valuable-line-fields',
-  imports: [FloatLabel, InputNumber, SettlementPipe, SIGNAL_FORM],
+  imports: [FloatLabel, FormsModule, InputNumber, SettlementPipe, SIGNAL_FORM],
   templateUrl: './valuable-line-fields.html',
 })
 export class ValuableLineFields {
@@ -77,6 +79,15 @@ export class ValuableLineFields {
   readonly idPrefix = input('line');
 
   /**
+   * Whether to print the figure the two boxes multiply out to.
+   *
+   * <p>On by default, and off for a card: there the bank takes its cut before the shop sees the
+   * money, so this row is neither of the two figures that matter and naming it "satır tutarı" would
+   * name it after a number the fiş will not use. The card block prints the pair itself.</p>
+   */
+  readonly showTotal = input(true);
+
+  /**
    * The ISO code the quantity box formats in, or null when the quantity is not money.
    *
    * <p>Guarded on {@link isMetalUnit} as well as on the kind: `SettlementUnit` spans grams as well as
@@ -111,4 +122,64 @@ export class ValuableLineFields {
   });
 
   protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));
+
+  // ── The row's own money ──────────────────────────────────────────────
+
+  /** What the two boxes above come to. The same arithmetic the basket and the fiş will apply. */
+  protected readonly lineTotal = computed(() =>
+    lineTotalOf(this.quantity()().value(), this.unitPrice()().value()),
+  );
+
+  /**
+   * What the total box holds while it is being typed in.
+   *
+   * <p>Re-seeded from {@link lineTotal}, so editing the quantity or the price moves it — and left
+   * alone while the seller types, because nothing they type changes the two fields it derives from
+   * until {@link commitTotal} runs.</p>
+   */
+  protected readonly totalDraft = linkedSignal(() => this.lineTotal());
+
+  /**
+   * True while the total is a number in its own right rather than a second view of the quantity.
+   *
+   * <p>Par money — lira against a lira fiş — has its unit price pinned to 1 and hidden, so the
+   * amount box <i>is</i> the total. Letting this one write back would fight that pin: it would set a
+   * unit price the quote re-pins to 1 on its next pass, and the figure the seller typed would
+   * silently revert.</p>
+   */
+  protected readonly totalEditable = computed(() => !this.pricedAtPar());
+
+  /**
+   * Works an agreed total back into a unit price, on blur rather than on every keystroke.
+   *
+   * <p>A jeweler settles a price per piece and a price for the whole lot with equal ease, and only
+   * the first was typeable. Only the unit price is stored and only it is sent: the fiş derives every
+   * total from the rounded price, and a total travelling separately would print a line whose own
+   * arithmetic does not add up.</p>
+   *
+   * <p><b>The total can therefore land a kuruş off what was typed</b>, and that is the honest
+   * answer: three pieces at 34.000 is 11.333,33 each, which comes back to 33.999,99. Snapping to it
+   * is what keeps the printed line self-consistent. On blur, not per keystroke, or the box would
+   * round and rewrite itself under the cursor after every digit.</p>
+   */
+  protected commitTotal(): void {
+    const typed = this.totalDraft();
+    const quantity = this.quantity()().value();
+
+    // Nothing to divide by, and nothing to divide: leave the price alone and show what it makes.
+    if (typed !== null && quantity !== null && quantity > 0) {
+      this.unitPrice()().value.set(round(typed / quantity));
+
+      // `markAsDirty`, and it is not cosmetic. A programmatic `value.set` leaves the field pristine,
+      // and `injectValuableQuote` fills a pristine price from the feed every fifteen seconds — so a
+      // total the two of them had just agreed was silently replaced by the market rate a moment
+      // later. A price derived from a figure the seller typed is a negotiated price.
+      this.unitPrice()().markAsDirty();
+    }
+
+    // Explicit, because the re-seed alone is not enough: a typed 34.000 that rounds to the price the
+    // line already had leaves `lineTotal` unchanged, so nothing re-seeds and the box would keep
+    // showing a total the line does not come to.
+    this.totalDraft.set(this.lineTotal());
+  }
 }

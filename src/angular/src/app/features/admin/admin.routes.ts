@@ -40,6 +40,12 @@ export const adminRoutes: Routes = [
     title: 'bankAccounts',
   },
   {
+    path: 'card-commissions',
+    loadComponent: () =>
+      import('./card-commissions/card-commissions').then((m) => m.CardCommissions),
+    title: 'cardCommissions',
+  },
+  {
     path: 'valuation-settings',
     loadComponent: () =>
       import('./valuation-settings/valuation-settings').then((m) => m.ValuationSettings),

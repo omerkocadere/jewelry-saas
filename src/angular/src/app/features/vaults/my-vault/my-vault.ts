@@ -6,6 +6,7 @@ import type { VaultSummaryDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
+import { RailTakings } from '@features/pos/shared/rail-takings/rail-takings';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog } from '@shared/valuables/valuable';
 import { VaultContents } from '@shared/valuables/vault-contents/vault-contents';
@@ -27,6 +28,12 @@ import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dia
  *
  * <p>The contents themselves are {@link VaultContents}, shared with the POS counter. This screen owns
  * only the frame around them: which drawers, their names, and the way in to a movement.</p>
+ *
+ * <p><b>Holdings are not the whole day.</b> Card and havale money never reaches a `VaultMovement` — it
+ * is at the bank — so a screen showing only what is in the çekmece said nothing at all about a card
+ * sale that had just happened at this counter. {@link RailTakings} carries that, one request per card,
+ * which is the shape a shop with two or three drawers can afford and the only one that keeps each
+ * figure attached to the drawer it belongs to.</p>
  */
 @Component({
   selector: 'app-my-vault',
@@ -37,6 +44,7 @@ import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dia
     EmptyState,
     LoadError,
     PageHeader,
+    RailTakings,
     VaultContents,
     VaultMovementDialog,
   ],

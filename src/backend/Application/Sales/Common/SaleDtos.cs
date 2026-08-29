@@ -41,9 +41,20 @@ public sealed record SaleItemDto(
 );
 
 /// <summary>One line of what the customer handed over.</summary>
+/// <param name="LineAmount">
+/// What this line settles of the fiş — what the shop actually received on it. Short of
+/// <paramref name="ChargedAmount"/> by the bank's cut on any commissioned card, because the cut never
+/// arrived.
+/// </param>
+/// <param name="ChargedAmount">
+/// What the terminal was charged, which is what the customer's card statement will say.
+/// <paramref name="ChargedAmount"/> − <paramref name="LineAmount"/> is the commission, and
+/// <paramref name="CommissionBearer"/> says who agreed to carry it.
+/// </param>
 /// <param name="NetAmount">
-/// What the shop keeps after the bank's cut. Equal to <paramref name="LineAmount"/> unless the shop
-/// bore a card commission.
+/// What the shop keeps after the bank's cut. Equal to <paramref name="LineAmount"/> on every line
+/// written since the fiş began settling at the net — see <c>SaleDocumentTender.NetAmount</c> for why
+/// both survive. One equation ties them together: <c>SaleDocumentTender.SettleCard</c>.
 /// </param>
 public sealed record SaleTenderDto(
     int Id,
@@ -52,6 +63,7 @@ public sealed record SaleTenderDto(
     decimal Quantity,
     decimal UnitPrice,
     decimal LineAmount,
+    decimal ChargedAmount,
     decimal NetAmount,
     decimal PureGoldGrams,
     decimal? RateUsed,
@@ -104,13 +116,56 @@ public sealed record SaleDocumentDto(
 );
 
 /// <summary>
+/// Where one instrument's money landed — a single account's share of that instrument's takings.
+/// </summary>
+/// <param name="BankAccountId">
+/// Null for lines booked before the card tender was made to name its terminal. Kept as a row rather
+/// than dropped: the accounts have to sum to the instrument's own total, or the reader is left
+/// subtracting to find out how much the breakdown failed to explain.
+/// </param>
+/// <param name="BankAccountName">
+/// Null alongside a null id, and also when the account has since been removed — the figures are what
+/// this answers for, and a missing name does not make the money less real.
+/// </param>
+public sealed record TenderBankTotalDto(
+    int? BankAccountId,
+    string? BankAccountName,
+    int LineCount,
+    decimal Amount,
+    decimal Charged,
+    decimal Net
+);
+
+/// <summary>
 /// One instrument's share of a day's takings — "şu kadar nakit oluştu, şu kadar banka havalesi".
 /// </summary>
-/// <param name="Net">
-/// After card commission the shop bore. The number that actually reaches the shop, and the one that
-/// differs from <paramref name="Amount"/> only for cards.
+/// <param name="Amount">
+/// What the lines settled — the share of the day's takings this instrument closed. Sums
+/// <c>LineAmount</c>, so it reconciles against the fişler.
 /// </param>
-public sealed record TenderTotalDto(TenderKind TenderKind, int LineCount, decimal Amount, decimal Net);
+/// <param name="Charged">
+/// What the terminals were actually given, which is what the bank's POS statement will say — and
+/// <i>not</i> <paramref name="Amount"/>, because the fee never reached the shop. The gap between the
+/// two is the day's card commission.
+/// </param>
+/// <param name="Net">
+/// What reached the shop after the bank's cut. Equal to <paramref name="Amount"/> for everything
+/// written since the fiş began settling at the net; it still differs on older store-borne cards,
+/// which is the only reason both are carried.
+/// </param>
+/// <param name="ByBank">
+/// Which accounts this instrument's money went to, biggest first — and empty for every instrument the
+/// drawer takes physically, where there is no such question. "Kart geldi" is half an answer for a
+/// shop running three terminals: the reconciliation is per statement, so the split has to be too.
+/// </param>
+public sealed record TenderTotalDto(
+    TenderKind TenderKind,
+    int LineCount,
+    decimal Amount,
+    decimal Charged,
+    decimal Net,
+    IReadOnlyList<TenderBankTotalDto> ByBank
+);
 
 /// <summary>What a drawer took in over a period, and how.</summary>
 /// <param name="Currency">
@@ -128,6 +183,13 @@ public sealed record TenderTotalDto(TenderKind TenderKind, int LineCount, decima
 /// are one unit. A jeweler reads this before the lira total: it is the position, and the lira is
 /// only what it cost.
 /// </param>
+/// <param name="CommissionBorne">
+/// The bank fees the shop agreed to swallow rather than pass on. Money that was rung up and never
+/// arrived — and the one figure on this screen the shop can act on, by moving the rate or the bearer.
+/// <para>Answered here rather than derived on the screen: the tender rows no longer expose it. A line
+/// settles at what the shop receives, whoever bore the fee, so <c>Amount − Net</c> is zero on both
+/// arms and the subtraction the screen used to do now quietly returns nothing.</para>
+/// </param>
 public sealed record SalesSummaryDto(
     DateOnly From,
     DateOnly To,
@@ -139,5 +201,6 @@ public sealed record SalesSummaryDto(
     decimal CurrentAccountAmount,
     decimal PureGoldIn,
     decimal PureGoldOut,
+    decimal CommissionBorne,
     IReadOnlyList<TenderTotalDto> ByTender
 );

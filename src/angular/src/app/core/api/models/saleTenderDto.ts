@@ -16,6 +16,7 @@ export interface SaleTenderDto {
   quantity: number;
   unitPrice: number;
   lineAmount: number;
+  chargedAmount: number;
   netAmount: number;
   pureGoldGrams: number;
   /** @nullable */
