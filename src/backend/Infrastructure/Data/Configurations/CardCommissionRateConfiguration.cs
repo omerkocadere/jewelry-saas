@@ -16,9 +16,16 @@ public sealed class CardCommissionRateConfiguration : IEntityTypeConfiguration<C
         // with.
         builder.Property(r => r.Rate).HasPrecision(6, 2);
 
-        // Cascade, unlike the tender's Restrict. A tender is a record of something that happened and
-        // must keep naming the account forever; a rate sheet is a setting for an account that no
-        // longer exists, and leaving it behind would resurrect itself under a reused id.
+        // Cascade, unlike the tender's Restrict — but it describes the hard delete this table will
+        // almost never see. BankAccount is FullAuditableEntity, so removing one is turned into
+        // `IsDeleted = true` by the soft-delete interceptor and no database cascade runs: the sheet
+        // stays, and that is the outcome to want. A soft-deleted account can be restored from the
+        // recycle bin, and an account that came back without its rates would quietly quote the
+        // counter a spread nobody chose. The sheet is invisible meanwhile — GetCardCommissionsQuery
+        // lists active accounts only — so it costs nothing while the account is gone.
+        //
+        // The cascade is therefore what happens if the row is ever truly purged, which is the one
+        // case where keeping a sheet for an id nobody holds would be wrong.
         builder
             .HasOne<BankAccount>()
             .WithMany()

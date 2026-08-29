@@ -115,37 +115,46 @@ counter had no way to know which terminal's commission sheet to read.
 **There is no `CurrentAccount` tender.** What the customer still owes is the residual, computed. A line
 for it would let one document state the same debt twice and still balance.
 
-**A card settles the fiş at what the shop receives, never at what the terminal was given.**
+**A card settles the fiş at what the seller typed, whoever bears the fee.**
 `SaleDocumentTender.SettleCard`:
 
 ```
 Net = Charged × (1 − rate)          — whoever bears it, no exceptions
-LineAmount = Net                    — likewise; money the bank kept never arrived
+LineAmount = what the seller typed  — likewise; the goods price the customer agreed to
 ```
 
-**What the bearer decides is which end the seller typed.** Shop bears: the typed figure is the charge,
-the shop is left with less, and the fiş comes up short by the fee — that remainder lands on the
-customer's cari, which is where the concession becomes visible instead of silently costing the shop a
-slice of every card sale. Customer bears: the typed figure is what the shop wants to keep, and the
-terminal is given more so that it ends up there.
+**What the bearer decides is which side of the goods price the fee falls on**, not what the fiş closes
+on. Shop bears: the terminal is given the goods price and the shop receives less — the fee is the
+shop's own cost. Customer bears: the terminal is given more, so the shop still receives the goods
+price and the fee rides on top of what the customer agreed to pay.
 
-**Grossing up divides.** The bank takes its cut of what the terminal was given, so `line × (1 + rate)`
+> The store-borne arm briefly settled at the net instead, and it was wrong in both directions. The
+> customer had already handed over the full price, so booking the bank's cut as a shortfall put a debt
+> on their cari that they never incurred — and with no customer on the fiş, `CustomerRequiredForCredit`
+> refused the sale outright, which is most card sales at a counter. It also made the two bearers
+> indistinguishable: the counter had to gross the charge up to close the fiş, and charging the customer
+> more is precisely what "the customer bears it" means.
+
+**Grossing up divides.** The bank takes its cut of what the terminal was given, so `goods × (1 + rate)`
 leaves the shop short by the commission on the commission — 62 kuruş on 1.000 TL at 2,5%, in the one
 case whose whole point is that the customer is paying it. `cardSettlement` in `sale-draft.ts` is the
 Angular twin, and both sides are pinned to the same figures.
 
 **`ChargedAmount` is stored rather than re-derived**: `GetSalesSummaryQuery` sums it in SQL, and it is
-the only figure that reconciles against the bank's POS statement — takings alone never could, because
-they are what survived the bank's cut. The usual objection to a stored derivation does not apply: the
-rate is frozen on the row, so the inputs cannot move under it. `Charged − LineAmount` **is** the
-commission, whoever bore it; `CommissionBearer` says whose money it was, and it is the only thing that
-does — which is why `SalesSummaryDto.CommissionBorne` is answered by the query rather than subtracted
-on the screen.
+the only figure that reconciles against the bank's POS statement. The usual objection to a stored
+derivation does not apply: the rate is frozen on the row, so the inputs cannot move under it.
+`Charged − Net` **is** the bank's cut on every card; `CommissionBearer` says whose money it was, which
+is why `SalesSummaryDto.CommissionBorne` counts only the store-borne ones and is answered by the query
+rather than subtracted on the screen.
 
-**`NetAmount` survives for the fişler written before this rule.** Those settled a store-borne card at
-its full charge, so their `LineAmount` is the charge and only this column says what the shop kept. A
-closed document is never rewritten — its totals and its cari postings are what the two sides agreed at
-the time.
+**`NetAmount` is where a store-borne fee is visible at all**, since the fiş itself is settled in full.
+It equals `LineAmount` on everything else. A closed document is never rewritten — its totals and its
+cari postings are what the two sides agreed at the time.
+
+**A card or havale line never folds into an identical one.** Each has a counterpart on the bank's own
+statement, and a customer paying 50.000 in two 25.000 swipes because the card will not take it at once
+is two of them; folding would make the per-bank breakdown report one transaction where the bank
+reports two. Cash and metal do fold — see `coalesce` in `sale-draft.ts`.
 
 **The rate is a setting; the bearer is not.** `CardCommissionRate` holds what each terminal charges per
 instalment run and pre-fills the line, and the sheet doubles as the list of runs the counter offers.

@@ -41,16 +41,23 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// <c>SaleTotals</c> counts as taken in.
     /// </summary>
     /// <remarks>
-    /// <para><b>What the shop receives, never what the terminal was given.</b> On everything but a
-    /// commissioned card the two are the same number and this is simply
-    /// <see cref="UnitPrice"/> × <see cref="Quantity"/>. On a card the bank keeps a cut, and the cut
-    /// never arrives: a 1.000 charge whose fee the shop bears puts 900 in the shop's account, so the
-    /// fiş is settled by 900 and the customer is <i>still 100 short</i> — which lands on their cari,
-    /// where the shop can see it and decide what to do about it.</para>
+    /// <para><b>What the customer handed over for the goods</b> — always
+    /// <see cref="UnitPrice"/> × <see cref="Quantity"/>, the figure the seller typed, on a card as
+    /// much as on cash. A commission moves <see cref="ChargedAmount"/> and <see cref="NetAmount"/>
+    /// around it; it never moves this.</para>
     ///
-    /// <para>This is the same rule the customer-borne case has always followed, applied to both: the
-    /// line is <see cref="NetAmount"/>, and <see cref="ChargedAmount"/> is what the slip says. What
-    /// the bearer decides is which of the two the seller typed — see <see cref="SettleCard"/>.</para>
+    /// <para><b>Not what the shop banked</b>, and that distinction is why there are three figures. A
+    /// shop bearing the fee on a 1.000 ring charges the customer 1.000 and receives 975: the customer
+    /// has paid in full and owes nothing, while the shop is 25 out of pocket. Settling the fiş at 975
+    /// said the opposite — it put 25 on the customer's cari as a debt they never incurred, and
+    /// refused the sale outright when there was no customer to put it on, which is the commonest card
+    /// sale a jeweller makes. It also made the two bearers indistinguishable in practice, because the
+    /// counter had to gross the charge up to close the fiş, which is precisely what "the customer
+    /// bears it" means.</para>
+    ///
+    /// <para>The customer-borne arm is the mirror and always worked this way: the terminal is given
+    /// more than the goods came to, and the excess is the fee the customer agreed to pay. It settles
+    /// the goods, not the fee.</para>
     /// </remarks>
     public decimal LineAmount { get; private set; }
 
@@ -73,9 +80,10 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// What the terminal was actually charged — the figure on the customer's card statement.
     /// </summary>
     /// <remarks>
-    /// <para>Equal to <see cref="LineAmount"/> on every tender but a commissioned card, where the two
-    /// differ by exactly the bank's cut. The difference <c>Charged − LineAmount</c> <b>is</b> that
-    /// cut, whoever agreed to bear it; <see cref="CommissionBearer"/> says who.</para>
+    /// <para>Equal to <see cref="LineAmount"/> on every tender but a <i>customer</i>-borne card, where
+    /// the terminal is given the fee on top of the goods. The bank's cut is always
+    /// <c>Charged − <see cref="NetAmount"/></c>; <see cref="CommissionBearer"/> says whose money it
+    /// was.</para>
     ///
     /// <para><b>Stored rather than re-derived</b>, for the same reason <see cref="NetAmount"/> is:
     /// <c>GetSalesSummaryQuery</c> sums it in SQL, and a <c>CASE WHEN … LineAmount/(1-Rate/100)</c>
@@ -86,15 +94,15 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     public decimal ChargedAmount { get; private set; }
 
     /// <summary>
-    /// What the shop ends up with once the bank has taken its cut.
+    /// What the shop ends up with once the bank has taken its cut — <c>Charged × (1 − rate)</c>.
     /// </summary>
     /// <remarks>
-    /// <para>Equal to <see cref="LineAmount"/> on every line written since the fiş began settling at
-    /// the net — the two say the same thing going forward, and this one is what says it about the
-    /// past as well. Fişler written under the older rule carry a store-borne card's <i>charge</i> in
-    /// <see cref="LineAmount"/>, so a query asking "what did the shop actually keep" has to read this
-    /// column to get one answer that spans both. Closed documents are never rewritten: their totals
-    /// and their cari postings are what the shop and the customer agreed at the time.</para>
+    /// Equal to <see cref="LineAmount"/> on everything but a store-borne card, where it is lower by
+    /// exactly the fee the shop agreed to absorb. That gap is the only place the shop's own cost
+    /// appears — <c>GetSalesSummaryQuery</c> sums it into <c>CommissionBorne</c> — because the fiş
+    /// itself is settled in full, the customer having paid in full. Closed documents are never
+    /// rewritten: their totals and their cari postings are what the shop and the customer agreed at
+    /// the time.
     /// </remarks>
     public decimal NetAmount { get; private set; }
 
@@ -153,7 +161,9 @@ public sealed class SaleDocumentTender : BaseEntity<int>
             GoldCoinId = asset.GoldCoinId,
             Quantity = quantity,
             UnitPrice = price,
-            LineAmount = settled.Net,
+            // The seller's own figure, on a card as much as on cash: the fiş closes on what the
+            // customer agreed to pay for the goods. The commission lives in the two columns below.
+            LineAmount = entered,
             PureGoldGrams = pureGoldGrams,
             RateUsed = rateUsed,
             Instalments = card?.Instalments,
@@ -171,28 +181,34 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// typed.
     /// </summary>
     /// <remarks>
-    /// <para>One equation governs all of it, whoever bears the commission:</para>
+    /// <para>One equation governs both arms — the bank always takes its cut of what it was given:</para>
     /// <code>Net = Charged × (1 − rate)</code>
-    /// <para><b>The bearer decides which end the seller typed.</b> The shop bears it: what was typed
-    /// is the charge, and the shop is left with less — so the fiş is short by the fee and the
-    /// remainder sits on the customer's cari. The customer bears it: what was typed is the sum the
-    /// shop wants, and the terminal is given more so that the shop still ends up with it.</para>
     ///
-    /// <para><see cref="LineAmount"/> is <c>Net</c> either way. That is the whole point of the two
-    /// arms: money the bank keeps was never received, and a fiş that counted it as taken in would
-    /// close a sale the shop is still out of pocket on.</para>
+    /// <para><b>The bearer decides which side of the goods price the fee falls on</b>, not which end
+    /// the seller typed. The seller types the goods figure either way, and it is
+    /// <see cref="LineAmount"/> either way:</para>
+    /// <list type="bullet">
+    /// <item><b>Store</b> — the terminal is given the goods price and the shop receives less. The fee
+    /// is the shop's own cost, visible as <c>Charged − Net</c>.</item>
+    /// <item><b>Customer</b> — the terminal is given more, so the shop still receives the goods price.
+    /// The fee rides on top of what the customer agreed to pay.</item>
+    /// </list>
+    ///
+    /// <para>So the fiş closes on exactly what was typed, and the two options differ where they should
+    /// — on the customer's statement and in the shop's account — rather than in whether the sale can
+    /// be completed at all.</para>
     ///
     /// <para><b>Grossing up divides.</b> The bank takes its percentage of what the terminal was given,
-    /// so <c>line × (1 + rate)</c> would leave the shop short by the commission on the commission —
+    /// so <c>goods × (1 + rate)</c> would leave the shop short by the commission on the commission —
     /// 62 kuruş on a 1.000 TL sale at 2,5%, in the one case whose entire point is that the customer is
     /// paying it. Division is the exact inverse, which is what makes the sentence true. The Angular
     /// twin is <c>cardSettlement</c> in <c>sale-draft.ts</c>, pinned to the same figures on both sides
     /// of the wire.</para>
     ///
-    /// <para>A rate of 100% the customer bears has no answer — no charge is large enough to leave the
-    /// shop the line — so it falls through untouched rather than dividing by zero. Both validators
-    /// refuse it before it arrives, bounded by <see cref="SaleTenderCardTerms.CommissionRateCeiling"/>;
-    /// this is the arithmetic staying total regardless.</para>
+    /// <para>A rate of 100% the customer bears has no answer — no charge is large enough — so it falls
+    /// through untouched rather than dividing by zero. Both validators refuse it before it arrives,
+    /// bounded by <see cref="SaleTenderCardTerms.CommissionRateCeiling"/>; this is the arithmetic
+    /// staying total regardless.</para>
     /// </remarks>
     private static (decimal Charged, decimal Net) SettleCard(decimal amount, SaleTenderCardTerms? card)
     {

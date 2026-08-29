@@ -1573,6 +1573,7 @@
   "sale.scanError.duplicate": "{{code}} is already on the receipt",
   "sale.scanError.notSellable": "{{code}} is not available for sale",
   "sale.scanError.wrongStore": "{{code}} is not in this register’s store — it is at {{store}}",
+  "sale.scanFailed": "Could not look up {{code}} — try again",
   "sale.scanPlaceholder": "Scan a barcode or type a product code",
   "sale.shareWhatsapp": "Send on WhatsApp",
   "sale.shopOwes": "The shop owes",

@@ -1573,6 +1573,7 @@
   "sale.scanError.duplicate": "{{code}} steht bereits auf dem Beleg",
   "sale.scanError.notSellable": "{{code}} steht nicht zum Verkauf",
   "sale.scanError.wrongStore": "{{code}} gehört nicht zur Filiale dieser Kasse — es liegt in {{store}}",
+  "sale.scanFailed": "{{code}} konnte nicht abgefragt werden — bitte erneut versuchen",
   "sale.scanPlaceholder": "Barcode scannen oder Produktcode eingeben",
   "sale.shareWhatsapp": "Per WhatsApp senden",
   "sale.shopOwes": "Das Geschäft schuldet",

@@ -41,9 +41,17 @@ internal sealed class ScanProductQueryHandler(
         // the seek for a code that decodes to its own catalogue — which is what keeps a shop's own QR
         // label resolving however it arrived, typed or swept into a focused box — and otherwise falls
         // through to the string match, where a stranger's ShortCode simply is not found.
+        //
+        // A SuperAdmin is the exception, because "own catalogue" is not a thing they have: their
+        // TenantId is null, so scoping them to it refuses every ShortCode in the system rather than
+        // narrowing anything. LookupByShortCodeAsync already treats them as trusted — they are
+        // exempt from the public-visibility gate and keep the confidential fields — so leaving them
+        // here would have made that branch unreachable by the caller it was written for.
+        var mayLeaveOwnTenant = request.CodeType == ScanCodeType.AnyTenant || currentUser.IsSuperAdmin;
+
         if (
             shortCodeService.TryDecode(code, out int tenantId, out int productId)
-            && (request.CodeType == ScanCodeType.AnyTenant || currentUser.TenantId == tenantId)
+            && (mayLeaveOwnTenant || currentUser.TenantId == tenantId)
         )
         {
             return await LookupByShortCodeAsync(tenantId, productId, cancellationToken);

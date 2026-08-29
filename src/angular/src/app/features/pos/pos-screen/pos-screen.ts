@@ -1,4 +1,5 @@
 import { DecimalPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterRenderEffect,
   Component,
@@ -85,6 +86,23 @@ import {
 
 /** Which basket the phone is showing. On a desk both are on screen and this only drives the chips. */
 type Basket = 'items' | 'tenders';
+
+/**
+ * Which sell-side dialog is open, on what, and — when correcting — which row.
+ *
+ * <p>Two dialogs serve one basket: a barcoded piece has a single negotiable number and no quantity
+ * or karat to ask about, so it gets its own one-field form. Which one is open is part of the same
+ * value as the row it holds, because they are the same fact.</p>
+ */
+type ItemEdit =
+  | { readonly dialog: 'valuable'; readonly kind: ValuableKind; readonly index: number | null }
+  | { readonly dialog: 'product'; readonly index: number };
+
+/** The takings side has one dialog, so its state is the kind it opened on and the row, if any. */
+interface TenderEdit {
+  readonly kind: TenderKind;
+  readonly index: number | null;
+}
 
 /**
  * ⭐ The counter screen — the one the whole phase is for.
@@ -373,9 +391,15 @@ export class PosScreen {
    * <p>Silenced while one of this screen's own dialogs is up. They carry text fields and their own
    * buttons, and a piece read into the basket behind an open dialog is a line the seller never saw
    * arrive — the same failure `product-detail` records at length.</p>
+   *
+   * <p><b>And silenced until there is a drawer to sell from.</b> A trigger pulled while the vault
+   * list is still in flight used to be accepted: the lookup ran, and {@link rejectionReason} then
+   * compared the piece against `activeVault()?.storeId`, which is `undefined` — so every scan came
+   * back "başka mağazada", naming the branch the piece is actually in. A till with no drawer cannot
+   * answer a scan at all, and saying nothing is better than saying something false.</p>
    */
   protected readonly scanner = injectScanner({
-    enabled: computed(() => !this.anyDialogOpen()),
+    enabled: computed(() => this.gate() === 'ready' && !this.anyDialogOpen()),
     handle: (code) => this.addProduct(code),
   });
 
@@ -452,8 +476,12 @@ export class PosScreen {
         description: null,
         label: product.productName ? `${product.code} · ${product.productName}` : product.code,
       });
-    } catch {
-      this.toast.warn(this.t('sale.productNotFound', { code }));
+    } catch (error) {
+      // "Bulunamadı" is only true of a 404. Saying it about a dropped tunnel or a 500 sends the
+      // seller to the tray to hunt for a barcode that is fine, when the answer is to sweep again.
+      const missing = error instanceof HttpErrorResponse && error.status === 404;
+
+      this.toast.warn(this.t(missing ? 'sale.productNotFound' : 'sale.scanFailed', { code }));
     }
   }
 
@@ -621,25 +649,43 @@ export class PosScreen {
   );
 
   // ── Line dialogs ─────────────────────────────────────────────────────
-  protected readonly itemDialogVisible = signal(false);
-  protected readonly tenderDialogVisible = signal(false);
-  protected readonly productLineDialogVisible = signal(false);
-  protected readonly activeItemKind = signal<ValuableKind>('GoldCoin');
-  protected readonly activeTenderKind = signal<TenderKind>('Cash');
+  /**
+   * What each basket's dialogs are doing, as one value each.
+   *
+   * <p><b>Open-ness and the row being corrected are the same fact, so they are one signal.</b> They
+   * used to be two, and nothing kept them in step: every way of leaving a dialog <i>except</i> saving
+   * — Esc, the X, the backdrop — wrote only the boolean, so the index stayed behind. {@link
+   * stockBasket} goes on excluding that row from the drawer for the rest of the session, so the till
+   * reports stock it has already promised and lets the seller oversell it; the fiş is then refused by
+   * the server with the customer already waiting.</p>
+   *
+   * <p>Null is closed, and closing is a single write that cannot leave anything behind.</p>
+   */
+  private readonly itemEdit = signal<ItemEdit | null>(null);
+  private readonly tenderEdit = signal<TenderEdit | null>(null);
+
+  protected readonly itemDialogVisible = computed(() => this.itemEdit()?.dialog === 'valuable');
+  protected readonly productLineDialogVisible = computed(() => this.itemEdit()?.dialog === 'product');
+  protected readonly tenderDialogVisible = computed(() => this.tenderEdit() !== null);
+
+  /**
+   * The kind each dialog opens on. The fallbacks are never read — a dialog only renders while its own
+   * branch is live — but `[kind]` is required, and a required input wants a value even while unseen.
+   */
+  protected readonly activeItemKind = computed<ValuableKind>(() => {
+    const edit = this.itemEdit();
+
+    return edit?.dialog === 'valuable' ? edit.kind : 'GoldCoin';
+  });
+  protected readonly activeTenderKind = computed<TenderKind>(() => this.tenderEdit()?.kind ?? 'Cash');
 
   /** True while any of the three is up " — what takes the reader off this screen. */
   protected readonly anyDialogOpen = computed(
-    () => this.itemDialogVisible() || this.tenderDialogVisible() || this.productLineDialogVisible(),
+    () => this.itemEdit() !== null || this.tenderEdit() !== null,
   );
 
-  /**
-   * Which row each dialog is correcting, or null when it is building a new one.
-   *
-   * <p>The index rather than the row: that is what {@link SaleDraft.updateItem} writes back through,
-   * and it is what keeps a corrected line in the place the seller left it.</p>
-   */
-  private readonly editingItemIndex = signal<number | null>(null);
-  private readonly editingTenderIndex = signal<number | null>(null);
+  private readonly editingItemIndex = computed(() => this.itemEdit()?.index ?? null);
+  private readonly editingTenderIndex = computed(() => this.tenderEdit()?.index ?? null);
 
   protected readonly editingItem = computed(() => {
     const index = this.editingItemIndex();
@@ -652,6 +698,18 @@ export class PosScreen {
 
     return index === null ? null : (this.draft.tenders()[index] ?? null);
   });
+
+  /**
+   * Every way out of a dialog lands here, save included — the dialogs close themselves and the
+   * `visibleChange` that follows is the one event all of them share.
+   */
+  protected closeItemEdit(open: boolean): void {
+    if (!open) this.itemEdit.set(null);
+  }
+
+  protected closeTenderEdit(open: boolean): void {
+    if (!open) this.tenderEdit.set(null);
+  }
 
   /**
    * What a new money line should open pre-filled with: whatever has not been settled yet.
@@ -678,15 +736,11 @@ export class PosScreen {
   });
 
   protected openItem(kind: ValuableKind): void {
-    this.editingItemIndex.set(null);
-    this.activeItemKind.set(kind);
-    this.itemDialogVisible.set(true);
+    this.itemEdit.set({ dialog: 'valuable', kind, index: null });
   }
 
   protected openTender(kind: TenderKind): void {
-    this.editingTenderIndex.set(null);
-    this.activeTenderKind.set(kind);
-    this.tenderDialogVisible.set(true);
+    this.tenderEdit.set({ kind, index: null });
   }
 
   /**
@@ -700,26 +754,20 @@ export class PosScreen {
     const line = this.draft.items()[index];
     if (!line) return;
 
-    this.editingItemIndex.set(index);
-
-    if (line.productId !== null) {
-      this.productLineDialogVisible.set(true);
-      return;
-    }
-
-    // Non-null for any row that is not a product: the two are exclusive, and the backend refuses a
-    // line that is neither. `GoldCoin` is unreachable in practice and keeps the type honest.
-    this.activeItemKind.set(line.kind ?? 'GoldCoin');
-    this.itemDialogVisible.set(true);
+    this.itemEdit.set(
+      line.productId !== null
+        ? { dialog: 'product', index }
+        : // Non-null for any row that is not a product: the two are exclusive, and the backend
+          // refuses a line that is neither. `GoldCoin` is unreachable and keeps the type honest.
+          { dialog: 'valuable', kind: line.kind ?? 'GoldCoin', index },
+    );
   }
 
   protected editTender(index: number): void {
     const line = this.draft.tenders()[index];
     if (!line) return;
 
-    this.editingTenderIndex.set(index);
-    this.activeTenderKind.set(line.tenderKind);
-    this.tenderDialogVisible.set(true);
+    this.tenderEdit.set({ kind: line.tenderKind, index });
   }
 
   /** Appended, or written back over the row that was opened " — the index is the whole difference. */
@@ -729,7 +777,7 @@ export class PosScreen {
     if (index === null) this.draft.addItem(item);
     else this.draft.updateItem(index, item);
 
-    this.editingItemIndex.set(null);
+    this.itemEdit.set(null);
   }
 
   protected onTenderSaved(tender: DraftTender): void {
@@ -738,24 +786,24 @@ export class PosScreen {
     if (index === null) this.draft.addTender(tender);
     else this.draft.updateTender(index, tender);
 
-    this.editingTenderIndex.set(null);
+    this.tenderEdit.set(null);
   }
 
   /**
    * Dropping a row has to drop the edit pointing at it, or the pointer slides onto its neighbour.
    *
-   * <p>Removal shifts every later index down by one, so an `editingItemIndex` left behind now names
-   * a different line " — and the drawer's own cap, which excludes that index, would quietly stop
-   * counting the wrong row.</p>
+   * <p>Removal shifts every later index down by one, so an edit left behind now names a different
+   * line " — and the drawer's own cap, which excludes that index, would quietly stop counting the
+   * wrong row.</p>
    */
   protected removeItem(index: number): void {
     this.draft.removeItem(index);
-    this.editingItemIndex.set(null);
+    this.itemEdit.set(null);
   }
 
   protected removeTender(index: number): void {
     this.draft.removeTender(index);
-    this.editingTenderIndex.set(null);
+    this.tenderEdit.set(null);
   }
 
   /**

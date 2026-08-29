@@ -96,12 +96,11 @@ public class SaleDocumentLineTests
     }
 
     [Fact]
-    public void ACardCommissionTheShopBears_SettlesTheFisAtWhatTheShopKeeps()
+    public void ACardCommissionTheShopBears_ClosesTheFisAndCostsTheShop()
     {
         // 25.000 over three instalments at 2.4%, shop paying — the classic counter concession. The
-        // terminal is given the 25.000 the seller typed; 600 of it stays with the bank, so the fiş is
-        // closed by 24.400 and the customer is still 600 short. That remainder is the concession made
-        // visible: it lands on the cari, where the shop decides whether to chase it or write it off.
+        // terminal is given the 25.000 the seller typed, so the customer has paid in full and the fiş
+        // closes; 600 of it stays with the bank, and that is the shop's margin, not a customer debt.
         var tender = SaleDocumentTender.Take(
             TenderKind.CreditCard,
             ValuableRef.Cash(SettlementUnit.TRY),
@@ -112,7 +111,7 @@ public class SaleDocumentLineTests
         );
 
         Assert.Equal(25_000m, tender.ChargedAmount);
-        Assert.Equal(24_400m, tender.LineAmount);
+        Assert.Equal(25_000m, tender.LineAmount);
         Assert.Equal(24_400m, tender.NetAmount);
         Assert.Equal(3, tender.Instalments);
     }
@@ -167,20 +166,19 @@ public class SaleDocumentLineTests
         );
 
     [Fact]
-    public void AStoreBorneCard_ChargesWhatWasTypedAndSettlesLess()
+    public void AStoreBorneCard_ChargesTheGoodsPriceAndLeavesTheShopShort()
     {
-        // "Mağaza öder": the customer is charged the face amount, and the 25 the bank keeps is money
-        // the fiş must not count as taken in. The line settles at 975 — the difference is what makes
-        // the concession show up anywhere at all.
+        // "Mağaza öder": the customer's card is charged the face amount and the 25 the bank keeps is
+        // the shop's own cost. The fiş still closes at 1.000, because that is what the customer paid.
         var tender = Card(1_000m, 2.5m, CommissionBearer.Store);
 
         Assert.Equal(1_000m, tender.ChargedAmount);
-        Assert.Equal(975m, tender.LineAmount);
+        Assert.Equal(1_000m, tender.LineAmount);
         Assert.Equal(975m, tender.NetAmount);
     }
 
     [Fact]
-    public void ACustomerBorneCard_ChargesMoreAndSettlesWhatWasTyped()
+    public void ACustomerBorneCard_ChargesMoreAndLeavesTheShopWhole()
     {
         var tender = Card(1_000m, 2.5m, CommissionBearer.Customer);
 
@@ -193,17 +191,40 @@ public class SaleDocumentLineTests
     [InlineData(1_000, 2.5)]
     [InlineData(4_500, 9)]
     [InlineData(99_999.99, 3.20)]
-    public void EveryCard_SettlesAtWhatTheShopReceives(decimal amount, decimal rate)
+    public void EveryCard_SettlesTheFisAtWhatTheSellerTyped(decimal amount, decimal rate)
     {
-        // The rule that replaced two: whoever bears the fee, the fiş is closed by the money that
-        // arrived. What the bearer still decides is which end of the equation the seller typed — and
-        // therefore whether the fiş comes up short.
+        // The rule that replaced two: the seller types what the goods came to, and that is what the
+        // fiş closes on, whoever bears the fee. Settling a store-borne card at the net instead put the
+        // bank's cut on the customer's cari as a debt they had not incurred — and refused the sale
+        // outright when there was no customer to carry it, which is most card sales at a counter.
         foreach (var bearer in new[] { CommissionBearer.Store, CommissionBearer.Customer })
         {
             var tender = Card(amount, rate, bearer);
 
-            Assert.Equal(tender.NetAmount, tender.LineAmount);
+            Assert.Equal(amount, tender.LineAmount);
         }
+    }
+
+    [Fact]
+    public void AStoreBorneCard_ShowsItsCostAsTheGapBetweenChargedAndNet()
+    {
+        // The concession has to be visible somewhere, and this is where: not as a shortfall on the
+        // fiş, which would name the customer as owing it, but as the shop's own margin loss — which
+        // is what `GetSalesSummaryQuery` sums into CommissionBorne.
+        var tender = Card(1_000m, 2.5m, CommissionBearer.Store);
+
+        Assert.Equal(25m, tender.ChargedAmount - tender.NetAmount);
+    }
+
+    [Fact]
+    public void ACustomerBorneCard_CostsTheShopNothing()
+    {
+        // The sentence "the customer is paying the commission" is only true if this holds. Under
+        // `goods × (1 + rate)` the shop would land on 999,38 — 62 kuruş short, every time.
+        var tender = Card(1_000m, 2.5m, CommissionBearer.Customer);
+
+        Assert.Equal(tender.LineAmount, tender.NetAmount);
+        Assert.NotEqual(1_025m, tender.ChargedAmount);
     }
 
     [Theory]
@@ -224,17 +245,6 @@ public class SaleDocumentLineTests
 
             Assert.Equal(expected, tender.NetAmount);
         }
-    }
-
-    [Fact]
-    public void ACustomerBorneCard_LeavesTheShopExactlyTheLine()
-    {
-        // The sentence "the customer is paying the commission" is only true if this holds. Under
-        // `line × (1 + rate)` the shop would land on 999,38 — 62 kuruş short, every time.
-        var tender = Card(1_000m, 2.5m, CommissionBearer.Customer);
-
-        Assert.Equal(tender.LineAmount, tender.NetAmount);
-        Assert.NotEqual(1_025m, tender.ChargedAmount);
     }
 
     [Theory]

@@ -45,7 +45,6 @@ import { Skeleton } from 'primeng/skeleton';
 import {
   allowsInstalments,
   cardSettlement,
-  chargeToSettle,
   kindLabelKey,
   lineTotalOf,
   monthlyInstalmentOf,
@@ -209,7 +208,10 @@ export class TenderDialog {
         };
       }
 
-      const currency: SettlementUnit = 'TRY';
+      // The fiş's own money, not a hard-coded lira — see the twin note in `ItemDialog`. A USD shop
+      // opened every tender in TRY, which is never at par with its own document, so the box that is
+      // meant to arrive holding what the customer still owes always came up empty.
+      const currency: SettlementUnit = this.currency();
 
       return {
         currency,
@@ -244,6 +246,10 @@ export class TenderDialog {
       requiredWhenTouched(path.unitPrice);
 
       min(path.quantity, 0.01);
+      // On a money tender the quantity *is* the amount — its unit price is 1 — so this is the box a
+      // mistyped 20000000 lands in, and the server bounds it. Without the mirror the fiş was refused
+      // after it was finished, with the error on the document rather than on the field.
+      max(path.quantity, MAX_MONEY_AMOUNT);
 
       // Zero is allowed. A commission-free card and a gift are both real; negative would be a refund
       // smuggled into a tender line, where nothing reverses it.
@@ -472,42 +478,6 @@ export class TenderDialog {
     if (options.length === 0 || options.some((option) => option.value === chosen)) return;
 
     untracked(() => this.draft.update((draft) => ({ ...draft, instalments: options[0].value })));
-  });
-
-  /**
-   * Re-offers the outstanding residual as the charge that would actually close it.
-   *
-   * <p>Cash and havale fill the amount box with what the fiş still needs and the seller takes it.
-   * A card could not: on a store-borne fee the bank keeps its cut of whatever is keyed in, so typing
-   * the residual settles less than the residual and the sale stays open by the commission. The
-   * figure that closes it is the residual grossed up — see {@link chargeToSettle} — which is why the
-   * terminal, the run, the rate and the bearer are all asked before the amount.</p>
-   *
-   * <p>Tracks only the two terms, and stops the moment the seller types: the same rule the rate and
-   * the price follow. The residual itself is read untracked, so a line landing in either basket does
-   * not rewrite a figure the seller is halfway through — it is what was outstanding when the dialog
-   * opened, which is the moment it means anything.</p>
-   */
-  private readonly suggestedCharge = effect(() => {
-    const rate = this.tenderForm.commissionRate().value();
-    const bearer = this.tenderForm.commissionBearer().value();
-
-    untracked(() => {
-      if (this.isEditing() || this.tenderForm.quantity().dirty()) return;
-
-      const outstanding = seededQuantity(
-        this.valuableKind(),
-        this.draft().currency,
-        this.currency(),
-        this.suggestedQuantity,
-      );
-      if (outstanding === null) return;
-
-      const charge = chargeToSettle(outstanding, rate, bearer);
-      if (this.draft().quantity === charge) return;
-
-      this.draft.update((draft) => ({ ...draft, quantity: charge }));
-    });
   });
 
   /**

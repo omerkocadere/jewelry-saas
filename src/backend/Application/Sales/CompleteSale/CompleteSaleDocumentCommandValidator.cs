@@ -29,8 +29,15 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .WithMessage(localizer["Valuable.InvalidReference"]);
 
             // Skipped for a product: its quantity is fixed at one piece and the input's is ignored.
+            //
+            // The ceiling belongs here as much as on the price, and was missing: a valuable line is
+            // quantity × unit price, so an unbounded quantity reaches `decimal(18,2)` through
+            // `ItemsTotal` just as surely as an unbounded price would — the tender side of this same
+            // validator says so about its own quantity and then bounds it.
             RuleFor(x => x.Quantity)
                 .GreaterThan(0)
+                .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
+                .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount))
                 .When(x => x.ProductId is null)
                 .WithName(localizer["PropertyName.Quantity"]);
 

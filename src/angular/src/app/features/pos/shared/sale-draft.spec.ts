@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 import {
   cardSettlement,
-  tenderTotal,
+  lineTotal,
   fineGramsOf,
   monthlyInstalmentOf,
   requiresBankAccount,
@@ -614,14 +614,15 @@ describe('monthlyInstalmentOf', () => {
 /**
  * What a card line settles of the fiş.
  *
- * <p>The rule that replaced two: whoever bears the fee, the fiş closes at the money that reached the
- * shop. What the bearer still decides is which end of the equation the seller typed — and therefore
- * whether the sale comes up short. Pinned here because the counter has to agree with
- * `SaleDocumentTender.Take` to the kuruş: the basket total is the number under the seller's thumb all
- * the way through, and a screen that disagreed with the fiş it produced would be worse than one that
- * showed nothing.</p>
+ * <p>One rule, both bearers: the seller types what the goods came to, and that is what the fiş closes
+ * on. The commission decides what the terminal is charged and what the bank deposits — never what the
+ * customer has paid for.</p>
+ *
+ * <p>Pinned here because the counter has to agree with `SaleDocumentTender.Take` to the kuruş: the
+ * basket total is the number under the seller's thumb all the way through, and a screen that
+ * disagreed with the fiş it produced would be worse than one that showed nothing.</p>
  */
-describe('tenderTotal', () => {
+describe('what a card tender settles', () => {
   const card = (over: Partial<DraftTender> = {}): DraftTender => ({
     tenderKind: 'CreditCard',
     currency: 'TRY',
@@ -639,28 +640,32 @@ describe('tenderTotal', () => {
     ...over,
   });
 
-  it('settles a store-borne card at what the shop is left with', () => {
-    // 1.000 keyed into the terminal at 10%: the bank keeps 100, so 900 of the sale is paid for and
-    // the customer is still 100 short. That shortfall is the concession, and it belongs on the cari.
-    expect(tenderTotal(card({ commissionRate: 10, commissionBearer: 'Store' }))).toBe(900);
-  });
-
-  it('settles a customer-borne card at exactly what was typed', () => {
-    // Here the typed figure already is what the shop keeps; the terminal is given 1.111,11 so that it
-    // ends up there. Nothing moves, and the fiş is not short.
-    expect(tenderTotal(card({ commissionRate: 10, commissionBearer: 'Customer' }))).toBe(1_000);
+  it('closes the fiş at the typed figure whoever bears the fee', () => {
+    // The bearer changes what the slip says and what the bank deposits. It does not change what the
+    // customer paid for, so it cannot change what the sale is settled by. Settling a store-borne card
+    // at 900 used to leave the customer "100 short" for money they had already handed over — and with
+    // no customer on the fiş, the sale could not be completed at all.
+    for (const bearer of ['Store', 'Customer'] as const) {
+      expect(lineTotal(card({ commissionRate: 10, commissionBearer: bearer }))).toBe(1_000);
+    }
   });
 
   it('leaves an uncommissioned tender alone', () => {
-    expect(tenderTotal(card())).toBe(1_000);
-    expect(tenderTotal(card({ commissionRate: 0, commissionBearer: 'Store' }))).toBe(1_000);
+    expect(lineTotal(card())).toBe(1_000);
+    expect(lineTotal(card({ commissionRate: 0, commissionBearer: 'Store' }))).toBe(1_000);
   });
 
-  it('agrees with cardSettlement, which is what the dialog shows while agreeing terms', () => {
-    for (const bearer of ['Store', 'Customer'] as const) {
-      const line = card({ commissionRate: 3.2, commissionBearer: bearer });
+  it('puts the fee where the bearer says, without touching the settled figure', () => {
+    const settled = 1_000;
 
-      expect(tenderTotal(line)).toBe(cardSettlement(1_000, 3.2, bearer)!.netToStore);
-    }
+    // The shop bears it: the terminal is given the goods price and the shop banks less.
+    const store = cardSettlement(settled, 10, 'Store')!;
+    expect(store.charged).toBe(1_000);
+    expect(store.netToStore).toBe(900);
+
+    // The customer bears it: the terminal is given more so the shop still banks the goods price.
+    const customer = cardSettlement(settled, 10, 'Customer')!;
+    expect(customer.charged).toBe(1_111.11);
+    expect(customer.netToStore).toBe(1_000);
   });
 });

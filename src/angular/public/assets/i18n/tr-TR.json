@@ -1573,6 +1573,7 @@
   "sale.scanError.duplicate": "{{code}} zaten fişte",
   "sale.scanError.notSellable": "{{code}} satışa uygun değil",
   "sale.scanError.wrongStore": "{{code}} bu kasanın mağazasında değil — {{store}} mağazasında",
+  "sale.scanFailed": "{{code}} okunamadı, tekrar deneyin",
   "sale.scanPlaceholder": "Barkod okut veya ürün kodu yaz",
   "sale.shareWhatsapp": "WhatsApp'tan gönder",
   "sale.shopOwes": "Müşteriye borçluyuz",

@@ -118,7 +118,12 @@ export class ItemDialog {
         };
       }
 
-      const currency: SettlementUnit = 'TRY';
+      // The fiş's own money, not a hard-coded lira. A shop whose documents are in USD opened every
+      // new money line in TRY, so it was never "priced at par" with the document — the outstanding
+      // amount was never offered, the residual never pre-filled, and the seller retyped a figure
+      // already on the screen. `DisplayCurrency` is a subset of `SettlementUnit`, so the document's
+      // answer is always a valid one here.
+      const currency: SettlementUnit = this.currency();
 
       return {
         currency,

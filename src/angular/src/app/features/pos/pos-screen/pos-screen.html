@@ -426,7 +426,8 @@
 <!-- `stock` only on the sell side. What the drawer *receives* is never capped by what it already
      holds, so the tender dialog below is deliberately given none. -->
 <app-item-dialog
-  [(visible)]="itemDialogVisible"
+  [visible]="itemDialogVisible()"
+  (visibleChange)="closeItemEdit($event)"
   [kind]="activeItemKind()"
   [currency]="draft.currency()"
   [stock]="stock()"
@@ -436,7 +437,8 @@
 />
 
 <app-tender-dialog
-  [(visible)]="tenderDialogVisible"
+  [visible]="tenderDialogVisible()"
+  (visibleChange)="closeTenderEdit($event)"
   [tenderKind]="activeTenderKind()"
   [currency]="draft.currency()"
   [editing]="editingTender()"
@@ -447,7 +449,8 @@
 <!-- A scanned piece has one negotiable number and no quantity worth showing, so it does not go back
      through the dialog above. -->
 <app-product-line-dialog
-  [(visible)]="productLineDialogVisible"
+  [visible]="productLineDialogVisible()"
+  (visibleChange)="closeItemEdit($event)"
   [editing]="editingItem()"
   [currency]="draft.currency()"
   (saved)="onItemSaved($event)"

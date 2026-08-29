@@ -8,8 +8,8 @@ import {
   lineTotal,
   monthlyInstalmentOf,
   tenderAsset,
-  tenderTotal,
   tenderValuableKind,
+  type CardSettlement,
   type DraftItem,
   type DraftTender,
 } from '../sale-draft';
@@ -72,16 +72,41 @@ export function toTenderRows(lines: readonly DraftTender[], context: BasketRowCo
       sublabel: line.bankAccountLabel ?? line.label,
       quantity: quantityOf(tenderAsset(line), line, context),
       rate: rateOf(line, tenderValuableKind(line.tenderKind), line.currency, context),
-      // What the shop receives, which on a commissioned card is not what was typed — the same rule
-      // the basket total and the fiş are computed with. See `tenderTotal`.
-      total: money(tenderTotal(line), context),
+      // What this line settles of the fiş: the figure the seller typed, on a card as much as on
+      // cash. The commission shows up in `cardNote` below, not here.
+      total: money(lineTotal(line), context),
       instalments: instalmentNote(line, settlement?.charged ?? lineTotal(line), context),
-      cardNote:
-        settlement === null
-          ? null
-          : `${context.t('sale.cardChargedShort')} ${money(settlement.charged, context)}`,
+      cardNote: cardNote(settlement, lineTotal(line), context),
     };
   });
+}
+
+/**
+ * The card figure the row's own total does not state, or null when there is none.
+ *
+ * <p>Which figure that is depends on who bears the fee, because the total is what the line settles
+ * and exactly one side of it moves:</p>
+ * <ul>
+ *   <li><b>Customer bears</b> — the terminal is given more than the goods came to. The seller has to
+ *   key that in, so it is the figure that matters and it is printed.</li>
+ *   <li><b>Store bears</b> — the terminal is given the total itself, and it is the bank's deposit
+ *   that falls short. Printing "Çekilen 1.000" beside a total of 1.000 would say nothing; what the
+ *   shop has not been told yet is that only 975 arrives.</li>
+ * </ul>
+ *
+ * <p>Null when there is no commission at all — then all three figures agree and any of them repeated
+ * under the row is noise.</p>
+ */
+function cardNote(
+  settlement: CardSettlement | null,
+  settles: number,
+  context: BasketRowContext,
+): string | null {
+  if (settlement === null) return null;
+
+  return settlement.charged !== settles
+    ? `${context.t('sale.cardChargedShort')} ${money(settlement.charged, context)}`
+    : `${context.t('sale.cardNetToStore')} ${money(settlement.netToStore, context)}`;
 }
 
 /**

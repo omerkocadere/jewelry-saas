@@ -114,7 +114,10 @@ export class SaleDraft {
   readonly tenders = signal<DraftTender[]>([]);
 
   readonly itemsTotal = computed(() => sum(this.items().map(lineTotal)));
-  readonly tendersTotal = computed(() => sum(this.tenders().map(tenderTotal)));
+  // A tender settles the fiş at the figure the seller typed, on a card as much as on cash — the
+  // commission decides what the terminal is charged and what the bank deposits, never this. Mirrors
+  // `SaleDocumentTender.LineAmount`, or the screen would argue with the document it produced.
+  readonly tendersTotal = computed(() => sum(this.tenders().map(lineTotal)));
 
   /** Positive: the customer owes. Negative: the shop owes. Mirrors `SaleTotals`. */
   readonly currentAccountAmount = computed(() => round(this.itemsTotal() - this.tendersTotal()));
@@ -142,7 +145,7 @@ export class SaleDraft {
   }
 
   addTender(tender: DraftTender): void {
-    this.tenders.update((lines) => coalesce([...lines, tender]));
+    this.tenders.update((lines) => coalesce([...lines, tender], foldableTender));
   }
 
   removeItem(index: number): void {
@@ -166,7 +169,12 @@ export class SaleDraft {
   }
 
   updateTender(index: number, tender: DraftTender): void {
-    this.tenders.update((lines) => coalesce(lines.map((line, i) => (i === index ? tender : line))));
+    this.tenders.update((lines) =>
+      coalesce(
+        lines.map((line, i) => (i === index ? tender : line)),
+        foldableTender,
+      ),
+    );
   }
 
   /** True when this exact product is already in the basket — one row is one physical piece. */
@@ -210,17 +218,40 @@ export class SaleDraft {
  * <p>The survivor keeps the earlier row's position, on {@link SaleDraft.updateItem}'s reasoning — the
  * basket stays in the order the seller filled it.</p>
  */
-function coalesce<T extends { quantity: number }>(lines: readonly T[]): T[] {
+function coalesce<T extends { quantity: number }>(
+  lines: readonly T[],
+  mayFold: (line: T) => boolean = () => true,
+): T[] {
   const folded: T[] = [];
 
   for (const line of lines) {
-    const twin = folded.findIndex((kept) => differsOnlyInQuantity(kept, line));
+    const twin = mayFold(line)
+      ? folded.findIndex((kept) => mayFold(kept) && differsOnlyInQuantity(kept, line))
+      : -1;
 
     if (twin === -1) folded.push(line);
     else folded[twin] = { ...folded[twin], quantity: round(folded[twin].quantity + line.quantity) };
   }
 
   return folded;
+}
+
+/**
+ * Whether a takings row may be folded into an identical one.
+ *
+ * <p><b>Only what the drawer takes physically.</b> A card slip and a wire each have a counterpart
+ * outside the fiş — a line on the bank's own statement — and two identical ones are two of those. A
+ * customer paying 50.000 in two 25.000 swipes because the card will not take it in one go is an
+ * ordinary afternoon here, and folding them makes the per-bank breakdown report a single transaction
+ * where the bank reports two. That breakdown exists to be checked against the statement, so a fold
+ * defeats the one thing it is for; the instalment note compounds it by printing a monthly figure for
+ * a run nobody was ever charged.</p>
+ *
+ * <p>Cash and metal have no such counterpart — 772 lira and then the last lira of change really is
+ * one payment of 773 — which is what folding was added for and still does.</p>
+ */
+function foldableTender(line: DraftTender): boolean {
+  return !isPaymentRail(line.tenderKind);
 }
 
 /**
@@ -294,24 +325,6 @@ export function lineTotal(line: {
  */
 export function lineTotalOf(quantity: number | null, unitPrice: number | null): number {
   return quantity !== null && unitPrice !== null ? round(quantity * unitPrice) : 0;
-}
-
-/**
- * What a tender line settles of the fiş — the money that actually reached the shop.
- *
- * <p><b>Not what was typed, on a commissioned card.</b> The bank keeps its cut before the shop ever
- * sees the money, so a card charged 1.000 at 10% with the shop bearing it closes 900 of the sale and
- * leaves the customer 100 short — which is the point: that shortfall lands on the residual, where the
- * concession is visible instead of silently costing the shop a tenth of the line. On a
- * customer-borne card the typed figure already <i>is</i> what the shop keeps, so nothing moves.</p>
- *
- * <p>Mirrors <c>SaleDocumentTender.Take</c> exactly — the fiş the server writes has to agree with the
- * total under the seller's thumb, or the screen argues with the document it produced.</p>
- */
-export function tenderTotal(line: DraftTender): number {
-  const entered = lineTotal(line);
-
-  return cardSettlement(entered, line.commissionRate, line.commissionBearer)?.netToStore ?? entered;
 }
 
 /**
@@ -482,27 +495,6 @@ function grossUp(amount: number, commissionRate: number): number | null {
   const remaining = 1 - commissionRate / 100;
 
   return remaining > 0 ? round(amount / remaining) : null;
-}
-
-/**
- * What to key into the terminal so that the shop is left with exactly `net`.
- *
- * <p>The inverse of {@link cardSettlement}, and the figure the amount box pre-fills with: the box is
- * offered whatever the fiş still needs, and on a store-borne card typing that figure straight in
- * would leave the sale short by the fee. Dividing is what makes "bu kartla kapanır" true — see
- * {@link grossUp}.</p>
- *
- * <p>Unchanged when the customer bears the fee, because there the typed figure already is what the
- * shop keeps; and unchanged with no rate to apply, or at 100%, where no charge is large enough.</p>
- */
-export function chargeToSettle(
-  net: number,
-  commissionRate: number | null,
-  bearer: CommissionBearer | null,
-): number {
-  if (bearer !== 'Store' || commissionRate === null || commissionRate <= 0) return net;
-
-  return grossUp(net, commissionRate) ?? net;
 }
 
 export interface CardSettlement {
