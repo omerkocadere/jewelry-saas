@@ -27,6 +27,7 @@ public sealed record CancelSaleDocumentCommand(int Id, string? Reason) : IComman
 internal sealed class CancelSaleDocumentCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
+    VaultPosting vaultPosting,
     TimeProvider timeProvider
 ) : ICommandHandler<CancelSaleDocumentCommand>
 {
@@ -134,7 +135,11 @@ internal sealed class CancelSaleDocumentCommandHandler(
                 original.Quantity > 0 ? VaultDirection.Out : VaultDirection.In
             );
 
-            var posted = await VaultPosting.ApplyAsync(context, reversal, ct);
+            // Stamped at the ORIGINAL movement's has rate, not today's. A reversal undoes a
+            // position the shop took at a moment in the past; valuing it at today's rate would book an
+            // exchange gain on a transaction that, once cancelled, never took a position at all — and
+            // the drawer's cost basis would drift by the difference every time a fiş was voided.
+            var posted = await vaultPosting.ApplyAsync(reversal, ct, original.PureGoldRate);
 
             // The drawer has already spent what the fiş put into it. Cancelling would drive the
             // balance negative, which is metal that is not there — the shop has to settle it as its

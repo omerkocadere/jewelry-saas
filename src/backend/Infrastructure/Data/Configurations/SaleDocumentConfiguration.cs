@@ -40,6 +40,19 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         builder.Property(d => d.PureGoldOut).HasPrecision(12, 3);
         builder.Property(d => d.PureGoldIn).HasPrecision(12, 3);
 
+        // The seal, at the same (18,4) as every other rate on this document.
+        builder.Property(d => d.PureGoldRate).HasPrecision(18, 4);
+
+        builder.Property(d => d.CostPureGold).HasPrecision(12, 3);
+        builder.Property(d => d.TargetPureGold).HasPrecision(12, 3);
+        builder.Property(d => d.RealizedPureGold).HasPrecision(12, 3);
+        builder.Property(d => d.ItemProfitPureGold).HasPrecision(12, 3);
+        builder.Property(d => d.TenderProfitPureGold).HasPrecision(12, 3);
+
+        // Derived from the two above and mapped nowhere — a stored copy would be a third figure that
+        // can disagree with them.
+        builder.Ignore(d => d.TotalProfitPureGold);
+
         // The number is on the customer's paper copy — it has to find exactly one document.
         builder.HasIndex(d => new { d.TenantId, d.DocumentNo }).IsUnique();
 

@@ -93,6 +93,62 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Fine gold that came in, in grams at nominal fineness.</summary>
     public decimal PureGoldIn { get; private set; }
 
+    // ── What the fiş earned, in fine gold. See SaleProfitTotals. ──────────────
+    /// <summary>
+    /// The has gram rate this document was sealed at, in <see cref="Currency"/>. Every profit figure
+    /// below and on every line was computed against this one number.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>One rate for the whole fiş.</b> Asking twice would let the item side and the tender
+    /// side be priced off two different instants, and the document's own arithmetic would stop adding
+    /// up — for a difference of a few kuruş nobody agreed to.</para>
+    ///
+    /// <para><c>null</c> means the feed had nothing to say when the sale was rung up. The sale still
+    /// completed: a price the two parties agreed does not depend on a rate being available, and
+    /// refusing the fiş would put the counter out of business over an outage. Every profit column here
+    /// is then zero and the screen says so rather than showing a nought.</para>
+    /// </remarks>
+    public decimal? PureGoldRate { get; private set; }
+
+    /// <summary>What the goods cost the shop, in grams of has.</summary>
+    /// <remarks>
+    /// Stored rather than read back as <c>Realized − ItemProfit</c>: that identity holds only while
+    /// every line is costed, and an uncosted line lands in the first term and in neither of the others.
+    /// See <see cref="UncostedLineCount"/>.
+    /// </remarks>
+    public decimal CostPureGold { get; private set; }
+
+    /// <summary>What the goods were meant to fetch, in grams of has — the label figure, snapshotted.</summary>
+    public decimal TargetPureGold { get; private set; }
+
+    /// <summary>What the goods actually fetched, in grams of has.</summary>
+    public decimal RealizedPureGold { get; private set; }
+
+    /// <summary>Profit from what was sold: realised less cost, over every costed item line.</summary>
+    public decimal ItemProfitPureGold { get; private set; }
+
+    /// <summary>
+    /// Profit from what was taken in — a hurda bought under the shop's own milyem, a dollar taken under
+    /// the market. Zero for money in the document's own currency.
+    /// </summary>
+    public decimal TenderProfitPureGold { get; private set; }
+
+    /// <summary>
+    /// Lines this document could not cost, and which therefore appear in none of the figures above.
+    /// </summary>
+    /// <remarks>
+    /// Carried here so a report can say "3 lines are not in this number" without joining to the lines
+    /// to discover it — and so that a small profit is never read as a complete one.
+    /// </remarks>
+    public short UncostedLineCount { get; private set; }
+
+    /// <summary>Every source of profit on this fiş, added up.</summary>
+    /// <remarks>
+    /// Derived rather than stored, unlike <see cref="CostPureGold"/>: both terms exclude exactly the
+    /// same lines, so the addition has no hole to fall into.
+    /// </remarks>
+    public decimal TotalProfitPureGold => ItemProfitPureGold + TenderProfitPureGold;
+
     /// <summary>When the deal was struck — not when the row was written.</summary>
     public DateTimeOffset OccurredAt { get; private set; }
 
@@ -132,6 +188,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         DisplayCurrency currency,
         SaleTotals totals,
         LedgerResidual residual,
+        SaleProfitTotals profit,
         SaleDocumentContext context,
         string? notes = null
     )
@@ -172,6 +229,13 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             CurrentAccountRate = residual.RateUsed,
             PureGoldOut = totals.PureGoldOut,
             PureGoldIn = totals.PureGoldIn,
+            PureGoldRate = profit.PureGoldRate,
+            CostPureGold = profit.Cost,
+            TargetPureGold = profit.Target,
+            RealizedPureGold = profit.Realized,
+            ItemProfitPureGold = profit.ItemProfit,
+            TenderProfitPureGold = profit.TenderProfit,
+            UncostedLineCount = profit.UncostedLineCount,
             OccurredAt = context.OccurredAt,
             SellerId = context.SellerId,
             SellerFullName = context.SellerFullName,

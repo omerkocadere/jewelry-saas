@@ -17,6 +17,11 @@ public sealed class SaleDocumentTenderConfiguration : IEntityTypeConfiguration<S
         builder.Property(t => t.RateUsed).HasPrecision(18, 4);
 
         builder.Property(t => t.CommissionRate).HasPrecision(6, 2);
+
+        // Money, so (18,2) — this one is read off a screen and negotiated against.
+        builder.Property(t => t.StandardAmount).HasPrecision(18, 2);
+        builder.Property(t => t.PureGoldValue).HasPrecision(12, 3);
+        builder.Property(t => t.ProfitPureGoldGrams).HasPrecision(12, 3);
         builder.Property(t => t.Description).HasMaxLength(500);
 
         // The day's takings split by instrument — "şu kadar nakit oluştu, şu kadar banka havalesi".

@@ -31,6 +31,7 @@ public class SaleDocumentTests
             // Defaults to the money residual, which is what a fiş carried before grams were an option.
             residual: residual
                 ?? LedgerResidual.InMoney(SettlementUnit.TRY, totals.CurrentAccountAmount),
+            profit: SaleProfitTotals.None,
             context: Counter
         );
 

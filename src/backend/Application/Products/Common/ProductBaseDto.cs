@@ -135,6 +135,27 @@ public abstract class ProductBaseDto : ISellerUserName
     public DisplayCurrency CurrencyCode { get; set; } = DisplayCurrency.TRY;
 
     /// <summary>
+    /// What the piece cost the shop, in grams of fine gold (has) — <c>(İşçilik + Milyem) × NetGram</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>Not persisted — computed at query time, like <see cref="Price"/>. A gram-based gold piece
+    /// answers this without any rate at all; a silver or fixed-cost piece is converted through its money
+    /// cost at the day's has rate, which is why it can be <c>null</c> when the feed is down.</para>
+    ///
+    /// <para><b>Confidential:</b> derived from <c>Workmanship</c> / <c>FixedCost</c>, so it is nulled
+    /// wherever they are. Publishing it would hand a stranger the cost those fields are redacted to
+    /// protect, one division apart.</para>
+    /// </remarks>
+    public decimal? CostPureGoldGrams { get; set; }
+
+    /// <summary>
+    /// What the piece is meant to fetch, in grams of fine gold: <see cref="CostPureGoldGrams"/> plus the
+    /// target margin. The label figure a realised sale is later measured against.
+    /// </summary>
+    /// <remarks><b>Confidential</b>, for the same reason as <see cref="CostPureGoldGrams"/>.</remarks>
+    public decimal? TargetPureGoldGrams { get; set; }
+
+    /// <summary>
     /// Alphanumeric short code for public product access via QR codes and share links
     /// (e.g. "ab12c"). Encoded from the (TenantId, ProductId) pair via Sqids at creation time.
     /// Length is at least <c>ShortCodeOptions.MinLength</c> characters (default: 5).

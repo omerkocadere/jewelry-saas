@@ -27,6 +27,18 @@ public sealed record SaleDocumentListItemDto(
 
 /// <summary>One line of what the customer took away.</summary>
 /// <param name="Asset">Null for a barcoded piece — the product columns carry it instead.</param>
+/// <param name="CostPureGoldGrams">
+/// What this line should have been worth to the shop, in grams of has — the piece's own cost for a
+/// barcoded product, the shop's standard selling value for anything out of the drawer. <c>null</c>
+/// when nothing could establish a basis, and <c>null</c> for a caller who may not see margins.
+/// </param>
+/// <param name="TargetPureGoldGrams">
+/// The label figure in has: cost plus the product's target margin, snapshotted at sale time.
+/// <c>null</c> on a drawer line, whose market quote already is the target.
+/// </param>
+/// <param name="ProfitPureGoldGrams">
+/// <paramref name="RealizedPureGoldGrams"/> − <paramref name="CostPureGoldGrams"/>. What the line made.
+/// </param>
 public sealed record SaleItemDto(
     int Id,
     int? ProductId,
@@ -37,6 +49,10 @@ public sealed record SaleItemDto(
     decimal UnitPrice,
     decimal LineTotal,
     decimal PureGoldGrams,
+    decimal? CostPureGoldGrams,
+    decimal? TargetPureGoldGrams,
+    decimal? RealizedPureGoldGrams,
+    decimal? ProfitPureGoldGrams,
     string? Description
 );
 
@@ -60,6 +76,19 @@ public sealed record SaleItemDto(
 /// cost the reader went looking for. One equation ties all three together:
 /// <c>SaleDocumentTender.SettleCard</c>.</para>
 /// </param>
+/// <param name="StandardAmount">
+/// What this tender is worth at the shop's own rates, in money — "bu hurdanın standart alış değeri
+/// 10.374,00 ₺". Face value for money in the document's own currency, which is why cash earns nothing.
+/// </param>
+/// <param name="PureGoldValue">
+/// <paramref name="LineAmount"/> in grams of has at the fiş's sealed rate — what the money that came
+/// in was worth in metal at the moment it came in.
+/// </param>
+/// <param name="ProfitPureGoldGrams">
+/// <c>(StandardAmount − LineAmount) ÷ rate</c>: what the shop gained by taking this tender below its
+/// standard value. Zero on money in the document's own currency — how a sale was paid for never moves
+/// what the sale earned.
+/// </param>
 public sealed record SaleTenderDto(
     int Id,
     TenderKind TenderKind,
@@ -70,6 +99,9 @@ public sealed record SaleTenderDto(
     decimal ChargedAmount,
     decimal NetAmount,
     decimal PureGoldGrams,
+    decimal? StandardAmount,
+    decimal? PureGoldValue,
+    decimal? ProfitPureGoldGrams,
     decimal? RateUsed,
     int? Instalments,
     decimal? CommissionRate,
@@ -111,6 +143,20 @@ public sealed record SaleDocumentDto(
     decimal? CurrentAccountRate,
     decimal PureGoldOut,
     decimal PureGoldIn,
+    /// <summary>
+    /// The has gram rate the whole document was sealed at. <c>null</c> means the feed had nothing to
+    /// say when the fiş was rung up — the sale went through and there is simply no profit to report,
+    /// which the screen says rather than printing a nought.
+    /// </summary>
+    decimal? PureGoldRate,
+    decimal CostPureGold,
+    decimal TargetPureGold,
+    decimal RealizedPureGold,
+    decimal ItemProfitPureGold,
+    decimal TenderProfitPureGold,
+    decimal TotalProfitPureGold,
+    /// <summary>Lines that could not be costed and appear in none of the figures above.</summary>
+    short UncostedLineCount,
     string SellerFullName,
     string? Notes,
     DateTimeOffset? CancelledAt,

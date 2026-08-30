@@ -57,7 +57,7 @@ public sealed record CompleteSaleDocumentCommand(
     // The sale reports read off Products.Sold*, which step 4 below writes. Nothing caches the
     // documents themselves — a fiş list is a live thing a seller refreshes while working.
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.SalesReport, CacheTags.TenantReport];
+        [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport];
 }
 
 internal sealed class CompleteSaleDocumentCommandHandler(
@@ -66,6 +66,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     IValuationService valuation,
     IGoldCoinCatalog coinCatalog,
     IExchangeRateService exchangeRates,
+    VaultPosting vaultPosting,
     TimeProvider timeProvider,
     ILogger<CompleteSaleDocumentCommandHandler> logger
 ) : ICommandHandler<CompleteSaleDocumentCommand, int>
@@ -141,16 +142,30 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var coins = coinsResult.Value;
         var products = productsResult.Value;
 
-        var itemsResult = BuildItems(request, products, coins);
+        // The seal: one has gram rate for the whole fiş, asked once. Every profit figure on the
+        // document and on each of its lines is computed against this number, so that the item side and
+        // the tender side cannot be priced off two different instants and leave the document's own
+        // arithmetic not adding up.
+        //
+        // A missing rate is NOT fatal here, unlike in ResolveResidualAsync. A residual has to be sized
+        // in something and guessing would invent a debt; a profit figure can simply be absent, and
+        // refusing the sale would close the counter over a feed outage. Every profit column then reads
+        // null and the screen says why.
+        var pureGoldRate = (
+            await exchangeRates.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, request.Currency, cancellationToken)
+        )?.Price;
+
+        var itemsResult = await BuildItemsAsync(request, products, coins, pureGoldRate, cancellationToken);
         if (itemsResult.IsFailure)
             return Result.Failure<SaleWriteResult>(itemsResult.Error);
 
-        var tendersResult = await BuildTendersAsync(request, coins, cancellationToken);
+        var tendersResult = await BuildTendersAsync(request, coins, pureGoldRate, cancellationToken);
         if (tendersResult.IsFailure)
             return Result.Failure<SaleWriteResult>(tendersResult.Error);
 
         var items = itemsResult.Value;
         var tenders = tendersResult.Value;
+        var profit = SaleProfitTotals.Of(pureGoldRate, items, tenders);
 
         var totals = new SaleTotals(
             ItemsTotal: items.Sum(i => i.LineTotal),
@@ -187,6 +202,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             request.Currency,
             totals,
             residual,
+            profit,
             counterContext,
             request.Notes?.Trim()
         );
@@ -231,7 +247,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 movementContext with { UnitPrice = item.UnitPrice, Amount = item.LineTotal }
             );
 
-            var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+            var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
             if (posted.IsFailure)
                 return Result.Failure<SaleWriteResult>(posted.Error);
         }
@@ -247,7 +263,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 movementContext with { UnitPrice = tender.UnitPrice, Amount = tender.LineAmount }
             );
 
-            var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+            var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
             if (posted.IsFailure)
                 return Result.Failure<SaleWriteResult>(posted.Error);
         }
@@ -478,13 +494,16 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
     // ── Building ──────────────────────────────────────────────────────────────
 
-    private static Result<List<SaleDocumentItem>> BuildItems(
+    private async Task<Result<List<SaleDocumentItem>>> BuildItemsAsync(
         CompleteSaleDocumentCommand request,
         Dictionary<int, Product> products,
-        IReadOnlyDictionary<int, GoldCoin> coins
+        IReadOnlyDictionary<int, GoldCoin> coins,
+        decimal? pureGoldRate,
+        CancellationToken cancellationToken
     )
     {
         var items = new List<SaleDocumentItem>(request.Items.Count);
+        var costCtx = await ProductCostRatesAsync(request, products, cancellationToken);
 
         foreach (var input in request.Items)
         {
@@ -496,12 +515,31 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 // client, and never from the karat alone: a silver mark converts just as happily and
                 // would book the bracelet's 46 g into the shop's gold position. PureMetal answers it
                 // for a product exactly as it does for a drawer line.
-                items.Add(SaleDocumentItem.ForProduct(product, input.UnitPrice, PureMetal.GoldOf(product)));
+                items.Add(
+                    SaleDocumentItem.ForProduct(
+                        product,
+                        input.UnitPrice,
+                        PureMetal.GoldOf(product),
+                        CostingFor(product, pureGoldRate, costCtx)
+                    )
+                );
                 continue;
             }
 
             if (input.Asset is not { } asset || !asset.IsValid())
                 return Result.Failure<List<SaleDocumentItem>>(ValuableErrors.InvalidReference(input.Asset?.AssetKey ?? "?"));
+
+            // A çeyrek out of the drawer has no acquisition cost on file, but it does have a price the
+            // shop would ordinarily have asked for it. Selling above that is a gain by exactly the rule
+            // that makes buying hurda below the shop's own milyem one — so it is that rule, on the Sell
+            // side.
+            var standard = await StandardValueAsync(
+                asset,
+                input.Quantity,
+                ValuationSide.Sell,
+                request.Currency,
+                cancellationToken
+            );
 
             items.Add(
                 SaleDocumentItem.ForValuable(
@@ -509,6 +547,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                     input.Quantity,
                     input.UnitPrice,
                     PureMetal.GoldOf(asset, input.Quantity, coins),
+                    LineCosting.FromStandard(pureGoldRate, standard.Amount),
                     input.Description?.Trim()
                 )
             );
@@ -517,9 +556,59 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         return Result.Success(items);
     }
 
+    /// <summary>
+    /// What a barcoded piece cost the shop, and what it was meant to fetch — both in fine gold.
+    /// </summary>
+    /// <remarks>
+    /// <b>Two routes, and the short one carries no rate.</b> A gram-based gold piece is costed from its
+    /// own milyem: <c>(0,100 + 0,585) × 2,00 = 1,370</c>, exact, whatever gold is doing that morning. A
+    /// silver piece or a fixed-cost one has no has weight of its own, so its money cost crosses at the
+    /// fiş's sealed rate — and comes back null when the feed had nothing to say, which is what
+    /// <c>SaleDocument.UncostedLineCount</c> then reports rather than hiding.
+    /// </remarks>
+    private static LineCosting CostingFor(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx)
+    {
+        var cost =
+            ProductCost.PureGoldOf(product)
+            ?? SaleProfitMath.InPureGold(
+                costCtx is null ? null : ProductEnrichment.CostOf(product, costCtx),
+                pureGoldRate
+            );
+
+        return new LineCosting(pureGoldRate, cost, ProductCost.TargetPureGoldOf(cost, product.ProfitMargin));
+    }
+
+    /// <summary>
+    /// The rate board the money-costed pieces need, or <c>null</c> when this basket holds none.
+    /// </summary>
+    /// <remarks>
+    /// Two service calls, skipped entirely on the overwhelmingly common fiş — a gram-based gold piece
+    /// answers its own cost from its milyem. Asked once here rather than per line, so a ten-ring basket
+    /// does not ask ten times.
+    /// </remarks>
+    private async Task<PriceCalculationContext?> ProductCostRatesAsync(
+        CompleteSaleDocumentCommand request,
+        Dictionary<int, Product> products,
+        CancellationToken cancellationToken
+    )
+    {
+        var needsRates = request
+            .Items.Where(i => i.ProductId is not null)
+            .Any(i => ProductCost.PureGoldOf(products[i.ProductId!.Value]) is null);
+
+        if (!needsRates)
+            return null;
+
+        var metals = await exchangeRates.GetMetalRatesAsync(request.Currency, cancellationToken);
+        var conversions = await exchangeRates.GetConversionRatesAsync(request.Currency, cancellationToken);
+
+        return new PriceCalculationContext(metals, request.Currency, conversions);
+    }
+
     private async Task<Result<List<SaleDocumentTender>>> BuildTendersAsync(
         CompleteSaleDocumentCommand request,
         IReadOnlyDictionary<int, GoldCoin> coins,
+        decimal? pureGoldRate,
         CancellationToken cancellationToken
     )
     {
@@ -532,6 +621,14 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             if (!asset.IsValid())
                 return Result.Failure<List<SaleDocumentTender>>(ValuableErrors.InvalidReference(asset.AssetKey));
 
+            var standard = await StandardValueAsync(
+                asset,
+                input.Quantity,
+                ValuationSide.Buy,
+                request.Currency,
+                cancellationToken
+            );
+
             tenders.Add(
                 SaleDocumentTender.Take(
                     input.TenderKind,
@@ -539,7 +636,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                     input.Quantity,
                     input.UnitPrice,
                     PureMetal.GoldOf(asset, input.Quantity, coins),
-                    await MarketRateAsync(asset, input.Quantity, request.Currency, cancellationToken),
+                    new TenderCosting(pureGoldRate, standard.Amount),
+                    standard.RateUsed,
                     input.CardTerms,
                     input.BankAccountId,
                     input.Description?.Trim()
@@ -551,23 +649,31 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     }
 
     /// <summary>
-    /// The market rate behind the line, recorded beside the price the seller actually agreed.
+    /// What the shop's own rules say this line is worth, and the market figure behind it.
     /// </summary>
     /// <remarks>
-    /// Asked here rather than accepted from the client: a client-supplied rate is a record of what the
-    /// shop was told it was quoted. A failure is swallowed to <c>null</c> — the price was negotiated
-    /// and the fiş is valid without a rate, so a rate feed being down must not stop a sale.
+    /// <para><b>One call, two answers, and both were already being computed.</b> This used to keep only
+    /// <c>RateUsed</c> and throw <c>Amount</c> away — the very figure the counter reads as "bu hurdanın
+    /// standart alış değeri 10.374 ₺", and the one the gain on taking it is measured from. Nothing here
+    /// costs a query it did not cost before.</para>
+    ///
+    /// <para>Asked server-side rather than accepted from the client: a client-supplied figure is a
+    /// record of what the shop was told it was quoted, and this one decides what the shop books as
+    /// profit. A failure is swallowed to <c>null</c> — the price was negotiated and the fiş is valid
+    /// without a quote, so a rate feed being down must not stop a sale. It only leaves the line
+    /// uncosted, which the document then says out loud.</para>
     /// </remarks>
-    private async Task<decimal?> MarketRateAsync(
+    private async Task<(decimal? RateUsed, decimal? Amount)> StandardValueAsync(
         ValuableRef asset,
         decimal quantity,
+        ValuationSide side,
         DisplayCurrency currency,
         CancellationToken cancellationToken
     )
     {
-        var result = await valuation.ValueAsync(asset, quantity, ValuationSide.Buy, currency, cancellationToken);
+        var result = await valuation.ValueAsync(asset, quantity, side, currency, cancellationToken);
 
-        return result.IsSuccess ? result.Value.RateUsed : null;
+        return result.IsSuccess ? (result.Value.RateUsed, result.Value.Amount) : (null, null);
     }
 
     private async Task<Result<CurrentAccount?>> FindAccountAsync(

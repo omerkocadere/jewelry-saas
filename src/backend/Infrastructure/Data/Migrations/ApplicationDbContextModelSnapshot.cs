@@ -1995,6 +1995,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CancelledByUserId")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("CostPureGold")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
 
@@ -2029,6 +2033,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<decimal>("ItemProfitPureGold")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
                     b.Property<decimal>("ItemsTotal")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -2054,6 +2062,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(12, 3)
                         .HasColumnType("decimal(12,3)");
 
+                    b.Property<decimal?>("PureGoldRate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("RealizedPureGold")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -2074,12 +2090,23 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("StoreId")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("TargetPureGold")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
+
+                    b.Property<decimal>("TenderProfitPureGold")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
 
                     b.Property<decimal>("TendersTotal")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<short>("UncostedLineCount")
+                        .HasColumnType("smallint");
 
                     b.Property<int>("VaultId")
                         .HasColumnType("int");
@@ -2127,6 +2154,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal?>("CostPureGoldGrams")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
                     b.Property<int?>("Currency")
                         .HasColumnType("int");
 
@@ -2163,6 +2194,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<decimal?>("ProfitPureGoldGrams")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
                     b.Property<decimal>("PureGoldGrams")
                         .HasPrecision(12, 3)
                         .HasColumnType("decimal(12,3)");
@@ -2174,8 +2209,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("RealizedPureGoldGrams")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
                     b.Property<int>("SaleDocumentId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("TargetPureGoldGrams")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
 
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(18, 2)
@@ -2239,7 +2282,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("ProfitPureGoldGrams")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
                     b.Property<decimal>("PureGoldGrams")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<decimal?>("PureGoldValue")
                         .HasPrecision(12, 3)
                         .HasColumnType("decimal(12,3)");
 
@@ -2256,6 +2307,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int>("SaleDocumentId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("StandardAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("TenderKind")
                         .HasColumnType("int");
@@ -3203,6 +3258,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal?>("PureGoldRate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("PureGoldValue")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
 
                     b.Property<int?>("Purity")
                         .HasColumnType("int");

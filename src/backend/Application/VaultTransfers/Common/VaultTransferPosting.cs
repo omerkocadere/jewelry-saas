@@ -36,8 +36,14 @@ internal static class VaultTransferPosting
     /// That is an ordinary state at the counter — a seller spent the cash between starting the
     /// transfer and someone accepting it — and it is a 409, not a bad request.
     /// </returns>
+    /// <param name="vaultPosting">
+    /// The drawer's single writer, threaded through rather than resolved here: this stays a static
+    /// orchestration of three legs, and the one thing it must not do is find a second way into a
+    /// drawer.
+    /// </param>
     public static async Task<Result> PostAsync(
         IApplicationDbContext context,
+        VaultPosting vaultPosting,
         VaultTransfer transfer,
         ICurrentUser actor,
         Leg leg,
@@ -79,7 +85,7 @@ internal static class VaultTransferPosting
                 direction
             );
 
-            var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+            var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
             if (posted.IsFailure)
                 return posted;
         }

@@ -1,0 +1,119 @@
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Products;
+
+namespace KuyumSmart.Tests.Products;
+
+/// <summary>
+/// What a piece cost the shop, and what it is meant to fetch.
+/// </summary>
+/// <remarks>
+/// <para>Pins the jeweler's own arithmetic: <c>işçilik + milyem</c>, times the net weight. A 14 ayar
+/// piece at 100 milyem of labour is <c>0,100 + 0,585 = 0,685</c> per gram, and that is the number a
+/// shop owner will check by hand before believing anything else this module says.</para>
+///
+/// <para><b>Null is the interesting answer here, not zero.</b> Every case that cannot be costed in has
+/// returns null so the line is excluded from the profit fold and counted; a zero would report the whole
+/// sale price as profit, which reads as a very good day.</para>
+/// </remarks>
+public class ProductCostTests
+{
+    private static Product Ring(
+        decimal? netWeight = 2.00m,
+        decimal? workmanship = 0.100m,
+        Karat? purity = Karat.Karat14,
+        MetalType? metal = MetalType.Gold,
+        decimal profitMargin = 30.00m
+    ) =>
+        new()
+        {
+            PricingMode = PricingMode.GramBased,
+            MetalType = metal,
+            Purity = purity,
+            GrossWeight = netWeight,
+            NetWeight = netWeight,
+            Workmanship = workmanship,
+            ProfitMargin = profitMargin,
+        };
+
+    [Fact]
+    public void AGramBasedGoldPiece_CostsItsFinenessPlusItsLabour()
+    {
+        // 14 ayar, 2,00 gr, 100 milyem işçilik. (0,100 + 0,585) × 2,00.
+        Assert.Equal(1.370m, ProductCost.PureGoldOf(Ring()));
+    }
+
+    [Fact]
+    public void TheTarget_IsTheCostPlusTheMargin()
+    {
+        var cost = ProductCost.PureGoldOf(Ring());
+
+        // 1,370 × 1,30 — the label figure, and what a realised sale is later measured against.
+        Assert.Equal(1.781m, ProductCost.TargetPureGoldOf(cost, 30.00m));
+    }
+
+    [Fact]
+    public void NoRateTakesPartInAGoldPiecesCost()
+    {
+        // The whole reason PureGoldOf exists beside MoneyOf: the gram rate a gold piece is priced off
+        // IS the has rate, so a money round trip would multiply and divide by the same number and pay
+        // two roundings for it. This test is what stops someone "simplifying" the two into one.
+        Assert.Equal(1.370m, ProductCost.PureGoldOf(Ring()));
+        Assert.Equal(1.370m, ProductCost.PureGoldOf(Ring()));
+    }
+
+    [Fact]
+    public void ASilverPiece_HasNoCostInGold()
+    {
+        // 925 grams of silver are not 925 grams of anything gold. Answering in has here is the mistake
+        // that once put a whole silver drawer into the shop's gold position.
+        Assert.Null(ProductCost.PureGoldOf(Ring(purity: Karat.Silver925, metal: MetalType.Silver)));
+    }
+
+    [Fact]
+    public void AFixedCostPiece_HasNoIntrinsicGoldToCost()
+    {
+        var watch = new Product
+        {
+            PricingMode = PricingMode.FixedCost,
+            FixedCostInfo = new FixedCostInfo(18_000m, DisplayCurrency.TRY),
+            ProfitMargin = 25.00m,
+        };
+
+        Assert.Null(ProductCost.PureGoldOf(watch));
+
+        // It still has a cost — in money, which is the bridge the sale handler crosses at the fiş's
+        // sealed rate. Conversion factor 1: the cost is already in the display currency.
+        Assert.Equal(
+            18_000m,
+            ProductCost.MoneyOf(PricingMode.FixedCost, null, null, null, fixedCost: 18_000m, rate: 1m)
+        );
+    }
+
+    [Fact]
+    public void APieceMissingAFieldItsModeNeeds_IsNotCosted()
+    {
+        // Half-entered rows exist: a gram-based product saved before işçilik was mandatory. Guessing
+        // zero labour would quietly overstate every sale of it.
+        Assert.Null(ProductCost.PureGoldOf(Ring(workmanship: null)));
+        Assert.Null(ProductCost.PureGoldOf(Ring(netWeight: null)));
+        Assert.Null(ProductCost.PureGoldOf(Ring(purity: null)));
+    }
+
+    [Fact]
+    public void WithNoRate_TheMoneyCostIsUnknownRatherThanZero()
+    {
+        Assert.Null(ProductCost.MoneyOf(PricingMode.GramBased, Karat.Karat14, 2.00m, 0.100m, null, rate: null));
+        Assert.Null(ProductCost.MoneyOf(PricingMode.GramBased, Karat.Karat14, 2.00m, 0.100m, null, rate: 0m));
+    }
+
+    [Fact]
+    public void TheMoneyCost_IsThePriceWithoutTheMargin()
+    {
+        // 0,685 × 2,00 × 7.000 — the same 1,370 has, priced. The price screen multiplies this by
+        // (1 + marj) and gets 12.467,00; nothing else may compute the cost separately.
+        Assert.Equal(
+            9_590m,
+            ProductCost.MoneyOf(PricingMode.GramBased, Karat.Karat14, 2.00m, 0.100m, null, rate: 7_000m)
+        );
+    }
+}

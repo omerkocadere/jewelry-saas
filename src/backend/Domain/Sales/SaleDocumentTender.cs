@@ -67,6 +67,47 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// <summary>The market rate the price was quoted from, or <c>null</c> when it was typed in.</summary>
     public decimal? RateUsed { get; private set; }
 
+    // ── What taking this tender earned, in fine gold. See TenderCosting. ──────
+    /// <summary>
+    /// What this tender is worth at the shop's <b>own</b> rates, in money — <c>2,60 g × 0,570 × 7.000
+    /// = 10.374 ₺</c> for scrap, the quote plus margin for a coin, face value for money in the
+    /// document's own currency.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Money, not has, and that asymmetry with the item side is deliberate.</b> This is the
+    /// figure the seller reads on screen and negotiates against — "bu hurdanın standart alış değeri
+    /// 10.374 ₺" — so it is stored in the unit it was shown in. An item's basis is the fine gold
+    /// intrinsic to the piece and has no money form to be faithful to.</para>
+    ///
+    /// <para><c>null</c> when nothing quotes the valuable, which is what leaves the line out of the
+    /// profit fold.</para>
+    /// </remarks>
+    public decimal? StandardAmount { get; private set; }
+
+    /// <summary>
+    /// <see cref="LineAmount"/> in grams of fine gold at the fiş's rate — what the money that came in
+    /// was worth in metal at the moment it came in.
+    /// </summary>
+    /// <remarks>
+    /// <b>The seal.</b> Twelve thousand lira taken today is 1,714 has today and something else next
+    /// month; whatever the shop later makes or loses on that cash is a separate story, and it must not
+    /// be allowed to restate the sale that produced it. Stamped here so it cannot be re-derived from a
+    /// rate that has since moved.
+    /// </remarks>
+    public decimal? PureGoldValue { get; private set; }
+
+    /// <summary>
+    /// What the shop gained by taking this tender below its standard value:
+    /// <c>(StandardAmount − LineAmount) ÷ rate</c>, in grams of has.
+    /// </summary>
+    /// <remarks>
+    /// <b>Zero on money in the document's own currency, and that is the point.</b> Face value is the
+    /// standard, so cash settles the fiş without earning anything — the way the sale was paid for must
+    /// not move the profit on what was sold. A negotiated dollar or a hurda takes a real position and
+    /// earns a real figure.
+    /// </remarks>
+    public decimal? ProfitPureGoldGrams { get; private set; }
+
     // ── Card ──────────────────────────────────────────────────────────────────
     /// <summary>Instalment count; <c>1</c> or null for a single charge.</summary>
     public int? Instalments { get; private set; }
@@ -127,6 +168,7 @@ public sealed class SaleDocumentTender : BaseEntity<int>
         decimal quantity,
         decimal unitPrice,
         decimal pureGoldGrams,
+        TenderCosting costing,
         decimal? rateUsed = null,
         SaleTenderCardTerms? card = null,
         int? bankAccountId = null,
@@ -152,7 +194,7 @@ public sealed class SaleDocumentTender : BaseEntity<int>
         var entered = Round(price * quantity);
         var settled = SettleCard(entered, card);
 
-        return new SaleDocumentTender
+        var tender = new SaleDocumentTender
         {
             TenderKind = tenderKind,
             Kind = asset.Kind,
@@ -174,6 +216,27 @@ public sealed class SaleDocumentTender : BaseEntity<int>
             BankAccountId = bankAccountId,
             Description = description,
         };
+
+        tender.Cost(costing);
+        return tender;
+    }
+
+    /// <summary>
+    /// Seals what this tender was worth in metal, and what taking it earned.
+    /// </summary>
+    /// <remarks>
+    /// Derived from <see cref="LineAmount"/> — what the customer handed over for the goods — and never
+    /// from <see cref="ChargedAmount"/> or <see cref="NetAmount"/>. A card fee is the shop's own cost
+    /// and is reported as one (<c>CommissionBorne</c>); folding it in here would make how a sale was
+    /// paid for change what the sale earned, which is the one thing this module promises it cannot.
+    /// </remarks>
+    private void Cost(TenderCosting costing)
+    {
+        StandardAmount = costing.StandardAmount;
+        PureGoldValue = SaleProfitMath.InPureGold(LineAmount, costing.PureGoldRate);
+        ProfitPureGoldGrams = costing.StandardAmount is { } standard
+            ? SaleProfitMath.InPureGold(standard - LineAmount, costing.PureGoldRate)
+            : null;
     }
 
     /// <summary>

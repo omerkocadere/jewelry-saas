@@ -12,6 +12,7 @@ public sealed record GetProductByIdQuery(int Id) : IQuery<ProductDto>;
 
 internal sealed class GetProductByIdQueryHandler(
     IApplicationDbContext context,
+    ICurrentUser currentUser,
     IExchangeRateService exchangeRateService,
     ICloudFrontSigningService cfSigningService,
     ILocalizer localizer
@@ -47,6 +48,7 @@ internal sealed class GetProductByIdQueryHandler(
             product.ProfitMargin ?? 0,
             priceCtx
         );
+        ProductEnrichment.EnrichPureGoldCost(product, product.ProfitMargin ?? 0, priceCtx, currentUser.IsAnyAdmin);
         ProductEnrichment.EnrichMetalRateDisplay(product, priceCtx);
         ProductEnrichment.EnrichCategoryName(product, localizer);
         ProductEnrichment.EnrichDetailImages(product, cfSigningService);

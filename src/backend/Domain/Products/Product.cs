@@ -54,11 +54,20 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// Workmanship (işçilik katsayısı) added on top of the fineness coefficient for price calculation.
-    /// Dimensionless coefficient stored in the database. Range: 0 to &lt;100.
-    /// Example: 15.001 for a 14K gold product.
-    /// Price = (Workmanship + Purity.Fineness) × NetWeight × MetalRate × (1 + ProfitMargin%).
-    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
     /// </summary>
+    /// <remarks>
+    /// <para><b>A milyem coefficient, not money and not a percentage.</b> 100 milyem of labour on a 585
+    /// piece is <c>0.100</c>, and the piece prices at <c>0.100 + 0.585</c> per gram. Column is
+    /// <c>decimal(8,3)</c> and the validator bounds it to <b>[0, 0.999]</b>.</para>
+    ///
+    /// <para>This used to read "Range: 0 to &lt;100. Example: 15.001", which no caller has ever been able
+    /// to store — <c>ProductCommandValidatorBase</c> refuses anything above 0.999. Left uncorrected it
+    /// invites a reader to enter işçilik in lira.</para>
+    ///
+    /// <para>Price = <c>(Workmanship + Purity.Fineness) × NetWeight × MetalRate × (1 + ProfitMargin%)</c>;
+    /// strip the last factor and what remains is the cost — see <see cref="ProductCost"/>.
+    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.</para>
+    /// </remarks>
     public decimal? Workmanship { get; set; }
 
     /// <summary>

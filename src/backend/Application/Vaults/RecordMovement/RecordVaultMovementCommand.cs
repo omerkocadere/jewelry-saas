@@ -52,6 +52,7 @@ internal sealed class RecordVaultMovementCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     IGoldCoinCatalog coinCatalog,
+    VaultPosting vaultPosting,
     TimeProvider timeProvider
 ) : ICommandHandler<RecordVaultMovementCommand, int>
 {
@@ -93,7 +94,7 @@ internal sealed class RecordVaultMovementCommandHandler(
             request.Direction
         );
 
-        var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+        var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
         if (posted.IsFailure)
             return Result.Failure<int>(posted.Error);
 

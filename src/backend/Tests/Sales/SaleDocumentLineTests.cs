@@ -28,7 +28,7 @@ public class SaleDocumentLineTests
             NetWeight = 12.10m,
         };
 
-        var item = SaleDocumentItem.ForProduct(product, unitPrice: 100_000m, pureGoldGrams: 11.08m);
+        var item = SaleDocumentItem.ForProduct(product, unitPrice: 100_000m, pureGoldGrams: 11.08m, LineCosting.None);
 
         // Snapshotted, not joined: the fiş must still print March's weight after the product is
         // edited or trashed.
@@ -46,7 +46,13 @@ public class SaleDocumentLineTests
     public void AValuableLine_DerivesItsTotalFromTheNegotiatedUnitPrice()
     {
         // Two çeyrek out at an agreed 12.500 each.
-        var item = SaleDocumentItem.ForValuable(ValuableRef.Coin(3), quantity: 2m, unitPrice: 12_500m, pureGoldGrams: 3.213328m);
+        var item = SaleDocumentItem.ForValuable(
+            ValuableRef.Coin(3),
+            quantity: 2m,
+            unitPrice: 12_500m,
+            pureGoldGrams: 3.213328m,
+            LineCosting.None
+        );
 
         Assert.Equal(25_000m, item.LineTotal);
         Assert.Equal(ValuableKind.GoldCoin, item.Asset!.Kind);
@@ -59,7 +65,7 @@ public class SaleDocumentLineTests
         // 22-karat dollars. No price, no fine weight, no place on a count sheet.
         var nonsense = ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, Karat.Karat22, null);
 
-        Assert.Throws<ArgumentException>(() => SaleDocumentItem.ForValuable(nonsense, 1m, 1m, 0m));
+        Assert.Throws<ArgumentException>(() => SaleDocumentItem.ForValuable(nonsense, 1m, 1m, 0m, LineCosting.None));
     }
 
     // ── Tenders ──────────────────────────────────────────────────────────────
@@ -74,6 +80,7 @@ public class SaleDocumentLineTests
             quantity: 34.55m,
             unitPrice: 868m,
             pureGoldGrams: 31.6478m,
+            costing: TenderCosting.None,
             rateUsed: 6627.34m
         );
 
@@ -91,7 +98,14 @@ public class SaleDocumentLineTests
         // A card made of scrap gold. It would get a drawer row nobody can count and a fine weight
         // that is not there.
         Assert.Throws<ArgumentException>(() =>
-            SaleDocumentTender.Take(TenderKind.CreditCard, ValuableRef.ScrapGold(Karat.Karat22), 1m, 1m, 0m)
+            SaleDocumentTender.Take(
+                TenderKind.CreditCard,
+                ValuableRef.ScrapGold(Karat.Karat22),
+                1m,
+                1m,
+                0m,
+                TenderCosting.None
+            )
         );
     }
 
@@ -107,6 +121,7 @@ public class SaleDocumentLineTests
             quantity: 25_000m,
             unitPrice: 1m,
             pureGoldGrams: 0m,
+            costing: TenderCosting.None,
             card: new SaleTenderCardTerms(Instalments: 3, CommissionRate: 2.4m, Bearer: CommissionBearer.Store)
         );
 
@@ -127,6 +142,7 @@ public class SaleDocumentLineTests
             quantity: 25_000m,
             unitPrice: 1m,
             pureGoldGrams: 0m,
+            costing: TenderCosting.None,
             card: new SaleTenderCardTerms(3, 2.4m, CommissionBearer.Customer)
         );
 
@@ -143,6 +159,7 @@ public class SaleDocumentLineTests
             quantity: 1_000m,
             unitPrice: 41m,
             pureGoldGrams: 0m,
+            costing: TenderCosting.None,
             rateUsed: 45.71m
         );
 
@@ -161,6 +178,7 @@ public class SaleDocumentLineTests
             quantity: amount,
             unitPrice: 1m,
             pureGoldGrams: 0m,
+            costing: TenderCosting.None,
             card: new SaleTenderCardTerms(1, rate, bearer),
             bankAccountId: 7
         );
@@ -280,7 +298,8 @@ public class SaleDocumentLineTests
             ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
             quantity: 772m,
             unitPrice: 1m,
-            pureGoldGrams: 0m
+            pureGoldGrams: 0m,
+            costing: TenderCosting.None
         );
 
         Assert.Equal(772m, cash.LineAmount);

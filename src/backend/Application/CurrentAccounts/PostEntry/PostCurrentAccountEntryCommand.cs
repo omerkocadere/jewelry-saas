@@ -52,6 +52,7 @@ public sealed record PostCurrentAccountEntryCommand(
 internal sealed class PostCurrentAccountEntryCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
+    VaultPosting vaultPosting,
     TimeProvider timeProvider
 ) : ICommandHandler<PostCurrentAccountEntryCommand, int>
 {
@@ -191,7 +192,7 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
             )
         );
 
-        var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+        var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
         if (posted.IsFailure)
             return posted;
 

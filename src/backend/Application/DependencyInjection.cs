@@ -36,6 +36,10 @@ public static class DependencyInjection
 
         // Application services (business logic only, no infrastructure dependencies)
         services.AddScoped<ISubscriptionLimitService, SubscriptionLimitService>();
+
+        // The drawer's single writer. Scoped, because it holds the DbContext it queues into and the
+        // has rates it has already resolved on this unit of work.
+        services.AddScoped<Vaults.Common.VaultPosting>();
         services.AddScoped<TenantProvisioningService>();
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();

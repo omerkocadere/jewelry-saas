@@ -23,6 +23,7 @@ public sealed record CloseVaultCountCommand(int CountId, string? Notes) : IComma
 internal sealed class CloseVaultCountCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
+    VaultPosting vaultPosting,
     TimeProvider timeProvider
 ) : ICommandHandler<CloseVaultCountCommand>
 {
@@ -96,7 +97,7 @@ internal sealed class CloseVaultCountCommandHandler(
                 delta > 0 ? VaultDirection.In : VaultDirection.Out
             );
 
-            var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+            var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
             if (posted.IsFailure)
                 return posted;
         }

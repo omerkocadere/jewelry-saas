@@ -1,4 +1,5 @@
 using KuyumSmart.Application.VaultTransfers.Common;
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Vaults;
 
@@ -25,6 +26,7 @@ public sealed record ReviewVaultTransferCommand(int TransferId, VaultTransferDec
 
 internal sealed class ReviewVaultTransferCommandHandler(
     IApplicationDbContext context,
+    VaultPosting vaultPosting,
     ICurrentUser currentUser,
     IUserManager userManager,
     INotificationEventBus notificationEventBus,
@@ -127,6 +129,7 @@ internal sealed class ReviewVaultTransferCommandHandler(
 
         var posted = await VaultTransferPosting.PostAsync(
             context,
+            vaultPosting,
             transfer,
             currentUser,
             approving ? VaultTransferPosting.Leg.IntoTarget : VaultTransferPosting.Leg.BackToSource,

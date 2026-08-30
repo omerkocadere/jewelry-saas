@@ -56,6 +56,36 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>The money <see cref="Amount"/> is expressed in. Never a metal unit.</summary>
     public SettlementUnit? ValuationCurrency { get; private set; }
 
+    // ── The has seal. See Stamp. ──────────────────────────────────────────────
+    /// <summary>
+    /// The has gram rate at the moment this movement happened, in <see cref="ValuationCurrency"/>.
+    /// </summary>
+    /// <remarks>
+    /// <b>Recorded because it cannot be recovered.</b> Everything else on this row can be worked out
+    /// again from the document behind it; a rate cannot. Left unstamped, the only way to ask later what
+    /// the shop gained or lost on the cash in a drawer is to guess a historical rate per movement, and
+    /// a guess produces a plausible number nobody can check. Same reason
+    /// <c>SaleDocument.CurrentAccountRate</c> exists.
+    /// </remarks>
+    public decimal? PureGoldRate { get; private set; }
+
+    /// <summary>
+    /// <see cref="Amount"/> in grams of fine gold at <see cref="PureGoldRate"/> — what this movement was
+    /// worth in metal when it moved.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>What was paid, not what is inside.</b> On a hurda coming in this is the has the shop
+    /// gave up for it, which is a different number from the fine gold the metal physically carries —
+    /// that one is <c>PureMetal</c>'s answer and the drawer already totals it in
+    /// <c>VaultHoldings</c>. Reading one as the other is the mistake that once booked a whole silver
+    /// drawer into the shop's gold position.</para>
+    ///
+    /// <para><c>null</c> whenever <see cref="Amount"/> or <see cref="ValuationCurrency"/> is — a
+    /// movement with no price has no basis, and inventing one would be worse than leaving the question
+    /// open.</para>
+    /// </remarks>
+    public decimal? PureGoldValue { get; private set; }
+
     public string? Description { get; private set; }
 
     /// <summary>When it happened at the counter — not when the row was written.</summary>
@@ -119,6 +149,28 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
             ActorId = context.ActorId,
             ActorFullName = context.ActorFullName,
         };
+    }
+
+    /// <summary>
+    /// Seals what this movement was worth in fine gold at the moment it moved.
+    /// </summary>
+    /// <param name="pureGoldRate">
+    /// The has gram rate in this movement's own <see cref="ValuationCurrency"/>. On a reversal, pass
+    /// the <b>original</b> movement's rate — today's would invent an exchange gain on a transaction
+    /// that never took a position.
+    /// </param>
+    /// <remarks>
+    /// Applied by <c>VaultPosting</c>, the drawer's single writer, so no caller has to remember. A
+    /// movement whose <see cref="Amount"/> or <see cref="ValuationCurrency"/> is null keeps a null
+    /// stamp: there is nothing to value.
+    /// </remarks>
+    public void Stamp(decimal? pureGoldRate)
+    {
+        if (Amount is not { } amount || ValuationCurrency is null || pureGoldRate is not > 0m)
+            return;
+
+        PureGoldRate = pureGoldRate;
+        PureGoldValue = Math.Round(amount / pureGoldRate.Value, 3, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>

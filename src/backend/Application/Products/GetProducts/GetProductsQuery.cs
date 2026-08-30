@@ -158,9 +158,15 @@ internal sealed class GetProductsQueryHandler(
         // the sale-time snapshot on the product.
         userNames.Enrich(paginatedProducts.Items);
 
+        // What a piece cost is the owner's business, the same rule the fiş's profit column runs on.
+        // ProfitMargin itself stays visible to store staff — that is long-standing and they negotiate
+        // with it — but the has cost behind it is new, and new fields start closed.
+        var showsCost = currentUser.IsAnyAdmin;
+
         foreach (var dto in paginatedProducts.Items)
         {
             (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin, priceCtx);
+            ProductEnrichment.EnrichPureGoldCost(dto, dto.ProfitMargin, priceCtx, showsCost);
             ProductEnrichment.EnrichCategoryName(dto, localizer);
 
             if (dto.MainImageKey is { Length: > 0 })

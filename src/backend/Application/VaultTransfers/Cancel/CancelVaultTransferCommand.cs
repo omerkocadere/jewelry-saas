@@ -1,4 +1,5 @@
 using KuyumSmart.Application.VaultTransfers.Common;
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.VaultTransfers.Cancel;
@@ -15,6 +16,7 @@ public sealed record CancelVaultTransferCommand(int TransferId, string? Note) : 
 
 internal sealed class CancelVaultTransferCommandHandler(
     IApplicationDbContext context,
+    VaultPosting vaultPosting,
     ICurrentUser currentUser,
     TimeProvider timeProvider
 ) : ICommandHandler<CancelVaultTransferCommand>
@@ -61,6 +63,7 @@ internal sealed class CancelVaultTransferCommandHandler(
 
         var posted = await VaultTransferPosting.PostAsync(
             context,
+            vaultPosting,
             transfer,
             currentUser,
             VaultTransferPosting.Leg.BackToSource,

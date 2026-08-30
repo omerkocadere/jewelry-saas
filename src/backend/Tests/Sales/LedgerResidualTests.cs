@@ -96,6 +96,7 @@ public class LedgerResidualTests
                 currency: DisplayCurrency.TRY,
                 totals: settled,
                 residual: LedgerResidual.InMetal(SettlementUnit.PureGoldGram, 20_000m, 6_625.67m),
+                profit: SaleProfitTotals.None,
                 context: new SaleDocumentContext(DateTimeOffset.UnixEpoch, 7, "Test")
             )
         );
@@ -114,6 +115,7 @@ public class LedgerResidualTests
             currency: DisplayCurrency.TRY,
             totals: totals,
             residual: LedgerResidual.InMetal(SettlementUnit.PureGoldGram, 20_000m, 6_625.67m),
+            profit: SaleProfitTotals.None,
             context: new SaleDocumentContext(DateTimeOffset.UnixEpoch, 7, "Test")
         );
 

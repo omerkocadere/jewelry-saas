@@ -43,6 +43,7 @@ public sealed record CreateVaultTransferCommand(
 
 internal sealed class CreateVaultTransferCommandHandler(
     IApplicationDbContext context,
+    VaultPosting vaultPosting,
     ICurrentUser currentUser,
     IUserManager userManager,
     INotificationEventBus notificationEventBus,
@@ -170,6 +171,7 @@ internal sealed class CreateVaultTransferCommandHandler(
 
         var posted = await VaultTransferPosting.PostAsync(
             context,
+            vaultPosting,
             transfer,
             currentUser,
             VaultTransferPosting.Leg.OutOfSource,
@@ -183,6 +185,7 @@ internal sealed class CreateVaultTransferCommandHandler(
         {
             var landed = await VaultTransferPosting.PostAsync(
                 context,
+                vaultPosting,
                 transfer,
                 currentUser,
                 VaultTransferPosting.Leg.IntoTarget,

@@ -154,6 +154,10 @@ internal sealed class ScanProductQueryHandler(
         var priceCtx = new PriceCalculationContext(metalRatesTask.Result, tenantCurrency, conversionRatesTask.Result);
 
         (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin ?? 0, priceCtx);
+        // Filled unconditionally, then stripped by NullConfidentialFields for a non-owner — the same
+        // order ProfitMargin and Workmanship already travel in. Gating on dto.IsOwner here would read
+        // as the tighter rule and be the looser one: this method runs before either caller sets it.
+        ProductEnrichment.EnrichPureGoldCost(dto, dto.ProfitMargin ?? 0, priceCtx, showsCost: true);
         ProductEnrichment.EnrichMetalRateDisplay(dto, priceCtx);
         ProductEnrichment.EnrichCategoryName(dto, localizer);
         ProductEnrichment.EnrichDetailImages(dto, cfSigningService);
@@ -165,6 +169,12 @@ internal sealed class ScanProductQueryHandler(
         dto.Workmanship = null;
         dto.FixedCost = null;
         dto.FixedCostCurrency = null;
+
+        // Derived from the four above, so redacting them and leaving these would be no redaction at
+        // all: cost in has times the visible gram rate is the cost in lira, and the target divided by
+        // the cost is the margin. Both are one arithmetic step from what the block exists to hide.
+        dto.CostPureGoldGrams = null;
+        dto.TargetPureGoldGrams = null;
         dto.MetalRateProvider = null;
         dto.CustomBarcode = null;
 
