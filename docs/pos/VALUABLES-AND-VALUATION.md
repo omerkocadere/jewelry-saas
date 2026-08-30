@@ -503,7 +503,7 @@ captured payload: `tools/demo-data/run-seed-exchange-rates.ps1` for a freshly bu
 
 Two traps that make an empty-looking table:
 
-- **The read path filters on `QueryDate >= now - AnomalyWindowMinutes`.** A one-shot insert goes
+- **The read path filters on `QueryDate >= now - MaxRateAgeMinutes`.** A one-shot insert goes
   invisible when that window passes, and the failure surfaces hours after whatever change appears to
   have caused it.
 - **Anomaly detection compares against the last `SnapshotRowsPerPair` rows.** Writing one row into a

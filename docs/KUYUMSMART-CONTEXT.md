@@ -55,7 +55,7 @@ Bu problemlere karşılık gelen canlı özellikler aşağıdaki **Özellikler**
 
 #### Canlı Altın Kuruyla Fiyatlandırma
 
-Altın ürünlerin güncel satış fiyatı; canlı altın kuru, ayar, gram, işçilik ve kâr marjı birlikte değerlendirilerek hesaplanır. Harem Altın ve Altınkaynak canlı veri kaynaklarıdır. Ürün bilgileri bir kez kaydedilir; fiyat, ürün her açıldığında veya okutulduğunda o anki kurla yeniden hesaplanır. TL, USD ve EUR desteklenir; 8K'dan 24K'ya altın ayarları ile 800–999 gümüş saflıkları tanımlanabilir.
+Altın ürünlerin güncel satış fiyatı; canlı altın kuru, ayar, gram, işçilik ve kâr marjı birlikte değerlendirilerek hesaplanır. Harem Altın birincil canlı veri kaynağıdır; ikinci bir kaynak beslenirse yedek olarak devreye girer. Ürün bilgileri bir kez kaydedilir; fiyat, ürün her açıldığında veya okutulduğunda o anki kurla yeniden hesaplanır. TL, USD ve EUR desteklenir; 8K'dan 24K'ya altın ayarları ile 800–999 gümüş saflıkları tanımlanabilir.
 
 #### Canlı Kur Panosu (Fiyat Ekranı)
 

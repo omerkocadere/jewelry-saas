@@ -12,7 +12,7 @@
    doldurmak, hicbir seyi bozuk olmayan bir makinede on dakika hata aramayi
    onler.
 
-   TAZELIK. Okuma yolu QueryDate >= now - AnomalyWindowMinutes filtreliyor
+   TAZELIK. Okuma yolu QueryDate >= now - MaxRateAgeMinutes filtreliyor
    (appsettings.Development.json'da 1440 dk = 24 saat). Yani bu script'in yazdigi
    satirlar bir GUN gecerli; ertesi gun tekrar kos. Surekli taze kalmasi gereken
    senaryoda backend'in dev beslemesi var: ExchangeRate:UseDevFeed (Development'ta

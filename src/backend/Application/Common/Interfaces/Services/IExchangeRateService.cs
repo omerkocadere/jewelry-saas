@@ -1,66 +1,33 @@
-using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
-using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Common.Interfaces.Services;
 
-/// <summary>A validated rate value with its provider source.</summary>
-/// <param name="Price">Validated <c>BuyingPrice</c> in the currency determined by the query context.</param>
-/// <param name="Source">Provider that supplied this rate.</param>
-/// <remarks>Unavailability is signalled by the outer nullable — when you have a <see cref="MetalRate"/>, both fields are always populated.</remarks>
-public sealed record MetalRate(decimal Price, Provider Source);
-
 /// <summary>
-/// Metal gram rates returned by <see cref="IExchangeRateService.GetMetalRatesAsync"/>.
-/// Rates are denominated in the <see cref="DisplayCurrency"/> requested by the caller
-/// (e.g. <c>HAS_USD</c> when <c>DisplayCurrency.USD</c> is requested).
+/// Every price the application reads off the market feed.
 /// </summary>
-public sealed record MetalRatesResult(MetalRate? Gold, MetalRate? Silver);
-
-/// <summary>
-/// Both sides of a validated quote, with where and when it came from.
-/// </summary>
-/// <param name="Buy">Provider's bid — what the shop pays, before its own margin.</param>
-/// <param name="Sell">Provider's ask — what the shop charges, before its own margin.</param>
-/// <param name="AsOf">
-/// When the row was written. During an outage the newest quote can be minutes old, and a seller
-/// deciding whether to trust it needs to see how old.
-/// </param>
 /// <remarks>
-/// <para><b>Both sides, unlike <see cref="MetalRate"/>.</b> Scrap needs only one, because the shop's
-/// buying and selling fineness are what separate the two sides of that trade. Anything the shop does
-/// not re-fine has no fineness to apply — a minted coin, a 24-karat bar — and there the market's two
-/// sides <i>are</i> the two sides of the trade.</para>
+/// Four of these answer "what does this cost"; <see cref="GetPairSnapshotAsync"/> answers "and can we
+/// believe it", for the health screens.
 /// </remarks>
-public sealed record Quote(decimal Buy, decimal Sell, Provider Source, DateTimeOffset AsOf)
-{
-    /// <summary>The side of this quote the trade reads.</summary>
-    /// <remarks>
-    /// The mapping is the shop's, not the provider's: when the shop <see cref="ValuationSide.Buy"/>s,
-    /// it pays the provider's bid. Every valuable priced off a two-sided quote picks its side the same
-    /// way, so the rule lives here rather than being spelled out once per kind.
-    /// </remarks>
-    public decimal For(ValuationSide side) => side == ValuationSide.Buy ? Buy : Sell;
-}
-
-/// <summary>
-/// Service for retrieving current exchange rates with validation.
-/// Implements the business logic previously in V_Rates SQL view.
-/// </summary>
 public interface IExchangeRateService
 {
     /// <summary>
-    /// Runs dual-provider cross-validation with anomaly detection for the given <paramref name="currencyCode"/>.
-    /// Returns a <see cref="RateItem"/> containing provider statuses, price agreement, and the resolved
-    /// operational rate. Covers all <see cref="CurrencyCode"/> members (precious-metal and fiat pairs).
-    /// For product display prices prefer <see cref="GetMetalRatesAsync"/>.
-    /// Always returns <see cref="Result{T}.IsSuccess"/> = <see langword="true"/> — check
-    /// <see cref="RateItem.Price"/> for business-level validity (null means unavailable).
+    /// Every feed's current reading on <paramref name="symbol"/>, judged, plus which one the counter
+    /// would trade on. Covers all <see cref="CurrencyCode"/> members.
     /// </summary>
-    /// <param name="currencyCode">Currency code to check (e.g. HAS_ALTIN, GUMUS_TL, USD_TRY, EUR_TRY)</param>
+    /// <remarks>
+    /// <para><b>Diagnostics, not pricing.</b> Callers that just want the number use
+    /// <see cref="GetMetalRatesAsync"/> or <see cref="GetQuoteAsync"/>; this exists for the screens
+    /// that have to explain why there is no number.</para>
+    ///
+    /// <para>"No usable rate" is an answer rather than a failure — it comes back as a
+    /// <see cref="PairSnapshot"/> with no <see cref="PairSnapshot.Chosen"/> feed and the per-feed
+    /// verdicts that say why, which is exactly what the health dashboard renders.</para>
+    /// </remarks>
+    /// <param name="symbol">The instrument to report on (e.g. HAS_ALTIN, GUMUS_TL, USD_TRY).</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    Task<Result<RateItem>> GetRateStatusAsync(CurrencyCode currencyCode, CancellationToken cancellationToken = default);
+    Task<PairSnapshot> GetPairSnapshotAsync(CurrencyCode symbol, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Fetches validated metal gram rates for gold and silver directly in the requested

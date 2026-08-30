@@ -1292,6 +1292,8 @@
   "rateBar.provider": "Anbieter: {{name}}",
   "rateBar.providerDeviation": "{{name}}-Abweichung: {{pct}}%",
   "rateBar.unavailable": "Kurs nicht verfügbar",
+  "rateProvider.Harem": "Harem Altın",
+  "rateProvider.Secondary": "Zweite Quelle",
   "reports.action.balanced": "Ausgewogen",
   "reports.action.column": "Status",
   "reports.action.do.ample": "Erst abwarten, bis die Liegezeit sinkt.",

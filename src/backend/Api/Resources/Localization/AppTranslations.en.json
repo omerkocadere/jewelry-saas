@@ -137,6 +137,12 @@
   "ExchangeRate.Query.GoldRateUnavailable": "Metal rate is currently unavailable.",
   "ExchangeRate.Query.ConversionRatesUnavailable": "Currency conversion rates are currently unavailable, so this price operation cannot be applied.",
   "ExchangeRate.Query.SilverRateUnavailable": "The silver rate is currently unavailable, so sorting by price cannot be applied.",
+  "ExchangeRate.Rejection.NoData": "No feed is sending rate data.",
+  "ExchangeRate.Rejection.AllAnomalous": "Every feed is sending an implausible price.",
+  "ExchangeRate.Rejection.Mixed": "No usable rate: {0}.",
+  "ExchangeRate.Status.Valid": "valid",
+  "ExchangeRate.Status.Anomalous": "anomalous",
+  "ExchangeRate.Status.Missing": "no data",
 
   "Category.YZK.Name": "Ring",
   "Category.KLY.Name": "Necklace",

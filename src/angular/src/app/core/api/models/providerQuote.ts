@@ -5,17 +5,11 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { CurrencyCode } from './currencyCode';
-import type { Provider } from './provider';
 
-export interface ExchangeRate {
-  provider: Provider;
-  currencyCode: CurrencyCode;
+export interface ProviderQuote {
   buyingPrice: number;
   sellingPrice: number;
-  rateDate: string;
   queryDate: string;
   /** @nullable */
-  sourceSymbol?: string | null;
-  id: number;
+  sourceSymbol: string | null;
 }

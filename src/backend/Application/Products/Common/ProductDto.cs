@@ -47,9 +47,9 @@ public class ProductDto : ProductBaseDto
     public decimal? MetalRateDisplay { get; set; }
 
     /// <summary>
-    /// Short label of the exchange-rate provider that supplied <see cref="MetalRateDisplay"/>.
-    /// <c>"Harem"</c> or <c>"AK"</c> (Altınkaynak). <c>null</c> for FixedCost products or when
-    /// the rate is unavailable.
+    /// Name of the feed that supplied <see cref="MetalRateDisplay"/>, as a
+    /// <see cref="Domain.ExchangeRates.Provider"/> value. <c>null</c> for FixedCost products or when
+    /// no feed had a usable rate. The client decides how to display it.
     /// </summary>
     public string? MetalRateProvider { get; set; }
 

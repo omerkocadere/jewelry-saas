@@ -1292,6 +1292,8 @@
   "rateBar.provider": "Provider: {{name}}",
   "rateBar.providerDeviation": "{{name}} deviation: {{pct}}%",
   "rateBar.unavailable": "Rate unavailable",
+  "rateProvider.Harem": "Harem Altın",
+  "rateProvider.Secondary": "Secondary feed",
   "reports.action.balanced": "Balanced",
   "reports.action.column": "Status",
   "reports.action.do.ample": "Wait for the shelf life to come down first.",

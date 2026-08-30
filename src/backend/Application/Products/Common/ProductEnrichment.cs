@@ -75,12 +75,10 @@ public static class ProductEnrichment
             return;
 
         dto.MetalRateDisplay = Math.Round(rateInfo.Price, 3);
-        dto.MetalRateProvider = rateInfo.Source switch
-        {
-            Provider.Harem => "Harem",
-            Provider.Altinkaynak => "AK",
-            var s => s.ToString(),
-        };
+
+        // The feed's name, not a display label. Abbreviating it here ("AK") put a vendor's initials in
+        // an API field and left the client no way to render it in its own language.
+        dto.MetalRateProvider = rateInfo.Source.ToString();
     }
 
     /// <summary>Enriches <see cref="ProductDto"/> with CloudFront signed image URLs for detail views.</summary>

@@ -17,7 +17,7 @@
     son 10 satirdan kuruyor, taban eski bir beslemenin baska fiyat seviyesindeyse
     yeni deger "Anomalous" damgasi yiyip reddediliyor.
 
-    TAZELIK. Yazilan satirlar AnomalyWindowMinutes kadar gecerli
+    TAZELIK. Yazilan satirlar MaxRateAgeMinutes kadar gecerli
     (appsettings.Development.json'da 1440 dk = 24 saat). Ertesi gun tekrar kos,
     ya da backend'i ayaga kaldir: ExchangeRate:UseDevFeed Development'ta acik ve
     dakikada bir ayni degerleri yaziyor. Bu script onun yerine gecmez, onunden
@@ -143,6 +143,6 @@ Write-Host 'Dogrulama:' -ForegroundColor Yellow
 Write-Host '  Backend ayaktaysa SuperAdmin ile GET /api/ExchangeRates/status —'
 Write-Host '  dort paritenin de "Valid" ve genel durumun "Healthy" olmasi beklenir.'
 Write-Host ''
-Write-Host 'Not: yazilan satirlar 24 saat gecerli (AnomalyWindowMinutes=1440).'
+Write-Host 'Not: yazilan satirlar 24 saat gecerli (MaxRateAgeMinutes=1440).'
 Write-Host '     Surekli taze kalmasi icin backend''i ayaga kaldir; Development''ta'
 Write-Host '     ExchangeRate:UseDevFeed acik ve dakikada bir ayni degerleri yaziyor.'

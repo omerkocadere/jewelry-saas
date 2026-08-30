@@ -24,7 +24,6 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { interval } from 'rxjs';
-import { CurrencyCardData } from './currency-status-card/currency-status-card';
 import {
   ProviderCurrencyCard,
   ProviderCurrencyData,
@@ -215,51 +214,45 @@ export class Dashboard {
     }));
   });
 
-  readonly haremCurrencies = computed<CurrencyCardData[]>(() => {
+  /**
+   * One column per feed that actually reported, in the order the backend ranked them.
+   *
+   * There used to be two, named after two vendors and rendered whether or not either had sent
+   * anything. On a deployment fed by one source that drew a permanently empty second column, which
+   * taught everyone to read past the column that would matter if a second feed were ever added.
+   * The backend now sends only the feeds it heard from — always the primary, so an outage there is
+   * still visible — and this maps whatever arrives.
+   */
+  readonly providers = computed<ProviderCurrencyData[]>(() => {
     const data = this.health();
     if (!data) return [];
 
-    return data.allRates.map((item) => ({
-      name: item.pair,
-      code: item.pair,
-      rate: item.harem.rate ?? undefined,
-      status: item.harem.status,
-      isActive: !item.isFallback,
-      rejectionReason: item.rejectionReason ?? undefined,
-      deviationPercent: item.harem.deviationPercent ?? undefined,
+    const feeds = [
+      ...new Set(data.allRates.flatMap((item) => item.providers.map((p) => p.provider))),
+    ];
+
+    return feeds.map((feed, index) => ({
+      name: this.t(`rateProvider.${feed}`),
+      icon: 'pi-building',
+      iconColor: index === 0 ? 'text-accent-primary' : 'text-accent-info',
+      currencies: data.allRates.map((item) => {
+        const reading = item.providers.find((p) => p.provider === feed);
+
+        return {
+          name: item.pair,
+          code: item.pair,
+          rate: reading?.rate ?? undefined,
+          status: reading?.status ?? 'Missing',
+          // The feed serving the price, whichever one that is.
+          isActive: item.provider === feed,
+          // Only worth showing against a feed that is not itself fine.
+          rejectionReason:
+            reading?.status === 'Valid' ? undefined : (item.rejectionReason ?? undefined),
+          deviationPercent: reading?.deviationPercent ?? undefined,
+        };
+      }),
     }));
   });
-
-  readonly altinkaynakCurrencies = computed<CurrencyCardData[]>(() => {
-    const data = this.health();
-    if (!data) return [];
-
-    return data.allRates.map((item) => ({
-      name: item.pair,
-      code: item.pair,
-      rate: item.altinkaynak.rate ?? undefined,
-      status: item.altinkaynak.status,
-      isActive: item.isFallback,
-      rejectionReason:
-        item.altinkaynak.status === 'Valid' ? undefined : (item.rejectionReason ?? undefined),
-      deviationPercent: item.altinkaynak.deviationPercent ?? undefined,
-    }));
-  });
-
-  readonly providers = computed<ProviderCurrencyData[]>(() => [
-    {
-      name: 'Harem Altın',
-      icon: 'pi-building',
-      iconColor: 'text-accent-primary',
-      currencies: this.haremCurrencies(),
-    },
-    {
-      name: 'Altınkaynak',
-      icon: 'pi-building',
-      iconColor: 'text-accent-info',
-      currencies: this.altinkaynakCurrencies(),
-    },
-  ]);
 
   readonly tenantChartCard = computed<ChartCardConfig | null>(() => {
     const stats = this.stats();

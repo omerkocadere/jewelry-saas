@@ -10,5 +10,5 @@ export type Provider = (typeof Provider)[keyof typeof Provider];
 
 export const Provider = {
   Harem: 'Harem',
-  Altinkaynak: 'Altinkaynak',
+  Secondary: 'Secondary',
 } as const;

@@ -5,21 +5,20 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.ExchangeRates.GetStatus;
 
 /// <summary>
-/// Returns a unified exchange rate snapshot for both the product-list status bar and the
-/// SuperAdmin dashboard. Rates are returned in the tenant's display currency using direct
-/// cross-rates — no client-side conversion needed.
-///
-/// Deviation fields and raw provider rates are only populated for SuperAdmin callers.
-///
-/// ExchangeRateService is request-scoped with a shared snapshot cache — the snapshot is
-/// loaded once on the first GetRateStatusAsync call; subsequent calls are in-memory.
+/// One rate snapshot serving both the product-list status bar and the platform dashboard, in the
+/// tenant's display currency via direct cross-rates — nothing is converted on the client.
 /// </summary>
+/// <remarks>
+/// Per-feed detail is SuperAdmin-only. <c>ExchangeRateService</c> is request-scoped over a shared
+/// snapshot, so the twenty-six instruments below cost one database read between them.
+/// </remarks>
 public record GetExchangeRateStatusQuery : IQuery<ExchangeRateStatusDto>;
 
 public partial class GetExchangeRateStatusQueryHandler(
     IExchangeRateService exchangeRateService,
     ICurrentUser currentUser,
     IApplicationDbContext dbContext,
+    ILocalizer localizer,
     TimeProvider timeProvider,
     ILogger<GetExchangeRateStatusQueryHandler> logger
 ) : IQueryHandler<GetExchangeRateStatusQuery, ExchangeRateStatusDto>
@@ -39,10 +38,10 @@ public partial class GetExchangeRateStatusQueryHandler(
 
         try
         {
-            var gold = await FetchAsync(MetalCode(MetalType.Gold, displayCurrency));
-            var silver = await FetchAsync(MetalCode(MetalType.Silver, displayCurrency));
+            var gold = await FetchAsync(RatePairs.ForMetal(MetalType.Gold, displayCurrency));
+            var silver = await FetchAsync(RatePairs.ForMetal(MetalType.Silver, displayCurrency));
 
-            // Gold-centric health: gold drives all jewelry pricing so it is the primary signal.
+            // Gold-centric: it drives all jewelry pricing, so it is the primary health signal.
             var status = gold switch
             {
                 { Price: null } => HealthStatus.Unhealthy,
@@ -50,17 +49,9 @@ public partial class GetExchangeRateStatusQueryHandler(
                 _ => HealthStatus.Healthy,
             };
 
-            RateItem Mask(RateItem item) =>
-                isSuperAdmin ? item : item with { Harem = ProviderInfo.Empty, Altinkaynak = ProviderInfo.Empty };
-
-            IReadOnlyList<RateItem> allRates = [];
-            if (isSuperAdmin)
-            {
-                var list = new List<RateItem>(9);
-                foreach (var code in Enum.GetValues<CurrencyCode>())
-                    list.Add((await FetchAsync(code)) with { Pair = code.ToString().Replace('_', '/') });
-                allRates = list;
-            }
+            IReadOnlyList<RateItem> allRates = isSuperAdmin
+                ? await Task.WhenAll(Enum.GetValues<CurrencyCode>().Select(LabelledAsync))
+                : [];
 
             return Result.Success(
                 new ExchangeRateStatusDto
@@ -74,6 +65,12 @@ public partial class GetExchangeRateStatusQueryHandler(
                     AllRates = allRates,
                 }
             );
+
+            async Task<RateItem> LabelledAsync(CurrencyCode code) =>
+                (await FetchAsync(code)) with
+                {
+                    Pair = PairLabel(code),
+                };
         }
         catch (OperationCanceledException)
         {
@@ -81,7 +78,11 @@ public partial class GetExchangeRateStatusQueryHandler(
         }
         catch (Exception ex)
         {
+            // The screen has to render something: a status page that 500s tells a shop nothing about
+            // whether it can sell. Everything reads Unavailable, which is what a dead feed looks like
+            // too — the log is where the difference lives.
             LogStatusCheckFailed(ex);
+
             return Result.Success(
                 new ExchangeRateStatusDto
                 {
@@ -95,71 +96,93 @@ public partial class GetExchangeRateStatusQueryHandler(
                         ?
                         [
                             .. Enum.GetValues<CurrencyCode>()
-                                .Select(code => RateItem.Unavailable with { Pair = code.ToString().Replace('_', '/') }),
+                                .Select(code => RateItem.Unavailable with { Pair = PairLabel(code) }),
                         ]
                         : [],
                 }
             );
         }
 
-        async Task<RateItem> FetchAsync(CurrencyCode dbPair) =>
-            (await exchangeRateService.GetRateStatusAsync(dbPair, cancellationToken)).Value;
+        async Task<RateItem> FetchAsync(CurrencyCode code) =>
+            ToRateItem(await exchangeRateService.GetPairSnapshotAsync(code, cancellationToken));
+
+        RateItem Mask(RateItem item) => isSuperAdmin ? item : item with { Providers = [] };
     }
 
-    /// <summary>Maps a metal type + display currency to the direct CurrencyCode pair.</summary>
-    private static CurrencyCode MetalCode(MetalType metal, DisplayCurrency currency) =>
-        (metal, currency) switch
+    /// <summary>Projects a resolved snapshot into the shape the screens read.</summary>
+    private RateItem ToRateItem(PairSnapshot snapshot) =>
+        new()
         {
-            (MetalType.Gold, DisplayCurrency.TRY) => CurrencyCode.HAS_ALTIN,
-            (MetalType.Gold, DisplayCurrency.USD) => CurrencyCode.HAS_USD,
-            (MetalType.Gold, DisplayCurrency.EUR) => CurrencyCode.HAS_EUR,
-            (MetalType.Silver, DisplayCurrency.TRY) => CurrencyCode.GUMUS_TL,
-            (MetalType.Silver, DisplayCurrency.USD) => CurrencyCode.XAG_USD,
-            (MetalType.Silver, DisplayCurrency.EUR) => CurrencyCode.XAG_EUR,
-            _ => throw new UnreachableException($"No metal rate for {metal}/{currency}"),
+            Price = snapshot.ChosenRate?.BuyingPrice,
+            IsFallback = snapshot.IsFallback,
+            Provider = snapshot.Chosen?.ToString(),
+            RejectionReason = snapshot.IsUnavailable ? Explain(snapshot) : null,
+            Providers =
+            [
+                .. snapshot.Readings.Select(r => new ProviderReadingDto(
+                    r.Provider,
+                    r.Verdict.Status,
+                    ProviderQuote.From(r.Rate),
+                    r.Verdict.DeviationPercent
+                )),
+            ],
         };
 
     /// <summary>
-    /// Returns the two fiat cross-rate configurations for the given display currency.
-    ///
-    /// Each <see cref="FiatRate"/> names the counter currency, the DB pair to fetch, and
-    /// whether the stored rate must be reciprocated to get the counter/display direction.
-    ///
-    /// Pair display (all use Invert:false — base/quote naming follows the DB pair name):
-    ///   TRY tenant: USD/TRY ("1 USD = X TRY") + EUR/TRY ("1 EUR = X TRY")
-    ///   USD tenant: USD/TRY ("1 USD = X TRY") + EUR/USD ("1 EUR = X USD")
-    ///   EUR tenant: EUR/TRY ("1 EUR = X TRY") + EUR/USD ("1 EUR = X USD")
+    /// Why this instrument has no price, in the caller's language.
     /// </summary>
+    /// <remarks>
+    /// <b>Localized here, not where the decision was made.</b> The rule that rejected the rate is
+    /// domain logic and has no business knowing what language anyone reads; this sentence is shown to
+    /// a person and does. It used to be a Turkish literal built inside the rate service, which meant a
+    /// German shop was told its gold price was missing in Turkish.
+    /// </remarks>
+    private string Explain(PairSnapshot snapshot)
+    {
+        var statuses = snapshot.Readings.Select(r => r.Verdict.Status).ToArray();
+
+        if (Array.TrueForAll(statuses, s => s == ProviderStatus.Missing))
+            return localizer["ExchangeRate.Rejection.NoData"];
+
+        if (Array.TrueForAll(statuses, s => s == ProviderStatus.Anomalous))
+            return localizer["ExchangeRate.Rejection.AllAnomalous"];
+
+        // Mixed: name each feed and what it did, so an operator can tell "one source is wrong" from
+        // "one source is silent" without opening the dashboard.
+        return localizer.Format(
+            "ExchangeRate.Rejection.Mixed",
+            string.Join(
+                ", ",
+                snapshot.Readings.Select(r => $"{r.Provider} {localizer[$"ExchangeRate.Status.{r.Verdict.Status}"]}")
+            )
+        );
+    }
+
+    /// <summary>Turns an instrument's name into the market's BASE/QUOTE label.</summary>
+    private static string PairLabel(CurrencyCode code) => code.ToString().Replace('_', '/');
+
+    /// <summary>
+    /// The two fiat cross-rates a tenant on <paramref name="display"/> watches.
+    /// </summary>
+    /// <remarks>
+    /// Pair display (all use Invert:false — base/quote naming follows the stored pair name):
+    ///   TRY tenant: USD/TRY + EUR/TRY · USD tenant: USD/TRY + EUR/USD · EUR tenant: EUR/TRY + EUR/USD
+    /// </remarks>
     private static (FiatRate First, FiatRate Second) FiatRates(DisplayCurrency display) =>
         display switch
         {
-            DisplayCurrency.TRY => (
-                new(CurrencyCode.USD_TRY, Invert: false), // USD/TRY
-                new(CurrencyCode.EUR_TRY, Invert: false) // EUR/TRY
-            ),
-            DisplayCurrency.USD => (
-                new(CurrencyCode.USD_TRY, Invert: false), // USD/TRY
-                new(CurrencyCode.EUR_USD, Invert: false) // EUR/USD
-            ),
-            DisplayCurrency.EUR => (
-                new(CurrencyCode.EUR_TRY, Invert: false), // EUR/TRY
-                new(CurrencyCode.EUR_USD, Invert: false) // EUR/USD
-            ),
+            DisplayCurrency.TRY => (new(CurrencyCode.USD_TRY, Invert: false), new(CurrencyCode.EUR_TRY, Invert: false)),
+            DisplayCurrency.USD => (new(CurrencyCode.USD_TRY, Invert: false), new(CurrencyCode.EUR_USD, Invert: false)),
+            DisplayCurrency.EUR => (new(CurrencyCode.EUR_TRY, Invert: false), new(CurrencyCode.EUR_USD, Invert: false)),
             _ => throw new UnreachableException($"No fiat rates for {display}"),
         };
 
     /// <summary>
     /// Configuration for one fiat cross-rate.
-    /// <para><see cref="DbPair"/> — the CurrencyCode as stored in the database (named BASE_QUOTE).</para>
+    /// <para><see cref="DbPair"/> — the instrument as stored, named BASE_QUOTE.</para>
     /// <para>
-    /// <see cref="Invert"/> — DB pairs are stored as "1 BASE = X QUOTE". Set true when the rate
-    /// and pair label need to be flipped (divide price, reverse label). Examples:
-    /// <list type="bullet">
-    ///   <item>USD_TRY, Invert:false → USD/TRY (TRY tenant)</item>
-    ///   <item>USD_TRY, Invert:true  → TRY/USD (USD tenant)</item>
-    ///   <item>EUR_USD, Invert:false → EUR/USD (USD tenant)</item>
-    ///   <item>EUR_USD, Invert:true  → USD/EUR (EUR tenant)</item>
-    /// </list>
+    /// <see cref="Invert"/> — pairs are stored one way round ("1 BASE = X QUOTE"). Set true when the
+    /// rate and the label both need flipping: USD_TRY Invert:true → TRY/USD.
     /// </para>
     /// </summary>
     private readonly record struct FiatRate(CurrencyCode DbPair, bool Invert)

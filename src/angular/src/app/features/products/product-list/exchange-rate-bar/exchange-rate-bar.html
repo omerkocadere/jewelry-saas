@@ -7,18 +7,36 @@
     <span class="text-xs text-accent-error">{{ t('rateBar.errorMessage') }}</span>
   } @else {
     @for (pill of pills(); track pill.pair) {
-      <div
-        class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border cursor-default select-none"
+      <!-- A button, not a div: this is the only way to the explanation behind the number, and on a
+           phone there is no hover to reveal it. `pointer-coarse:min-h-11` because touch.css moves
+           PrimeNG's own tokens and cannot reach hand-built markup. -->
+      <button
+        type="button"
+        class="flex items-center gap-1.5 px-2.5 py-1 pointer-coarse:min-h-11 rounded-lg border select-none cursor-pointer"
         [class]="pill.borderClass"
-        [pTooltip]="pill.tooltip ?? undefined"
-        tooltipPosition="bottom"
+        [attr.aria-label]="pill.label"
+        (click)="detail.toggle($event)"
       >
         <span class="w-2 h-2 rounded-full shrink-0" [class]="pill.dotClass"></span>
         <span class="text-xs font-medium text-muted-color">{{ pill.pair }}</span>
         <span class="text-sm font-semibold tabular-nums" [class]="pill.valueClass">
           {{ pill.price !== undefined ? (pill.price | number: '1.3-3') : '—' }}
         </span>
-      </div>
+      </button>
+
+      <!-- One popover per pill rather than a shared instance: with four of them, per-pill overlays
+           cost less than the state needed to retarget a single one, and cannot open showing the
+           previous pill's figures. -->
+      <p-popover #detail>
+        <div class="flex flex-col gap-1 max-w-64">
+          <span class="text-sm font-semibold text-color">{{ pill.pair }}</span>
+          @for (line of pill.detail; track line) {
+            <span class="text-xs text-muted-color">{{ line }}</span>
+          } @empty {
+            <span class="text-xs text-muted-color">{{ t('rateBar.provider', { name: '—' }) }}</span>
+          }
+        </div>
+      </p-popover>
     }
 
     @if (timestamp()) {

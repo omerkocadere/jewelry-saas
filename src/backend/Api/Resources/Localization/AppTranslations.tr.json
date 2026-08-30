@@ -137,6 +137,12 @@
   "ExchangeRate.Query.GoldRateUnavailable": "Kıymetli maden fiyatı şu anda kullanılamıyor.",
   "ExchangeRate.Query.ConversionRatesUnavailable": "Döviz kurları şu anda kullanılamıyor. Fiyat işlemi uygulanamıyor.",
   "ExchangeRate.Query.SilverRateUnavailable": "Gümüş kuru şu anda kullanılamıyor. Fiyata göre sıralama uygulanamıyor.",
+  "ExchangeRate.Rejection.NoData": "Hiçbir kaynaktan kur verisi alınamıyor.",
+  "ExchangeRate.Rejection.AllAnomalous": "Tüm kaynaklar anormal fiyat gönderiyor.",
+  "ExchangeRate.Rejection.Mixed": "Kur alınamıyor: {0}.",
+  "ExchangeRate.Status.Valid": "geçerli",
+  "ExchangeRate.Status.Anomalous": "anomali",
+  "ExchangeRate.Status.Missing": "veri yok",
 
   "Category.YZK.Name": "Yüzük",
   "Category.KLY.Name": "Kolye",

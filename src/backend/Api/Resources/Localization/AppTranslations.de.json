@@ -137,6 +137,12 @@
   "ExchangeRate.Query.GoldRateUnavailable": "Der Metallkurs ist derzeit nicht verfügbar.",
   "ExchangeRate.Query.ConversionRatesUnavailable": "Wechselkurse sind derzeit nicht verfügbar, daher kann dieser Preisvorgang nicht ausgeführt werden.",
   "ExchangeRate.Query.SilverRateUnavailable": "Der Silberkurs ist derzeit nicht verfügbar, daher kann nicht nach Preis sortiert werden.",
+  "ExchangeRate.Rejection.NoData": "Keine Quelle sendet Kursdaten.",
+  "ExchangeRate.Rejection.AllAnomalous": "Alle Quellen senden einen unplausiblen Preis.",
+  "ExchangeRate.Rejection.Mixed": "Kein verwendbarer Kurs: {0}.",
+  "ExchangeRate.Status.Valid": "gültig",
+  "ExchangeRate.Status.Anomalous": "auffällig",
+  "ExchangeRate.Status.Missing": "keine Daten",
 
   "Category.YZK.Name": "Ring",
   "Category.KLY.Name": "Halskette",

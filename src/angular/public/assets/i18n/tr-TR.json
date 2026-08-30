@@ -1292,6 +1292,8 @@
   "rateBar.provider": "Kaynak: {{name}}",
   "rateBar.providerDeviation": "{{name}} sapması: %{{pct}}",
   "rateBar.unavailable": "Kur alınamadı",
+  "rateProvider.Harem": "Harem Altın",
+  "rateProvider.Secondary": "İkincil kaynak",
   "reports.action.balanced": "Dengeli",
   "reports.action.column": "Durum",
   "reports.action.do.ample": "Önce raf süresinin düşmesini bekle.",
