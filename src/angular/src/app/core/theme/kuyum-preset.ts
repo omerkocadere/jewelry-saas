@@ -120,43 +120,62 @@ export const KuyumPreset = definePreset(Aura, {
         help: 'light-dark(color-mix(in srgb, {purple.50}, transparent 5%), color-mix(in srgb, {purple.400}, transparent 84%))',
       },
 
-      // Border that pairs with accentSurface — a distinct stop, not a fraction of the same
-      // background, so it reads as an edge instead of blending into the tint.
-      //
-      // accentSurface ile eşleşen kenarlık — aynı arka planın bir kesri değil, ayrı bir ton;
-      // böylece tonun içine karışmak yerine bir kenar gibi okunuyor.
+      /*
+       * The edge that pairs with accentSurface. One rule sets all six in both schemes: an accent
+       * edge is this app's ordinary panel border, tinted — so it must land at the same contrast
+       * against its own tint that `border-surface` lands against a plain panel. Measured, that
+       * anchor is 1.23:1 in light and 1.70:1 in dark. Every value below is solved to it, and the
+       * `x.xx:1` on each line is the measured result, not an intention.
+       *
+       * LIGHT keeps the opaque `.200` stop. It already measures 1.13–1.34:1, and opaque means the
+       * edge does not shift when a card is mounted on something other than its own tint.
+       *
+       * DARK takes `.400` — the LIGHT stop — for all six. A dark stop thinned over a near-black
+       * panel loses its saturation before its lightness and composites to mud: `{primary.700}` @36%
+       * over #18181b lands on rgb(80,45,21), a brown nobody chose.
+       *
+       * The alpha is then solved PER INTENT, not shared, because at equal alpha a luminous hue reads
+       * brighter: amber and yellow need ~23% to reach 1.70:1, indigo and purple need ~31%. A shared
+       * 50% is what put primary and warn at 3.1:1 — double the rest of the family, a gold outline
+       * where the tint was supposed to do the talking. Ratios are what's shared; alpha is the knob.
+       *
+       * accentSurface ile eşleşen kenar. Altısını da iki şemada tek kural belirliyor: bir accent
+       * kenarı, bu uygulamanın olağan panel kenarının tonlanmış hâlidir — yani kendi tonuna karşı,
+       * `border-surface`'in düz bir panele karşı durduğu kontrastta durmalı. Ölçülen çıpa: açık
+       * modda 1.23:1, koyu modda 1.70:1. Aşağıdaki her değer buna göre çözüldü ve satırlardaki
+       * `x.xx:1` bir niyet değil, ölçüm sonucu.
+       *
+       * AÇIK mod opak `.200` tonunda kalıyor. Zaten 1.13–1.34:1 ölçüyor ve opak olması, kart kendi
+       * tonundan başka bir zemine oturduğunda kenarın kaymamasını sağlıyor.
+       *
+       * KOYU mod altısında da `.400`'ü — AÇIK tonu — alıyor. Koyu bir ton, siyaha yakın panel
+       * üzerinde inceltilince açıklığını değil doygunluğunu önce kaybeder ve çamura döner:
+       * `{primary.700}` %36, #18181b üzerinde rgb(80,45,21) — kimsenin seçmediği bir kahverengi.
+       *
+       * Alfa ise ortak değil, HER NİYET İÇİN AYRI çözüldü: eşit alfada parlak bir ton daha aydınlık
+       * okunur — kehribar ve sarı 1.70:1'e ~%23'te varıyor, indigo ve mor ~%31'de. Ortak %50, tam da
+       * primary ile warn'ı 3.1:1'e, ailenin iki katına çıkaran şeydi: tonun konuşması gereken yerde
+       * altın bir çerçeve. Ortak olan oran; alfa ise ayar düğmesi.
+       */
       accentSurfaceEdge: {
-        // The WARM two take a light stop in dark mode, the cool four keep the dark one — same lesson as
-        // `accentSurface.warn` above, one layer out. A dark warm stop thinned over a near-black panel loses
-        // its saturation before it loses its lightness, so it composites to mud: `{primary.700}` @36% over
-        // #18181b lands on rgb(80,45,20), a brown line nobody chose. A light stop at a higher alpha keeps the
-        // hue — `{primary.400}` @50% lands on rgb(138,108,32), gold. Blue/green/red/purple don't need it:
-        // their hue survives the thinning (blue.700 @36% → rgb(26,43,95), still blue).
-        //
-        // SICAK ikili koyu temada açık ton alır, soğuk dördü koyu tonda kalır — yukarıdaki
-        // `accentSurface.warn` ile aynı ders, bir katman dışarıda. Koyu sıcak bir ton, siyaha yakın panel
-        // üzerinde inceltilince açıklığını değil doygunluğunu önce kaybeder ve çamura döner:
-        // `{primary.700}` %36 → rgb(80,45,20), kimsenin seçmediği bir kahverengi. Açık ton + daha yüksek
-        // alfa rengi korur: `{primary.400}` %50 → rgb(138,108,32), altın.
-        //
-        // brand card border — #fde68a light / #fbbf24 @50% dark
-        // marka kartı kenarlığı — açık modda #fde68a / koyu modda #fbbf24 %50
-        primary: 'light-dark({primary.200}, color-mix(in srgb, {primary.400}, transparent 50%))',
-        // error card border — #fecaca light / #b91c1c @36% dark
-        // hata kartı kenarlığı — açık modda #fecaca / koyu modda #b91c1c %36
-        error: 'light-dark({red.200}, color-mix(in srgb, {red.700}, transparent 64%))',
-        // warning card border (yellow) — #fef08a light / #facc15 @50% dark
-        // uyarı kartı kenarlığı (sarı) — açık modda #fef08a / koyu modda #facc15 %50
-        warn: 'light-dark({yellow.200}, color-mix(in srgb, {yellow.400}, transparent 50%))',
-        // info card border — #bfdbfe light / #1d4ed8 @36% dark
-        // bilgi kartı kenarlığı — açık modda #bfdbfe / koyu modda #1d4ed8 %36
-        info: 'light-dark({blue.200}, color-mix(in srgb, {blue.700}, transparent 64%))',
-        // success card border — #bbf7d0 light / #15803d @36% dark
-        // başarı kartı kenarlığı — açık modda #bbf7d0 / koyu modda #15803d %36
-        success: 'light-dark({green.200}, color-mix(in srgb, {green.700}, transparent 64%))',
-        // help card border — #e9d5ff light / #a21caf @36% dark
-        // yardım kartı kenarlığı — açık modda #e9d5ff / koyu modda #a21caf %36
-        help: 'light-dark({purple.200}, color-mix(in srgb, {purple.700}, transparent 64%))',
+        // brand edge — #fde68a 1.20:1 light / composites to #68531e 1.69:1 dark
+        // marka kenarı — açık modda #fde68a 1.20:1 / koyu modda #68531e 1.69:1
+        primary: 'light-dark({primary.200}, color-mix(in srgb, {primary.400}, transparent 77%))',
+        // error edge — #fecaca 1.33:1 light / composites to #773e40 1.69:1 dark
+        // hata kenarı — açık modda #fecaca 1.33:1 / koyu modda #773e40 1.69:1
+        error: 'light-dark({red.200}, color-mix(in srgb, {red.400}, transparent 68%))',
+        // warning edge (yellow, following accentSurface.warn) — #fef08a 1.13:1 light / #665619 1.70:1 dark
+        // uyarı kenarı (accentSurface.warn'ı takiben sarı) — açık modda #fef08a 1.13:1 / koyu modda #665619 1.70:1
+        warn: 'light-dark({yellow.200}, color-mix(in srgb, {yellow.400}, transparent 78%))',
+        // info edge — #bfdbfe 1.31:1 light / composites to #365277 1.70:1 dark
+        // bilgi kenarı — açık modda #bfdbfe 1.31:1 / koyu modda #365277 1.70:1
+        info: 'light-dark({blue.200}, color-mix(in srgb, {blue.400}, transparent 70%))',
+        // success edge — #bbf7d0 1.16:1 light / composites to #2a5f3f 1.69:1 dark
+        // başarı kenarı — açık modda #bbf7d0 1.16:1 / koyu modda #2a5f3f 1.69:1
+        success: 'light-dark({green.200}, color-mix(in srgb, {green.400}, transparent 76%))',
+        // help edge — #e9d5ff 1.27:1 light / composites to #5e4579 1.70:1 dark
+        // yardım kenarı — açık modda #e9d5ff 1.27:1 / koyu modda #5e4579 1.70:1
+        help: 'light-dark({purple.200}, color-mix(in srgb, {purple.400}, transparent 69%))',
       },
 
       // Six decorative hues for things that need to look different from each other (category
@@ -212,27 +231,36 @@ export const KuyumPreset = definePreset(Aura, {
         lime: 'light-dark(color-mix(in srgb, {lime.50}, transparent 5%), color-mix(in srgb, {lime.400}, transparent 84%))',
       },
 
-      // Border that pairs with categorySurface.
-      // categorySurface ile eşleşen kenarlık.
+      /*
+       * The edge that pairs with categorySurface — same rule as accentSurfaceEdge above, same
+       * anchor (1.23:1 light / 1.70:1 dark), same per-intent alpha. Not a stylistic echo: stat-card
+       * puts accent and category swatches in one row, so an edge that is calibrated in one family
+       * and not the other reads as a mistake the moment the two sit side by side.
+       *
+       * categorySurface ile eşleşen kenar — yukarıdaki accentSurfaceEdge ile aynı kural, aynı çıpa
+       * (açık 1.23:1 / koyu 1.70:1), aynı niyet-başına alfa. Süs olsun diye değil: stat-card accent
+       * ve category örneklerini tek sıraya diziyor, dolayısıyla bir ailede kalibre edilip diğerinde
+       * edilmeyen bir kenar, ikisi yan yana gelir gelmez hata gibi okunuyor.
+       */
       categorySurfaceEdge: {
-        // teal card border — #99f6e4 light / #0f766e @36% dark
-        // teal kartı kenarlığı — açık modda #99f6e4 / koyu modda #0f766e %36
-        teal: 'light-dark({teal.200}, color-mix(in srgb, {teal.700}, transparent 64%))',
-        // cyan card border — #a5f3fc light / #0e7490 @36% dark
-        // cyan kartı kenarlığı — açık modda #a5f3fc / koyu modda #0e7490 %36
-        cyan: 'light-dark({cyan.200}, color-mix(in srgb, {cyan.700}, transparent 64%))',
-        // indigo card border — #c7d2fe light / #4f46e5 @36% dark
-        // indigo kartı kenarlığı — açık modda #c7d2fe / koyu modda #4f46e5 %36
-        indigo: 'light-dark({indigo.200}, color-mix(in srgb, {indigo.700}, transparent 64%))',
-        // pink card border — #fbcfe8 light / #be185d @36% dark
-        // pembe kartı kenarlığı — açık modda #fbcfe8 / koyu modda #be185d %36
-        pink: 'light-dark({pink.200}, color-mix(in srgb, {pink.700}, transparent 64%))',
-        // fuchsia card border — #f5d0fe light / #a21caf @36% dark
-        // fuşya kartı kenarlığı — açık modda #f5d0fe / koyu modda #a21caf %36
-        fuchsia: 'light-dark({fuchsia.200}, color-mix(in srgb, {fuchsia.700}, transparent 64%))',
-        // lime card border — #d9f99d light / #4d7c0f @36% dark
-        // lime kartı kenarlığı — açık modda #d9f99d / koyu modda #4d7c0f %36
-        lime: 'light-dark({lime.200}, color-mix(in srgb, {lime.700}, transparent 64%))',
+        // teal edge — #99f6e4 1.21:1 light / composites to #205d57 1.70:1 dark
+        // teal kenarı — açık modda #99f6e4 1.21:1 / koyu modda #205d57 1.70:1
+        teal: 'light-dark({teal.200}, color-mix(in srgb, {teal.400}, transparent 75%))',
+        // cyan edge — #a5f3fc 1.20:1 light / composites to #1c5c68 1.70:1 dark
+        // cyan kenarı — açık modda #a5f3fc 1.20:1 / koyu modda #1c5c68 1.70:1
+        cyan: 'light-dark({cyan.200}, color-mix(in srgb, {cyan.400}, transparent 76%))',
+        // indigo edge — #c7d2fe 1.34:1 light / composites to #464b7c 1.69:1 dark
+        // indigo kenarı — açık modda #c7d2fe 1.34:1 / koyu modda #464b7c 1.69:1
+        indigo: 'light-dark({indigo.200}, color-mix(in srgb, {indigo.400}, transparent 67%))',
+        // pink edge — #fbcfe8 1.27:1 light / composites to #743e5c 1.70:1 dark
+        // pembe kenarı — açık modda #fbcfe8 1.27:1 / koyu modda #743e5c 1.70:1
+        pink: 'light-dark({pink.200}, color-mix(in srgb, {pink.400}, transparent 69%))',
+        // fuchsia edge — #f5d0fe 1.28:1 light / composites to #6c3f75 1.69:1 dark
+        // fuşya kenarı — açık modda #f5d0fe 1.28:1 / koyu modda #6c3f75 1.69:1
+        fuchsia: 'light-dark({fuchsia.200}, color-mix(in srgb, {fuchsia.400}, transparent 71%))',
+        // lime edge — #d9f99d 1.13:1 light / composites to #485f24 1.70:1 dark
+        // lime kenarı — açık modda #d9f99d 1.13:1 / koyu modda #485f24 1.70:1
+        lime: 'light-dark({lime.200}, color-mix(in srgb, {lime.400}, transparent 78%))',
       },
 
       // What a POS line is made of — the five instruments value arrives and leaves in.
