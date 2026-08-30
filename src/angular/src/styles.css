@@ -61,6 +61,16 @@
    * already paints, instead of an arbitrary `border-(--p-text-muted-color)` at the call site. */
   --color-muted: var(--p-text-muted-color);
 
+  /* Same story, same fix, for the panel edge. `border-surface` is likewise a hardcoded utility from
+   * `tailwindcss-primeui`, so `divide-surface` — the name anyone separating a list naturally reaches
+   * for — resolved to nothing and Tailwind fell back to `currentColor`, painting the rule in the TEXT
+   * colour. Silent: no error, just a hard black hairline where a soft grey one belonged, and four
+   * call sites had already walked into it. Bridging the tone as a real `--color-*` makes the obvious
+   * name the correct one and retires the `divide-(--p-content-border-color)` workaround.
+   *
+   * This is the EDGE tone, not a panel fill — a surface to sit things on is `bg-content` or `bg-page`. */
+  --color-surface: var(--p-content-border-color);
+
   /* Accents. One name per intent instead of a `-700 dark:-400` pair at every call site — see the
    * `app.accent` block in `kuyum-preset.ts` for why the stops differ per scheme. */
   --color-accent-primary: var(--p-app-accent-primary);
