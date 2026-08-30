@@ -74,6 +74,9 @@ export function isMetalUnit(unit: SettlementUnit): unit is MetalUnit {
  */
 export const GRAM_DIGITS_INFO = '1.2-2';
 
+/** Fine metal: three decimals, always — see {@link formatFineGrams}. */
+export const FINE_GRAM_DIGITS_INFO = '1.3-3';
+
 /**
  * True when a value is a number worth printing.
  *
@@ -98,9 +101,14 @@ export function formatGrams(value: number, locale: string): string {
  * jeweler's scale reads two decimals — but a <i>fine</i> gram is the product of a weight and a
  * milyem, so its third decimal is real and is what the ledger stores. Printing a metal residual at
  * two would round away a figure the customer is owed.</p>
+ *
+ * <p><b>Always three, never two-to-three.</b> A minimum of two dropped the digit exactly where it
+ * looked most wrong: a cost of 1,370 has printed as "1,37" beside a target of "1,781", so the column
+ * did not line up and the figure the jeweler had worked out by hand was not the figure on screen.
+ * The trailing zero is not padding here — it is the precision the ledger holds.</p>
  */
 export function formatFineGrams(value: number, locale: string): string {
-  return formatNumber(value, locale, '1.2-3');
+  return formatNumber(value, locale, FINE_GRAM_DIGITS_INFO);
 }
 
 /**

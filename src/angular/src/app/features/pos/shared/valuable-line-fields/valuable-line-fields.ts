@@ -65,6 +65,24 @@ export class ValuableLineFields {
   readonly isQuoting = input(false);
 
   /**
+   * What one unit is worth at the shop's own rates, or null when nothing quotes it.
+   *
+   * <p>Lives here rather than in a note component of its own because both dialogs already share this
+   * one: the sell side asks the same question from the other end — a çeyrek let go under the shop's
+   * asking price loses exactly what a hurda taken under its milyem gains.</p>
+   */
+  readonly standardUnitPrice = input<number | null>(null);
+
+  /**
+   * True when the shop is taking this in rather than handing it out.
+   *
+   * <p>Only the gain's sign depends on it, and only that. Getting it wrong would print a hurda bought
+   * cheaply as a loss — a figure that looks like a mistake in the arithmetic rather than in the flag,
+   * which is why it is stated rather than inferred from the kind.</p>
+   */
+  readonly buying = input(false);
+
+  /**
    * What the drawer can still give out, already formatted in this kind's own unit — "3 adet",
    * "14,20 gr", "12.400,00 ₺". Printed under the quantity, which is the number it caps.
    *
@@ -129,6 +147,31 @@ export class ValuableLineFields {
   protected readonly lineTotal = computed(() =>
     lineTotalOf(this.quantity()().value(), this.unitPrice()().value()),
   );
+
+  /**
+   * The shop's own value for this line, and what the counter has agreed instead.
+   *
+   * <p>Null while they are the same number, which is the ordinary case and the one where printing
+   * both would be noise — and always the case for money in the fiş's own currency, whose standard is
+   * its face. A jeweler only wants to see this when there is a gap to argue about.</p>
+   *
+   * <p>The <b>sign is read from the seller's side of the counter</b>: taking metal in for less than
+   * it is worth is a gain, letting it go for less is a loss, and the two are the same subtraction
+   * with the operands swapped. {@link buying} says which.</p>
+   */
+  protected readonly standardValue = computed(() => {
+    const unitPrice = this.standardUnitPrice();
+    const quantity = this.quantity()().value();
+
+    if (unitPrice === null || quantity === null || this.pricedAtPar()) return null;
+
+    const standard = lineTotalOf(quantity, unitPrice);
+    const agreed = this.lineTotal();
+
+    if (standard === agreed) return null;
+
+    return { standard, gain: this.buying() ? standard - agreed : agreed - standard };
+  });
 
   /**
    * What the total box holds while it is being typed in.

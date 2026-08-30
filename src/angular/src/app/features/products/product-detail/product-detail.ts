@@ -27,6 +27,7 @@ import { ProductFormDialog } from '@features/products/product-form-dialog/produc
 import { UserName, WhatsappButton } from '@shared/ui';
 import { GramPipe, SettlementPipe } from '@shared/money';
 import { getKaratFineness, getKaratLabel } from '@shared/utils/product-helpers';
+import { ProductHasFigures } from '../shared/product-has-figures/product-has-figures';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { ChevronLeft } from '@primeicons/angular/chevron-left';
@@ -72,6 +73,7 @@ type DetailItem =
     '(document:keydown.escape)': 'onEscape()',
   },
   imports: [
+    ProductHasFigures,
     NgTemplateOutlet,
     NgOptimizedImage,
     DatePipe,

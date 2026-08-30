@@ -109,4 +109,21 @@
       }}</span>
     }
   </div>
+
+  <!-- Only when the counter has agreed something other than the book value. Two lines, right-aligned
+       under the total they explain, and gone entirely the moment the figures agree. -->
+  @if (standardValue(); as standard) {
+    <div class="flex flex-col items-end gap-0.5 text-sm">
+      <span class="text-muted-color tabular-nums">
+        {{ t('sale.standardValue') }}: {{ standard.standard | settlement: currency() }}
+      </span>
+      <span
+        class="font-medium tabular-nums"
+        [class.text-accent-success]="standard.gain > 0"
+        [class.text-accent-error]="standard.gain < 0"
+      >
+        {{ t('sale.lineGain') }}: {{ standard.gain | settlement: currency() }}
+      </span>
+    </div>
+  }
 }

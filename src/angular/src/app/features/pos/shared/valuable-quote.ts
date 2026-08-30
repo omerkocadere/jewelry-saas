@@ -72,6 +72,19 @@ export interface ValuableQuote {
   readonly isQuoting: Signal<boolean>;
   /** Money already in the document's own currency — no rate, so no price to show. */
   readonly pricedAtPar: Signal<boolean>;
+  /**
+   * What the whole line comes to at the shop's own rates — "bu hurdanın standart alış değeri
+   * 10.374,00 ₺".
+   *
+   * <p>The server has always sent this beside the unit price and it was dropped on the floor. It is
+   * the figure a seller negotiates against, and the one the gain on taking a hurda under the shop's
+   * own milyem is measured from; without it on screen the seller is arguing from a per-gram price
+   * and doing the multiplication in their head.</p>
+   *
+   * <p>Quoted for a quantity of 1, so a caller multiplies by its own. Asking per keystroke would
+   * refetch on every digit of the weight.</p>
+   */
+  readonly standardUnitPrice: Signal<number | null>;
 }
 
 /**
@@ -196,5 +209,8 @@ export function injectValuableQuote(
     rate: computed(() => quoted()?.rateUsed ?? null),
     isQuoting: computed(() => quote.isLoading()),
     pricedAtPar,
+    // Par money is worth its face: the request is skipped entirely for it, so `quoted` is null and
+    // the standard is 1 per unit rather than "unknown".
+    standardUnitPrice: computed(() => (pricedAtPar() ? 1 : (quoted()?.unitPrice ?? null))),
   };
 }

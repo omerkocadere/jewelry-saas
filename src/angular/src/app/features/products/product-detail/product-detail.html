@@ -541,6 +541,15 @@
     }
   </div>
 
+  <!-- What it cost us and what the label was set to earn, in has. Draws nothing for a caller the
+       server withheld the figures from. -->
+  <app-product-has-figures
+    [cost]="p.costPureGoldGrams"
+    [target]="p.targetPureGoldGrams"
+    [price]="p.price"
+    [currency]="p.currencyCode"
+  />
+
   <!-- Sale Info Card — admin only, visible when product is Sold -->
   @if (showSaleInfo()) {
     <div

@@ -1,4 +1,7 @@
 import type { Routes } from '@angular/router';
+// The guard's own file, never the @core/auth barrel: a barrel here drags its whole closure into
+// the initial chunk — see the frontend rules.
+import { adminGuard } from '@core/auth/admin.guard';
 
 /**
  * No barrel import in this file. A lazy `*.routes.ts` that pulls one drags the barrel's whole static
@@ -28,6 +31,14 @@ export const salesRoutes: Routes = [
     path: 'summary',
     loadComponent: () => import('./sales-summary/sales-summary').then((m) => m.SalesSummary),
     title: 'salesSummary',
+  },
+  {
+    // Before `:id`, for the same reason "summary" is. Admin-gated: the endpoint's policy is the
+    // boundary, and the guard only stops a seller finding an empty screen where a 403 would land.
+    path: 'profit',
+    canMatch: [adminGuard],
+    loadComponent: () => import('./profit-report/profit-report').then((m) => m.ProfitReport),
+    title: 'profitReport',
   },
   {
     path: ':id',

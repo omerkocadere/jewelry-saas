@@ -1,0 +1,42 @@
+import { endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns';
+
+/**
+ * The four windows a shop owner actually asks for.
+ *
+ * <p>"Custom" is not a period — it is the absence of one, and the pair of dates the user picked
+ * stands in its place. Keeping it in the same union is what lets the selector, the query and the
+ * reset be one signal rather than a preset plus a flag that can disagree with it.</p>
+ */
+export type ProfitPeriod = 'today' | 'week' | 'month' | 'custom';
+
+export interface DayRange {
+  readonly from: Date;
+  readonly to: Date;
+}
+
+/**
+ * What a preset resolves to, from the day the question is asked.
+ *
+ * <p><b>Weeks start on Monday.</b> `date-fns` defaults to Sunday, which would put Saturday — the
+ * busiest day on a jeweler's counter — at the far end of one week and the near end of the next
+ * depending on when you looked. The shop's week is the working week.</p>
+ *
+ * <p>Both ends are inclusive calendar days, matching the backend's own filter: `From` is anchored at
+ * midnight UTC and `To` is taken to the end of that day. A month-to-date question therefore asks for
+ * the whole month and simply has no fişler in its future half.</p>
+ */
+export function rangeOf(period: ProfitPeriod, today: Date, custom: DayRange): DayRange {
+  switch (period) {
+    case 'today':
+      return { from: today, to: today };
+    case 'week':
+      return {
+        from: startOfWeek(today, { weekStartsOn: 1 }),
+        to: endOfWeek(today, { weekStartsOn: 1 }),
+      };
+    case 'month':
+      return { from: startOfMonth(today), to: endOfMonth(today) };
+    default:
+      return custom;
+  }
+}
