@@ -42,6 +42,14 @@ public static class CacheTags
     public const string SalesReport = "sales-report";
 
     /// <summary>
+    /// Realised has-profit report cache (tenant-scoped). Separate from <see cref="SalesReport"/>
+    /// because they read different tables and move on different events: the sales analytics run off
+    /// <c>Products.Sold*</c>, while profit runs off <c>SaleDocuments</c> and its lines. Marking a
+    /// product sold from the product screen moves the first and not the second.
+    /// </summary>
+    public const string ProfitReport = "profit-report";
+
+    /// <summary>
     /// Customer tag catalog cache (tenant-scoped). The customer list itself is deliberately not
     /// cached: it carries current-account balances, which every collection at the counter changes.
     /// </summary>

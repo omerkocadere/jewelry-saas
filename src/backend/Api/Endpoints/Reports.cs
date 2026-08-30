@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Reports.Common;
+using KuyumSmart.Application.Reports.GetProfitReport;
 using KuyumSmart.Application.Reports.GetSalesReport;
 using KuyumSmart.Application.Reports.GetTenantReport;
 
@@ -29,6 +30,20 @@ public class Reports : IEndpointGroup
             )
             .Produces<SalesReportDto>(200)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+
+        groupBuilder
+            .MapGet(GetProfitReport, "profit")
+            .WithSummary("Get realised profit in fine gold")
+            .WithDescription(
+                "Returns what the shop actually earned over a period, in grams of fine gold (has): "
+                    + "cost, target and realised totals, the shortfall against the price list, and "
+                    + "breakdowns by day, product, seller and store. Reads completed sale documents, "
+                    + "so it covers both the profit on what was sold and the gain on metal taken in. "
+                    + "From/To default to today. Optionally filter by StoreId. Requires TenantAdmin "
+                    + "or SuperAdmin role."
+            )
+            .Produces<ProfitReportDto>(200)
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
     }
 
     /// <summary>
@@ -50,6 +65,18 @@ public class Reports : IEndpointGroup
     /// <param name="mediator">Mediator instance.</param>
     /// <returns>A 24-month trend plus month-by-dimension sales breakdowns.</returns>
     static async Task<IResult> GetSalesReport([AsParameters] GetSalesReportQuery query, IMediator mediator)
+    {
+        var result = await mediator.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>
+    /// Retrieves realised profit in fine gold for a period.
+    /// </summary>
+    /// <param name="query">Query parameters: From, To and an optional StoreId filter.</param>
+    /// <param name="mediator">Mediator instance.</param>
+    /// <returns>Period totals plus breakdowns by day, product, seller and store.</returns>
+    static async Task<IResult> GetProfitReport([AsParameters] GetProfitReportQuery query, IMediator mediator)
     {
         var result = await mediator.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
