@@ -1603,7 +1603,7 @@
   "salesSummary.itemsTotal": "Sold",
   "salesSummary.lineCount": "{{count}} lines",
   "salesSummary.loadError": "The summary could not be loaded.",
-  "salesSummary.net": "net",
+  "salesSummary.net": "Deposited",
   "salesSummary.noTenders": "Nothing taken in this period.",
   "salesSummary.onAccount": "On account",
   "salesSummary.otherCurrencyNote": "{{count}} document(s) in another currency — excluded from the money totals; the gram totals cover every document.",

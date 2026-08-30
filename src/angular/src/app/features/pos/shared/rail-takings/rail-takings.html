@@ -29,17 +29,28 @@
               <span class="truncate">{{ t('sale.tenderKind.' + row.tenderKind) }}</span>
             </span>
 
-            <span class="flex shrink-0 items-baseline gap-2">
+            <!-- Stacked rather than strung along one line: on a store-borne card both secondary
+                 figures can be present, and three money spans side by side wrap into each other at
+                 375px — which is the only width this block is ever read at. -->
+            <span class="flex shrink-0 flex-col items-end">
               <span class="font-medium tabular-nums">
                 {{ row.amount | settlement: takings.currency }}
               </span>
-              <!-- What the terminals were given, where that is not the figure beside it. The
-                   takings are what reached the shop; this is what the bank's statement will say, and
-                   the gap between them is the day's commission. -->
+              <!-- The takings above are what the fişler settled — the goods price. These are what
+                   actually moved, each shown only where it differs: what the terminal was given, and
+                   what the bank put in the account. The hint one line up says this money is at the
+                   bank, so on a card the shop bore the fee on, the figure that got there belongs
+                   here rather than only on the summary this block links to. -->
               @if (row.charged !== row.amount) {
                 <span class="text-muted-color text-sm tabular-nums">
                   {{ t('sale.cardChargedShort') }}
                   {{ row.charged | settlement: takings.currency }}
+                </span>
+              }
+              @if (row.net !== row.amount) {
+                <span class="text-muted-color text-sm tabular-nums">
+                  {{ t('salesSummary.net') }}
+                  {{ row.net | settlement: takings.currency }}
                 </span>
               }
             </span>

@@ -11,12 +11,17 @@ namespace KuyumSmart.Application.Sales.GetSalesSummary;
 /// <para>The jeweler's own question: <i>"A numaralı deponun toplamında şu kadar nakit oluştu, şu
 /// kadar banka havalesi oluşmuş."</i></para>
 ///
-/// <para><b>Two figures per instrument, and the gap between them is the point.</b> <c>Amount</c>
-/// settles the fişler and is what the shop received; <c>Charged</c> is what the terminals were given.
-/// A day's card volume can only be tied out against the bank's statement against the second, and only
-/// the first belongs in the takings — that a day has both is why <c>ChargedAmount</c> is stored. What
-/// a store-borne fee cost the shop is <c>CommissionBorne</c>, answered once for the period rather than
-/// carried per row.</para>
+/// <para><b>Three figures per instrument, and the gaps between them are the point.</b> <c>Amount</c>
+/// settles the fişler — the goods price the customer agreed to. <c>Charged</c> is what the terminals
+/// were given, which is what the bank's POS statement will say. <c>Net</c> is what the bank actually
+/// deposited. A customer-borne card separates the first two and a store-borne one separates the last
+/// two, which is why a day needs all three stored and why no two of them imply the third.</para>
+///
+/// <para><b>What a store-borne fee cost the shop is <c>Amount − Net</c></b>, and no column carries it
+/// separately. A customer-borne card leaves those two equal, so the subtraction names the shop's own
+/// cost by itself — per instrument, per account, and rolled up for the period as
+/// <c>CommissionBorne</c>, folded from the same rows the screen draws rather than counted a second
+/// way. The bearer never has to survive the grouping.</para>
 ///
 /// <para><b>This is the only place card and transfer totals exist.</b> Neither reaches a
 /// <c>VaultMovement</c> — the money is at the bank, not in the çekmece, and booking it as drawer cash
@@ -119,13 +124,7 @@ internal sealed class GetSalesSummaryQueryHandler(
                 LineCount = g.Count(),
                 Amount = g.Sum(t => t.LineAmount),
                 Charged = g.Sum(t => t.ChargedAmount),
-                // The fee the shop agreed to swallow. Not derivable from Amount and Net any more:
-                // both arms of SettleCard now leave the line equal to the net, so the difference that
-                // used to expose a store-borne fee is zero. Charged − Net is the bank's cut on every
-                // card, and the bearer is the only thing that says whose money it was.
-                CommissionBorne = g.Sum(t =>
-                    t.CommissionBearer == Domain.Sales.CommissionBearer.Store ? t.ChargedAmount - t.NetAmount : 0m
-                ),
+                Net = g.Sum(t => t.NetAmount),
             })
             .ToListAsync(cancellationToken);
 
@@ -140,7 +139,8 @@ internal sealed class GetSalesSummaryQueryHandler(
                 r.BankAccountId,
                 r.LineCount,
                 r.Amount,
-                r.Charged
+                r.Charged,
+                r.Net
             )),
             bankNames
         );
@@ -157,10 +157,13 @@ internal sealed class GetSalesSummaryQueryHandler(
                 totals?.CurrentAccountAmount ?? 0m,
                 totals?.PureGoldIn ?? 0m,
                 totals?.PureGoldOut ?? 0m,
-                byTenderAndBank.Sum(r => r.CommissionBorne),
+                // Folded from the very rows the screen is about to draw, so the headline and the
+                // breakdown under it cannot disagree and send the reader hunting a missing lira. A
+                // customer-borne card leaves Amount and Net equal, so this subtraction picks out the
+                // store-borne lines on its own — the bearer never has to survive the grouping.
+                tenderTotals.Sum(t => t.Amount - t.Net),
                 tenderTotals
             )
         );
     }
-
 }

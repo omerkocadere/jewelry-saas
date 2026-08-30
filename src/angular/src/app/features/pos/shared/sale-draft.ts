@@ -37,8 +37,8 @@ export interface DraftTender extends SaleTenderInput {
    *
    * <p>Carried for the same reason {@link DraftItem.label} is: the basket would otherwise have to
    * resolve an id against a list it does not own, on every render, and print nothing until that list
-   * arrived. Display only — the fiş is written from `bankAccountId`, and this never crosses the
-   * wire.</p>
+   * arrived. Display only — the fiş is written from `bankAccountId`, and `toTenderInput` in
+   * `pos-screen` leaves this behind before the command is posted.</p>
    */
   readonly bankAccountLabel: string | null;
 }
@@ -482,8 +482,8 @@ export function cardSettlement(
  * <p><b>Grossing up divides; it does not multiply.</b> The bank takes its percentage of what was
  * actually charged, so `amount × (1 + rate)` leaves the shop short by the commission on the commission
  * — 62 kuruş on a 1.000 TL sale at 2,5%, every time. Division is the exact inverse of
- * `SaleDocumentTender.NetOf`, which is the arithmetic the fiş will be written with, and only it makes
- * "müşteri öder" true.</p>
+ * `SaleDocumentTender.SettleCard`, which is the arithmetic the fiş will be written with, and only it
+ * makes "müşteri öder" true.</p>
  *
  * <p>One function because both callers below need the same sentence to be true — stated twice it is a
  * pair of divisions that can drift, and this is not arithmetic anyone re-derives correctly under a

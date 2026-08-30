@@ -112,11 +112,10 @@ export class SalesSummary {
   /**
    * The commission the shop bore, as one figure.
    *
-   * <p><b>The server's answer, not a subtraction over the rows.</b> It used to be `amount − net`,
-   * which worked only while a store-borne card settled the fiş at its full charge. A line now settles
-   * at what the shop received whoever bore the fee, so that difference is zero on every row and the
-   * figure quietly vanished — the bearer is the only thing that still distinguishes the two cases,
-   * and it is not on these totals.</p>
+   * <p><b>The server's answer, not a fold over the rows here.</b> It is exactly `amount − net`
+   * summed over `tenders()` — a customer-borne card leaves those two equal, so the subtraction picks
+   * out the store-borne lines on its own. Asked of the server anyway, so the headline and the
+   * breakdown below it cannot drift apart, and so a money fold does not live in a component.</p>
    *
    * <p>Zero on a day with no such tender, and the row is then not drawn: a permanent "0,00 komisyon"
    * teaches the reader to stop looking at it.</p>

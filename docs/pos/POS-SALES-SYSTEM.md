@@ -1,6 +1,6 @@
 # POS & Sales Documents
 
-**Last Updated**: August 24, 2026
+**Last Updated**: August 30, 2026
 
 The counter document — fiş — that records what a customer took away, what they handed over, and what
 was left between the two.
@@ -104,8 +104,13 @@ They are not the same question, and the difference is load-bearing.
 **A card or a transfer writes no `VaultMovement`.** The money is real and it is at the bank, not in the
 çekmece. Booking it as drawer cash would inflate the expected morning count by exactly the card total,
 and every count from then on comes up short with nothing to point at. `TenderKindExtensions.MovesTheDrawer`
-is the rule; `GetSalesSummaryQuery` is the only place a day's card and transfer totals exist, which is
-why `SaleDocuments` carries an index on `(VaultId, OccurredAt)`.
+is the rule, and because those totals sit in no drawer they exist only as aggregates over the documents
+— which is why `SaleDocuments` carries an index on `(VaultId, OccurredAt)`.
+
+**Two queries produce them, and both fold through `TenderBreakdown`.** `GetSalesSummaryQuery` answers
+for a period and one drawer; `GetVaultRailTakingsQuery` answers today for every drawer at once, so the
+drawer list asks once rather than once per card. The fold is shared because a day that read two ways on
+two screens is a day nobody can reconcile.
 
 **Both of them name the account instead.** `RequiresBankAccount` covers card as well as havale — the
 exact complement of `MovesTheDrawer`, because money either arrives over the counter or it arrives at a
@@ -143,9 +148,24 @@ Angular twin, and both sides are pinned to the same figures.
 **`ChargedAmount` is stored rather than re-derived**: `GetSalesSummaryQuery` sums it in SQL, and it is
 the only figure that reconciles against the bank's POS statement. The usual objection to a stored
 derivation does not apply: the rate is frozen on the row, so the inputs cannot move under it.
-`Charged − Net` **is** the bank's cut on every card; `CommissionBearer` says whose money it was, which
-is why `SalesSummaryDto.CommissionBorne` counts only the store-borne ones and is answered by the query
-rather than subtracted on the screen.
+`Charged − Net` **is** the bank's cut on every card, whoever bore it.
+
+**The takings carry all three figures, per instrument and per bank account.** `TenderTotalDto` and
+`TenderBankTotalDto` hold `Amount` (what the fişler settled), `Charged` (what the POS statement will
+say) and `Net` (what the bank deposited). No two of them imply the third: a customer-borne card
+separates the first two and leaves the last two equal, and a store-borne one does the reverse — so a
+row carrying only two answers one of those questions with silence, and which one depends on a bearer
+no total carries. What the shop bore is `Amount − Net`, because the customer-borne rows contribute
+zero to it; the subtraction picks out the store-borne ones without the bearer having to survive the
+grouping, per bank as readily as per period. `SalesSummaryDto.CommissionBorne` is that same
+subtraction folded over the rows the screen draws, stated by the server so the headline and the
+breakdown beneath it cannot drift apart.
+
+> `Net` was briefly dropped from these two DTOs on the reasoning that three near-identical money
+> fields per row make every future report author guess which was meant. The instinct was right and the
+> choice was not: `Net` is the one of the three that nothing else implies, while the "commission
+> borne" column that replaced it is exactly `Amount − Net` on every row that can exist. The
+> irreplaceable figure is back and the derivable one is not.
 
 **`NetAmount` is where a store-borne fee is visible at all**, since the fiş itself is settled in full.
 It equals `LineAmount` on everything else. A closed document is never rewritten — its totals and its

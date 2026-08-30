@@ -27,6 +27,8 @@ import type {
   SettlementUnit,
   CustomerOptionDto,
   ProductDto,
+  SaleItemInput,
+  SaleTenderInput,
   TenderKind,
   ValuableKind,
   VaultSummaryDto,
@@ -865,9 +867,9 @@ export class PosScreen {
         currentAccountUnit: this.draft.currentAccountUnit(),
         occurredAt: null,
         notes: this.draft.notes() || null,
-        // The label is ours, for the basket rows; the wire carries only what the backend asked for.
-        items: this.draft.items().map(stripLabel),
-        tenders: this.draft.tenders().map(stripLabel),
+        // The labels are ours, for the basket rows; the wire carries only what the backend asked for.
+        items: this.draft.items().map(toItemInput),
+        tenders: this.draft.tenders().map(toTenderInput),
       };
 
       const id = await lastValueFrom(this.salesApi.completeSale(command));
@@ -887,10 +889,46 @@ export class PosScreen {
   }
 }
 
-/** Drops the screen-only display label, leaving exactly the shape the command declares. */
-function stripLabel<T extends { label: string }>(line: T): Omit<T, 'label'> {
-  const copy = { ...line };
-  delete (copy as Partial<T>).label;
+/**
+ * The two drafts, reduced to exactly the shapes the command declares.
+ *
+ * <p><b>Built field by field rather than by stripping the extras off a copy.</b> One generic helper
+ * used to `delete` a `label` and hand back `Omit<T, 'label'>`, which was the whole shape only while
+ * `label` was the only thing a draft added. `bankAccountLabel` arrived later and rode along on every
+ * card and havale line — an undeclared member of a POST body, invisible in the wild because
+ * `System.Text.Json` ignores members it does not recognise.</p>
+ *
+ * <p>Naming the fields hands the guarantee to the compiler, in both directions: every member of
+ * `SaleItemInput` and `SaleTenderInput` is required, so dropping one fails the return type, and the
+ * excess-property check on a fresh object literal rejects anything the contract does not declare. A
+ * field added to either draft can no longer reach the wire by default — which is exactly how
+ * `bankAccountLabel` got there.</p>
+ */
+function toItemInput(item: DraftItem): SaleItemInput {
+  return {
+    productId: item.productId,
+    kind: item.kind,
+    currency: item.currency,
+    purity: item.purity,
+    goldCoinId: item.goldCoinId,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+    description: item.description,
+  };
+}
 
-  return copy;
+function toTenderInput(tender: DraftTender): SaleTenderInput {
+  return {
+    tenderKind: tender.tenderKind,
+    currency: tender.currency,
+    purity: tender.purity,
+    goldCoinId: tender.goldCoinId,
+    quantity: tender.quantity,
+    unitPrice: tender.unitPrice,
+    instalments: tender.instalments,
+    commissionRate: tender.commissionRate,
+    commissionBearer: tender.commissionBearer,
+    bankAccountId: tender.bankAccountId,
+    description: tender.description,
+  };
 }

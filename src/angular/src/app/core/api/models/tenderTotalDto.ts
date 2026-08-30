@@ -13,5 +13,6 @@ export interface TenderTotalDto {
   lineCount: number;
   amount: number;
   charged: number;
+  net: number;
   byBank: TenderBankTotalDto[];
 }

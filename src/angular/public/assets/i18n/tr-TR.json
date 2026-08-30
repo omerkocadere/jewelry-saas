@@ -1603,7 +1603,7 @@
   "salesSummary.itemsTotal": "Satış",
   "salesSummary.lineCount": "{{count}} satır",
   "salesSummary.loadError": "Özet yüklenemedi.",
-  "salesSummary.net": "net",
+  "salesSummary.net": "Hesaba geçen",
   "salesSummary.noTenders": "Bu aralıkta tahsilat yok.",
   "salesSummary.onAccount": "Cariye kalan",
   "salesSummary.otherCurrencyNote": "Başka para biriminde {{count}} fiş var — tutar toplamlarına dahil değil; gram toplamları tüm fişleri kapsar.",

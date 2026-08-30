@@ -42,19 +42,23 @@ public sealed record SaleItemDto(
 
 /// <summary>One line of what the customer handed over.</summary>
 /// <param name="LineAmount">
-/// What this line settles of the fiş — what the shop actually received on it. Short of
-/// <paramref name="ChargedAmount"/> by the bank's cut on any commissioned card, because the cut never
-/// arrived.
+/// What the customer agreed to pay for the goods on this line, and therefore what it settles of the
+/// fiş — <c>UnitPrice × Quantity</c>, the figure the seller typed, on a card as much as on cash. A
+/// commission moves the two figures below it around; it never moves this one.
 /// </param>
 /// <param name="ChargedAmount">
-/// What the terminal was charged, which is what the customer's card statement will say.
-/// <paramref name="ChargedAmount"/> − <paramref name="LineAmount"/> is the commission, and
-/// <paramref name="CommissionBearer"/> says who agreed to carry it.
+/// What the terminal was charged, which is what the customer's card statement will say. Above
+/// <paramref name="LineAmount"/> on a <i>customer</i>-borne card, where the fee rides on top of the
+/// goods price, and equal to it everywhere else.
 /// </param>
 /// <param name="NetAmount">
-/// What the shop keeps after the bank's cut. Equal to <paramref name="LineAmount"/> on every line
-/// written since the fiş began settling at the net — see <c>SaleDocumentTender.NetAmount</c> for why
-/// both survive. One equation ties them together: <c>SaleDocumentTender.SettleCard</c>.
+/// What the shop keeps once the bank has taken its cut. Below <paramref name="LineAmount"/> on a
+/// <i>store</i>-borne card, where the gap is precisely the fee the shop agreed to absorb, and equal
+/// to it everywhere else.
+/// <para>The bank's cut is <c>ChargedAmount − NetAmount</c> on every card, whoever bore it. It is
+/// <b>not</b> <c>ChargedAmount − LineAmount</c>, which is zero on exactly the store-borne lines whose
+/// cost the reader went looking for. One equation ties all three together:
+/// <c>SaleDocumentTender.SettleCard</c>.</para>
 /// </param>
 public sealed record SaleTenderDto(
     int Id,
@@ -127,12 +131,20 @@ public sealed record SaleDocumentDto(
 /// Null alongside a null id, and also when the account has since been removed — the figures are what
 /// this answers for, and a missing name does not make the money less real.
 /// </param>
+/// <param name="Net">
+/// What this account actually received. The figure its own bank statement is reconciled against,
+/// which is the whole reason the split exists — a pooled total could never give it.
+/// <para>It is also what this terminal cost the shop, as <c>Amount − Net</c>: the question the
+/// per-account commission sheets were built to let a jeweler ask — "which POS is the expensive one" —
+/// is answered by the pair, without a third figure that would only ever repeat their difference.</para>
+/// </param>
 public sealed record TenderBankTotalDto(
     int? BankAccountId,
     string? BankAccountName,
     int LineCount,
     decimal Amount,
-    decimal Charged
+    decimal Charged,
+    decimal Net
 );
 
 /// <summary>
@@ -143,9 +155,15 @@ public sealed record TenderBankTotalDto(
 /// <c>LineAmount</c>, so it reconciles against the fişler.
 /// </param>
 /// <param name="Charged">
-/// What the terminals were actually given, which is what the bank's POS statement will say — and
-/// <i>not</i> <paramref name="Amount"/>, because the fee never reached the shop. The gap between the
-/// two is the day's card commission.
+/// What the terminals were actually given, which is what the bank's POS statement will say. Above
+/// <paramref name="Amount"/> by whatever the customers agreed to pay on top of the goods.
+/// </param>
+/// <param name="Net">
+/// What the banks actually deposited — <paramref name="Charged"/> less their cut. Short of
+/// <paramref name="Amount"/> by exactly the fees the shop absorbed, which is why no separate
+/// "commission borne" figure rides beside it: <c>Amount − Net</c> <b>is</b> that number, per
+/// instrument and per account alike. A customer-borne card leaves the two equal, so the subtraction
+/// picks out the store-borne lines by itself and the bearer never has to travel on a total.
 /// </param>
 /// <param name="ByBank">
 /// Which accounts this instrument's money went to, biggest first — and empty for every instrument the
@@ -153,18 +171,26 @@ public sealed record TenderBankTotalDto(
 /// shop running three terminals: the reconciliation is per statement, so the split has to be too.
 /// </param>
 /// <remarks>
-/// There is deliberately no <c>Net</c> here, though the column exists. It would equal
-/// <paramref name="Amount"/> on everything written since the fiş began settling at the net, and no
-/// reader wants the one thing it still says about older store-borne cards: what the shop bore is
-/// answered for the whole period by <c>SalesSummaryDto.CommissionBorne</c>, which is why that scalar
-/// was added. Three near-identical money fields per row is a contract that makes every future report
-/// author work out which one they meant.
+/// <para><b>Three money figures, three different questions, and no two of them answer the third.</b>
+/// <paramref name="Amount"/> ties out against the fişler, <paramref name="Charged"/> against the POS
+/// statement, <paramref name="Net"/> against the deposit. A customer-borne card separates the first
+/// two and leaves the last two equal; a store-borne one does the reverse. A row carrying only two of
+/// them therefore answers one of those questions with silence — and which question goes unanswered
+/// depends on who bore the fee, which the reader of a total cannot see.</para>
+///
+/// <para><b>Three, and not a fourth.</b> <paramref name="Net"/> was briefly dropped here, on the
+/// reasoning that three near-identical money fields per row make every future report author guess
+/// which one was meant. The instinct was right and the choice was not: <paramref name="Net"/> is the
+/// one of the three nothing else implies, while what replaced it — a "commission borne" figure — is
+/// exactly <c>Amount − Net</c> on every row that has ever existed. So the irreplaceable figure is
+/// back and the derivable one is not, which is the same rule applied the other way round.</para>
 /// </remarks>
 public sealed record TenderTotalDto(
     TenderKind TenderKind,
     int LineCount,
     decimal Amount,
     decimal Charged,
+    decimal Net,
     IReadOnlyList<TenderBankTotalDto> ByBank
 );
 
@@ -205,9 +231,11 @@ public sealed record VaultRailTakingsDto(
 /// <param name="CommissionBorne">
 /// The bank fees the shop agreed to swallow rather than pass on. Money that was rung up and never
 /// arrived — and the one figure on this screen the shop can act on, by moving the rate or the bearer.
-/// <para>Answered here rather than derived on the screen: the tender rows no longer expose it. A line
-/// settles at what the shop receives, whoever bore the fee, so <c>Amount − Net</c> is zero on both
-/// arms and the subtraction the screen used to do now quietly returns nothing.</para>
+/// <para>Exactly <c>Amount − Net</c> summed over every row in <paramref name="ByTender"/>, folded
+/// from those rows so the headline and the breakdown beneath it cannot drift apart. A customer-borne
+/// card leaves the two equal, so the subtraction picks out the store-borne lines on its own.</para>
+/// <para>Stated by the server rather than left to the screen: it is the one figure here a shop can
+/// act on, and a money fold belongs behind the contract rather than in a component.</para>
 /// </param>
 public sealed record SalesSummaryDto(
     DateOnly From,

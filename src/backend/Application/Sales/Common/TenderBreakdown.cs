@@ -16,7 +16,8 @@ internal sealed record TenderBankRow(
     int? BankAccountId,
     int LineCount,
     decimal Amount,
-    decimal Charged
+    decimal Charged,
+    decimal Net
 );
 
 /// <summary>
@@ -75,6 +76,7 @@ internal static class TenderBreakdown
                     g.Sum(r => r.LineCount),
                     g.Sum(r => r.Amount),
                     g.Sum(r => r.Charged),
+                    g.Sum(r => r.Net),
                     // Only where the money lands at a bank. Cash would otherwise carry one nameless
                     // row repeating the total it already sits under.
                     g.Key.RequiresBankAccount()
@@ -86,7 +88,8 @@ internal static class TenderBreakdown
                                     r.BankAccountId is { } id ? bankNames.GetValueOrDefault(id) : null,
                                     r.LineCount,
                                     r.Amount,
-                                    r.Charged
+                                    r.Charged,
+                                    r.Net
                                 )),
                         ]
                         : []

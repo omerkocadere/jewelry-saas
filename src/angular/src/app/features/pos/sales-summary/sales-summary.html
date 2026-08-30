@@ -128,13 +128,23 @@
               <p class="text-sm font-semibold tabular-nums">
                 {{ tender.amount | settlement: currency() }}
               </p>
-              <!-- What the terminals were actually given, printed only where it is not the figure
-                   above. This is the number that reconciles against the bank's POS statement — the
-                   takings above it are what survived the bank's cut, so the two can never be the
-                   same on a commissioned card and only one of them belongs in each place. -->
+              <!-- ── The two figures the takings sit between ──
+                   Above is what the fişler settled: the goods price the customer agreed to. These
+                   two are what actually moved, and each is printed only when it differs from it.
+
+                   `charged` is above the takings, by whatever the customer agreed to pay on top —
+                   the number the bank's POS statement is reconciled against. `net` is below them,
+                   by exactly the fee the shop chose to absorb — the number its bank statement is
+                   reconciled against. A card shows one or the other depending on who bore the fee,
+                   both when a period mixed them, and neither at a zero rate. -->
               @if (tender.charged !== tender.amount) {
                 <p class="text-muted-color text-sm tabular-nums">
                   {{ t('sale.cardChargedShort') }} {{ tender.charged | settlement: currency() }}
+                </p>
+              }
+              @if (tender.net !== tender.amount) {
+                <p class="text-muted-color text-sm tabular-nums">
+                  {{ t('salesSummary.net') }} {{ tender.net | settlement: currency() }}
                 </p>
               }
             </div>
@@ -172,9 +182,17 @@
                     <p class="text-sm font-medium tabular-nums">
                       {{ bank.amount | settlement: currency() }}
                     </p>
+                    <!-- Per account for the same reason the split exists at all: a statement covers
+                         one terminal, and what this one deposited is the figure it will show. Two
+                         terminals on different rates are told apart here and nowhere else. -->
                     @if (bank.charged !== bank.amount) {
                       <p class="text-muted-color text-sm tabular-nums">
                         {{ t('sale.cardChargedShort') }} {{ bank.charged | settlement: currency() }}
+                      </p>
+                    }
+                    @if (bank.net !== bank.amount) {
+                      <p class="text-muted-color text-sm tabular-nums">
+                        {{ t('salesSummary.net') }} {{ bank.net | settlement: currency() }}
                       </p>
                     }
                   </div>
