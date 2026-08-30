@@ -19,7 +19,7 @@ means the wrong name.
 | Card / panel / sidebar       | `bg-content`                           |
 | Hover or active surface      | `bg-emphasis`                          |
 | Selected surface             | `bg-highlight`                         |
-| Borders, dividers            | `border-surface`                       |
+| Borders, dividers            | `border-surface` · `divide-surface`    |
 | Body text                    | `text-color`                           |
 | Secondary text, placeholders | `text-muted-color`                     |
 | Brand action                 | `bg-primary` + `text-primary-contrast` |
@@ -36,6 +36,13 @@ means the wrong name.
   scheme.
 - **Never a numbered stop** (`amber-800`, `surface-500`) for a themed colour — a fixed tone can't pass
   contrast in both schemes. Stops are picked once in `kuyum-preset.ts` and `alert-severity.constants.ts`.
+- **A class name is always whole, never a fragment to assemble.** Tailwind's scanner extracts literal
+  strings from source, so `'text-' + tone + '-500'` generates nothing — and fails in the production
+  stylesheet, not the dev server. Map state to complete names.
+- **A colour utility that doesn't exist yet is bridged in `styles.css` → `@theme inline`, never reached
+  with a raw `var()` at the call site.** PrimeNG's own utilities (`border-surface`, `text-muted-color`)
+  are hardcoded declarations, not theme colours; their `bg-*`/`divide-*`/`ring-*` siblings exist only
+  once bridged, and asking for an unbridged one silently paints `currentColor`.
 - **Gallery is the one PrimeNG component Aura does not theme per scheme** — its tokens carry no
   colour-scheme split and point straight at `{surface.950}` / `{surface.800}`, which are near-black in
   *both* schemes (the surface ramp isn't inverted; scheme-following components reach it through
