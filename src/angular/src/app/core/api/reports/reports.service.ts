@@ -13,8 +13,10 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import type {
+  GetProfitReportParams,
   GetSalesReportParams,
   GetTenantReportParams,
+  ProfitReportDto,
   SalesReportDto,
   TenantReportDto,
 } from '../models';
@@ -201,6 +203,50 @@ export class ReportsService {
     }
 
     return this.http.get<TData>(`/api/Reports/sales`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * Returns what the shop actually earned over a period, in grams of fine gold (has): cost, target and realised totals, the shortfall against the price list, and breakdowns by day, product, seller and store. Reads completed sale documents, so it covers both the profit on what was sold and the gain on metal taken in. From/To default to today. Optionally filter by StoreId. Requires TenantAdmin or SuperAdmin role.
+   * @summary Get realised profit in fine gold
+   */
+  getProfitReport<TData = ProfitReportDto>(
+    params?: GetProfitReportParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getProfitReport<TData = ProfitReportDto>(
+    params?: GetProfitReportParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getProfitReport<TData = ProfitReportDto>(
+    params?: GetProfitReportParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getProfitReport<TData = ProfitReportDto>(
+    params?: GetProfitReportParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Reports/profit`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Reports/profit`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/Reports/profit`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,

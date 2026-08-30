@@ -20,6 +20,12 @@ export interface SaleTenderDto {
   netAmount: number;
   pureGoldGrams: number;
   /** @nullable */
+  standardAmount: number | null;
+  /** @nullable */
+  pureGoldValue: number | null;
+  /** @nullable */
+  profitPureGoldGrams: number | null;
+  /** @nullable */
   rateUsed: number | null;
   /** @nullable */
   instalments: number | null;

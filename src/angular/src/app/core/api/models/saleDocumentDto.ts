@@ -35,6 +35,15 @@ export interface SaleDocumentDto {
   currentAccountRate: number | null;
   pureGoldOut: number;
   pureGoldIn: number;
+  /** @nullable */
+  pureGoldRate: number | null;
+  costPureGold: number;
+  targetPureGold: number;
+  realizedPureGold: number;
+  itemProfitPureGold: number;
+  tenderProfitPureGold: number;
+  totalProfitPureGold: number;
+  uncostedLineCount: number;
   sellerFullName: string;
   /** @nullable */
   notes: string | null;

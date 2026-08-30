@@ -52,6 +52,10 @@ export interface ProductSummaryDto {
   price: number;
   currencyCode: DisplayCurrency;
   /** @nullable */
+  costPureGoldGrams?: number | null;
+  /** @nullable */
+  targetPureGoldGrams?: number | null;
+  /** @nullable */
   shortCode?: string | null;
   /** @nullable */
   customBarcode?: string | null;
