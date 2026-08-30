@@ -141,16 +141,9 @@
   </div>
 </ng-template>
 
-<!-- Shared: gold store divider + scrollable product content -->
+<!-- Shared: scrollable product content. The shop's name is not a banner across the top — it reads
+     as an eyebrow above the product name (see #productInfo), where a brand belongs. -->
 <ng-template #mainContent>
-  <!-- Tenant identity strip -->
-  <div
-    class="shrink-0 h-8 flex items-center justify-center px-4 bg-radial-[ellipse_50%_100%_at_center] from-primary-400 from-0% via-primary-500 via-50% to-primary-700 to-100%"
-  >
-    <span class="min-w-0 font-light text-2xl tracking-[0.2em] uppercase truncate leading-none">
-      {{ product()?.tenantName }}
-    </span>
-  </div>
   <!-- min-h-0 prevents flex children from overflowing their parent.
        Below lg the page scrolls (a stacked phone layout cannot honestly fit one viewport); from lg
        up the shell is exactly one viewport and nothing here scrolls — each column absorbs its own
@@ -188,7 +181,7 @@
                  `.p-gallery` is already `height: 100%`, but PrimeNG injects that at runtime so the
                  cascade order against Tailwind is not decidable — hence the `!` the example also
                  carries. The example's fixed `h-150` (600px) is what put a scrollbar on a 657px
-                 tablet: 657 − 56 header − 32 store strip − 64 padding leaves ~505px. -->
+                 tablet: 657 − 56 header − 64 padding leaves ~537px. -->
             <p-gallery class="h-100! lg:h-full!">
               <p-gallery-backdrop />
               <!-- Only worth rendering when there is somewhere to navigate to. `pGalleryPrev` and
@@ -311,7 +304,12 @@
            its own overflow at lg+ rather than pushing a scrollbar onto the whole page. -->
       <div class="lg:w-1/2 flex flex-col min-h-0 lg:overflow-y-auto p-5 lg:p-6 gap-3">
         @if (state === 'loading') {
-          <p-skeleton width="60%" height="2.5rem" class="rounded-xl bg-emphasis" />
+          <!-- Eyebrow + name in one stack with the same 6px gap the live markup's `mb-1.5` gives
+               them, so the header block is the same height before and after the data lands. -->
+          <div class="flex flex-col gap-1.5">
+            <p-skeleton width="30%" height="0.875rem" class="rounded bg-emphasis" />
+            <p-skeleton width="60%" height="2.5rem" class="rounded-xl bg-emphasis" />
+          </div>
           <div class="flex flex-col gap-3">
             @for (item of [1, 2, 3]; track item) {
               <p-skeleton width="100%" height="1rem" class="rounded-xl bg-emphasis" />
@@ -435,13 +433,23 @@
 <!-- The right-hand column's content. A template rather than inline, so the two-column shell above
      stays readable and the loading branch sits beside it instead of a screen away. -->
 <ng-template #productInfo let-p>
-  <!-- Product Name header -->
-  <!-- Name and description are the only unbounded things in this column — everything else
-               is a fixed set of rows — so they are what push the price off a short screen. Clamped
-               from lg up, where the column has a fixed frame; below lg the page scrolls and the
-               full text is worth showing. -->
-  @if (p.productName || p.description) {
+  <!-- Shop name + product name header.
+       Name and description are the only unbounded things in this column — everything else is a
+       fixed set of rows — so they are what push the price off a short screen. Clamped from lg up,
+       where the column has a fixed frame; below lg the page scrolls and the full text is worth
+       showing. -->
+  @if (p.tenantName || p.productName || p.description) {
     <div>
+      <!-- The shop's own name, as the eyebrow over the piece it is selling — the same place a brand
+           sits above a product title everywhere else. `truncate` because a tenant name is free text
+           and this column is half a phone wide. -->
+      @if (p.tenantName) {
+        <p
+          class="text-sm text-accent-primary uppercase tracking-[0.25em] font-medium truncate mb-1.5"
+        >
+          {{ p.tenantName }}
+        </p>
+      }
       @if (p.productName) {
         <h1
           class="text-2xl font-light tracking-wider text-color leading-tight mb-1 lg:line-clamp-2"
@@ -450,8 +458,8 @@
         </h1>
       }
       @if (p.description) {
-        <!-- The top margin only separates it from the name; with no name it is the first
-                     thing in the column and the parent's `gap-3` already spaces it. -->
+        <!-- The top margin only separates it from the name; with no name it is the first thing in
+             the column and the parent's `gap-3` already spaces it. -->
         <p
           class="text-muted-color text-sm leading-relaxed lg:line-clamp-3"
           [class.mt-1]="!!p.productName"

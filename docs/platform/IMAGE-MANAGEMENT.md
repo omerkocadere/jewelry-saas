@@ -135,13 +135,47 @@ Example: product-images/5/123/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6_small.webp
 
 | Segment     | Source                                                            |
 | ----------- | ----------------------------------------------------------------- |
-| `prefix`    | `AWS:S3:ImageKeyPrefix` config (default: `product-images`)        |
+| `prefix`    | `AWS:S3:ImageKeyPrefix` config — required, per environment (see [§4.1](#41-ortam-i̇zolasyonu)) |
 | `tenantId`  | Integer tenant ID                                                 |
 | `productId` | Integer product ID (lets the bucket be browsed per product) |
 | `imageId`   | `Guid.NewGuid().ToString("N")` — 32-char lowercase hex, no dashes |
 | `size`      | `small` \| `medium` \| `large` \| `source`                        |
 
 `UploadProductImageAsync` returns the key prefix (without `_{size}.webp`) which is stored in `ProductImage.ImageKey`. All URL generation appends the size suffix.
+
+### 4.1 Ortam İzolasyonu
+
+Tek bir bucket (`kuyumsmart`) var; ortamları ayıran şey bucket değil, **key prefix'leri**. Her ortam kendi
+prefix'lerini `appsettings.{Environment}.json` içinde belirtir; base dosyada değer yoktur ve ikisi de
+`required` olduğundan eksik bırakan bir ortam **açılışta hata verir** — sessizce prod'un deposuna yazamaz.
+
+| Ortam | `ImageKeyPrefix` | `AiStudioKeyPrefix` |
+| --- | --- | --- |
+| Production | `product-images` | `ai-studio` |
+| Staging / Development | `product-images-test` | `ai-studio-test` |
+
+> Staging ve Development aynı satırda çünkü aynı **veritabanını** paylaşıyorlar (`TestConnection`;
+> `DatabaseServiceExtensions` prod dışındaki her ortamı ona bağlar). Depolama alanı veritabanını takip eder —
+> tersi, tek bir veritabanının kayıtlarını iki ayrı prefix'e dağıtırdı.
+
+**Prefix ayrımı tek başına yetmez.** Test veritabanı periyodik olarak prod'dan restore ediliyor, dolayısıyla
+her restore sonrası test ortamı **prod'a ait anahtarlar** taşır. Orada bir ürünü silmek — test ederken son
+derece olağan bir iş — `DeleteProductImagesAsync`'e prod'un anahtarlarını verir ve prod'un canlı servis ettiği
+dosyaları siler. Bu yüzden sınır config'den varsayılmaz, **işlem anında zorlanır**:
+
+`EnvironmentScopedObjectStorage`, `IObjectStorage`'ı sarmalar ve her **mutasyonun** hedef anahtarının bu
+ortamın prefix'lerinden birinin altında olmasını şart koşar (`S3Options.WritablePrefixes`). Okumalar
+kasıtlı olarak serbesttir: restore edilmiş bir test veritabanının prod'un fotoğraflarını göstermesi
+*beklenen* davranıştır ve okumak kimseye zarar vermez. `CopyAsync` yalnız **hedefinden** denetlenir — kaynak
+bir okumadır, ki bu test'te restore edilmiş bir ürün fotoğrafından AI render üretmeyi mümkün kılar.
+
+Hata modeli port'un kendi ayrımını izler: tekil işlemler `ObjectStorageScopeViolationException` fırlatır;
+`DeleteManyAsync` reddedilen anahtarları **veri** olarak `Failed` içinde döndürür ve izin verilenleri yine de
+siler. Tekil silme çağrılarının hepsi best-effort olduğundan reddedilen bir silme kullanıcıya yansımaz —
+log'a düşer, dosya prod'da kalır. Bu bir savunma katmanıdır; önüne bucket policy veya ortam başına IAM
+kimliği konması gerekir. Testleri: `Tests/Common/EnvironmentScopedObjectStorageTests.cs`.
+
+---
 
 **Upload is a non-transactional side effect — it runs outside the retriable DB write.** Connection-resiliency retry (`EnableRetryOnFailure`) can replay a transactional delegate, and a replay must never re-run the upload. So handlers upload first, then persist the `ProductImage` row in a short DB write; on failure they delete the uploaded key (compensation). There is no bucket-scanning orphan reconciliation — a delete that itself fails only leaves cost-only orphans, surfaced via the `StorageDeletionsFailed` metric (see §5). `CreateProduct` is two-phase: the product row commits first (productId is then known and stable), then images upload and attach.
 
@@ -366,7 +400,8 @@ Stack outputs to copy into app config: `DistributionDomainName` → `AWS:CloudFr
 
 | Config key                      | Default          | Description                                            |
 | ------------------------------- | ---------------- | ------------------------------------------------------ |
-| `AWS:S3:ImageKeyPrefix`         | `product-images` | S3 key prefix for all image variants                   |
+| `AWS:S3:ImageKeyPrefix`         | — (required)     | S3 key prefix for all image variants — per environment ([§4.1](#41-ortam-i̇zolasyonu)) |
+| `AWS:S3:AiStudioKeyPrefix`      | — (required)     | S3 key prefix for every AI Studio object — per environment ([§4.1](#41-ortam-i̇zolasyonu)) |
 | `AWS:S3:BucketName`             | —                | S3 bucket name                                         |
 | `AWS:Region`                    | —                | AWS region, e.g. `eu-north-1`                          |
 | `AWS:CloudFront:DomainName`     | —                | CloudFront domain (omit in dev for S3 fallback)        |

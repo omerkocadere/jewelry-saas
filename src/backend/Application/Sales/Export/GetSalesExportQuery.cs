@@ -14,6 +14,12 @@ namespace KuyumSmart.Application.Sales.Export;
 /// <remarks>
 /// <para>One row per document, not per line. The sheet answers "what was sold and what came in", and
 /// a row per line would repeat every total down the page and stop the columns from summing.</para>
+///
+/// <para><b>Card money gets two columns of its own.</b> <c>TendersTotal</c> is what settled the fiş,
+/// which is not what the bank moved: a customer-borne commission means the terminal was charged more,
+/// and a store-borne one means less arrived. Both were invisible here — the sheet showed gross
+/// takings and the fee simply vanished between the fiş and the bank statement. The columns are
+/// blank on a document with no card, rather than repeating the total.</para>
 /// </remarks>
 public sealed record GetSalesExportQuery : IQuery<byte[]>, ITenantScoped, ISaleFilter
 {
@@ -66,6 +72,12 @@ internal sealed class GetSalesExportQueryHandler(
                 PureGoldOut = d.PureGoldOut,
                 PureGoldIn = d.PureGoldIn,
                 SellerFullName = d.SellerFullName,
+                // Cards only. Summing every tender would put the cash back in and make the two
+                // columns another spelling of TendersTotal.
+                CardCharged = d.Tenders.Where(t => t.TenderKind == TenderKind.CreditCard)
+                    .Sum(t => (decimal?)t.ChargedAmount),
+                CardCommission = d.Tenders.Where(t => t.TenderKind == TenderKind.CreditCard)
+                    .Sum(t => (decimal?)(t.ChargedAmount - t.NetAmount)),
             })
             .ToListAsync(cancellationToken);
 
@@ -94,6 +106,8 @@ internal sealed class GetSalesExportQueryHandler(
                 localizer["Export.ResidualUnitAmount"],
                 r => r.CurrentAccountUnit.IsMetal() ? r.CurrentAccountUnitAmount : null
             ),
+            (localizer["Export.CardCharged"], r => r.CardCharged),
+            (localizer["Export.CardCommission"], r => r.CardCommission),
             (localizer["Export.PureGoldOut"], r => r.PureGoldOut),
             (localizer["Export.PureGoldIn"], r => r.PureGoldIn),
             (localizer["Export.SoldBy"], r => r.SellerFullName),
@@ -115,5 +129,11 @@ internal sealed class SaleExportRow
     public decimal CurrentAccountUnitAmount { get; init; }
     public decimal PureGoldOut { get; init; }
     public decimal PureGoldIn { get; init; }
+
+    /// <summary>What the terminals were charged on this fiş, or null when no card was used.</summary>
+    public decimal? CardCharged { get; init; }
+
+    /// <summary>The bank's cut on this fiş — charged less what reached the shop.</summary>
+    public decimal? CardCommission { get; init; }
     public string SellerFullName { get; init; } = string.Empty;
 }

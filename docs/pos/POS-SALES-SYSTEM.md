@@ -1,6 +1,6 @@
 # POS & Sales Documents
 
-**Last Updated**: August 24, 2026
+**Last Updated**: August 30, 2026
 
 The counter document — fiş — that records what a customer took away, what they handed over, and what
 was left between the two.
@@ -104,15 +104,81 @@ They are not the same question, and the difference is load-bearing.
 **A card or a transfer writes no `VaultMovement`.** The money is real and it is at the bank, not in the
 çekmece. Booking it as drawer cash would inflate the expected morning count by exactly the card total,
 and every count from then on comes up short with nothing to point at. `TenderKindExtensions.MovesTheDrawer`
-is the rule; `GetSalesSummaryQuery` is the only place a day's card and transfer totals exist, which is
-why `SaleDocuments` carries an index on `(VaultId, OccurredAt)`.
+is the rule, and because those totals sit in no drawer they exist only as aggregates over the documents
+— which is why `SaleDocuments` carries an index on `(VaultId, OccurredAt)`.
+
+**Two queries produce them, and both fold through `TenderBreakdown`.** `GetSalesSummaryQuery` answers
+for a period and one drawer; `GetVaultRailTakingsQuery` answers today for every drawer at once, so the
+drawer list asks once rather than once per card. The fold is shared because a day that read two ways on
+two screens is a day nobody can reconcile.
+
+**Both of them name the account instead.** `RequiresBankAccount` covers card as well as havale — the
+exact complement of `MovesTheDrawer`, because money either arrives over the counter or it arrives at a
+bank. Without it a day's POS takings could not be tied to the statement that pays for them, and the
+counter had no way to know which terminal's commission sheet to read.
 
 **There is no `CurrentAccount` tender.** What the customer still owes is the residual, computed. A line
 for it would let one document state the same debt twice and still balance.
 
-**Commission only reduces what the shop keeps when the shop bears it.** When the customer bears it the
-card was charged more to begin with, so `NetAmount` equals `LineAmount` — deducting there would take
-the same percentage twice and understate the day's takings.
+**A card settles the fiş at what the seller typed, whoever bears the fee.**
+`SaleDocumentTender.SettleCard`:
+
+```
+Net = Charged × (1 − rate)          — whoever bears it, no exceptions
+LineAmount = what the seller typed  — likewise; the goods price the customer agreed to
+```
+
+**What the bearer decides is which side of the goods price the fee falls on**, not what the fiş closes
+on. Shop bears: the terminal is given the goods price and the shop receives less — the fee is the
+shop's own cost. Customer bears: the terminal is given more, so the shop still receives the goods
+price and the fee rides on top of what the customer agreed to pay.
+
+> The store-borne arm briefly settled at the net instead, and it was wrong in both directions. The
+> customer had already handed over the full price, so booking the bank's cut as a shortfall put a debt
+> on their cari that they never incurred — and with no customer on the fiş, `CustomerRequiredForCredit`
+> refused the sale outright, which is most card sales at a counter. It also made the two bearers
+> indistinguishable: the counter had to gross the charge up to close the fiş, and charging the customer
+> more is precisely what "the customer bears it" means.
+
+**Grossing up divides.** The bank takes its cut of what the terminal was given, so `goods × (1 + rate)`
+leaves the shop short by the commission on the commission — 62 kuruş on 1.000 TL at 2,5%, in the one
+case whose whole point is that the customer is paying it. `cardSettlement` in `sale-draft.ts` is the
+Angular twin, and both sides are pinned to the same figures.
+
+**`ChargedAmount` is stored rather than re-derived**: `GetSalesSummaryQuery` sums it in SQL, and it is
+the only figure that reconciles against the bank's POS statement. The usual objection to a stored
+derivation does not apply: the rate is frozen on the row, so the inputs cannot move under it.
+`Charged − Net` **is** the bank's cut on every card, whoever bore it.
+
+**The takings carry all three figures, per instrument and per bank account.** `TenderTotalDto` and
+`TenderBankTotalDto` hold `Amount` (what the fişler settled), `Charged` (what the POS statement will
+say) and `Net` (what the bank deposited). No two of them imply the third: a customer-borne card
+separates the first two and leaves the last two equal, and a store-borne one does the reverse — so a
+row carrying only two answers one of those questions with silence, and which one depends on a bearer
+no total carries. What the shop bore is `Amount − Net`, because the customer-borne rows contribute
+zero to it; the subtraction picks out the store-borne ones without the bearer having to survive the
+grouping, per bank as readily as per period. `SalesSummaryDto.CommissionBorne` is that same
+subtraction folded over the rows the screen draws, stated by the server so the headline and the
+breakdown beneath it cannot drift apart.
+
+> `Net` was briefly dropped from these two DTOs on the reasoning that three near-identical money
+> fields per row make every future report author guess which was meant. The instinct was right and the
+> choice was not: `Net` is the one of the three that nothing else implies, while the "commission
+> borne" column that replaced it is exactly `Amount − Net` on every row that can exist. The
+> irreplaceable figure is back and the derivable one is not.
+
+**`NetAmount` is where a store-borne fee is visible at all**, since the fiş itself is settled in full.
+It equals `LineAmount` on everything else. A closed document is never rewritten — its totals and its
+cari postings are what the two sides agreed at the time.
+
+**A card or havale line never folds into an identical one.** Each has a counterpart on the bank's own
+statement, and a customer paying 50.000 in two 25.000 swipes because the card will not take it at once
+is two of them; folding would make the per-bank breakdown report one transaction where the bank
+reports two. Cash and metal do fold — see `coalesce` in `sale-draft.ts`.
+
+**The rate is a setting; the bearer is not.** `CardCommissionRate` holds what each terminal charges per
+instalment run and pre-fills the line, and the sheet doubles as the list of runs the counter offers.
+Who absorbs the fee stays a per-sale negotiation — see `CommissionBearer`.
 
 **The unit price is the negotiated number.** A live rate pre-fills it and nothing more: *"sana doları
 41'den alayım"* is the whole reason the column exists. `RateUsed` records the market rate beside it and
@@ -166,7 +232,7 @@ which is why `ValuablePicker`'s `stock` is optional and the tender dialog passes
 
 ## What a completed document writes
 
-`CompleteSaleDocumentCommand`, all inside one `ExecuteInTransactionAsync`:
+`CompleteSaleDocumentCommand`, steps 1–4 inside one `ExecuteInTransactionAsync`:
 
 1. The document is saved first — its id is what every movement and ledger entry points back at.
 2. Each **valuable** item → `VaultMovement` (`SaleItemOut`). Each **product** item → `Product.State =
@@ -179,6 +245,12 @@ which is why `ValuablePicker`'s `stock` is optional and the tender dialog passes
 calendar read `Products WHERE SoldAt IS NOT NULL` off a covering index. Writing both is what lets all
 of them keep working unchanged; moving reporting onto `SaleDocument` is its own job, and doing it
 halfway would leave two half-right answers.
+
+**The sale is reported after the commit, never beside step 2.** `ProductSoldRecorder` carries the
+`ProductsSold` counter and the `PROD-SOLD` log line, and `MarkAsSoldCommand` calls the same one — a
+piece sold at the till and a piece sold from the product screen leave one trail, not two. It runs from
+`Handle`, outside the transaction, because `ExecuteInTransactionAsync` retries its action: incremented
+inside, one sale is counted again for every deadlock retried.
 
 **Fine gold is computed server-side, from `PureMetal.GoldOf`.** A client that could send it could tell
 the shop it received more metal than it did.

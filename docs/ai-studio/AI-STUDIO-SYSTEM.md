@@ -1047,8 +1047,19 @@ ayırma bunu yapısal garanti hâline getirir.
 
 - **Key şeması:** işler `{prefix}/{tenantId}/{jobId}/source.webp` ve `.../{index}.webp`; platformun kendi
   kopyaları `{prefix}/inspirations/…` ve `{prefix}/scenes/{directionKey}/…`. Prefix
-  `aws.S3.AiStudioKeyPrefix` (default `ai-studio`) — platform önekleri iş anahtarlarıyla **çakışamaz**,
-  çünkü iş anahtarları sayısal tenantId ile başlar.
+  `aws.S3.AiStudioKeyPrefix` — platform önekleri iş anahtarlarıyla **çakışamaz**, çünkü iş anahtarları
+  sayısal tenantId ile başlar.
+- **Prefix ortama özeldir ve zorunludur** (varsayılanı yoktur): prod `ai-studio`, test/staging
+  `ai-studio-test`. Sebep iş anahtarlarının tamamen deterministik olması — GUID yok — ve tenant/job
+  id'lerinin her ortamın kendi identity sayacından gelmesi: ortak bir prefix'te iki ortam kaza eseri değil,
+  **yapısı gereği** aynı nesneye yazar. `DeleteJobAssetsAsync` bunu ağırlaştırır, çünkü sileceği anahtarları
+  kayıtlı değerden değil config'den yeniden kurar. Varsayılan bırakılsaydı, satırı unutan yeni bir ortam
+  sessizce prod'un deposuna yazardı; `required` olması bunu açılışta hataya çevirir.
+- **Yazma/silme ortam sınırıyla kısıtlıdır** — `EnvironmentScopedObjectStorage` (bkz.
+  [IMAGE-MANAGEMENT.md](../platform/IMAGE-MANAGEMENT.md#ortam-i̇zolasyonu)). Test veritabanı prod'dan restore
+  edildiği için test ortamı prod'un anahtarlarını taşır; okuma serbesttir (restore edilmiş katalog görünür),
+  ama silme/üzerine yazma reddedilir. Silme çağrılarının hepsi best-effort olduğundan reddedilen bir silme
+  kullanıcıya hata olarak yansımaz, yalnızca loglanır.
 - `UploadSourceAsync` — paylaşılan `ImageDecoder` ile validate + normalize (EXIF-strip), Q90 + 2048px cap
   (product source ile birebir aynı standart). `UploadVariationAsync`, `ExportForDownloadAsync` (indirmenin
   tek JPEG'i), `CopySourceAsync`, `CopyToInspirationAsync`, `UploadDirectionCoverAsync`, `DeleteAsync`.

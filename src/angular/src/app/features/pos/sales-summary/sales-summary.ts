@@ -103,23 +103,24 @@ export class SalesSummary {
   /**
    * The tenders, biggest first.
    *
-   * <p>Sorted by amount rather than left in the enum's order: at closing time the question is which
-   * instrument carried the day, and reading that off a fixed order means scanning every row.</p>
+   * <p>Ordered by the server — see `TenderBreakdown.Fold`. It used to be re-sorted here and again in
+   * the drawer's rail block, two copies of one rule about how the answer reads, free to disagree
+   * about what "biggest" meant.</p>
    */
-  protected readonly tenders = computed(() =>
-    [...(this.summary()?.byTender ?? [])].sort((a, b) => b.amount - a.amount),
-  );
+  protected readonly tenders = computed(() => this.summary()?.byTender ?? []);
 
   /**
    * The commission the shop bore, as one figure.
    *
-   * <p>`net` differs from `amount` only where the shop took the card fee rather than passing it on,
-   * so this is money that was rung up and never arrived. Zero on a day with no such tender, and the
-   * row is then not drawn — a permanent "0,00 komisyon" teaches the reader to stop looking at it.</p>
+   * <p><b>The server's answer, not a fold over the rows here.</b> It is exactly `amount − net`
+   * summed over `tenders()` — a customer-borne card leaves those two equal, so the subtraction picks
+   * out the store-borne lines on its own. Asked of the server anyway, so the headline and the
+   * breakdown below it cannot drift apart, and so a money fold does not live in a component.</p>
+   *
+   * <p>Zero on a day with no such tender, and the row is then not drawn: a permanent "0,00 komisyon"
+   * teaches the reader to stop looking at it.</p>
    */
-  protected readonly commissionBorne = computed(() =>
-    this.tenders().reduce((total, t) => total + (t.amount - t.net), 0),
-  );
+  protected readonly commissionBorne = computed(() => this.summary()?.commissionBorne ?? 0);
 
   /**
    * The currency these figures are read in — the server's own answer, never re-derived here.

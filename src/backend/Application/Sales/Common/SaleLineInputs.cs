@@ -69,8 +69,9 @@ public sealed record SaleTenderInput(
     /// <c>Instalments</c> to be non-null, which <see cref="SaleDocumentTender.Instalments"/> itself
     /// documents as the ordinary way to spell a single charge — so the commonest card line there is
     /// arrived with terms and left without them. The rate and the bearer went with it: a 100.000 TL
-    /// sale on a card at 2,5% recorded <c>NetAmount = 100.000</c>, and <c>TenderTotalDto.Net</c> —
-    /// the figure that exists precisely to differ from <c>Amount</c> on cards — never did.</para>
+    /// sale on a store-borne card at 2,5% recorded <c>NetAmount = 100.000</c>, and
+    /// <c>TenderTotalDto.Net</c> — the figure that exists precisely to fall short of <c>Amount</c> by
+    /// what the shop absorbed — never did.</para>
     ///
     /// <para>A null count normalises to one rather than staying null: one charge is one instalment,
     /// and a column that means "1" but reads NULL is a distinction every report has to re-learn.

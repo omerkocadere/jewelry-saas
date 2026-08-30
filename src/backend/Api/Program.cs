@@ -130,6 +130,31 @@ app.MapHealthCheckEndpoints();
 // /register), read raw by crawlers that don't execute JS. Must precede the SPA fallback below.
 app.UseSeoTitleOverrides();
 
+// An unmatched /api route answers 404, and must not reach the SPA fallback below.
+//
+// That fallback's pattern is {*path:nonfile}, which catches every extensionless path — so a route
+// the running binary does not register (mistyped, renamed, or simply older than the wwwroot beside
+// it) used to be answered with index.html. Static files serve that with a 200 and an ETag, so the
+// browser's next request revalidates into a 304 and hands the client its own cached HTML: Angular
+// then reports "Http failure during parsing", which names neither the route nor a status and sends
+// the reader looking for a serialization bug that does not exist. A 404 says the true thing.
+//
+// Both are fallbacks, so both sit at order int.MaxValue; this one wins because a literal `api`
+// segment outranks a catch-all in route precedence.
+//
+// The path is named in the body rather than discarded: this endpoint answers precisely when nobody
+// knows which route was meant, and it is the one fact the reader needs. Nullable because a catch-all
+// also matches `/api` itself, and a required parameter with nothing to bind would answer 400.
+app.MapFallback(
+    "/api/{*path}",
+    (string? path) =>
+        Results.Problem(
+            title: "Endpoint not found",
+            detail: $"No API endpoint matches /api/{path}.",
+            statusCode: StatusCodes.Status404NotFound
+        )
+);
+
 // SPA fallback routing - for Angular client-side routes
 // Creates the lowest priority (int.MaxValue) endpoint with the pattern {*path:nonfile}
 // Returns index.html when directly accessing or refreshing Angular routes

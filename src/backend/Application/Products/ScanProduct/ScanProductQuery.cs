@@ -4,14 +4,18 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.Products.ScanProduct;
 
 /// <summary>
-/// Unified barcode/QR scan endpoint. Dispatches to one of three lookup paths:
-/// <list type="bullet">
-///   <item><see cref="ScanCodeType.ProductCode"/> → tenant-scoped point lookup on product Code.</item>
-///   <item><see cref="ScanCodeType.Auto"/> + Sqids round-trip passes → cross-tenant point lookup by decoded product ID.</item>
-///   <item><see cref="ScanCodeType.Auto"/> + Sqids round-trip fails → tenant-scoped lookup by CustomBarcode or product Code.</item>
-/// </list>
+/// Unified barcode/QR scan endpoint, resolving a ShortCode, a CustomBarcode or a product Code alike.
 /// </summary>
-public sealed record ScanProductQuery(string Code, ScanCodeType CodeType = ScanCodeType.Auto) : IQuery<ProductDto>;
+/// <remarks>
+/// <para>Two lookups, and <see cref="ScanCodeType"/> decides only how far the first may reach: a Sqids
+/// round-trip identifies a ShortCode and is answered by a PK seek, and everything else is a
+/// tenant-scoped match on CustomBarcode or Code, in that order of priority.</para>
+///
+/// <para><b>The ShortCode seek is the one that can leave the tenant</b>, which is what serves a
+/// public label opened on a stranger's phone — and exactly why it is taken only when the caller asked
+/// for that reach with <see cref="ScanCodeType.AnyTenant"/>. See <see cref="ScanCodeType"/>.</para>
+/// </remarks>
+public sealed record ScanProductQuery(string Code, ScanCodeType CodeType = ScanCodeType.OwnTenant) : IQuery<ProductDto>;
 
 internal sealed class ScanProductQueryHandler(
     IApplicationDbContext context,
@@ -29,17 +33,31 @@ internal sealed class ScanProductQueryHandler(
 
         var code = request.Code.Trim();
 
-        // Caller already knows the value is a product Code — skip Sqids detection entirely.
-        if (request.CodeType == ScanCodeType.ProductCode)
-            return await LookupTenantScopedAsync(code, productCodeOnly: true, cancellationToken);
+        // Sqids round-trip: a value that decodes cleanly is definitively a ShortCode, not a
+        // CustomBarcode that happens to share the alphabet, so it is answered by a PK seek rather
+        // than a string scan.
+        //
+        // It leaves the tenant only when the caller asked for that reach. `OwnTenant` still takes
+        // the seek for a code that decodes to its own catalogue — which is what keeps a shop's own QR
+        // label resolving however it arrived, typed or swept into a focused box — and otherwise falls
+        // through to the string match, where a stranger's ShortCode simply is not found.
+        //
+        // A SuperAdmin is the exception, because "own catalogue" is not a thing they have: their
+        // TenantId is null, so scoping them to it refuses every ShortCode in the system rather than
+        // narrowing anything. LookupByShortCodeAsync already treats them as trusted — they are
+        // exempt from the public-visibility gate and keep the confidential fields — so leaving them
+        // here would have made that branch unreachable by the caller it was written for.
+        var mayLeaveOwnTenant = request.CodeType == ScanCodeType.AnyTenant || currentUser.IsSuperAdmin;
 
-        // Sqids round-trip: if it decodes cleanly the value is definitively a ShortCode — not a
-        // CustomBarcode that happens to share the Sqids alphabet. Use the decoded IDs for a PK
-        // lookup instead of a cross-tenant string scan.
-        if (shortCodeService.TryDecode(code, out int tenantId, out int productId))
+        if (
+            shortCodeService.TryDecode(code, out int tenantId, out int productId)
+            && (mayLeaveOwnTenant || currentUser.TenantId == tenantId)
+        )
+        {
             return await LookupByShortCodeAsync(tenantId, productId, cancellationToken);
+        }
 
-        return await LookupTenantScopedAsync(code, productCodeOnly: false, cancellationToken);
+        return await LookupTenantScopedAsync(code, cancellationToken);
     }
 
     /// <summary>
@@ -94,14 +112,11 @@ internal sealed class ScanProductQueryHandler(
     }
 
     /// <summary>
-    /// Tenant-scoped lookup. Tenant isolation is enforced by the EF Core global query filter.
-    /// <paramref name="productCodeOnly"/> skips CustomBarcode matching when the caller already
-    /// knows the value is a product Code; otherwise both CustomBarcode and Code are checked,
-    /// with CustomBarcode taking priority.
+    /// Tenant-scoped lookup on CustomBarcode then product Code. Tenant isolation is enforced by the
+    /// EF Core global query filter.
     /// </summary>
     private async Task<Result<ProductDto>> LookupTenantScopedAsync(
         string code,
-        bool productCodeOnly,
         CancellationToken cancellationToken
     )
     {
@@ -111,11 +126,10 @@ internal sealed class ScanProductQueryHandler(
         if (currentUser.TenantId is null)
             return Result.Failure<ProductDto>(ProductErrors.ScanRequiresTenantContext);
 
-        var query = context.Products.OnlyScannable();
-
-        query = productCodeOnly
-            ? query.Where(p => p.Code == code)
-            : query.Where(p => p.CustomBarcode == code || p.Code == code).OrderBy(p => p.CustomBarcode == code ? 0 : 1); // CustomBarcode takes priority
+        var query = context
+            .Products.OnlyScannable()
+            .Where(p => p.CustomBarcode == code || p.Code == code)
+            .OrderBy(p => p.CustomBarcode == code ? 0 : 1); // CustomBarcode takes priority
 
         var dto = await query.ProjectToType<ProductDto>().FirstOrDefaultAsync(cancellationToken);
 

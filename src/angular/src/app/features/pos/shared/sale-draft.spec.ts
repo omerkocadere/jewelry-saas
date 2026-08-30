@@ -1,14 +1,22 @@
-import { TenderKind, ValuableKind } from '@core/api/models';
+import { TenderKind, ValuableKind, type DisplayCurrency, type VaultSummaryDto } from '@core/api/models';
+import { signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 import {
+  cardSettlement,
+  lineTotal,
   fineGramsOf,
+  monthlyInstalmentOf,
+  requiresBankAccount,
   isPaymentRail,
   kindLabelKey,
   round,
   tenderIcon,
   tenderTone,
   tenderValuableKind,
+  SaleDraft,
   TENDER_ORDER,
+  type DraftItem,
+  type DraftTender,
 } from './sale-draft';
 
 /**
@@ -178,5 +186,486 @@ describe('fineGramsOf', () => {
     expect(fineGramsOf(-1000.5, 100)).toBe(-10.005);
     expect(fineGramsOf(10.0005, 1)).toBe(10.001);
     expect(fineGramsOf(-10.0005, 1)).toBe(-10.001);
+  });
+});
+
+/**
+ * Which drawer a fiş sells out of, picked with no seller input where there is only one honest
+ * answer, and never taken away from them once they have picked one themselves.
+ */
+describe('SaleDraft vault selection', () => {
+  const vault = (id: number): VaultSummaryDto => ({
+    id,
+    name: `Vault ${id}`,
+    code: null,
+    storeId: 1,
+    storeName: 'Store',
+    isActive: true,
+    balances: [],
+    cashByCurrency: [],
+    totalPureGoldGrams: 0,
+    totalPureSilverGrams: 0,
+    lastMovementAt: null,
+  });
+
+  it('starts null while no vault has loaded', () => {
+    const vaults = signal<VaultSummaryDto[]>([]);
+    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
+
+    expect(basket.vaultId()).toBeNull();
+  });
+
+  it('defaults to the first vault once the list arrives, with no seller input', () => {
+    const vaults = signal<VaultSummaryDto[]>([]);
+    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
+
+    vaults.set([vault(1), vault(2)]);
+
+    expect(basket.vaultId()).toBe(1);
+  });
+
+  it('lets the seller override the default and keeps their pick across a reload', () => {
+    const vaults = signal<VaultSummaryDto[]>([vault(1), vault(2)]);
+    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
+    expect(basket.vaultId()).toBe(1);
+
+    basket.vaultId.set(2);
+    // A fresh array with the same drawers — the same shape a `vaultsResource.reload()` produces.
+    vaults.set([vault(1), vault(2)]);
+
+    expect(basket.vaultId()).toBe(2);
+  });
+
+  it('falls back to the first vault once the picked one is no longer in the list', () => {
+    const vaults = signal<VaultSummaryDto[]>([vault(1), vault(2)]);
+    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
+
+    basket.vaultId.set(2);
+    // Vault 2 closed, or the seller lost access to it — same trigger, either way.
+    vaults.set([vault(1), vault(3)]);
+
+    expect(basket.vaultId()).toBe(1);
+  });
+});
+
+/**
+ * Correcting a row, which is the half of basket editing that has no loud failure mode: a line
+ * written back to the wrong slot still adds up, and a duplicate check that counts a row against
+ * itself simply refuses a save with nothing on screen to explain it.
+ */
+describe('SaleDraft editing', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+
+  const product = (productId: number, unitPrice: number): DraftItem => ({
+    productId,
+    kind: null,
+    currency: null,
+    purity: null,
+    goldCoinId: null,
+    quantity: 1,
+    unitPrice,
+    description: null,
+    label: `P-${productId}`,
+  });
+
+  const cash = (unitPrice: number): DraftTender => ({
+    tenderKind: 'Cash',
+    currency: 'TRY',
+    purity: null,
+    goldCoinId: null,
+    quantity: 1,
+    unitPrice,
+    instalments: null,
+    commissionRate: null,
+    commissionBearer: null,
+    bankAccountId: null,
+    bankAccountLabel: null,
+    description: null,
+    label: 'Nakit',
+  });
+
+  it('writes a corrected row back into the slot it came from', () => {
+    const basket = draft();
+    basket.addItem(product(1, 100));
+    basket.addItem(product(2, 200));
+    basket.addItem(product(3, 300));
+
+    basket.updateItem(1, { ...product(2, 250), label: 'P-2 revised' });
+
+    // Position is the point: appending instead would shuffle the list under the seller's thumb
+    // every time they corrected a price.
+    expect(basket.items().map((l) => l.productId)).toEqual([1, 2, 3]);
+    expect(basket.items()[1].unitPrice).toBe(250);
+    expect(basket.itemsTotal()).toBe(650);
+  });
+
+  it('leaves every other row untouched', () => {
+    const basket = draft();
+    const first = product(1, 100);
+    basket.addItem(first);
+    basket.addItem(product(2, 200));
+
+    basket.updateItem(1, product(2, 999));
+
+    expect(basket.items()[0]).toBe(first);
+  });
+
+  it('corrects a tender in place and moves the residual with it', () => {
+    const basket = draft();
+    basket.addItem(product(1, 500));
+    basket.addTender(cash(300));
+
+    expect(basket.currentAccountAmount()).toBe(200);
+
+    basket.updateTender(0, cash(500));
+
+    expect(basket.tenders()).toHaveLength(1);
+    expect(basket.isSettled()).toBe(true);
+  });
+
+  it('reports a piece already in the basket, and only that piece', () => {
+    const basket = draft();
+    basket.addItem(product(7, 100));
+    basket.addItem(product(8, 100));
+
+    // What the scan check asks on the way in. Editing a line never asks it: the product-line dialog
+    // reopens a row it already holds and emits it back, so nothing is ever scanned twice.
+    expect(basket.hasProduct(7)).toBe(true);
+    expect(basket.hasProduct(9)).toBe(false);
+  });
+});
+
+/**
+ * Folding rows that say the same thing twice.
+ *
+ * <p>The screenshot this came from: 772 lira taken, then 13 by havale, then the last lira of change
+ * — and the basket printed "Nakit" twice with a havale between them. The failure mode on the other
+ * side is the dangerous one, so most of what is pinned here is what must *not* fold.</p>
+ */
+describe('SaleDraft coalescing', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+
+  const tender = (over: Partial<DraftTender> = {}): DraftTender => ({
+    tenderKind: 'Cash',
+    currency: 'TRY',
+    purity: null,
+    goldCoinId: null,
+    quantity: 100,
+    unitPrice: 1,
+    instalments: null,
+    commissionRate: null,
+    commissionBearer: null,
+    bankAccountId: null,
+    bankAccountLabel: null,
+    description: null,
+    label: 'Nakit',
+    ...over,
+  });
+
+  const product = (productId: number, unitPrice: number): DraftItem => ({
+    productId,
+    kind: null,
+    currency: null,
+    purity: null,
+    goldCoinId: null,
+    quantity: 1,
+    unitPrice,
+    description: null,
+    label: `P-${productId}`,
+  });
+
+  const scrap = (over: Partial<DraftItem> = {}): DraftItem => ({
+    productId: null,
+    kind: 'ScrapGold',
+    currency: null,
+    purity: '22K',
+    goldCoinId: null,
+    quantity: 10,
+    unitPrice: 4000,
+    description: null,
+    label: 'Hurda Altın · 22 Ayar',
+    ...over,
+  });
+
+  it('adds two cash payments into one row', () => {
+    const basket = draft();
+    basket.addTender(tender({ quantity: 772 }));
+    basket.addTender(tender({ quantity: 1 }));
+
+    expect(basket.tenders()).toHaveLength(1);
+    expect(basket.tenders()[0].quantity).toBe(773);
+    expect(basket.tendersTotal()).toBe(773);
+  });
+
+  it('keeps the folded row where the first of them was', () => {
+    const basket = draft();
+    basket.addTender(tender({ quantity: 772 }));
+    basket.addTender(tender({ tenderKind: 'BankTransfer', quantity: 13, bankAccountId: 4 }));
+    basket.addTender(tender({ quantity: 1 }));
+
+    expect(basket.tenders().map((line) => line.tenderKind)).toEqual(['Cash', 'BankTransfer']);
+    expect(basket.tenders()[0].quantity).toBe(773);
+  });
+
+  it('never folds the three money instruments together', () => {
+    // All three are made of cash and all three are lira — `tenderValuableKind` maps every one of
+    // them to `Cash`. Only `tenderKind` tells them apart, and the shop is owed by three different
+    // parties depending on which it was.
+    const basket = draft();
+    basket.addTender(tender({ tenderKind: 'Cash' }));
+    basket.addTender(tender({ tenderKind: 'BankTransfer', bankAccountId: 4 }));
+    basket.addTender(tender({ tenderKind: 'CreditCard', instalments: 1 }));
+
+    expect(basket.tenders()).toHaveLength(3);
+  });
+
+  it('keeps two card runs apart when the instalments differ', () => {
+    const basket = draft();
+    basket.addTender(tender({ tenderKind: 'CreditCard', instalments: 3 }));
+    basket.addTender(tender({ tenderKind: 'CreditCard', instalments: 6 }));
+
+    expect(basket.tenders()).toHaveLength(2);
+  });
+
+  it('keeps two havales apart when they landed in different accounts', () => {
+    const basket = draft();
+    basket.addTender(tender({ tenderKind: 'BankTransfer', bankAccountId: 4 }));
+    basket.addTender(tender({ tenderKind: 'BankTransfer', bankAccountId: 9 }));
+
+    expect(basket.tenders()).toHaveLength(2);
+  });
+
+  it('keeps two currencies apart', () => {
+    const basket = draft();
+    basket.addTender(tender({ currency: 'TRY' }));
+    basket.addTender(tender({ currency: 'USD', label: 'Nakit · Dolar' }));
+
+    expect(basket.tenders()).toHaveLength(2);
+  });
+
+  it('folds two lots of the same scrap at the same price', () => {
+    const basket = draft();
+    basket.addItem(scrap({ quantity: 10 }));
+    basket.addItem(scrap({ quantity: 5 }));
+
+    expect(basket.items()).toHaveLength(1);
+    expect(basket.items()[0].quantity).toBe(15);
+    expect(basket.itemsTotal()).toBe(60_000);
+  });
+
+  it('never blends two prices into an average nobody typed', () => {
+    const basket = draft();
+    basket.addItem(scrap({ quantity: 10, unitPrice: 4000 }));
+    basket.addItem(scrap({ quantity: 5, unitPrice: 4100 }));
+
+    expect(basket.items()).toHaveLength(2);
+    expect(basket.itemsTotal()).toBe(60_500);
+  });
+
+  it('keeps two karats apart', () => {
+    const basket = draft();
+    basket.addItem(scrap({ purity: '22K' }));
+    basket.addItem(scrap({ purity: '14K', label: 'Hurda Altın · 14 Ayar' }));
+
+    expect(basket.items()).toHaveLength(2);
+  });
+
+  it('never folds two barcoded pieces', () => {
+    // `lineTotal` ignores a product row's quantity, so a fold here would count two pieces and
+    // charge for one.
+    const basket = draft();
+    basket.addItem(product(1, 100));
+    basket.addItem(product(2, 100));
+
+    expect(basket.items()).toHaveLength(2);
+    expect(basket.itemsTotal()).toBe(200);
+  });
+
+  it('folds a corrected row into the twin the correction created', () => {
+    // Editing is the other way a duplicate appears, and the seller who just made the two rows
+    // match means them to be one row for the same reason they would have on the way in.
+    const basket = draft();
+    basket.addTender(tender({ quantity: 772 }));
+    basket.addTender(tender({ currency: 'USD', quantity: 1, label: 'Nakit · Dolar' }));
+
+    basket.updateTender(1, tender({ quantity: 1 }));
+
+    expect(basket.tenders()).toHaveLength(1);
+    expect(basket.tenders()[0].quantity).toBe(773);
+  });
+
+  it('leaves the rows it does not fold identical, not copies', () => {
+    const basket = draft();
+    const first = scrap({ purity: '22K' });
+    basket.addItem(first);
+    basket.addItem(scrap({ purity: '14K', label: 'Hurda Altın · 14 Ayar' }));
+
+    expect(basket.items()[0]).toBe(first);
+  });
+});
+
+/**
+ * The card commission, which is the one figure at this counter that is said out loud to a customer
+ * before it is ever written down. Both numbers are money the shop either collects or does not.
+ */
+describe('cardSettlement', () => {
+  const RATE = 2.5;
+
+  it('leaves the charge alone and thins the takings when the shop bears it', () => {
+    // The customer is charged the face amount by definition — "mağaza öder" means the shop absorbs
+    // the bank's cut, not that it re-collects it.
+    expect(cardSettlement(1000, RATE, 'Store')).toEqual({ charged: 1000, netToStore: 975 });
+  });
+
+  it('grosses the charge up and keeps the takings whole when the customer bears it', () => {
+    expect(cardSettlement(1000, RATE, 'Customer')).toEqual({
+      charged: 1025.64,
+      netToStore: 1000,
+    });
+  });
+
+  /**
+   * The reason the gross-up divides. This is the property that makes "müşteri öder" true: run the
+   * charge back through the backend's own `NetOf` and the shop must land on the line exactly.
+   */
+  it('is the exact inverse of the arithmetic the fiş will be written with', () => {
+    for (const line of [1000, 4500, 137.4, 99_999.99]) {
+      for (const rate of [0.5, 2.5, 9, 12.75]) {
+        const settlement = cardSettlement(line, rate, 'Customer');
+
+        // `NetOf(amount, card)` — Math.Round(amount * (1 - rate/100), 2, AwayFromZero).
+        expect(round(settlement!.charged * (1 - rate / 100))).toBe(line);
+      }
+    }
+  });
+
+  it('does not add the rate, which would leave the shop short every time', () => {
+    // The rejected formula, pinned so nobody "simplifies" the division back into a multiplication:
+    // the bank takes its cut of the *charged* figure, so 1.000 × 1,025 nets 999,38.
+    const naive = round(1000 * (1 + RATE / 100));
+
+    expect(naive).toBe(1025);
+    expect(round(naive * (1 - RATE / 100))).toBe(999.38);
+    expect(cardSettlement(1000, RATE, 'Customer')!.charged).not.toBe(naive);
+  });
+
+  it.each([
+    ['no rate', null, 'Store'],
+    ['a zero rate', 0, 'Store'],
+    ['nobody bearing it', RATE, null],
+  ] as const)('says nothing when there is %s', (_, rate, bearer) => {
+    // Both figures would be the amount already on screen, and a row repeating it twice teaches the
+    // reader to stop looking.
+    expect(cardSettlement(1000, rate, bearer)).toBeNull();
+  });
+
+  it('refuses a customer-borne 100% rather than printing Infinity', () => {
+    // No charge is large enough to leave the shop the line, so there is no answer to give.
+    expect(cardSettlement(1000, 100, 'Customer')).toBeNull();
+  });
+
+  it('still answers for a shop-borne 100%, which merely means nothing is left', () => {
+    expect(cardSettlement(1000, 100, 'Store')).toEqual({ charged: 1000, netToStore: 0 });
+  });
+
+  it('rounds both figures the way the backend does', () => {
+    // 137,40 ÷ 0,975 = 140,9230…, and 137,40 × 0,975 = 133,965 — a boundary that goes away from zero.
+    expect(cardSettlement(137.4, RATE, 'Customer')!.charged).toBe(140.92);
+    expect(cardSettlement(137.4, RATE, 'Store')!.netToStore).toBe(133.97);
+  });
+});
+
+describe('requiresBankAccount', () => {
+  it('asks a card where it lands, not only a transfer', () => {
+    // Mirrors `TenderKindExtensions.RequiresBankAccount`. A card slip settles into an account, and
+    // without naming it the counter cannot read that terminal's commission sheet.
+    expect(requiresBankAccount('CreditCard')).toBe(true);
+    expect(requiresBankAccount('BankTransfer')).toBe(true);
+  });
+
+  it('is exactly the complement of moving the drawer', () => {
+    // Money either arrives over the counter or it arrives at a bank. If a tender is ever added that
+    // does neither, this is where it says so.
+    for (const tender of Object.values(TenderKind)) {
+      expect(requiresBankAccount(tender)).toBe(isPaymentRail(tender));
+    }
+  });
+});
+
+describe('monthlyInstalmentOf', () => {
+  it('divides the charge, not the line', () => {
+    // The customer's question at the counter. On a customer-borne card the terminal was given more
+    // than the goods came to, and it is the charge the bank splits into months.
+    expect(monthlyInstalmentOf(1025.64, 6)).toBe(170.94);
+  });
+
+  it('says nothing about a single charge', () => {
+    // "1 × ₺1.000,00" is the total printed twice with a multiplication sign between them.
+    expect(monthlyInstalmentOf(1000, 1)).toBeNull();
+    expect(monthlyInstalmentOf(1000, null)).toBeNull();
+  });
+
+  it('rounds the way the rest of the basket does', () => {
+    expect(monthlyInstalmentOf(1000, 3)).toBe(333.33);
+    expect(monthlyInstalmentOf(1000, 7)).toBe(142.86);
+  });
+});
+
+/**
+ * What a card line settles of the fiş.
+ *
+ * <p>One rule, both bearers: the seller types what the goods came to, and that is what the fiş closes
+ * on. The commission decides what the terminal is charged and what the bank deposits — never what the
+ * customer has paid for.</p>
+ *
+ * <p>Pinned here because the counter has to agree with `SaleDocumentTender.Take` to the kuruş: the
+ * basket total is the number under the seller's thumb all the way through, and a screen that
+ * disagreed with the fiş it produced would be worse than one that showed nothing.</p>
+ */
+describe('what a card tender settles', () => {
+  const card = (over: Partial<DraftTender> = {}): DraftTender => ({
+    tenderKind: 'CreditCard',
+    currency: 'TRY',
+    purity: null,
+    goldCoinId: null,
+    quantity: 1_000,
+    unitPrice: 1,
+    instalments: 1,
+    commissionRate: null,
+    commissionBearer: null,
+    bankAccountId: 7,
+    bankAccountLabel: 'Garanti',
+    description: null,
+    label: 'Kart',
+    ...over,
+  });
+
+  it('closes the fiş at the typed figure whoever bears the fee', () => {
+    // The bearer changes what the slip says and what the bank deposits. It does not change what the
+    // customer paid for, so it cannot change what the sale is settled by. Settling a store-borne card
+    // at 900 used to leave the customer "100 short" for money they had already handed over — and with
+    // no customer on the fiş, the sale could not be completed at all.
+    for (const bearer of ['Store', 'Customer'] as const) {
+      expect(lineTotal(card({ commissionRate: 10, commissionBearer: bearer }))).toBe(1_000);
+    }
+  });
+
+  it('leaves an uncommissioned tender alone', () => {
+    expect(lineTotal(card())).toBe(1_000);
+    expect(lineTotal(card({ commissionRate: 0, commissionBearer: 'Store' }))).toBe(1_000);
+  });
+
+  it('puts the fee where the bearer says, without touching the settled figure', () => {
+    const settled = 1_000;
+
+    // The shop bears it: the terminal is given the goods price and the shop banks less.
+    const store = cardSettlement(settled, 10, 'Store')!;
+    expect(store.charged).toBe(1_000);
+    expect(store.netToStore).toBe(900);
+
+    // The customer bears it: the terminal is given more so the shop still banks the goods price.
+    const customer = cardSettlement(settled, 10, 'Customer')!;
+    expect(customer.charged).toBe(1_111.11);
+    expect(customer.netToStore).toBe(1_000);
   });
 });

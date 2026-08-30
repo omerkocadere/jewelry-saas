@@ -1,9 +1,17 @@
-import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
-import { form, maxLength, min, validate } from '@angular/forms/signals';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+} from '@angular/core';
+import { form, max, maxLength, min, validate } from '@angular/forms/signals';
 import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
+import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
-import { SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
@@ -15,16 +23,18 @@ import {
   type ValuableStock,
 } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
-import { kindLabelKey, lineTotalOf, type DraftItem } from '../shared/sale-draft';
+import { kindLabelKey, seededQuantity, type DraftItem } from '../shared/sale-draft';
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
 import { injectValuableQuote } from '../shared/valuable-quote';
 
 /**
- * Adds one unbarcoded line to what the till is handing out — a coin out of the drawer, a gram of
- * bullion, or notes given as change.
+ * One unbarcoded line of what the till is handing out — a coin out of the drawer, a gram of
+ * bullion, or notes given as change. Adds one, or corrects one already in the basket.
  *
- * <p>Barcoded stock does not come through here: it is scanned on the POS screen itself, which is how
- * a jeweler actually works. A dialog would put two taps between the scanner and the basket.</p>
+ * <p>Barcoded stock does not come through here: it is scanned straight into the basket on the POS
+ * screen, which is how a jeweler actually works — a dialog would put two taps between the scanner
+ * and the basket. It does not come back here to be corrected either; that is `ProductLineDialog`,
+ * because a product has no quantity, no karat and no coin to choose.</p>
  *
  * <p>The kind arrives from the button the seller pressed, so {@link ValuablePicker} is left with the
  * one detail that kind still needs — a coin to name, a karat, or which note.</p>
@@ -34,7 +44,7 @@ import { injectValuableQuote } from '../shared/valuable-quote';
  */
 @Component({
   selector: 'app-item-dialog',
-  imports: [AppDialog, SettlementPipe, ValuableLineFields, ValuablePicker, SIGNAL_FORM],
+  imports: [AppDialog, ValuableLineFields, ValuablePicker, SIGNAL_FORM],
   templateUrl: './item-dialog.html',
 })
 export class ItemDialog {
@@ -48,33 +58,82 @@ export class ItemDialog {
   readonly currency = input.required<DisplayCurrency>();
 
   /**
+   * The row being corrected, or null while a new one is being built.
+   *
+   * <p>Part of the re-seeding source as well as its input, so opening the dialog on a second row
+   * while it is already up refills every field rather than leaving the first row's numbers
+   * behind.</p>
+   */
+  readonly editing = input<DraftItem | null>(null);
+
+  /**
+   * What to put in the quantity box when a *new* money line opens — the amount still outstanding.
+   *
+   * <p>The commonest line at a counter is the one that closes the fiş: the goods are agreed, the
+   * customer is owed change, and the figure to type is the one already on the screen in front of
+   * the seller. Typing it again by hand is a transcription error waiting for a busy afternoon.</p>
+   *
+   * <p>Only money, and only money in the document's own currency — see {@link seededQuantity}.</p>
+   */
+  readonly suggestedQuantity = input<number | null>(null);
+
+  /**
    * What the drawer can still hand out. Drives three things: which coins and karats the picker greys
    * out, the "kasada" line under the quantity, and the cap on the quantity itself.
    *
    * <p>Required here — unlike on {@link ValuablePicker}, where it is optional — because a sale line
    * always comes out of a drawer. There is no shape of this dialog that should be unbounded, which is
    * exactly what separates it from the tender dialog next door.</p>
+   *
+   * <p>While a row is being edited the caller leaves that row out of the subtraction. Counted in, the
+   * line is measured against itself: three çeyrek in the basket leave nothing on hand, and the cap
+   * refuses to let the seller correct them down to two.</p>
    */
   readonly stock = input.required<ValuableStock>();
 
-  readonly added = output<DraftItem>();
+  /** The finished line — appended, or written back over the original, as the caller decides. */
+  readonly saved = output<DraftItem>();
 
   /** The header wears the icon and the wording of the button that opened it. */
   protected readonly icon = kindIcon;
   protected readonly labelKey = kindLabelKey;
 
+  /** Drives the dialog's own wording: a row being corrected is not a row being added. */
+  protected readonly isEditing = computed(() => this.editing() !== null);
+
   private readonly draft = linkedSignal({
-    // Re-seeded on both, not only on open: pressing a different kind while the dialog is up has to
-    // reset the karat and the price, or a scrap line silently becomes a coin line at scrap's price.
-    source: () => ({ visible: this.visible(), kind: this.kind() }),
-    computation: () => ({
-      currency: 'TRY' as SettlementUnit,
-      purity: defaultPurity(this.kind()),
-      goldCoinId: null as number | null,
-      quantity: null as number | null,
-      unitPrice: null as number | null,
-      description: '',
-    }),
+    // Re-seeded on all three, not only on open: pressing a different kind while the dialog is up has
+    // to reset the karat and the price, or a scrap line silently becomes a coin line at scrap's
+    // price — and moving to another row has to bring that row's own numbers with it.
+    source: () => ({ visible: this.visible(), kind: this.kind(), editing: this.editing() }),
+    computation: ({ editing }) => {
+      if (editing !== null) {
+        return {
+          currency: editing.currency ?? ('TRY' as SettlementUnit),
+          purity: editing.purity ?? defaultPurity(this.kind()),
+          goldCoinId: editing.goldCoinId,
+          quantity: editing.quantity as number | null,
+          unitPrice: editing.unitPrice as number | null,
+          description: editing.description ?? '',
+        };
+      }
+
+      // The fiş's own money, not a hard-coded lira. A shop whose documents are in USD opened every
+      // new money line in TRY, so it was never "priced at par" with the document — the outstanding
+      // amount was never offered, the residual never pre-filled, and the seller retyped a figure
+      // already on the screen. `DisplayCurrency` is a subset of `SettlementUnit`, so the document's
+      // answer is always a valid one here.
+      const currency: SettlementUnit = this.currency();
+
+      return {
+        currency,
+        purity: defaultPurity(this.kind()),
+        goldCoinId: null as number | null,
+        quantity: seededQuantity(this.kind(), currency, this.currency(), this.suggestedQuantity),
+        unitPrice: null as number | null,
+        description: '',
+      };
+    },
   });
 
   protected readonly itemForm = form(
@@ -85,6 +144,9 @@ export class ItemDialog {
 
       min(path.quantity, 0.01);
       min(path.unitPrice, 0);
+      // Mirrors the ceiling `CompleteSaleDocumentCommandValidator` now applies to every line — the
+      // same figure a product's own sale price has been bounded by all along.
+      max(path.unitPrice, MAX_MONEY_AMOUNT);
       maxLength(path.description, 500);
 
       // Gated on touched by `requiredWhen` — see its docblock; PrimeNG paints p-invalid from
@@ -111,13 +173,13 @@ export class ItemDialog {
       });
     },
     {
-      // No API call here — this only appends to the in-memory basket (`SaleDraft`) — but the action
+      // No API call here — this only writes to the in-memory basket (`SaleDraft`) — but the action
       // still has to live here rather than in a hand-rolled `(submit)` on the `<form>`: `FormRoot`
       // only runs the framework's `submit()` — which marks the whole tree touched before checking
       // validity — when a submission action is configured. Without one it silently no-ops, and a
       // separate `(submit)` handler fires anyway without ever touching the fields, so an empty
       // required box never turns red.
-      submission: { action: async () => this.addLine() },
+      submission: { action: async () => this.saveLine() },
     },
   );
 
@@ -143,17 +205,18 @@ export class ItemDialog {
     },
     {
       value: computed(() => this.draft().unitPrice),
-      dirty: computed(() => this.itemForm.unitPrice().dirty()),
+      /**
+       * A line already in the basket counts as negotiated.
+       *
+       * <p>The quote fills the price while this reads false, and re-seeding leaves the field clean —
+       * so without the second clause a seller who opened a row to fix its quantity would watch the
+       * price they agreed an hour ago be replaced by the current rate, silently, on a fiş they are
+       * about to close. A number that is in the basket got there from a human.</p>
+       */
+      dirty: computed(() => this.itemForm.unitPrice().dirty() || this.isEditing()),
       set: (unitPrice) => this.draft.update((draft) => ({ ...draft, unitPrice })),
     },
   );
-
-  /** What the line comes to, so the seller sees it before they commit the row. */
-  protected readonly lineAmount = computed(() => {
-    const { quantity, unitPrice } = this.draft();
-
-    return lineTotalOf(quantity, unitPrice);
-  });
 
   /**
    * Which valuable this line is for, as the drawer spells it.
@@ -189,13 +252,13 @@ export class ItemDialog {
     return this.namer.quantity(asset, this.available());
   });
 
-  private addLine(): undefined {
+  private saveLine(): undefined {
     const { quantity, unitPrice, description } = this.draft();
     if (quantity === null || unitPrice === null) return undefined;
 
     const asset = this.asset();
 
-    this.added.emit({
+    this.saved.emit({
       productId: null,
       ...asset,
       quantity,

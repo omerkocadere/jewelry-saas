@@ -1,0 +1,94 @@
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  LOCALE_ID,
+  model,
+  output,
+} from '@angular/core';
+import { form, max, min } from '@angular/forms/signals';
+import type { DisplayCurrency } from '@core/api/models';
+import { MAX_MONEY_AMOUNT } from '@core/constants';
+import { injectT } from '@core/i18n';
+import { requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
+import { AppDialog } from '@shared/ui';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputNumber } from 'primeng/inputnumber';
+import type { DraftItem } from '../shared/sale-draft';
+
+/**
+ * Corrects the price of a barcoded piece already in the basket.
+ *
+ * <p><b>One field, and deliberately one.</b> A `Product` row is one physical piece: its quantity is
+ * fixed at 1, `lineTotal` ignores it outright, and the backend validator skips the quantity rule for
+ * a line carrying a `ProductId`. A quantity box here could only ever be a number that changes
+ * nothing, which is worse than no box at all. What a jeweler actually negotiates over a scanned
+ * piece is the price — indirim, yuvarlama — so that is the whole of this dialog.</p>
+ *
+ * <p>Adding is not a shape this has: barcoded stock arrives by scanner, straight into the basket,
+ * because a dialog between the reader and the basket is two taps per piece with a customer waiting.
+ * This is the way back to a row, not a second way in.</p>
+ *
+ * <p>Nothing is sent anywhere. The basket lives on the phone until "fişi tamamla", and the price
+ * typed here rides out on that one call like every other line — which is also why the seller may
+ * type any figure at all: the list price is a suggestion, the agreed price is the fiş.</p>
+ */
+@Component({
+  selector: 'app-product-line-dialog',
+  imports: [AppDialog, FloatLabel, InputNumber, SIGNAL_FORM],
+  templateUrl: './product-line-dialog.html',
+})
+export class ProductLineDialog {
+  /** Feeds p-inputnumber so number parsing follows the app locale, not the browser's. */
+  protected readonly locale = inject(LOCALE_ID);
+  protected readonly t = injectT();
+
+  readonly visible = model.required<boolean>();
+
+  /** The row being corrected. Null only while the dialog has never been opened. */
+  readonly editing = input<DraftItem | null>(null);
+
+  /** The money the fiş is written in — what this price is quoted in. */
+  readonly currency = input.required<DisplayCurrency>();
+
+  readonly saved = output<DraftItem>();
+
+  /** The piece's own name, so the header says which of five rows is being corrected. */
+  protected readonly label = computed(() => this.editing()?.label ?? '');
+
+  private readonly draft = linkedSignal({
+    source: () => ({ visible: this.visible(), editing: this.editing() }),
+    computation: ({ editing }) => ({ unitPrice: (editing?.unitPrice ?? null) as number | null }),
+  });
+
+  protected readonly priceForm = form(
+    this.draft,
+    (path) => {
+      requiredWhenTouched(path.unitPrice);
+      // Zero stands: a piece thrown in for free is a real thing at a counter, and the backend's own
+      // item validator says so in as many words. The ceiling is the one it now enforces.
+      min(path.unitPrice, 0);
+      max(path.unitPrice, MAX_MONEY_AMOUNT);
+    },
+    {
+      // No API call — this writes to the in-memory basket — but the action still belongs here:
+      // `FormRoot` only runs the framework's `submit()`, which touches the whole tree before it
+      // reads validity, when a submission action is configured. Without one an empty required box
+      // never turns red. See the twin note in `ItemDialog`.
+      submission: { action: async () => this.saveLine() },
+    },
+  );
+
+  private saveLine(): undefined {
+    const line = this.editing();
+    const { unitPrice } = this.draft();
+    if (line === null || unitPrice === null) return undefined;
+
+    this.saved.emit({ ...line, unitPrice });
+    this.visible.set(false);
+
+    return undefined;
+  }
+}

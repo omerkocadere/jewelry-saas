@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.MarkAsSold;
@@ -21,6 +22,11 @@ namespace KuyumSmart.Application.Products.MarkAsSold;
 /// <para>
 /// <b>Reversible:</b> Use <c>MarkAsAvailableCommand</c> to revert to Active (clears all sale metadata).
 /// </para>
+/// <para>
+/// This is not the only way a product is sold — <c>CompleteSaleDocumentCommand</c> sells one at the
+/// till. Both write the same six columns through <see cref="Product.MarkSold"/> and both report the
+/// transition through <see cref="ProductSoldRecorder"/>.
+/// </para>
 /// </remarks>
 public sealed record MarkAsSoldCommand(int Id, decimal SalePrice, DisplayCurrency CurrencyCode)
     : ICommand,
@@ -31,7 +37,7 @@ public sealed record MarkAsSoldCommand(int Id, decimal SalePrice, DisplayCurrenc
         [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
-internal sealed partial class MarkAsSoldCommandHandler(
+internal sealed class MarkAsSoldCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     ILogger<MarkAsSoldCommandHandler> logger
@@ -66,37 +72,13 @@ internal sealed partial class MarkAsSoldCommandHandler(
             request.CurrencyCode,
             DateTimeOffset.UtcNow,
             currentUser.UserId,
-            $"{currentUser.FirstName} {currentUser.LastName}".Trim()
+            currentUser.FullName
         );
 
         await context.SaveChangesAsync(cancellationToken);
 
-        var tenantTag = new KeyValuePair<string, object?>(
-            KuyumSmartTelemetry.Tags.TenantId,
-            currentUser.TenantId!.Value
-        );
-        KuyumSmartTelemetry.Metrics.ProductsSold.Add(1, tenantTag);
-
-        LogProductSold(
-            LogCodes.ProductSold,
-            product.Id,
-            currentUser.TenantId.Value,
-            request.SalePrice,
-            request.CurrencyCode
-        );
+        ProductSoldRecorder.Record(logger, product, currentUser.TenantId!.Value);
 
         return Result.Success();
     }
-
-    [LoggerMessage(
-        LogLevel.Information,
-        "Product sold [{LogCode}]: ProductId {ProductId}, TenantId {TenantId}, SalePrice {SalePrice} {Currency}"
-    )]
-    private partial void LogProductSold(
-        string logCode,
-        int productId,
-        int tenantId,
-        decimal salePrice,
-        DisplayCurrency currency
-    );
 }

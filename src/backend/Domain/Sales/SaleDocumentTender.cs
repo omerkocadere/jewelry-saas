@@ -36,7 +36,29 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// <summary>What one unit was taken at. Negotiated.</summary>
     public decimal UnitPrice { get; private set; }
 
-    /// <summary><see cref="UnitPrice"/> × <see cref="Quantity"/>, in the document's currency.</summary>
+    /// <summary>
+    /// What this line settles of the fiş, in the document's currency — and therefore what
+    /// <c>SaleTotals</c> counts as taken in.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>What the customer handed over for the goods</b> — always
+    /// <see cref="UnitPrice"/> × <see cref="Quantity"/>, the figure the seller typed, on a card as
+    /// much as on cash. A commission moves <see cref="ChargedAmount"/> and <see cref="NetAmount"/>
+    /// around it; it never moves this.</para>
+    ///
+    /// <para><b>Not what the shop banked</b>, and that distinction is why there are three figures. A
+    /// shop bearing the fee on a 1.000 ring charges the customer 1.000 and receives 975: the customer
+    /// has paid in full and owes nothing, while the shop is 25 out of pocket. Settling the fiş at 975
+    /// said the opposite — it put 25 on the customer's cari as a debt they never incurred, and
+    /// refused the sale outright when there was no customer to put it on, which is the commonest card
+    /// sale a jeweller makes. It also made the two bearers indistinguishable in practice, because the
+    /// counter had to gross the charge up to close the fiş, which is precisely what "the customer
+    /// bears it" means.</para>
+    ///
+    /// <para>The customer-borne arm is the mirror and always worked this way: the terminal is given
+    /// more than the goods came to, and the excess is the fee the customer agreed to pay. It settles
+    /// the goods, not the fee.</para>
+    /// </remarks>
     public decimal LineAmount { get; private set; }
 
     /// <summary>Fine gold arriving on this line, in grams at nominal fineness. Zero for money.</summary>
@@ -49,18 +71,46 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// <summary>Instalment count; <c>1</c> or null for a single charge.</summary>
     public int? Instalments { get; private set; }
 
-    /// <summary>Bank commission as a percentage of <see cref="LineAmount"/>.</summary>
+    /// <summary>Bank commission as a percentage of <see cref="ChargedAmount"/>.</summary>
     public decimal? CommissionRate { get; private set; }
 
     public CommissionBearer? CommissionBearer { get; private set; }
 
     /// <summary>
-    /// What the shop actually ends up with after commission. Equals <see cref="LineAmount"/> when the
-    /// customer bore it, or there was none.
+    /// What the terminal was actually charged — the figure on the customer's card statement.
     /// </summary>
+    /// <remarks>
+    /// <para>Equal to <see cref="LineAmount"/> on every tender but a <i>customer</i>-borne card, where
+    /// the terminal is given the fee on top of the goods. The bank's cut is always
+    /// <c>Charged − <see cref="NetAmount"/></c>; <see cref="CommissionBearer"/> says whose money it
+    /// was.</para>
+    ///
+    /// <para><b>Stored rather than re-derived</b>, for the same reason <see cref="NetAmount"/> is:
+    /// <c>GetSalesSummaryQuery</c> sums it in SQL, and a <c>CASE WHEN … LineAmount/(1-Rate/100)</c>
+    /// would round in the database where every other figure here rounds in C#. The usual objection to
+    /// a stored derivation — that it drifts — does not apply: <see cref="CommissionRate"/> is frozen
+    /// on this row, so the inputs can never move under it.</para>
+    /// </remarks>
+    public decimal ChargedAmount { get; private set; }
+
+    /// <summary>
+    /// What the shop ends up with once the bank has taken its cut — <c>Charged × (1 − rate)</c>.
+    /// </summary>
+    /// <remarks>
+    /// Equal to <see cref="LineAmount"/> on everything but a store-borne card, where it is lower by
+    /// exactly the fee the shop agreed to absorb. That gap is the only place the shop's own cost
+    /// appears — <c>GetSalesSummaryQuery</c> sums it into <c>CommissionBorne</c> — because the fiş
+    /// itself is settled in full, the customer having paid in full. Closed documents are never
+    /// rewritten: their totals and their cari postings are what the shop and the customer agreed at
+    /// the time.
+    /// </remarks>
     public decimal NetAmount { get; private set; }
 
-    // ── Transfer ──────────────────────────────────────────────────────────────
+    // ── Where the money lands ─────────────────────────────────────────────
+    /// <summary>
+    /// The account a transfer arrived in, or the one a card settles into. Null on everything the
+    /// drawer takes physically.
+    /// </summary>
     public int? BankAccountId { get; private set; }
 
     public string? Description { get; private set; }
@@ -97,7 +147,10 @@ public sealed class SaleDocumentTender : BaseEntity<int>
         }
 
         var price = Round(unitPrice);
-        var amount = Round(price * quantity);
+        // What the seller typed. On a card it is one end of the equation and the bearer says which
+        // end — the charge to key into the terminal, or the sum the shop wants to be left with.
+        var entered = Round(price * quantity);
+        var settled = SettleCard(entered, card);
 
         return new SaleDocumentTender
         {
@@ -108,30 +161,69 @@ public sealed class SaleDocumentTender : BaseEntity<int>
             GoldCoinId = asset.GoldCoinId,
             Quantity = quantity,
             UnitPrice = price,
-            LineAmount = amount,
+            // The seller's own figure, on a card as much as on cash: the fiş closes on what the
+            // customer agreed to pay for the goods. The commission lives in the two columns below.
+            LineAmount = entered,
             PureGoldGrams = pureGoldGrams,
             RateUsed = rateUsed,
             Instalments = card?.Instalments,
             CommissionRate = card?.CommissionRate,
             CommissionBearer = card?.Bearer,
-            NetAmount = NetOf(amount, card),
+            ChargedAmount = settled.Charged,
+            NetAmount = settled.Net,
             BankAccountId = bankAccountId,
             Description = description,
         };
     }
 
     /// <summary>
-    /// What the shop keeps once the bank has taken its cut.
+    /// What the terminal is given and what the shop is left with, from the one figure the seller
+    /// typed.
     /// </summary>
     /// <remarks>
-    /// Only a commission the <b>shop</b> bears reduces it. When the customer bears it the card was
-    /// charged more in the first place, so the shop still receives the line — deducting there would
-    /// count the same commission twice.
+    /// <para>One equation governs both arms — the bank always takes its cut of what it was given:</para>
+    /// <code>Net = Charged × (1 − rate)</code>
+    ///
+    /// <para><b>The bearer decides which side of the goods price the fee falls on</b>, not which end
+    /// the seller typed. The seller types the goods figure either way, and it is
+    /// <see cref="LineAmount"/> either way:</para>
+    /// <list type="bullet">
+    /// <item><b>Store</b> — the terminal is given the goods price and the shop receives less. The fee
+    /// is the shop's own cost, visible as <c>Charged − Net</c>.</item>
+    /// <item><b>Customer</b> — the terminal is given more, so the shop still receives the goods price.
+    /// The fee rides on top of what the customer agreed to pay.</item>
+    /// </list>
+    ///
+    /// <para>So the fiş closes on exactly what was typed, and the two options differ where they should
+    /// — on the customer's statement and in the shop's account — rather than in whether the sale can
+    /// be completed at all.</para>
+    ///
+    /// <para><b>Grossing up divides.</b> The bank takes its percentage of what the terminal was given,
+    /// so <c>goods × (1 + rate)</c> would leave the shop short by the commission on the commission —
+    /// 62 kuruş on a 1.000 TL sale at 2,5%, in the one case whose entire point is that the customer is
+    /// paying it. Division is the exact inverse, which is what makes the sentence true. The Angular
+    /// twin is <c>cardSettlement</c> in <c>sale-draft.ts</c>, pinned to the same figures on both sides
+    /// of the wire.</para>
+    ///
+    /// <para>A rate of 100% the customer bears has no answer — no charge is large enough — so it falls
+    /// through untouched rather than dividing by zero. Both validators refuse it before it arrives,
+    /// bounded by <see cref="SaleTenderCardTerms.CommissionRateCeiling"/>; this is the arithmetic
+    /// staying total regardless.</para>
     /// </remarks>
-    private static decimal NetOf(decimal amount, SaleTenderCardTerms? card) =>
-        card is { Bearer: Sales.CommissionBearer.Store, CommissionRate: { } rate }
-            ? Round(amount * (1 - rate / 100m))
-            : amount;
+    private static (decimal Charged, decimal Net) SettleCard(decimal amount, SaleTenderCardTerms? card)
+    {
+        if (card?.CommissionRate is not { } rate || rate <= 0)
+            return (amount, amount);
+
+        var remaining = 1 - rate / 100m;
+
+        return card.Bearer switch
+        {
+            Sales.CommissionBearer.Customer when remaining > 0 => (Round(amount / remaining), amount),
+            Sales.CommissionBearer.Store => (amount, Round(amount * remaining)),
+            _ => (amount, amount),
+        };
+    }
 
     private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }
@@ -141,4 +233,27 @@ public sealed class SaleDocumentTender : BaseEntity<int>
 /// Grouped because they are meaningless apart — an instalment count with no bearer says nothing about
 /// what the shop received — and because it keeps three nullable parameters off every non-card call.
 /// </remarks>
-public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRate, CommissionBearer? Bearer);
+public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRate, CommissionBearer? Bearer)
+{
+    /// <summary>Longest run of instalments any Turkish bank offers on a jewellery POS.</summary>
+    /// <remarks>
+    /// Here rather than in a validator because two of them now bound it — the sale line and the
+    /// commission sheet that pre-fills it. A sheet allowed to hold 48 taksit would offer the counter
+    /// a run the fiş then refuses.
+    /// </remarks>
+    public const int MaxInstalments = 36;
+
+    /// <summary>
+    /// The <b>exclusive</b> ceiling on a commission rate — a rate must be below it, not at it.
+    /// </summary>
+    /// <remarks>
+    /// <para>Exclusive because 100% has no answer on a customer-borne line: no charge is large enough
+    /// to leave the shop the line, so <c>SettleCard</c> falls through untouched rather than dividing by
+    /// zero. Bounding it here is what makes that fall-through unreachable rather than merely handled.</para>
+    ///
+    /// <para>Here for the same reason as <see cref="MaxInstalments"/>, and with more cause: the sheet
+    /// refused 100 while the fiş accepted it, so a rate the counter could not be offered was still
+    /// storable by typing it — and the fiş's own docblock claimed a guard the fiş did not have.</para>
+    /// </remarks>
+    public const decimal CommissionRateCeiling = 100m;
+}

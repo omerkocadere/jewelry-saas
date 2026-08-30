@@ -31,14 +31,14 @@ public class GetProductsQueryValidator : AbstractValidator<GetProductsQuery>
             .WithName(localizer["PropertyName.ProductName"]);
 
         RuleFor(x => x.SoldPriceMin)
-            .LessThanOrEqualTo(9_999_999.99m)
-            .WithMessage(localizer.Format("Validation.SoldPrice.Max", 9_999_999.99m))
+            .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
+            .WithMessage(localizer.Format("Validation.SoldPrice.Max", ValidationLimits.MaxTypedAmount))
             .When(x => x.SoldPriceMin.HasValue)
             .WithName(localizer["PropertyName.SoldPrice"]);
 
         RuleFor(x => x.SoldPriceMax)
-            .LessThanOrEqualTo(9_999_999.99m)
-            .WithMessage(localizer.Format("Validation.SoldPrice.Max", 9_999_999.99m))
+            .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
+            .WithMessage(localizer.Format("Validation.SoldPrice.Max", ValidationLimits.MaxTypedAmount))
             .When(x => x.SoldPriceMax.HasValue)
             .WithName(localizer["PropertyName.SoldPrice"]);
 

@@ -1,78 +1,40 @@
-import { Directive, ElementRef, Renderer2, computed, effect, inject } from '@angular/core';
-
+import { Directive, computed, inject } from '@angular/core';
+import { injectT } from '@core/i18n';
 import { SubscriptionStore } from '@core/state/subscription.store';
 
 /**
- * Subscription Required Directive
+ * Disables the host element while the tenant's subscription is read-only or over its action limit,
+ * with a tooltip saying which.
  *
- * Disables form elements and buttons when the user's subscription is in read-only mode
- * or when action limits are exceeded. Uses Angular 21 effect() for reactive DOM updates.
- *
- * Usage:
  * ```html
- * <button pButton label="Kaydet" appSubscriptionRequired (click)="save()"></button>
+ * <button pButton [label]="t('save')" appSubscriptionRequired (click)="save()"></button>
  * <input pInputText appSubscriptionRequired [(ngModel)]="name" />
- * <p-dropdown appSubscriptionRequired [options]="options" [(ngModel)]="selected" />
  * ```
  *
- * When disabled:
- * - Adds 'disabled' attribute
- * - Adds 'opacity-50' and 'cursor-not-allowed' classes for visual feedback
- * - Adds 'pointer-events-none' to prevent interaction
- * - Shows contextual tooltip explaining why the element is disabled
+ * <p>Host bindings, not `Renderer2` + `effect()`: toggling an attribute and a couple of classes off
+ * a computed boolean is exactly what Angular's own template binding does on every element already —
+ * reaching for the imperative DOM API here would only be reimplementing it, less efficiently and
+ * with a manual add/removeClass call to keep in sync by hand.</p>
  */
 @Directive({
   selector: '[appSubscriptionRequired]',
+  host: {
+    '[attr.disabled]': 'shouldDisable() ? true : null',
+    '[class.opacity-50]': 'shouldDisable()',
+    '[class.cursor-not-allowed]': 'shouldDisable()',
+    '[class.pointer-events-none]': 'shouldDisable()',
+    '[attr.title]': 'shouldDisable() ? disabledReason() : null',
+  },
 })
 export class SubscriptionRequiredDirective {
-  private readonly el = inject(ElementRef);
-  private readonly renderer = inject(Renderer2);
   private readonly store = inject(SubscriptionStore);
+  private readonly t = injectT();
 
-  // Computed: Disable when user cannot edit (ReadOnly or PaymentOnly access levels)
-  private readonly shouldDisable = computed(() => !this.store.canEdit());
+  protected readonly shouldDisable = computed(() => !this.store.canEdit());
 
-  constructor() {
-    effect(() => {
-      if (this.shouldDisable()) {
-        this.disableElement();
-      } else {
-        this.enableElement();
-      }
-    });
-  }
-
-  private disableElement(): void {
-    const nativeElement = this.el.nativeElement;
-
-    // Set disabled attribute for form elements
-    this.renderer.setAttribute(nativeElement, 'disabled', 'true');
-
-    // Add visual feedback classes
-    this.renderer.addClass(nativeElement, 'opacity-50');
-    this.renderer.addClass(nativeElement, 'cursor-not-allowed');
-    this.renderer.addClass(nativeElement, 'pointer-events-none');
-
-    // Dynamic tooltip based on subscription state
-    const title = this.store.isReadOnly()
-      ? 'Aboneliğiniz askıya alındı. Salt okunur modasınız.'
-      : 'İşlem limiti aşıldı. Planınızı yükseltin.';
-
-    this.renderer.setAttribute(nativeElement, 'title', title);
-  }
-
-  private enableElement(): void {
-    const nativeElement = this.el.nativeElement;
-
-    // Remove disabled attribute
-    this.renderer.removeAttribute(nativeElement, 'disabled');
-
-    // Remove visual feedback classes
-    this.renderer.removeClass(nativeElement, 'opacity-50');
-    this.renderer.removeClass(nativeElement, 'cursor-not-allowed');
-    this.renderer.removeClass(nativeElement, 'pointer-events-none');
-
-    // Remove title
-    this.renderer.removeAttribute(nativeElement, 'title');
-  }
+  protected readonly disabledReason = computed(() =>
+    this.store.isReadOnly()
+      ? this.t('subscription.disabledControl.readOnlyReason')
+      : this.t('subscription.disabledControl.limitExceededReason'),
+  );
 }

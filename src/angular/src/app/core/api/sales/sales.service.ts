@@ -21,6 +21,7 @@ import type {
   PaginatedListOfSaleDocumentListItemDto,
   SaleDocumentDto,
   SalesSummaryDto,
+  VaultRailTakingsDto,
 } from '../models';
 
 interface HttpClientOptions {
@@ -244,6 +245,40 @@ export class SalesService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,
+    });
+  }
+  /**
+   * @summary Today's card and havale for every drawer, split by the account each landed in
+   */
+  getVaultRailTakings<TData = VaultRailTakingsDto[]>(
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getVaultRailTakings<TData = VaultRailTakingsDto[]>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getVaultRailTakings<TData = VaultRailTakingsDto[]>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getVaultRailTakings<TData = VaultRailTakingsDto[]>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Sales/rail-takings`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Sales/rail-takings`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/Sales/rail-takings`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
     });
   }
   /**

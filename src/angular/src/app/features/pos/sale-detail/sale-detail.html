@@ -17,13 +17,28 @@
 
     <app-page-header [title]="s.documentNo" [subtitle]="s.vaultName + ' · ' + s.sellerFullName">
       <ng-template #actions>
-        <button data-print="hide" pButton severity="secondary" outlined type="button" (click)="print()">
+        <button
+          data-print="hide"
+          pButton
+          severity="secondary"
+          outlined
+          type="button"
+          (click)="print()"
+        >
           <i class="pi pi-print" aria-hidden="true"></i>
           <span>{{ t('sale.print') }}</span>
         </button>
 
         @if (whatsappHref(); as href) {
-          <a data-print="hide" pButton severity="success" outlined [href]="href" target="_blank" rel="noopener">
+          <a
+            data-print="hide"
+            pButton
+            severity="success"
+            outlined
+            [href]="href"
+            target="_blank"
+            rel="noopener"
+          >
             <i class="pi pi-whatsapp" aria-hidden="true"></i>
             <span>{{ t('sale.shareWhatsapp') }}</span>
           </a>
@@ -103,10 +118,30 @@
                       {{ t('sale.pureGoldShort') }} {{ pureGold | number: '1.2-3' }}
                       {{ t('valuable.grams') }}
                     }
-                    @for (note of line.notes; track note) {
-                      · {{ note }}
+                    <!-- The separator belongs between things, not in front of the first one. A par-money
+                         line has no `unit` and no fine weight, so its notes were the whole sub-line and
+                         it opened with a stray "· 6 taksit". -->
+                    @for (note of line.notes; track note; let first = $first) {
+                      @if (!first || line.unit || line.pureGold) {
+                        ·
+                      }
+                      {{ note }}
                     }
                   </p>
+
+                  <!-- What the card was actually charged, for the copy the customer takes away and
+                       checks against their statement. The rate rides along only when they paid it. -->
+                  @if (line.chargedAmount !== null) {
+                    <p class="text-muted-color text-sm tabular-nums">
+                      {{ t('sale.cardCharged') }}:
+                      {{ line.chargedAmount | settlement: s.currency }}
+                      @if (line.customerCommissionRate !== null) {
+                        ({{ t('sale.commissionRate') }} %{{
+                          line.customerCommissionRate | number: '1.2-2'
+                        }})
+                      }
+                    </p>
+                  }
 
                   @if (line.netAmount !== null) {
                     <p class="text-muted-color text-sm tabular-nums">

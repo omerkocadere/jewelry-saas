@@ -19,5 +19,6 @@ export interface SalesSummaryDto {
   currentAccountAmount: number;
   pureGoldIn: number;
   pureGoldOut: number;
+  commissionBorne: number;
   byTender: TenderTotalDto[];
 }

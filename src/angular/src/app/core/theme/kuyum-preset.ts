@@ -317,4 +317,78 @@ export const KuyumPreset = definePreset(Aura, {
       },
     },
   },
+
+  // The one place Aura is not `light-dark()`, so the one place we have to be.
+  //
+  // Aura ships Gallery as a lightbox: its token set carries no colour-scheme split at all and points
+  // straight at the surface ramp — `backdrop`/`header`/`footer` at `{surface.950}`, thumbnails at
+  // `{surface.800}`. That ramp is *not* inverted between schemes (`950` is
+  // `light-dark({slate.950}, {zinc.950})`, near-black in both) — scheme-following components reach it
+  // through the semantic aliases instead, the way Card takes `{content.background}`. So the product
+  // photo sat in a black well on a white page.
+  //
+  // Every value below is the same distance off `content.background` in both schemes: one surface stop
+  // for the well, two for the thumbnails so they stay visible against it.
+  //
+  // Aura'nın `light-dark()` kullanmadığı tek yer, dolayısıyla bizim kullanmak zorunda olduğumuz tek yer.
+  //
+  // Aura, Gallery'yi bir lightbox olarak gönderiyor: token setinde renk şeması ayrımı hiç yok ve
+  // doğrudan surface rampasını gösteriyor — `backdrop`/`header`/`footer` `{surface.950}`, küçük
+  // görseller `{surface.800}`. O rampa şemalar arasında ters çevrilmiyor (`950`,
+  // `light-dark({slate.950}, {zinc.950})`, ikisinde de siyaha yakın) — şemayı takip eden bileşenler
+  // ona semantik takma adlar üzerinden ulaşıyor, Card'ın `{content.background}` alması gibi. Bu yüzden
+  // ürün fotoğrafı beyaz sayfanın üstünde siyah bir kuyuda duruyordu.
+  //
+  // Aşağıdaki her değer iki şemada da `content.background`'a aynı uzaklıkta: kuyu için bir surface
+  // tonu, küçük görseller kuyunun üstünde görünür kalsın diye iki ton.
+  components: {
+    gallery: {
+      // The photo well — #f1f5f9 light / #18181b dark. Header and footer take the same value so the
+      // thumbnail strip reads as part of the well instead of banding against it.
+      // Fotoğraf kuyusu — açık modda #f1f5f9 / koyu modda #18181b. Başlık ve altlık aynı değeri alıyor
+      // ki küçük görsel şeridi kuyunun içinden bir parça gibi okunsun, ona karşı bir bant gibi değil.
+      backdrop: { background: 'light-dark({surface.100}, {surface.900})' },
+      header: { background: 'light-dark({surface.100}, {surface.900})' },
+      footer: {
+        background: 'light-dark({surface.100}, {surface.900})',
+        borderColor: '{content.border.color}',
+      },
+
+      // #e2e8f0 light / #27272a dark — one stop past the footer, so an unselected thumbnail still has
+      // an edge. `activeBorderColor` stays Aura's `{primary.color}`: gold reads on both.
+      // açık modda #e2e8f0 / koyu modda #27272a — altlıktan bir ton ötede, böylece seçili olmayan bir
+      // küçük görselin de kenarı oluyor. `activeBorderColor` Aura'nın `{primary.color}`'ı olarak
+      // kalıyor: altın iki şemada da okunuyor.
+      thumbnail: {
+        background: 'light-dark({surface.200}, {surface.800})',
+        hoverBorderColor: 'light-dark({surface.300}, {surface.700})',
+      },
+
+      // Prev/next sit *on* the photo, not on the well, so the pill is translucent and inverted per
+      // scheme — a white pill over an unknown image in light mode, a dark one in dark mode. Aura's
+      // single dark pill vanished on the cream backgrounds our product shots are taken on.
+      // İleri/geri okları kuyunun değil fotoğrafın *üstünde* duruyor; bu yüzden hap yarı saydam ve
+      // şemaya göre ters — açık modda bilinmeyen bir görselin üstünde beyaz, koyu modda koyu bir hap.
+      // Aura'nın tek koyu hapı, ürün çekimlerimizin yapıldığı krem zeminlerde kayboluyordu.
+      navigation: {
+        background:
+          'light-dark(color-mix(in srgb, {surface.0}, transparent 25%), color-mix(in srgb, {surface.800}, transparent 40%))',
+        color: '{text.muted.color}',
+        hoverBackground: '{content.hover.background}',
+        hoverColor: '{text.color}',
+      },
+
+      // Zoom/rotate/download. No screen projects a `<p-gallery-toolbar>` today — these are here
+      // because the whole component was scheme-blind and leaving one group behind just means the
+      // first screen that adds a toolbar gets a near-black pill on a light page.
+      // Yakınlaştır/döndür/indir. Bugün hiçbir ekran `<p-gallery-toolbar>` basmıyor — bunlar burada,
+      // çünkü bileşenin tamamı şemaya kördü ve tek bir grubu geride bırakmak, araç çubuğu ekleyen ilk
+      // ekranın açık sayfada siyaha yakın bir hap alması demek.
+      action: {
+        color: '{text.muted.color}',
+        hoverBackground: '{content.hover.background}',
+        hoverColor: '{text.color}',
+      },
+    },
+  },
 });

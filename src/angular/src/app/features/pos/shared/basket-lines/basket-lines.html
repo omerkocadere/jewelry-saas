@@ -1,6 +1,9 @@
 <ul class="flex flex-col">
   @for (row of rows(); track row.index) {
     <li class="border-surface flex items-center gap-2 border-b py-2 last:border-b-0">
+      <!-- Name and total on one line, details under the name. A row with nothing to add — most cash,
+           havale and product rows — is therefore one line, not two: stacking the figure under the
+           name left an empty half-row on every one of them. -->
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-medium">
           {{ row.label }}
@@ -8,18 +11,50 @@
             <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
           }
         </p>
-        <p class="text-muted-color text-xs tabular-nums">
-          {{ row.quantity }}
-          @if (row.rate) {
-            × {{ row.rate }}
-          }
-          @if (row.instalments) {
-            · {{ row.instalments }} {{ t('sale.instalmentsShort') }}
-          }
-        </p>
+
+        <!-- Drawn only when it has something to say: a par-money row's quantity is its total, and an
+             empty <p> would still take a line's height under every cash row. -->
+        @if (row.quantity || row.instalments) {
+          <p class="text-muted-color text-sm tabular-nums">
+            @if (row.quantity) {
+              {{ row.quantity }}
+              @if (row.rate) {
+                × {{ row.rate }}
+              }
+            }
+            @if (row.instalments) {
+              @if (row.quantity) {
+                ·
+              }
+              {{ row.instalments }}
+            }
+          </p>
+        }
+
+        <!-- Its own line, not a third clause on the one above. What the terminal was given is a
+             different fact from how the run divides, and joined by a dot the two read as one
+             sentence — then wrapped mid-figure on a phone, which is where a jeweler reads it. -->
+        @if (row.cardNote) {
+          <p class="text-muted-color text-sm tabular-nums">{{ row.cardNote }}</p>
+        }
       </div>
 
       <span class="shrink-0 text-sm font-semibold tabular-nums">{{ row.total }}</span>
+
+      <!-- Correct, then discard: the pencil sits before the cross because that is the order a
+           seller reaches for them, and putting the destructive one last keeps it away from the
+           thumb travelling up the list. Both are icon-only, so `aria-label` is the whole name. -->
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [text]="true"
+        class="shrink-0"
+        [attr.aria-label]="t('sale.editLine')"
+        (click)="edited.emit(row.index)"
+      >
+        <i class="pi pi-pencil" aria-hidden="true"></i>
+      </button>
 
       <button
         pButton

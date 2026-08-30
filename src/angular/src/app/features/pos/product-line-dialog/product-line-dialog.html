@@ -1,0 +1,65 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('sale.editProductPrice')"
+  [subtitle]="label()"
+  icon="pi-tag"
+  [editMode]="true"
+  submitFor="productLineForm"
+  [submitLabel]="t('sale.saveLine')"
+  width="max-w-sm"
+>
+  <form id="productLineForm" [formRoot]="priceForm" class="mt-2 flex flex-col gap-4">
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <!-- `mode="currency"` rather than a bare decimal: this is the money the fiş is written in,
+             and the symbol belongs where each locale puts it — before the number in en-US, after it
+             in tr-TR. The same reasoning `ValuableLineFields` records for its own two boxes. -->
+        <p-inputnumber
+          inputId="productLinePrice"
+          mode="currency"
+          [currency]="currency()"
+          currencyDisplay="narrowSymbol"
+          [minFractionDigits]="2"
+          [maxFractionDigits]="2"
+          [min]="0"
+          fluid
+          size="large"
+          [locale]="locale"
+          [formField]="priceForm.unitPrice"
+        />
+        <label for="productLinePrice">{{ t('sale.unitPrice') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="priceForm.unitPrice" [label]="t('sale.unitPrice')" />
+    </div>
+
+    <!-- The same field a second time, not a second field. One piece has no quantity to multiply by,
+         so the price and the total are one number; binding both boxes to `unitPrice` is what makes
+         "edit either, the other follows" true by construction rather than by a handler that has to
+         keep them in step.
+
+         It was a handler, and it was broken: a bare `ngModel` inside a `<form>` needs a `name` or
+         `standalone`, so Angular threw NG01352, the binding never attached and typing here moved
+         nothing. There is no `ngModel` left to get that wrong. -->
+    <div class="bg-highlight rounded-border flex items-center justify-between gap-3 px-3 py-2">
+      <label for="productLineTotal" class="text-muted-color shrink-0 text-sm">
+        {{ t('sale.lineTotal') }}
+      </label>
+      <p-inputnumber
+        inputId="productLineTotal"
+        mode="currency"
+        [currency]="currency()"
+        currencyDisplay="narrowSymbol"
+        [minFractionDigits]="2"
+        [maxFractionDigits]="2"
+        [min]="0"
+        [locale]="locale"
+        [formField]="priceForm.unitPrice"
+        class="w-44 shrink-0"
+        fluid
+        inputStyleClass="text-right font-semibold tabular-nums"
+      />
+    </div>
+
+    <app-field-error [field]="priceForm" />
+  </form>
+</app-dialog>

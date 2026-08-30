@@ -5,11 +5,14 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { TenderBankTotalDto } from './tenderBankTotalDto';
 import type { TenderKind } from './tenderKind';
 
 export interface TenderTotalDto {
   tenderKind: TenderKind;
   lineCount: number;
   amount: number;
+  charged: number;
   net: number;
+  byBank: TenderBankTotalDto[];
 }

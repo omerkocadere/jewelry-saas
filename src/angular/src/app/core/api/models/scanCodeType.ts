@@ -9,6 +9,6 @@
 export type ScanCodeType = (typeof ScanCodeType)[keyof typeof ScanCodeType];
 
 export const ScanCodeType = {
-  Auto: 'Auto',
-  ProductCode: 'ProductCode',
+  OwnTenant: 'OwnTenant',
+  AnyTenant: 'AnyTenant',
 } as const;
