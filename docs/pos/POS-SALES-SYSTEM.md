@@ -20,7 +20,8 @@ was left between the two.
 4. [Both baskets ask the same question the same way](#both-baskets-ask-the-same-question-the-same-way)
 5. [What a completed document writes](#what-a-completed-document-writes)
 6. [Cancelling reverses, never deletes](#cancelling-reverses-never-deletes)
-7. [Money & metal invariants](#money--metal-invariants)
+7. [What a fiş earned](#what-a-fiş-earned)
+8. [Money & metal invariants](#money--metal-invariants)
 8. [Things that will bite](#things-that-will-bite)
 9. [Where things live](#where-things-live)
 
@@ -237,7 +238,8 @@ which is why `ValuablePicker`'s `stock` is optional and the tender dialog passes
 1. The document is saved first — its id is what every movement and ledger entry points back at.
 2. Each **valuable** item → `VaultMovement` (`SaleItemOut`). Each **product** item → `Product.State =
    Sold` plus the `Sold*` fields.
-3. Each tender that `MovesTheDrawer` → `VaultMovement` (`SaleTender`) and its balance row.
+3. Each tender that `MovesTheDrawer` → `VaultMovement` (`SaleTender`) and its balance row, stamped
+   with what it was worth in has — see `docs/pos/VAULT-CASH-SYSTEM.md`.
 4. A non-zero residual → `CurrentAccountEntry` (`Sale` when positive, `Purchase` when negative) and its
    balance row, **in the register the seller chose** — see below.
 
@@ -286,14 +288,46 @@ ring stays marked sold on a fiş that no longer exists.
 
 ---
 
+## What a fiş earned
+
+**One has gram rate is sealed on the document** (`SaleDocument.PureGoldRate`), and every profit figure
+on the fiş and on its lines is computed against it. Two rates would let the item side and the tender
+side be priced off different instants, and the document would stop adding up against itself.
+
+**A missing rate is not fatal here**, unlike in `ResolveResidualAsync`: the profit columns go null and
+the screen says so. A residual has to be sized in something; a profit figure can be absent.
+
+Every line is measured against what it should have been worth:
+
+| Line | Basis | Realised | Profit |
+| --- | --- | --- | --- |
+| Barcoded product | the piece's own cost, `(İşçilik + Milyem) × NetGram` | `LineTotal ÷ rate` | realised − basis |
+| Valuable out of the drawer | the shop's standard **selling** value ÷ rate | `LineTotal ÷ rate` | realised − basis |
+| Tender — hurda, coin, foreign cash | the shop's standard **buying** value ÷ rate | `LineAmount ÷ rate` | basis − realised |
+| Money in the document's own currency | face value | face value | **0,000** |
+
+The last row is the invariant: **how a sale was paid for never moves what the sale earned.** Metal
+taken in earns its own figure beside the sale's, never inside it.
+
+**`UncostedLineCount` rides on the document** so a line nothing quoted is reported rather than
+silently dropped — silence must never read as zero.
+
+**Cost is a stored column; `TotalProfit` is not.** `Realized − ItemProfit` equals cost only while every
+line is costed, and an uncosted line lands in the first term and neither of the others.
+
+**Profit is admin-only.** `GetSaleByIdQuery` withholds it, and `ProductDto`'s has cost and target are
+nulled wherever `ProfitMargin` and `Workmanship` already are — they are one division apart.
+
+---
+
 ## Money & metal invariants
 
 | Quantity | Precision | Why |
 | --- | --- | --- |
-| Money (totals, prices, line amounts) | `(18,2)` | Lira to the kuruş |
+| Money (totals, prices, line amounts, `StandardAmount`) | `(18,2)` | Lira to the kuruş |
 | Scale readings (`GrossWeight`, `NetWeight`) | `(9,2)` | A jeweler's scale reads two decimals, never three |
-| Fine gold (`PureGold*`) | `(12,3)` | A product of weight × fineness — nobody weighed it |
-| `RateUsed` | `(18,4)` | A gram rate needs the figures, a currency rate needs the decimals |
+| Fine gold (`PureGold*`, every cost/target/realised/profit column) | `(12,3)` | A product of weight × fineness, or of money ÷ a rate — nobody weighed it |
+| `RateUsed`, `PureGoldRate` | `(18,4)` | A gram rate needs the figures, a currency rate needs the decimals |
 | Commission | `(6,2)` | A percentage |
 
 **Rounding happens once, at the unit price.** `SaleDocumentItem` and `SaleDocumentTender` round the

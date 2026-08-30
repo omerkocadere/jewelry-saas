@@ -132,6 +132,30 @@ the quantity the caller read is stale, and merging would invent metal.
 
 ---
 
+## Every movement is stamped in has
+
+`VaultMovement.PureGoldRate` and `PureGoldValue` record the has gram rate when the value moved and what
+`Amount` came to at it. Stamped at write time because a rate cannot be recovered afterwards — the same
+reason `SaleDocument.CurrentAccountRate` exists.
+
+**It is what was paid, not what is inside.** On a hurda coming in it is the has the shop gave up, not
+the fine gold the metal carries — that is `PureMetal`'s answer and `VaultHoldings` already totals it.
+
+**`VaultPosting` applies the stamp**, which is why it is an injected service rather than a static
+helper: it is the drawer's single writer, so a new movement type inherits the stamp without anyone
+deciding to.
+
+**A reversal carries the original movement's rate, never today's.** Stamping it at today's would book
+an exchange gain on a transaction that never took a position.
+
+Null when the movement has no `Amount` or no `ValuationCurrency`, and for any currency the feed carries
+no pair for.
+
+> **Not built:** the position valuation this data exists for. Its one open decision — FIFO against
+> weighted average — is deliberately still open; movement-level stamps leave both computable.
+
+---
+
 ## What totals and what does not
 
 `VaultHoldings.Of` is the one place a drawer is reduced to figures, and what it refuses to add is the

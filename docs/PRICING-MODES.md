@@ -16,6 +16,21 @@ Every product has a **PricingMode** that determines how its selling price is cal
 
 Both modes share `ProfitMargin` as the markup percentage. The key difference is what forms the **cost basis**: live metal rates vs. a user-entered fixed amount.
 
+**Price is cost plus the margin.** `ProductCost` owns that arithmetic and
+`ProductEnrichment.CalculatePrice` is `cost × (1 + margin/100)` over it.
+
+### Cost and target in fine gold
+
+`ProductCost.PureGoldOf` answers a piece's cost in has with **no rate in the expression**:
+`(İşçilik + Milyem) × NetGram`. Only gram-based **gold** answers rate-free; silver and fixed-cost
+pieces cross from their money cost at the day's has rate, and come back `null` while the feed is down —
+never zero, which would report a piece that cost nothing.
+
+> **Confidential, like the fields they derive from.** `CostPureGoldGrams` and `TargetPureGoldGrams` are
+> withheld wherever `Workmanship` / `ProfitMargin` / `FixedCost` are: nulled by
+> `ScanProductQuery.NullConfidentialFields`, and gated on `ICurrentUser.IsAnyAdmin` on the
+> authenticated reads. Cost in has times the visible gram rate is the cost in lira.
+
 ---
 
 ## Domain Model
@@ -85,7 +100,7 @@ Cross-field validation enforces that gold karats are only used with `MetalType.G
 | `Purity`      | `Karat?`    | Metal purity. Null for FixedCost products.                                          |
 | `GrossWeight` | `decimal?`  | Scale weight (tarti agirligi). Informational — printed on labels.                    |
 | `NetWeight`   | `decimal?`  | Calculation weight. Defaults to GrossWeight; can differ for stone-subtracted pieces. |
-| `Workmanship` | `decimal?`  | Dimensionless coefficient added to fineness. Range: [0, 100).                        |
+| `Workmanship` | `decimal?`  | **Milyem** coefficient added to fineness — 100 milyem of labour is `0.100`. Range: **[0, 0.999]**, `decimal(8,3)`. |
 
 **FixedCost-only fields:**
 
