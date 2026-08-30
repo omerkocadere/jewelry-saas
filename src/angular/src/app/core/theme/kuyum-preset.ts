@@ -318,30 +318,49 @@ export const KuyumPreset = definePreset(Aura, {
     },
   },
 
-  // The one place Aura is not `light-dark()`, so the one place we have to be.
-  //
-  // Aura ships Gallery as a lightbox: its token set carries no colour-scheme split at all and points
-  // straight at the surface ramp — `backdrop`/`header`/`footer` at `{surface.950}`, thumbnails at
-  // `{surface.800}`. That ramp is *not* inverted between schemes (`950` is
-  // `light-dark({slate.950}, {zinc.950})`, near-black in both) — scheme-following components reach it
-  // through the semantic aliases instead, the way Card takes `{content.background}`. So the product
-  // photo sat in a black well on a white page.
-  //
-  // Every value below is the same distance off `content.background` in both schemes: one surface stop
-  // for the well, two for the thumbnails so they stay visible against it.
-  //
-  // Aura'nın `light-dark()` kullanmadığı tek yer, dolayısıyla bizim kullanmak zorunda olduğumuz tek yer.
-  //
-  // Aura, Gallery'yi bir lightbox olarak gönderiyor: token setinde renk şeması ayrımı hiç yok ve
-  // doğrudan surface rampasını gösteriyor — `backdrop`/`header`/`footer` `{surface.950}`, küçük
-  // görseller `{surface.800}`. O rampa şemalar arasında ters çevrilmiyor (`950`,
-  // `light-dark({slate.950}, {zinc.950})`, ikisinde de siyaha yakın) — şemayı takip eden bileşenler
-  // ona semantik takma adlar üzerinden ulaşıyor, Card'ın `{content.background}` alması gibi. Bu yüzden
-  // ürün fotoğrafı beyaz sayfanın üstünde siyah bir kuyuda duruyordu.
-  //
-  // Aşağıdaki her değer iki şemada da `content.background`'a aynı uzaklıkta: kuyu için bir surface
-  // tonu, küçük görseller kuyunun üstünde görünür kalsın diye iki ton.
+  // Component tokens. One entry per component we have a reason to disagree with Aura about; the
+  // reason is written above each.
   components: {
+    /*
+     * The nav panel, one step up from Aura: an 18px glyph over a 15px label, so a row is found by
+     * its icon instead of read word by word. The touch sizes live in `styles/touch.css`.
+     *
+     * The `css` line is here because `menuButton.icon.size` reaches nothing on its own — PrimeNG
+     * spends it on `.p-sidebar-menu-button svg`, and our icons are PrimeIcons `<i class="pi">` font
+     * glyphs. Routing the glyph back through the token is what keeps it the single knob, and what
+     * lets the touch tier resize these with one variable and no selector of its own.
+     */
+    sidebar: {
+      menuButton: { fontSize: '0.9375rem', icon: { size: '1.125rem' } },
+      menuSubButton: { fontSize: '0.9375rem' },
+      css: `.p-sidebar-menu-button .pi { font-size: var(--p-sidebar-menu-button-icon-size); }`,
+    },
+
+    /*
+     * The one place Aura is not `light-dark()`, so the one place we have to be.
+     *
+     * Aura ships Gallery as a lightbox: its token set carries no colour-scheme split at all and points
+     * straight at the surface ramp — `backdrop`/`header`/`footer` at `{surface.950}`, thumbnails at
+     * `{surface.800}`. That ramp is *not* inverted between schemes (`950` is
+     * `light-dark({slate.950}, {zinc.950})`, near-black in both) — scheme-following components reach it
+     * through the semantic aliases instead, the way Card takes `{content.background}`. So the product
+     * photo sat in a black well on a white page.
+     *
+     * Every value below is the same distance off `content.background` in both schemes: one surface stop
+     * for the well, two for the thumbnails so they stay visible against it.
+     *
+     * Aura'nın `light-dark()` kullanmadığı tek yer, dolayısıyla bizim kullanmak zorunda olduğumuz tek yer.
+     *
+     * Aura, Gallery'yi bir lightbox olarak gönderiyor: token setinde renk şeması ayrımı hiç yok ve
+     * doğrudan surface rampasını gösteriyor — `backdrop`/`header`/`footer` `{surface.950}`, küçük
+     * görseller `{surface.800}`. O rampa şemalar arasında ters çevrilmiyor (`950`,
+     * `light-dark({slate.950}, {zinc.950})`, ikisinde de siyaha yakın) — şemayı takip eden bileşenler
+     * ona semantik takma adlar üzerinden ulaşıyor, Card'ın `{content.background}` alması gibi. Bu yüzden
+     * ürün fotoğrafı beyaz sayfanın üstünde siyah bir kuyuda duruyordu.
+     *
+     * Aşağıdaki her değer iki şemada da `content.background`'a aynı uzaklıkta: kuyu için bir surface
+     * tonu, küçük görseller kuyunun üstünde görünür kalsın diye iki ton.
+     */
     gallery: {
       // The photo well — #f1f5f9 light / #18181b dark. Header and footer take the same value so the
       // thumbnail strip reads as part of the well instead of banding against it.
