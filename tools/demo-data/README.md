@@ -9,6 +9,7 @@ her demo gününde "Bugün" kartlarını doldurur.
 | Anonim veriyi canlı demo tenant'ına taşıyacağım | `CloneToTenant1` (.NET) | **KuyumSmart** / 1 |
 | Bugün demo var, panelin "Bugün" kartları boş | `run-today-tenant1.ps1` → `02-today-tenant1.sql` | **KuyumSmart** / 1 |
 | Test DB'yi sıfırdan kurdum, kurlar boş | `run-seed-exchange-rates.ps1` → `03-seed-exchange-rates.sql` | **KuyumSmartTest** / — |
+| Kârlılığı elle doğrulayacağım, HAS tam 7.000 olsun | `05-has-7000.sql` (elle çalıştır) | **KuyumSmartTest** / — |
 
 Üçünün de ortak kuralları:
 
