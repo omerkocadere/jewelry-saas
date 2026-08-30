@@ -54,6 +54,13 @@ public static class CacheTags
     /// </summary>
     public const string BankAccounts = "bank-accounts";
 
+    /// <summary>
+    /// The card commission sheets (tenant-scoped). Read by the tender dialog on every card line, so
+    /// it carries the same argument as <see cref="BankAccounts"/> — a handful of rows a shop edits
+    /// once a year, fetched at the counter with a customer waiting.
+    /// </summary>
+    public const string CardCommissions = "card-commissions";
+
     /// <summary>Tenant list/search cache (global — SuperAdmin only).</summary>
     public const string Tenants = "tenants";
 

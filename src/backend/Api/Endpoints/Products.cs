@@ -167,13 +167,15 @@ public class Products : IEndpointGroup
 
     [EndpointSummary("Scan barcode — unified ShortCode / CustomBarcode / ProductCode lookup")]
     [EndpointDescription(
-        "Auto mode: Sqids round-trip decides cross-tenant (ShortCode) vs tenant-scoped (CustomBarcode|Code). "
-            + "Pass codeType=ProductCode to bypass Sqids detection and match by product Code directly."
+        "Resolves a ShortCode, a CustomBarcode or a product Code alike. codeType sets how far the lookup "
+            + "reaches, not how the value is read: OwnTenant (default) stays inside the caller's own stock, "
+            + "and AnyTenant additionally resolves another tenant's publicly visible product by ShortCode — "
+            + "which is what the public product page needs and no authenticated stock screen should ask for."
     )]
     private static async Task<IResult> ScanProduct(
         ISender sender,
         string code,
-        ScanCodeType codeType = ScanCodeType.Auto
+        ScanCodeType codeType = ScanCodeType.OwnTenant
     )
     {
         var result = await sender.Send(new ScanProductQuery(code, codeType));

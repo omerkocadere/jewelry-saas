@@ -1,21 +1,36 @@
 namespace KuyumSmart.Domain.Products;
 
 /// <summary>
-/// Discriminates how a product code was supplied to the scan endpoint.
-/// Mirrors the pattern of <see cref="KuyumSmart.Domain.InventoryStocks.QrScanCodeType"/>.
+/// How far a scan lookup may reach. Not how the value is spelled — every mode resolves a ShortCode,
+/// a CustomBarcode and a product Code alike.
 /// </summary>
+/// <remarks>
+/// A ShortCode carries the tenant inside it, so it is the one kind of code that <i>can</i> be
+/// resolved outside the caller's own catalogue. That is a feature of exactly one screen and a leak
+/// everywhere else, which is why the safe reach is the default and the wide one has to be asked for.
+/// </remarks>
 public enum ScanCodeType
 {
     /// <summary>
-    /// Automatic detection (default): Sqids round-trip validation decides the path.
-    /// Passes → ShortCode cross-tenant lookup by decoded product ID.
-    /// Fails → tenant-scoped lookup by CustomBarcode or product Code.
+    /// Only this tenant's own stock. The default, and what every authenticated screen wants.
     /// </summary>
-    Auto,
+    /// <remarks>
+    /// A till, a transfer request and a stock list are all asking "which of <i>my</i> pieces is
+    /// this". Another shop's ring is not an answer any of them can use — it cannot be sold,
+    /// transferred or counted — so fetching it at all only puts a stranger's catalogue on a
+    /// jeweler's screen. A ShortCode still takes the PK seek when it decodes to this tenant.
+    /// </remarks>
+    OwnTenant,
 
     /// <summary>
-    /// Caller guarantees the value is a plain product Code (e.g. "ABC-001").
-    /// Bypasses Sqids detection and CustomBarcode matching; does a direct Code-only lookup.
+    /// Any tenant's publicly visible product, by ShortCode.
     /// </summary>
-    ProductCode,
+    /// <remarks>
+    /// The public product page (<c>/p/{shortCode}</c>) and nothing else: a customer pointing a phone
+    /// at a label in a window has no session and no tenant, and the whole point is that the label
+    /// resolves. Visibility is still gated — a non-owner reaches only an Active or Sold product that
+    /// is <c>IsPublic</c> under a tenant that allows public products, with confidential fields
+    /// nulled.
+    /// </remarks>
+    AnyTenant,
 }

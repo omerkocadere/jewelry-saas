@@ -116,6 +116,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             tender.Quantity,
             tender.UnitPrice,
             tender.LineAmount,
+            tender.ChargedAmount,
             tender.NetAmount,
             tender.PureGoldGrams,
             tender.RateUsed,

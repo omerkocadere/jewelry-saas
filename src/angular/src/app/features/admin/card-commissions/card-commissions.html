@@ -1,0 +1,137 @@
+<!-- `pb-24 sm:pb-0` clears the phone's own browser chrome under the last sheet; the save pair lives
+     in the header rather than a sticky bar because this screen is opened deliberately, edited once
+     and left — unlike the counter, where the primary action has to be under the thumb all day. -->
+<div class="max-w-9xl mx-auto flex flex-col gap-4 pb-24 sm:pb-0">
+  <app-page-header
+    [title]="t('cardCommission.title')"
+    [subtitle]="t('cardCommission.subtitle')"
+    stackUntil="lg"
+  >
+    <ng-template #actions>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        [disabled]="saving()"
+        (click)="reload()"
+      >
+        <i class="pi pi-undo" aria-hidden="true"></i>
+        <span>{{ t('common.cancel') }}</span>
+      </button>
+      <button pButton type="button" [loading]="saving()" (click)="save()">
+        <i class="pi pi-check" aria-hidden="true"></i>
+        <span>{{ t('common.save') }}</span>
+      </button>
+    </ng-template>
+  </app-page-header>
+
+  <!-- Says out loud what an empty sheet costs, the way the valuation screen does: no rows is not a
+       neutral state, it is the seller typing a percentage from memory on every card sale. -->
+  <p-message severity="info" class="w-full">{{ t('cardCommission.hint') }}</p-message>
+
+  @if (isError()) {
+    <app-load-error [message]="t('cardCommission.loadError')" (retry)="reload()" />
+  } @else if (isLoading() && !hasAccounts()) {
+    <div class="flex flex-col gap-2">
+      @for (row of [1, 2]; track row) {
+        <p-skeleton height="9rem" />
+      }
+    </div>
+  } @else if (!hasAccounts()) {
+    <!-- A rate belongs to a terminal, so there is nothing to configure until one exists. The empty
+         state points at the screen that fixes it rather than leaving the shop to find it. -->
+    <app-empty-state
+      framed
+      icon="pi pi-building-columns"
+      [title]="t('cardCommission.noAccountsTitle')"
+      [message]="t('cardCommission.noAccountsMessage')"
+    >
+      <button pButton routerLink="/admin/bank-accounts">
+        <i class="pi pi-plus" aria-hidden="true"></i>
+        {{ t('cardCommission.noAccountsAction') }}
+      </button>
+    </app-empty-state>
+  } @else {
+    @for (sheet of sheets(); track sheet.bankAccountId) {
+      <section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
+        <header class="flex items-center gap-2">
+          <i class="pi pi-credit-card text-tender-card shrink-0" aria-hidden="true"></i>
+          <h2 class="min-w-0 truncate text-lg font-semibold">{{ sheet.bankAccountName }}</h2>
+        </header>
+
+        @for (row of sheet.rows; track row.instalments) {
+          <!-- One run per line at every width. A (bank × run) matrix would need horizontal scroll at
+               375 px, and the shop reads down a bank's card rather than across banks. -->
+          <div class="border-surface flex items-center gap-3 border-t pt-3 first-of-type:border-t-0">
+            <label
+              [for]="'rate-' + sheet.bankAccountId + '-' + row.instalments"
+              class="min-w-0 flex-1 truncate text-sm font-medium"
+            >
+              {{ instalmentLabel(row.instalments) }}
+            </label>
+
+            <p-inputnumber
+              [inputId]="'rate-' + sheet.bankAccountId + '-' + row.instalments"
+              [(ngModel)]="row.rate"
+              [locale]="locale"
+              mode="decimal"
+              [minFractionDigits]="2"
+              [maxFractionDigits]="2"
+              [min]="0"
+              [max]="maxRate"
+              suffix="%"
+              class="w-28 shrink-0"
+              fluid
+              inputStyleClass="text-right tabular-nums"
+            />
+
+            <!-- Icon-only, so aria-label is the whole accessible name. -->
+            <button
+              pButton
+              type="button"
+              iconOnly
+              severity="danger"
+              [text]="true"
+              class="shrink-0"
+              [attr.aria-label]="t('cardCommission.removeRow')"
+              (click)="removeRow(sheet.bankAccountId, row.instalments)"
+            >
+              <i class="pi pi-times"></i>
+            </button>
+          </div>
+        } @empty {
+          <p class="text-muted-color py-2 text-sm">{{ t('cardCommission.noRows') }}</p>
+        }
+
+        <!-- Stacked on a phone, side by side from `sm`: a select and a button on one 375 px row
+             leave the select too narrow to read the run it is offering. -->
+        <div class="border-surface flex flex-col gap-2 border-t pt-3 sm:flex-row">
+          <p-select
+            [options]="sheet.availableRuns"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="pendingFor(sheet.bankAccountId)"
+            (ngModelChange)="setPending(sheet.bankAccountId, $event)"
+            [placeholder]="t('cardCommission.addRowPlaceholder')"
+            [ariaLabel]="t('cardCommission.addRowPlaceholder')"
+            [disabled]="!sheet.availableRuns.length"
+            fluid
+            class="sm:max-w-56"
+          />
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            [outlined]="true"
+            [disabled]="pendingFor(sheet.bankAccountId) === null"
+            (click)="addRow(sheet.bankAccountId)"
+          >
+            <i class="pi pi-plus" aria-hidden="true"></i>
+            <span>{{ t('cardCommission.addRow') }}</span>
+          </button>
+        </div>
+      </section>
+    }
+  }
+</div>

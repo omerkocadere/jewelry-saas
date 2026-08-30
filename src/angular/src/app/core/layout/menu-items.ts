@@ -261,6 +261,13 @@ export function getMenuItems(
           routerLink: '/admin/bank-accounts',
         },
         {
+          id: 'admin-card-commissions',
+          label: t('nav.cardCommissions'),
+          icon: 'pi pi-credit-card',
+          description: t('nav.desc.cardCommissions'),
+          routerLink: '/admin/card-commissions',
+        },
+        {
           id: 'admin-settings',
           label: t('nav.tenantSettings'),
           icon: 'pi pi-sliders-v',

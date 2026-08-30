@@ -6,6 +6,7 @@ using KuyumSmart.Application.Sales.Export;
 using KuyumSmart.Application.Sales.GetSaleById;
 using KuyumSmart.Application.Sales.GetSales;
 using KuyumSmart.Application.Sales.GetSalesSummary;
+using KuyumSmart.Application.Sales.GetVaultRailTakings;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -33,6 +34,12 @@ public sealed class Sales : IEndpointGroup
         counter.MapGet(GetSales, string.Empty).Produces<PaginatedList<SaleDocumentListItemDto>>(StatusCodes.Status200OK);
 
         counter.MapGet(GetSummary, "summary").Produces<SalesSummaryDto>(StatusCodes.Status200OK);
+
+        // One answer for the whole drawer list, which is the point of it: the same question asked per
+        // card was one request each, and each of those ran three aggregates.
+        counter
+            .MapGet(GetVaultRailTakings, "rail-takings")
+            .Produces<IReadOnlyList<VaultRailTakingsDto>>(StatusCodes.Status200OK);
 
         // Same policy as the list, and the same drawer filter inside the handler: a seller may take
         // away exactly the rows they can already read on screen.
@@ -74,6 +81,13 @@ public sealed class Sales : IEndpointGroup
     private static async Task<IResult> GetSummary([AsParameters] GetSalesSummaryQuery query, ISender sender)
     {
         var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Today's card and havale for every drawer, split by the account each landed in")]
+    private static async Task<IResult> GetVaultRailTakings(ISender sender)
+    {
+        var result = await sender.Send(new GetVaultRailTakingsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

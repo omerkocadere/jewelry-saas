@@ -56,6 +56,44 @@ public class TenderKindTests
     [Theory]
     [InlineData(TenderKind.CreditCard)]
     [InlineData(TenderKind.BankTransfer)]
+    public void BankedTenders_NameTheAccountTheyLandIn(TenderKind kind)
+    {
+        // A card as well as a havale. Without it the shop cannot tie a day's POS takings to the
+        // statement that pays for them, and the counter cannot tell which terminal's commission
+        // sheet to read.
+        Assert.True(kind.RequiresBankAccount());
+    }
+
+    [Fact]
+    public void NamingAnAccount_IsExactlyTheComplementOfMovingTheDrawer()
+    {
+        // Not a coincidence worth relying on silently: money either arrives over the counter or it
+        // arrives at a bank. If a tender is ever added that does neither, this is where it says so.
+        foreach (var kind in Enum.GetValues<TenderKind>())
+            Assert.Equal(!kind.MovesTheDrawer(), kind.RequiresBankAccount());
+    }
+
+    [Fact]
+    public void EveryTenderSaysWhatItIsMadeOf_RatherThanDefaultingToCash()
+    {
+        // The regression this guards: `ToValuableKind` ended in `_ => Cash`, so a metal tender added
+        // to the enum booked itself as banknotes — nothing failed to compile, nothing threw, and the
+        // metal simply landed in the wrong drawer. Now the money arms are spelled out and anything
+        // unmapped throws where someone will see it.
+        foreach (var kind in Enum.GetValues<TenderKind>())
+        {
+            var substance = kind.ToValuableKind();
+
+            Assert.True(Enum.IsDefined(substance), $"{kind} maps to no valuable.");
+
+            if (kind is not (TenderKind.Cash or TenderKind.CreditCard or TenderKind.BankTransfer))
+                Assert.NotEqual(ValuableKind.Cash, substance);
+        }
+    }
+
+    [Theory]
+    [InlineData(TenderKind.CreditCard)]
+    [InlineData(TenderKind.BankTransfer)]
     public void BankedTenders_DoNotMoveTheDrawer(TenderKind kind)
     {
         // The money is real but it is at the bank, not in the çekmece. Booking it as drawer cash
@@ -78,13 +116,6 @@ public class TenderKindTests
     {
         foreach (var kind in Enum.GetValues<TenderKind>())
             Assert.Equal(kind == TenderKind.CreditCard, kind.AllowsInstalments());
-    }
-
-    [Fact]
-    public void OnlyATransfer_NamesABankAccount()
-    {
-        foreach (var kind in Enum.GetValues<TenderKind>())
-            Assert.Equal(kind == TenderKind.BankTransfer, kind.RequiresBankAccount());
     }
 
     [Fact]

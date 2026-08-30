@@ -104,6 +104,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SaleDocumentCounter> SaleDocumentCounters => Set<SaleDocumentCounter>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
 
+    public DbSet<CardCommissionRate> CardCommissionRates => Set<CardCommissionRate>();
+
     // Transfer entities
     public DbSet<TransferRequest> TransferRequests => Set<TransferRequest>();
     public DbSet<TransferRequestItem> TransferRequestItems => Set<TransferRequestItem>();

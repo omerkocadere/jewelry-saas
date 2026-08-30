@@ -36,6 +36,11 @@ means the wrong name.
   scheme.
 - **Never a numbered stop** (`amber-800`, `surface-500`) for a themed colour — a fixed tone can't pass
   contrast in both schemes. Stops are picked once in `kuyum-preset.ts` and `alert-severity.constants.ts`.
+- **Gallery is the one PrimeNG component Aura does not theme per scheme** — its tokens carry no
+  colour-scheme split and point straight at `{surface.950}` / `{surface.800}`, which are near-black in
+  *both* schemes (the surface ramp isn't inverted; scheme-following components reach it through
+  `{content.background}` instead). `kuyum-preset.ts` → `components.gallery` is what puts it back on
+  `light-dark()`. Don't delete that block assuming the preset handles it — it doesn't.
 - `bg-emphasis` / `bg-highlight` set background **and** text, so a `text-*` beside one must out-specify it.
 - One state class per element — a `hover:bg-*` plus a competing active class is a coin toss at equal
   specificity. Pick the whole set by state (`NAV_ROW_IDLE` / `NAV_ROW_ACTIVE`).

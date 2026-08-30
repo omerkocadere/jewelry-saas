@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Banking;
@@ -65,7 +66,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     IValuationService valuation,
     IGoldCoinCatalog coinCatalog,
     IExchangeRateService exchangeRates,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    ILogger<CompleteSaleDocumentCommandHandler> logger
 ) : ICommandHandler<CompleteSaleDocumentCommand, int>
 {
     public async Task<Result<int>> Handle(CompleteSaleDocumentCommand request, CancellationToken cancellationToken)
@@ -79,8 +81,28 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var storeId = vaultResult.Value.StoreId;
 
-        return await context.ExecuteInTransactionAsync(ct => WriteAsync(request, storeId, ct), cancellationToken);
+        var written = await context.ExecuteInTransactionAsync(ct => WriteAsync(request, storeId, ct), cancellationToken);
+        if (written.IsFailure)
+            return Result.Failure<int>(written.Error);
+
+        // Out here, not beside the `MarkSold` calls: `ExecuteInTransactionAsync` retries its action,
+        // and a counter incremented inside would report one sale twice the moment a deadlock is
+        // retried. A committed document is the only thing that means a piece actually left the shelf.
+        foreach (var product in written.Value.SoldProducts)
+            ProductSoldRecorder.Record(logger, product, currentUser.TenantId!.Value);
+
+        return Result.Success(written.Value.DocumentId);
     }
+
+    /// <summary>
+    /// What the transaction produced: the fiş, and the pieces it took off the shelf.
+    /// </summary>
+    /// <remarks>
+    /// The products come back out because reporting them has to happen after the commit — see
+    /// <see cref="Handle"/>. Every entry is a product line on the document: <c>LoadProductsAsync</c>
+    /// loads exactly the lines carrying a <c>ProductId</c>, and each of those is marked sold below.
+    /// </remarks>
+    private sealed record SaleWriteResult(int DocumentId, IReadOnlyCollection<Product> SoldProducts);
 
     /// <summary>
     /// Loads what the document touches, builds it, and writes everything it moves — all inside one
@@ -97,7 +119,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// <para>The order matters too. The document is saved first because its id is what every movement
     /// and ledger entry points back at.</para>
     /// </remarks>
-    private async Task<Result<int>> WriteAsync(
+    private async Task<Result<SaleWriteResult>> WriteAsync(
         CompleteSaleDocumentCommand request,
         int storeId,
         CancellationToken cancellationToken
@@ -105,15 +127,15 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     {
         var productsResult = await LoadProductsAsync(request, storeId, cancellationToken);
         if (productsResult.IsFailure)
-            return Result.Failure<int>(productsResult.Error);
+            return Result.Failure<SaleWriteResult>(productsResult.Error);
 
         var coinsResult = await LoadCoinsAsync(request, cancellationToken);
         if (coinsResult.IsFailure)
-            return Result.Failure<int>(coinsResult.Error);
+            return Result.Failure<SaleWriteResult>(coinsResult.Error);
 
         var bankAccounts = await ValidateBankAccountsAsync(request, cancellationToken);
         if (bankAccounts.IsFailure)
-            return Result.Failure<int>(bankAccounts.Error);
+            return Result.Failure<SaleWriteResult>(bankAccounts.Error);
 
         var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
         var coins = coinsResult.Value;
@@ -121,11 +143,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var itemsResult = BuildItems(request, products, coins);
         if (itemsResult.IsFailure)
-            return Result.Failure<int>(itemsResult.Error);
+            return Result.Failure<SaleWriteResult>(itemsResult.Error);
 
         var tendersResult = await BuildTendersAsync(request, coins, cancellationToken);
         if (tendersResult.IsFailure)
-            return Result.Failure<int>(tendersResult.Error);
+            return Result.Failure<SaleWriteResult>(tendersResult.Error);
 
         var items = itemsResult.Value;
         var tenders = tendersResult.Value;
@@ -138,17 +160,17 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         );
 
         if (!totals.IsSettled && request.CustomerId is null)
-            return Result.Failure<int>(SaleErrors.CustomerRequiredForCredit);
+            return Result.Failure<SaleWriteResult>(SaleErrors.CustomerRequiredForCredit);
 
         var accountResult = await FindAccountAsync(request.CustomerId, totals, cancellationToken);
         if (accountResult.IsFailure)
-            return Result.Failure<int>(accountResult.Error);
+            return Result.Failure<SaleWriteResult>(accountResult.Error);
 
         var account = accountResult.Value;
 
         var residualResult = await ResolveResidualAsync(request, totals, cancellationToken);
         if (residualResult.IsFailure)
-            return Result.Failure<int>(residualResult.Error);
+            return Result.Failure<SaleWriteResult>(residualResult.Error);
 
         var residual = residualResult.Value;
 
@@ -211,7 +233,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
             var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
             if (posted.IsFailure)
-                return Result.Failure<int>(posted.Error);
+                return Result.Failure<SaleWriteResult>(posted.Error);
         }
 
         // ── What arrived ──────────────────────────────────────────────────────
@@ -227,7 +249,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
             var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
             if (posted.IsFailure)
-                return Result.Failure<int>(posted.Error);
+                return Result.Failure<SaleWriteResult>(posted.Error);
         }
 
         // ── What is left between the two of them ──────────────────────────────
@@ -242,10 +264,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         {
             // Two sellers moved this drawer at once and this one lost the race. Retry, do not merge —
             // the quantities this handler read are stale, and merging would invent metal.
-            return Result.Failure<int>(VaultErrors.BalanceChanged);
+            return Result.Failure<SaleWriteResult>(VaultErrors.BalanceChanged);
         }
 
-        return Result.Success(document.Id);
+        return Result.Success(new SaleWriteResult(document.Id, products.Values));
     }
 
     /// <summary>

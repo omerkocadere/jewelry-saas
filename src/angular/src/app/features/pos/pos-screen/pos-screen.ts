@@ -1,5 +1,15 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked, LOCALE_ID } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+  LOCALE_ID,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { lastValueFrom } from 'rxjs';
@@ -10,10 +20,15 @@ import { ProductsService } from '@core/api/products/products.service';
 import { SalesService } from '@core/api/sales/sales.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { suppressErrors } from '@core/interceptors';
+import { injectScanner } from '@core/scanning';
+import { PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
 import type {
   CompleteSaleDocumentCommand,
   SettlementUnit,
   CustomerOptionDto,
+  ProductDto,
+  SaleItemInput,
+  SaleTenderInput,
   TenderKind,
   ValuableKind,
   VaultSummaryDto,
@@ -34,7 +49,6 @@ import {
 import {
   GIVEN_VALUABLE_KINDS,
   GoldCoinCatalog,
-  isPricedAtPar,
   kindIcon,
   kindTone,
   ValuableNamer,
@@ -46,31 +60,51 @@ import { SessionStore } from '@core/state/session.store';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
 import { ItemDialog } from '../item-dialog/item-dialog';
+import { ProductLineDialog } from '../product-line-dialog/product-line-dialog';
 import { KindButtons, type KindButton } from '../shared/kind-buttons/kind-buttons';
 import { TenderDialog } from '../tender-dialog/tender-dialog';
-import { BasketLines, type BasketRow } from '@features/pos/shared/basket-lines/basket-lines';
+import { BasketLines } from '@features/pos/shared/basket-lines/basket-lines';
+import {
+  toItemRows,
+  toTenderRows,
+  type BasketRowContext,
+} from '@features/pos/shared/basket-lines/basket-rows';
 import {
   fineGramsOf,
   isPaymentRail,
-  itemAsset,
   kindLabelKey,
-  lineTotal,
   SaleDraft,
   TENDER_ORDER,
-  tenderAsset,
   tenderIcon,
   tenderTone,
-  tenderValuableKind,
   type DraftItem,
   type DraftTender,
 } from '../shared/sale-draft';
 
 /** Which basket the phone is showing. On a desk both are on screen and this only drives the chips. */
 type Basket = 'items' | 'tenders';
+
+/**
+ * Which sell-side dialog is open, on what, and — when correcting — which row.
+ *
+ * <p>Two dialogs serve one basket: a barcoded piece has a single negotiable number and no quantity
+ * or karat to ask about, so it gets its own one-field form. Which one is open is part of the same
+ * value as the row it holds, because they are the same fact.</p>
+ */
+type ItemEdit =
+  | { readonly dialog: 'valuable'; readonly kind: ValuableKind; readonly index: number | null }
+  | { readonly dialog: 'product'; readonly index: number };
+
+/** The takings side has one dialog, so its state is the kind it opened on and the row, if any. */
+interface TenderEdit {
+  readonly kind: TenderKind;
+  readonly index: number | null;
+}
 
 /**
  * ⭐ The counter screen — the one the whole phase is for.
@@ -99,6 +133,8 @@ type Basket = 'items' | 'tenders';
     InputText,
     ItemDialog,
     KindButtons,
+    Message,
+    ProductLineDialog,
     LoadError,
     PageHeader,
     PhonePipe,
@@ -139,8 +175,13 @@ export class PosScreen {
    * it used to be: a `signal('TRY')` nothing ever wrote to. Every fiş a USD or EUR shop completed was
    * therefore written to the ledger as lira — `CompleteSaleDocumentCommand.currency` is read straight
    * off this — while the summary screen printed those same figures under a dollar sign.</p>
+   *
+   * <p>The vault list is passed as a closure rather than `this.vaults` itself: `vaults` is declared
+   * further down this class, so reading the field directly here — before its own initializer has
+   * run — would capture `undefined`. The closure defers that read until {@link SaleDraft.vaultId}'s
+   * `linkedSignal` actually evaluates it, by which point every field is set.</p>
    */
-  protected readonly draft = new SaleDraft(inject(LookupData).preferredCurrency);
+  protected readonly draft = new SaleDraft(inject(LookupData).preferredCurrency, () => this.vaults());
 
   protected readonly basket = signal<Basket>('items');
   /**
@@ -167,7 +208,7 @@ export class PosScreen {
    * quantity field per line.</p>
    */
   protected readonly itemButtons = computed<KindButton<ValuableKind>[]>(() => {
-    const stocked = kindsInStock(this.activeVault(), this.draft.items());
+    const stocked = kindsInStock(this.activeVault(), this.stockBasket());
 
     return this.sortByLabel(
       GIVEN_VALUABLE_KINDS.map((value) => ({
@@ -251,7 +292,22 @@ export class PosScreen {
    * `Vault.InsufficientQuantity` is what settles that. This is about the seller who never had a
    * chance: the one who filled in four fields against a drawer that was empty the whole time.</p>
    */
-  protected readonly stock = computed(() => vaultStock(this.activeVault(), this.draft.items()));
+  protected readonly stock = computed(() => vaultStock(this.activeVault(), this.stockBasket()));
+
+  /**
+   * The basket as the drawer sees it: every row except the one being corrected.
+   *
+   * <p>{@link vaultStock} subtracts what the basket has already promised, so a row counted while it
+   * is open is measured against itself " — three çeyrek in the basket leave nothing on hand, and
+   * the cap then refuses to let the seller change them to two. Leaving the row out is what makes
+   * editing mean "what if this line were different" rather than "what if it were added again".</p>
+   */
+  private readonly stockBasket = computed(() => {
+    const editing = this.editingItemIndex();
+    const lines = this.draft.items();
+
+    return editing === null ? lines : lines.filter((_, i) => i !== editing);
+  });
 
   /**
    * Which of the four screens to draw, resolved in one place so the template never renders two of
@@ -277,52 +333,137 @@ export class PosScreen {
     this.vaultsResource.reload();
   }
 
-  constructor() {
-    // A seller with one drawer should never have to pick it. With several, the first is a starting
-    // point they can change — better than an empty select that blocks the CTA with no explanation.
-    effect(() => {
-      const vaults = this.vaults();
-      if (vaults.length === 0) return;
+  /**
+   * The bottom bar's own rendered height, so the basket panels above it can reserve exactly that
+   * much space rather than a guessed constant. See `pos-screen.html` for why a guess breaks.
+   */
+  private readonly actionBar = viewChild<ElementRef<HTMLElement>>('actionBar');
+  protected readonly barHeight = signal(0);
 
-      untracked(() => {
-        if (this.draft.vaultId() === null) this.draft.vaultId.set(vaults[0].id);
-      });
+  constructor() {
+    // ResizeObserver, not a signal read per row: the bar's height depends on which of several
+    // independent conditions are showing (customer picked vs. search box, settled vs. not, a
+    // credit warning, "needs customer"), and tracking each one here would silently drift the moment
+    // a future row is added to the bar without this effect being remembered too. Watching the
+    // rendered element is correct regardless of what made it taller or shorter.
+    //
+    // `read`, not the unphased default: an unphased afterRenderEffect runs in `mixedReadWrite`,
+    // which the framework only tolerates when read and write cannot be split — this callback only
+    // ever reads (`offsetHeight`; the ResizeObserver and the signal write are not DOM writes), so it
+    // belongs in `read`. `onCleanup` is the effect's own — it fires before every re-run (the bar
+    // unmounting) and on destroy, so a second `DestroyRef` for the same disconnect would be redundant.
+    afterRenderEffect({
+      read: (onCleanup) => {
+        const el = this.actionBar()?.nativeElement;
+        if (!el) {
+          this.barHeight.set(0);
+          return;
+        }
+
+        // Set synchronously off the just-rendered DOM so the very first paint already reserves the
+        // right space — the observer's own first callback fires a frame later, which would
+        // otherwise let the bar cover the basket for one frame on every mount.
+        this.barHeight.set(el.offsetHeight);
+        const observer = new ResizeObserver(() => this.barHeight.set(el.offsetHeight));
+        observer.observe(el);
+        onCleanup(() => observer.disconnect());
+      },
     });
   }
 
-  // ── Barcode ──────────────────────────────────────────────────────────
-  protected readonly barcode = signal('');
-  protected readonly isScanning = signal(false);
+  // ── Scanning ─────────────────────────────────────────────────────────
+  /** What the seller typed. The reader does not come through here — see {@link scanner}. */
+  protected readonly typedCode = signal('');
 
   /**
-   * Looks a product up by its code and drops it straight in the basket.
+   * The one scan surface on this screen, covering the HID reader and the camera alike.
    *
-   * No dialog: a jeweler scans, and a confirmation step between the scanner and the basket is two
-   * taps per piece with a customer waiting. The price arrives from the product's own pricing and can
-   * be edited on the line.
+   * <p>This used to be a bare `<input>` with `(keyup.enter)`, which works only while that box
+   * happens to hold focus: a trigger pulled with the customer-search field focused, or with
+   * nothing focused at all, was simply lost. The reader is a keyboard, and who owns the keyboard
+   * is a question no single screen can answer — {@link ScannerHub} answers it for all of them.</p>
+   *
+   * <p><b>`intercept` stays off, deliberately.</b> Intercepting swallows every character and Enter
+   * while focus is outside a text field. The kiosk and the transfer dialog can afford that — they
+   * are scan surfaces with nothing else on them — but this screen is made of buttons: the kind
+   * grid, the per-line edit and remove, and "fişi tamamla". Swallowing Space and Enter would take
+   * the keyboard away from all of them. Keystrokes aimed at a text field are never treated as a
+   * scan whatever this says, so the typed box below is safe either way.</p>
+   *
+   * <p>Silenced while one of this screen's own dialogs is up. They carry text fields and their own
+   * buttons, and a piece read into the basket behind an open dialog is a line the seller never saw
+   * arrive — the same failure `product-detail` records at length.</p>
+   *
+   * <p><b>And silenced until there is a drawer to sell from.</b> A trigger pulled while the vault
+   * list is still in flight used to be accepted: the lookup ran, and {@link rejectionReason} then
+   * compared the piece against `activeVault()?.storeId`, which is `undefined` — so every scan came
+   * back "başka mağazada", naming the branch the piece is actually in. A till with no drawer cannot
+   * answer a scan at all, and saying nothing is better than saying something false.</p>
    */
-  protected async addByCode(): Promise<void> {
-    const code = this.barcode().trim();
-    if (!code || this.isScanning()) return;
+  protected readonly scanner = injectScanner({
+    enabled: computed(() => this.gate() === 'ready' && !this.anyDialogOpen()),
+    handle: (code) => this.addProduct(code),
+  });
 
-    this.isScanning.set(true);
+  /** Enter in the typed box goes through the same queue, so a scan mid-typing is not dropped. */
+  protected submitTypedCode(): void {
+    const code = this.typedCode().trim();
+    if (!code) return;
 
+    if (!this.scanner.submit(code)) {
+      this.toast.warn(
+        this.t('validation.minLength', {
+          field: this.t('sale.scanPlaceholder'),
+          minLength: PRODUCT_CODE_MIN_LENGTH,
+        }),
+      );
+      return;
+    }
+
+    this.typedCode.set('');
+  }
+
+  /**
+   * Looks a code up and drops the piece straight in the basket, or says why it cannot.
+   *
+   * <p>No confirmation dialog: a jeweler scans, and a step between the reader and the basket is two
+   * taps per piece with a customer waiting. The price arrives from the product's own pricing and is
+   * corrected on the line — see {@link editItem}.</p>
+   *
+   * <p><b>The scan endpoint, not the product list.</b> This screen used to call
+   * `getProducts({ ProductCode })`, which is `LIKE '%code%'` ordered newest-first and taken one row
+   * deep: typing `blz` silently basketed whichever `BLZ-…` was created last, and a `CustomBarcode`
+   * or a QR ShortCode matched nothing at all. `scanProduct` matches `Code`, `CustomBarcode` and
+   * ShortCode by equality, which is the only honest answer to "what did I just scan".</p>
+   *
+   * <p><b>No code type, deliberately.</b> The default keeps the lookup inside this tenant, and a
+   * till has no use for anything else: another shop's ring cannot be sold here, so fetching it would
+   * only put a stranger's catalogue on the counter before refusing it. Who produced the code stops
+   * mattering once the reach is fixed " a ShortCode, a CustomBarcode and a product Code all resolve,
+   * typed or swept, as long as the piece is ours.</p>
+   *
+   * <p>Awaited by the scanner, so a second piece swept a moment later queues behind this one rather
+   * than being dropped. Imperative rather than an `rxResource` for the same reason the transfer
+   * dialog gives: there is no current value of X here — the result is folded into the basket or
+   * turned into a toast and forgotten, and a resource cannot be awaited.</p>
+   */
+  private async addProduct(code: string): Promise<void> {
     try {
-      const page = await lastValueFrom(
-        this.productsApi.getProducts({ ProductCode: code, PageNumber: 1, PageSize: 1 }),
+      // Suppressed: every failure below is reported here. Without it a 404 on an unknown code hits
+      // the seller twice — the interceptor's toast, then this one.
+      const product = await lastValueFrom(
+        this.productsApi.scanProduct(code, undefined, suppressErrors()),
       );
 
-      const product = page.items?.[0];
-
-      if (!product) {
-        this.toast.warn(this.t('sale.productNotFound', { code }));
-        return;
-      }
-
-      // A Product row is one physical piece, so a second line is the same ring sold twice. The
-      // backend refuses it too; catching it here saves the seller a round trip.
-      if (this.draft.hasProduct(product.id)) {
-        this.toast.warn(this.t('sale.productAlreadyAdded', { code: product.code }));
+      const reason = this.rejectionReason(product);
+      if (reason !== null) {
+        // Named, not a bare refusal: with a reader in hand you are looking at the tray, not the
+        // screen, and a line rewritten in place says nothing about which piece bounced. The branch
+        // is named too, because "not this store" leaves the seller with a question and "Avcılar"
+        // leaves them with a phone call or a transfer request.
+        this.toast.warn(
+          this.t(`sale.scanError.${reason}`, { code: product.code, store: product.storeName }),
+        );
         return;
       }
 
@@ -337,13 +478,38 @@ export class PosScreen {
         description: null,
         label: product.productName ? `${product.code} · ${product.productName}` : product.code,
       });
+    } catch (error) {
+      // "Bulunamadı" is only true of a 404. Saying it about a dropped tunnel or a 500 sends the
+      // seller to the tray to hunt for a barcode that is fine, when the answer is to sweep again.
+      const missing = error instanceof HttpErrorResponse && error.status === 404;
 
-      this.barcode.set('');
-    } catch {
-      this.toast.error(this.t('sale.productLookupFailed'));
-    } finally {
-      this.isScanning.set(false);
+      this.toast.warn(this.t(missing ? 'sale.productNotFound' : 'sale.scanFailed', { code }));
     }
+  }
+
+  /**
+   * Why this piece cannot go on the fiş, or null.
+   *
+   * <p>The same three refusals `CompleteSaleDocumentCommand.LoadProductsAsync` gives, asked here so
+   * they land on the piece being scanned rather than on the whole basket ten lines later. The
+   * backend stays the authority — another seller can sell the ring between the scan and the
+   * tap — but the seller who never had a chance is stopped at the tray.</p>
+   */
+  private rejectionReason(
+    product: ProductDto,
+  ): 'duplicate' | 'alreadySold' | 'notSellable' | 'wrongStore' | null {
+    // By product id, not by code: the same piece is reachable through three different codes.
+    if (this.draft.hasProduct(product.id)) return 'duplicate';
+    // Sold is called by its name. It is the one refusal with an obvious cause and an obvious next
+    // step — find the fiş and cancel it — and "not available for sale" sends the seller looking for
+    // a reason the piece has already told them.
+    if (product.state === 'Sold') return 'alreadySold';
+    if (product.state !== 'Active') return 'notSellable';
+    // The tenant filter does not narrow to a store, so a seller could otherwise basket stock from
+    // a branch they have never set foot in.
+    if (product.storeId !== this.activeVault()?.storeId) return 'wrongStore';
+
+    return null;
   }
 
   // ── Customer ─────────────────────────────────────────────────────────
@@ -485,90 +651,192 @@ export class PosScreen {
   );
 
   // ── Line dialogs ─────────────────────────────────────────────────────
-  protected readonly itemDialogVisible = signal(false);
-  protected readonly tenderDialogVisible = signal(false);
-  protected readonly activeItemKind = signal<ValuableKind>('GoldCoin');
-  protected readonly activeTenderKind = signal<TenderKind>('Cash');
+  /**
+   * What each basket's dialogs are doing, as one value each.
+   *
+   * <p><b>Open-ness and the row being corrected are the same fact, so they are one signal.</b> They
+   * used to be two, and nothing kept them in step: every way of leaving a dialog <i>except</i> saving
+   * — Esc, the X, the backdrop — wrote only the boolean, so the index stayed behind. {@link
+   * stockBasket} goes on excluding that row from the drawer for the rest of the session, so the till
+   * reports stock it has already promised and lets the seller oversell it; the fiş is then refused by
+   * the server with the customer already waiting.</p>
+   *
+   * <p>Null is closed, and closing is a single write that cannot leave anything behind.</p>
+   */
+  private readonly itemEdit = signal<ItemEdit | null>(null);
+  private readonly tenderEdit = signal<TenderEdit | null>(null);
+
+  protected readonly itemDialogVisible = computed(() => this.itemEdit()?.dialog === 'valuable');
+  protected readonly productLineDialogVisible = computed(() => this.itemEdit()?.dialog === 'product');
+  protected readonly tenderDialogVisible = computed(() => this.tenderEdit() !== null);
+
+  /**
+   * The kind each dialog opens on. The fallbacks are never read — a dialog only renders while its own
+   * branch is live — but `[kind]` is required, and a required input wants a value even while unseen.
+   */
+  protected readonly activeItemKind = computed<ValuableKind>(() => {
+    const edit = this.itemEdit();
+
+    return edit?.dialog === 'valuable' ? edit.kind : 'GoldCoin';
+  });
+  protected readonly activeTenderKind = computed<TenderKind>(() => this.tenderEdit()?.kind ?? 'Cash');
+
+  /** True while any of the three is up " — what takes the reader off this screen. */
+  protected readonly anyDialogOpen = computed(
+    () => this.itemEdit() !== null || this.tenderEdit() !== null,
+  );
+
+  private readonly editingItemIndex = computed(() => this.itemEdit()?.index ?? null);
+  private readonly editingTenderIndex = computed(() => this.tenderEdit()?.index ?? null);
+
+  protected readonly editingItem = computed(() => {
+    const index = this.editingItemIndex();
+
+    return index === null ? null : (this.draft.items()[index] ?? null);
+  });
+
+  protected readonly editingTender = computed(() => {
+    const index = this.editingTenderIndex();
+
+    return index === null ? null : (this.draft.tenders()[index] ?? null);
+  });
+
+  /**
+   * Every way out of a dialog lands here, save included — the dialogs close themselves and the
+   * `visibleChange` that follows is the one event all of them share.
+   */
+  protected closeItemEdit(open: boolean): void {
+    if (!open) this.itemEdit.set(null);
+  }
+
+  protected closeTenderEdit(open: boolean): void {
+    if (!open) this.tenderEdit.set(null);
+  }
+
+  /**
+   * What a new money line should open pre-filled with: whatever has not been settled yet.
+   *
+   * <p>Signed away " — each basket is offered the shortfall that is <i>its</i> to close. A positive
+   * residual is what the customer still owes, so it belongs in the tender basket; a negative one is
+   * what the shop owes back, and that leaves as change on the sell side. Offering each side the
+   * other's figure would pre-fill exactly the wrong number in the box that is hardest to notice.</p>
+   *
+   * <p>Null once the fiş settles: there is nothing outstanding to suggest, and a stale figure in the
+   * box would be worse than an empty one. The dialogs also decline it for anything that is not money
+   * in the document's own currency " — see their `seededQuantity`.</p>
+   */
+  protected readonly tenderSuggestion = computed(() => {
+    const residual = this.draft.currentAccountAmount();
+
+    return residual > 0 ? residual : null;
+  });
+
+  protected readonly itemSuggestion = computed(() => {
+    const residual = this.draft.currentAccountAmount();
+
+    return residual < 0 ? -residual : null;
+  });
 
   protected openItem(kind: ValuableKind): void {
-    this.activeItemKind.set(kind);
-    this.itemDialogVisible.set(true);
+    this.itemEdit.set({ dialog: 'valuable', kind, index: null });
   }
 
   protected openTender(kind: TenderKind): void {
-    this.activeTenderKind.set(kind);
-    this.tenderDialogVisible.set(true);
+    this.tenderEdit.set({ kind, index: null });
   }
 
-  protected onItemAdded(item: DraftItem): void {
-    this.draft.addItem(item);
+  /**
+   * Reopens a sell-side row for correction, in whichever dialog knows how to ask about it.
+   *
+   * <p>A barcoded piece has one negotiable number and no quantity worth showing, so it gets its own
+   * one-field dialog; everything else goes back to the dialog that built it, with the kind taken
+   * from the row rather than from a button.</p>
+   */
+  protected editItem(index: number): void {
+    const line = this.draft.items()[index];
+    if (!line) return;
+
+    this.itemEdit.set(
+      line.productId !== null
+        ? { dialog: 'product', index }
+        : // Non-null for any row that is not a product: the two are exclusive, and the backend
+          // refuses a line that is neither. `GoldCoin` is unreachable and keeps the type honest.
+          { dialog: 'valuable', kind: line.kind ?? 'GoldCoin', index },
+    );
   }
 
-  protected onTenderAdded(tender: DraftTender): void {
-    this.draft.addTender(tender);
+  protected editTender(index: number): void {
+    const line = this.draft.tenders()[index];
+    if (!line) return;
+
+    this.tenderEdit.set({ kind: line.tenderKind, index });
   }
+
+  /** Appended, or written back over the row that was opened " — the index is the whole difference. */
+  protected onItemSaved(item: DraftItem): void {
+    const index = this.editingItemIndex();
+
+    if (index === null) this.draft.addItem(item);
+    else this.draft.updateItem(index, item);
+
+    this.itemEdit.set(null);
+  }
+
+  protected onTenderSaved(tender: DraftTender): void {
+    const index = this.editingTenderIndex();
+
+    if (index === null) this.draft.addTender(tender);
+    else this.draft.updateTender(index, tender);
+
+    this.tenderEdit.set(null);
+  }
+
+  /**
+   * Dropping a row has to drop the edit pointing at it, or the pointer slides onto its neighbour.
+   *
+   * <p>Removal shifts every later index down by one, so an edit left behind now names a different
+   * line " — and the drawer's own cap, which excludes that index, would quietly stop counting the
+   * wrong row.</p>
+   */
+  protected removeItem(index: number): void {
+    this.draft.removeItem(index);
+    this.itemEdit.set(null);
+  }
+
+  protected removeTender(index: number): void {
+    this.draft.removeTender(index);
+    this.tenderEdit.set(null);
+  }
+
+  /**
+   * What the row builders need from this screen — see {@link BasketRowContext}.
+   *
+   * <p>A computed, so a row is rebuilt when the document's own money changes and not on every read of
+   * it. `namer` and `t` are stable for the screen's life; `currency` is the one that moves.</p>
+   */
+  private readonly rowContext = computed<BasketRowContext>(() => ({
+    currency: this.draft.currency(),
+    locale: this.locale,
+    namer: this.namer,
+    t: this.t,
+  }));
 
   /**
    * The two baskets, with every decision already made.
    *
-   * <p>The template renders these and decides nothing. It used to call four methods per row — what
-   * the quantity is counted in, whether a rate is worth printing, twice over for the two baskets —
-   * and every one of them ran again on every change detection, for figures that only move when a
-   * line is added or dropped. Naming a valuable is not free either: it reaches the coin catalog.</p>
+   * <p>The mapping itself lives beside {@link BasketRow} in `shared/basket-lines/basket-rows.ts`, not
+   * here: it is a pure line → row function that this screen only happens to call, and keeping it here
+   * meant the type and every producer of it sat in two files that had to be edited together — adding
+   * `cardNote` took both.</p>
    *
-   * <p>It is also the shape {@link SaleDetail} already uses for the same rows on the fiş it produces,
-   * so the counter and the receipt now decide these three things in one way rather than two.</p>
+   * <p>It is also the shape {@link SaleDetail} uses for the same rows on the fiş it produces, so the
+   * counter and the receipt decide these things in one way rather than two.</p>
    */
-  protected readonly itemRows = computed<BasketRow[]>(() =>
-    this.draft.items().map((line, index) => {
-      const asset = itemAsset(line);
+  protected readonly itemRows = computed(() => toItemRows(this.draft.items(), this.rowContext()));
 
-      return {
-        index,
-        label: line.label,
-        sublabel: null,
-        // Barcoded stock is one physical piece — which is why `lineTotal` ignores its quantity.
-        quantity: asset === null ? '1' : this.namer.quantity(asset, line.quantity),
-        rate: this.rateOf(line, asset?.kind ?? null, line.currency),
-        total: this.money(lineTotal(line)),
-        instalments: null,
-      };
-    }),
+  protected readonly tenderRows = computed(() =>
+    toTenderRows(this.draft.tenders(), this.rowContext()),
   );
-
-  protected readonly tenderRows = computed<BasketRow[]>(() =>
-    this.draft.tenders().map((line, index) => ({
-      index,
-      // The instrument, then the substance under it: "Kart · Türk Lirası".
-      label: this.t(`sale.tenderKind.${line.tenderKind}`),
-      sublabel: line.label,
-      quantity: this.namer.quantity(tenderAsset(line), line.quantity),
-      rate: this.rateOf(line, tenderValuableKind(line.tenderKind), line.currency),
-      total: this.money(lineTotal(line)),
-      instalments: line.instalments && line.instalments > 1 ? line.instalments : null,
-    })),
-  );
-
-  /**
-   * The rate beside a quantity, or null when there is none worth printing.
-   *
-   * A lira against a lira is 1, every time — see {@link isPricedAtPar}. "1.000,00 ₺ × 1,00 ₺" is the
-   * same figure twice with a multiplication sign between them, and it is the commonest row there is.
-   */
-  private rateOf(
-    line: { unitPrice: number },
-    kind: ValuableKind | null,
-    currency: SettlementUnit | null,
-  ): string | null {
-    if (kind !== null && isPricedAtPar(kind, currency, this.draft.currency())) return null;
-
-    return this.money(line.unitPrice);
-  }
-
-  /** The document's money — the same rule the `settlement` pipe renders the totals with. */
-  private money(value: number): string {
-    return formatMoney(value, this.locale, this.draft.currency());
-  }
 
   /**
    * The colour a customer's standing balance is drawn in — the same rule the cari screens use.
@@ -599,9 +867,9 @@ export class PosScreen {
         currentAccountUnit: this.draft.currentAccountUnit(),
         occurredAt: null,
         notes: this.draft.notes() || null,
-        // The label is ours, for the basket rows; the wire carries only what the backend asked for.
-        items: this.draft.items().map(stripLabel),
-        tenders: this.draft.tenders().map(stripLabel),
+        // The labels are ours, for the basket rows; the wire carries only what the backend asked for.
+        items: this.draft.items().map(toItemInput),
+        tenders: this.draft.tenders().map(toTenderInput),
       };
 
       const id = await lastValueFrom(this.salesApi.completeSale(command));
@@ -621,10 +889,46 @@ export class PosScreen {
   }
 }
 
-/** Drops the screen-only display label, leaving exactly the shape the command declares. */
-function stripLabel<T extends { label: string }>(line: T): Omit<T, 'label'> {
-  const copy = { ...line };
-  delete (copy as Partial<T>).label;
+/**
+ * The two drafts, reduced to exactly the shapes the command declares.
+ *
+ * <p><b>Built field by field rather than by stripping the extras off a copy.</b> One generic helper
+ * used to `delete` a `label` and hand back `Omit<T, 'label'>`, which was the whole shape only while
+ * `label` was the only thing a draft added. `bankAccountLabel` arrived later and rode along on every
+ * card and havale line — an undeclared member of a POST body, invisible in the wild because
+ * `System.Text.Json` ignores members it does not recognise.</p>
+ *
+ * <p>Naming the fields hands the guarantee to the compiler, in both directions: every member of
+ * `SaleItemInput` and `SaleTenderInput` is required, so dropping one fails the return type, and the
+ * excess-property check on a fresh object literal rejects anything the contract does not declare. A
+ * field added to either draft can no longer reach the wire by default — which is exactly how
+ * `bankAccountLabel` got there.</p>
+ */
+function toItemInput(item: DraftItem): SaleItemInput {
+  return {
+    productId: item.productId,
+    kind: item.kind,
+    currency: item.currency,
+    purity: item.purity,
+    goldCoinId: item.goldCoinId,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+    description: item.description,
+  };
+}
 
-  return copy;
+function toTenderInput(tender: DraftTender): SaleTenderInput {
+  return {
+    tenderKind: tender.tenderKind,
+    currency: tender.currency,
+    purity: tender.purity,
+    goldCoinId: tender.goldCoinId,
+    quantity: tender.quantity,
+    unitPrice: tender.unitPrice,
+    instalments: tender.instalments,
+    commissionRate: tender.commissionRate,
+    commissionBearer: tender.commissionBearer,
+    bankAccountId: tender.bankAccountId,
+    description: tender.description,
+  };
 }

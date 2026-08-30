@@ -7,114 +7,89 @@
   width="max-w-xl"
 >
   <div class="flex flex-col gap-4 pt-1">
-    <!-- ─── Tab Switcher (PrimeNG Tabs) ─── -->
-    <p-tabs [(value)]="scanMode">
-      <p-tablist>
-        <p-tab value="hid" [disabled]="inProgress()">
-          <i class="pi pi-qrcode text-xs mr-1.5"></i>
-          {{ t('productMove.tabScanner') }}
-        </p-tab>
-        <p-tab value="code" [disabled]="inProgress()">
-          <i class="pi pi-keyboard text-xs mr-1.5"></i>
-          {{ t('productMove.tabCode') }}
-        </p-tab>
-      </p-tablist>
-      <p-tabpanels [pt]="{ root: { class: 'pb-0' } }">
-        <!-- ─── HID / Camera Tab ─── -->
-        <p-tabpanel value="hid">
-          <div class="flex flex-col gap-3 pt-1">
-            <div class="flex justify-end">
-              <!-- Icon-only, so `aria-label` is the whole accessible name. -->
-              <button
-                pButton
-                type="button"
-                iconOnly
-                [severity]="scanner.camera.active() ? 'success' : 'secondary'"
-                [outlined]="!scanner.camera.active()"
-                [attr.aria-label]="
-                  t(scanner.camera.active() ? 'productMove.cameraStop' : 'productMove.cameraStart')
-                "
-                [disabled]="inProgress()"
-                (click)="scanner.camera.toggle()"
-              >
-                <i [class]="scanner.camera.active() ? 'pi pi-video' : 'pi pi-camera'"></i>
-              </button>
-            </div>
+    <!-- One row, no modes. The reader is live the whole time this dialog is open, the box is for
+         typing a code by eye, and the camera is a toggle beside them — the same shape the POS
+         counter uses. The tabs it replaces made the seller declare which instrument they were about
+         to use, which `ScannerHub` already works out on its own. -->
+    <div class="flex gap-2">
+      <div class="relative min-w-0 flex-1">
+        <!-- No `maxlength`, deliberately. It used to carry the `Product.Code` bound of 9, which was
+             right while this box was Code-only — but the reader drops into whatever holds focus, and
+             a QR carrying a product URL is far longer than the code `extractScanCode` strips out of
+             it. Capping the field truncated the URL before it could be parsed. Length is bounded
+             where it means something: `Scanner.submit` enforces the floor and `extractScanCode` the
+             ceiling. -->
+        <input
+          #scanInput
+          type="text"
+          pInputText
+          class="w-full pr-8"
+          [(ngModel)]="scanCode"
+          (keydown)="onScanKeydown($event)"
+          [placeholder]="t('productMove.codeScanPlaceholder')"
+          [attr.aria-label]="t('productMove.codeScanLabel')"
+          [disabled]="scanner.busy() || inProgress()"
+          autocomplete="off"
+        />
+        @if (scanner.busy()) {
+          <i
+            class="pi pi-spin pi-spinner text-muted-color absolute top-1/2 right-2.5 -translate-y-1/2 text-sm"
+            aria-hidden="true"
+          ></i>
+        }
+      </div>
 
-            <!-- Camera Preview -->
-            @if (scanner.camera.active()) {
-              <!-- A numbered surface on purpose: this is letterboxing behind a camera feed, so it
-                   must stay dark in both schemes rather than follow the theme. -->
-              <div class="relative max-h-45 overflow-hidden rounded-lg bg-surface-950">
-                @if (scanner.camera.stream(); as stream) {
-                  <video
-                    #cameraVideo
-                    autoplay
-                    playsinline
-                    muted
-                    [srcObject]="stream"
-                    (loadedmetadata)="scanner.camera.attach(cameraVideo)"
-                    (canplay)="scanner.camera.attach(cameraVideo)"
-                    class="max-h-45 w-full object-cover"
-                  ></video>
-                }
-                <!-- Corner brackets -->
-                <div
-                  class="absolute top-2 left-2 w-6 h-6 border-t-2 border-l-2 border-accent-primary rounded-tl-sm"
-                ></div>
-                <div
-                  class="absolute top-2 right-2 w-6 h-6 border-t-2 border-r-2 border-accent-primary rounded-tr-sm"
-                ></div>
-                <div
-                  class="absolute bottom-2 left-2 w-6 h-6 border-b-2 border-l-2 border-accent-primary rounded-bl-sm"
-                ></div>
-                <div
-                  class="absolute bottom-2 right-2 w-6 h-6 border-b-2 border-r-2 border-accent-primary rounded-br-sm"
-                ></div>
-              </div>
-            }
+      <!-- Icon-only, so `aria-label` is the whole accessible name. -->
+      <button
+        pButton
+        type="button"
+        iconOnly
+        class="shrink-0"
+        [severity]="scanner.camera.active() ? 'success' : 'secondary'"
+        [outlined]="!scanner.camera.active()"
+        [attr.aria-label]="t(scanner.camera.active() ? 'camera.stop' : 'camera.start')"
+        [disabled]="inProgress()"
+        (click)="scanner.camera.toggle()"
+      >
+        <i [class]="scanner.camera.active() ? 'pi pi-video' : 'pi pi-camera'"></i>
+      </button>
+    </div>
 
-            <!-- Camera error -->
-            @if (scanner.camera.error(); as camErr) {
-              <p class="text-sm text-accent-error flex items-center gap-1">
-                <i class="pi pi-exclamation-circle"></i>
-                {{ t(camErr) }}
-              </p>
-            }
-          </div>
-        </p-tabpanel>
+    @if (scanner.camera.active()) {
+      <!-- A viewfinder, not a picture — see the twin note on the POS counter. Fixed height, width
+           from the frame's own ratio, so it stays a small aiming aid rather than taking the dialog
+           over from the fields underneath it. -->
+      <div class="bg-surface-950 relative mx-auto w-fit overflow-hidden rounded-lg">
+        @if (scanner.camera.stream(); as stream) {
+          <video
+            #cameraVideo
+            autoplay
+            playsinline
+            muted
+            [srcObject]="stream"
+            (loadedmetadata)="scanner.camera.attach(cameraVideo)"
+            (canplay)="scanner.camera.attach(cameraVideo)"
+            class="h-40 w-auto max-w-full object-contain"
+          ></video>
+        }
+        <div
+          class="border-accent-primary absolute top-2 left-2 h-6 w-6 rounded-tl-sm border-t-2 border-l-2"
+        ></div>
+        <div
+          class="border-accent-primary absolute top-2 right-2 h-6 w-6 rounded-tr-sm border-t-2 border-r-2"
+        ></div>
+        <div
+          class="border-accent-primary absolute bottom-2 left-2 h-6 w-6 rounded-bl-sm border-b-2 border-l-2"
+        ></div>
+        <div
+          class="border-accent-primary absolute right-2 bottom-2 h-6 w-6 rounded-br-sm border-r-2 border-b-2"
+        ></div>
+      </div>
+    }
 
-        <!-- ─── Code Entry Tab ─── -->
-        <p-tabpanel value="code" [pt]="{ root: { class: 'p-0' } }">
-          <div class="flex flex-col gap-1 pt-1">
-            <div class="relative">
-              <!-- The `Product.Code` bounds, which is what this tab searches: it submits as
-                   `ProductCode`, never as a ShortCode or a barcode. The floor is enforced in
-                   `Scanner.submit` — a `minlength` here would not stop typing. -->
-              <input
-                #scanInput
-                type="text"
-                pInputText
-                fluid
-                [maxlength]="maxCodeLength"
-                class="pr-8"
-                [(ngModel)]="scanCode"
-                (keydown)="onScanKeydown($event)"
-                [placeholder]="t('productMove.codeScanPlaceholder')"
-                [attr.aria-label]="t('productMove.codeScanLabel')"
-                [disabled]="scanner.busy() || inProgress()"
-                autocomplete="off"
-              />
-              @if (scanner.busy()) {
-                <i
-                  class="pi pi-spin pi-spinner absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-color text-sm"
-                ></i>
-              }
-            </div>
-          </div>
-        </p-tabpanel>
-      </p-tabpanels>
-    </p-tabs>
+    @if (scanner.camera.error(); as cameraError) {
+      <p-message severity="error">{{ t(cameraError) }}</p-message>
+    }
 
     <!-- ─── Product List ─── -->
     @if (products().length > 0) {
@@ -179,12 +154,9 @@
         </p-table>
       </div>
     } @else {
-      <!-- Empty state — hint changes based on active tab -->
-      <div class="flex flex-col items-center gap-1 py-4 text-muted-color">
-        <i [class]="scanMode() === 'hid' ? 'pi pi-qrcode text-3xl' : 'pi pi-keyboard text-3xl'"></i>
-        <p class="text-sm">
-          {{ t(scanMode() === 'hid' ? 'productMove.emptyHint' : 'productMove.emptyHintCode') }}
-        </p>
+      <div class="text-muted-color flex flex-col items-center gap-1 py-4">
+        <i class="pi pi-qrcode text-3xl" aria-hidden="true"></i>
+        <p class="text-sm">{{ t('productMove.emptyHint') }}</p>
       </div>
     }
 

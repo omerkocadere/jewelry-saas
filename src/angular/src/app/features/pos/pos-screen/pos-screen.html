@@ -2,11 +2,15 @@
      of the rail and the window edge, which reads as a page that overflowed rather than one that fits.
      The sticky bar repeats the same total inset so its labels line up with the panels above them.
 
-     The bottom padding clears that bar and is bound to the gate: only the selling screen has a bar
+     The bottom padding clears that bar and is measured off the bar itself (`barHeight`, via
+     ResizeObserver), not guessed as a fixed Tailwind class. The bar's row count is not constant —
+     an unpicked customer, an unsettled residual, a credit warning and "needs customer" each add a
+     row — so a static guess undershoots as soon as more than the base case is on screen and the bar
+     covers the last basket lines behind it. Zero outside the gate: only the selling screen has a bar
      under it, and on the other three it was a screenful of empty page below the panel. -->
 <div
-  class="max-w-9xl mx-auto flex flex-col gap-4 lg:px-4"
-  [class]="gate() === 'ready' ? 'pb-56 sm:pb-44' : ''"
+  class="max-w-9xl mx-auto flex flex-col gap-4 lg:px-4 transition-[padding-bottom] duration-150"
+  [style.padding-bottom.px]="gate() === 'ready' ? barHeight() + 16 : null"
 >
   <app-page-header [title]="t('sale.posTitle')" [subtitle]="t('sale.posSubtitle')">
     <ng-template #actions>
@@ -130,33 +134,105 @@
                are adding, then how, then the lines. It is still the control nine lines out of ten
                come through — the buttons above it are for the metal that has no barcode. -->
           <div class="flex gap-2">
-            <input
-              pInputText
-              type="text"
-              inputmode="text"
-              class="min-w-0 flex-1"
-              [(ngModel)]="barcode"
-              (keyup.enter)="addByCode()"
-              [placeholder]="t('sale.scanPlaceholder')"
-              [attr.aria-label]="t('sale.scanPlaceholder')"
-            />
+            <div class="relative min-w-0 flex-1">
+              <input
+                pInputText
+                type="text"
+                inputmode="text"
+                class="w-full pr-8"
+                autocomplete="off"
+                [(ngModel)]="typedCode"
+                (keyup.enter)="submitTypedCode()"
+                [disabled]="scanner.busy()"
+                [placeholder]="t('sale.scanPlaceholder')"
+                [attr.aria-label]="t('sale.scanPlaceholder')"
+              />
+              @if (scanner.busy()) {
+                <i
+                  class="pi pi-spin pi-spinner text-muted-color absolute top-1/2 right-2.5 -translate-y-1/2 text-sm"
+                  aria-hidden="true"
+                ></i>
+              }
+            </div>
             <button
               pButton
               type="button"
               class="shrink-0"
-              [disabled]="isScanning() || !barcode().trim()"
+              [disabled]="scanner.busy() || !typedCode().trim()"
               [attr.aria-label]="t('sale.addProduct')"
-              (click)="addByCode()"
+              (click)="submitTypedCode()"
             >
               <i class="pi pi-barcode" aria-hidden="true"></i>
             </button>
+            <!-- Icon-only, so `aria-label` is the whole accessible name. The reader needs no button
+                 at all — it is live whenever no dialog is up — so this one is the camera's alone. -->
+            <button
+              pButton
+              type="button"
+              iconOnly
+              class="shrink-0"
+              [severity]="scanner.camera.active() ? 'success' : 'secondary'"
+              [outlined]="!scanner.camera.active()"
+              [attr.aria-label]="
+                t(scanner.camera.active() ? 'camera.stop' : 'camera.start')
+              "
+              (click)="scanner.camera.toggle()"
+            >
+              <i [class]="scanner.camera.active() ? 'pi pi-video' : 'pi pi-camera'"></i>
+            </button>
           </div>
+
+          <!-- Under the row it belongs to rather than in a modal: the basket and the running total
+               stay on screen while the seller sweeps a tray, which is the whole point of doing this
+               at the counter. Collapses to nothing when the camera is off. -->
+          @if (scanner.camera.active()) {
+            <!-- A viewfinder, not a picture: it exists to aim with, so it takes a fixed modest
+                 height and lets the width follow the frame. `h-40 w-auto` on the video is the whole
+                 rule — a video element keeps its own intrinsic ratio, so nothing is cropped and
+                 nothing is letterboxed whichever way round the device sends its frame, and the box
+                 shrink-wraps it. The numbered surface stays dark in both schemes rather than
+                 following the theme. -->
+            <div class="bg-surface-950 relative mx-auto w-fit overflow-hidden rounded-lg">
+              @if (scanner.camera.stream(); as stream) {
+                <video
+                  #cameraVideo
+                  autoplay
+                  playsinline
+                  muted
+                  [srcObject]="stream"
+                  (loadedmetadata)="scanner.camera.attach(cameraVideo)"
+                  (canplay)="scanner.camera.attach(cameraVideo)"
+                  class="h-40 w-auto max-w-full object-contain"
+                ></video>
+              }
+              <div
+                class="border-accent-primary absolute top-2 left-2 h-6 w-6 rounded-tl-sm border-t-2 border-l-2"
+              ></div>
+              <div
+                class="border-accent-primary absolute top-2 right-2 h-6 w-6 rounded-tr-sm border-t-2 border-r-2"
+              ></div>
+              <div
+                class="border-accent-primary absolute bottom-2 left-2 h-6 w-6 rounded-bl-sm border-b-2 border-l-2"
+              ></div>
+              <div
+                class="border-accent-primary absolute right-2 bottom-2 h-6 w-6 rounded-br-sm border-r-2 border-b-2"
+              ></div>
+            </div>
+          }
+
+          @if (scanner.camera.error(); as cameraError) {
+            <p-message severity="error">{{ t(cameraError) }}</p-message>
+          }
 
           @if (draft.items().length === 0) {
             <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.itemsEmpty') }}</p>
           }
 
-          <app-basket-lines [rows]="itemRows()" (removed)="draft.removeItem($event)" />
+          <app-basket-lines
+            [rows]="itemRows()"
+            (edited)="editItem($event)"
+            (removed)="removeItem($event)"
+          />
         </section>
 
         <!-- ══ What the customer is handing over ══ -->
@@ -175,24 +251,15 @@
 
           <app-kind-buttons [options]="tenderButtons()" (picked)="openTender($event)" />
 
-          <!-- Nothing to scan into a tender, so the row is held open rather than closed up: on a desk
-               the two baskets sit side by side, and a list that started 44 px higher than the one
-               beside it read as a rendering fault. `invisible` keeps the space and takes the control
-               out of the tab order; on a phone only one basket is on screen, so it collapses. -->
-          <div class="hidden lg:flex" aria-hidden="true">
-            <div class="invisible flex w-full gap-2">
-              <input pInputText type="text" class="min-w-0 flex-1" tabindex="-1" />
-              <button pButton type="button" class="shrink-0" tabindex="-1">
-                <i class="pi pi-barcode"></i>
-              </button>
-            </div>
-          </div>
-
           @if (draft.tenders().length === 0) {
             <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.tendersEmpty') }}</p>
           }
 
-          <app-basket-lines [rows]="tenderRows()" (removed)="draft.removeTender($event)" />
+          <app-basket-lines
+            [rows]="tenderRows()"
+            (edited)="editTender($event)"
+            (removed)="removeTender($event)"
+          />
         </section>
       </div>
     }
@@ -209,6 +276,7 @@
      and the transition matches so the two edges move together while the rail animates. -->
 @if (gate() === 'ready') {
   <div
+    #actionBar
     class="bg-content border-surface fixed right-0 bottom-0 left-(--rail) z-10 border-t px-4 py-3 shadow-lg transition-[left] duration-250 sm:px-6 lg:px-10"
   >
     <div class="max-w-9xl mx-auto flex flex-col gap-2">
@@ -358,16 +426,32 @@
 <!-- `stock` only on the sell side. What the drawer *receives* is never capped by what it already
      holds, so the tender dialog below is deliberately given none. -->
 <app-item-dialog
-  [(visible)]="itemDialogVisible"
+  [visible]="itemDialogVisible()"
+  (visibleChange)="closeItemEdit($event)"
   [kind]="activeItemKind()"
   [currency]="draft.currency()"
   [stock]="stock()"
-  (added)="onItemAdded($event)"
+  [editing]="editingItem()"
+  [suggestedQuantity]="itemSuggestion()"
+  (saved)="onItemSaved($event)"
 />
 
 <app-tender-dialog
-  [(visible)]="tenderDialogVisible"
+  [visible]="tenderDialogVisible()"
+  (visibleChange)="closeTenderEdit($event)"
   [tenderKind]="activeTenderKind()"
   [currency]="draft.currency()"
-  (added)="onTenderAdded($event)"
+  [editing]="editingTender()"
+  [suggestedQuantity]="tenderSuggestion()"
+  (saved)="onTenderSaved($event)"
+/>
+
+<!-- A scanned piece has one negotiable number and no quantity worth showing, so it does not go back
+     through the dialog above. -->
+<app-product-line-dialog
+  [visible]="productLineDialogVisible()"
+  (visibleChange)="closeItemEdit($event)"
+  [editing]="editingItem()"
+  [currency]="draft.currency()"
+  (saved)="onItemSaved($event)"
 />

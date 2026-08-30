@@ -69,3 +69,44 @@
     </div>
   }
 </div>
+
+<!-- The row's own money, under the two boxes it comes from and editable in its own right: a jeweler
+     settles a price per piece and a price for the whole lot with equal ease, and only the first was
+     typeable. Read-only for par money, where the amount box above already is the total. -->
+@if (showTotal()) {
+  <div class="bg-highlight rounded-border mt-4 flex items-center justify-between gap-3 px-3 py-2">
+    <label [for]="idPrefix() + 'LineTotal'" class="text-muted-color shrink-0 text-sm">
+      {{ t('sale.lineTotal') }}
+    </label>
+
+    @if (totalEditable()) {
+      <!-- Committed on blur, not on `ngModelChange`: the price is derived by dividing this figure, so
+         committing per keystroke would round and rewrite the box between digits.
+
+         `standalone` because this is a calculator, not a field of the surrounding form — and because
+         a bare `ngModel` inside a `<form>` throws NG01352 the moment a parent happens to import
+         `FormsModule`. Today none of them does, which is a fact about other files and no way to hold
+         a binding up. -->
+      <p-inputnumber
+        [locale]="locale"
+        [inputId]="idPrefix() + 'LineTotal'"
+        [(ngModel)]="totalDraft"
+        [ngModelOptions]="{ standalone: true }"
+        (onBlur)="commitTotal()"
+        mode="currency"
+        [currency]="currency()"
+        currencyDisplay="narrowSymbol"
+        [minFractionDigits]="2"
+        [maxFractionDigits]="2"
+        [min]="0"
+        class="w-44 shrink-0"
+        fluid
+        inputStyleClass="text-right font-semibold tabular-nums"
+      />
+    } @else {
+      <span class="text-lg font-semibold tabular-nums">{{
+        lineTotal() | settlement: currency()
+      }}</span>
+    }
+  </div>
+}

@@ -39,15 +39,15 @@ public abstract class ProductCommandValidatorBase<TCommand> : AbstractValidator<
                 RuleFor(x => x.GrossWeight)
                     .NotNull()
                     .GreaterThan(0)
-                    .LessThanOrEqualTo(9_999_999.99m)
-                    .WithMessage(localizer.Format("Validation.Product.Weight.Max", 9_999_999.99m))
+                    .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
+                    .WithMessage(localizer.Format("Validation.Product.Weight.Max", ValidationLimits.MaxTypedAmount))
                     .WithName(localizer["PropertyName.GrossWeight"]);
 
                 RuleFor(x => x.NetWeight)
                     .NotNull()
                     .GreaterThan(0)
-                    .LessThanOrEqualTo(9_999_999.99m)
-                    .WithMessage(localizer.Format("Validation.Product.Weight.Max", 9_999_999.99m))
+                    .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
+                    .WithMessage(localizer.Format("Validation.Product.Weight.Max", ValidationLimits.MaxTypedAmount))
                     .WithName(localizer["PropertyName.NetWeight"]);
 
                 When(
@@ -83,8 +83,8 @@ public abstract class ProductCommandValidatorBase<TCommand> : AbstractValidator<
                 RuleFor(x => x.FixedCost)
                     .NotNull()
                     .GreaterThan(0.01m)
-                    .LessThanOrEqualTo(9_999_999.99m)
-                    .WithMessage(localizer.Format("Validation.FixedCost.Max", 9_999_999.99m))
+                    .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
+                    .WithMessage(localizer.Format("Validation.FixedCost.Max", ValidationLimits.MaxTypedAmount))
                     .WithName(localizer["PropertyName.FixedCost"]);
 
                 RuleFor(x => x.FixedCostCurrency)
@@ -128,8 +128,8 @@ public abstract class ProductCommandValidatorBase<TCommand> : AbstractValidator<
                     .WithMessage(localizer["Validation.SoldPrice.Required"])
                     .GreaterThanOrEqualTo(0.01m)
                     .WithMessage(localizer["Validation.SoldPrice.Required"])
-                    .LessThanOrEqualTo(9_999_999.99m)
-                    .WithMessage(localizer.Format("Validation.SoldPrice.Max", 9_999_999.99m))
+                    .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
+                    .WithMessage(localizer.Format("Validation.SoldPrice.Max", ValidationLimits.MaxTypedAmount))
                     .WithName(localizer["PropertyName.SoldPrice"]);
 
                 RuleFor(x => x.SoldCurrencyCode)

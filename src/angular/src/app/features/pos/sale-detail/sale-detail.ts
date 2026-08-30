@@ -38,6 +38,22 @@ interface SaleLineView {
   readonly notes: readonly string[];
   /** What the shop keeps after a commission it bore; null when it equals the line amount. */
   readonly netAmount: number | null;
+  /**
+   * What the terminal was charged, printed only when it is not the line.
+   *
+   * <p>The customer's copy has to state it: on a customer-borne card the slip was larger than the
+   * goods, and until this existed the fiş said ₺1.000 while their statement said ₺1.025,64 with
+   * nothing on either document explaining the gap.</p>
+   */
+  readonly chargedAmount: number | null;
+  /**
+   * The rate, and only where the customer paid it.
+   *
+   * <p>A commission the <b>shop</b> bore is the shop's cost of taking a card. It is on the fiş as a
+   * net figure for the shop's own copy, but the percentage behind it is nobody else's business and
+   * printing it on a customer's receipt volunteers the shop's banking terms.</p>
+   */
+  readonly customerCommissionRate: number | null;
 }
 
 /** One of the two baskets, ready to render. */
@@ -226,7 +242,10 @@ export class SaleDetail {
               : this.unitOf(item.asset, item.quantity, item.unitPrice, sale.currency),
           pureGold: item.pureGoldGrams > 0 ? item.pureGoldGrams : null,
           notes: [],
+          // A sell-side line has no bank between it and the money — all three are card facts.
           netAmount: null,
+          chargedAmount: null,
+          customerCommissionRate: null,
         })),
       },
       {
@@ -248,9 +267,17 @@ export class SaleDetail {
               : []),
             ...(tender.bankAccountName ? [tender.bankAccountName] : []),
           ],
-          // Only when it differs: on every line but a shop-borne card commission this would be the
-          // same number printed twice.
+          // Each only when it differs from the line: on any other tender they would be the same
+          // number printed two and three times.
           netAmount: tender.netAmount !== tender.lineAmount ? tender.netAmount : null,
+          // Gated on the instrument, not only on the figures. "Karta çekilecek" is a card fact, and
+          // a cash row is never the place to print one whatever the column happens to hold.
+          chargedAmount:
+            tender.tenderKind === 'CreditCard' && tender.chargedAmount !== tender.lineAmount
+              ? tender.chargedAmount
+              : null,
+          customerCommissionRate:
+            tender.commissionBearer === 'Customer' ? tender.commissionRate : null,
         })),
       },
     ];

@@ -43,7 +43,7 @@
         [class]="scanner.camera.active() ? 'text-primary' : 'text-muted-color hover:text-color!'"
         [dt]="noHoverFill"
         [attr.aria-label]="
-          t(scanner.camera.active() ? 'productMove.cameraStop' : 'productMove.cameraStart')
+          t(scanner.camera.active() ? 'camera.stop' : 'camera.start')
         "
         (click)="scanner.camera.toggle()"
       >

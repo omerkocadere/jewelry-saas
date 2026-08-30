@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import type { DisplayCurrency, ProductDto } from '@core/api/models';
+import type { DisplayCurrency, ProductDto, ScanCodeType } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { injectT } from '@core/i18n';
 import { injectScanner } from '@core/scanning';
@@ -159,6 +159,21 @@ export class ProductDetail {
    */
   private readonly currentCode = linkedSignal(() => this.shortCode());
 
+  /**
+   * How far a scanned code may be looked up, which this component alone straddles.
+   *
+   * <p>Standalone it <i>is</i> the printed label's route (`/p/{shortCode}`): whoever points a phone
+   * at a ring in a window has no session and no tenant, and the label resolving is the entire
+   * feature. That is the one place in the app that asks for `AnyTenant`.</p>
+   *
+   * <p>As a drawer it is a panel on the shop's own screens — the product list and the kiosk — where
+   * another tenant's piece is not an answer to anything and putting a stranger's catalogue on a
+   * staff screen is the whole thing the default exists to prevent.</p>
+   */
+  private readonly scanReach = computed<ScanCodeType>(() =>
+    this.drawerMode() ? 'OwnTenant' : 'AnyTenant',
+  );
+
   /** Writable copy of {@link productSeed}: any reload clears it so the id-backed resource takes over with
    *  fresh data (while a seed is present the resource stays idle, avoiding the duplicate initial fetch). */
   private readonly seed = linkedSignal(() => this.productSeed());
@@ -183,7 +198,9 @@ export class ProductDetail {
       return code ? { code } : undefined;
     },
     stream: ({ params }) =>
-      'id' in params ? this.client.getProductById(params.id) : this.client.scanProduct(params.code),
+      'id' in params
+        ? this.client.getProductById(params.id)
+        : this.client.scanProduct(params.code, { codeType: this.scanReach() }),
   });
 
   // Exposed reactive state from resource. Prefer the parent-supplied seed (already fetched); the resource

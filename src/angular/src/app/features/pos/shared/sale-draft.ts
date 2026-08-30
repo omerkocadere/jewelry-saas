@@ -1,13 +1,22 @@
-import { computed, signal, type Signal } from '@angular/core';
+import {
+  computed,
+  linkedSignal,
+  signal,
+  untracked,
+  type Signal,
+  type WritableSignal,
+} from '@angular/core';
 import type {
+  CommissionBearer,
   DisplayCurrency,
   SaleItemInput,
   SaleTenderInput,
   SettlementUnit,
   TenderKind,
   ValuableKind,
+  VaultSummaryDto,
 } from '@core/api/models';
-import { kindIcon, kindTone, type ValuableRef } from '@shared/valuables/valuable';
+import { isPricedAtPar, kindIcon, kindTone, type ValuableRef } from '@shared/valuables/valuable';
 
 /**
  * One line in the basket, plus the label the screen prints for it.
@@ -21,6 +30,17 @@ export interface DraftItem extends SaleItemInput {
 
 export interface DraftTender extends SaleTenderInput {
   readonly label: string;
+
+  /**
+   * What to call the account this line settles into — "Garanti TL". Null on anything the drawer
+   * takes physically.
+   *
+   * <p>Carried for the same reason {@link DraftItem.label} is: the basket would otherwise have to
+   * resolve an id against a list it does not own, on every render, and print nothing until that list
+   * arrived. Display only — the fiş is written from `bankAccountId`, and `toTenderInput` in
+   * `pos-screen` leaves this behind before the command is posted.</p>
+   */
+  readonly bankAccountLabel: string | null;
 }
 
 /**
@@ -36,7 +56,20 @@ export interface DraftTender extends SaleTenderInput {
  * produced would be worse than one that showed nothing.</p>
  */
 export class SaleDraft {
-  readonly vaultId = signal<number | null>(null);
+  /**
+   * The drawer this fiş is sold out of.
+   *
+   * <p>A `linkedSignal` on the vault list, not a plain signal an effect fills in: a seller with one
+   * drawer should never have to pick it, and one with several should get the first as a starting
+   * point they can change. That is exactly the "default from a source, stay writable" shape
+   * `linkedSignal` exists for, rather than a signal an effect reaches into from outside.</p>
+   *
+   * <p>The `previous` branch is what an effect-based fill could not give: a vault picked once stays
+   * picked even while the list reloads (a rename, a balance change), and only snaps back to the
+   * first drawer if the one that was chosen is no longer in the list at all — closed, or the seller
+   * lost access to it mid-sale.</p>
+   */
+  readonly vaultId: WritableSignal<number | null>;
   readonly customerId = signal<number | null>(null);
 
   /**
@@ -65,14 +98,25 @@ export class SaleDraft {
    */
   readonly currency: Signal<DisplayCurrency>;
 
-  constructor(currency: Signal<DisplayCurrency>) {
+  constructor(currency: Signal<DisplayCurrency>, vaults: () => readonly VaultSummaryDto[]) {
     this.currency = currency;
+
+    this.vaultId = linkedSignal<readonly VaultSummaryDto[], number | null>({
+      source: vaults,
+      computation: (list, previous) =>
+        previous?.value != null && list.some((v) => v.id === previous.value)
+          ? previous.value
+          : (list[0]?.id ?? null),
+    });
   }
 
   readonly items = signal<DraftItem[]>([]);
   readonly tenders = signal<DraftTender[]>([]);
 
   readonly itemsTotal = computed(() => sum(this.items().map(lineTotal)));
+  // A tender settles the fiş at the figure the seller typed, on a card as much as on cash — the
+  // commission decides what the terminal is charged and what the bank deposits, never this. Mirrors
+  // `SaleDocumentTender.LineAmount`, or the screen would argue with the document it produced.
   readonly tendersTotal = computed(() => sum(this.tenders().map(lineTotal)));
 
   /** Positive: the customer owes. Negative: the shop owes. Mirrors `SaleTotals`. */
@@ -97,11 +141,11 @@ export class SaleDraft {
   );
 
   addItem(item: DraftItem): void {
-    this.items.update((lines) => [...lines, item]);
+    this.items.update((lines) => coalesce([...lines, item]));
   }
 
   addTender(tender: DraftTender): void {
-    this.tenders.update((lines) => [...lines, tender]);
+    this.tenders.update((lines) => coalesce([...lines, tender], foldableTender));
   }
 
   removeItem(index: number): void {
@@ -110,6 +154,27 @@ export class SaleDraft {
 
   removeTender(index: number): void {
     this.tenders.update((lines) => lines.filter((_, i) => i !== index));
+  }
+
+  /**
+   * Replaces one row in place, keeping its position in the basket.
+   *
+   * <p>By index rather than by identity, and the whole line rather than a patch: a row is what the
+   * dialog that built it emitted, so re-editing it emits the same shape again. Splicing at the same
+   * index is what keeps the basket in the order the seller filled it — appending the edited row
+   * would shuffle the list under their thumb every time they corrected a price.</p>
+   */
+  updateItem(index: number, item: DraftItem): void {
+    this.items.update((lines) => coalesce(lines.map((line, i) => (i === index ? item : line))));
+  }
+
+  updateTender(index: number, tender: DraftTender): void {
+    this.tenders.update((lines) =>
+      coalesce(
+        lines.map((line, i) => (i === index ? tender : line)),
+        foldableTender,
+      ),
+    );
   }
 
   /** True when this exact product is already in the basket — one row is one physical piece. */
@@ -126,6 +191,85 @@ export class SaleDraft {
     this.items.set([]);
     this.tenders.set([]);
   }
+}
+
+/**
+ * Folds rows that differ in nothing but quantity into the first of them.
+ *
+ * <p>A seller takes 772 lira, then a moment later the last lira of change: that is one payment of 773
+ * and the basket said so twice. Both baskets run through this, because they are mirror images and a
+ * rule that tidied only one of them would be the reason they stopped looking alike.</p>
+ *
+ * <p><b>Only quantity may differ — every other field is compared.</b> Not a hand-written key of the
+ * fields that seemed to matter: this file already carries the scar from that shape (see
+ * {@link TENDER_SUBSTANCE}), and the next field added to `SaleTenderInput` would simply be left out
+ * of the comparison, silently swallowing a three-instalment card line into a six-instalment one.
+ * Written this way a new field narrows the fold on its own.</p>
+ *
+ * <p>That is also why prices are never blended. Ten grams of hurda at 4.000 and five at 4.100 stay two
+ * rows: folding them would have to invent an average unit price the seller never typed and cannot
+ * recognise. Two rows the seller can read beat one row they have to trust.</p>
+ *
+ * <p><b>Barcoded pieces never fold</b>, because `productId` is one of the fields compared — and one
+ * piece cannot be in the basket twice anyway ({@link SaleDraft.hasProduct}). It matters that both are
+ * true: {@link lineTotal} ignores a product row's quantity, so a fold there would double the count and
+ * leave the money where it was.</p>
+ *
+ * <p>The survivor keeps the earlier row's position, on {@link SaleDraft.updateItem}'s reasoning — the
+ * basket stays in the order the seller filled it.</p>
+ */
+function coalesce<T extends { quantity: number }>(
+  lines: readonly T[],
+  mayFold: (line: T) => boolean = () => true,
+): T[] {
+  const folded: T[] = [];
+
+  for (const line of lines) {
+    const twin = mayFold(line)
+      ? folded.findIndex((kept) => mayFold(kept) && differsOnlyInQuantity(kept, line))
+      : -1;
+
+    if (twin === -1) folded.push(line);
+    else folded[twin] = { ...folded[twin], quantity: round(folded[twin].quantity + line.quantity) };
+  }
+
+  return folded;
+}
+
+/**
+ * Whether a takings row may be folded into an identical one.
+ *
+ * <p><b>Only what the drawer takes physically.</b> A card slip and a wire each have a counterpart
+ * outside the fiş — a line on the bank's own statement — and two identical ones are two of those. A
+ * customer paying 50.000 in two 25.000 swipes because the card will not take it in one go is an
+ * ordinary afternoon here, and folding them makes the per-bank breakdown report a single transaction
+ * where the bank reports two. That breakdown exists to be checked against the statement, so a fold
+ * defeats the one thing it is for; the instalment note compounds it by printing a monthly figure for
+ * a run nobody was ever charged.</p>
+ *
+ * <p>Cash and metal have no such counterpart — 772 lira and then the last lira of change really is
+ * one payment of 773 — which is what folding was added for and still does.</p>
+ */
+function foldableTender(line: DraftTender): boolean {
+  return !isPaymentRail(line.tenderKind);
+}
+
+/**
+ * Structural equality over every field but `quantity`, taking the union of both rows' keys so a field
+ * present on one and absent on the other counts as a difference rather than as a match.
+ */
+function differsOnlyInQuantity<T>(kept: T, incoming: T): boolean {
+  const a = kept as Record<string, unknown>;
+  const b = incoming as Record<string, unknown>;
+  const fields = new Set([...Object.keys(a), ...Object.keys(b)]);
+
+  fields.delete('quantity');
+
+  for (const field of fields) {
+    if (a[field] !== b[field]) return false;
+  }
+
+  return true;
 }
 
 /**
@@ -181,6 +325,39 @@ export function lineTotal(line: {
  */
 export function lineTotalOf(quantity: number | null, unitPrice: number | null): number {
   return quantity !== null && unitPrice !== null ? round(quantity * unitPrice) : 0;
+}
+
+/**
+ * The outstanding amount, but only where it is the number the quantity box is actually asking for.
+ *
+ * <p>A money line's quantity <i>is</i> an amount of money and its unit price is the rate, so the
+ * residual belongs in the quantity box — and only while the line is denominated in the document's own
+ * money. On a dollar line against a lira fiş the same figure is a fortyfold error; on a gram of scrap
+ * it is a weight.</p>
+ *
+ * <p><b><code>suggested</code> is taken as a getter and read {@link untracked}, and that is
+ * load-bearing.</b> A `linkedSignal`'s computation subscribes to whatever it reads, so a tracked read
+ * of the residual would re-seed the dialog — clearing the karat and the price the seller had already
+ * chosen — every time a line landed in either basket. The suggestion is what was outstanding when the
+ * dialog opened, which is the moment it means anything. Passing the value instead of the getter would
+ * put that read back at the call site, which is where it was tracked before and where both dialogs
+ * had their own copy of this paragraph to keep in step.</p>
+ *
+ * <p>The other arguments are read by the caller on purpose: the kind and the document currency
+ * <i>should</i> re-seed the box when they change, and they are what the dialog's own `source` already
+ * watches.</p>
+ */
+export function seededQuantity(
+  kind: ValuableKind,
+  lineCurrency: SettlementUnit,
+  documentCurrency: DisplayCurrency,
+  suggested: () => number | null,
+): number | null {
+  if (!isPricedAtPar(kind, lineCurrency, documentCurrency)) return null;
+
+  const outstanding = untracked(suggested);
+
+  return outstanding !== null && outstanding > 0 ? outstanding : null;
 }
 
 function sum(values: number[]): number {
@@ -261,6 +438,70 @@ export function round(value: number): number {
  */
 export function fineGramsOf(money: number, gramRate: number): number {
   return roundHalfAwayFromZero(money / gramRate, 3);
+}
+
+/**
+ * The two figures a card line has that its amount does not state: what the terminal must be charged,
+ * and what the shop is left with once the bank has taken its cut.
+ *
+ * <p>The line amount is neither of them, and which one it happens to equal depends on who bears the
+ * commission — the whole reason both are computed here rather than left to a reader doing percentages
+ * in their head at the counter.</p>
+ *
+ * <table>
+ *   <tr><th>Bearer</th><th>Charged</th><th>Shop keeps</th></tr>
+ *   <tr><td>Store</td><td>the line</td><td>line × (1 − rate)</td></tr>
+ *   <tr><td>Customer</td><td>line ÷ (1 − rate)</td><td>the line</td></tr>
+ * </table>
+ *
+ * <p>The grossing-up is {@link grossUp}, which is where the reason it divides is written down.</p>
+ *
+ * <p>Null when there is nothing to say: no rate, a zero rate, or no bearer named. Also null for a
+ * customer-borne 100%, which has no answer — no charge large enough exists — rather than an
+ * `Infinity` printed at a counter.</p>
+ */
+export function cardSettlement(
+  lineAmount: number,
+  commissionRate: number | null,
+  bearer: CommissionBearer | null,
+): CardSettlement | null {
+  if (commissionRate === null || commissionRate <= 0 || bearer === null) return null;
+
+  if (bearer === 'Store') {
+    return { charged: lineAmount, netToStore: round(lineAmount * (1 - commissionRate / 100)) };
+  }
+
+  const charged = grossUp(lineAmount, commissionRate);
+
+  return charged === null ? null : { charged, netToStore: lineAmount };
+}
+
+/**
+ * What has to be charged so that `amount` survives a `commissionRate` cut.
+ *
+ * <p><b>Grossing up divides; it does not multiply.</b> The bank takes its percentage of what was
+ * actually charged, so `amount × (1 + rate)` leaves the shop short by the commission on the commission
+ * — 62 kuruş on a 1.000 TL sale at 2,5%, every time. Division is the exact inverse of
+ * `SaleDocumentTender.SettleCard`, which is the arithmetic the fiş will be written with, and only it
+ * makes "müşteri öder" true.</p>
+ *
+ * <p>One function because both callers below need the same sentence to be true — stated twice it is a
+ * pair of divisions that can drift, and this is not arithmetic anyone re-derives correctly under a
+ * customer's gaze.</p>
+ *
+ * <p>Null at 100% and above, where no charge is large enough; the callers decide what to say instead.</p>
+ */
+function grossUp(amount: number, commissionRate: number): number | null {
+  const remaining = 1 - commissionRate / 100;
+
+  return remaining > 0 ? round(amount / remaining) : null;
+}
+
+export interface CardSettlement {
+  /** What to key into the terminal. */
+  readonly charged: number;
+  /** What the shop ends up with. Mirrors `SaleDocumentTender.NetAmount` exactly. */
+  readonly netToStore: number;
 }
 
 /** The buttons the tender basket offers, in the order the jeweler listed them on the call. */
@@ -360,7 +601,31 @@ export function allowsInstalments(kind: TenderKind): boolean {
   return kind === 'CreditCard';
 }
 
-/** True for the one tender that has to say which account it landed in. */
+/**
+ * True for a tender whose money reaches one of the shop's accounts rather than the drawer.
+ *
+ * <p>Card as well as havale, mirroring `TenderKindExtensions.RequiresBankAccount`. A card slip is
+ * settled by the acquirer into an account, and without naming it the shop cannot tie a day's POS
+ * takings to the statement that pays for them — nor can the counter know which terminal's
+ * commission sheet to read.</p>
+ *
+ * <p>The exact complement of "moves the drawer" today, and not by accident: money either arrives
+ * over the counter or it arrives at a bank.</p>
+ */
 export function requiresBankAccount(kind: TenderKind): boolean {
-  return kind === 'BankTransfer';
+  return kind === 'CreditCard' || kind === 'BankTransfer';
+}
+
+/**
+ * What each month costs on a run of instalments — the figure the customer asks for out loud.
+ *
+ * <p>Off the <b>charged</b> amount, never the line: on a customer-borne card the terminal was given
+ * more than the goods came to, and it is the charge that gets divided into months. Null on a single
+ * charge, where "1 × ₺1.000" is the total said twice.</p>
+ *
+ * <p>Deliberately not folded into {@link cardSettlement}: a 0% run over six months still has a
+ * monthly figure worth printing, and that function answers null as soon as there is no commission.</p>
+ */
+export function monthlyInstalmentOf(charged: number, instalments: number | null): number | null {
+  return instalments !== null && instalments > 1 ? round(charged / instalments) : null;
 }

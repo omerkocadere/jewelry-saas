@@ -56,6 +56,14 @@ public static class TenderKindExtensions
     public static bool MovesTheDrawer(this TenderKind kind) => kind != TenderKind.CreditCard && kind != TenderKind.BankTransfer;
 
     /// <summary>The substance this tender is made of, for the drawer movement and the balance row.</summary>
+    /// <remarks>
+    /// <b>Total on purpose — the money arms are spelled out, not defaulted.</b> This was
+    /// <c>_ =&gt; ValuableKind.Cash</c>, which meant a metal tender added to the enum mapped itself to
+    /// banknotes: the dialog would ask which currency a silver ingot was in and the metal would land
+    /// in the wrong drawer, with nothing failing to compile and nothing failing at runtime. The
+    /// Angular twin (<c>TENDER_SUBSTANCE</c> in <c>sale-draft.ts</c>) was rewritten as a total record
+    /// after exactly that; this is the same fix on this side of the wire.
+    /// </remarks>
     public static ValuableKind ToValuableKind(this TenderKind kind) =>
         kind switch
         {
@@ -64,12 +72,28 @@ public static class TenderKindExtensions
             TenderKind.GoldBar => ValuableKind.GoldBar,
             TenderKind.ScrapSilver => ValuableKind.ScrapSilver,
             TenderKind.SilverBar => ValuableKind.SilverBar,
-            _ => ValuableKind.Cash,
+            TenderKind.Cash or TenderKind.CreditCard or TenderKind.BankTransfer => ValuableKind.Cash,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(kind),
+                kind,
+                "This tender has no substance mapped. Say what it is made of before it can be taken."
+            ),
         };
 
     /// <summary>True for the one tender that can be split over months.</summary>
     public static bool AllowsInstalments(this TenderKind kind) => kind == TenderKind.CreditCard;
 
-    /// <summary>True for the one tender that has to say which of the shop's accounts it landed in.</summary>
-    public static bool RequiresBankAccount(this TenderKind kind) => kind == TenderKind.BankTransfer;
+    /// <summary>True for a tender whose money reaches one of the shop's accounts rather than the drawer.</summary>
+    /// <remarks>
+    /// <para>Card as well as havale. A card slip is settled by the acquirer into an account, and
+    /// without naming it the shop cannot reconcile a day's POS takings against the statement that
+    /// pays for them — "which of my three terminals took the 180 bin" had no answer in the system.
+    /// The column and its foreign key were always there; only the question was missing.</para>
+    ///
+    /// <para>This is the exact complement of <see cref="MovesTheDrawer"/> today, and that is not a
+    /// coincidence: money either arrives over the counter or it arrives at a bank. It is written out
+    /// rather than derived from it, so a tender that is one day neither has to say so itself.</para>
+    /// </remarks>
+    public static bool RequiresBankAccount(this TenderKind kind) =>
+        kind is TenderKind.CreditCard or TenderKind.BankTransfer;
 }
