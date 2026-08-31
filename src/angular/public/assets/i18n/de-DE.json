@@ -389,6 +389,7 @@
   "common.filterMinLength": "Bitte mindestens {{min}} Zeichen eingeben",
   "common.filters": "Filter",
   "common.gramUnit": "g",
+  "common.help": "Hilfe",
   "common.home": "Startseite",
   "common.image": "Bild",
   "common.loadMoreError": "Mehr konnte nicht geladen werden.",

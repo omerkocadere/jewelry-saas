@@ -1,0 +1,37 @@
+<!--
+  Icon-only at every width, with the name carried by `aria-label`. Never `hidden lg:inline` on the
+  text: PrimeNG reads icon-only from its own input and not from computed style, so a label hidden by a
+  class leaves the button padded for text that is not there.
+-->
+<button
+  pButton
+  type="button"
+  text
+  rounded
+  [attr.aria-label]="title()"
+  (click)="visible.set(true)"
+>
+  <i class="pi pi-question-circle" aria-hidden="true"></i>
+</button>
+
+<!--
+  Full width on a phone, capped once there is room — the same shape the AI Studio guide arrived at.
+  `appScrollBlocker` stops the page behind it scrolling under the reader's thumb.
+-->
+<p-drawer
+  appScrollBlocker
+  [(visible)]="visible"
+  position="right"
+  [header]="title()"
+  [blockScroll]="true"
+  styleClass="w-full sm:w-2xl"
+  [closeButtonProps]="closeButtonProps"
+>
+  <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
+
+  <!-- `leading-relaxed` here rather than on every section a host writes: this is prose, and the one
+       thing every guide has in common is that it is read rather than scanned. -->
+  <div class="flex flex-col gap-6 pb-4 leading-relaxed">
+    <ng-content />
+  </div>
+</p-drawer>

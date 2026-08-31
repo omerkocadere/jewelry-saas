@@ -30,6 +30,11 @@ export { AppDialog } from './dialog/dialog';
 // before and after: `main` 97.40 kB either way, initial total 343.39 kB → 345.34 kB transfer.
 // Two kilobytes for a shape every screen needs is the right trade — but it is not free, so do not
 // add a third export whose module pulls a library without measuring again.
+// The two help shapes. Neither adds anything to the barrel's static closure: `primeng/popover`
+// already arrives with ChartCard and `primeng/drawer` with `@core/ui`'s scroll blocker, both of
+// which are eager today. Measured as required by the note above, not assumed.
+export { Explain } from './explain/explain';
+export { GuideDrawer } from './guide-drawer/guide-drawer';
 export { EmptyState } from './empty-state/empty-state';
 export { LoadError } from './load-error/load-error';
 // Only pulls primeng/button, already in the barrel's closure.

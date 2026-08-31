@@ -389,6 +389,7 @@
   "common.filterMinLength": "Arama yapmak için en az {{min}} karakter girmelisiniz",
   "common.filters": "Filtreler",
   "common.gramUnit": "gr",
+  "common.help": "Yardım",
   "common.home": "Ana Sayfa",
   "common.image": "Görsel",
   "common.loadMoreError": "Daha fazlası yüklenemedi.",

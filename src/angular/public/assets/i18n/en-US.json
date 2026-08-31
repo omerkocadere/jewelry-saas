@@ -389,6 +389,7 @@
   "common.filterMinLength": "Please enter at least {{min}} characters to search",
   "common.filters": "Filters",
   "common.gramUnit": "g",
+  "common.help": "Help",
   "common.home": "Home",
   "common.image": "Image",
   "common.loadMoreError": "Couldn't load more.",
