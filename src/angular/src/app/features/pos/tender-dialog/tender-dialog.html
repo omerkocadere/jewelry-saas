@@ -114,6 +114,12 @@
                   />
                   <label for="tenderCommissionBearer">{{ t('sale.commissionBearerLabel') }}</label>
                 </p-floatlabel>
+                <!-- Beside the control, because the choice changes what the shop is left with and the
+                     label alone cannot say which way. -->
+                <p class="text-muted-color text-sm">
+                  {{ t('sale.commissionBearerHint')
+                  }}<app-explain key="sale.help.commissionBearer" />
+                </p>
                 <app-field-error
                   [field]="tenderForm.commissionBearer"
                   [label]="t('sale.commissionBearerLabel')"

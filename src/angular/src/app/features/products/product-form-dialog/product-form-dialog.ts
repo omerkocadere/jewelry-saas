@@ -48,7 +48,7 @@ import { ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { CURRENCY_OPTIONS, GramPipe } from '@shared/money';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
-import { AppDialog } from '@shared/ui';
+import { AppDialog, Explain } from '@shared/ui';
 import {
   deriveCostFromWorkmanship,
   deriveWorkmanshipFromCost,
@@ -123,21 +123,22 @@ const PRODUCT_API = {
   selector: 'app-product-form-dialog',
   imports: [
     AppDialog,
-    DecimalPipe,
-    GramPipe,
-    SIGNAL_FORM,
     Card,
     Checkbox,
+    DecimalPipe,
+    Explain,
     FloatLabel,
+    GramPipe,
     InputNumber,
     InputText,
     Message,
+    ProductImageUpload,
     ProgressBar,
     ProgressSpinner,
+    SIGNAL_FORM,
     Select,
     SelectButton,
     Textarea,
-    ProductImageUpload,
     UsageIndicator,
   ],
   templateUrl: './product-form-dialog.html',

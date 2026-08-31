@@ -126,18 +126,21 @@
 
       <!-- Pricing Mode -->
       <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-select
-            inputId="pricingMode"
-            [ariaLabel]="t('productForm.pricingMode')"
-            [options]="pricingModeOptions()"
-            optionLabel="label"
-            optionValue="value"
-            class="w-full"
-            [formField]="productForm.pricingMode"
-          />
-          <label for="pricingMode">{{ t('productForm.pricingMode') }}</label>
-        </p-floatlabel>
+        <div class="flex items-center gap-1">
+          <p-floatlabel variant="on" class="flex-1">
+            <p-select
+              inputId="pricingMode"
+              [ariaLabel]="t('productForm.pricingMode')"
+              [options]="pricingModeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              class="w-full"
+              [formField]="productForm.pricingMode"
+            />
+            <label for="pricingMode">{{ t('productForm.pricingMode') }}</label>
+          </p-floatlabel>
+          <app-explain key="productForm.help.pricingMode" />
+        </div>
         <app-field-error [field]="productForm.pricingMode" [label]="t('productForm.pricingMode')" />
       </div>
 
@@ -265,7 +268,8 @@
               <!-- Workmanship fee input -->
               <div class="flex-1 min-w-0 flex flex-col gap-1.5">
                 <label for="workmanship" class="text-xs font-semibold text-muted-color">
-                  {{ t('productForm.workmanship') }}
+                  {{ t('productForm.workmanship')
+                  }}<app-explain key="productForm.help.workmanship" />
                 </label>
                 <p-inputnumber
                   inputId="workmanship"
@@ -500,19 +504,22 @@
 
       <!-- Profit Margin -->
       <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-inputnumber
-            inputId="profitMargin"
-            [minFractionDigits]="0"
-            [maxFractionDigits]="2"
-            [step]="1"
-            prefix="%"
-            class="w-full"
-            [locale]="locale"
-            [formField]="productForm.profitMargin"
-          />
-          <label for="profitMargin">{{ t('productForm.profitMargin') }}</label>
-        </p-floatlabel>
+        <div class="flex items-center gap-1">
+          <p-floatlabel variant="on" class="flex-1">
+            <p-inputnumber
+              inputId="profitMargin"
+              [minFractionDigits]="0"
+              [maxFractionDigits]="2"
+              [step]="1"
+              prefix="%"
+              class="w-full"
+              [locale]="locale"
+              [formField]="productForm.profitMargin"
+            />
+            <label for="profitMargin">{{ t('productForm.profitMargin') }}</label>
+          </p-floatlabel>
+          <app-explain key="productForm.help.profitMargin" />
+        </div>
         <app-field-error
           [field]="productForm.profitMargin"
           [label]="t('productForm.profitMargin')"

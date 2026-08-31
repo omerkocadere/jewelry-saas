@@ -14,13 +14,21 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { form, max, maxLength, min } from '@angular/forms/signals';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import { CardCommissionsService } from '@core/api/card-commissions/card-commissions.service';
-import type { BankAccountDto, BankCardCommissionsDto, CommissionBearer, DisplayCurrency, PriceBasis, SettlementUnit, TenderKind } from '@core/api/models';
+import type {
+  BankAccountDto,
+  BankCardCommissionsDto,
+  CommissionBearer,
+  DisplayCurrency,
+  PriceBasis,
+  SettlementUnit,
+  TenderKind,
+} from '@core/api/models';
 import { MAX_COMMISSION_RATE, MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { valueOr } from '@core/utils/resource-value';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
-import { AppDialog } from '@shared/ui';
+import { AppDialog, Explain } from '@shared/ui';
 import {
   defaultPurity,
   needsCoin,
@@ -82,16 +90,17 @@ type CardStage = 'loading' | 'noTerminal' | 'chooseTerminal' | 'terms';
   selector: 'app-tender-dialog',
   imports: [
     AppDialog,
+    Explain,
     FloatLabel,
     InputNumber,
     Message,
+    SIGNAL_FORM,
     Select,
     SelectButton,
     SettlementPipe,
     Skeleton,
     ValuableLineFields,
     ValuablePicker,
-    SIGNAL_FORM,
   ],
   templateUrl: './tender-dialog.html',
 })
@@ -327,8 +336,7 @@ export class TenderDialog {
        * replace the 10.000 they agreed with a per-gram figure and call it a market price.
        */
       dirty: computed(
-        () =>
-          this.tenderForm.price().dirty() || this.isEditing() || this.draft().basis === 'Lot',
+        () => this.tenderForm.price().dirty() || this.isEditing() || this.draft().basis === 'Lot',
       ),
       set: (price) => this.draft.update((draft) => ({ ...draft, price })),
     },
