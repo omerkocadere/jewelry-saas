@@ -214,10 +214,26 @@ vocabulary, their buttons and their pricing:
   and the fill-while-untouched effect. It was written twice and the copies had drifted: only the sell
   dialog refreshed, so a tender left open was booked at the rate it opened on.
 
+**A line carries one price and says which figure it is.** `PriceBasis` is `PerUnit` or `Lot`, and
+`LinePricing.Of` derives the other two figures; the client sends the basis and the one number the
+seller typed, never both. Sending a rate and a total together would hand the server a contradiction to
+police — and no tolerance rule can do it, because under a gram the honest rounding runs the other way
+(384,62 over 0,10 g is 3.846,20, not 3.846,15).
+
+> **A `Lot` line's unit price is an explanation and does not multiply back.** 10.000 over 2,60 g is
+> 3.846,1538…, printed as 3.846,15; recomputing the total from it is what the basis exists to stop. It
+> put 9.999,99 on the fiş and moved the kuruş onto whichever line the basket filled next, so a cash
+> line entered as a round 2.000 was written as 2.000,01.
+
+The rule is stated twice — `Domain/Sales/LinePricing.cs` and `priceLine` in `sale-draft.ts` — because
+the basket prints its answer a second before the fiş writes its own. Both are pinned against the same
+figures, in `LinePricingTests` and `price-line.spec.ts`.
+
 What genuinely differs stays in the dialogs: the sell side bounds a line by what the drawer holds, the
 buy side carries instalments, whose commission it is, and which account a wire landed in. **Money in
 the document's own currency shows no unit price at all** — a lira against a lira has no rate, the field
-could only ever read 1,00, and being editable it could book 100 lira of cash as 105.
+could only ever read 1,00, and being editable it could book 100 lira of cash as 105. It has no basis
+either: there is nothing to choose between.
 
 **The sell side is gated three times, from one source.** `vaultStock(vault, basket)` answers "how much
 is left" for the kind buttons, the picker's coin and karat options and the `exceedsVaultStock`
