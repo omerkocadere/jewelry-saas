@@ -159,6 +159,20 @@ export function getMenuItems(
       description: t('nav.desc.salesSummary'),
       routerLink: '/sales/summary',
     },
+    // Beside the day summary rather than under Management: it answers the same question one step
+    // further on — what the day took, then what the day earned. Gated on the same predicate as the
+    // route's own `adminGuard`, or the row would show a seller a link that bounces them to /home.
+    ...(session.isTenantAdmin()
+      ? [
+          {
+            id: 'sales-profit',
+            label: t('nav.profitReport'),
+            icon: 'pi pi-chart-line',
+            description: t('nav.desc.profitReport'),
+            routerLink: '/sales/profit',
+          },
+        ]
+      : []),
     {
       id: 'customers',
       label: t('nav.customers'),
