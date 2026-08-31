@@ -1,0 +1,103 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('vaultPosition.updateCostTitle')"
+  [busy]="resetForm().submitting()"
+  submitFor="vaultCostResetForm"
+  [submitLabel]="t('common.confirm')"
+  width="max-w-lg"
+>
+  <!--
+    Nothing renders until a row is chosen. The dialog stays mounted so its closing animation has
+    content to play out, but `p-inputnumber` in `mode="currency"` builds its parser on init and
+    `Intl.NumberFormat` throws outright on a missing currency code — which is exactly what an
+    always-mounted dialog hands it before the position has loaded.
+  -->
+  @if (row(); as row) {
+    <form id="vaultCostResetForm" [formRoot]="resetForm" class="mt-2 flex flex-col gap-4">
+      <!-- What is being re-based, and how much of it. Without the quantity the figure below has no
+           scale, and the whole dialog is about a figure times a quantity. -->
+      <p class="text-muted-color text-sm">
+        {{ label() }} · {{ t('vaultPosition.held') }}
+        <span class="tabular-nums">{{ row.quantity }}</span>
+      </p>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-inputnumber
+            [locale]="locale"
+            inputId="unitCost"
+            [formField]="resetForm.unitCost"
+            mode="currency"
+            [currency]="currency()"
+            currencyDisplay="narrowSymbol"
+            [minFractionDigits]="2"
+            [maxFractionDigits]="2"
+            [min]="0"
+            fluid
+            inputStyleClass="font-semibold tabular-nums"
+          />
+          <label for="unitCost">
+            {{ isCash() ? t('vaultPosition.entryRate') : t('vaultPosition.unitCost') }}
+          </label>
+        </p-floatlabel>
+
+        <!-- The most common intent, one tap: mark the holding to today's market, which zeroes the
+           unrealised gain and starts the next period clean. Absent when nothing quotes the valuable —
+           a button that cannot know the answer should not be offered. -->
+        @if (marketUnit(); as market) {
+          <button
+            type="button"
+            class="text-primary-500 hover:text-primary-600 cursor-pointer self-start text-sm underline underline-offset-2"
+            (click)="useMarket()"
+          >
+            {{ t('vaultPosition.useMarket') }} ({{ market | settlement: currency() }})
+          </button>
+        }
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="resetReason" [formField]="resetForm.reason" fluid />
+          <label for="resetReason">{{ t('vaultPosition.reason') }}</label>
+        </p-floatlabel>
+        <p class="text-muted-color text-sm">{{ t('vaultPosition.reasonHint') }}</p>
+      </div>
+
+      <!--
+      The sentence this dialog exists for, and the reason the button sits below it rather than beside
+      the field. Raising a basis banks unrealised gain; lowering it books a loss. Either way the
+      figure lands in the shop's realised profit, and it must not be possible to do that without
+      having read how much.
+    -->
+      <!-- The first declaration settles nothing, so there is nothing to warn about — but silence
+           would read as "this books something we are not telling you about". -->
+      @if (isOpening()) {
+        <p-message severity="info" styleClass="w-full">
+          <span class="text-sm">{{ t('vaultPosition.openingNote') }}</span>
+        </p-message>
+      }
+
+      @if (difference(); as difference) {
+        <p-message [severity]="difference < 0 ? 'error' : 'warn'" styleClass="w-full">
+          <span class="text-sm">
+            {{ difference < 0 ? t('vaultPosition.willBookLoss') : t('vaultPosition.willBookGain') }}
+            <span class="font-semibold tabular-nums">
+              {{ difference | fineGram: true }} {{ t('sale.hasShort') }}
+            </span>
+            @if (differenceMoney(); as money) {
+              <span class="tabular-nums">({{ money | settlement: currency() }})</span>
+            }
+          </span>
+        </p-message>
+      }
+
+      <!-- Not a block: closing two short periods in a row is a legitimate thing to do. It is a sentence,
+         shown at the only moment it could change anyone's mind. -->
+      @if (recentlyReset()) {
+        <p-message severity="secondary" styleClass="w-full">
+          <span class="text-sm">{{ t('vaultPosition.recentlyReset') }}</span>
+        </p-message>
+      }
+    </form>
+  }
+</app-dialog>

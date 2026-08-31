@@ -1,0 +1,171 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import type { ValuableRefDto, VaultPositionRowDto } from '@core/api/models';
+import { VaultsService } from '@core/api/vaults/vaults.service';
+import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
+import { valueOr } from '@core/utils/resource-value';
+import { FineGramPipe, SettlementPipe } from '@shared/money';
+import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
+import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
+import { ButtonDirective } from 'primeng/button';
+import { Message } from 'primeng/message';
+import { Skeleton } from 'primeng/skeleton';
+import { VaultCostResetDialog } from '../vault-cost-reset-dialog/vault-cost-reset-dialog';
+
+/**
+ * ⭐ "Kasamda ne var, kaça mal oldu, bugün satsam ne kazanırım."
+ *
+ * <p><b>Every figure is in has, and that is what makes them comparable.</b> Metal held in fine gold
+ * does not change value when gold moves — 1,521 g is 1,521 g whatever a gram costs today. Cash does:
+ * 120.000 ₺ was 17,391 has when it came in and is 15,789 has once gold rises, and the shop lost that
+ * by holding money instead of metal. Putting both on one scale is the only way a jeweler can see
+ * which of the two happened.</p>
+ *
+ * <p><b>Across every drawer, never one.</b> Cost belongs to the shop; quantity belongs to a çekmece.
+ * Carrying gold from the depo to the counter would otherwise read as the counter buying it.</p>
+ *
+ * <p><b>An incomplete row says so rather than printing a plausible number.</b> Three separate things
+ * make a figure untrustworthy — no cost was ever declared, a movement went unsealed during a feed
+ * outage, or the replay disagrees with the drawer's own balance — and the server states all three.
+ * A screen that showed the number anyway would be wrong in the one way nobody notices.</p>
+ *
+ * <p>375 px first: one card per valuable, stacking, each carrying its own figures and its own way in
+ * to a cost update. No table — a position is a handful of unlike rows (grams, pieces, lira) and a
+ * table of them needs a column per unit.</p>
+ */
+@Component({
+  selector: 'app-vault-position',
+  imports: [
+    ButtonDirective,
+    Message,
+    Skeleton,
+    FineGramPipe,
+    SettlementPipe,
+    EmptyState,
+    Explain,
+    GuideDrawer,
+    LoadError,
+    PageHeader,
+    VaultCostResetDialog,
+  ],
+  templateUrl: './vault-position.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class VaultPosition {
+  private readonly api = inject(VaultsService);
+  private readonly namer = inject(ValuableNamer);
+  protected readonly t = injectT();
+
+  // Injected but not read here: the cards name their coins through `ValuableNamer`, and the catalog
+  // has to be in flight before the first card paints or every coin row renders as "unknown" and
+  // then flips.
+  private readonly catalog = inject(GoldCoinCatalog);
+
+  // Toast suppressed: the template shows a failure inline, and without this the same failure hits
+  // the user twice.
+  private readonly resource = rxResource({
+    params: () => ({}),
+    stream: () => this.api.getPosition(suppressErrors()),
+  });
+
+  // `valueOr`, never `value() ?? null`: in Angular 22 `value()` THROWS while the resource is in an
+  // error state, so the fallback never runs and the throw aborts change detection — the screen freezes
+  // on its skeleton and the error panel never renders. Hoisted to a field because it builds a
+  // computed, and calling it inside another one would rebuild it on every evaluation.
+  protected readonly position = valueOr(this.resource, null);
+
+  protected readonly rows = computed(() => this.position()?.rows ?? []);
+  protected readonly totals = computed(() => this.position()?.totals ?? null);
+  protected readonly pureGoldRate = computed(() => this.position()?.pureGoldRate ?? null);
+  protected readonly currency = computed(() => this.position()?.currency);
+
+  protected readonly isLoading = computed(() => this.resource.isLoading() || this.catalog.isLoading());
+  protected readonly isError = computed(() => this.resource.status() === 'error');
+  protected readonly isEmpty = computed(
+    () => !this.isLoading() && !this.isError() && this.rows().length === 0,
+  );
+
+  protected reload(): void {
+    this.resource.reload();
+  }
+
+  // ── Naming a row ─────────────────────────────────────────────────────
+
+  /** The four columns back into the shape the namer and the command both take. */
+  protected asset(row: VaultPositionRowDto): ValuableRefDto {
+    return {
+      assetKey: row.assetKey,
+      kind: row.kind,
+      currency: row.currency,
+      purity: row.purity,
+      goldCoinId: row.goldCoinId,
+    };
+  }
+
+  protected label(row: VaultPositionRowDto): string {
+    return this.namer.label(this.asset(row));
+  }
+
+  protected quantity(row: VaultPositionRowDto): string {
+    return this.namer.quantity(this.asset(row), row.quantity);
+  }
+
+  /**
+   * What one unit cost, in money — the figure a jeweler actually quotes.
+   *
+   * <p><b>Cash is asked the other way round.</b> "₺1 cost me 0,000145 has" is unreadable; the same
+   * fact stated as an entry rate — "the lira in this drawer came in at 6.900 a gram" — is the number
+   * they negotiated at and the one they compare against today's. Every other valuable is a price per
+   * gram or per piece, which is how it was bought.</p>
+   *
+   * <p>Null while there is no rate to convert with, or while nothing has been declared: a unit cost
+   * of zero would read as metal acquired for free.</p>
+   */
+  protected unitCost(row: VaultPositionRowDto): { label: string; value: number } | null {
+    const rate = this.pureGoldRate();
+
+    if (rate === null || row.pureGoldCost <= 0 || row.quantity <= 0) return null;
+
+    return row.kind === 'Cash'
+      ? { label: this.t('vaultPosition.entryRate'), value: row.quantity / row.pureGoldCost }
+      : { label: this.t('vaultPosition.unitCost'), value: row.unitCostPureGold * rate };
+  }
+
+  /**
+   * Why a row's figures cannot be read at face value, in the order a jeweler can act on.
+   *
+   * <p>"Never costed" comes first because it is the one they fix themselves, with the button on the
+   * same card. A reconciliation failure is last and is a bug, not a task.</p>
+   */
+  protected warnings(row: VaultPositionRowDto): string[] {
+    const messages: string[] = [];
+
+    if (!row.isAnchored) messages.push(this.t('vaultPosition.warn.noAnchor'));
+
+    if (row.unsealedMovementCount > 0) {
+      messages.push(
+        this.t('vaultPosition.warn.unsealed', { count: row.unsealedMovementCount }),
+      );
+    }
+
+    if (!row.reconcilesWithLedger) messages.push(this.t('vaultPosition.warn.unreconciled'));
+
+    return messages;
+  }
+
+  // ── Re-basing one valuable ───────────────────────────────────────────
+
+  // The row stays set while the dialog animates out, so its fields do not blank mid-transition.
+  protected readonly resetTarget = signal<VaultPositionRowDto | null>(null);
+  protected readonly resetVisible = signal(false);
+
+  protected openReset(row: VaultPositionRowDto): void {
+    this.resetTarget.set(row);
+    this.resetVisible.set(true);
+  }
+
+  protected onReset(): void {
+    this.resource.reload();
+  }
+}

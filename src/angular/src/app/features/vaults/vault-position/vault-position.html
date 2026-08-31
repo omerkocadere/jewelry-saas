@@ -1,0 +1,223 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('vaultPosition.title')"
+    [subtitle]="t('vaultPosition.subtitle')"
+  >
+    <ng-template #actions>
+      <app-guide-drawer [title]="t('vaultPosition.guide.title')">
+        <p class="text-color font-medium">{{ t('vaultPosition.guide.intro') }}</p>
+
+        <!-- Cost first: every other figure on the screen is measured against it, and it is the one a
+             jeweler has never been shown before. -->
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.costTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultPosition.guide.costBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.unrealizedTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultPosition.guide.unrealizedBody') }}</p>
+        </section>
+
+        <!-- The distinction the whole screen exists for. Without it a jeweler reads a rising gold
+             price as a good month at the counter. -->
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.twoProfitsTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultPosition.guide.twoProfitsBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.resetTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultPosition.guide.resetBody') }}</p>
+        </section>
+      </app-guide-drawer>
+    </ng-template>
+  </app-page-header>
+
+  @if (isError()) {
+    <app-load-error [message]="t('vaultPosition.loadError')" (retry)="reload()" />
+  }
+
+  @if (isLoading()) {
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      @for (i of [1, 2]; track i) {
+        <p-skeleton height="11rem" />
+      }
+    </div>
+  }
+
+  @if (isEmpty()) {
+    <app-empty-state framed icon="pi pi-inbox" [message]="t('vaultPosition.none')" />
+  }
+
+  @if (totals(); as totals) {
+    <!-- The shop's one line. Two columns at 375 px, because four numbers each on their own row is a
+         screen the jeweler has to scroll to compare — and comparing is the entire point. -->
+    <section
+      class="bg-content border-surface rounded-border grid grid-cols-2 gap-4 border p-4 xl:grid-cols-4"
+      [attr.aria-label]="t('vaultPosition.totals')"
+    >
+      <div class="flex flex-col gap-1">
+        <span class="text-muted-color text-sm">
+          {{ t('vaultPosition.totalCost') }}<app-explain key="vaultPosition.help.cost" />
+        </span>
+        <span class="text-lg font-semibold tabular-nums">
+          {{ totals.pureGoldCost | fineGram }} {{ t('sale.hasShort') }}
+        </span>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <span class="text-muted-color text-sm">{{ t('vaultPosition.totalMarket') }}</span>
+        <span class="text-lg font-semibold tabular-nums">
+          @if (totals.marketPureGold !== null) {
+            {{ totals.marketPureGold | fineGram }} {{ t('sale.hasShort') }}
+          } @else {
+            —
+          }
+        </span>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <span class="text-muted-color text-sm">
+          {{ t('vaultPosition.unrealized') }}<app-explain key="vaultPosition.help.unrealized" />
+        </span>
+        <span
+          class="text-lg font-semibold tabular-nums"
+          [class.text-accent-success]="(totals.unrealizedPureGold ?? 0) > 0"
+          [class.text-muted-color]="(totals.unrealizedPureGold ?? 0) === 0"
+          [class.text-accent-error]="(totals.unrealizedPureGold ?? 0) < 0"
+        >
+          @if (totals.unrealizedPureGold !== null && totals.unrealizedPureGold !== undefined) {
+            {{ totals.unrealizedPureGold | fineGram: true }} {{ t('sale.hasShort') }}
+          } @else {
+            —
+          }
+        </span>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <span class="text-muted-color text-sm">
+          {{ t('vaultPosition.realized') }}<app-explain key="vaultPosition.help.realized" />
+        </span>
+        <span
+          class="text-lg font-semibold tabular-nums"
+          [class.text-accent-success]="totals.realizedPureGold > 0"
+          [class.text-muted-color]="totals.realizedPureGold === 0"
+          [class.text-accent-error]="totals.realizedPureGold < 0"
+        >
+          {{ totals.realizedPureGold | fineGram: true }} {{ t('sale.hasShort') }}
+        </span>
+      </div>
+    </section>
+
+    <!-- Stated once above the rows rather than repeated on each: when several valuables have never
+         been costed, the totals themselves are understated and that is the fact worth reading first. -->
+    @if (totals.unanchoredAssetCount > 0) {
+      <p-message severity="warn" styleClass="w-full">
+        {{ t('vaultPosition.warn.totalsIncomplete', { count: totals.unanchoredAssetCount }) }}
+      </p-message>
+    }
+
+    @if (totals.unreconciledAssetCount > 0) {
+      <p-message severity="error" styleClass="w-full">
+        {{ t('vaultPosition.warn.totalsUnreconciled', { count: totals.unreconciledAssetCount }) }}
+      </p-message>
+    }
+  }
+
+  <!-- One card per valuable. Single column on a phone; two once there is room — a position is a
+       handful of unlike rows and a table of them needs a column per unit. -->
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    @for (row of rows(); track row.assetKey) {
+      <section
+        class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4"
+        [attr.aria-label]="label(row)"
+      >
+        <header class="flex items-baseline justify-between gap-2">
+          <h2 class="truncate text-base font-semibold">{{ label(row) }}</h2>
+          <span class="text-muted-color shrink-0 text-sm tabular-nums">{{ quantity(row) }}</span>
+        </header>
+
+        <dl class="flex flex-col gap-1.5 text-sm">
+          <div class="flex items-baseline justify-between gap-3">
+            <dt class="text-muted-color">{{ t('vaultPosition.cost') }}</dt>
+            <dd class="tabular-nums">{{ row.pureGoldCost | fineGram }} {{ t('sale.hasShort') }}</dd>
+          </div>
+
+          @if (unitCost(row); as unit) {
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="text-muted-color">{{ unit.label }}</dt>
+              <dd class="tabular-nums">{{ unit.value | settlement: currency() }}</dd>
+            </div>
+          }
+
+          <div class="flex items-baseline justify-between gap-3">
+            <dt class="text-muted-color">{{ t('vaultPosition.market') }}</dt>
+            <dd class="tabular-nums">
+              @if (row.marketPureGold !== null) {
+                {{ row.marketPureGold | fineGram }} {{ t('sale.hasShort') }}
+              } @else {
+                {{ t('vaultPosition.noQuote') }}
+              }
+            </dd>
+          </div>
+
+          <!-- The row's own bottom line, set apart because it is the answer and the three above it
+               are the working. -->
+          <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-1.5">
+            <dt class="text-muted-color">{{ t('vaultPosition.unrealized') }}</dt>
+            <dd
+              class="font-medium tabular-nums"
+              [class.text-accent-success]="(row.unrealizedPureGold ?? 0) > 0"
+              [class.text-muted-color]="(row.unrealizedPureGold ?? 0) === 0"
+              [class.text-accent-error]="(row.unrealizedPureGold ?? 0) < 0"
+            >
+              @if (row.unrealizedPureGold !== null && row.unrealizedPureGold !== undefined) {
+                {{ row.unrealizedPureGold | fineGram: true }} {{ t('sale.hasShort') }}
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+
+          @if (row.realizedPureGold !== 0) {
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="text-muted-color">{{ t('vaultPosition.realized') }}</dt>
+              <dd
+                class="font-medium tabular-nums"
+                [class.text-accent-success]="row.realizedPureGold > 0"
+                [class.text-accent-error]="row.realizedPureGold < 0"
+              >
+                {{ row.realizedPureGold | fineGram: true }} {{ t('sale.hasShort') }}
+              </dd>
+            </div>
+          }
+        </dl>
+
+        @for (warning of warnings(row); track warning) {
+          <p-message severity="warn" styleClass="w-full">
+            <span class="text-sm">{{ warning }}</span>
+          </p-message>
+        }
+
+        <!-- `mt-auto` so the button sits at the foot of every card, and two cards side by side line
+             their buttons up however many warnings one of them carries. -->
+        <button pButton type="button" outlined size="small" class="mt-auto w-full" (click)="openReset(row)">
+          <i class="pi pi-pencil" aria-hidden="true"></i>
+          {{ t('vaultPosition.updateCost') }}
+        </button>
+      </section>
+    }
+  </div>
+</div>
+
+<!-- Always rendered; the dialog owns its own open state. Wrapping it in an `@if` on the row would
+     tear the content out from under the closing animation. -->
+<app-vault-cost-reset-dialog
+  [(visible)]="resetVisible"
+  [row]="resetTarget()"
+  [pureGoldRate]="pureGoldRate()"
+  [currency]="currency()"
+  [label]="resetTarget() ? label(resetTarget()!) : ''"
+  (saved)="onReset()"
+/>
