@@ -325,6 +325,14 @@ Every line is measured against what it should have been worth:
 The last row is the invariant: **how a sale was paid for never moves what the sale earned.** Metal
 taken in earns its own figure beside the sale's, never inside it.
 
+**A tender's profit is only half of what metal taken in will earn**, and the fiş books exactly that
+half: the discount negotiated against the shop's own book value. What is left — the gap between that
+book value and the metal's actual fine content — is the drawer's, and is earned when the metal leaves.
+The drawer therefore takes it in at `StandardAmount`, not at what was paid, or the fiş's half would be
+counted a second time.
+
+> For what the drawer does with it, see VAULT-CASH-SYSTEM.md § What the drawers cost.
+
 **`UncostedLineCount` rides on the document** so a line nothing quoted is reported rather than
 silently dropped — silence must never read as zero.
 

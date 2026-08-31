@@ -21,7 +21,7 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 
 ## Tags
 
-`Application/Common/CacheTags.cs` — **15 tags**, in file order.
+`Application/Common/CacheTags.cs` — **19 tags**, in file order.
 
 | Tag                      | Scope  | Notes                                          |
 | ------------------------ | ------ | ---------------------------------------------- |
@@ -32,7 +32,11 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 | `TenantCategorySettings` | Tenant |                                                |
 | `TenantReport`           | Tenant |                                                |
 | `SalesReport`            | Tenant | Split from `TenantReport` — see below          |
+| `ProfitReport`           | Tenant | Reads `SaleDocuments`, not `Products.Sold*`    |
+| `VaultPosition`          | Tenant | Replays the ledger; the only cached drawer figure |
 | `CustomerTags`           | Tenant |                                                |
+| `BankAccounts`           | Tenant | Read on every POS load                         |
+| `CardCommissions`        | Tenant | Read on every card line                        |
 | `Tenants`                | Global | SuperAdmin autocomplete · **manual**           |
 | `Dashboard`              | Global | SuperAdmin · 5 min · reader-only               |
 | `TenantSettings`         | Tenant |                                                |

@@ -144,6 +144,12 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
 - **`busy` means in flight and nothing else.** Validity and quota guards go in `submitDisabled`, which
   reaches only the submit; sharing one flag disables Cancel and traps the user.
 - Anything not that shape uses `<ng-template #dialogFooter>` — not `#footer`, which a `p-table` claims.
+- **Help is `<app-guide-drawer>` for a screen and `<app-explain>` for a figure — never `pTooltip`.**
+  A tooltip opens on hover, and the jeweler this app is built for is holding a phone, so the
+  explanation never appears on the screen that needs it most. The drawer answers "what is this screen
+  for" from the page header; the popover answers "what is this number" beside the number. Both take
+  their text from i18n keys, never from the call site, so a screen cannot ship a sentence one language
+  will never see.
 - **Every `p-drawer` takes `[blockScroll]="true"` and `appScrollBlocker`.** PrimeNG defaults
   `blockScroll` to **false**, so a drawer that omits it lets the page scroll under the open panel and
   nothing errors. The directive is not optional either: Dialog decides whether it may release the body

@@ -16,12 +16,13 @@ and the immutable history that explains what is in them.
 2. [Authorization is a row, not a claim](#authorization-is-a-row-not-a-claim)
 3. [The drawer's invariant](#the-drawers-invariant)
 4. [The Ledger](#the-ledger)
-5. [What totals and what does not](#what-totals-and-what-does-not)
-6. [Moving value between drawers](#moving-value-between-drawers)
-7. [Counting a drawer](#counting-a-drawer)
-8. [Worked Example](#worked-example)
-9. [Things that will bite](#things-that-will-bite)
-10. [Where things live](#where-things-live)
+5. [What the drawers cost](#what-the-drawers-cost)
+6. [What totals and what does not](#what-totals-and-what-does-not)
+7. [Moving value between drawers](#moving-value-between-drawers)
+8. [Counting a drawer](#counting-a-drawer)
+9. [Worked Example](#worked-example)
+10. [Things that will bite](#things-that-will-bite)
+11. [Where things live](#where-things-live)
 
 ---
 
@@ -134,25 +135,50 @@ the quantity the caller read is stale, and merging would invent metal.
 
 ## Every movement is stamped in has
 
-`VaultMovement.PureGoldRate` and `PureGoldValue` record the has gram rate when the value moved and what
-`Amount` came to at it. Stamped at write time because a rate cannot be recovered afterwards — the same
-reason `SaleDocument.CurrentAccountRate` exists.
+`VaultMovement` seals the has gram rate and two figures derived from it, at write time, because a rate
+cannot be recovered afterwards — the same reason `SaleDocument.CurrentAccountRate` exists.
 
-**It is what was paid, not what is inside.** On a hurda coming in it is the has the shop gave up, not
-the fine gold the metal carries — that is `PureMetal`'s answer and `VaultHoldings` already totals it.
+**The two figures differ, and confusing them is the trap.** `PureGoldValue` is what was **paid**, and
+never the fine gold the metal carries — that is `PureMetal`'s answer, which `VaultHoldings` totals.
+`CostBasisPureGold` is what a position measures against: the shop's **own** valuation rather than the
+money that changed hands, because scrap taken under its milyem has already booked that discount as
+tender profit on the fiş, and carrying the paid figure would earn it a second time when the metal
+leaves. It is meaningful only on the way in — nothing acquires a cost by leaving.
 
-**`VaultPosting` applies the stamp**, which is why it is an injected service rather than a static
-helper: it is the drawer's single writer, so a new movement type inherits the stamp without anyone
-deciding to.
+**`VaultPosting` applies the seal**, which is why it is an injected service rather than a static
+helper: it is the drawer's single writer, so a new movement type inherits the seal without anyone
+deciding to. Callers name which of three seals they mean with `MovementBasis`; a bare nullable rate
+could not tell "look one up" from "the original had none", and the second silently became the first.
 
-**A reversal carries the original movement's rate, never today's.** Stamping it at today's would book
-an exchange gain on a transaction that never took a position.
+**A reversal carries the original's seal, its absence included.** Today's rate would book an exchange
+gain on a transaction that, once cancelled, never took a position.
 
 Null when the movement has no `Amount` or no `ValuationCurrency`, and for any currency the feed carries
 no pair for.
 
-> **Not built:** the position valuation this data exists for. Its one open decision — FIFO against
-> weighted average — is deliberately still open; movement-level stamps leave both computable.
+---
+
+## What the drawers cost
+
+`VaultCostBasis` anchors one valuable's cost; `VaultPositionMath` replays the movements after it on a
+weighted average. Three rules decide every figure it produces:
+
+- **Per tenant, never per drawer.** Carrying metal from the depo to the çekmece is not trade, so
+  `TransferIn`/`TransferOut` leave the replay and the basis is held across every drawer. Per drawer,
+  the receiving side "buys" at today's rate while the sending side "sells". Quantity lives in a drawer;
+  cost belongs to the shop.
+- **A cancelled document is dropped whole, never replayed as two halves.** The sale relieves metal at
+  the average of that moment and the reversal puts it back with no record of what that average was — so
+  the drawer would balance while the average drifted, once per voided fiş. Any `SourceId` group
+  carrying a `Reversal` leaves the replay entirely.
+- **The first anchor books nothing.** Declaring what the shop already holds is an opening balance;
+  every later one books the difference as realised, signed. Absorbing it instead would let a good month
+  be erased by typing a bigger number, and nothing downstream would disagree.
+
+An anchor is append-only — superseding one is how a period closes, and the history is the only thing
+that explains where a period's profit went. The replay is reconciled against the drawers' own balances
+and reports the disagreement rather than a figure nobody can check. `VaultPositionReader` is the single
+implementation, shared by the report and the command that re-bases a cost.
 
 ---
 
@@ -290,9 +316,10 @@ adjusting by the older difference would undo that sale.
   back.** The control paints the figure the user typed while the model stays empty, so the button that
   reads it appears to do nothing. Any add-a-line control that is not a field of the surrounding form
   needs `[ngModelOptions]="{ standalone: true }"`.
-- **Nothing here is cached except the coin catalog** (`CacheTags.GoldCoins`). Every drawer figure
-  changes with each collection, sale and transfer, and one that is thirty seconds stale is one a seller
-  will act on.
+- **Drawer figures are not cached** — every one changes with each collection, sale and transfer, and
+  one thirty seconds stale is one a seller will act on. The two exceptions are the coin catalog
+  (`CacheTags.GoldCoins`) and the position report (`CacheTags.VaultPosition`), which replays history
+  rather than reading a balance and is read by an owner, not at the counter.
 
 ---
 
