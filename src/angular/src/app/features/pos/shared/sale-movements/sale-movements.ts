@@ -1,29 +1,30 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import type { SaleDocumentDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { Tag } from 'primeng/tag';
-import { toMovementRows } from '../movement-rows';
+import { toMovementRows, type MovementDirection } from '../movement-rows';
 
 /**
- * A fiş as the counter reads it back: one list of movements, each with its code, its amount and what
+ * One side of a fiş — what the drawer gave, or what it took — with what that side is worth and what
  * it earned.
  *
- * <p><b>One list, where the screen used to hold two baskets.</b> The old split existed to keep "what
- * left" apart from "what arrived", and that concern is right — it is just not what a column does. The
- * direction now travels on every row, three times over: in the two-letter code (AS is a sale, NG and
- * HG are receipts), in the arrow, and in the tone. What the split could never show is the thing this
- * screen is now for — that one fiş carries two independent sources of profit, the ring and the hurda,
- * and reading them off two separate cards means adding them up by eye.</p>
+ * <p><b>Two of these, never one.</b> A jeweler reads a fiş as two columns, and the document agrees:
+ * it stores <c>ItemsTotal</c> against <c>TendersTotal</c> and <c>ItemProfitPureGold</c> against
+ * <c>TenderProfitPureGold</c>. A single merged list was tried and flattened that; the reader then had
+ * to separate by eye the two things the shop reasons about apart — what selling made, and what buying
+ * made.</p>
  *
- * <p>The totals block below this component is untouched, so the residual is still derivable at a
- * glance: items total, tenders total, and the gap between them.</p>
+ * <p><b>Each side carries its own footer</b>, so neither total has to be reconstructed from the rows
+ * above it. The grand total lives once, below both, on the screen that owns them.</p>
  *
- * <p><b>The profit column never reaches paper.</b> This screen is also the printed fiş the customer
- * takes away, and what the shop made on their ring is not on it — `data-print="hide"` on the column,
- * on top of the server already withholding the figures from anyone who is not an admin.</p>
+ * <p>375 px first: the two sides stack, and inside each one a movement is a code, a name, an amount
+ * and — for the shop's own eyes — what it earned. One shape at every width, because it already fits
+ * the narrowest: the code and name take the room they need, the two figures stack in a fixed column
+ * on the right. No table anywhere — a table would push the page sideways on the screen the seller
+ * actually holds, and the widest thing on it is a product name that wraps perfectly well.</p>
  */
 @Component({
   selector: 'app-sale-movements',
@@ -32,52 +33,49 @@ import { toMovementRows } from '../movement-rows';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SaleMovements {
+  private readonly locale = inject(LOCALE_ID);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
 
   readonly sale = input.required<SaleDocumentDto>();
 
-  /**
-   * Whether the earnings column is drawn at all.
-   *
-   * <p>Bound rather than assumed from the payload being null: a fiş rung up during a rate outage has
-   * null profit on every line for an admin too, and that reads as "we could not work it out", not as
-   * "you may not look".</p>
-   */
+  /** `out` is what the drawer gave; `in` is what it took. Decides everything else on this card. */
+  readonly side = input.required<MovementDirection>();
+
+  /** Withheld from anyone the server withheld the figures from — never merely hidden here. */
   readonly showProfit = input(false);
 
   protected readonly rows = computed(() =>
-    toMovementRows(this.sale(), {
+    toMovementRows(this.sale(), this.side(), {
       currency: this.sale().currency,
+      pureGoldRate: this.sale().pureGoldRate ?? null,
+      locale: this.locale,
       namer: this.namer,
       t: this.t,
     }),
   );
 
-  /**
-   * Every source of profit on the fiş, added up — the figure the whole screen is for.
-   *
-   * <p>Folded from the rows rather than read off the document's own total so the strip and the list
-   * above it cannot disagree: whatever the rows show is what the sum shows.</p>
-   */
-  protected readonly totalProfit = computed(() =>
-    this.rows().reduce((sum, row) => sum + (row.profit ?? 0), 0),
+  protected readonly isOut = computed(() => this.side() === 'out');
+
+  protected readonly heading = computed(() =>
+    this.t(this.isOut() ? 'sale.itemsBasket' : 'sale.tendersBasket'),
   );
 
-  /** True when at least one row could be scored. Nothing to total otherwise, and no strip to draw. */
-  protected readonly hasProfit = computed(() => this.rows().some((row) => row.profit !== null));
-
-  /**
-   * The fiş was rung up with no gold rate, so nothing could be scored.
-   *
-   * <p>Said out loud rather than shown as 0,000, which reads as a sale that made nothing — the
-   * opposite of "we do not know". The sale itself was never in doubt: a price two parties agreed does
-   * not depend on a feed being up.</p>
-   */
-  protected readonly rateMissing = computed(
-    () => this.showProfit() && this.sale().pureGoldRate === null,
+  /** The side's money, straight off the document rather than re-added from the rows. */
+  protected readonly total = computed(() =>
+    this.isOut() ? this.sale().itemsTotal : this.sale().tendersTotal,
   );
 
-  /** Lines left out of the total because nothing quoted them. Zero is the ordinary case. */
-  protected readonly uncostedLines = computed(() => this.sale().uncostedLineCount);
+  /**
+   * What this side earned, or null when the fiş was written with no gold rate to measure against.
+   *
+   * <p>Null rather than zero: a fiş rung up during a feed outage earned something nobody can size,
+   * and printing 0,000 would say it earned nothing.</p>
+   */
+  protected readonly profit = computed(() => {
+    const sale = this.sale();
+    if (sale.pureGoldRate === null || sale.pureGoldRate === undefined) return null;
+
+    return this.isOut() ? sale.itemProfitPureGold : sale.tenderProfitPureGold;
+  });
 }

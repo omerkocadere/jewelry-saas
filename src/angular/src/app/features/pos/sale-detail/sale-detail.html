@@ -72,20 +72,44 @@
       </p-message>
     }
 
-    <app-sale-movements [sale]="s" [showProfit]="showsProfit()" />
+    <!-- The two sides of the counter, side by side from `lg:` and stacked on a phone. Each closes
+         with its own money and its own earnings; the pair below adds them once. -->
+    <div class="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+      <app-sale-movements [sale]="s" side="out" [showProfit]="showsProfit()" />
+      <app-sale-movements [sale]="s" side="in" [showProfit]="showsProfit()" />
+    </div>
 
-    <!-- The three numbers the whole document reduces to, plus the metal that actually moved. -->
+    @if (showsProfit() && s.pureGoldRate !== null) {
+      <section
+        data-print="hide"
+        class="bg-content border-surface rounded-border flex items-baseline justify-between gap-3 border p-4"
+      >
+        <div class="min-w-0">
+          <span class="font-medium">{{ t('sale.totalProfit') }}</span>
+          @if (s.uncostedLineCount > 0) {
+            <p class="text-muted-color text-sm">
+              {{ t('sale.uncostedLines', { count: s.uncostedLineCount }) }}
+            </p>
+          }
+        </div>
+        <span
+          class="shrink-0 text-2xl font-bold tabular-nums"
+          [class.text-accent-success]="s.totalProfitPureGold > 0"
+          [class.text-accent-error]="s.totalProfitPureGold < 0"
+        >
+          {{ s.totalProfitPureGold | fineGram: true }} {{ t('sale.hasShort') }}
+        </span>
+      </section>
+    } @else if (showsProfit()) {
+      <p data-print="hide" class="text-muted-color text-sm">
+        <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>{{ t('sale.noRateAtSale') }}
+      </p>
+    }
+
+    <!-- What is left between the two sides, and the metal that actually moved. The two side
+         totals are on the cards above; repeating them here printed the same pair twice. -->
     <section class="bg-content border-surface rounded-border flex flex-col gap-2 border p-4">
-      <div class="flex items-baseline justify-between gap-3 text-base">
-        <span class="text-muted-color">{{ t('sale.itemsTotal') }}</span>
-        <span class="tabular-nums">{{ s.itemsTotal | settlement: s.currency }}</span>
-      </div>
-      <div class="flex items-baseline justify-between gap-3 text-base">
-        <span class="text-muted-color">{{ t('sale.tendersTotal') }}</span>
-        <span class="tabular-nums">{{ s.tendersTotal | settlement: s.currency }}</span>
-      </div>
-
-      <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
+      <div class="flex items-baseline justify-between gap-3">
         <div class="min-w-0">
           <span class="font-medium">{{ t('sale.remaining') }}</span>
           <!-- In words, not only in colour: print drops the colour, and this is the number the

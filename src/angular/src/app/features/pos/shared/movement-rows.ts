@@ -6,6 +6,7 @@ import type {
   ValuableRefDto,
 } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
+import { formatFineGrams } from '@shared/money';
 import { isPricedAtPar, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
@@ -88,28 +89,63 @@ export interface MovementRow {
   readonly standardAmount: number | null;
   /** What the row earned, in grams of fine gold. Null for a caller who may not see it. */
   readonly profit: number | null;
+  /** Where that figure came from, already worded and formatted. Empty when nothing can be shown. */
+  readonly basis: readonly MovementBasis[];
+  /**
+   * What the ladder above means, when part of it is money the fiş deliberately does not book.
+   *
+   * <p>Its own field rather than a rung's aside: a shop that buys 14K at 570 milyem receives metal at
+   * 585, and that spread belongs to the gap between two rungs, not to either of them. Hung off a rung
+   * it printed between the figures and broke the one thing the ladder is for — three numbers on one
+   * scale, read down.</p>
+   */
+  readonly basisNote: string | null;
+}
+
+/**
+ * One rung of "where this row's earnings came from".
+ *
+ * <p>Worded and formatted here rather than in the template, for the same reason every other decision
+ * on a row is: the arithmetic behind a jeweler's profit is the part that has to be right, and a
+ * template that assembles it is a template nobody can test.</p>
+ */
+export interface MovementBasis {
+  readonly label: string;
+  readonly value: string;
 }
 
 /** What a fiş row needs from its screen before it can be drawn. */
 export interface MovementRowContext {
   /** The document's own money: what a rate is measured against, and what every total is printed in. */
   readonly currency: DisplayCurrency;
+  /** The fiş's sealed has gram rate, or null when it was written without one. No rate, no basis. */
+  readonly pureGoldRate: number | null;
+  readonly locale: string;
   readonly namer: ValuableNamer;
   readonly t: TranslateFn;
 }
 
 /**
- * Both baskets, folded into the one list the counter reads back.
+ * One side of the fiş, in the document's own order.
  *
- * <p>Items first, then tenders — the order the fiş was filled and the order the conversation went in:
- * what the customer took, then what they handed over. Not sorted by time, because lines carry none of
- * their own; the document's own order is the only order there is.</p>
+ * <p><b>The two sides are read apart, not folded together.</b> They were briefly one list, on the
+ * reasoning that a fiş's two sources of profit are easier to add up in one column — but the document
+ * itself keeps them apart (<c>ItemProfitPureGold</c> and <c>TenderProfitPureGold</c> are separate
+ * columns), and a screen that flattens a distinction its own data holds makes the reader rebuild it.
+ * Each side now carries its own money and its own earnings, which is the pair the shop actually
+ * reasons with: what selling made, and what buying made.</p>
+ *
+ * <p>Not sorted by time — lines carry none of their own; the document's order is the only order
+ * there is.</p>
  */
-export function toMovementRows(sale: SaleDocumentDto, context: MovementRowContext): MovementRow[] {
-  return [
-    ...sale.items.map((item) => itemRow(item, sale.currency, context)),
-    ...sale.tenders.map((tender) => tenderRow(tender, sale.currency, context)),
-  ];
+export function toMovementRows(
+  sale: SaleDocumentDto,
+  side: MovementDirection,
+  context: MovementRowContext,
+): MovementRow[] {
+  return side === 'out'
+    ? sale.items.map((item) => itemRow(item, sale.currency, context))
+    : sale.tenders.map((tender) => tenderRow(tender, sale.currency, context));
 }
 
 function itemRow(
@@ -144,7 +180,34 @@ function itemRow(
     customerCommissionRate: null,
     standardAmount: null,
     profit: item.profitPureGoldGrams ?? null,
+    basis: itemBasis(item, context),
+    basisNote: null,
   };
+}
+
+/**
+ * How a sold line's earnings were arrived at, on one scale: what it cost, what its label asked, and
+ * what it fetched. The profit printed beside the row is the third less the first.
+ *
+ * <p>Empty when the line was never costed — a piece with no workmanship on file, or a fiş written
+ * while the rate feed was down. Nothing is invented to fill the gap; the row simply does not explain
+ * itself, and the document says why elsewhere.</p>
+ */
+function itemBasis(item: SaleItemDto, context: MovementRowContext): MovementBasis[] {
+  const { costPureGoldGrams: cost, realizedPureGoldGrams: realized } = item;
+  if (cost === null || cost === undefined || realized === null || realized === undefined) return [];
+
+  const has = (value: number) => `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
+
+  return [
+    { label: context.t('sale.basis.cost'), value: has(cost) },
+    // The target is the label's ambition, not a step in the subtraction — it sits between the two so
+    // the reader can see at a glance which side of it the sale landed on.
+    ...(item.targetPureGoldGrams !== null && item.targetPureGoldGrams !== undefined
+      ? [{ label: context.t('sale.basis.target'), value: has(item.targetPureGoldGrams) }]
+      : []),
+    { label: context.t('sale.basis.realized'), value: has(realized) },
+  ];
 }
 
 function tenderRow(
@@ -188,7 +251,78 @@ function tenderRow(
         ? tender.standardAmount
         : null,
     profit: tender.profitPureGoldGrams ?? null,
+    basis: tenderBasis(tender, currency, context),
+    basisNote: milyemNote(tender, currency, context),
   };
+}
+
+/**
+ * How a receipt's earnings were arrived at — and, for metal, what the fiş deliberately left out.
+ *
+ * <p>Three figures on one scale, which is the only way the two gains on a hurda line can be told
+ * apart: the fine gold actually in the metal, what the shop's own milyem says that metal is worth,
+ * and what the shop paid. The middle rung is the one the profit column measures against.</p>
+ *
+ * <pre>
+ *   1,521  metal in the scrap        ─┐
+ *   1,482  the shop's own book value ─┬─ 1,521 − 1,482 = 0,039  milyem, still metal in the drawer
+ *   1,429  what was paid             ─┘   1,482 − 1,429 = 0,053  negotiation, booked as profit
+ * </pre>
+ *
+ * <p>Empty for money in the document's own currency: its standard is its face, there is no ladder,
+ * and printing one would invent a comparison nobody made.</p>
+ */
+/**
+ * The part of a metal line's advantage the fiş does not book, said in words.
+ *
+ * <p>Null unless there is one: only metal has a fine content to differ from its book value, and only
+ * a shop whose buying milyem sits under the real one has a spread at all.</p>
+ */
+function milyemNote(
+  tender: SaleTenderDto,
+  currency: DisplayCurrency,
+  context: MovementRowContext,
+): string | null {
+  const rate = context.pureGoldRate;
+
+  if (rate === null || rate <= 0 || tender.pureGoldGrams <= 0) return null;
+  if (tender.standardAmount === null || tender.standardAmount === undefined) return null;
+  if (isPricedAtPar(tender.asset.kind, tender.asset.currency, currency)) return null;
+
+  const book = Math.round((tender.standardAmount / rate) * 1000) / 1000;
+  const spread = Math.round((tender.pureGoldGrams - book) * 1000) / 1000;
+
+  return spread === 0
+    ? null
+    : context.t('sale.basis.milyemNote', { amount: formatFineGrams(spread, context.locale) });
+}
+
+function tenderBasis(
+  tender: SaleTenderDto,
+  currency: DisplayCurrency,
+  context: MovementRowContext,
+): MovementBasis[] {
+  const rate = context.pureGoldRate;
+  const paid = tender.pureGoldValue;
+
+  if (rate === null || rate <= 0 || paid === null || paid === undefined) return [];
+  if (isPricedAtPar(tender.asset.kind, tender.asset.currency, currency)) return [];
+
+  const has = (value: number) => `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
+  const book =
+    tender.standardAmount !== null && tender.standardAmount !== undefined
+      ? Math.round((tender.standardAmount / rate) * 1000) / 1000
+      : null;
+
+  return [
+    // Only where the thing is metal. A dollar has no fine gold in it, and a rung reading 0,000 would
+    // read as a loss rather than as a category that does not apply.
+    ...(tender.pureGoldGrams > 0
+      ? [{ label: context.t('sale.basis.metalIn'), value: has(tender.pureGoldGrams) }]
+      : []),
+    ...(book !== null ? [{ label: context.t('sale.basis.book'), value: has(book) }] : []),
+    { label: context.t('sale.basis.paid'), value: has(paid) },
+  ];
 }
 
 /**
