@@ -247,7 +247,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 movementContext with { UnitPrice = item.UnitPrice, Amount = item.LineTotal }
             );
 
-            var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
+            // Market, even though this line has a standard value of its own: a cost basis is something
+            // a valuable acquires on the way IN. What leaves realises against the average the drawer
+            // already holds, and letting a sale price set a basis would have it earn its own margin
+            // twice — once as item profit on the fiş, once again as position profit in the drawer.
+            var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
             if (posted.IsFailure)
                 return Result.Failure<SaleWriteResult>(posted.Error);
         }
@@ -263,7 +267,16 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 movementContext with { UnitPrice = tender.UnitPrice, Amount = tender.LineAmount }
             );
 
-            var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
+            // The drawer takes this in at the shop's OWN valuation, not at what it paid. The gap
+            // between them is the discount the counter negotiated, and the fiş has already booked it
+            // as TenderProfitPureGold — carrying the paid figure in here would earn it a second time
+            // when the metal leaves. Null for cash and for anything nothing quotes, and Stamp then
+            // falls back to what was paid, which for those is the same number.
+            var posted = await vaultPosting.ApplyAsync(
+                movement,
+                MovementBasis.AtStandard(tender.StandardAmount),
+                cancellationToken
+            );
             if (posted.IsFailure)
                 return Result.Failure<SaleWriteResult>(posted.Error);
         }

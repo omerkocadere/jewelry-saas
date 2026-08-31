@@ -18,6 +18,8 @@ export interface SaleTenderInput {
   /** @nullable */
   goldCoinId: number | null;
   quantity: number;
+  basis: PriceBasis;
+  price: number;
   /** @nullable */
   instalments: number | null;
   /** @nullable */
@@ -27,6 +29,4 @@ export interface SaleTenderInput {
   bankAccountId: number | null;
   /** @nullable */
   description: string | null;
-  basis: PriceBasis;
-  price: number;
 }

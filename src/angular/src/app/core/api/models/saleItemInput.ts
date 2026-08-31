@@ -19,8 +19,8 @@ export interface SaleItemInput {
   /** @nullable */
   goldCoinId: number | null;
   quantity: number;
-  /** @nullable */
-  description: string | null;
   basis: PriceBasis;
   price: number;
+  /** @nullable */
+  description: string | null;
 }

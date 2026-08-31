@@ -97,7 +97,7 @@ internal sealed class CloseVaultCountCommandHandler(
                 delta > 0 ? VaultDirection.In : VaultDirection.Out
             );
 
-            var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
+            var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
             if (posted.IsFailure)
                 return posted;
         }

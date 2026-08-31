@@ -192,7 +192,7 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
             )
         );
 
-        var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
+        var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
         if (posted.IsFailure)
             return posted;
 

@@ -40,6 +40,11 @@ public static class DependencyInjection
         // The drawer's single writer. Scoped, because it holds the DbContext it queues into and the
         // has rates it has already resolved on this unit of work.
         services.AddScoped<Vaults.Common.VaultPosting>();
+
+        // The mirror of the writer: turns the ledger back into what it cost. Scoped for the DbContext
+        // it reads through, and shared so the position report and the command that resets a cost can
+        // never disagree about the number one of them is overwriting.
+        services.AddScoped<Vaults.Common.VaultPositionReader>();
         services.AddScoped<TenantProvisioningService>();
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();

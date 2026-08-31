@@ -12,10 +12,14 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
         builder.Property(m => m.ActorFullName).HasMaxLength(200);
 
         // The has seal. Rate at (18,4) like every other rate in the module; the value it produces at
-        // (12,3) like every other fine-gram figure. Both nullable: a movement with no price has no
-        // basis to stamp.
+        // (12,3) like every other computed fine-metal weight. All nullable: a movement with no
+        // price cannot be valued at all.
+        //
+        // PureGoldValue is what the drawer paid; CostBasisPureGold is what it gave up, and the two
+        // part company whenever the shop takes something in under its own book value.
         builder.Property(m => m.PureGoldRate).HasPrecision(18, 4);
         builder.Property(m => m.PureGoldValue).HasPrecision(12, 3);
+        builder.Property(m => m.CostBasisPureGold).HasPrecision(12, 3);
 
         // A drawer's history is "this drawer, newest first" — the one query this table exists to serve.
         builder.HasIndex(m => new { m.VaultId, m.OccurredAt });

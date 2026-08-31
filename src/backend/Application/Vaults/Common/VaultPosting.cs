@@ -44,18 +44,19 @@ internal sealed class VaultPosting(IApplicationDbContext context, IExchangeRateS
     /// the movement out. A state conflict, not a validation failure: the request was well formed and
     /// would have worked a minute ago.
     /// </returns>
-    /// <param name="pureGoldRate">
-    /// Overrides the rate this would otherwise look up. Pass the <b>original</b> movement's rate when
-    /// writing a reversal — see <c>CancelSaleDocumentCommand</c>. Left null, the movement is
-    /// stamped at today's rate, which is right for everything that is actually happening now.
+    /// <param name="basis">
+    /// How to value this movement — see <see cref="MovementBasis"/>. Required rather than defaulted:
+    /// the seal cannot be recovered afterwards, and a caller that has a book value or an original to
+    /// carry has to say so at the moment it knows. <c>MovementBasis.Market</c> is the ordinary answer
+    /// and says out loud that today's rate is meant.
     /// </param>
     public async Task<Result> ApplyAsync(
         VaultMovement movement,
-        CancellationToken cancellationToken,
-        decimal? pureGoldRate = null
+        MovementBasis basis,
+        CancellationToken cancellationToken
     )
     {
-        movement.Stamp(pureGoldRate ?? await RateForAsync(movement.ValuationCurrency, cancellationToken));
+        movement.Stamp(basis.Carried ?? await SealAsync(movement, basis.StandardAmount, cancellationToken));
 
         var asset = movement.Asset;
 
@@ -82,6 +83,34 @@ internal sealed class VaultPosting(IApplicationDbContext context, IExchangeRateS
 
         context.VaultMovements.Add(movement);
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Today's seal for a movement: the has gram rate, and what the movement cost in fine gold.
+    /// </summary>
+    /// <remarks>
+    /// <para>The cost is left <c>null</c> unless the caller supplied a book value, and
+    /// <see cref="VaultMovement.Stamp"/> then falls back to what was paid — the ordinary case, and the
+    /// whole of it for cash. Only a line the shop valued for itself arrives with a figure of its own,
+    /// and it is converted here with the movement's own rounding so the two can never disagree.</para>
+    ///
+    /// <para>No rate means no seal at all: a movement priced in sterling gets none, because the
+    /// pricing engine carries no pair for it and a rate invented for the occasion would be worse than
+    /// the gap it filled.</para>
+    /// </remarks>
+    private async Task<MovementSeal> SealAsync(
+        VaultMovement movement,
+        decimal? standardAmount,
+        CancellationToken cancellationToken
+    )
+    {
+        if (await RateForAsync(movement.ValuationCurrency, cancellationToken) is not { } rate || rate <= 0m)
+            return default;
+
+        return new MovementSeal(
+            rate,
+            standardAmount is { } standard ? VaultMovement.InPureGold(standard, rate) : null
+        );
     }
 
     /// <summary>

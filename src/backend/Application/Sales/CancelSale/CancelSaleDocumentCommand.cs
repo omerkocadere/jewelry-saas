@@ -135,11 +135,15 @@ internal sealed class CancelSaleDocumentCommandHandler(
                 original.Quantity > 0 ? VaultDirection.Out : VaultDirection.In
             );
 
-            // Stamped at the ORIGINAL movement's has rate, not today's. A reversal undoes a
+            // Sealed with the ORIGINAL movement's own figures, not today's. A reversal undoes a
             // position the shop took at a moment in the past; valuing it at today's rate would book an
             // exchange gain on a transaction that, once cancelled, never took a position at all — and
             // the drawer's cost basis would drift by the difference every time a fiş was voided.
-            var posted = await vaultPosting.ApplyAsync(reversal, ct, original.PureGoldRate);
+            //
+            // Carrying the seal also carries its ABSENCE: a rate passed as a bare nullable read as
+            // "look one up", so reversing a movement written during a feed outage used to stamp the
+            // reversal at today's rate and give the drawer a basis its other half never had.
+            var posted = await vaultPosting.ApplyAsync(reversal, MovementBasis.CarriedFrom(original), ct);
 
             // The drawer has already spent what the fiş put into it. Cancelling would drive the
             // balance negative, which is metal that is not there — the shop has to settle it as its

@@ -1,0 +1,72 @@
+namespace KuyumSmart.Domain.Vaults;
+
+/// <summary>
+/// How a movement is to be valued in fine gold — said by the caller that knows, resolved by
+/// <c>VaultPosting</c>.
+/// </summary>
+/// <remarks>
+/// <para>Three cases, and the type exists so that no fourth is possible by accident. A bare nullable
+/// rate could not tell them apart: <c>null</c> meant both "look it up" and "the original had none",
+/// and the second silently became the first — stamping today's rate onto the reversal of a movement
+/// that never had one.</para>
+///
+/// <list type="bullet">
+/// <item><see cref="Market"/> — happening now. Today's has gram rate, and what the drawer paid is
+/// what it cost.</item>
+///
+/// <item><see cref="AtStandard"/> — happening now, but the shop's <b>own</b> valuation is the cost
+/// basis rather than the money that changed hands. Scrap taken under its milyem is the case: the fiş
+/// has already booked that discount as <c>TenderProfitPureGold</c>, so carrying the paid figure into
+/// the drawer would book it a second time when the metal leaves. 10.000 ₺ paid against a 10.374 ₺
+/// book value enters the drawer at 10.374 — the 374 is already earned, and what is left to earn is
+/// the refining margin.</item>
+///
+/// <item><see cref="CarriedFrom"/> — undoing something that happened earlier, under the seal it
+/// happened under. Today's rate would invent an exchange gain on a transaction that, once cancelled,
+/// never took a position at all.</item>
+/// </list>
+/// </remarks>
+public readonly record struct MovementBasis
+{
+    /// <summary>Today's rate; the movement's own <c>Amount</c> is what it cost.</summary>
+    public static MovementBasis Market => new();
+
+    /// <summary>
+    /// Today's rate, with <paramref name="standardAmount"/> as the cost basis instead of what was paid.
+    /// </summary>
+    /// <param name="standardAmount">
+    /// The shop's own value for the line, in the movement's own currency. <c>null</c> falls back to
+    /// what was paid — a quote the valuation service could not produce is not a reason to guess one.
+    /// </param>
+    public static MovementBasis AtStandard(decimal? standardAmount) => new() { StandardAmount = standardAmount };
+
+    /// <summary>The seal <paramref name="original"/> carries, for the reversal that undoes it.</summary>
+    /// <remarks>
+    /// Copies the figures rather than re-deriving them: the original stores the result, and the
+    /// standard amount that produced it is on the document, not on the movement. Copying also carries
+    /// an <i>absent</i> seal correctly — reversing an unstamped movement leaves the reversal unstamped,
+    /// which is the honest outcome.
+    /// </remarks>
+    public static MovementBasis CarriedFrom(VaultMovement original) =>
+        new() { Carried = new MovementSeal(original.PureGoldRate, original.CostBasisPureGold) };
+
+    /// <summary>The shop's own value for the line, when it has one and it differs from what was paid.</summary>
+    public decimal? StandardAmount { get; private init; }
+
+    /// <summary>An earlier movement's seal, to be applied verbatim. <c>null</c> for everything current.</summary>
+    public MovementSeal? Carried { get; private init; }
+}
+
+/// <summary>
+/// The two fine-gold figures a movement carries once sealed: the rate it moved at, and what it cost.
+/// </summary>
+/// <param name="PureGoldRate">
+/// The has gram rate in the movement's own <c>ValuationCurrency</c>, or <c>null</c> when there was
+/// nothing to value it with.
+/// </param>
+/// <param name="CostBasisPureGold">
+/// What the drawer gave up for this, in grams of fine gold — the figure a position report measures
+/// against. <b>Only meaningful on the way in.</b> On the way out there is no new basis: what leaves
+/// realises against the average the drawer already holds, and what it fetched is <c>PureGoldValue</c>.
+/// </param>
+public readonly record struct MovementSeal(decimal? PureGoldRate, decimal? CostBasisPureGold);

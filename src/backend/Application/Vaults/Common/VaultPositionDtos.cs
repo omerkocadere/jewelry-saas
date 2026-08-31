@@ -1,0 +1,109 @@
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
+
+namespace KuyumSmart.Application.Vaults.Common;
+
+/// <summary>
+/// What the shop holds, what it cost, and what it is worth today — every figure in grams of fine gold.
+/// </summary>
+/// <remarks>
+/// <para><b>Has, not lira, and that is what makes the figures readable.</b> Metal held in has does not
+/// change value when the gold price moves — 1,521 g of fine gold is 1,521 g whatever a gram costs
+/// today. Cash does: 120.000 ₺ was 17,391 has when it came in and is 15,789 has once gold rises to
+/// 7.600, and the shop lost that difference by holding money instead of metal. Stating both on one
+/// scale is the only way that comparison can be made at all.</para>
+///
+/// <para><b>Per tenant, never per drawer.</b> See <c>VaultCostBasis</c>: moving metal between the
+/// shop's own drawers is not trade, and a per-drawer cost would book profit on it.</para>
+///
+/// <para>No localized text travels here — a row carries its valuable as the same four columns the
+/// ledger uses, and the client names it.</para>
+/// </remarks>
+public sealed record VaultPositionDto(
+    DisplayCurrency Currency,
+    decimal? PureGoldRate,
+    IReadOnlyList<VaultPositionRowDto> Rows,
+    VaultPositionTotalsDto Totals
+);
+
+/// <summary>One valuable's position.</summary>
+/// <param name="Quantity">
+/// What the drawers actually hold, summed from <c>VaultBalance</c> — the ledger's own answer, not the
+/// replay's. The replay is checked against it rather than trusted over it.
+/// </param>
+/// <param name="MarketPureGold">
+/// What it would be worth today, with no margin of the shop's own in it. For metal that is simply its
+/// fine content, which is why a rising gold price moves no metal row. <c>null</c> when nothing could
+/// value it — a currency the feed carries no pair for.
+/// </param>
+/// <param name="RealizedPureGold">
+/// Earned and banked since the anchor: what leaving metal fetched above what it was held at, plus
+/// whatever declaring the anchor itself settled.
+/// </param>
+/// <param name="AnchoredAt">
+/// When the current anchor was declared, so the screen can say how recently a cost was last
+/// re-based. Re-basing every few weeks means the figures are being managed rather than measured,
+/// and the one moment worth saying so is while somebody is about to do it again.
+/// </param>
+/// <param name="IsAnchored">
+/// Whether a cost has ever been declared for this valuable. Without one the replay starts from
+/// nothing and understates what the shop paid, so the figures are shown as incomplete rather than as
+/// a bargain.
+/// </param>
+/// <param name="ReconcilesWithLedger">
+/// Whether replaying the movements reproduced <paramref name="Quantity"/>. False means something is
+/// wrong that no figure here can be trusted through — a backdated movement, or a bug. The screen says
+/// so instead of printing a plausible number nobody can check.
+/// </param>
+public sealed record VaultPositionRowDto(
+    string AssetKey,
+    ValuableKind Kind,
+    SettlementUnit? Currency,
+    Karat? Purity,
+    int? GoldCoinId,
+    decimal Quantity,
+    decimal PureGoldCost,
+    decimal? MarketPureGold,
+    decimal RealizedPureGold,
+    int UnsealedMovementCount,
+    bool IsAnchored,
+    DateTimeOffset? AnchoredAt,
+    bool ReconcilesWithLedger
+)
+{
+    /// <summary>What is still to be earned on what is held. <c>null</c> when today's value is unknown.</summary>
+    public decimal? UnrealizedPureGold => MarketPureGold is { } market ? market - PureGoldCost : null;
+
+    /// <summary>What one unit is held at. Zero for an empty row — there is nothing to average.</summary>
+    public decimal UnitCostPureGold => Quantity <= 0m ? 0m : PureGoldCost / Quantity;
+
+    /// <summary>
+    /// Whether every figure on this row can be read at face value.
+    /// </summary>
+    /// <remarks>
+    /// Stated once here rather than reassembled in the template: three separate reasons make a row
+    /// unreliable and a screen that checked two of them would be wrong in a way nobody notices.
+    /// </remarks>
+    public bool IsComplete => IsAnchored && ReconcilesWithLedger && UnsealedMovementCount == 0;
+}
+
+/// <summary>The position as one line.</summary>
+/// <param name="UnanchoredAssetCount">
+/// Valuables the shop has never declared a cost for. Counted rather than hidden: the totals below
+/// them are understated by exactly whatever those cost.
+/// </param>
+/// <param name="UnreconciledAssetCount">
+/// Valuables whose replay did not reproduce the drawer's own balance. Any figure above is suspect
+/// while this is not zero.
+/// </param>
+public sealed record VaultPositionTotalsDto(
+    decimal PureGoldCost,
+    decimal? MarketPureGold,
+    decimal RealizedPureGold,
+    int UnsealedMovementCount,
+    int UnanchoredAssetCount,
+    int UnreconciledAssetCount
+)
+{
+    public decimal? UnrealizedPureGold => MarketPureGold is { } market ? market - PureGoldCost : null;
+}

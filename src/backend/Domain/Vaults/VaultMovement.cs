@@ -81,10 +81,31 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// drawer into the shop's gold position.</para>
     ///
     /// <para><c>null</c> whenever <see cref="Amount"/> or <see cref="ValuationCurrency"/> is — a
-    /// movement with no price has no basis, and inventing one would be worse than leaving the question
-    /// open.</para>
+    /// movement with no price cannot be valued, and inventing a figure would be worse than leaving the
+    /// question open.</para>
     /// </remarks>
     public decimal? PureGoldValue { get; private set; }
+
+    /// <summary>
+    /// What the drawer gave up for this, in grams of fine gold — the figure a position report measures
+    /// its average cost against.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Usually the same as <see cref="PureGoldValue"/>, and deliberately not always.</b> When
+    /// the shop takes something in below its own book value, the fiş has already booked that discount
+    /// as profit (<c>SaleDocumentTender.ProfitPureGoldGrams</c>). Carrying what was <i>paid</i> into
+    /// the drawer would then earn it a second time when the metal leaves: 2,60 g of 14K bought for
+    /// 10.000 ₺ against a 10.374 ₺ book value holds 1,521 g of fine gold, and against a 1,429 g basis
+    /// that reads as 0,092 g of profit still to come — of which 0,053 is already on the fiş. Against
+    /// the book value's 1,482 g it reads as 0,039, which is the refining margin and the only part
+    /// genuinely still unearned.</para>
+    ///
+    /// <para><b>Only meaningful on the way in.</b> Nothing acquires a cost basis by leaving: what goes
+    /// out realises against the average the drawer already holds, and what it fetched is
+    /// <see cref="PureGoldValue"/>. The column is written either way — a movement is not asked which
+    /// direction it is — and <c>VaultPositionMath</c> is where the distinction is made.</para>
+    /// </remarks>
+    public decimal? CostBasisPureGold { get; private set; }
 
     public string? Description { get; private set; }
 
@@ -152,26 +173,41 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// Seals what this movement was worth in fine gold at the moment it moved.
+    /// Seals what this movement was worth in fine gold at the moment it moved, and what it cost.
     /// </summary>
-    /// <param name="pureGoldRate">
-    /// The has gram rate in this movement's own <see cref="ValuationCurrency"/>. On a reversal, pass
-    /// the <b>original</b> movement's rate — today's would invent an exchange gain on a transaction
-    /// that never took a position.
+    /// <param name="seal">
+    /// The resolved figures — see <see cref="MovementBasis"/> for the three ways a caller says which
+    /// ones it wants. A seal with no rate leaves the movement unstamped rather than guessing one.
     /// </param>
     /// <remarks>
-    /// Applied by <c>VaultPosting</c>, the drawer's single writer, so no caller has to remember. A
-    /// movement whose <see cref="Amount"/> or <see cref="ValuationCurrency"/> is null keeps a null
-    /// stamp: there is nothing to value.
+    /// <para>Applied by <c>VaultPosting</c>, the drawer's single writer, so no caller has to remember.
+    /// A movement whose <see cref="Amount"/> or <see cref="ValuationCurrency"/> is null keeps a null
+    /// stamp: there is nothing to value.</para>
+    ///
+    /// <para><see cref="CostBasisPureGold"/> falls back to what was paid, which is the ordinary case
+    /// and the whole of it for cash. Only a line the shop valued for itself — scrap under its milyem,
+    /// a coin taken under the day's buying price — arrives with a figure of its own.</para>
     /// </remarks>
-    public void Stamp(decimal? pureGoldRate)
+    public void Stamp(MovementSeal seal)
     {
-        if (Amount is not { } amount || ValuationCurrency is null || pureGoldRate is not > 0m)
+        if (Amount is not { } amount || ValuationCurrency is null || seal.PureGoldRate is not { } rate || rate <= 0m)
             return;
 
-        PureGoldRate = pureGoldRate;
-        PureGoldValue = Math.Round(amount / pureGoldRate.Value, 3, MidpointRounding.AwayFromZero);
+        PureGoldRate = rate;
+        PureGoldValue = InPureGold(amount, rate);
+        CostBasisPureGold = seal.CostBasisPureGold ?? PureGoldValue;
     }
+
+    /// <summary>
+    /// Money to grams of fine gold, at the module's own three decimals.
+    /// </summary>
+    /// <remarks>
+    /// Public because <c>VaultPosting</c> converts the shop's standard value with it before handing
+    /// the seal back. Two roundings of the same kind of figure, done two ways, is how a drawer's cost
+    /// basis comes to disagree with the movement that set it.
+    /// </remarks>
+    public static decimal InPureGold(decimal amount, decimal pureGoldRate) =>
+        Math.Round(amount / pureGoldRate, 3, MidpointRounding.AwayFromZero);
 
     /// <summary>
     /// The type's own direction, falling back to <paramref name="direction"/> for the one type that

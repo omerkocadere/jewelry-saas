@@ -94,7 +94,7 @@ internal sealed class RecordVaultMovementCommandHandler(
             request.Direction
         );
 
-        var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
+        var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
         if (posted.IsFailure)
             return Result.Failure<int>(posted.Error);
 

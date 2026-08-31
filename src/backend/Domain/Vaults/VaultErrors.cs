@@ -27,6 +27,20 @@ public static class VaultErrors
     );
 
     /// <summary>
+    /// A cost was declared for a valuable the drawers do not hold.
+    /// </summary>
+    /// <remarks>
+    /// A conflict rather than a validation failure: the request is well formed and the same figure
+    /// would be accepted the moment any of the valuable is in a drawer. Cost with nothing to hold it
+    /// against is a number attached to nothing — the next movement in would inherit it as though the
+    /// metal had been there all along. Settling an emptied valuable at zero is always allowed.
+    /// </remarks>
+    public static readonly Error NothingHeldToCost = Error.Conflict(
+        "Vault.CostBasis.NothingHeld",
+        "The vaults hold none of this valuable, so it cannot be given a cost."
+    );
+
+    /// <summary>
     /// The drawer does not hold enough of the valuable to take the movement out.
     /// </summary>
     /// <remarks>
