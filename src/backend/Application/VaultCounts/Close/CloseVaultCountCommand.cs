@@ -18,7 +18,15 @@ namespace KuyumSmart.Application.VaultCounts.Close;
 /// the ten that matter; reading the other twenty as zero would write off the whole drawer on the
 /// strength of what nobody looked at.</para>
 /// </remarks>
-public sealed record CloseVaultCountCommand(int CountId, string? Notes) : ICommand, ITenantScoped;
+public sealed record CloseVaultCountCommand(int CountId, string? Notes)
+    : ICommand,
+        ITenantScoped,
+        ICacheInvalidating
+{
+    // Writes vault movements, so the position replay behind them is now stale. It is the first
+    // cached figure a drawer movement can invalidate — every other drawer figure is read live.
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
+}
 
 internal sealed class CloseVaultCountCommandHandler(
     IApplicationDbContext context,

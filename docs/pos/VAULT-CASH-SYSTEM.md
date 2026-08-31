@@ -174,6 +174,10 @@ weighted average. Three rules decide every figure it produces:
 - **The first anchor books nothing.** Declaring what the shop already holds is an opening balance;
   every later one books the difference as realised, signed. Absorbing it instead would let a good month
   be erased by typing a bigger number, and nothing downstream would disagree.
+- **Metal in transit still counts as held.** A pending transfer is in no drawer's contents by design,
+  but the shop owns it; leaving it out would contradict the first rule and — because the replay skips
+  both transfer legs — would make every row report itself unreconciled for as long as somebody was
+  walking between two counters.
 
 An anchor is append-only — superseding one is how a period closes, and the history is the only thing
 that explains where a period's profit went. The replay is reconciled against the drawers' own balances
@@ -319,7 +323,10 @@ adjusting by the older difference would undo that sale.
 - **Drawer figures are not cached** — every one changes with each collection, sale and transfer, and
   one thirty seconds stale is one a seller will act on. The two exceptions are the coin catalog
   (`CacheTags.GoldCoins`) and the position report (`CacheTags.VaultPosition`), which replays history
-  rather than reading a balance and is read by an owner, not at the counter.
+  rather than reading a balance and is read by an owner, not at the counter. **Every command that
+  writes a movement must invalidate that tag** — sales, cancellations, transfers, counts, collections
+  and hand-typed movements all do, and one that forgets shows a stale position with nothing on screen
+  to suggest it.
 
 ---
 

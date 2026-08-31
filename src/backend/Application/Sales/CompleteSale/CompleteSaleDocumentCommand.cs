@@ -57,7 +57,7 @@ public sealed record CompleteSaleDocumentCommand(
     // The sale reports read off Products.Sold*, which step 4 below writes. Nothing caches the
     // documents themselves — a fiş list is a live thing a seller refreshes while working.
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport];
+        [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport, CacheTags.VaultPosition];
 }
 
 internal sealed class CompleteSaleDocumentCommandHandler(

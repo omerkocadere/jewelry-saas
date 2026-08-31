@@ -21,7 +21,7 @@ namespace KuyumSmart.Application.Sales.CancelSale;
 public sealed record CancelSaleDocumentCommand(int Id, string? Reason) : ICommand, ITenantScoped, ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.SalesReport, CacheTags.TenantReport];
+        [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport, CacheTags.VaultPosition];
 }
 
 internal sealed class CancelSaleDocumentCommandHandler(

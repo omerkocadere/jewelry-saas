@@ -47,7 +47,12 @@ public sealed record PostCurrentAccountEntryCommand(
     DateTimeOffset? OccurredAt,
     int? VaultId,
     string? Description
-) : ICommand<int>, ITenantScoped;
+) : ICommand<int>, ITenantScoped, ICacheInvalidating
+{
+    // Writes vault movements, so the position replay behind them is now stale. It is the first
+    // cached figure a drawer movement can invalidate — every other drawer figure is read live.
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
+}
 
 internal sealed class PostCurrentAccountEntryCommandHandler(
     IApplicationDbContext context,

@@ -24,6 +24,7 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
         var vaultIds = await context.Vaults.AsNoTracking().Select(v => v.Id).ToListAsync(cancellationToken);
 
         var ledger = await LedgerAsync(vaultIds, cancellationToken);
+        await AddInTransitAsync(ledger, cancellationToken);
         var anchors = await LatestAnchorsAsync(cancellationToken);
         var movements = await MovementsAsync(vaultIds, ledger.Keys, anchors, cancellationToken);
 
@@ -83,6 +84,50 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
             row => ValuableRef.From(row.Kind, row.Currency, row.Purity, row.GoldCoinId),
             row => row.Quantity
         );
+    }
+
+    /// <summary>
+    /// Adds what is between drawers to what is in them.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>A pending transfer is an envelope somebody is carrying</b> — it left the source the
+    /// moment it was created and reaches the target only on acceptance, so it is in neither drawer's
+    /// contents (see <see cref="VaultTransferStatus"/>). The shop still owns it.</para>
+    ///
+    /// <para>Leaving it out would contradict the rule this whole type is built on: cost is held per
+    /// tenant precisely because moving metal between the shop's own drawers is not trade. It would also
+    /// raise a false alarm — the replay skips both transfer legs, so a transfer in flight makes the
+    /// replayed quantity disagree with the drawers' own, and every row would report itself
+    /// untrustworthy for as long as somebody was walking between two counters.</para>
+    /// </remarks>
+    private async Task AddInTransitAsync(Dictionary<ValuableRef, decimal> ledger, CancellationToken cancellationToken)
+    {
+        var rows = await context
+            .VaultTransfers.AsNoTracking()
+            .Where(t => t.Status == VaultTransferStatus.Pending)
+            .SelectMany(t => t.Items)
+            .GroupBy(i => new
+            {
+                i.Kind,
+                i.Currency,
+                i.Purity,
+                i.GoldCoinId,
+            })
+            .Select(g => new
+            {
+                g.Key.Kind,
+                g.Key.Currency,
+                g.Key.Purity,
+                g.Key.GoldCoinId,
+                Quantity = g.Sum(i => i.Quantity),
+            })
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in rows)
+        {
+            var asset = ValuableRef.From(row.Kind, row.Currency, row.Purity, row.GoldCoinId);
+            ledger[asset] = ledger.GetValueOrDefault(asset) + row.Quantity;
+        }
     }
 
     /// <summary>
