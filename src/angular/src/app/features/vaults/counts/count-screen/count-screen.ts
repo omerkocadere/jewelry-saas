@@ -10,7 +10,7 @@ import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { EmptyState, PageHeader } from '@shared/ui';
+import { EmptyState, GuideDrawer, PageHeader } from '@shared/ui';
 import { quantityDigits, ValuableNamer } from '@shared/valuables/valuable';
 import { vaultOptionLabel } from '@shared/valuables/vault-option';
 import { ButtonDirective } from 'primeng/button';
@@ -38,19 +38,20 @@ import { CountLineDialog } from '../count-line-dialog/count-line-dialog';
 @Component({
   selector: 'app-count-screen',
   imports: [
+    ButtonDirective,
+    CountLineDialog,
     DatePipe,
     DecimalPipe,
-    FormsModule,
-    RouterLink,
-    ButtonDirective,
+    EmptyState,
     FloatLabel,
+    FormsModule,
+    GuideDrawer,
     InputNumber,
     Message,
+    PageHeader,
+    RouterLink,
     Select,
     Skeleton,
-    EmptyState,
-    PageHeader,
-    CountLineDialog,
   ],
   templateUrl: './count-screen.html',
 })
@@ -275,9 +276,13 @@ export class CountScreen {
     successKey: string | null,
     after: () => void,
   ): Promise<boolean> {
-    return runBusy(this.busy, () => lastValueFrom(call()), () => {
-      if (successKey) this.toast.success(this.t(successKey));
-      after();
-    });
+    return runBusy(
+      this.busy,
+      () => lastValueFrom(call()),
+      () => {
+        if (successKey) this.toast.success(this.t(successKey));
+        after();
+      },
+    );
   }
 }

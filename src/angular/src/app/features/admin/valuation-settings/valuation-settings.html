@@ -5,6 +5,37 @@
     stackUntil="lg"
   >
     <ng-template #actions>
+      <app-guide-drawer [title]="t('valuationSettings.guide.title')">
+        <p class="text-color font-medium">{{ t('valuationSettings.guide.intro') }}</p>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">
+            {{ t('valuationSettings.guide.buyFinenessTitle') }}
+          </h3>
+          <p class="text-muted-color">{{ t('valuationSettings.guide.buyFinenessBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">
+            {{ t('valuationSettings.guide.sellFinenessTitle') }}
+          </h3>
+          <p class="text-muted-color">{{ t('valuationSettings.guide.sellFinenessBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">
+            {{ t('valuationSettings.guide.premiumTitle') }}
+          </h3>
+          <p class="text-muted-color">{{ t('valuationSettings.guide.premiumBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">
+            {{ t('valuationSettings.guide.suggestionTitle') }}
+          </h3>
+          <p class="text-muted-color">{{ t('valuationSettings.guide.suggestionBody') }}</p>
+        </section>
+      </app-guide-drawer>
       <button
         pButton
         type="button"

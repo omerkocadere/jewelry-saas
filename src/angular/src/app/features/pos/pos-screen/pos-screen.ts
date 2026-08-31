@@ -37,7 +37,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { PhonePipe } from '@shared/phone';
-import { EmptyState, LoadError, PageHeader } from '@shared/ui';
+import { EmptyState, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import {
   balanceToneClass,
   exceedsCreditLimit,
@@ -130,14 +130,15 @@ interface TenderEdit {
     EmptyState,
     FloatLabel,
     FormsModule,
+    GuideDrawer,
     InputText,
     ItemDialog,
     KindButtons,
-    Message,
-    ProductLineDialog,
     LoadError,
+    Message,
     PageHeader,
     PhonePipe,
+    ProductLineDialog,
     RouterLink,
     Select,
     SelectButton,
@@ -181,7 +182,9 @@ export class PosScreen {
    * run — would capture `undefined`. The closure defers that read until {@link SaleDraft.vaultId}'s
    * `linkedSignal` actually evaluates it, by which point every field is set.</p>
    */
-  protected readonly draft = new SaleDraft(inject(LookupData).preferredCurrency, () => this.vaults());
+  protected readonly draft = new SaleDraft(inject(LookupData).preferredCurrency, () =>
+    this.vaults(),
+  );
 
   protected readonly basket = signal<Basket>('items');
   /**
@@ -669,7 +672,9 @@ export class PosScreen {
   private readonly tenderEdit = signal<TenderEdit | null>(null);
 
   protected readonly itemDialogVisible = computed(() => this.itemEdit()?.dialog === 'valuable');
-  protected readonly productLineDialogVisible = computed(() => this.itemEdit()?.dialog === 'product');
+  protected readonly productLineDialogVisible = computed(
+    () => this.itemEdit()?.dialog === 'product',
+  );
   protected readonly tenderDialogVisible = computed(() => this.tenderEdit() !== null);
 
   /**
@@ -681,7 +686,9 @@ export class PosScreen {
 
     return edit?.dialog === 'valuable' ? edit.kind : 'GoldCoin';
   });
-  protected readonly activeTenderKind = computed<TenderKind>(() => this.tenderEdit()?.kind ?? 'Cash');
+  protected readonly activeTenderKind = computed<TenderKind>(
+    () => this.tenderEdit()?.kind ?? 'Cash',
+  );
 
   /** True while any of the three is up " — what takes the reader off this screen. */
   protected readonly anyDialogOpen = computed(

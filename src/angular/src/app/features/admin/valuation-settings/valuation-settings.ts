@@ -7,7 +7,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { LoadError, PageHeader } from '@shared/ui';
+import { GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { getKaratFinenessMark, getKaratLabel } from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
 import { InputNumber } from 'primeng/inputnumber';
@@ -34,7 +34,16 @@ import { lastValueFrom } from 'rxjs';
  */
 @Component({
   selector: 'app-valuation-settings',
-  imports: [ButtonDirective, FormsModule, InputNumber, LoadError, Message, PageHeader, Skeleton],
+  imports: [
+    ButtonDirective,
+    FormsModule,
+    GuideDrawer,
+    InputNumber,
+    LoadError,
+    Message,
+    PageHeader,
+    Skeleton,
+  ],
   templateUrl: './valuation-settings.html',
 })
 export class ValuationSettings {
