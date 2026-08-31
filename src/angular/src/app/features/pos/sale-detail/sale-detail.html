@@ -17,6 +17,33 @@
 
     <app-page-header [title]="s.documentNo" [subtitle]="s.vaultName + ' · ' + s.sellerFullName">
       <ng-template #actions>
+        <!-- `data-print="hide"`: the guide is the shop's own reading of the fiş, and the copy the
+             customer keeps has no use for it. -->
+        <span data-print="hide">
+          <app-guide-drawer [title]="t('sale.guide.title')">
+            <p class="text-color font-medium">{{ t('sale.guide.intro') }}</p>
+
+            <section>
+              <h3 class="text-color mb-1 font-semibold">{{ t('sale.guide.twoBasketsTitle') }}</h3>
+              <p class="text-muted-color">{{ t('sale.guide.twoBasketsBody') }}</p>
+            </section>
+
+            @if (showsProfit()) {
+              <section>
+                <h3 class="text-color mb-1 font-semibold">{{ t('sale.guide.earningsTitle') }}</h3>
+                <p class="text-muted-color">{{ t('sale.guide.earningsBody') }}</p>
+              </section>
+
+              <!-- The one figure on the fiş that is not the shop's yet. Without this the milyem note
+                   under a hurda row reads as profit somebody forgot to add up. -->
+              <section>
+                <h3 class="text-color mb-1 font-semibold">{{ t('sale.guide.milyemTitle') }}</h3>
+                <p class="text-muted-color">{{ t('sale.guide.milyemBody') }}</p>
+              </section>
+            }
+          </app-guide-drawer>
+        </span>
+
         <button
           data-print="hide"
           pButton

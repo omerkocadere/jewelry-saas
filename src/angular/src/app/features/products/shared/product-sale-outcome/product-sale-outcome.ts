@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import type { ProductDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
-import { UserName } from '@shared/ui';
+import { Explain, UserName } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 
 /**
@@ -26,7 +26,7 @@ import { ButtonDirective } from 'primeng/button';
  */
 @Component({
   selector: 'app-product-sale-outcome',
-  imports: [ButtonDirective, DatePipe, FineGramPipe, RouterLink, SettlementPipe, UserName],
+  imports: [ButtonDirective, DatePipe, Explain, FineGramPipe, RouterLink, SettlementPipe, UserName],
   templateUrl: './product-sale-outcome.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import type { DisplayCurrency } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
+import { Explain } from '@shared/ui';
 
 /**
  * What a piece cost the shop and what it is meant to fetch, in fine gold.
@@ -17,7 +18,7 @@ import { FineGramPipe, SettlementPipe } from '@shared/money';
  */
 @Component({
   selector: 'app-product-has-figures',
-  imports: [FineGramPipe, SettlementPipe],
+  imports: [Explain, FineGramPipe, SettlementPipe],
   templateUrl: './product-has-figures.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

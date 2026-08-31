@@ -42,9 +42,7 @@
 
   <dl class="grid gap-x-4 gap-y-3 sm:grid-cols-3">
     <div class="flex items-baseline justify-between gap-2 sm:block">
-      <dt
-        class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5"
-      >
+      <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
         {{ t('productDetail.soldPrice') }}
       </dt>
       <dd class="text-color font-light tracking-wider tabular-nums">
@@ -53,9 +51,7 @@
     </div>
 
     <div class="flex items-baseline justify-between gap-2 sm:block">
-      <dt
-        class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5"
-      >
+      <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
         {{ t('productDetail.soldBy') }}
       </dt>
       <dd class="text-color min-w-0 truncate font-light tracking-wider">
@@ -67,9 +63,7 @@
     </div>
 
     <div class="flex items-baseline justify-between gap-2 sm:block">
-      <dt
-        class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5"
-      >
+      <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
         {{ t('productDetail.soldAt') }}
       </dt>
       <dd class="text-color font-light tracking-wider tabular-nums">
@@ -85,10 +79,8 @@
       class="border-accent-primary-surface-edge mt-3 grid gap-x-4 gap-y-3 border-t pt-3 sm:grid-cols-3"
     >
       <div class="flex items-baseline justify-between gap-2 sm:block">
-        <dt
-          class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5"
-        >
-          {{ t('productDetail.realized') }}
+        <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
+          {{ t('productDetail.realized') }}<app-explain key="productDetail.help.realized" />
         </dt>
         <dd class="text-color font-light tracking-wider tabular-nums">
           {{ figures.realized | fineGram }} {{ t('sale.hasShort') }}
@@ -96,10 +88,8 @@
       </div>
 
       <div class="flex items-baseline justify-between gap-2 sm:block">
-        <dt
-          class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5"
-        >
-          {{ t('productDetail.realProfit') }}
+        <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
+          {{ t('productDetail.realProfit') }}<app-explain key="productDetail.help.realProfit" />
         </dt>
         <dd
           class="font-medium tracking-wider tabular-nums"
@@ -113,10 +103,8 @@
 
       @if (figures.variance !== null) {
         <div class="flex items-baseline justify-between gap-2 sm:block">
-          <dt
-            class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5"
-          >
-            {{ t('productDetail.variance') }}
+          <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
+            {{ t('productDetail.variance') }}<app-explain key="productDetail.help.variance" />
           </dt>
           <!-- Negative is below the label, and reads by the same rule as every other figure on the
                page: down is red, up is green. It used to be a shortfall, where positive meant bad and

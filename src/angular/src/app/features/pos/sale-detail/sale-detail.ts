@@ -9,7 +9,7 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { FineGramPipe, formatFineGrams, formatMoney, SettlementPipe } from '@shared/money';
-import { LoadError, PageHeader, whatsappUrl } from '@shared/ui';
+import { GuideDrawer, LoadError, PageHeader, whatsappUrl } from '@shared/ui';
 import { SaleMovements } from '../shared/sale-movements/sale-movements';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
@@ -42,6 +42,7 @@ import { Tag } from 'primeng/tag';
     ButtonDirective,
     DatePipe,
     FineGramPipe,
+    GuideDrawer,
     LoadError,
     Message,
     PageHeader,

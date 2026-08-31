@@ -10,19 +10,26 @@
 @if (!hidden()) {
   <dl class="border-surface grid gap-x-4 gap-y-2 border-t pt-3 text-sm sm:grid-cols-3">
     <div class="flex items-baseline justify-between gap-2 sm:block">
-      <dt class="text-muted-color">{{ t('productDetail.hasCost') }}</dt>
+      <dt class="text-muted-color">
+        {{ t('productDetail.hasCost') }}<app-explain key="productDetail.help.hasCost" />
+      </dt>
       <dd class="font-medium tabular-nums">{{ cost() | fineGram }} {{ t('sale.hasShort') }}</dd>
     </div>
 
     <div class="flex items-baseline justify-between gap-2 sm:block">
-      <dt class="text-muted-color">{{ t('productDetail.hasTargetProfit') }}</dt>
+      <dt class="text-muted-color">
+        {{ t('productDetail.hasTargetProfit')
+        }}<app-explain key="productDetail.help.hasTargetProfit" />
+      </dt>
       <dd class="font-medium tabular-nums">
         {{ targetProfit() | fineGram }} {{ t('sale.hasShort') }}
       </dd>
     </div>
 
     <div class="flex items-baseline justify-between gap-2 sm:block">
-      <dt class="text-muted-color">{{ t('productDetail.hasTarget') }}</dt>
+      <dt class="text-muted-color">
+        {{ t('productDetail.hasTarget') }}<app-explain key="productDetail.help.hasTarget" />
+      </dt>
       <dd class="font-medium tabular-nums">
         {{ target() | fineGram }} {{ t('sale.hasShort') }}
         @if (price()) {
