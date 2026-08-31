@@ -60,17 +60,17 @@ export class ProductLineDialog {
 
   private readonly draft = linkedSignal({
     source: () => ({ visible: this.visible(), editing: this.editing() }),
-    computation: ({ editing }) => ({ unitPrice: (editing?.unitPrice ?? null) as number | null }),
+    computation: ({ editing }) => ({ price: (editing?.price ?? null) as number | null }),
   });
 
   protected readonly priceForm = form(
     this.draft,
     (path) => {
-      requiredWhenTouched(path.unitPrice);
+      requiredWhenTouched(path.price);
       // Zero stands: a piece thrown in for free is a real thing at a counter, and the backend's own
       // item validator says so in as many words. The ceiling is the one it now enforces.
-      min(path.unitPrice, 0);
-      max(path.unitPrice, MAX_MONEY_AMOUNT);
+      min(path.price, 0);
+      max(path.price, MAX_MONEY_AMOUNT);
     },
     {
       // No API call — this writes to the in-memory basket — but the action still belongs here:
@@ -83,10 +83,12 @@ export class ProductLineDialog {
 
   private saveLine(): undefined {
     const line = this.editing();
-    const { unitPrice } = this.draft();
-    if (line === null || unitPrice === null) return undefined;
+    const { price } = this.draft();
+    if (line === null || price === null) return undefined;
 
-    this.saved.emit({ ...line, unitPrice });
+    // A barcoded piece is one piece: its price and its line total are the same figure, so there is
+    // no lot to price and `PriceBasis.Lot` would mean nothing here.
+    this.saved.emit({ ...line, basis: 'PerUnit', price });
     this.visible.set(false);
 
     return undefined;

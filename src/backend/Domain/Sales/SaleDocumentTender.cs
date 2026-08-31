@@ -162,11 +162,15 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// The reference is not a valuable, or it disagrees with the instrument — a card that claims to be
     /// scrap gold has no drawer row, no fine weight and no meaning.
     /// </exception>
+    /// <param name="pricing">
+    /// What the line came to and which half of it the counter agreed. On a card it is one end of the
+    /// equation and the bearer says which end — the charge to key into the terminal, or the sum the
+    /// shop wants to be left with.
+    /// </param>
     public static SaleDocumentTender Take(
         TenderKind tenderKind,
         ValuableRef asset,
-        decimal quantity,
-        decimal unitPrice,
+        LinePricing pricing,
         decimal pureGoldGrams,
         TenderCosting costing,
         decimal? rateUsed = null,
@@ -175,8 +179,6 @@ public sealed class SaleDocumentTender : BaseEntity<int>
         string? description = null
     )
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
-
         if (!asset.IsValid())
             throw new ArgumentException($"'{asset.AssetKey}' is not a valid valuable reference.", nameof(asset));
 
@@ -188,11 +190,7 @@ public sealed class SaleDocumentTender : BaseEntity<int>
             );
         }
 
-        var price = Round(unitPrice);
-        // What the seller typed. On a card it is one end of the equation and the bearer says which
-        // end — the charge to key into the terminal, or the sum the shop wants to be left with.
-        var entered = Round(price * quantity);
-        var settled = SettleCard(entered, card);
+        var settled = SettleCard(pricing.Amount, card);
 
         var tender = new SaleDocumentTender
         {
@@ -201,11 +199,11 @@ public sealed class SaleDocumentTender : BaseEntity<int>
             Currency = asset.Currency,
             Purity = asset.Purity,
             GoldCoinId = asset.GoldCoinId,
-            Quantity = quantity,
-            UnitPrice = price,
+            Quantity = pricing.Quantity,
+            UnitPrice = pricing.UnitPrice,
             // The seller's own figure, on a card as much as on cash: the fiş closes on what the
             // customer agreed to pay for the goods. The commission lives in the two columns below.
-            LineAmount = entered,
+            LineAmount = pricing.Amount,
             PureGoldGrams = pureGoldGrams,
             RateUsed = rateUsed,
             Instalments = card?.Instalments,

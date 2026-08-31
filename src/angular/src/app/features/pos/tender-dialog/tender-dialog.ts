@@ -14,14 +14,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { form, max, maxLength, min } from '@angular/forms/signals';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import { CardCommissionsService } from '@core/api/card-commissions/card-commissions.service';
-import type {
-  BankAccountDto,
-  BankCardCommissionsDto,
-  CommissionBearer,
-  DisplayCurrency,
-  SettlementUnit,
-  TenderKind,
-} from '@core/api/models';
+import type { BankAccountDto, BankCardCommissionsDto, CommissionBearer, DisplayCurrency, PriceBasis, SettlementUnit, TenderKind } from '@core/api/models';
 import { MAX_COMMISSION_RATE, MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { valueOr } from '@core/utils/resource-value';
@@ -154,9 +147,18 @@ export class TenderDialog {
    * is exactly the moment the charge changes, and a figure that only appeared on the fiş would arrive
    * after the card had already been swiped.</p>
    */
+  /** What the line comes to, by whichever figure the seller chose to type. */
+  protected readonly lineTotal = computed(() =>
+    lineTotalOf(
+      this.tenderForm.basis().value(),
+      this.tenderForm.quantity().value(),
+      this.tenderForm.price().value(),
+    ),
+  );
+
   protected readonly settlement = computed(() =>
     cardSettlement(
-      lineTotalOf(this.tenderForm.quantity().value(), this.tenderForm.unitPrice().value()),
+      this.lineTotal(),
       this.tenderForm.commissionRate().value(),
       this.tenderForm.commissionBearer().value(),
     ),
@@ -170,17 +172,12 @@ export class TenderDialog {
    * 0% six-month run still prints its monthly figure: that is the number the customer asks for, and
    * it does not depend on anyone taking a cut.</p>
    */
-  protected readonly monthly = computed(() => {
-    const line = lineTotalOf(
-      this.tenderForm.quantity().value(),
-      this.tenderForm.unitPrice().value(),
-    );
-
-    return monthlyInstalmentOf(
-      this.settlement()?.charged ?? line,
+  protected readonly monthly = computed(() =>
+    monthlyInstalmentOf(
+      this.settlement()?.charged ?? this.lineTotal(),
       this.tenderForm.instalments().value(),
-    );
-  });
+    ),
+  );
 
   protected readonly needsBank = computed(() => requiresBankAccount(this.tenderKind()));
 
@@ -199,7 +196,8 @@ export class TenderDialog {
           purity: editing.purity ?? defaultPurity(this.valuableKind()),
           goldCoinId: editing.goldCoinId,
           quantity: editing.quantity as number | null,
-          unitPrice: editing.unitPrice as number | null,
+          basis: editing.basis,
+          price: editing.price as number | null,
           instalments: (editing.instalments ?? 1) as number | null,
           commissionRate: (editing.commissionRate ?? null) as number | null,
           commissionBearer: editing.commissionBearer as CommissionBearer | null,
@@ -225,7 +223,8 @@ export class TenderDialog {
           this.currency(),
           this.suggestedQuantity,
         ),
-        unitPrice: null as number | null,
+        basis: 'PerUnit' as PriceBasis,
+        price: null as number | null,
         instalments: 1 as number | null,
         commissionRate: null as number | null,
         // Deliberately unset. It used to open on "Mağaza", so a seller who typed a rate and saved
@@ -243,7 +242,7 @@ export class TenderDialog {
     this.draft,
     (path) => {
       requiredWhenTouched(path.quantity);
-      requiredWhenTouched(path.unitPrice);
+      requiredWhenTouched(path.price);
 
       min(path.quantity, 0.01);
       // On a money tender the quantity *is* the amount — its unit price is 1 — so this is the box a
@@ -253,9 +252,9 @@ export class TenderDialog {
 
       // Zero is allowed. A commission-free card and a gift are both real; negative would be a refund
       // smuggled into a tender line, where nothing reverses it.
-      min(path.unitPrice, 0);
+      min(path.price, 0);
       // Mirrors the ceiling `CompleteSaleDocumentCommandValidator` now applies to every line.
-      max(path.unitPrice, MAX_MONEY_AMOUNT);
+      max(path.price, MAX_MONEY_AMOUNT);
       maxLength(path.description, 500);
 
       // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
@@ -315,15 +314,23 @@ export class TenderDialog {
       quoteIn: this.currency,
     },
     {
-      value: computed(() => this.draft().unitPrice),
+      value: computed(() => this.draft().price),
       /**
        * A line already in the basket counts as negotiated — see the twin note in `ItemDialog`.
        *
        * Without the second clause, opening a tender to fix its instalments would silently replace
        * the rate the two of them agreed with whatever the feed says now.
        */
-      dirty: computed(() => this.tenderForm.unitPrice().dirty() || this.isEditing()),
-      set: (unitPrice) => this.draft.update((draft) => ({ ...draft, unitPrice })),
+      /**
+       * ...and a lot price is never the feed's to fill. The quote answers "what is one gram worth",
+       * which is a rate; writing it into a box the seller has switched to mean the whole line would
+       * replace the 10.000 they agreed with a per-gram figure and call it a market price.
+       */
+      dirty: computed(
+        () =>
+          this.tenderForm.price().dirty() || this.isEditing() || this.draft().basis === 'Lot',
+      ),
+      set: (price) => this.draft.update((draft) => ({ ...draft, price })),
     },
   );
 
@@ -528,7 +535,7 @@ export class TenderDialog {
 
   private saveLine(): undefined {
     const draft = this.draft();
-    if (draft.quantity === null || draft.unitPrice === null) return undefined;
+    if (draft.quantity === null || draft.price === null) return undefined;
 
     const kind = this.valuableKind();
     const card = this.needsCard();
@@ -541,7 +548,8 @@ export class TenderDialog {
       purity: asset.purity,
       goldCoinId: asset.goldCoinId,
       quantity: draft.quantity,
-      unitPrice: draft.unitPrice,
+      basis: draft.basis,
+      price: draft.price,
       instalments: card ? draft.instalments : null,
       commissionRate: card ? draft.commissionRate : null,
       commissionBearer: card && draft.commissionRate !== null ? draft.commissionBearer : null,

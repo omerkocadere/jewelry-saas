@@ -518,7 +518,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 items.Add(
                     SaleDocumentItem.ForProduct(
                         product,
-                        input.UnitPrice,
+                        input.Price,
                         PureMetal.GoldOf(product),
                         CostingFor(product, pureGoldRate, costCtx)
                     )
@@ -544,8 +544,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             items.Add(
                 SaleDocumentItem.ForValuable(
                     asset,
-                    input.Quantity,
-                    input.UnitPrice,
+                    input.Pricing,
                     PureMetal.GoldOf(asset, input.Quantity, coins),
                     LineCosting.FromStandard(pureGoldRate, standard.Amount),
                     input.Description?.Trim()
@@ -633,8 +632,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 SaleDocumentTender.Take(
                     input.TenderKind,
                     asset,
-                    input.Quantity,
-                    input.UnitPrice,
+                    input.Pricing,
                     PureMetal.GoldOf(asset, input.Quantity, coins),
                     new TenderCosting(pureGoldRate, standard.Amount),
                     standard.RateUsed,

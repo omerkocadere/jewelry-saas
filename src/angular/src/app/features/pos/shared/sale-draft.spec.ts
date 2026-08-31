@@ -256,25 +256,27 @@ describe('SaleDraft vault selection', () => {
 describe('SaleDraft editing', () => {
   const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
 
-  const product = (productId: number, unitPrice: number): DraftItem => ({
+  const product = (productId: number, price: number): DraftItem => ({
     productId,
     kind: null,
     currency: null,
     purity: null,
     goldCoinId: null,
     quantity: 1,
-    unitPrice,
+    basis: 'PerUnit',
+    price,
     description: null,
     label: `P-${productId}`,
   });
 
-  const cash = (unitPrice: number): DraftTender => ({
+  const cash = (price: number): DraftTender => ({
     tenderKind: 'Cash',
     currency: 'TRY',
     purity: null,
     goldCoinId: null,
     quantity: 1,
-    unitPrice,
+    basis: 'PerUnit',
+    price,
     instalments: null,
     commissionRate: null,
     commissionBearer: null,
@@ -295,7 +297,7 @@ describe('SaleDraft editing', () => {
     // Position is the point: appending instead would shuffle the list under the seller's thumb
     // every time they corrected a price.
     expect(basket.items().map((l) => l.productId)).toEqual([1, 2, 3]);
-    expect(basket.items()[1].unitPrice).toBe(250);
+    expect(basket.items()[1].price).toBe(250);
     expect(basket.itemsTotal()).toBe(650);
   });
 
@@ -351,7 +353,8 @@ describe('SaleDraft coalescing', () => {
     purity: null,
     goldCoinId: null,
     quantity: 100,
-    unitPrice: 1,
+    basis: 'PerUnit',
+    price: 1,
     instalments: null,
     commissionRate: null,
     commissionBearer: null,
@@ -362,14 +365,15 @@ describe('SaleDraft coalescing', () => {
     ...over,
   });
 
-  const product = (productId: number, unitPrice: number): DraftItem => ({
+  const product = (productId: number, price: number): DraftItem => ({
     productId,
     kind: null,
     currency: null,
     purity: null,
     goldCoinId: null,
     quantity: 1,
-    unitPrice,
+    basis: 'PerUnit',
+    price,
     description: null,
     label: `P-${productId}`,
   });
@@ -381,7 +385,8 @@ describe('SaleDraft coalescing', () => {
     purity: '22K',
     goldCoinId: null,
     quantity: 10,
-    unitPrice: 4000,
+    basis: 'PerUnit',
+    price: 4000,
     description: null,
     label: 'Hurda Altın · 22 Ayar',
     ...over,
@@ -455,8 +460,8 @@ describe('SaleDraft coalescing', () => {
 
   it('never blends two prices into an average nobody typed', () => {
     const basket = draft();
-    basket.addItem(scrap({ quantity: 10, unitPrice: 4000 }));
-    basket.addItem(scrap({ quantity: 5, unitPrice: 4100 }));
+    basket.addItem(scrap({ quantity: 10, price: 4000 }));
+    basket.addItem(scrap({ quantity: 5, price: 4100 }));
 
     expect(basket.items()).toHaveLength(2);
     expect(basket.itemsTotal()).toBe(60_500);
@@ -629,7 +634,8 @@ describe('what a card tender settles', () => {
     purity: null,
     goldCoinId: null,
     quantity: 1_000,
-    unitPrice: 1,
+    basis: 'PerUnit',
+    price: 1,
     instalments: 1,
     commissionRate: null,
     commissionBearer: null,

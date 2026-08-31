@@ -25,15 +25,15 @@
           fluid
           size="large"
           [locale]="locale"
-          [formField]="priceForm.unitPrice"
+          [formField]="priceForm.price"
         />
         <label for="productLinePrice">{{ t('sale.unitPrice') }}</label>
       </p-floatlabel>
-      <app-field-error [field]="priceForm.unitPrice" [label]="t('sale.unitPrice')" />
+      <app-field-error [field]="priceForm.price" [label]="t('sale.unitPrice')" />
     </div>
 
     <!-- The same field a second time, not a second field. One piece has no quantity to multiply by,
-         so the price and the total are one number; binding both boxes to `unitPrice` is what makes
+         so the price and the total are one number; binding both boxes to `price` is what makes
          "edit either, the other follows" true by construction rather than by a handler that has to
          keep them in step.
 
@@ -53,7 +53,7 @@
         [maxFractionDigits]="2"
         [min]="0"
         [locale]="locale"
-        [formField]="priceForm.unitPrice"
+        [formField]="priceForm.price"
         class="w-44 shrink-0"
         fluid
         inputStyleClass="text-right font-semibold tabular-nums"

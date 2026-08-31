@@ -7,6 +7,7 @@
  */
 import type { CommissionBearer } from './commissionBearer';
 import type { Karat } from './karat';
+import type { PriceBasis } from './priceBasis';
 import type { SettlementUnit } from './settlementUnit';
 import type { TenderKind } from './tenderKind';
 
@@ -17,7 +18,6 @@ export interface SaleTenderInput {
   /** @nullable */
   goldCoinId: number | null;
   quantity: number;
-  unitPrice: number;
   /** @nullable */
   instalments: number | null;
   /** @nullable */
@@ -27,4 +27,6 @@ export interface SaleTenderInput {
   bankAccountId: number | null;
   /** @nullable */
   description: string | null;
+  basis: PriceBasis;
+  price: number;
 }

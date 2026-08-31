@@ -8,8 +8,9 @@ namespace KuyumSmart.Tests.Sales;
 /// Pins the two line types — what leaves and what arrives.
 /// </summary>
 /// <remarks>
-/// Both carry money the operator negotiated, so both have the same trap: a line whose own arithmetic
-/// does not add up. The factories derive the total from the unit price for exactly that reason.
+/// Both carry money the operator negotiated, and both take it as a resolved <see cref="LinePricing"/>
+/// rather than as a quantity and a price to multiply — which is what keeps "bu partiye 10.000" on the
+/// fiş as 10.000. The arithmetic itself is pinned in <c>LinePricingTests</c>.
 /// </remarks>
 public class SaleDocumentLineTests
 {
@@ -48,8 +49,7 @@ public class SaleDocumentLineTests
         // Two çeyrek out at an agreed 12.500 each.
         var item = SaleDocumentItem.ForValuable(
             ValuableRef.Coin(3),
-            quantity: 2m,
-            unitPrice: 12_500m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 2m, price: 12_500m),
             pureGoldGrams: 3.213328m,
             LineCosting.None
         );
@@ -65,7 +65,7 @@ public class SaleDocumentLineTests
         // 22-karat dollars. No price, no fine weight, no place on a count sheet.
         var nonsense = ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, Karat.Karat22, null);
 
-        Assert.Throws<ArgumentException>(() => SaleDocumentItem.ForValuable(nonsense, 1m, 1m, 0m, LineCosting.None));
+        Assert.Throws<ArgumentException>(() => SaleDocumentItem.ForValuable(nonsense, LinePricing.Of(PriceBasis.PerUnit, 1m, 1m), 0m, LineCosting.None));
     }
 
     // ── Tenders ──────────────────────────────────────────────────────────────
@@ -77,8 +77,7 @@ public class SaleDocumentLineTests
         var tender = SaleDocumentTender.Take(
             TenderKind.ScrapGold,
             ValuableRef.ScrapGold(Karat.Karat22),
-            quantity: 34.55m,
-            unitPrice: 868m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 34.55m, price: 868m),
             pureGoldGrams: 31.6478m,
             costing: TenderCosting.None,
             rateUsed: 6627.34m
@@ -101,8 +100,7 @@ public class SaleDocumentLineTests
             SaleDocumentTender.Take(
                 TenderKind.CreditCard,
                 ValuableRef.ScrapGold(Karat.Karat22),
-                1m,
-                1m,
+                LinePricing.Of(PriceBasis.PerUnit, 1m, 1m),
                 0m,
                 TenderCosting.None
             )
@@ -118,8 +116,7 @@ public class SaleDocumentLineTests
         var tender = SaleDocumentTender.Take(
             TenderKind.CreditCard,
             ValuableRef.Cash(SettlementUnit.TRY),
-            quantity: 25_000m,
-            unitPrice: 1m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 25_000m, price: 1m),
             pureGoldGrams: 0m,
             costing: TenderCosting.None,
             card: new SaleTenderCardTerms(Instalments: 3, CommissionRate: 2.4m, Bearer: CommissionBearer.Store)
@@ -139,8 +136,7 @@ public class SaleDocumentLineTests
         var tender = SaleDocumentTender.Take(
             TenderKind.CreditCard,
             ValuableRef.Cash(SettlementUnit.TRY),
-            quantity: 25_000m,
-            unitPrice: 1m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 25_000m, price: 1m),
             pureGoldGrams: 0m,
             costing: TenderCosting.None,
             card: new SaleTenderCardTerms(3, 2.4m, CommissionBearer.Customer)
@@ -156,8 +152,7 @@ public class SaleDocumentLineTests
         var tender = SaleDocumentTender.Take(
             TenderKind.Cash,
             ValuableRef.Cash(SettlementUnit.USD),
-            quantity: 1_000m,
-            unitPrice: 41m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 1_000m, price: 41m),
             pureGoldGrams: 0m,
             costing: TenderCosting.None,
             rateUsed: 45.71m
@@ -175,8 +170,7 @@ public class SaleDocumentLineTests
         SaleDocumentTender.Take(
             TenderKind.CreditCard,
             ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
-            quantity: amount,
-            unitPrice: 1m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: amount, price: 1m),
             pureGoldGrams: 0m,
             costing: TenderCosting.None,
             card: new SaleTenderCardTerms(1, rate, bearer),
@@ -296,8 +290,7 @@ public class SaleDocumentLineTests
         var cash = SaleDocumentTender.Take(
             TenderKind.Cash,
             ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
-            quantity: 772m,
-            unitPrice: 1m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 772m, price: 1m),
             pureGoldGrams: 0m,
             costing: TenderCosting.None
         );

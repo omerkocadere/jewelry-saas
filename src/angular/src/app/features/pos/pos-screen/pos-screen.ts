@@ -474,7 +474,9 @@ export class PosScreen {
         purity: null,
         goldCoinId: null,
         quantity: 1,
-        unitPrice: product.price,
+        // A barcoded piece is one piece: its own price is the line, so there is no lot to price.
+        basis: 'PerUnit',
+        price: product.price,
         description: null,
         label: product.productName ? `${product.code} · ${product.productName}` : product.code,
       });
@@ -912,7 +914,8 @@ function toItemInput(item: DraftItem): SaleItemInput {
     purity: item.purity,
     goldCoinId: item.goldCoinId,
     quantity: item.quantity,
-    unitPrice: item.unitPrice,
+    basis: item.basis,
+    price: item.price,
     description: item.description,
   };
 }
@@ -924,7 +927,8 @@ function toTenderInput(tender: DraftTender): SaleTenderInput {
     purity: tender.purity,
     goldCoinId: tender.goldCoinId,
     quantity: tender.quantity,
-    unitPrice: tender.unitPrice,
+    basis: tender.basis,
+    price: tender.price,
     instalments: tender.instalments,
     commissionRate: tender.commissionRate,
     commissionBearer: tender.commissionBearer,

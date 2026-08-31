@@ -199,6 +199,7 @@ export * from './planCountDto';
 export * from './planInfoDto';
 export * from './postApiUsersIdentityLoginParams';
 export * from './postCurrentAccountEntryCommand';
+export * from './priceBasis';
 export * from './pricingMode';
 export * from './problemDetails';
 export * from './productDto';

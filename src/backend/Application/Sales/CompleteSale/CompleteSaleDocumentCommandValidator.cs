@@ -45,14 +45,20 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
             // not: it would be a refund smuggled into a sale line, where nothing reverses it.
             //
             // The ceiling is ValidationLimits.MaxTypedAmount, the same one the product screen applies:
-            // a mistyped unit price rides straight through to Product.SoldPrice, where every sales
-            // report averages it in. The product screen has refused such a figure all along; the till,
-            // which is where prices are actually typed, did not.
-            RuleFor(x => x.UnitPrice)
+            // a mistyped price rides straight through to Product.SoldPrice, where every sales report
+            // averages it in. The product screen has refused such a figure all along; the till, which
+            // is where prices are actually typed, did not. It bounds whichever figure the seller
+            // entered — a rate under PerUnit, the line's whole money under Lot — and both are what
+            // reaches the ledger.
+            RuleFor(x => x.Price)
                 .GreaterThanOrEqualTo(0)
                 .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
                 .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount))
                 .WithName(localizer["PropertyName.Price"]);
+
+            // Nothing cross-checks a price against a total, because only one of them travels. The
+            // basis says which, and an out-of-range basis would silently be read as PerUnit.
+            RuleFor(x => x.Basis).IsInEnum().WithName(localizer["PropertyName.Price"]);
 
             RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
         }
@@ -74,11 +80,13 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount))
                 .WithName(localizer["PropertyName.Quantity"]);
 
-            RuleFor(x => x.UnitPrice)
+            RuleFor(x => x.Price)
                 .GreaterThanOrEqualTo(0)
                 .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
                 .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount))
                 .WithName(localizer["PropertyName.Price"]);
+
+            RuleFor(x => x.Basis).IsInEnum().WithName(localizer["PropertyName.Price"]);
 
             // Exactly the discriminator this tender's substance needs. Without it a line can claim to
             // be 22-karat dollars, and nothing downstream has an answer for that.

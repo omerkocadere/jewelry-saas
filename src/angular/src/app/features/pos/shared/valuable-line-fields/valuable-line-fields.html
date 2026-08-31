@@ -35,13 +35,30 @@
 
   @if (!pricedAtPar()) {
     <div class="flex flex-col gap-2">
+      <!-- Which figure the seller is about to type, said before they type it. Two full-width segments
+           at 375 px: `touch.css` already steps them to 44 px, so nothing here asks for a size.
+
+           `(onChange)` beside `[formField]`, not instead of it: the field write is the form's, and
+           the handler only converts the *other* box so the number in it keeps its meaning. -->
+      <p-selectbutton
+        [formField]="basis()"
+        (onChange)="convertPrice($event.value)"
+        [options]="basisOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [attr.aria-label]="t('sale.priceBasisLabel')"
+        styleClass="w-full"
+        [pt]="{ pcToggleButton: { root: 'flex-1' } }"
+      />
+
       <p-floatlabel variant="on">
-        <!-- The document's money, always — a unit price is quoted in what the fiş is written in,
-             whatever the thing being priced happens to be. -->
+        <!-- The document's money, always — a unit price is quoted in what the fiş is written in, and
+             so is a lot price, whatever the thing being priced happens to be. -->
         <p-inputnumber
           [locale]="locale"
-          [inputId]="idPrefix() + 'UnitPrice'"
-          [formField]="unitPrice()"
+          [inputId]="idPrefix() + 'Price'"
+          [formField]="price()"
           mode="currency"
           [currency]="currency()"
           currencyDisplay="narrowSymbol"
@@ -49,10 +66,16 @@
           [maxFractionDigits]="2"
           [min]="0"
           fluid
+          inputStyleClass="font-semibold tabular-nums"
         />
-        <label [for]="idPrefix() + 'UnitPrice'">{{ t('sale.unitPrice') }}</label>
+        <label [for]="idPrefix() + 'Price'">
+          {{ isLot() ? t('sale.lineTotal') : t('sale.unitPrice') }}
+        </label>
       </p-floatlabel>
-      <app-field-error [field]="unitPrice()" [label]="t('sale.unitPrice')" />
+      <app-field-error
+        [field]="price()"
+        [label]="isLot() ? t('sale.lineTotal') : t('sale.unitPrice')"
+      />
 
       <!-- The quote behind the pre-filled number, or the reason there is none. A jeweler about to
            argue the price down needs to see what they are arguing against — and in which money, so
@@ -70,60 +93,32 @@
   }
 </div>
 
-<!-- The row's own money, under the two boxes it comes from and editable in its own right: a jeweler
-     settles a price per piece and a price for the whole lot with equal ease, and only the first was
-     typeable. Read-only for par money, where the amount box above already is the total. -->
-@if (showTotal()) {
+<!-- The figure the seller did not type. Under `PerUnit` that is what the line comes to; under `Lot`
+     it is the rate their lot price works out at — the only number on this form they cannot do in
+     their head across a counter. Read-only either way: there is one editable price now, and the box
+     above is it. -->
+@if (showTotal() && derived(); as derived) {
   <div class="bg-highlight rounded-border mt-4 flex items-center justify-between gap-3 px-3 py-2">
-    <label [for]="idPrefix() + 'LineTotal'" class="text-muted-color shrink-0 text-sm">
-      {{ t('sale.lineTotal') }}
-    </label>
-
-    @if (totalEditable()) {
-      <!-- Committed on blur, not on `ngModelChange`: the price is derived by dividing this figure, so
-         committing per keystroke would round and rewrite the box between digits.
-
-         `standalone` because this is a calculator, not a field of the surrounding form — and because
-         a bare `ngModel` inside a `<form>` throws NG01352 the moment a parent happens to import
-         `FormsModule`. Today none of them does, which is a fact about other files and no way to hold
-         a binding up. -->
-      <p-inputnumber
-        [locale]="locale"
-        [inputId]="idPrefix() + 'LineTotal'"
-        [(ngModel)]="totalDraft"
-        [ngModelOptions]="{ standalone: true }"
-        (onBlur)="commitTotal()"
-        mode="currency"
-        [currency]="currency()"
-        currencyDisplay="narrowSymbol"
-        [minFractionDigits]="2"
-        [maxFractionDigits]="2"
-        [min]="0"
-        class="w-44 shrink-0"
-        fluid
-        inputStyleClass="text-right font-semibold tabular-nums"
-      />
-    } @else {
-      <span class="text-lg font-semibold tabular-nums">{{
-        lineTotal() | settlement: currency()
-      }}</span>
-    }
+    <span class="text-muted-color shrink-0 text-sm">{{ derived.label }}</span>
+    <span class="text-lg font-semibold tabular-nums">
+      {{ derived.value | settlement: currency() }}
+    </span>
   </div>
+}
 
-  <!-- Only when the counter has agreed something other than the book value. Two lines, right-aligned
-       under the total they explain, and gone entirely the moment the figures agree. -->
-  @if (standardValue(); as standard) {
-    <div class="flex flex-col items-end gap-0.5 text-sm">
-      <span class="text-muted-color tabular-nums">
-        {{ t('sale.standardValue') }}: {{ standard.standard | settlement: currency() }}
-      </span>
-      <span
-        class="font-medium tabular-nums"
-        [class.text-accent-success]="standard.gain > 0"
-        [class.text-accent-error]="standard.gain < 0"
-      >
-        {{ t('sale.lineGain') }}: {{ standard.gain | settlement: currency() }}
-      </span>
-    </div>
-  }
+<!-- Only when the counter has agreed something other than the book value. Two lines, right-aligned
+     under the figure they explain, and gone entirely the moment the two agree. -->
+@if (showTotal() && standardValue(); as standard) {
+  <div class="mt-2 flex flex-col items-end gap-0.5 text-sm">
+    <span class="text-muted-color tabular-nums">
+      {{ t('sale.standardValue') }}: {{ standard.standard | settlement: currency() }}
+    </span>
+    <span
+      class="font-medium tabular-nums"
+      [class.text-accent-success]="standard.gain > 0"
+      [class.text-accent-error]="standard.gain < 0"
+    >
+      {{ t('sale.lineGain') }}: {{ standard.gain | settlement: currency() }}
+    </span>
+  </div>
 }

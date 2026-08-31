@@ -8,7 +8,7 @@ import {
   output,
 } from '@angular/core';
 import { form, max, maxLength, min, validate } from '@angular/forms/signals';
-import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
+import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
@@ -113,7 +113,8 @@ export class ItemDialog {
           purity: editing.purity ?? defaultPurity(this.kind()),
           goldCoinId: editing.goldCoinId,
           quantity: editing.quantity as number | null,
-          unitPrice: editing.unitPrice as number | null,
+          basis: editing.basis,
+          price: editing.price as number | null,
           description: editing.description ?? '',
         };
       }
@@ -130,7 +131,8 @@ export class ItemDialog {
         purity: defaultPurity(this.kind()),
         goldCoinId: null as number | null,
         quantity: seededQuantity(this.kind(), currency, this.currency(), this.suggestedQuantity),
-        unitPrice: null as number | null,
+        basis: 'PerUnit' as PriceBasis,
+        price: null as number | null,
         description: '',
       };
     },
@@ -140,13 +142,14 @@ export class ItemDialog {
     this.draft,
     (path) => {
       requiredWhenTouched(path.quantity);
-      requiredWhenTouched(path.unitPrice);
+      requiredWhenTouched(path.price);
 
       min(path.quantity, 0.01);
-      min(path.unitPrice, 0);
+      min(path.price, 0);
       // Mirrors the ceiling `CompleteSaleDocumentCommandValidator` now applies to every line — the
-      // same figure a product's own sale price has been bounded by all along.
-      max(path.unitPrice, MAX_MONEY_AMOUNT);
+      // same figure a product's own sale price has been bounded by all along, and it bounds whichever
+      // figure the basis says this is.
+      max(path.price, MAX_MONEY_AMOUNT);
       maxLength(path.description, 500);
 
       // Gated on touched by `requiredWhen` — see its docblock; PrimeNG paints p-invalid from
@@ -204,7 +207,7 @@ export class ItemDialog {
       quoteIn: this.currency,
     },
     {
-      value: computed(() => this.draft().unitPrice),
+      value: computed(() => this.draft().price),
       /**
        * A line already in the basket counts as negotiated.
        *
@@ -213,8 +216,16 @@ export class ItemDialog {
        * price they agreed an hour ago be replaced by the current rate, silently, on a fiş they are
        * about to close. A number that is in the basket got there from a human.</p>
        */
-      dirty: computed(() => this.itemForm.unitPrice().dirty() || this.isEditing()),
-      set: (unitPrice) => this.draft.update((draft) => ({ ...draft, unitPrice })),
+      /**
+       * ...and a lot price is never the feed's to fill. The quote answers "what is one of these
+       * worth", which is a rate; writing it into a box the seller has switched to mean the whole
+       * line would replace 10.000 with 3.846,15 and call it a market price.
+       */
+      dirty: computed(
+        () =>
+          this.itemForm.price().dirty() || this.isEditing() || this.draft().basis === 'Lot',
+      ),
+      set: (price) => this.draft.update((draft) => ({ ...draft, price })),
     },
   );
 
@@ -253,8 +264,8 @@ export class ItemDialog {
   });
 
   private saveLine(): undefined {
-    const { quantity, unitPrice, description } = this.draft();
-    if (quantity === null || unitPrice === null) return undefined;
+    const { quantity, basis, price, description } = this.draft();
+    if (quantity === null || price === null) return undefined;
 
     const asset = this.asset();
 
@@ -262,7 +273,8 @@ export class ItemDialog {
       productId: null,
       ...asset,
       quantity,
-      unitPrice,
+      basis,
+      price,
       description: description || null,
       label: this.namer.label(asset),
     });

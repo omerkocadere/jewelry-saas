@@ -9,6 +9,7 @@ import {
 import type {
   CommissionBearer,
   DisplayCurrency,
+  PriceBasis,
   SaleItemInput,
   SaleTenderInput,
   SettlementUnit,
@@ -303,18 +304,61 @@ export function tenderAsset(line: DraftTender): ValuableRef {
   };
 }
 
+/** A line's money, fully resolved. The mirror of the domain's `LinePricing`. */
+export interface LinePricing {
+  readonly quantity: number;
+  readonly unitPrice: number;
+  readonly amount: number;
+}
+
 /**
- * A product line is one piece; everything else multiplies out. Mirrors the backend exactly.
+ * Resolves the two figures the counter did not say from the one it did.
  *
- * Exported because the counter screen prints this per row and had its own copy — the same rounding
- * written twice, both claiming to mirror the backend, which is two places for one rule to drift from.
+ * <p>Mirrors `LinePricing.Of` — same branch, same rounding, one statement of the rule on each side of
+ * the wire. It has to be a mirror rather than a guess: the basket prints this figure a second before
+ * the fiş writes its own, and a seller who watches "kalan 0,01" refuse a sale that is paid in full
+ * never trusts the till again.</p>
+ *
+ * <p><b>Under `Lot` the entered price is the answer</b>, and the unit price beside it is an
+ * explanation that need not multiply back. That is the whole reason the basis travels: deriving a
+ * lot price through a two-decimal unit price loses a kuruş, and the basket then hands that kuruş to
+ * whichever line the seller fills next.</p>
+ */
+export function priceLine(basis: PriceBasis, quantity: number, price: number): LinePricing {
+  if (basis === 'Lot') {
+    const amount = round(price);
+
+    return { quantity, unitPrice: round(amount / quantity), amount };
+  }
+
+  const unitPrice = round(price);
+
+  return { quantity, unitPrice, amount: round(unitPrice * quantity) };
+}
+
+/** A line's money as the fiş will write it. A product row is one piece, whatever its quantity says. */
+export function pricingOf(line: {
+  productId?: number | null;
+  quantity: number;
+  basis: PriceBasis;
+  price: number;
+}): LinePricing {
+  return line.productId != null
+    ? priceLine('PerUnit', 1, line.price)
+    : priceLine(line.basis, line.quantity, line.price);
+}
+
+/**
+ * What the line comes to. Exported because the counter screen prints it per row and once had its own
+ * copy — the same rounding written twice, both claiming to mirror the backend.
  */
 export function lineTotal(line: {
   productId?: number | null;
   quantity: number;
-  unitPrice: number;
+  basis: PriceBasis;
+  price: number;
 }): number {
-  return round(line.productId != null ? line.unitPrice : line.unitPrice * line.quantity);
+  return pricingOf(line).amount;
 }
 
 /**
@@ -323,8 +367,12 @@ export function lineTotal(line: {
  * Shares {@link round} with the basket totals on purpose: a dialog that rounded differently would
  * show one number and add another, and the two are read within a second of each other.
  */
-export function lineTotalOf(quantity: number | null, unitPrice: number | null): number {
-  return quantity !== null && unitPrice !== null ? round(quantity * unitPrice) : 0;
+export function lineTotalOf(
+  basis: PriceBasis,
+  quantity: number | null,
+  price: number | null,
+): number {
+  return quantity !== null && price !== null && quantity > 0 ? priceLine(basis, quantity, price).amount : 0;
 }
 
 /**

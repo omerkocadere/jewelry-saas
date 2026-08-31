@@ -107,6 +107,10 @@ public sealed class SaleDocumentItem : BaseEntity<int>
         LineCosting costing
     )
     {
+        // A Product row is one physical piece — there is no quantity to choose, and so no basis to
+        // choose either: the price of the piece and the total of the line are the same figure.
+        var pricing = LinePricing.ForOnePiece(unitPrice);
+
         var item = new SaleDocumentItem
         {
             ProductId = product.Id,
@@ -115,10 +119,9 @@ public sealed class SaleDocumentItem : BaseEntity<int>
             Purity = product.Purity,
             GrossWeight = product.GrossWeight,
             NetWeight = product.NetWeight,
-            // A Product row is one physical piece — there is no quantity to choose.
-            Quantity = 1m,
-            UnitPrice = Round(unitPrice),
-            LineTotal = Round(unitPrice),
+            Quantity = pricing.Quantity,
+            UnitPrice = pricing.UnitPrice,
+            LineTotal = pricing.Amount,
             PureGoldGrams = pureGoldGrams,
         };
 
@@ -128,21 +131,20 @@ public sealed class SaleDocumentItem : BaseEntity<int>
 
     /// <summary>An unbarcoded valuable out of the drawer — coins, bullion, or cash given as change.</summary>
     /// <exception cref="ArgumentException"><paramref name="asset"/> does not describe a valuable.</exception>
+    /// <param name="pricing">
+    /// What the line came to and which half of it the counter agreed. Carrying the resolved triple
+    /// rather than a quantity and a price is what lets "bu partiye 10.000" reach the fiş as 10.000.
+    /// </param>
     public static SaleDocumentItem ForValuable(
         ValuableRef asset,
-        decimal quantity,
-        decimal unitPrice,
+        LinePricing pricing,
         decimal pureGoldGrams,
         LineCosting costing,
         string? description = null
     )
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
-
         if (!asset.IsValid())
             throw new ArgumentException($"'{asset.AssetKey}' is not a valid valuable reference.", nameof(asset));
-
-        var price = Round(unitPrice);
 
         var item = new SaleDocumentItem
         {
@@ -150,9 +152,9 @@ public sealed class SaleDocumentItem : BaseEntity<int>
             Currency = asset.Currency,
             Purity = asset.Purity,
             GoldCoinId = asset.GoldCoinId,
-            Quantity = quantity,
-            UnitPrice = price,
-            LineTotal = Round(price * quantity),
+            Quantity = pricing.Quantity,
+            UnitPrice = pricing.UnitPrice,
+            LineTotal = pricing.Amount,
             PureGoldGrams = pureGoldGrams,
             Description = description,
         };
@@ -178,5 +180,4 @@ public sealed class SaleDocumentItem : BaseEntity<int>
             RealizedPureGoldGrams is { } realized && costing.Cost is { } cost ? realized - cost : null;
     }
 
-    private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }
