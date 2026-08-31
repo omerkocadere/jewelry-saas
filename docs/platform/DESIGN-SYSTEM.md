@@ -34,6 +34,12 @@ means the wrong name.
 - **Tinted panel** = `bg-accent-{name}-surface` + `border-accent-{name}-surface-edge`. Never
   `bg-accent-warn/10` — light and dark don't use the same opacity, so a call-site fraction is wrong in one
   scheme.
+- **A `p-card` brings its own edge — never hand-roll a `border` onto one.** Aura gives `.p-card` no
+  border property at all and separates it from the page with a black drop shadow, which is nothing on
+  our near-black dark ground (page #09090b vs card #18181b is 1.13:1). `kuyum-preset.ts` →
+  `components.card` rides a 1px `{content.border.color}` ring on the shadow instead: an edge in both
+  schemes, the same tone as every `border-surface` divider, at no layout cost. A card that wants a
+  heavier border of its own (`credit-packages`) opts out with `shadow-none` rather than stack two edges.
 - **Never a numbered stop** (`amber-800`, `surface-500`) for a themed colour — a fixed tone can't pass
   contrast in both schemes. Stops are picked once in `kuyum-preset.ts` and `alert-severity.constants.ts`.
 - **A class name is always whole, never a fragment to assemble.** Tailwind's scanner extracts literal

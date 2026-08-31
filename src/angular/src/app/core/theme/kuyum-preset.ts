@@ -350,6 +350,54 @@ export const KuyumPreset = definePreset(Aura, {
   // reason is written above each.
   components: {
     /*
+     * A card's only separation from the page is a drop shadow, and a drop shadow is black — so in
+     * dark mode a card has no edge at all. Measured on /products: page `{surface.950}` #09090b
+     * against card `{content.background}` #18181b is 1.13:1, a fill difference the eye does not
+     * resolve, and Aura's `rgba(0,0,0,0.1)` shadow over a near-black ground is nothing. The panel
+     * simply ended where the page began.
+     *
+     * The fix has to ride the shadow, because `.p-card` declares no `border` property at all
+     * (`@primeuix/styles/card` — only background, colour, radius and box-shadow), so a
+     * `borderColor` token would reach nothing. The first of the three shadows below is a 1px spread
+     * at zero blur and zero offset: a hairline ring outside the border-box, following the radius,
+     * costing no layout. It takes `{content.border.color}`, so a card's edge is the same tone as
+     * every `border-surface` divider in the app and follows the scheme on its own. Aura's own two
+     * shadows are kept verbatim behind it — they still do the lifting in light mode, where the ring
+     * alone reads flat.
+     *
+     * Two screens had already hand-rolled a `border-2` to get out of this; both now opt out of the
+     * ring with `shadow-none` rather than double up. That class wins because the layer order the app
+     * ends up with is `theme, base, primeng, properties, primeicons, components, utilities` — a
+     * Tailwind utility outranks a PrimeNG component rule.
+     *
+     * Bir kartı sayfadan ayıran tek şey gölgesi, gölge de siyah — yani koyu modda kartın hiç kenarı
+     * yok. /products üzerinde ölçüldü: sayfa `{surface.950}` #09090b ile kart
+     * `{content.background}` #18181b arasında 1.13:1 var; bu, gözün ayırt edemediği bir fark ve
+     * Aura'nın `rgba(0,0,0,0.1)` gölgesi siyaha yakın bir zeminde hiçbir şey yapmıyor. Panel,
+     * sayfanın başladığı yerde bitiyordu.
+     *
+     * Çözümün gölgeye binmesi gerekiyor, çünkü `.p-card` hiç `border` özelliği tanımlamıyor
+     * (`@primeuix/styles/card` — yalnızca arka plan, renk, yarıçap ve box-shadow); dolayısıyla bir
+     * `borderColor` token'ı hiçbir yere ulaşmaz. Aşağıdaki üç gölgeden ilki, bulanıklığı ve kaydırması
+     * sıfır olan 1px'lik bir yayılma: kutunun dışında, yarıçapı takip eden ve yerleşime hiçbir maliyeti
+     * olmayan saç teli kalınlığında bir çerçeve. `{content.border.color}` alıyor; böylece bir kartın
+     * kenarı uygulamadaki her `border-surface` ayracıyla aynı tonda oluyor ve şemayı kendi başına
+     * takip ediyor. Aura'nın kendi iki gölgesi arkasında olduğu gibi korunuyor — açık modda kaldırma
+     * işini hâlâ onlar yapıyor, orada çerçeve tek başına düz duruyor.
+     *
+     * İki ekran bu durumdan kurtulmak için kendi `border-2`'sini elle yazmıştı; ikisi de artık
+     * üst üste binmek yerine `shadow-none` ile çerçevenin dışında kalıyor. O sınıfın kazanmasının
+     * nedeni, uygulamada oluşan katman sırası: `theme, base, primeng, properties, primeicons,
+     * components, utilities` — bir Tailwind utility'si PrimeNG bileşen kuralını geçiyor.
+     */
+    card: {
+      root: {
+        shadow:
+          '0 0 0 1px {content.border.color}, 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)',
+      },
+    },
+
+    /*
      * The nav panel, one step up from Aura: an 18px glyph over a 15px label, so a row is found by
      * its icon instead of read word by word. The touch sizes live in `styles/touch.css`.
      *
