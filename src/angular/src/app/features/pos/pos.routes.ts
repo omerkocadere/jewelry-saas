@@ -1,7 +1,4 @@
 import type { Routes } from '@angular/router';
-// The guard's own file, never the @core/auth barrel: a barrel here drags its whole closure into
-// the initial chunk — see the frontend rules.
-import { adminGuard } from '@core/auth/admin.guard';
 
 /**
  * No barrel import in this file. A lazy `*.routes.ts` that pulls one drags the barrel's whole static
@@ -29,16 +26,16 @@ export const salesRoutes: Routes = [
   {
     // Before `:id`, or "summary" is read as a document id.
     path: 'summary',
-    loadComponent: () => import('./sales-summary/sales-summary').then((m) => m.SalesSummary),
-    title: 'salesSummary',
+    loadComponent: () => import('./day-summary/day-summary').then((m) => m.DaySummary),
+    title: 'daySummary',
   },
   {
-    // Before `:id`, for the same reason "summary" is. Admin-gated: the endpoint's policy is the
-    // boundary, and the guard only stops a seller finding an empty screen where a 403 would land.
+    // The profit report was folded into the summary — one screen, because it was one question asked
+    // twice over the same documents. Kept as a redirect rather than deleted: the route shipped, and
+    // a bookmark or a link in someone's notes should land on the figures rather than on /home.
     path: 'profit',
-    canMatch: [adminGuard],
-    loadComponent: () => import('./profit-report/profit-report').then((m) => m.ProfitReport),
-    title: 'profitReport',
+    redirectTo: 'summary',
+    pathMatch: 'full',
   },
   {
     path: ':id',

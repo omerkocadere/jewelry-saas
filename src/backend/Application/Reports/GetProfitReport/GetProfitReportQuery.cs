@@ -17,8 +17,14 @@ namespace KuyumSmart.Application.Reports.GetProfitReport;
 /// <para>Selects through <see cref="ISaleFilter"/> like the fiş list, the export and the summary, so
 /// none of the four can disagree about which fişler a day holds.</para>
 /// </remarks>
-/// <param name="StoreId">Optional branch filter. Null = every store.</param>
-public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = null, int? StoreId = null)
+/// <param name="VaultId">
+/// Optional drawer filter, matching the day summary beside it — the two live on one screen now
+/// and a single filter has to drive both. Replaces a store filter that said almost the same
+/// thing less precisely: a drawer belongs to exactly one store, and `SaleDocuments` is indexed on
+/// `(VaultId, OccurredAt)`, which a store filter could not use. The by-store ranking below is
+/// unaffected — a breakdown and a filter are different questions.
+/// </param>
+public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = null, int? VaultId = null)
     : IQuery<ProfitReportDto>,
         ICacheableQuery,
         ITenantScoped,
@@ -32,7 +38,7 @@ public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = 
     /// which would serve one caller's March figures to the next caller asking about today — the
     /// single most expensive mistake available on a cached, filtered query.
     /// </summary>
-    string ICacheableQuery.CacheKey => $"{nameof(GetProfitReportQuery)}:{From}:{To}:{StoreId}";
+    string ICacheableQuery.CacheKey => $"{nameof(GetProfitReportQuery)}:{From}:{To}:{VaultId}";
 
     /// <summary>
     /// Shorter than the 30-minute default: this is a shop owner watching the day, and a sale rung up
@@ -48,7 +54,6 @@ public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = 
     /// </summary>
     SaleDocumentStatus? ISaleFilter.Status => SaleDocumentStatus.Completed;
 
-    int? ISaleFilter.VaultId => null;
 
     /// <summary>Never narrowed to one customer: the question is what the shop made, from anyone.</summary>
     int? ISaleFilter.CustomerId => null;
@@ -78,10 +83,10 @@ internal sealed class GetProfitReportQueryHandler(
 
         var documents = context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(filter, reachable)
-            // The tenant filter does not narrow to a store, so this is the only thing standing between
-            // a branch report and every branch's figures.
-            .WhereIf(request.StoreId, d => d.StoreId == request.StoreId!.Value);
+            // Drawer, dates and completed-only all travel in the filter — the same one the fiş list,
+            // the export and the day summary use, so none of the four can disagree about which
+            // fişler a day holds. `reachable` is what keeps a seller out of another branch's figures.
+            .ApplySaleFilters(filter, reachable);
 
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe, and
         // two aggregates racing on one connection fail in ways that look like data problems.
