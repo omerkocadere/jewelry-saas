@@ -152,68 +152,86 @@ export function getMenuItems(
       description: t('nav.desc.sales'),
       routerLink: '/sales',
     },
+    // What the day took AND what it earned, on one row, because they are one question asked twice
+    // over the same documents. They used to be two: the takings any role could reach, and a profit
+    // report that shipped with no menu entry at all and so was never opened once.
     {
-      id: 'sales-summary',
-      label: t('nav.salesSummary'),
+      id: 'day-summary',
+      label: t('nav.daySummary'),
       icon: 'pi pi-chart-bar',
-      description: t('nav.desc.salesSummary'),
+      description: t('nav.desc.daySummary'),
       routerLink: '/sales/summary',
     },
-    // Beside the day summary rather than under Management: it answers the same question one step
-    // further on — what the day took, then what the day earned. Gated on the same predicate as the
-    // route's own `adminGuard`, or the row would show a seller a link that bounces them to /home.
-    ...(session.isTenantAdmin()
-      ? [
-          {
-            id: 'sales-profit',
-            label: t('nav.profitReport'),
-            icon: 'pi pi-chart-line',
-            description: t('nav.desc.profitReport'),
-            routerLink: '/sales/profit',
-          },
-        ]
-      : []),
+    // Three customer rows under one heading. Grouping is not cosmetic here: this list ran to
+    // fourteen top-level rows, which on a phone is a sidebar nobody reaches the bottom of.
     {
-      id: 'customers',
-      label: t('nav.customers'),
+      id: 'customers-group',
+      label: t('nav.customersGroup'),
       icon: 'pi pi-users',
-      description: t('nav.desc.customers'),
-      routerLink: '/customers',
+      children: [
+        {
+          id: 'customers',
+          label: t('nav.customers'),
+          icon: 'pi pi-users',
+          description: t('nav.desc.customers'),
+          routerLink: '/customers',
+        },
+        {
+          id: 'customer-balances',
+          label: t('nav.currentAccounts'),
+          icon: 'pi pi-wallet',
+          description: t('nav.desc.currentAccounts'),
+          routerLink: '/customers/balances',
+        },
+        {
+          id: 'customer-tags',
+          label: t('nav.customerTags'),
+          icon: 'pi pi-tags',
+          description: t('nav.desc.customerTags'),
+          routerLink: '/customers/tags',
+        },
+      ],
     },
     {
-      id: 'customer-balances',
-      label: t('nav.currentAccounts'),
-      icon: 'pi pi-wallet',
-      description: t('nav.desc.currentAccounts'),
-      routerLink: '/customers/balances',
-    },
-    {
-      id: 'customer-tags',
-      label: t('nav.customerTags'),
-      icon: 'pi pi-tags',
-      description: t('nav.desc.customerTags'),
-      routerLink: '/customers/tags',
-    },
-    {
-      id: 'my-vault',
-      label: t('nav.myVaults'),
+      id: 'vault-group',
+      label: t('nav.vaultGroup'),
       icon: 'pi pi-inbox',
-      description: t('nav.desc.myVaults'),
-      routerLink: '/my-vault',
-    },
-    {
-      id: 'vault-transfers',
-      label: t('nav.vaultTransfers'),
-      icon: 'pi pi-arrows-h',
-      description: t('nav.desc.vaultTransfers'),
-      routerLink: '/my-vault/transfers',
-    },
-    {
-      id: 'vault-counts',
-      label: t('nav.vaultCounts'),
-      icon: 'pi pi-check-square',
-      description: t('nav.desc.vaultCounts'),
-      routerLink: '/my-vault/counts',
+      children: [
+        {
+          id: 'my-vault',
+          label: t('nav.myVaults'),
+          icon: 'pi pi-inbox',
+          description: t('nav.desc.myVaults'),
+          routerLink: '/my-vault',
+        },
+        {
+          id: 'vault-transfers',
+          label: t('nav.vaultTransfers'),
+          icon: 'pi pi-arrows-h',
+          description: t('nav.desc.vaultTransfers'),
+          routerLink: '/my-vault/transfers',
+        },
+        {
+          id: 'vault-counts',
+          label: t('nav.vaultCounts'),
+          icon: 'pi pi-check-square',
+          description: t('nav.desc.vaultCounts'),
+          routerLink: '/my-vault/counts',
+        },
+        // What the drawers cost and what they are worth. Gated on the same predicate as the route's
+        // own `adminGuard`, or the row would show a seller a link that bounces them to /home.
+        ...(session.isTenantAdmin()
+          ? [
+              {
+                id: 'vault-position',
+                label: t('nav.vaultPosition'),
+                icon: 'pi pi-chart-line',
+                description: t('nav.desc.vaultPosition'),
+                routerLink: '/my-vault/position',
+              },
+            ]
+          : []),
+      ],
     },
   ];
 
