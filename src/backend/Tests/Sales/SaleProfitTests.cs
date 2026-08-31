@@ -55,8 +55,7 @@ public class SaleProfitTests
         SaleDocumentTender.Take(
             TenderKind.Cash,
             ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
-            quantity: amount,
-            unitPrice: 1m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: amount, price: 1m),
             pureGoldGrams: 0m,
             // Money in the document's own currency is worth its face. ValuationService answers exactly
             // this — Cash(amount, rate: 1) — so the tender settles the fiş and earns nothing.
@@ -145,8 +144,7 @@ public class SaleProfitTests
         var scrap = SaleDocumentTender.Take(
             TenderKind.ScrapGold,
             ValuableRef.ScrapGold(Karat.Karat14),
-            quantity: 2.60m,
-            unitPrice: 3_846.15m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
             pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
             costing: new TenderCosting(HasRate, 10_374m)
         );
@@ -171,8 +169,7 @@ public class SaleProfitTests
                 SaleDocumentTender.Take(
                     TenderKind.ScrapGold,
                     ValuableRef.ScrapGold(Karat.Karat14),
-                    quantity: 2.60m,
-                    unitPrice: 3_846.15m,
+                    LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
                     pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
                     costing: new TenderCosting(HasRate, 10_374m)
                 ),
@@ -223,8 +220,7 @@ public class SaleProfitTests
         // five such lines would report a confident 0,000 profit.
         var unquoted = SaleDocumentItem.ForValuable(
             ValuableRef.Coin(3),
-            quantity: 1m,
-            unitPrice: 12_500m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 1m, price: 12_500m),
             pureGoldGrams: 1.606664m,
             LineCosting.FromStandard(HasRate, standardAmount: null)
         );
@@ -242,8 +238,7 @@ public class SaleProfitTests
         // hurda, on the other side of the counter.
         var coins = SaleDocumentItem.ForValuable(
             ValuableRef.Coin(3),
-            quantity: 2m,
-            unitPrice: 11_000m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 2m, price: 11_000m),
             pureGoldGrams: 3.213328m,
             LineCosting.FromStandard(HasRate, standardAmount: 21_800m)
         );

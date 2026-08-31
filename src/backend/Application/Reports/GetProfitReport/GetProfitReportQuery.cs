@@ -136,7 +136,7 @@ internal sealed class GetProfitReportQueryHandler(
             row.TenderProfit,
             row.ItemProfit + row.TenderProfit,
             targetProfit,
-            targetProfit - row.ItemProfit
+            row.ItemProfit - targetProfit
         );
     }
 

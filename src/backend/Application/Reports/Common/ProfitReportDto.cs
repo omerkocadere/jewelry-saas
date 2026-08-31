@@ -37,11 +37,12 @@ public sealed record ProfitReportDto(
 /// What the labels said the shop would make: <c>Target − Cost</c>. Stated rather than left to the
 /// client, because the pair below it is the comparison the whole report exists for.
 /// </param>
-/// <param name="TargetShortfall">
-/// <paramref name="TargetProfit"/> − <paramref name="ItemProfit"/>. Positive means the counter sold
-/// under its labels. <b>Item profit only</b>, deliberately: a hurda bought well is real money but it
-/// is not the shop hitting its price list, and folding it in here would let a good buying week hide a
-/// month of discounting.
+/// <param name="TargetVariance">
+/// <paramref name="ItemProfit"/> − <paramref name="TargetProfit"/>. Negative means the counter sold
+/// under its labels, which is the same direction every other figure on the report runs in.
+/// <b>Item profit only</b>, deliberately: a hurda bought well is real money but it is not the shop
+/// hitting its price list, and folding it in here would let a good buying week hide a month of
+/// discounting.
 /// </param>
 public sealed record ProfitTotalsDto(
     int DocumentCount,
@@ -54,7 +55,7 @@ public sealed record ProfitTotalsDto(
     decimal TenderProfit,
     decimal TotalProfit,
     decimal TargetProfit,
-    decimal TargetShortfall
+    decimal TargetVariance
 );
 
 /// <summary>One day of the period. Days with no sales are absent rather than zero-filled.</summary>

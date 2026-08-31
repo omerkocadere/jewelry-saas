@@ -101,11 +101,12 @@
         <span class="mt-1 text-xs opacity-80">{{ t('reports.profit.tenderProfitHint') }}</span>
       </app-stat-card>
 
-      <!-- Positive means the counter sold under its labels: the one figure here a shop can act on. -->
-      <app-stat-card [color]="totals.targetShortfall > 0 ? 'warn' : 'success'">
-        <span class="text-sm">{{ t('reports.profit.shortfall') }}</span>
+      <!-- Negative means the counter sold under its labels: the one figure here a shop can act on,
+           and the only tile whose colour is not fixed. -->
+      <app-stat-card [color]="totals.targetVariance < 0 ? 'error' : 'success'">
+        <span class="text-sm">{{ t('reports.profit.variance') }}</span>
         <span class="mt-1 text-lg font-semibold tabular-nums">
-          {{ totals.targetShortfall | fineGram: true }} {{ t('sale.hasShort') }}
+          {{ totals.targetVariance | fineGram: true }} {{ t('sale.hasShort') }}
         </span>
         <span class="mt-1 text-xs tabular-nums opacity-80">
           {{ t('reports.profit.targetShort') }} {{ totals.targetProfit | fineGram }}

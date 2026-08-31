@@ -17,5 +17,5 @@ export interface ProfitTotalsDto {
   tenderProfit: number;
   totalProfit: number;
   targetProfit: number;
-  targetShortfall: number;
+  targetVariance: number;
 }

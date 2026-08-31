@@ -82,8 +82,17 @@ public readonly record struct SaleProfitTotals(
     /// <summary>Every source of profit on the document, added up.</summary>
     public decimal TotalProfit => ItemProfit + TenderProfit;
 
-    /// <summary>What the shop planned to make, against what it did: positive means the fiş fell short.</summary>
-    public decimal TargetShortfall => Target - Cost - ItemProfit;
+    /// <summary>
+    /// What the fiş made against what its labels planned: <c>ItemProfit − (Target − Cost)</c>.
+    /// </summary>
+    /// <remarks>
+    /// <b>Signed the way every other figure in the app is signed</b> — negative is worse, and the
+    /// screens colour it by that one rule. Stated as a shortfall it read the other way round, so a
+    /// discounted fiş showed a cheerful <c>+0,067</c> and every screen printing it needed its own
+    /// comment explaining that positive meant bad. A number that has to be defended twice is the
+    /// wrong number.
+    /// </remarks>
+    public decimal TargetVariance => ItemProfit - (Target - Cost);
 
     /// <summary>Folds the lines. Null contributions are skipped, and counted.</summary>
     public static SaleProfitTotals Of(
