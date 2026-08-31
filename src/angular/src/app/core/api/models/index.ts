@@ -204,6 +204,7 @@ export * from './pricingMode';
 export * from './problemDetails';
 export * from './productDto';
 export * from './productImageDto';
+export * from './productSaleOutcomeDto';
 export * from './productSearchDto';
 export * from './productState';
 export * from './productSummaryDto';

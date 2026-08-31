@@ -1,28 +1,36 @@
 <!--
-  375 px first: label left, figure right, one row each. Three rows stack fine on a phone and the
-  numbers stay right-aligned and `tabular-nums`, so the decimal points line up — which is the whole
-  reason a jeweler can check the arithmetic at a glance. Opened into a row from `sm:`.
+  Each label stays welded to its own figure: the pair is one grid cell, never two. Six loose cells in
+  three columns split every pair across the wrap — "Maliyet" landed above the target profit, and the
+  block reported figures that were not its own.
+
+  375 px first: label left, figure right, one row each, `tabular-nums` so the decimal points line up —
+  the whole reason a jeweler can check the arithmetic at a glance. From `sm:` the pair stands up into
+  a column, matching the label-over-value spec sheet above it.
 -->
 @if (!hidden()) {
-  <dl
-    class="border-surface grid grid-cols-2 gap-x-4 gap-y-1 border-t pt-3 text-sm sm:grid-cols-3 sm:gap-y-0"
-  >
-    <dt class="text-muted-color">{{ t('productDetail.hasCost') }}</dt>
-    <dd class="text-right font-medium tabular-nums sm:order-2 sm:text-left">
-      {{ cost() | fineGram }} {{ t('sale.hasShort') }}
-    </dd>
+  <dl class="border-surface grid gap-x-4 gap-y-2 border-t pt-3 text-sm sm:grid-cols-3">
+    <div class="flex items-baseline justify-between gap-2 sm:block">
+      <dt class="text-muted-color">{{ t('productDetail.hasCost') }}</dt>
+      <dd class="font-medium tabular-nums">{{ cost() | fineGram }} {{ t('sale.hasShort') }}</dd>
+    </div>
 
-    <dt class="text-muted-color sm:order-3">{{ t('productDetail.hasTargetProfit') }}</dt>
-    <dd class="text-right font-medium tabular-nums sm:order-4 sm:text-left">
-      {{ targetProfit() | fineGram }} {{ t('sale.hasShort') }}
-    </dd>
+    <div class="flex items-baseline justify-between gap-2 sm:block">
+      <dt class="text-muted-color">{{ t('productDetail.hasTargetProfit') }}</dt>
+      <dd class="font-medium tabular-nums">
+        {{ targetProfit() | fineGram }} {{ t('sale.hasShort') }}
+      </dd>
+    </div>
 
-    <dt class="text-muted-color sm:order-5">{{ t('productDetail.hasTarget') }}</dt>
-    <dd class="text-right font-medium tabular-nums sm:order-6 sm:text-left">
-      {{ target() | fineGram }} {{ t('sale.hasShort') }}
-      @if (price()) {
-        <span class="text-muted-color font-normal"> · {{ price() | settlement: currency() }} </span>
-      }
-    </dd>
+    <div class="flex items-baseline justify-between gap-2 sm:block">
+      <dt class="text-muted-color">{{ t('productDetail.hasTarget') }}</dt>
+      <dd class="font-medium tabular-nums">
+        {{ target() | fineGram }} {{ t('sale.hasShort') }}
+        @if (price()) {
+          <span class="text-muted-color font-normal">
+            · {{ price() | settlement: currency() }}
+          </span>
+        }
+      </dd>
+    </div>
   </dl>
 }

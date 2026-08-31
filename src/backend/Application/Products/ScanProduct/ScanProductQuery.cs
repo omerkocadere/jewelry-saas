@@ -105,6 +105,13 @@ internal sealed class ScanProductQueryHandler(
         if (isOwner)
             dto.AccessWarnings = GetOwnerWarnings(dto);
 
+        // Fetched rather than fetched-and-stripped, unlike the enrichment above: this one costs a
+        // query, and an anonymous scan of a sold piece is the common case on this endpoint. The gate
+        // is narrower than ownership on purpose — a seller belongs to the tenant and still may not
+        // see what the shop made on the piece in their hand.
+        if (dto.State == ProductState.Sold && isOwner && currentUser.IsAnyAdmin)
+            dto.SaleOutcome = await context.SaleOutcomeAsync(dto.Id, cancellationToken);
+
         if (!isOwner && !isSuperAdmin)
             NullConfidentialFields(dto);
 
@@ -187,6 +194,11 @@ internal sealed class ScanProductQueryHandler(
         dto.SoldAt = null;
         dto.SoldByUserId = null;
         dto.SoldByUserFullName = null;
+
+        // Belt and braces: the caller above never fills this for a non-owner. It is repeated here
+        // because this method is the one place a reader checks to learn what a stranger may see, and
+        // a field absent from it reads as a field that was considered and cleared.
+        dto.SaleOutcome = null;
     }
 
     private List<string> GetOwnerWarnings(ProductDto dto)

@@ -61,6 +61,17 @@ public class ProductDto : ProductBaseDto
     public List<ProductImageDto> Images { get; set; } = [];
 
     /// <summary>
+    /// What this piece earned and the fiş that recorded it.
+    /// </summary>
+    /// <remarks>
+    /// <c>null</c> unless the piece is sold <b>and</b> the caller may see what the shop makes — the
+    /// same boundary <see cref="ProfitMargin"/> sits behind, because a realised profit and a target
+    /// margin give away the same thing. Filled by the detail query only; the scan endpoint never
+    /// carries it.
+    /// </remarks>
+    public ProductSaleOutcomeDto? SaleOutcome { get; set; }
+
+    /// <summary>
     /// <c>true</c> when the authenticated caller's tenant matches the product's tenant.
     /// Populated only by the scan endpoint; used by the frontend to conditionally
     /// render owner-specific UI elements (edit button, access warnings).

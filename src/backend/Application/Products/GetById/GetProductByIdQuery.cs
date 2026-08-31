@@ -37,6 +37,9 @@ internal sealed class GetProductByIdQueryHandler(
         var deletedSellers = await context.Users.DeletedIdsAsync([product.SoldByUserId], cancellationToken);
         product.SoldByUserIsDeleted = deletedSellers.Count > 0;
 
+        if (product.State == ProductState.Sold && currentUser.IsAnyAdmin)
+            product.SaleOutcome = await context.SaleOutcomeAsync(request.Id, cancellationToken);
+
         var tenantCurrency = product.TenantPreferredCurrency;
         var metalRates = await exchangeRateService.GetMetalRatesAsync(tenantCurrency, cancellationToken);
         var conversionRates = await exchangeRateService.GetConversionRatesAsync(tenantCurrency, cancellationToken);

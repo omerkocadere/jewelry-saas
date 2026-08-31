@@ -1,4 +1,4 @@
-import { DatePipe, Location, NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
+import { Location, NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -24,10 +24,11 @@ import {
 } from '@core/ui';
 import { MarkAsSoldDialog } from '@features/products/mark-as-sold-dialog/mark-as-sold-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
-import { UserName, WhatsappButton } from '@shared/ui';
+import { WhatsappButton } from '@shared/ui';
 import { GramPipe, SettlementPipe } from '@shared/money';
 import { getKaratFineness, getKaratLabel } from '@shared/utils/product-helpers';
 import { ProductHasFigures } from '../shared/product-has-figures/product-has-figures';
+import { ProductSaleOutcome } from '../shared/product-sale-outcome/product-sale-outcome';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { ChevronLeft } from '@primeicons/angular/chevron-left';
@@ -74,9 +75,9 @@ type DetailItem =
   },
   imports: [
     ProductHasFigures,
+    ProductSaleOutcome,
     NgTemplateOutlet,
     NgOptimizedImage,
-    DatePipe,
     SettlementPipe,
     GramPipe,
     SkeletonModule,
@@ -89,7 +90,6 @@ type DetailItem =
     DrawerModule,
     DrawerScrollBlocker,
     Tooltip,
-    UserName,
     WhatsappButton,
   ],
 })
