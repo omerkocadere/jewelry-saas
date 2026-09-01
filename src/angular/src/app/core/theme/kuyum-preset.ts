@@ -90,24 +90,59 @@ export const KuyumPreset = definePreset(Aura, {
       // bileşeninin kullandığı aynı ayrım: açık modda paletin soluk `.50` tonu neredeyse opak,
       // koyu modda `.400` tonu %16'ya kadar karıştırılıyor.
       accentSurface: {
-        // brand card bg — #fffbeb @95% light / #fbbf24 @16% dark
-        // marka kartı arka planı — açık modda #fffbeb %95 / koyu modda #fbbf24 %16
+        // Dark takes 12%, not the family's 16%, and the reason is the hue rather than the maths.
+        // Amber at the lightness a 16% wash lands on (OKLCH L 0.32) is not gold — it is brown, because
+        // brown IS dark low-chroma amber. Blue and green survive the same treatment with their names
+        // intact; the warm end does not. 12% drops the chroma from 0.038 to 0.029, which is what turns
+        // the panel from mud into a warm dark surface, and 1.28:1 still sits inside the family's band
+        // (error 1.27, help 1.29, info 1.30). The gold is not lost — it lives in `accent.primary` and
+        // the edge, where the tone is light enough to actually read as gold.
+        //
+        // Koyu tema ailenin %16'sını değil %12'yi alıyor; sebebi matematik değil, tonun kendisi.
+        // %16'lık bir yıkamanın indiği açıklıkta (OKLCH L 0.32) kehribar altın değildir — kahverengidir,
+        // çünkü kahverengi zaten koyu ve düşük kromalı kehribardır. Mavi ve yeşil aynı işlemden adlarını
+        // koruyarak çıkıyor; sıcak uç çıkamıyor. %12, kromayı 0.038'den 0.029'a indiriyor — paneli
+        // çamurdan sıcak koyu bir yüzeye çeviren şey bu; 1.28:1 ise hâlâ ailenin bandının içinde
+        // (error 1.27, help 1.29, info 1.30). Altın kaybolmuyor: `accent.primary`'de ve kenarda yaşıyor,
+        // orada ton altın gibi okunacak kadar açık.
+        //
+        // brand card bg — #fffbeb @95% light / #fbbf24 @12% dark → #332c1c
+        // marka kartı arka planı — açık modda #fffbeb %95 / koyu modda #fbbf24 %12 → #332c1c
         primary:
-          'light-dark(color-mix(in srgb, {primary.50}, transparent 5%), color-mix(in srgb, {primary.400}, transparent 84%))',
+          'light-dark(color-mix(in srgb, {primary.50}, transparent 5%), color-mix(in srgb, {primary.400}, transparent 88%))',
         // error card bg — #fef2f2 @95% light / #f87171 @16% dark
         // hata kartı arka planı — açık modda #fef2f2 %95 / koyu modda #f87171 %16
         error:
           'light-dark(color-mix(in srgb, {red.50}, transparent 5%), color-mix(in srgb, {red.400}, transparent 84%))',
-        // Yellow, not orange — orange at 16% over a dark panel composites to a muddy brown, yellow
-        // reads as mustard instead. `accent.warn` above stays orange (matches Button/Tag/Badge).
+        // Orange, matching `accent.warn` above — and the ONE token in this family that is deliberately
+        // stronger than its siblings. This was yellow, to keep a warm wash from compositing to brown.
+        // Measured, that trade was the wrong way round: yellow sits 7° from amber on the hue wheel, so
+        // the warning panel and the BRAND panel came out the same colour — dEok 0.9 in dark, 0.5 in
+        // light, the closest pair in the entire system. Hue alone cannot fix it either: at the family's
+        // 16% there is not enough chroma left for any hue to register, so orange at 16% only trades the
+        // collision from primary to error.
         //
-        // Turuncu değil sarı — turuncu, koyu bir panelin üzerinde %16 oranında karışınca kirli
-        // bir kahverengiye dönüşüyor, sarı ise hardal tonuna dönüşüyor. Yukarıdaki `accent.warn`
-        // turuncu kalıyor (Button/Tag/Badge ile eşleşsin diye).
+        // So warn separates by intensity as well as hue — 30% dark, opaque `.100` light. It reads as
+        // the strongest panel of the six (1.81:1 dark vs the family's 1.27–1.42), which is the right
+        // hierarchy: a warning should outrank a brand tile. Do not "restore" it to the family alpha;
+        // that is what made it invisible next to primary. Full numbers in `accentSurfaceEdge` below.
         //
-        // warning card bg — #fefce8 @95% light / #facc15 @16% dark
-        // uyarı kartı arka planı — açık modda #fefce8 %95 / koyu modda #facc15 %16
-        warn: 'light-dark(color-mix(in srgb, {yellow.50}, transparent 5%), color-mix(in srgb, {yellow.400}, transparent 84%))',
+        // Turuncu — yukarıdaki `accent.warn` ile eşleşiyor ve bu ailede bilerek kardeşlerinden güçlü
+        // olan TEK token. Eskiden sarıydı; sıcak bir yıkamanın kahverengiye dönmesini engellemek için.
+        // Ölçünce bu takasın ters olduğu çıktı: sarı, renk çemberinde kehribardan 7° uzakta, yani uyarı
+        // paneliyle MARKA paneli aynı renge düşüyordu — koyu temada dEok 0.9, açıkta 0.5; sistemdeki en
+        // yakın çift. Tonu değiştirmek de tek başına yetmiyor: ailenin %16'sında hiçbir tonun kendini
+        // gösterecek kroması kalmıyor, turuncu %16'da çarpışmayı primary'den error'a taşımaktan öteye
+        // gitmiyor.
+        //
+        // Bu yüzden warn tonla birlikte yoğunlukla da ayrışıyor — koyuda %30, açıkta opak `.100`.
+        // Altının en güçlü paneli olarak okunuyor (koyuda 1.81:1, ailenin 1.27–1.42'sine karşı) ve
+        // doğru hiyerarşi bu: bir uyarı, marka kutucuğunun önüne geçmeli. Aile alfasına "geri
+        // düzeltme" — primary'nin yanında görünmez yapan şey oydu. Sayılar aşağıda `accentSurfaceEdge`'de.
+        //
+        // warning card bg — #ffedd5 light / #fb923c @30% dark → #5c3d25
+        // uyarı kartı arka planı — açık modda #ffedd5 / koyu modda #fb923c %30 → #5c3d25
+        warn: 'light-dark({orange.100}, color-mix(in srgb, {orange.400}, transparent 70%))',
         // info card bg — #eff6ff @95% light / #60a5fa @16% dark
         // bilgi kartı arka planı — açık modda #eff6ff %95 / koyu modda #60a5fa %16
         info: 'light-dark(color-mix(in srgb, {blue.50}, transparent 5%), color-mix(in srgb, {blue.400}, transparent 84%))',
@@ -135,9 +170,10 @@ export const KuyumPreset = definePreset(Aura, {
        * over #18181b lands on rgb(80,45,21), a brown nobody chose.
        *
        * The alpha is then solved PER INTENT, not shared, because at equal alpha a luminous hue reads
-       * brighter: amber and yellow need ~23% to reach 1.70:1, indigo and purple need ~31%. A shared
-       * 50% is what put primary and warn at 3.1:1 — double the rest of the family, a gold outline
-       * where the tint was supposed to do the talking. Ratios are what's shared; alpha is the knob.
+       * brighter, and because each edge sits on a tint of its own strength: amber needs ~23% to reach
+       * 1.70:1, indigo and orange ~33%. A shared 50% is what put primary and warn at 3.1:1 — double
+       * the rest of the family, a gold outline where the tint was supposed to do the talking. Ratios
+       * are what's shared; alpha is the knob. Change a tint and its edge must be re-solved with it.
        *
        * accentSurface ile eşleşen kenar. Altısını da iki şemada tek kural belirliyor: bir accent
        * kenarı, bu uygulamanın olağan panel kenarının tonlanmış hâlidir — yani kendi tonuna karşı,
@@ -153,7 +189,9 @@ export const KuyumPreset = definePreset(Aura, {
        * `{primary.700}` %36, #18181b üzerinde rgb(80,45,21) — kimsenin seçmediği bir kahverengi.
        *
        * Alfa ise ortak değil, HER NİYET İÇİN AYRI çözüldü: eşit alfada parlak bir ton daha aydınlık
-       * okunur — kehribar ve sarı 1.70:1'e ~%23'te varıyor, indigo ve mor ~%31'de. Ortak %50, tam da
+       * okunur ve her kenar kendi gücündeki bir tonun üstünde oturur — kehribar 1.70:1'e ~%23'te
+       * varıyor, indigo ve turuncu ~%33'te. Bir tonu değiştirirsen kenarını da yeniden çözmen gerekir.
+       * Ortak %50, tam da
        * primary ile warn'ı 3.1:1'e, ailenin iki katına çıkaran şeydi: tonun konuşması gereken yerde
        * altın bir çerçeve. Ortak olan oran; alfa ise ayar düğmesi.
        */
@@ -164,9 +202,9 @@ export const KuyumPreset = definePreset(Aura, {
         // error edge — #fecaca 1.33:1 light / composites to #773e40 1.69:1 dark
         // hata kenarı — açık modda #fecaca 1.33:1 / koyu modda #773e40 1.69:1
         error: 'light-dark({red.200}, color-mix(in srgb, {red.400}, transparent 68%))',
-        // warning edge (yellow, following accentSurface.warn) — #fef08a 1.13:1 light / #665619 1.70:1 dark
-        // uyarı kenarı (accentSurface.warn'ı takiben sarı) — açık modda #fef08a 1.13:1 / koyu modda #665619 1.70:1
-        warn: 'light-dark({yellow.200}, color-mix(in srgb, {yellow.400}, transparent 78%))',
+        // warning edge (orange, following accentSurface.warn) — #fed7aa 1.18:1 light / #90582c 1.70:1 dark
+        // uyarı kenarı (accentSurface.warn'ı takiben turuncu) — açık modda #fed7aa 1.18:1 / koyu modda #90582c 1.70:1
+        warn: 'light-dark({orange.200}, color-mix(in srgb, {orange.400}, transparent 67%))',
         // info edge — #bfdbfe 1.31:1 light / composites to #365277 1.70:1 dark
         // bilgi kenarı — açık modda #bfdbfe 1.31:1 / koyu modda #365277 1.70:1
         info: 'light-dark({blue.200}, color-mix(in srgb, {blue.400}, transparent 70%))',
@@ -407,8 +445,7 @@ export const KuyumPreset = definePreset(Aura, {
      * lets the touch tier resize these with one variable and no selector of its own.
      */
     sidebar: {
-      menuButton: { fontSize: '0.9375rem', icon: { size: '1.125rem' } },
-      menuSubButton: { fontSize: '0.9375rem' },
+      menuButton: { icon: { size: '1.125rem' } },
       css: `.p-sidebar-menu-button .pi { font-size: var(--p-sidebar-menu-button-icon-size); }`,
     },
 
