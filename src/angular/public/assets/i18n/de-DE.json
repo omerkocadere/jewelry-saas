@@ -2325,7 +2325,7 @@
   "vaultPosition.warn.totalsIncomplete": "{{count}} Wert(e) ohne festgelegte Kosten — die Summen sind zu niedrig.",
   "vaultPosition.warn.totalsUnreconciled": "{{count}} Wert(e) stimmen nicht mit ihrem Kassenbestand überein.",
   "vaultPosition.warn.unreconciled": "Diese Zeile stimmt nicht mit dem Kassenbestand überein. Den Zahlen nicht trauen.",
-  "vaultPosition.warn.unsealed": "{{count}} Bewegung(en) wurden ohne Kurs erfasst; die Kosten erscheinen zu niedrig.",
+  "vaultPosition.warn.unsealed": "Bei {{count}} Bewegung(en) sind keine Kosten erfasst; die Summe erscheint zu niedrig.",
   "vaultPosition.willBookGain": "Dies bucht den folgenden Betrag als REALISIERTEN Gewinn:",
   "vaultPosition.willBookLoss": "Dies bucht den folgenden Betrag als REALISIERTEN Verlust:",
   "vaultTransfer.allShown": "Alle angezeigt",

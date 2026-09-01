@@ -2325,7 +2325,7 @@
   "vaultPosition.warn.totalsIncomplete": "{{count}} valuable(s) have no declared cost — the totals read low.",
   "vaultPosition.warn.totalsUnreconciled": "{{count}} valuable(s) do not reconcile with their drawer balance.",
   "vaultPosition.warn.unreconciled": "This row does not reconcile with the drawer balance. Do not trust the figures.",
-  "vaultPosition.warn.unsealed": "{{count}} movement(s) were recorded with no rate; the cost reads lower than it was.",
+  "vaultPosition.warn.unsealed": "{{count}} movement(s) carry no recorded cost; the total reads lower than it was.",
   "vaultPosition.willBookGain": "This books the following as REALISED gain:",
   "vaultPosition.willBookLoss": "This books the following as a REALISED loss:",
   "vaultTransfer.allShown": "All shown",

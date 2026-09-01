@@ -139,10 +139,11 @@ public readonly record struct PositionEntry(
 /// question about today's rate and therefore not this type's to answer.
 /// </param>
 /// <param name="UnsealedMovementCount">
-/// Movements that moved quantity but carried no fine-gold figure, because no rate was available when
-/// they happened. Counted rather than treated as zero: zero would read as metal acquired for nothing
-/// and turn into invented profit the moment it left. A caller reporting any figure here must report
-/// this count beside it.
+/// Movements that moved quantity but carried no fine-gold figure. A missing rate is one cause and
+/// not the only one — a movement written before this column existed has a rate and no basis — so
+/// neither this count nor the message beside it names a cause. Counted rather than treated as
+/// zero: zero would read as metal acquired for nothing and turn into invented profit the moment it
+/// left. A caller reporting any figure here must report this count beside it.
 /// </param>
 public readonly record struct VaultPosition(
     decimal Quantity,

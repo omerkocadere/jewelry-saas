@@ -2325,7 +2325,7 @@
   "vaultPosition.warn.totalsIncomplete": "{{count}} kıymetin maliyeti tanımlı değil — toplamlar olduğundan düşük.",
   "vaultPosition.warn.totalsUnreconciled": "{{count}} kıymetin hesabı kasa bakiyesiyle tutmuyor.",
   "vaultPosition.warn.unreconciled": "Bu satırın hesabı kasa bakiyesiyle tutmuyor. Rakamlara güvenme.",
-  "vaultPosition.warn.unsealed": "{{count}} hareket kursuz kaydedildi; maliyet olduğundan düşük görünüyor.",
+  "vaultPosition.warn.unsealed": "{{count}} hareketin maliyeti kayıtlı değil; toplam maliyet olduğundan düşük görünüyor.",
   "vaultPosition.willBookGain": "Bu işlem şu kadarını GERÇEKLEŞMİŞ kazanç sayacak:",
   "vaultPosition.willBookLoss": "Bu işlem şu kadarını GERÇEKLEŞMİŞ zarar yazacak:",
   "vaultTransfer.allShown": "Tümü gösterildi",
