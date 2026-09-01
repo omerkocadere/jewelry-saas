@@ -7,7 +7,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { EmptyState, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
+import { EmptyState, GuideDrawer, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
@@ -19,7 +19,15 @@ import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valu
  */
 @Component({
   selector: 'app-vault-movements',
-  imports: [DatePipe, EmptyState, InfiniteScroll, InfiniteScrollFooter, LoadError, PageHeader],
+  imports: [
+    GuideDrawer,
+    DatePipe,
+    EmptyState,
+    InfiniteScroll,
+    InfiniteScrollFooter,
+    LoadError,
+    PageHeader,
+  ],
   providers: [TableState],
   templateUrl: './vault-movements.html',
 })

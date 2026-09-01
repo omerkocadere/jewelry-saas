@@ -2,7 +2,30 @@
   <app-page-header
     [title]="vault()?.name ?? t('vault.movements')"
     [subtitle]="vault() ? vault()!.storeName + ' · ' + t('vault.movements') : ''"
-  />
+  >
+    <ng-template #actions>
+      <app-guide-drawer [title]="t('vaultMovements.guide.title')">
+        <p class="text-color font-medium">{{ t('vaultMovements.guide.intro') }}</p>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultMovements.guide.typesTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultMovements.guide.typesBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">
+            {{ t('vaultMovements.guide.fromDocumentTitle') }}
+          </h3>
+          <p class="text-muted-color">{{ t('vaultMovements.guide.fromDocumentBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultMovements.guide.costTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultMovements.guide.costBody') }}</p>
+        </section>
+      </app-guide-drawer>
+    </ng-template>
+  </app-page-header>
 
   @if (movements.status() === 'error') {
     <app-load-error [message]="t('vault.loadError')" (retry)="movements.reload()" />

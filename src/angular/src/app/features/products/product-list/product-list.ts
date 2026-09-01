@@ -38,6 +38,7 @@ import { currencySymbol, GramPipe, SettlementPipe } from '@shared/money';
 import {
   EmptyState,
   FilterPanel,
+  GuideDrawer,
   ImagePreview,
   InfiniteScrollFooter,
   injectTenantUsers,
@@ -130,6 +131,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
 @Component({
   selector: 'app-products-list',
   imports: [
+    GuideDrawer,
     SettlementPipe,
     GramPipe,
     DatePipe,

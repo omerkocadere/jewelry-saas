@@ -16,6 +16,7 @@ import { balanceToneClass, SettlementPipe } from '@shared/money';
 import {
   EmptyState,
   ExportButton,
+  GuideDrawer,
   InfiniteScrollFooter,
   PageHeader,
   timestampedFileName,
@@ -45,6 +46,7 @@ import { Tag } from 'primeng/tag';
 @Component({
   selector: 'app-sale-list',
   imports: [
+    GuideDrawer,
     DatePipe,
     RouterLink,
     DatePicker,

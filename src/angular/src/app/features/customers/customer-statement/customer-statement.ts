@@ -10,7 +10,7 @@ import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
-import { EmptyState, ExportButton, LoadError, PageHeader } from '@shared/ui';
+import { EmptyState, ExportButton, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { format } from 'date-fns';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
@@ -31,6 +31,7 @@ import { Skeleton } from 'primeng/skeleton';
 @Component({
   selector: 'app-customer-statement',
   imports: [
+    GuideDrawer,
     ButtonDirective,
     DatePicker,
     DatePipe,
