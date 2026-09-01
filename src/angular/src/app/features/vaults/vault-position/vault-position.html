@@ -50,7 +50,10 @@
     <app-empty-state framed icon="pi pi-inbox" [message]="t('vaultPosition.none')" />
   }
 
-  @if (totals(); as totals) {
+  <!-- Gated on the empty state as well as on the data: a drawer holding nothing still answers the
+       query, so the strip rendered under "kasalarda henüz kıymet yok" and said nothing four more
+       times in zeros. A new shop's first sight of this screen should be one sentence. -->
+  @if (!isEmpty() && totals(); as totals) {
     <!-- The shop's one line. Two columns at 375 px, because four numbers each on their own row is a
          screen the jeweler has to scroll to compare — and comparing is the entire point. -->
     <section
