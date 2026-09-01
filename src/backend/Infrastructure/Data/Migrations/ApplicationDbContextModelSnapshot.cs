@@ -3120,8 +3120,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("PureGoldCost")
-                        .HasPrecision(12, 3)
-                        .HasColumnType("decimal(12,3)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<int?>("Purity")
                         .HasColumnType("int");
@@ -3131,8 +3131,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("RealizedPureGold")
-                        .HasPrecision(12, 3)
-                        .HasColumnType("decimal(12,3)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<string>("Reason")
                         .IsRequired()

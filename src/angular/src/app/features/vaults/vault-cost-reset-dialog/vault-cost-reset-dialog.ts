@@ -66,6 +66,15 @@ export class VaultCostResetDialog {
   readonly visible = model.required<boolean>();
   readonly row = input<VaultPositionRowDto | null>(null);
   readonly label = input('');
+
+  /**
+   * How much is held, already in its own unit — "₺92.000,00", "20,00 gr", "4 adet".
+   *
+   * <p>Formatted by the caller, which owns the {@link ValuableNamer} that knows a çeyrek is counted
+   * and a drawer of lira is money. Interpolating the raw decimal printed "Elde: 92000" beside a
+   * field asking for a rate in lira.</p>
+   */
+  readonly quantityText = input('');
   readonly pureGoldRate = input<number | null>(null);
   readonly currency = input<DisplayCurrency | undefined>(undefined);
   readonly saved = output<void>();
@@ -96,16 +105,23 @@ export class VaultCostResetDialog {
     }),
   });
 
-  /** What the valuable is held at now, in the unit the field asks for — the field's starting value. */
+  /**
+   * What the valuable is held at now, in the unit the field asks for — the field's starting value.
+   *
+   * <p><b>Empty when the server withheld <c>unitCostPureGold</c>.</b> A row whose cost covers part of
+   * the holding has no average to offer, and offering one anyway is worse here than on the card
+   * behind it: a pre-filled figure is the one the jeweler confirms. The drawer holding 92.000 ₺ with
+   * 42.000 costed would have opened this dialog with 15.333 ₺/g already typed in. Blank, with the
+   * market button beside it, is the honest start.</p>
+   */
   private currentUnit(): number | null {
     const row = this.row();
     const rate = this.pureGoldRate();
+    const unit = row?.unitCostPureGold;
 
-    if (!row || rate === null || row.quantity <= 0 || row.pureGoldCost <= 0) return null;
+    if (!row || rate === null || unit === null || unit === undefined || unit <= 0) return null;
 
-    return this.isCash()
-      ? row.quantity / row.pureGoldCost
-      : (row.pureGoldCost / row.quantity) * rate;
+    return this.isCash() ? 1 / unit : unit * rate;
   }
 
   /** The figure the command will carry: the whole holding's cost, in has. */
@@ -198,7 +214,10 @@ export class VaultCostResetDialog {
             currency: row.currency,
             purity: row.purity,
             goldCoinId: row.goldCoinId,
-            pureGoldCost: Math.round(cost * 1000) / 1000,
+            // Six decimals, the precision the anchor is stored at. Three threw away the rate the
+            // jeweler had just typed: 92.000 TL at 7.000 is 13,142857... has, and 13,143 reads back
+            // as 6.999,92.
+            pureGoldCost: Math.round(cost * 1e6) / 1e6,
             reason: this.draft().reason.trim(),
           };
 

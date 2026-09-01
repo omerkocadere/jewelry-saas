@@ -55,6 +55,20 @@ public sealed record VaultPositionDto(
 /// wrong that no figure here can be trusted through — a backdated movement, or a bug. The screen says
 /// so instead of printing a plausible number nobody can check.
 /// </param>
+/// <param name="UnitCostPureGold">
+/// What one unit is held at. <c>null</c> when there is nothing to average, or nothing worth averaging.
+///
+/// <para><b>Filled by the query, not derived here, and that is the whole point.</b>
+/// <paramref name="PureGoldCost"/> is published at the module's three fine-gram decimals, which is
+/// right for a figure that is read and wrong for one that is divided again: 92.000 ₺ declared at
+/// 7.000 a gram is 13,142857… has, and 13,143 ÷ 92.000 inverts to an entry rate of 6.999,92. The
+/// query divides the replay's own unrounded figure instead.</para>
+///
+/// <para>Gated on <see cref="IsComplete"/> for the same reason
+/// <see cref="UnrealizedPureGold"/> is: a cost covering part of the holding divided by all of it is
+/// not a rough average, it is a number about nothing. A drawer holding 92.000 ₺ of which only 42.000
+/// had ever been costed reported 15.333 ₺/g while gold stood at 7.000.</para>
+/// </param>
 public sealed record VaultPositionRowDto(
     string AssetKey,
     ValuableKind Kind,
@@ -68,7 +82,8 @@ public sealed record VaultPositionRowDto(
     int UnsealedMovementCount,
     bool IsAnchored,
     DateTimeOffset? AnchoredAt,
-    bool ReconcilesWithLedger
+    bool ReconcilesWithLedger,
+    decimal? UnitCostPureGold
 )
 {
     /// <summary>
@@ -84,9 +99,6 @@ public sealed record VaultPositionRowDto(
     /// </remarks>
     public decimal? UnrealizedPureGold =>
         IsComplete && MarketPureGold is { } market ? market - PureGoldCost : null;
-
-    /// <summary>What one unit is held at. Zero for an empty row — there is nothing to average.</summary>
-    public decimal UnitCostPureGold => Quantity <= 0m ? 0m : PureGoldCost / Quantity;
 
     /// <summary>
     /// Whether every figure on this row can be read at face value.

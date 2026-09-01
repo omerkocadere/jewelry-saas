@@ -102,5 +102,11 @@ internal sealed class ResetVaultCostBasisCommandHandler(
         );
     }
 
-    private static decimal Round(decimal value) => Math.Round(value, 3, MidpointRounding.AwayFromZero);
+    /// <summary>
+    /// Six decimals, matching the column. <b>Not the three a fine gram is printed at:</b> the cost
+    /// arrives divided out of a money figure, and rounding it here is what turned a declared rate of
+    /// 7.000 into 6.999,92 when it was read back. What is displayed is rounded by the pipe that
+    /// displays it.
+    /// </summary>
+    private static decimal Round(decimal value) => Math.Round(value, 6, MidpointRounding.AwayFromZero);
 }

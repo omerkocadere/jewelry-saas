@@ -51,28 +51,43 @@ internal sealed class GetVaultPositionQueryHandler(
         var goldGramRate = metals.Gold?.Price;
 
         var rows = positions
-            .Select(position => new VaultPositionRowDto(
-                position.Asset.AssetKey,
-                position.Asset.Kind,
-                position.Asset.Currency,
-                position.Asset.Purity,
-                position.Asset.GoldCoinId,
-                position.LedgerQuantity,
-                Round(position.Replayed.PureGoldCost),
-                MarketPureGold(
-                    position.Asset,
+            .Select(position =>
+            {
+                var row = new VaultPositionRowDto(
+                    position.Asset.AssetKey,
+                    position.Asset.Kind,
+                    position.Asset.Currency,
+                    position.Asset.Purity,
+                    position.Asset.GoldCoinId,
                     position.LedgerQuantity,
-                    goldGramRate,
-                    metals.Silver?.Price,
-                    conversions,
-                    coins
-                ),
-                Round(position.Replayed.RealizedPureGold),
-                position.Replayed.UnsealedMovementCount,
-                IsAnchored: position.Anchor is not null,
-                position.Anchor?.EffectiveAt,
-                position.ReconcilesWithLedger
-            ))
+                    Round(position.Replayed.PureGoldCost),
+                    MarketPureGold(
+                        position.Asset,
+                        position.LedgerQuantity,
+                        goldGramRate,
+                        metals.Silver?.Price,
+                        conversions,
+                        coins
+                    ),
+                    Round(position.Replayed.RealizedPureGold),
+                    position.Replayed.UnsealedMovementCount,
+                    IsAnchored: position.Anchor is not null,
+                    position.Anchor?.EffectiveAt,
+                    position.ReconcilesWithLedger,
+                    UnitCostPureGold: null
+                );
+
+                // Divided out of the replay's own figure rather than the rounded one on the row: an
+                // average is a cost over a quantity, and dividing the rounded cost read a declared
+                // entry rate of 7.000 back as 6.999,92. `IsComplete` is asked once, of the row, so
+                // the three reasons a row is unreadable cannot drift apart here.
+                return row.IsComplete && position.LedgerQuantity > 0m
+                    ? row with
+                    {
+                        UnitCostPureGold = position.Replayed.PureGoldCost / position.LedgerQuantity,
+                    }
+                    : row;
+            })
             .ToList();
 
         return Result.Success(new VaultPositionDto(currency, goldGramRate, rows, Fold(rows)));

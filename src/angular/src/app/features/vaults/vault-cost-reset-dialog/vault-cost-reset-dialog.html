@@ -1,6 +1,6 @@
 <app-dialog
   [(visible)]="visible"
-  [title]="t('vaultPosition.updateCostTitle')"
+  [title]="isCash() ? t('vaultPosition.updateRateTitle') : t('vaultPosition.updateCostTitle')"
   [busy]="resetForm().submitting()"
   submitFor="vaultCostResetForm"
   [submitLabel]="t('common.confirm')"
@@ -16,9 +16,12 @@
     <form id="vaultCostResetForm" [formRoot]="resetForm" class="mt-2 flex flex-col gap-4">
       <!-- What is being re-based, and how much of it. Without the quantity the figure below has no
            scale, and the whole dialog is about a figure times a quantity. -->
+      <!-- The quantity arrives formatted: money carries its symbol and its grouping, metal its
+           grams, a coin its pieces. `row` is still read here so the block draws nothing until one
+           is chosen. -->
       <p class="text-muted-color text-sm">
         {{ label() }} · {{ t('vaultPosition.held') }}
-        <span class="tabular-nums">{{ row.quantity }}</span>
+        <span class="tabular-nums">{{ quantityText() }}</span>
       </p>
 
       <div class="flex flex-col gap-2">

@@ -14,6 +14,7 @@ export interface VaultPositionTotalsDto {
   unsealedMovementCount: number;
   unanchoredAssetCount: number;
   unreconciledAssetCount: number;
+  isComplete: boolean;
   /** @nullable */
   unrealizedPureGold?: number | null;
 }

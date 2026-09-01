@@ -27,7 +27,8 @@ export interface VaultPositionRowDto {
   anchoredAt: string | null;
   reconcilesWithLedger: boolean;
   /** @nullable */
+  unitCostPureGold: number | null;
+  /** @nullable */
   unrealizedPureGold?: number | null;
-  unitCostPureGold: number;
   isComplete: boolean;
 }

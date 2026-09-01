@@ -7,7 +7,11 @@ import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
 import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
-import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
+import {
+  GoldCoinCatalog,
+  quantitySuffixKey,
+  ValuableNamer,
+} from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
@@ -112,6 +116,28 @@ export class VaultPosition {
   }
 
   /**
+   * The help behind a row's cost line.
+   *
+   * <p>Money is the one kind whose cost needs explaining before it can be read: a drawer of lira has
+   * no purchase price, it has a rate it came in at, and a jeweler reading "Maliyet 6,000 HAS" over
+   * 92.000 ₺ is owed the sentence that says why money is on this screen at all.</p>
+   */
+  protected costHelp(row: VaultPositionRowDto): string {
+    return row.kind === 'Cash' ? 'vaultPosition.help.cashCost' : 'vaultPosition.help.cost';
+  }
+
+  /**
+   * What the button on the card offers to change.
+   *
+   * <p>Cash is not held at a cost, it is held at a rate: "the lira in this drawer came in at 7.000 a
+   * gram". A button reading "maliyeti güncelle" over a drawer of money asks a question the trade has
+   * no answer to, and the dialog it opens already asks the right one.</p>
+   */
+  protected updateLabel(row: VaultPositionRowDto): string {
+    return this.t(row.kind === 'Cash' ? 'vaultPosition.updateRate' : 'vaultPosition.updateCost');
+  }
+
+  /**
    * What one unit cost, in money — the figure a jeweler actually quotes.
    *
    * <p><b>Cash is asked the other way round.</b> "₺1 cost me 0,000145 has" is unreadable; the same
@@ -119,17 +145,47 @@ export class VaultPosition {
    * they negotiated at and the one they compare against today's. Every other valuable is a price per
    * gram or per piece, which is how it was bought.</p>
    *
-   * <p>Null while there is no rate to convert with, or while nothing has been declared: a unit cost
-   * of zero would read as metal acquired for free.</p>
+   * <p>Null while nothing has been declared — a unit cost of zero would read as metal acquired for
+   * free — and null while the row is incomplete, which the server answers by withholding
+   * <c>unitCostPureGold</c> itself. A cost covering part of the holding divided by all of it is not
+   * a rough average, it is a number about nothing: 92.000 ₺ with only 42.000 costed read as an
+   * entry rate of 15.333 ₺/g against a gold price of 7.000.</p>
+   *
+   * <p>The rate is needed only to price a gram or a piece. Cash inverts the server's own figure and
+   * needs none, so an entry rate still shows while the feed is down.</p>
+   *
+   * <p><b>The denominator is printed, not implied.</b> "₺6.230,00" beside a card headed 20,00 gr was
+   * read as a price for the fine gold inside rather than for the gram on the scale, and the two
+   * differ by the hallmark. Cash gets none: an entry rate is already a rate per gram of has, and
+   * "/gr" beside it would name the wrong gram.</p>
    */
-  protected unitCost(row: VaultPositionRowDto): { label: string; value: number } | null {
+  protected unitCost(
+    row: VaultPositionRowDto,
+  ): { label: string; help: string; value: number; per: string } | null {
+    const unit = row.unitCostPureGold;
+
+    if (unit === null || unit === undefined || unit <= 0) return null;
+
+    if (row.kind === 'Cash') {
+      return {
+        label: this.t('vaultPosition.entryRate'),
+        help: 'vaultPosition.help.entryRate',
+        value: 1 / unit,
+        per: '',
+      };
+    }
+
     const rate = this.pureGoldRate();
+    const suffix = quantitySuffixKey(row.kind);
 
-    if (rate === null || row.pureGoldCost <= 0 || row.quantity <= 0) return null;
+    if (rate === null) return null;
 
-    return row.kind === 'Cash'
-      ? { label: this.t('vaultPosition.entryRate'), value: row.quantity / row.pureGoldCost }
-      : { label: this.t('vaultPosition.unitCost'), value: row.unitCostPureGold * rate };
+    return {
+      label: this.t('vaultPosition.unitCost'),
+      help: 'vaultPosition.help.unitCost',
+      value: unit * rate,
+      per: suffix === null ? '' : ` / ${this.t(suffix)}`,
+    };
   }
 
   /**
