@@ -137,13 +137,19 @@ export class VaultPosition {
    *
    * <p>"Never costed" comes first because it is the one they fix themselves, with the button on the
    * same card. A reconciliation failure is last and is a bug, not a task.</p>
+   *
+   * <p><b>At most two, never three.</b> A valuable that has never been costed has no costed
+   * movements either, so counting them is the same fact in a second sentence: the reader is told
+   * the figures are missing, then told the total looks low, and does the one thing either would
+   * have prompted. The movement count earns its place only once an anchor exists and something
+   * after it was written without a cost.</p>
    */
   protected warnings(row: VaultPositionRowDto): string[] {
     const messages: string[] = [];
 
     if (!row.isAnchored) messages.push(this.t('vaultPosition.warn.noAnchor'));
 
-    if (row.unsealedMovementCount > 0) {
+    if (row.isAnchored && row.unsealedMovementCount > 0) {
       messages.push(
         this.t('vaultPosition.warn.unsealed', { count: row.unsealedMovementCount }),
       );
