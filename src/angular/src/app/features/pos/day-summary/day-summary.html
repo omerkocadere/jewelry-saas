@@ -58,12 +58,17 @@
       />
 
       @if (isCustom()) {
+        <!-- `selectOtherMonths`: PrimeNG draws the neighbouring month’s days and, by default,
+             leaves them dead. Opened on the first of a month, the calendar’s very first cell is
+             yesterday — the jeweler presses the day they can see, nothing happens, and nothing on
+             screen says why. -->
         <p-floatlabel variant="on">
           <p-datepicker
             inputId="summaryFrom"
             [formField]="filterForm.from"
             dateFormat="dd.mm.yy"
             [showIcon]="true"
+            [selectOtherMonths]="true"
             styleClass="w-full"
           />
           <label for="summaryFrom">{{ t('sale.from') }}</label>
@@ -75,6 +80,7 @@
             [formField]="filterForm.to"
             dateFormat="dd.mm.yy"
             [showIcon]="true"
+            [selectOtherMonths]="true"
             styleClass="w-full"
           />
           <label for="summaryTo">{{ t('sale.to') }}</label>
@@ -136,12 +142,11 @@
           {{ t('salesSummary.pureGoldNet') }}<app-explain key="daySummary.help.pureGoldNet" />
         </span>
         <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-          {{ pureGoldNet(s) | settlement: 'PureGoldGram' }}
+          {{ pureGoldNet(s) | fineGram: true }} {{ t('common.gramUnit') }}
         </span>
         <span class="mt-1 text-xs tabular-nums">
-          +{{ s.pureGoldIn | settlement: 'PureGoldGram' }} / −{{
-            s.pureGoldOut | settlement: 'PureGoldGram'
-          }}
+          +{{ s.pureGoldIn | fineGram }} / −{{ s.pureGoldOut | fineGram }}
+          {{ t('common.gramUnit') }}
         </span>
       </app-stat-card>
     </div>
