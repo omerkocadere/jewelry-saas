@@ -8,7 +8,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { RailTakings } from '@features/pos/shared/rail-takings/rail-takings';
-import { EmptyState, LoadError, PageHeader } from '@shared/ui';
+import { EmptyState, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog } from '@shared/valuables/valuable';
 import { VaultContents } from '@shared/valuables/vault-contents/vault-contents';
 import { ButtonDirective } from 'primeng/button';
@@ -43,6 +43,7 @@ import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dia
     ButtonDirective,
     Skeleton,
     EmptyState,
+    GuideDrawer,
     LoadError,
     PageHeader,
     RailTakings,
