@@ -34,13 +34,15 @@ import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picke
 import {
   isSameValuable,
   needsCoin,
+  quantityCurrency,
   quantityDigits,
-  quantityUnitKey,
+  quantitySuffixKey,
   type ValuableRef,
   ValuableNamer,
   valuableRefOf,
 } from '@shared/valuables/valuable';
 import { vaultOptionLabel } from '@shared/valuables/vault-option';
+import type { InputNumberMode } from 'primeng/types/inputnumber';
 
 /**
  * A line the seller has added, beside the labels the list shows it under.
@@ -140,7 +142,26 @@ export class TransferDialog {
       .map((v) => ({ value: v.id, label: vaultOptionLabel(v) }));
   });
 
-  protected readonly quantityLabel = computed(() => this.t(quantityUnitKey(this.kind())));
+  /**
+   * Currency mode for money, a plain number for anything weighed or counted.
+   *
+   * The rule is {@link quantityCurrency}'s, shared with the sale dialog, because a drawer entry and
+   * a sale line are the same box asking the same question about the same substance.
+   */
+  protected readonly quantityCurrency = computed(() =>
+    quantityCurrency(this.kind(), this.draft().currency),
+  );
+
+  protected readonly quantityMode = computed<InputNumberMode>(() =>
+    this.quantityCurrency() !== null ? 'currency' : 'decimal',
+  );
+
+  /** Empty for money, which prints its own symbol. */
+  protected readonly quantitySuffix = computed(() => {
+    const key = quantitySuffixKey(this.kind());
+
+    return key === null ? '' : ` ${this.t(key)}`;
+  });
 
   protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));
 

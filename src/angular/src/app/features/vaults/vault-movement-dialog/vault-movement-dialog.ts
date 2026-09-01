@@ -24,8 +24,9 @@ import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@sh
 import { AppDialog } from '@shared/ui';
 import {
   needsCoin,
+  quantityCurrency,
   quantityDigits,
-  quantityUnitKey,
+  quantitySuffixKey,
   valuableRefOf,
 } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
@@ -34,6 +35,7 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
+import type { InputNumberMode } from 'primeng/types/inputnumber';
 
 /**
  * What a person may record against a drawer by hand. Everything else — a tender, a transfer, a count
@@ -95,8 +97,26 @@ export class VaultMovementDialog {
 
   protected readonly kind = computed(() => this.draft().kind);
 
-  /** Pieces for a coin, grams for anything weighed, money for cash — drives the input's suffix. */
-  protected readonly quantityLabel = computed(() => this.t(quantityUnitKey(this.kind())));
+  /**
+   * Currency mode for money, a plain number for anything weighed or counted.
+   *
+   * The rule is {@link quantityCurrency}'s, shared with the sale dialog, because a drawer entry and
+   * a sale line are the same box asking the same question about the same substance.
+   */
+  protected readonly quantityCurrency = computed(() =>
+    quantityCurrency(this.kind(), this.draft().currency),
+  );
+
+  protected readonly quantityMode = computed<InputNumberMode>(() =>
+    this.quantityCurrency() !== null ? 'currency' : 'decimal',
+  );
+
+  /** Empty for money, which prints its own symbol. */
+  protected readonly quantitySuffix = computed(() => {
+    const key = quantitySuffixKey(this.kind());
+
+    return key === null ? '' : ` ${this.t(key)}`;
+  });
 
   protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));
 

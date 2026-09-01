@@ -3,8 +3,8 @@ import type { Field } from '@angular/forms/signals';
 import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
-import { isMetalUnit, SettlementPipe } from '@shared/money';
-import { isCountedInPieces, needsCurrency, quantityDigits } from '@shared/valuables/valuable';
+import { SettlementPipe } from '@shared/money';
+import { quantityCurrency, quantityDigits, quantitySuffixKey } from '@shared/valuables/valuable';
 import { priceLine, round } from '../sale-draft';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -128,30 +128,19 @@ export class ValuableLineFields {
    * change detection, which tears down the dialog rather than one field. The picker only offers
    * banknotes here, so this cannot fire today; it is what keeps that true if it ever stops being.</p>
    */
-  protected readonly quantityCurrency = computed<SettlementUnit | null>(() => {
-    if (!needsCurrency(this.kind())) return null;
-
-    const unit = this.quantityUnit();
-
-    return unit !== null && !isMetalUnit(unit) ? unit : null;
-  });
+  protected readonly quantityCurrency = computed(() =>
+    quantityCurrency(this.kind(), this.quantityUnit()),
+  );
 
   protected readonly quantityMode = computed<InputNumberMode>(() =>
     this.quantityCurrency() !== null ? 'currency' : 'decimal',
   );
 
-  /**
-   * The unit written after the number, for the things money has no symbol for.
-   *
-   * Empty for cash, where {@link quantityMode} already prints the symbol — and prints it where the
-   * locale wants it, which is before the number in en-US and after it in tr-TR.
-   */
+  /** The unit written after the number, for the things money has no symbol for. */
   protected readonly quantitySuffix = computed(() => {
-    if (this.quantityCurrency() !== null) return '';
+    const key = quantitySuffixKey(this.kind());
 
-    return isCountedInPieces(this.kind())
-      ? ` ${this.t('valuable.pieces')}`
-      : ` ${this.t('valuable.grams')}`;
+    return key === null ? '' : ` ${this.t(key)}`;
   });
 
   protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));

@@ -10,7 +10,7 @@ import type {
   ValuableKind,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { formatGrams, formatMoney, isMetalUnit } from '@shared/money';
+import { type CurrencyUnit, formatGrams, formatMoney, isMetalUnit } from '@shared/money';
 import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
 
 /**
@@ -295,6 +295,35 @@ export function quantityUnitKey(kind: ValuableKind): string {
   if (needsCurrency(kind)) return 'valuable.amount';
 
   return isCountedInPieces(kind) ? 'valuable.pieces' : 'valuable.grams';
+}
+
+/**
+ * The unit written after a quantity box, or <c>null</c> when the number already carries its own.
+ *
+ * <p><b>Money gets nothing.</b> A cash box runs in `p-inputnumber`'s currency mode, which prints the
+ * symbol where the locale wants it: after the number in tr-TR, before it in en-US. Appending a word
+ * as well gave "5.445,00 Tutar", which names the field a second time and calls it a unit.</p>
+ */
+export function quantitySuffixKey(kind: ValuableKind): string | null {
+  if (needsCurrency(kind)) return null;
+
+  return isCountedInPieces(kind) ? 'valuable.pieces' : 'valuable.grams';
+}
+
+/**
+ * The currency a quantity box should print itself in, or <c>null</c> for a plain number.
+ *
+ * <p>Null for anything weighed or counted, and null for a metal unit even though it is a
+ * {@link SettlementUnit}: `Intl` throws on "PureGoldGram" while the formatter is being constructed,
+ * which takes down the view rather than the cell.</p>
+ */
+export function quantityCurrency(
+  kind: ValuableKind,
+  unit: SettlementUnit | null,
+): CurrencyUnit | null {
+  if (!needsCurrency(kind) || unit === null || isMetalUnit(unit)) return null;
+
+  return unit;
 }
 
 /**
