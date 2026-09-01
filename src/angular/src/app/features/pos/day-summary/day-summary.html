@@ -262,7 +262,9 @@
     @if (totals(); as totals) {
       <!-- Two columns on a phone, four from xl. The total comes first because it is the answer. -->
       <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <app-stat-card color="neutral">
+        <!-- Coloured, because it is the question the screen is opened to answer: did the day make
+             money. A loss in the same grey as a profit is the failure this guards against. -->
+        <app-stat-card [color]="signTone(totals.totalProfit)">
           <span class="text-sm">{{ t('reports.profit.total') }}</span>
           <span class="text-color mt-1 text-lg font-semibold tabular-nums">
             {{ totals.totalProfit | fineGram: true }} {{ t('sale.hasShort') }}
@@ -290,15 +292,15 @@
           <span class="mt-1 text-xs opacity-80">{{ t('reports.profit.tenderProfitHint') }}</span>
         </app-stat-card>
 
-        <!-- The only tile on the screen that is allowed a colour, because it is the only one carrying
-             a state — see PosDaySummary.varianceTone. -->
-        <app-stat-card [color]="varianceTone(totals.targetVariance)">
+        <!-- The second and last coloured tile: how the day compared to what the labels promised —
+             see PosDaySummary.signTone. -->
+        <app-stat-card [color]="signTone(totals.targetVariance)">
           <span class="text-sm">
             {{ t('reports.profit.variance') }}<app-explain key="daySummary.help.variance" />
           </span>
-          <!-- The figure keeps the page's own weight in every tone, so the eight tiles read as one
-               row of numbers. The card carries the state — its wash, its border and its label — and
-               a muted figure here would have looked disabled beside three that were not. -->
+          <!-- The figure keeps the page's own weight in every tone, so the tiles read as one row of
+               numbers. The card carries the state — its wash, its border and its label — and a muted
+               figure here would have looked disabled beside the neutral ones. -->
           <span class="text-color mt-1 text-lg font-semibold tabular-nums">
             {{ totals.targetVariance | fineGram: true }} {{ t('sale.hasShort') }}
           </span>

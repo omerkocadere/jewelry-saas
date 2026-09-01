@@ -72,16 +72,19 @@ export class DaySummary {
   protected readonly t = injectT();
 
   /**
-   * The one tile on this screen whose colour says anything.
+   * A signed result, coloured by its direction — red down, green up, nothing at zero.
    *
-   * <p>Negative is a counter that sold under its own labels — the single figure here a shop can
-   * act on. Zero is not a success: a day with no sales would otherwise close in green, and a
-   * screen where every tile is coloured is a screen where colour has stopped meaning anything.
-   * Every other tile is <c>neutral</c> for that reason; see <c>stat-accent.ts</c>.</p>
+   * <p><b>Two tiles use it and no others.</b> The total is what the day came to and the variance is
+   * how that compared to the labels; a jeweler cashing up reads those two and nothing else. Their
+   * components — item profit, buying gain, takings — stay <c>neutral</c>, so the screen has an
+   * answer and a supporting cast rather than eight tiles shouting at once. That is also why zero is
+   * not a success: a day with no sales would otherwise close in green, and a screen where every
+   * tile is coloured is a screen where colour has stopped meaning anything. See
+   * <c>stat-accent.ts</c>.</p>
    */
-  protected varianceTone(variance: number): StatAccent {
-    if (variance < 0) return 'error';
-    return variance > 0 ? 'success' : 'neutral';
+  protected signTone(value: number): StatAccent {
+    if (value < 0) return 'error';
+    return value > 0 ? 'success' : 'neutral';
   }
 
   /**
