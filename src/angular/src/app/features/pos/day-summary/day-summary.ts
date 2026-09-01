@@ -13,7 +13,7 @@ import { SessionStore } from '@core/state';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
-import { Explain, GuideDrawer, LoadError, PageHeader, StatCard } from '@shared/ui';
+import { Explain, GuideDrawer, LoadError, PageHeader, StatCard, type StatAccent } from '@shared/ui';
 import { formatDay } from '@shared/utils/date-range';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -70,6 +70,19 @@ export class DaySummary {
   private readonly vaults = inject(VaultsService);
   private readonly lookup = inject(LookupData);
   protected readonly t = injectT();
+
+  /**
+   * The one tile on this screen whose colour says anything.
+   *
+   * <p>Negative is a counter that sold under its own labels — the single figure here a shop can
+   * act on. Zero is not a success: a day with no sales would otherwise close in green, and a
+   * screen where every tile is coloured is a screen where colour has stopped meaning anything.
+   * Every other tile is <c>neutral</c> for that reason; see <c>stat-accent.ts</c>.</p>
+   */
+  protected varianceTone(variance: number): StatAccent {
+    if (variance < 0) return 'error';
+    return variance > 0 ? 'success' : 'neutral';
+  }
 
   /**
    * Whether the earnings half is drawn at all.

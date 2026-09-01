@@ -27,7 +27,12 @@
           <!-- Decorative: the figure above states the value, and colour never carries meaning
                alone. Hidden from assistive tech rather than given a label nobody needs read out. -->
           <div class="bg-emphasis h-1 flex-1 overflow-hidden rounded-full" aria-hidden="true">
-            <div class="bg-accent-success h-full rounded-full" [style.width]="row.width"></div>
+            <div
+              class="h-full rounded-full"
+              [class.bg-accent-success]="row.profit >= 0"
+              [class.bg-accent-error]="row.profit < 0"
+              [style.width]="row.width"
+            ></div>
           </div>
           <span class="text-muted-color shrink-0 text-sm tabular-nums">
             {{ t('reports.profit.saleCount', { count: row.saleCount }) }}

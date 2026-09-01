@@ -99,46 +99,46 @@
     <!-- Two columns at 375 px, not one: four short figures stacked put the gold position below the
          fold on the one screen read while cashing up. -->
     <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <app-stat-card color="primary">
+      <app-stat-card color="neutral">
         <span class="text-sm">{{ t('salesSummary.itemsTotal') }}</span>
-        <span class="mt-1 text-lg font-semibold tabular-nums">
+        <span class="text-color mt-1 text-lg font-semibold tabular-nums">
           {{ s.itemsTotal | settlement: currency() }}
         </span>
-        <span class="mt-1 text-xs opacity-80">
+        <span class="mt-1 text-xs">
           {{ t('salesSummary.documentCount', { count: s.documentCount }) }}
         </span>
       </app-stat-card>
 
-      <app-stat-card color="success">
+      <app-stat-card color="neutral">
         <span class="text-sm">{{ t('salesSummary.tendersTotal') }}</span>
-        <span class="mt-1 text-lg font-semibold tabular-nums">
+        <span class="text-color mt-1 text-lg font-semibold tabular-nums">
           {{ s.tendersTotal | settlement: currency() }}
         </span>
         @if (commissionBorne() > 0) {
-          <span class="mt-1 text-xs opacity-80">
+          <span class="mt-1 text-xs">
             {{ t('salesSummary.commissionBorne') }}
             {{ commissionBorne() | settlement: currency() }}
           </span>
         }
       </app-stat-card>
 
-      <app-stat-card color="warn">
+      <app-stat-card color="neutral">
         <span class="text-sm">{{ t('salesSummary.onAccount') }}</span>
-        <span class="mt-1 text-lg font-semibold tabular-nums">
+        <span class="text-color mt-1 text-lg font-semibold tabular-nums">
           {{ s.currentAccountAmount | settlement: currency() }}
         </span>
       </app-stat-card>
 
       <!-- The position, not the money. A jeweler reads this before the lira: what the day cost is
            only the price of what it did to the gold. -->
-      <app-stat-card color="info">
+      <app-stat-card color="neutral">
         <span class="text-sm">
           {{ t('salesSummary.pureGoldNet') }}<app-explain key="daySummary.help.pureGoldNet" />
         </span>
-        <span class="mt-1 text-lg font-semibold tabular-nums">
+        <span class="text-color mt-1 text-lg font-semibold tabular-nums">
           {{ pureGoldNet(s) | settlement: 'PureGoldGram' }}
         </span>
-        <span class="mt-1 text-xs tabular-nums opacity-80">
+        <span class="mt-1 text-xs tabular-nums">
           +{{ s.pureGoldIn | settlement: 'PureGoldGram' }} / −{{
             s.pureGoldOut | settlement: 'PureGoldGram'
           }}
@@ -257,41 +257,44 @@
     @if (totals(); as totals) {
       <!-- Two columns on a phone, four from xl. The total comes first because it is the answer. -->
       <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <app-stat-card color="success">
+        <app-stat-card color="neutral">
           <span class="text-sm">{{ t('reports.profit.total') }}</span>
-          <span class="mt-1 text-lg font-semibold tabular-nums">
+          <span class="text-color mt-1 text-lg font-semibold tabular-nums">
             {{ totals.totalProfit | fineGram: true }} {{ t('sale.hasShort') }}
           </span>
-          <span class="mt-1 text-xs opacity-80">
+          <span class="mt-1 text-xs">
             {{ t('reports.profit.documentCount', { count: totals.documentCount }) }}
           </span>
         </app-stat-card>
 
-        <app-stat-card color="primary">
+        <app-stat-card color="neutral">
           <span class="text-sm">{{ t('reports.profit.itemProfit') }}</span>
-          <span class="mt-1 text-lg font-semibold tabular-nums">
+          <span class="text-color mt-1 text-lg font-semibold tabular-nums">
             {{ totals.itemProfit | fineGram: true }} {{ t('sale.hasShort') }}
           </span>
-          <span class="mt-1 text-xs tabular-nums opacity-80">
+          <span class="mt-1 text-xs tabular-nums">
             {{ t('reports.profit.costShort') }} {{ totals.cost | fineGram }}
           </span>
         </app-stat-card>
 
-        <app-stat-card color="info">
+        <app-stat-card color="neutral">
           <span class="text-sm">{{ t('reports.profit.tenderProfit') }}</span>
-          <span class="mt-1 text-lg font-semibold tabular-nums">
+          <span class="text-color mt-1 text-lg font-semibold tabular-nums">
             {{ totals.tenderProfit | fineGram: true }} {{ t('sale.hasShort') }}
           </span>
           <span class="mt-1 text-xs opacity-80">{{ t('reports.profit.tenderProfitHint') }}</span>
         </app-stat-card>
 
-        <!-- Negative means the counter sold under its labels: the one figure here a shop can act on,
-             and the only tile whose colour is not fixed. -->
-        <app-stat-card [color]="totals.targetVariance < 0 ? 'error' : 'success'">
+        <!-- The only tile on the screen that is allowed a colour, because it is the only one carrying
+             a state — see PosDaySummary.varianceTone. -->
+        <app-stat-card [color]="varianceTone(totals.targetVariance)">
           <span class="text-sm">
             {{ t('reports.profit.variance') }}<app-explain key="daySummary.help.variance" />
           </span>
-          <span class="mt-1 text-lg font-semibold tabular-nums">
+          <!-- The figure keeps the page's own weight in every tone, so the eight tiles read as one
+               row of numbers. The card carries the state — its wash, its border and its label — and
+               a muted figure here would have looked disabled beside three that were not. -->
+          <span class="text-color mt-1 text-lg font-semibold tabular-nums">
             {{ totals.targetVariance | fineGram: true }} {{ t('sale.hasShort') }}
           </span>
           <span class="mt-1 text-xs tabular-nums opacity-80">
