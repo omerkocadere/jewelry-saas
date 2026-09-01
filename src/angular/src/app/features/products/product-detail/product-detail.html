@@ -507,6 +507,11 @@
               @case ('weight') {
                 {{ item.value | gram }} {{ t('common.gramUnit') }}
               }
+              <!-- A fine gram keeps its third decimal: it is a weight times a milyem, and the cost
+                   breakdown under the price adds this very figure up. -->
+              @case ('fineWeight') {
+                {{ item.value | fineGram }} {{ t('common.gramUnit') }}
+              }
             }
           </span>
         </div>
@@ -548,6 +553,7 @@
        server withheld the figures from. -->
   <app-product-has-figures
     [cost]="p.costPureGoldGrams"
+    [metal]="fineMetalGrams()"
     [target]="p.targetPureGoldGrams"
     [price]="p.price"
     [currency]="p.currencyCode"

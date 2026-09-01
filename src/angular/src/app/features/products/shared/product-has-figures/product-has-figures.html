@@ -13,7 +13,15 @@
       <dt class="text-muted-color">
         {{ t('productDetail.hasCost') }}<app-explain key="productDetail.help.hasCost" />
       </dt>
-      <dd class="font-medium tabular-nums">{{ cost() | fineGram }} {{ t('sale.hasShort') }}</dd>
+      <dd class="text-right font-medium tabular-nums sm:text-left">
+        {{ cost() | fineGram }} {{ t('sale.hasShort') }}
+        @if (costParts(); as parts) {
+          <span class="text-muted-color block text-xs font-normal">
+            {{ parts.metal | fineGram }} {{ t('productDetail.hasCostMetal') }} +
+            {{ parts.workmanship | fineGram }} {{ t('productDetail.hasCostWorkmanship') }}
+          </span>
+        }
+      </dd>
     </div>
 
     <div class="flex items-baseline justify-between gap-2 sm:block">

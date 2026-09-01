@@ -1066,6 +1066,8 @@
   "productDetail.fineSilverWeight": "Has Gümüş Ağırlığı",
   "productDetail.goHome": "Ana Sayfaya Dön",
   "productDetail.hasCost": "Maliyet",
+  "productDetail.hasCostMetal": "altın",
+  "productDetail.hasCostWorkmanship": "işçilik",
   "productDetail.hasTarget": "Hedef satış",
   "productDetail.hasTargetProfit": "Hedef kâr",
   "productDetail.help.hasCost.body": "Bu parçanın sana kaça mal olduğu: (işçilik + milyem) × net gram. Etiket fiyatı buna kâr marjı eklenerek çıkar.",

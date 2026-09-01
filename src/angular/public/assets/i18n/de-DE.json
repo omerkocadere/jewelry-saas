@@ -1066,6 +1066,8 @@
   "productDetail.fineSilverWeight": "Feinsilbergewicht",
   "productDetail.goHome": "Zur Startseite",
   "productDetail.hasCost": "Kosten",
+  "productDetail.hasCostMetal": "Gold",
+  "productDetail.hasCostWorkmanship": "Arbeitslohn",
   "productDetail.hasTarget": "Zielpreis",
   "productDetail.hasTargetProfit": "Zielgewinn",
   "productDetail.help.hasCost.body": "Was dieses Stück Sie gekostet hat: (Arbeitslohn + Feingehalt) × Nettogewicht. Der Etikettenpreis ist dies zuzüglich Ihrer Marge.",

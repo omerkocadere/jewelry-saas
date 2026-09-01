@@ -1066,6 +1066,8 @@
   "productDetail.fineSilverWeight": "Fine Silver Weight",
   "productDetail.goHome": "Go to Home Page",
   "productDetail.hasCost": "Cost",
+  "productDetail.hasCostMetal": "gold",
+  "productDetail.hasCostWorkmanship": "workmanship",
   "productDetail.hasTarget": "Target price",
   "productDetail.hasTargetProfit": "Target profit",
   "productDetail.help.hasCost.body": "What this piece cost you: (workmanship + fineness) × net weight. The label price is this plus your margin.",

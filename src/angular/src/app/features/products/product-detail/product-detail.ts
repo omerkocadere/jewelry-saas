@@ -25,7 +25,7 @@ import {
 import { MarkAsSoldDialog } from '@features/products/mark-as-sold-dialog/mark-as-sold-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { WhatsappButton } from '@shared/ui';
-import { GramPipe, SettlementPipe } from '@shared/money';
+import { FineGramPipe, GramPipe, SettlementPipe } from '@shared/money';
 import { getKaratFineness, getKaratLabel } from '@shared/utils/product-helpers';
 import { ProductHasFigures } from '../shared/product-has-figures/product-has-figures';
 import { ProductSaleOutcome } from '../shared/product-sale-outcome/product-sale-outcome';
@@ -55,6 +55,11 @@ type ProductViewState = 'loading' | 'error' | 'draft-editable' | 'draft-readonly
  *
  * `'pure-metal'` was a fourth variant that never had its own branch — it rendered through the same
  * default arm as `'weight'` from the day it was added, so it is one of these.
+ *
+ * `'weight'` and `'fineWeight'` carry the same type and are still two variants: a weighed gram is
+ * what the scale reads and prints at two decimals, a fine gram is a weight times a milyem and its
+ * third decimal is real. Printed as a weight, 4,626 has came out 4,63 — the same figure the fiş
+ * beside it shows in full.
  */
 type DetailItem =
   | { type: 'text'; label: string; value: string | null }
@@ -65,7 +70,8 @@ type DetailItem =
       currencyCode?: DisplayCurrency;
       provider?: string | null;
     }
-  | { type: 'weight'; label: string; value: number | null };
+  | { type: 'weight'; label: string; value: number | null }
+  | { type: 'fineWeight'; label: string; value: number | null };
 
 @Component({
   selector: 'app-product-detail',
@@ -80,6 +86,7 @@ type DetailItem =
     NgOptimizedImage,
     SettlementPipe,
     GramPipe,
+    FineGramPipe,
     SkeletonModule,
     ProductFormDialog,
     MarkAsSoldDialog,
@@ -254,6 +261,21 @@ export class ProductDetail {
     },
   });
 
+  /**
+   * The fine gold actually in the piece: net weight at its hallmark, before any labour.
+   *
+   * <p>Null for anything this cannot answer — a fixed-cost piece, or silver. It mirrors
+   * `ProductCost.PureGoldOf`'s own condition, because it is the first half of the figure that
+   * method returns and the two must not disagree about which pieces have one.</p>
+   */
+  protected readonly fineMetalGrams = computed(() => {
+    const p = this.product();
+    if (!p || p.pricingMode === 'FixedCost' || p.metalType !== 'Gold') return null;
+    if (p.purity == null || p.netWeight == null) return null;
+
+    return getKaratFineness(p.purity) * p.netWeight;
+  });
+
   // Product details computation
   readonly productDetails = computed<DetailItem[]>(() => {
     const p = this.product();
@@ -282,12 +304,12 @@ export class ProductDetail {
       // Show pure gold content only to the product owner admin; do not expose raw material data to customers
       if (this.showAdminFeatures() && p.purity != null && p.netWeight != null) {
         details.push({
-          type: 'weight',
+          type: 'fineWeight',
           label:
             p.metalType === 'Gold'
               ? this.t('productDetail.fineGoldWeight')
               : this.t('productDetail.fineSilverWeight'),
-          value: getKaratFineness(p.purity) * p.netWeight,
+          value: this.fineMetalGrams() ?? getKaratFineness(p.purity) * p.netWeight,
         });
       }
     }
