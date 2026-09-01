@@ -71,8 +71,19 @@ public sealed record VaultPositionRowDto(
     bool ReconcilesWithLedger
 )
 {
-    /// <summary>What is still to be earned on what is held. <c>null</c> when today's value is unknown.</summary>
-    public decimal? UnrealizedPureGold => MarketPureGold is { } market ? market - PureGoldCost : null;
+    /// <summary>
+    /// What is still to be earned on what is held. <c>null</c> when it cannot be answered.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Gated on <see cref="IsComplete"/>, not only on having a rate.</b> Subtracting a cost
+    /// nobody declared from today's value does not produce a smaller gain — it produces the whole
+    /// holding as gain. Twenty grams of scrap that has never been costed reported "+18,320 has" in
+    /// green, which is the screen saying the shop was given its gold for nothing, and the warning
+    /// under it lost that argument every time. Null is the honest answer, and the reader is told
+    /// which of the three reasons applies.</para>
+    /// </remarks>
+    public decimal? UnrealizedPureGold =>
+        IsComplete && MarketPureGold is { } market ? market - PureGoldCost : null;
 
     /// <summary>What one unit is held at. Zero for an empty row — there is nothing to average.</summary>
     public decimal UnitCostPureGold => Quantity <= 0m ? 0m : PureGoldCost / Quantity;
@@ -105,5 +116,13 @@ public sealed record VaultPositionTotalsDto(
     int UnreconciledAssetCount
 )
 {
-    public decimal? UnrealizedPureGold => MarketPureGold is { } market ? market - PureGoldCost : null;
+    /// <summary>Whether every figure in this line can be read at face value.</summary>
+    public bool IsComplete =>
+        UnanchoredAssetCount == 0 && UnreconciledAssetCount == 0 && UnsealedMovementCount == 0;
+
+    /// <summary>The shop's paper gain, or <c>null</c> while any row below is unreadable — see
+    /// <see cref="VaultPositionRowDto.UnrealizedPureGold"/>. A total assembled from rows that cannot
+    /// be trusted is the same lie, only harder to trace.</summary>
+    public decimal? UnrealizedPureGold =>
+        IsComplete && MarketPureGold is { } market ? market - PureGoldCost : null;
 }

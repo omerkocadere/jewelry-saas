@@ -1,34 +1,50 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header
-    [title]="t('vaultPosition.title')"
-    [subtitle]="t('vaultPosition.subtitle')"
-  >
+  <app-page-header [title]="t('vaultPosition.title')" [subtitle]="t('vaultPosition.subtitle')">
     <ng-template #actions>
       <app-guide-drawer [title]="t('vaultPosition.guide.title')">
         <p class="text-color font-medium">{{ t('vaultPosition.guide.intro') }}</p>
 
-        <!-- Cost first: every other figure on the screen is measured against it, and it is the one a
-             jeweler has never been shown before. -->
+        <!-- A worked row before any definition. The words "gerçekleşmemiş" and "ortalama maliyet"
+             mean nothing until the reader has seen the three numbers they are made of, on the card
+             they are looking at. -->
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.readRowTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultPosition.guide.readRowBody') }}</p>
+        </section>
+
+        <!-- Cost second: every other figure is measured against it, and it is the one a jeweler has
+             never been shown before. -->
         <section>
           <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.costTitle') }}</h3>
           <p class="text-muted-color">{{ t('vaultPosition.guide.costBody') }}</p>
         </section>
 
         <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.unrealizedTitle') }}</h3>
+          <h3 class="text-color mb-1 font-semibold">
+            {{ t('vaultPosition.guide.unrealizedTitle') }}
+          </h3>
           <p class="text-muted-color">{{ t('vaultPosition.guide.unrealizedBody') }}</p>
         </section>
 
         <!-- The distinction the whole screen exists for. Without it a jeweler reads a rising gold
              price as a good month at the counter. -->
         <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.twoProfitsTitle') }}</h3>
+          <h3 class="text-color mb-1 font-semibold">
+            {{ t('vaultPosition.guide.twoProfitsTitle') }}
+          </h3>
           <p class="text-muted-color">{{ t('vaultPosition.guide.twoProfitsBody') }}</p>
         </section>
 
         <section>
           <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.resetTitle') }}</h3>
           <p class="text-muted-color">{{ t('vaultPosition.guide.resetBody') }}</p>
+        </section>
+
+        <!-- Last, because it is what the reader sees on day one: every row uncosted and every
+             figure a dash. -->
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.dashTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultPosition.guide.dashBody') }}</p>
         </section>
       </app-guide-drawer>
     </ng-template>
@@ -205,7 +221,14 @@
 
         <!-- `mt-auto` so the button sits at the foot of every card, and two cards side by side line
              their buttons up however many warnings one of them carries. -->
-        <button pButton type="button" outlined size="small" class="mt-auto w-full" (click)="openReset(row)">
+        <button
+          pButton
+          type="button"
+          outlined
+          size="small"
+          class="mt-auto w-full"
+          (click)="openReset(row)"
+        >
           <i class="pi pi-pencil" aria-hidden="true"></i>
           {{ t('vaultPosition.updateCost') }}
         </button>
