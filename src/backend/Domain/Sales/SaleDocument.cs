@@ -119,6 +119,10 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     public decimal CostPureGold { get; private set; }
 
     /// <summary>What the goods were meant to fetch, in grams of has — the label figure, snapshotted.</summary>
+    /// <remarks>
+    /// Over the same lines as <see cref="CostPureGold"/>: a drawer line has no label and counts at its
+    /// cost, so <c>Target − Cost</c> is what the labels planned and nothing else. See <c>SaleProfitTotals</c>.
+    /// </remarks>
     public decimal TargetPureGold { get; private set; }
 
     /// <summary>What the goods actually fetched, in grams of has.</summary>

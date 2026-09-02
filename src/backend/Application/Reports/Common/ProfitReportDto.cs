@@ -34,8 +34,9 @@ public sealed record ProfitReportDto(
 /// join.
 /// </param>
 /// <param name="TargetProfit">
-/// What the labels said the shop would make: <c>Target − Cost</c>. Stated rather than left to the
-/// client, because the pair below it is the comparison the whole report exists for.
+/// What the labels said the shop would make: <c>Target − Cost</c>, over the same lines — a cash payout
+/// or a coin sold at quote has no label and adds nothing here. Stated rather than left to the client,
+/// because the pair below it is the comparison the whole report exists for.
 /// </param>
 /// <param name="TargetVariance">
 /// <paramref name="ItemProfit"/> − <paramref name="TargetProfit"/>. Negative means the counter sold

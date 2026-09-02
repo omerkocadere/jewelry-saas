@@ -74,7 +74,10 @@ public sealed class SaleDocumentItem : BaseEntity<int>
     /// What the piece was meant to fetch, in grams of has: cost plus the product's target margin,
     /// snapshotted here so a later edit to the product cannot restate a closed fiş.
     /// </summary>
-    /// <remarks>Null on a drawer line — the market quote it was priced against already is the target.</remarks>
+    /// <remarks>
+    /// Null on a drawer line — the market quote it was priced against already is the target, and
+    /// <c>SaleProfitTotals.Of</c> folds <see cref="CostPureGoldGrams"/> in its place.
+    /// </remarks>
     public decimal? TargetPureGoldGrams { get; private set; }
 
     /// <summary>What the line actually fetched, in grams of has: <see cref="LineTotal"/> at the fiş's rate.</summary>

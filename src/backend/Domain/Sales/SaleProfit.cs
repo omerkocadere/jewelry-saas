@@ -16,7 +16,7 @@ namespace KuyumSmart.Domain.Sales;
 /// <param name="Target">
 /// What the piece was meant to fetch: <paramref name="Cost"/> plus the product's target margin.
 /// <c>null</c> for a drawer line — the market quote already <i>is</i> the target, so a second figure
-/// beside it would only ever repeat it.
+/// beside it would only ever repeat it. <see cref="SaleProfitTotals.Of"/> reads the cost in its place.
 /// </param>
 /// <remarks>
 /// <b>The realised figure is not in here, deliberately.</b> It is <c>LineTotal ÷ rate</c>, and the line
@@ -65,6 +65,12 @@ public readonly record struct TenderCosting(decimal? PureGoldRate, decimal? Stan
 /// line lands in <paramref name="Realized"/> and in neither of the other two, and the subtraction then
 /// quietly reports the shop's cost as higher than it was. <see cref="TotalProfit"/> has no such hole —
 /// both its terms exclude the same lines — so that one stays derived.</para>
+///
+/// <para><b>Target covers the same lines as Cost, or the gap between them means nothing.</b> A drawer
+/// line carries no target of its own — its quote already is one — so the fold reads its cost as its
+/// target. Summed over labelled lines alone, the 60.000 ₺ a hurda alımı pays out sat in
+/// <paramref name="Cost"/> and not in <paramref name="Target"/>, and <see cref="TargetVariance"/>
+/// reported the day 8,4 has ahead of a price list nobody had beaten.</para>
 /// </remarks>
 public readonly record struct SaleProfitTotals(
     decimal? PureGoldRate,
@@ -110,7 +116,7 @@ public readonly record struct SaleProfitTotals(
         return new SaleProfitTotals(
             PureGoldRate: pureGoldRate,
             Cost: items.Sum(i => i.CostPureGoldGrams ?? 0m),
-            Target: items.Sum(i => i.TargetPureGoldGrams ?? 0m),
+            Target: items.Sum(i => i.TargetPureGoldGrams ?? i.CostPureGoldGrams ?? 0m),
             Realized: items.Sum(i => i.RealizedPureGoldGrams ?? 0m),
             ItemProfit: items.Sum(i => i.ProfitPureGoldGrams ?? 0m),
             TenderProfit: tenders.Sum(t => t.ProfitPureGoldGrams ?? 0m),

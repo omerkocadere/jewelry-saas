@@ -253,4 +253,65 @@ public class SaleProfitTests
         // No target: the quote it was priced against already is one.
         Assert.Null(coins.TargetPureGoldGrams);
     }
+
+    // ── Against the labels ────────────────────────────────────────────────────
+
+    /// <summary>The 60.000 ₺ a hurda alımı pays out: a line that is worth its face and plans no margin.</summary>
+    private static SaleDocumentItem CashPaidOut(decimal amount) =>
+        SaleDocumentItem.ForValuable(
+            ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
+            LinePricing.Of(PriceBasis.PerUnit, quantity: amount, price: 1m),
+            pureGoldGrams: 0m,
+            LineCosting.FromStandard(HasRate, standardAmount: amount)
+        );
+
+    [Fact]
+    public void CashPaidOutForScrap_IsMeantToFetchExactlyWhatItCost()
+    {
+        var cash = CashPaidOut(60_000m);
+
+        // 60.000 ÷ 7.000, costed and realised alike; no label, so no target of its own.
+        Assert.Equal(8.571m, cash.CostPureGoldGrams);
+        Assert.Equal(8.571m, cash.RealizedPureGoldGrams);
+        Assert.Null(cash.TargetPureGoldGrams);
+
+        var totals = SaleProfitTotals.Of(HasRate, [cash], []);
+
+        // The fold reads the quote as the target, so the two columns cover the same lines and the gap
+        // between them is what the labels planned — nothing, here. Summing Target over labelled lines
+        // alone left this 8,571 in Cost and out of Target, and the day read as 8,4 has ahead of a price
+        // list nobody had beaten.
+        Assert.Equal(totals.Cost, totals.Target);
+        Assert.Equal(0m, totals.TargetVariance);
+    }
+
+    [Fact]
+    public void ADrawerLineSoldAboveItsQuote_IsThatMuchAheadOfTheLabels()
+    {
+        var coins = SaleDocumentItem.ForValuable(
+            ValuableRef.Coin(3),
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 2m, price: 11_000m),
+            pureGoldGrams: 3.213328m,
+            LineCosting.FromStandard(HasRate, standardAmount: 21_800m)
+        );
+
+        var totals = SaleProfitTotals.Of(HasRate, [coins], []);
+
+        // The quote was the label. 22.000 against 21.800 is 0,029 over it, and the variance says so.
+        Assert.Equal(0.029m, totals.TargetVariance);
+    }
+
+    [Fact]
+    public void ADayOfOneSaleAndOnePurchase_IsMeasuredAgainstTheRingsLabelAlone()
+    {
+        var sale = SaleProfitTotals.Of(HasRate, [RingSoldFor(12_000m)], [CashOf(12_000m)]);
+        var purchase = SaleProfitTotals.Of(HasRate, [CashPaidOut(60_000m)], []);
+
+        // The report sums the sealed columns over the day and reads the gap once, exactly like this.
+        var targetProfit = sale.Target + purchase.Target - (sale.Cost + purchase.Cost);
+
+        // The ring's own 0,411 — the cash paid out for the hurda has no label to fall short of.
+        Assert.Equal(0.411m, targetProfit);
+        Assert.Equal(-0.067m, sale.ItemProfit + purchase.ItemProfit - targetProfit);
+    }
 }

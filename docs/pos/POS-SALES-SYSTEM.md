@@ -339,6 +339,9 @@ silently dropped — silence must never read as zero.
 **Cost is a stored column; `TotalProfit` is not.** `Realized − ItemProfit` equals cost only while every
 line is costed, and an uncosted line lands in the first term and neither of the others.
 
+**Target covers the same lines as cost.** A drawer line has no label and counts at its quote, so
+`Target − Cost` is what the labels planned and the cash paid out for a hurda adds nothing to it.
+
 **Profit is admin-only.** `GetSaleByIdQuery` withholds it, and `ProductDto`'s has cost and target are
 nulled wherever `ProfitMargin` and `Workmanship` already are — they are one division apart.
 
