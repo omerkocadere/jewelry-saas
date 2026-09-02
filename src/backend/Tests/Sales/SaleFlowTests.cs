@@ -45,7 +45,7 @@ public class SaleFlowTests
     {
         var (paid, sold) = SaleFlow.SplitItems([TheRing, TheCashPaidOut]);
 
-        Assert.Equal(60_000m, paid);
+        Assert.Equal(60_000m, paid.Amount);
 
         // And it is nowhere in what was sold. Added there, the day claimed ₺102.000 of sales on one
         // ring — the total that started all of this.
@@ -54,13 +54,29 @@ public class SaleFlowTests
     }
 
     [Fact]
+    public void TheMoneyPaidOut_CountsItsPayoutsBecauseNothingElseTellsThemApart()
+    {
+        // The paid side carries no breakdown — money leaves the drawer one way, so a list under it
+        // would repeat the figure above. The count is the part that is not a repeat: one hurda paid
+        // ₺60.000 and three paid ₺20.000 each read identically without it.
+        var (one, _) = SaleFlow.SplitItems([TheCashPaidOut]);
+        var (three, _) = SaleFlow.SplitItems(
+            [new ItemLineGroup(ValuableKind.Cash, LineCount: 3, Amount: 60_000m, PureGoldGrams: 0m)]
+        );
+
+        Assert.Equal(one.Amount, three.Amount);
+        Assert.Equal(1, one.LineCount);
+        Assert.Equal(3, three.LineCount);
+    }
+
+    [Fact]
     public void AHurdaTakenIn_IsGoodsBoughtAndNotTakings()
     {
         var (received, bought) = SaleFlow.SplitTenders([TheCashTakenIn, TheHurda], NoBanks);
 
         // The shop was paid ₺42.000. The hurda settled the rest of the fiş and is not money.
-        Assert.Equal(42_000m, received.Sum(t => t.Amount));
-        Assert.Equal(TenderKind.Cash, Assert.Single(received).TenderKind);
+        Assert.Equal(42_000m, received.Amount);
+        Assert.Equal(TenderKind.Cash, Assert.Single(received.ByInstrument).TenderKind);
 
         Assert.Equal(60_000m, bought.Amount);
         Assert.Equal(9.990m, bought.PureGoldGrams);
@@ -74,9 +90,9 @@ public class SaleFlowTests
         var (received, bought) = SaleFlow.SplitTenders([TheCashTakenIn, TheHurda], NoBanks);
 
         // Money: taken 42.000, paid 60.000, so the drawer is 18.000 lighter. A buying day, said plainly.
-        Assert.Equal(42_000m, received.Sum(t => t.Amount));
-        Assert.Equal(60_000m, paid);
-        Assert.Equal(-18_000m, received.Sum(t => t.Amount) - paid);
+        Assert.Equal(42_000m, received.Amount);
+        Assert.Equal(60_000m, paid.Amount);
+        Assert.Equal(-18_000m, received.Amount - paid.Amount);
 
         // Goods: 4,626 has out, 9,990 in, so the shop is 5,364 heavier. Neither figure is in the pair
         // above it, and no figure on this day is ₺102.000.
@@ -100,11 +116,15 @@ public class SaleFlowTests
             new Dictionary<int, string> { [7] = "Garanti TL" }
         );
 
-        Assert.Equal(15_000m, received.Sum(t => t.Amount));
+        Assert.Equal(15_000m, received.Amount);
         Assert.Empty(bought.Rows);
 
         // And the account split survives the sort — it is the reason the money side keeps its rows.
-        Assert.All(received, total => Assert.NotEmpty(total.ByBank));
+        Assert.All(received.ByInstrument, total => Assert.NotEmpty(total.ByBank));
+
+        // What the shop swallowed on the card, folded from those same rows: 10.000 rung up, 9.750
+        // banked. The havale contributes nothing, so the subtraction names the card by itself.
+        Assert.Equal(250m, received.CommissionBorne);
     }
 
     [Fact]
@@ -121,7 +141,8 @@ public class SaleFlowTests
             NoBanks
         );
 
-        Assert.Empty(received);
+        Assert.Empty(received.ByInstrument);
+        Assert.Equal(0m, received.Amount);
 
         Assert.Equal(
             [GoodsKind.ScrapGold, GoodsKind.GoldCoin, GoodsKind.GoldBar, GoodsKind.SilverBar, GoodsKind.ScrapSilver],
@@ -141,7 +162,7 @@ public class SaleFlowTests
             ]
         );
 
-        Assert.Equal(4_200m, paid);
+        Assert.Equal(4_200m, paid.Amount);
         Assert.Equal(10_800m, sold.Amount);
         Assert.Equal(GoodsKind.GoldCoin, Assert.Single(sold.Rows).Kind);
     }
@@ -210,12 +231,13 @@ public class SaleFlowTests
         var (paid, sold) = SaleFlow.SplitItems([TheRing]);
         var (received, bought) = SaleFlow.SplitTenders([TheCashTakenIn], NoBanks);
 
-        Assert.Equal(0m, paid);
+        Assert.Equal(0m, paid.Amount);
+        Assert.Equal(0, paid.LineCount);
         Assert.Empty(bought.Rows);
         Assert.Equal(0m, bought.Amount);
 
         Assert.NotEmpty(sold.Rows);
-        Assert.NotEmpty(received);
+        Assert.NotEmpty(received.ByInstrument);
     }
 
     [Fact]

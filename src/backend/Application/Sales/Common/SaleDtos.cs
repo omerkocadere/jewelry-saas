@@ -281,21 +281,9 @@ public sealed record GoodsSideDto(decimal Amount, decimal PureGoldGrams, IReadOn
 /// </param>
 public sealed record GoodsFlowDto(GoodsSideDto Sold, GoodsSideDto Bought, decimal NetPureGold);
 
-/// <summary>Money across the counter over a period, and how it arrived.</summary>
-/// <param name="Received">
-/// What the shop was paid, over every instrument. Sums <c>LineAmount</c>, so it reconciles against
-/// the fişler.
-/// </param>
-/// <param name="Paid">
-/// What the shop handed over in money — the cash side of a hurda alımı. It is <b>not</b> a sale, and
-/// counting it as one is what made a purchase day read as double the business it was.
-/// </param>
-/// <param name="Net">
-/// <paramref name="Received"/> − <paramref name="Paid"/>. Negative on a buying day, which is a fact
-/// about the day and not a fault in it.
-/// </param>
-/// <param name="OnAccount">
-/// What is still owed either way after the period's fişler: positive, the customers owe the shop.
+/// <summary>What the shop was paid over a period, and how it arrived.</summary>
+/// <param name="Amount">
+/// Every instrument together. Sums <c>LineAmount</c>, so it reconciles against the fişler.
 /// </param>
 /// <param name="CommissionBorne">
 /// The bank fees the shop agreed to swallow rather than pass on. Money that was rung up and never
@@ -305,16 +293,43 @@ public sealed record GoodsFlowDto(GoodsSideDto Sold, GoodsSideDto Bought, decima
 /// card leaves the two equal, so the subtraction picks out the store-borne lines on its own.</para>
 /// </param>
 /// <param name="ByInstrument">
-/// How the money came in — nakit, kart, havale — biggest first, each card and havale row split by the
-/// account it landed in. Only the receiving side carries this: money leaves the drawer one way.
+/// Nakit, kart, havale — biggest first, each card and havale row split by the account it landed in.
+/// "Kart geldi" is half an answer for a shop running three terminals: a reconciliation happens
+/// against one statement at a time, so the split has to as well.
 /// </param>
-public sealed record MoneyFlowDto(
-    decimal Received,
-    decimal Paid,
-    decimal Net,
-    decimal OnAccount,
+public sealed record MoneyReceivedDto(
+    decimal Amount,
     decimal CommissionBorne,
     IReadOnlyList<TenderTotalDto> ByInstrument
+);
+
+/// <summary>What the shop handed over in money — the cash side of a hurda alımı.</summary>
+/// <param name="LineCount">
+/// How many separate payouts made up <paramref name="Amount"/>.
+///
+/// <para><b>A count and not a breakdown, because there is only ever one thing here.</b> Money leaves
+/// the drawer one way, so a list under this side would repeat the figure above it under a heading.
+/// The count is the part that is not a repeat: one hurda paid ₺60.000 and three paid ₺20.000 each
+/// read identically without it.</para>
+/// </param>
+/// <remarks>
+/// This is <b>not</b> a sale, and counting it as one is what made a purchase day read as double the
+/// business it was — see <c>SaleFlow</c>.
+/// </remarks>
+public sealed record MoneyPaidDto(decimal Amount, int LineCount);
+
+/// <summary>Money across the counter over a period.</summary>
+/// <param name="Net">
+/// Received − paid. Negative on a buying day, which is a fact about the day and not a fault in it.
+/// </param>
+/// <param name="OnAccount">
+/// What is still owed either way after the period's fişler: positive, the customers owe the shop.
+/// </param>
+public sealed record MoneyFlowDto(
+    MoneyReceivedDto Received,
+    MoneyPaidDto Paid,
+    decimal Net,
+    decimal OnAccount
 );
 
 /// <summary>What crossed a counter over a period — money on one side, goods on the other.</summary>

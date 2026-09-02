@@ -36,14 +36,16 @@ internal sealed record TenderLineGroup(
 internal static class SaleFlow
 {
     /// <summary>What the drawer gave: money handed over, and the goods sold.</summary>
-    public static (decimal MoneyPaid, GoodsSideDto Sold) SplitItems(IEnumerable<ItemLineGroup> groups)
+    public static (MoneyPaidDto Paid, GoodsSideDto Sold) SplitItems(IEnumerable<ItemLineGroup> groups)
     {
         var classified = groups.Select(g => (Goods: g.Kind.ItemToGoodsKind(), Line: g)).ToList();
 
+        // Cash out of the drawer — what a hurda alımı pays with. Not a sale, not goods, and the one
+        // line that made this whole screen unreadable when it was counted as both.
+        var paid = classified.Where(c => c.Goods is null).ToList();
+
         return (
-            // Cash out of the drawer — what a hurda alımı pays with. Not a sale, not goods, and the
-            // one line that made this whole screen unreadable when it was counted as both.
-            MoneyPaid: classified.Where(c => c.Goods is null).Sum(c => c.Line.Amount),
+            Paid: new MoneyPaidDto(paid.Sum(c => c.Line.Amount), paid.Sum(c => c.Line.LineCount)),
             Sold: Fold(
                 classified
                     .Where(c => c.Goods is { } kind)
@@ -57,28 +59,38 @@ internal static class SaleFlow
     /// Names for the accounts the rails landed in. Only the money side has any, which is why it is
     /// asked for here rather than inside <see cref="Fold"/>.
     /// </param>
-    public static (IReadOnlyList<TenderTotalDto> Received, GoodsSideDto Bought) SplitTenders(
+    public static (MoneyReceivedDto Received, GoodsSideDto Bought) SplitTenders(
         IEnumerable<TenderLineGroup> groups,
         IReadOnlyDictionary<int, string> bankNames
     )
     {
         var classified = groups.Select(g => (Goods: g.Kind.ToGoodsKind(), Line: g)).ToList();
 
+        // Cash, card and havale. Folded by the shared breakdown so this screen and the drawer list
+        // cannot disagree about what an instrument took or which account it landed in.
+        var received = TenderBreakdown.Fold(
+            classified
+                .Where(c => c.Goods is null)
+                .Select(c => new TenderBankRow(
+                    c.Line.Kind,
+                    c.Line.BankAccountId,
+                    c.Line.LineCount,
+                    c.Line.Amount,
+                    c.Line.Charged,
+                    c.Line.Net
+                )),
+            bankNames
+        );
+
         return (
-            // Cash, card and havale. Folded by the shared breakdown so this screen and the drawer
-            // list cannot disagree about what an instrument took or which account it landed in.
-            Received: TenderBreakdown.Fold(
-                classified
-                    .Where(c => c.Goods is null)
-                    .Select(c => new TenderBankRow(
-                        c.Line.Kind,
-                        c.Line.BankAccountId,
-                        c.Line.LineCount,
-                        c.Line.Amount,
-                        c.Line.Charged,
-                        c.Line.Net
-                    )),
-                bankNames
+            // Both totals summed from the very rows the screen draws, so a headline can never
+            // disagree with the breakdown beneath it. A customer-borne card leaves Amount and Net
+            // equal, so the subtraction picks out the store-borne lines on its own — the bearer
+            // never has to survive the grouping.
+            Received: new MoneyReceivedDto(
+                received.Sum(t => t.Amount),
+                received.Sum(t => t.Amount - t.Net),
+                received
             ),
             Bought: Fold(
                 classified

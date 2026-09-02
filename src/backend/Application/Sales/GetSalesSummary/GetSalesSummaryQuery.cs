@@ -155,7 +155,7 @@ internal sealed class GetSalesSummaryQueryHandler(
             cancellationToken
         );
 
-        var (moneyPaid, sold) = SaleFlow.SplitItems(
+        var (paid, sold) = SaleFlow.SplitItems(
             itemGroups.Select(r => new ItemLineGroup(r.Kind, r.LineCount, r.Amount, r.PureGoldGrams))
         );
 
@@ -172,8 +172,6 @@ internal sealed class GetSalesSummaryQueryHandler(
             bankNames
         );
 
-        var moneyReceived = received.Sum(t => t.Amount);
-
         return Result.Success(
             new SalesSummaryDto(
                 from,
@@ -182,16 +180,10 @@ internal sealed class GetSalesSummaryQueryHandler(
                 documentCounts?.DocumentCount ?? 0,
                 documentCounts?.OtherCurrencyDocumentCount ?? 0,
                 new MoneyFlowDto(
-                    moneyReceived,
-                    moneyPaid,
-                    moneyReceived - moneyPaid,
-                    documentCounts?.OnAccount ?? 0m,
-                    // Folded from the very rows the screen is about to draw, so the headline and the
-                    // breakdown under it cannot disagree and send the reader hunting a missing lira. A
-                    // customer-borne card leaves Amount and Net equal, so this subtraction picks out
-                    // the store-borne lines on its own — the bearer never has to survive the grouping.
-                    received.Sum(t => t.Amount - t.Net),
-                    received
+                    received,
+                    paid,
+                    received.Amount - paid.Amount,
+                    documentCounts?.OnAccount ?? 0m
                 ),
                 new GoodsFlowDto(sold, bought, bought.PureGoldGrams - sold.PureGoldGrams)
             )

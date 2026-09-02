@@ -173,6 +173,8 @@ export * from './measurementInput';
 export * from './metalGramRateDto';
 export * from './metalType';
 export * from './moneyFlowDto';
+export * from './moneyPaidDto';
+export * from './moneyReceivedDto';
 export * from './monthlyStatDto';
 export * from './notificationDto';
 export * from './notificationSseEvent';

@@ -16,8 +16,14 @@ import { tenderIcon, tenderTone } from '../../shared/sale-draft';
  *
  * <p><b>Only the receiving side carries a breakdown, and that asymmetry is the truth.</b> Money
  * arrives three ways and the split decides a reconciliation: a card total pooling three terminals
- * cannot be checked against any one bank's statement. Money leaves the drawer one way, so a
- * breakdown under it would be the same figure printed twice under a heading.</p>
+ * cannot be checked against any one bank's statement. Money leaves the drawer one way, so the paid
+ * side carries a single row rather than a list.</p>
+ *
+ * <p><b>That row is drawn all the same, and it earns its place on the count.</b> The side was left
+ * bare on the reasoning that a row under it would repeat the figure above — the figure would, and
+ * the count beside it would not: one hurda paid ₺60.000 and three paid ₺20.000 each read
+ * identically without it. The shop owner read the gap as something missing, which was the second
+ * reason.</p>
  *
  * <p>375 px: every row is label-left, figure-right, with the secondary figures stacked under the
  * primary rather than strung beside it — on a store-borne card there are three, and three money
@@ -51,6 +57,6 @@ export class MoneyFlow {
   protected readonly isEmpty = computed(() => {
     const money = this.money();
 
-    return money.received === 0 && money.paid === 0 && money.onAccount === 0;
+    return money.received.amount === 0 && money.paid.amount === 0 && money.onAccount === 0;
   });
 }
