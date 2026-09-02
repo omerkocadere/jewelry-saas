@@ -112,6 +112,15 @@ export interface MovementRow {
 export interface MovementBasis {
   readonly label: string;
   readonly value: string;
+  /**
+   * The i18n key behind the rung's "?", or <c>null</c> for a rung that needs no explaining.
+   *
+   * <p>On the rung rather than on the ladder: the three figures are different questions — what a
+   * piece cost, what its metal really holds, what was handed over — and one popover over the
+   * heading would have to answer all of them at once, which is how a jeweler ends up reading none
+   * of it.</p>
+   */
+  readonly help: string | null;
 }
 
 /** What a fiş row needs from its screen before it can be drawn. */
@@ -197,16 +206,27 @@ function itemBasis(item: SaleItemDto, context: MovementRowContext): MovementBasi
   const { costPureGoldGrams: cost, realizedPureGoldGrams: realized } = item;
   if (cost === null || cost === undefined || realized === null || realized === undefined) return [];
 
-  const has = (value: number) => `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
+  const has = (value: number) =>
+    `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
 
   return [
-    { label: context.t('sale.basis.cost'), value: has(cost) },
+    { label: context.t('sale.basis.cost'), value: has(cost), help: 'sale.help.basisCost' },
     // The target is the label's ambition, not a step in the subtraction — it sits between the two so
     // the reader can see at a glance which side of it the sale landed on.
     ...(item.targetPureGoldGrams !== null && item.targetPureGoldGrams !== undefined
-      ? [{ label: context.t('sale.basis.target'), value: has(item.targetPureGoldGrams) }]
+      ? [
+          {
+            label: context.t('sale.basis.target'),
+            value: has(item.targetPureGoldGrams),
+            help: 'sale.help.basisTarget',
+          },
+        ]
       : []),
-    { label: context.t('sale.basis.realized'), value: has(realized) },
+    {
+      label: context.t('sale.basis.realized'),
+      value: has(realized),
+      help: 'sale.help.basisRealized',
+    },
   ];
 }
 
@@ -308,7 +328,8 @@ function tenderBasis(
   if (rate === null || rate <= 0 || paid === null || paid === undefined) return [];
   if (isPricedAtPar(tender.asset.kind, tender.asset.currency, currency)) return [];
 
-  const has = (value: number) => `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
+  const has = (value: number) =>
+    `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
   const book =
     tender.standardAmount !== null && tender.standardAmount !== undefined
       ? Math.round((tender.standardAmount / rate) * 1000) / 1000
@@ -318,10 +339,18 @@ function tenderBasis(
     // Only where the thing is metal. A dollar has no fine gold in it, and a rung reading 0,000 would
     // read as a loss rather than as a category that does not apply.
     ...(tender.pureGoldGrams > 0
-      ? [{ label: context.t('sale.basis.metalIn'), value: has(tender.pureGoldGrams) }]
+      ? [
+          {
+            label: context.t('sale.basis.metalIn'),
+            value: has(tender.pureGoldGrams),
+            help: 'sale.help.basisMetalIn',
+          },
+        ]
       : []),
-    ...(book !== null ? [{ label: context.t('sale.basis.book'), value: has(book) }] : []),
-    { label: context.t('sale.basis.paid'), value: has(paid) },
+    ...(book !== null
+      ? [{ label: context.t('sale.basis.book'), value: has(book), help: 'sale.help.basisBook' }]
+      : []),
+    { label: context.t('sale.basis.paid'), value: has(paid), help: 'sale.help.basisPaid' },
   ];
 }
 

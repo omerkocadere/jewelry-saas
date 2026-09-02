@@ -4,7 +4,14 @@
       <app-guide-drawer [title]="t('vaultPosition.guide.title')">
         <p class="text-color font-medium">{{ t('vaultPosition.guide.intro') }}</p>
 
-        <!-- Cost first: every figure below is measured against it. -->
+        <!-- The scale first: a total in has beside a card reading 20,00 gr was read as gold
+             that is not in the drawer, and every figure below inherits the misreading. -->
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.scaleTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultPosition.guide.scaleBody') }}</p>
+        </section>
+
+        <!-- Cost next: every figure below is measured against it. -->
         <section>
           <h3 class="text-color mb-1 font-semibold">{{ t('vaultPosition.guide.costTitle') }}</h3>
           <p class="text-muted-color">{{ t('vaultPosition.guide.costBody') }}</p>
@@ -103,7 +110,10 @@
       </div>
 
       <div class="flex flex-col gap-1">
-        <span class="text-muted-color text-sm">{{ t('vaultPosition.totalMarket') }}</span>
+        <span class="text-muted-color text-sm">
+          {{ t('vaultPosition.totalMarket')
+          }}<app-explain key="vaultPosition.help.totalMarket" />
+        </span>
         <span class="text-lg font-semibold tabular-nums">
           @if (totals.marketPureGold !== null) {
             {{ totals.marketPureGold | fineGram }} {{ t('sale.hasShort') }}

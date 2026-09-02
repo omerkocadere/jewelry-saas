@@ -119,11 +119,18 @@
           data-print="hide"
           class="border-surface bg-emphasis rounded-border mb-2 flex flex-col gap-0.5 border-b-0 px-3 py-2"
         >
-          <span class="text-muted-color text-sm">{{ t('sale.basis.heading') }}</span>
+          <span class="text-muted-color text-sm">
+            {{ t('sale.basis.heading') }}<app-explain key="sale.help.basisHeading" />
+          </span>
 
           @for (step of row.basis; track step.label) {
             <span class="flex items-baseline justify-between gap-3 text-sm">
-              <span class="text-muted-color">{{ step.label }}</span>
+              <span class="text-muted-color">
+                {{ step.label }}
+                @if (step.help; as help) {
+                  <app-explain [key]="help" />
+                }
+              </span>
               <span class="tabular-nums">{{ step.value }}</span>
             </span>
           }

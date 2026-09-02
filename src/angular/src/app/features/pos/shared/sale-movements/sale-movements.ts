@@ -1,7 +1,15 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, LOCALE_ID } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  LOCALE_ID,
+} from '@angular/core';
 import type { SaleDocumentDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { Explain } from '@shared/ui';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { Tag } from 'primeng/tag';
@@ -28,7 +36,7 @@ import { toMovementRows, type MovementDirection } from '../movement-rows';
  */
 @Component({
   selector: 'app-sale-movements',
-  imports: [DecimalPipe, FineGramPipe, SettlementPipe, Tag],
+  imports: [Explain, DecimalPipe, FineGramPipe, SettlementPipe, Tag],
   templateUrl: './sale-movements.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
