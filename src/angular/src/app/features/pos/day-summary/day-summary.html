@@ -75,7 +75,12 @@
       />
 
       @if (isCustom()) {
-        <!-- `selectOtherMonths`: PrimeNG draws the neighbouring month’s days and, by default,
+        <!-- `fluid`, not `styleClass="w-full"`: with `showIcon` the picker is an input group, and a
+             width class on the host leaves the input inside it at its own intrinsic size — the two
+             dates sat two-thirds of the way across their columns with a hand's width of dead space
+             between them. Every other date filter in the app already says `fluid`.
+
+             `selectOtherMonths`: PrimeNG draws the neighbouring month’s days and, by default,
              leaves them dead. Opened on the first of a month, the calendar’s very first cell is
              yesterday — the jeweler presses the day they can see, nothing happens, and nothing on
              screen says why. -->
@@ -86,7 +91,7 @@
             dateFormat="dd.mm.yy"
             [showIcon]="true"
             [selectOtherMonths]="true"
-            styleClass="w-full"
+            fluid
           />
           <label for="summaryFrom">{{ t('sale.from') }}</label>
         </p-floatlabel>
@@ -98,7 +103,7 @@
             dateFormat="dd.mm.yy"
             [showIcon]="true"
             [selectOtherMonths]="true"
-            styleClass="w-full"
+            fluid
           />
           <label for="summaryTo">{{ t('sale.to') }}</label>
         </p-floatlabel>
