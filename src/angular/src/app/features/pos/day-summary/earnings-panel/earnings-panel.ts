@@ -23,6 +23,11 @@ import { ProfitRankList } from '../profit-rank-list/profit-rank-list';
  */
 @Component({
   selector: 'app-earnings-panel',
+  // The rhythm the sections had before they were lifted out of the page. Every block below used to
+  // be a direct child of the screen's own `flex flex-col gap-4`, and a component boundary drops
+  // that: an unstyled host is `display: inline`, so the heading, the tiles and the panels below
+  // them ended up stacked with nothing between them.
+  host: { class: 'flex flex-col gap-4' },
   imports: [DatePipe, Explain, FineGramPipe, LoadError, Message, ProfitRankList, StatCard],
   templateUrl: './earnings-panel.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
