@@ -70,18 +70,30 @@
             <p class="text-muted-color truncate text-sm">{{ vault.storeName }}</p>
           </div>
 
-          <!-- Icon-only: the card header has no room for the label at 375 px, and the label rides
-               in aria-label instead. The icon is a child element, not an `icon` attribute — the
-               pButton directive does not read one, and a button given it renders empty. -->
-          <button
-            pButton
-            type="button"
-            class="shrink-0"
-            [attr.aria-label]="t('vault.recordMovement')"
-            (click)="openMovementDialog(vault)"
-          >
-            <i class="pi pi-plus" aria-hidden="true"></i>
-          </button>
+          <div class="flex shrink-0 items-center gap-2">
+            <!-- The way in to "neden bu kadar var". Nothing in the app linked to this drawer's
+                 history until now: the button beside it opens the record-a-movement dialog, and the
+                 history could only be reached by typing the URL. Named rather than an arrow, and not
+                 wrapped around the card — an anchor around a button is invalid markup. -->
+            <a
+              [routerLink]="['/my-vault', vault.id]"
+              class="text-primary -mx-1 inline-flex min-h-6 items-center px-1 text-sm hover:underline"
+            >
+              {{ t('vault.movements') }}
+            </a>
+
+            <!-- Icon-only: the card header has no room for the label at 375 px, and the label rides
+                 in aria-label instead. The icon is a child element, not an `icon` attribute — the
+                 pButton directive does not read one, and a button given it renders empty. -->
+            <button
+              pButton
+              type="button"
+              [attr.aria-label]="t('vault.recordMovement')"
+              (click)="openMovementDialog(vault)"
+            >
+              <i class="pi pi-plus" aria-hidden="true"></i>
+            </button>
+          </div>
         </header>
 
         <!-- The four numbers themselves, shared with the counter's "kasada ne var" disclosure. -->

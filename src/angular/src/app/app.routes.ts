@@ -112,6 +112,20 @@ export const routes: Routes = [
           import('./features/customers/customers.routes').then((m) => m.customersRoutes),
       },
       {
+        // Everything the shop physically holds — the drawers and the shelves. Its own top-level path
+        // rather than a child of `my-vault`, because it is no longer only about the drawers: the
+        // shelf is the larger half of the answer in every real shop.
+        //
+        // No guard, deliberately. It carries no cost and no market value — a seller already sees the
+        // drawers they work and the products on their shelves, and this only adds them up. The
+        // figures that ARE withheld live on `/my-vault/position` behind `adminGuard`. If a cost
+        // column is ever wanted here, it belongs on that screen, not behind a loosened guard on this
+        // one.
+        path: 'assets',
+        loadComponent: () => import('./features/assets/assets').then((m) => m.Assets),
+        title: 'myAssets',
+      },
+      {
         // No guard: every tenant role reaches it. Which drawers a seller sees is decided server-side
         // from VaultUser — a many-to-many assignment that cannot ride in a claim, so no route guard
         // could answer it anyway.

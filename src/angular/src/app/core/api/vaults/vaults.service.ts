@@ -21,6 +21,7 @@ import type {
   RecordVaultMovementCommand,
   ResetVaultCostBasisCommand,
   UpdateVaultCommand,
+  VaultAssetOptionDto,
   VaultCostResetDto,
   VaultOptionDto,
   VaultPositionDto,
@@ -225,6 +226,44 @@ export class VaultsService {
     }
 
     return this.http.get<TData>(`/api/Vaults/${vaultId}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * @summary Every valuable this drawer has ever held, with what is in it now
+   */
+  getVaultAssets<TData = VaultAssetOptionDto[]>(
+    vaultId: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getVaultAssets<TData = VaultAssetOptionDto[]>(
+    vaultId: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getVaultAssets<TData = VaultAssetOptionDto[]>(
+    vaultId: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getVaultAssets<TData = VaultAssetOptionDto[]>(
+    vaultId: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Vaults/${vaultId}/assets`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Vaults/${vaultId}/assets`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/Vaults/${vaultId}/assets`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

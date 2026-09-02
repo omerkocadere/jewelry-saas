@@ -18,11 +18,13 @@ and the immutable history that explains what is in them.
 4. [The Ledger](#the-ledger)
 5. [What the drawers cost](#what-the-drawers-cost)
 6. [What totals and what does not](#what-totals-and-what-does-not)
-7. [Moving value between drawers](#moving-value-between-drawers)
-8. [Counting a drawer](#counting-a-drawer)
-9. [Worked Example](#worked-example)
-10. [Things that will bite](#things-that-will-bite)
-11. [Where things live](#where-things-live)
+7. [The running balance on the history](#the-running-balance-on-the-history)
+8. [Physical stock and cost are two screens](#physical-stock-and-cost-are-two-screens)
+9. [Moving value between drawers](#moving-value-between-drawers)
+10. [Counting a drawer](#counting-a-drawer)
+11. [Worked Example](#worked-example)
+12. [Things that will bite](#things-that-will-bite)
+13. [Where things live](#where-things-live)
 
 ---
 
@@ -204,6 +206,66 @@ second answer to the same question, free to drift; recomputing means a corrected
 every drawer at once instead of only the rows written after it. The **price** is the opposite — it was
 negotiated, nothing can re-derive it, so `UnitPrice` / `Amount` / `ValuationCurrency` are snapshotted
 on the movement.
+
+---
+
+## The running balance on the history
+
+`VaultMovementDto.BalanceAfter` answers "why does this drawer hold what it holds" — the arithmetic is
+`RunningBalance`, and four rules govern when it may be shown at all.
+
+**Counted back from the drawer, never replayed forward.** `VaultPosting` is the only writer that moves
+a balance, so for one drawer and one valuable `VaultBalance.Quantity` *is* the sum of every movement. A
+forward replay agrees whenever nothing is wrong and produces a plausible different number when
+something is — and the screen would be showing the replay. (`VaultPositionRowDto.ReconcilesWithLedger`
+exists because the *tenant-wide* replay can legitimately disagree; a single-drawer count-back cannot.)
+
+**"Newer" is absolute, and spelled as the full sort order** — `OccurredAt > x || (OccurredAt == x &&
+Id > y)`. Two movements on a multi-line fiş share a second, and comparing the timestamp alone drops
+one. Absolute rather than page-relative is what keeps the column exact on page nine and under a date
+range alike: the rows a March filter hides still moved the drawer.
+
+**Null unless the query names exactly one valuable, and the server decides that.** Down a mixed list
+the column reads ₺32.000, then 5 adet, then 9,99 gr — three units that look like a series and are not.
+A screen must not be able to ask for a figure that would be meaningless.
+
+**Null under a movement-type filter.** A type filter punches holes in the order and the rows it hides
+moved the drawer all the same. A date range does not: it is contiguous in the sort order.
+
+**Nothing rounds.** Quantities are `(18,2)` on both tables and decimal subtraction is exact; the
+module's three-decimal `Round` is for computed fine-metal grams, and a jeweler checking this column
+against the till is counting kuruş.
+
+> **The picker's options come from `VaultBalances`, not a DISTINCT over the movements.** `VaultPosting`
+> opens a balance row for any valuable it has never seen, and a row that reaches zero is kept — so that
+> table already *is* every valuable the drawer has ever held, at one index seek. `VaultSummaryDto`
+> cannot serve it: that shape drops cash and drops zero rows, and a valuable that emptied is usually
+> the one somebody is hunting.
+
+---
+
+## Physical stock and cost are two screens
+
+`GET /api/Assets` answers "dükkânda toplam kaç gram altınım var" — the drawers **and** the shelves,
+which nothing added together before. `GET /api/Vaults/position` answers what it cost. They are
+separate for three reasons, and merging them re-creates all three:
+
+- **Scope.** `VaultCostBasis` is per tenant by design (see *What the drawers cost*), so cost cannot be
+  narrowed to a branch. Physical stock can, and is.
+- **Visibility.** Physical stock is what a seller already sees drawer by drawer and product by product;
+  a cost basis is the shop's margin from the other end, and stays behind `adminGuard`.
+- **Arithmetic.** A product's cost in has carries its işçilik and the metal inside it does not — the
+  reference ring cost 5,131 has and holds 4,626. On one screen the two invite a subtraction that prints
+  a permanent loss equal to the shop's own labour, on every piece it has ever made.
+
+**The physical total may only be added to a metal-only fold** — `VaultHoldings.OfAssets`, where cash
+contributes zero by construction. `VaultPositionTotalsDto.MarketPureGold` converts cash at today's gold
+price, so adding shelf metal to *that* yields a figure that is part gold and part money under a heading
+reading "elimdeki altın".
+
+**A pending transfer is in the totals and on its own rows.** The shop owns it; no drawer holds it.
+Folded into the matching drawer row the screen would print 25 gr where the çekmece card prints 20, and
+neither figure would be wrong.
 
 ---
 

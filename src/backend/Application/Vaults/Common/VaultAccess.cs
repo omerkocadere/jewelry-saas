@@ -29,6 +29,38 @@ internal static class VaultAccess
         user.IsAnyAdmin ? vaults : vaults.Where(v => v.AssignedUsers.Any(u => u.UserId == user.UserId));
 
     /// <summary>
+    /// Says whether this user may <b>read</b> <paramref name="vaultId"/>, or why not.
+    /// </summary>
+    /// <remarks>
+    /// <para>The read counterpart of <see cref="FindWritableAsync"/>, and it stops one step short of
+    /// it: <b>a closed drawer is readable</b>, because its history is why it was closed rather than
+    /// deleted.</para>
+    ///
+    /// <para>Not-found and not-assigned stay distinct for the same reason they do there — "no such
+    /// vault" sends a seller looking for a bug instead of to their manager. The existence check only
+    /// runs on the failing path, so the ordinary case is one query.</para>
+    /// </remarks>
+    public static async Task<Result> EnsureReadableAsync(
+        IApplicationDbContext context,
+        ICurrentUser user,
+        int vaultId,
+        CancellationToken cancellationToken
+    )
+    {
+        var reachable = await context
+            .Vaults.AsNoTracking()
+            .Accessible(user)
+            .AnyAsync(v => v.Id == vaultId, cancellationToken);
+
+        if (reachable)
+            return Result.Success();
+
+        var exists = await context.Vaults.AsNoTracking().AnyAsync(v => v.Id == vaultId, cancellationToken);
+
+        return Result.Failure(exists ? VaultErrors.NotAssigned : VaultErrors.NotFound(vaultId));
+    }
+
+    /// <summary>
     /// Loads a drawer this user may record movements against, or says why not.
     /// </summary>
     /// <remarks>

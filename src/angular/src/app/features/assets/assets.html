@@ -1,0 +1,141 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('assets.title')" [subtitle]="t('assets.subtitle')">
+    <ng-template #actions>
+      <app-guide-drawer [title]="t('assets.guide.title')">
+        <p class="text-color font-medium">{{ t('assets.guide.intro') }}</p>
+
+        <!-- The one thing a reader will look for and not find, answered before they hunt. -->
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('assets.guide.noCostTitle') }}</h3>
+          <p class="text-muted-color">{{ t('assets.guide.noCostBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('assets.guide.sectionsTitle') }}</h3>
+          <p class="text-muted-color">{{ t('assets.guide.sectionsBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('assets.guide.transitTitle') }}</h3>
+          <p class="text-muted-color">{{ t('assets.guide.transitBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('assets.guide.notSummedTitle') }}</h3>
+          <p class="text-muted-color">{{ t('assets.guide.notSummedBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('assets.guide.storeTitle') }}</h3>
+          <p class="text-muted-color">{{ t('assets.guide.storeBody') }}</p>
+        </section>
+      </app-guide-drawer>
+    </ng-template>
+  </app-page-header>
+
+  <!-- One control, full width on a phone and a third of the row from `sm`. No float label: the empty
+       state means something here — "Tüm şubeler" — and a floating label would sit on the placeholder
+       that says so. -->
+  <form [formRoot]="filterForm" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <p-select
+      inputId="assetsStore"
+      [formField]="filterForm.storeId"
+      [options]="storeOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [showClear]="true"
+      [ariaLabel]="t('store.title')"
+      [placeholder]="t('assets.allStores')"
+      fluid
+    />
+  </form>
+
+  @if (isError()) {
+    <app-load-error [message]="t('assets.loadError')" (retry)="reload()" />
+  } @else if (isLoading() && !assets()) {
+    <p-skeleton height="9rem" />
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <p-skeleton height="14rem" />
+      <p-skeleton height="14rem" />
+    </div>
+  } @else if (isEmpty()) {
+    <app-empty-state framed [title]="t('assets.emptyTitle')" [message]="t('assets.empty')" />
+  } @else if (assets(); as assets) {
+    <!-- ═══ The answer ═════════════════════════════════════════════════════
+         Three lines, three different substances, never one total. Gold and silver are two metals;
+         money is not metal at all. The screen opens with the figure it exists to print. -->
+    <section
+      class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4"
+      [attr.aria-label]="t('assets.title')"
+    >
+      <div class="flex flex-col gap-1">
+        <div class="flex items-baseline justify-between gap-3">
+          <span class="text-muted-color text-sm">
+            {{ t('assets.gold') }}<app-explain key="assets.help.gold" />
+          </span>
+          <span class="text-color shrink-0 text-2xl font-bold tabular-nums">
+            {{ assets.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+          </span>
+        </div>
+        <!-- Where the headline came from, so the two sections below read as its working rather than
+             as a second, unrelated pair of numbers. -->
+        <span class="text-muted-color text-right text-sm tabular-nums">
+          {{
+            t('assets.split', {
+              vault: (assets.vault.pureGoldGrams | fineGram) + ' ' + t('sale.hasShort'),
+              shelf: (assets.shelf.pureGoldGrams | fineGram) + ' ' + t('sale.hasShort'),
+            })
+          }}
+        </span>
+      </div>
+
+      <!-- Absent entirely in a shop that carries no silver, rather than a nought under a heading. -->
+      @if (assets.pureSilverGrams !== 0) {
+        <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-3">
+          <span class="text-muted-color text-sm">
+            {{ t('assets.silver') }}<app-explain key="assets.help.silver" />
+          </span>
+          <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
+            {{ assets.pureSilverGrams | fineGram }} {{ t('common.gramUnit') }}
+          </span>
+        </div>
+      }
+
+      <!-- Money, one line per currency and never on the scale above it. -->
+      @if (assets.vault.cash.length > 0) {
+        <div class="border-surface flex flex-col gap-1 border-t pt-3">
+          <span class="text-muted-color text-sm">
+            {{ t('assets.cash') }}<app-explain key="assets.help.cash" />
+          </span>
+          @for (row of assets.vault.cash; track row.currency) {
+            <div class="flex items-baseline justify-between gap-3">
+              <span class="text-muted-color text-sm">{{ t('settlementUnit.' + row.currency) }}</span>
+              <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
+                {{ row.amount | settlement: row.currency }}
+              </span>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- The way to the cost figures, for the one role that may see them. Named rather than an
+           arrow: a seller offered this link would be bounced to /home by the route's own guard. -->
+      @if (isAdmin()) {
+        <a
+          routerLink="/my-vault/position"
+          class="text-primary border-surface border-t pt-3 text-sm hover:underline"
+        >
+          {{ t('assets.toPosition') }}
+        </a>
+      }
+    </section>
+
+    <!-- ═══ Where it is ════════════════════════════════════════════════════
+         One column on a phone, two from lg. The drawers and the shelves are the same question asked
+         of two places, so they sit side by side rather than one under the other. -->
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <app-vault-assets [vault]="assets.vault" />
+      <app-shelf-assets [shelf]="assets.shelf" />
+    </div>
+  }
+</div>

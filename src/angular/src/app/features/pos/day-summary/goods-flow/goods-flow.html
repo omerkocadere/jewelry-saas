@@ -1,7 +1,15 @@
 <section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
-  <h2 class="text-lg font-semibold">
-    {{ t('daySummary.goods') }}<app-explain key="daySummary.help.goods" />
-  </h2>
+  <!-- Where this metal ended up. /assets is open to every tenant role — it counts physical stock and
+       carries no cost — so the link needs no gate. That is a dividend of splitting the cost screen off
+       it: pointed at the admin-only position screen, this link would bounce a seller to /home. -->
+  <div class="flex items-baseline justify-between gap-2">
+    <h2 class="text-lg font-semibold">
+      {{ t('daySummary.goods') }}<app-explain key="daySummary.help.goods" />
+    </h2>
+    <a routerLink="/assets" class="text-primary shrink-0 text-sm hover:underline">
+      {{ t('daySummary.goodsWhere') }}
+    </a>
+  </div>
 
   @if (isEmpty()) {
     <app-empty-state [message]="t('daySummary.noGoods')" />

@@ -3368,6 +3368,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "SourceKind", "SourceId")
                         .HasFilter("[SourceId] IS NOT NULL");
 
+                    b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id"), new[] { "Quantity" });
+
                     b.ToTable("VaultMovements");
                 });
 

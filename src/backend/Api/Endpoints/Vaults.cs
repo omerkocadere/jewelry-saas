@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.CreateVault;
 using KuyumSmart.Application.Vaults.GetMyVaults;
+using KuyumSmart.Application.Vaults.GetVaultAssets;
 using KuyumSmart.Application.Vaults.GetVaultMovements;
 using KuyumSmart.Application.Vaults.GetVaultPosition;
 using KuyumSmart.Application.Vaults.GetVaultOptions;
@@ -42,6 +43,15 @@ public sealed class Vaults : IEndpointGroup
         counter
             .MapGet(GetVaultSummary, "{vaultId:int}")
             .Produces<VaultSummaryDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // What this drawer has ever held, for the history screen's picker. Zero-balance valuables are
+        // in it on purpose — "nereye gitti" is what sends a jeweler to that screen, and the answer is
+        // usually the row that emptied.
+        counter
+            .MapGet(GetVaultAssets, "{vaultId:int}/assets")
+            .Produces<IReadOnlyList<VaultAssetOptionDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -110,6 +120,13 @@ public sealed class Vaults : IEndpointGroup
     private static async Task<IResult> GetVaultSummary(int vaultId, ISender sender)
     {
         var result = await sender.Send(new GetVaultSummaryQuery(vaultId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Every valuable this drawer has ever held, with what is in it now")]
+    private static async Task<IResult> GetVaultAssets(int vaultId, ISender sender)
+    {
+        var result = await sender.Send(new GetVaultAssetsQuery(vaultId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

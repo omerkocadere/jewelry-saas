@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { DisplayCurrency, GoodsFlowDto, GoodsKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
@@ -53,7 +54,7 @@ function goodsLabelKey(kind: GoodsKind): string {
  */
 @Component({
   selector: 'app-goods-flow',
-  imports: [EmptyState, Explain, FineGramPipe, SettlementPipe],
+  imports: [EmptyState, Explain, FineGramPipe, RouterLink, SettlementPipe],
   templateUrl: './goods-flow.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

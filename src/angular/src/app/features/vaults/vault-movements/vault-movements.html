@@ -8,6 +8,22 @@
         <p class="text-color font-medium">{{ t('vaultMovements.guide.intro') }}</p>
 
         <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultMovements.guide.filterTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultMovements.guide.filterBody') }}</p>
+        </section>
+
+        <!-- The two rules behind an absent column, said before anybody wonders why it went. -->
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultMovements.guide.runningTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultMovements.guide.runningBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('vaultMovements.guide.linkTitle') }}</h3>
+          <p class="text-muted-color">{{ t('vaultMovements.guide.linkBody') }}</p>
+        </section>
+
+        <section>
           <h3 class="text-color mb-1 font-semibold">{{ t('vaultMovements.guide.typesTitle') }}</h3>
           <p class="text-muted-color">{{ t('vaultMovements.guide.typesBody') }}</p>
         </section>
@@ -27,8 +43,91 @@
     </ng-template>
   </app-page-header>
 
+  <!--
+    Collapsed into the panel rather than laid out bare: four controls in a row at 375 px is the
+    filter row whose last control nobody reaches. The panel brings the active-filter badge, the
+    record count and the clear button with it.
+  -->
+  <app-filter-panel>
+    <form [formRoot]="filterForm" class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="movementAsset"
+          [formField]="filterForm.assetKey"
+          [options]="assetOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="true"
+          [placeholder]="t('vaultMovements.filter.allAssets')"
+          fluid
+        />
+        <label for="movementAsset">{{ t('vaultMovements.filter.asset') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="movementType"
+          [formField]="filterForm.movementType"
+          [options]="typeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="true"
+          fluid
+        />
+        <label for="movementType">{{ t('vault.movementTypeLabel') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on">
+        <p-datepicker
+          inputId="movementFrom"
+          [formField]="filterForm.from"
+          dateFormat="dd.mm.yy"
+          [showIcon]="true"
+          [selectOtherMonths]="true"
+          fluid
+        />
+        <label for="movementFrom">{{ t('sale.from') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on">
+        <p-datepicker
+          inputId="movementTo"
+          [formField]="filterForm.to"
+          dateFormat="dd.mm.yy"
+          [showIcon]="true"
+          [selectOtherMonths]="true"
+          fluid
+        />
+        <label for="movementTo">{{ t('sale.to') }}</label>
+      </p-floatlabel>
+    </form>
+  </app-filter-panel>
+
+  <!-- What the drawer holds of the picked valuable, in the same shape the drawer card draws it, so
+       the two screens cannot print one figure two ways. -->
+  @if (selectedAsset(); as picked) {
+    <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
+      <span class="text-muted-color min-w-0 truncate text-sm">
+        {{ namer.label(picked.asset) }} — {{ t('vaultMovements.balanceNow')
+        }}<app-explain key="vaultMovements.help.balanceNow" />
+      </span>
+      <span class="shrink-0 text-xl font-semibold tabular-nums">
+        {{ namer.quantity(picked.asset, picked.quantity) }}
+      </span>
+    </div>
+  }
+
+  <!-- A column that simply vanished would read as a bug. It goes because a type filter punches holes
+       in the order and the rows it hides moved the drawer too. -->
+  @if (balanceHiddenByType()) {
+    <p class="text-muted-color text-sm">
+      <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>
+      {{ t('vaultMovements.typeFilterHidesBalance') }}
+    </p>
+  }
+
   @if (movements.status() === 'error') {
-    <app-load-error [message]="t('vault.loadError')" (retry)="movements.reload()" />
+    <app-load-error [message]="t('vault.loadError')" (retry)="movements.refresh()" />
   }
 
   <!-- One list on every screen size. A drawer's history is a stream of unlike things — pieces,
@@ -45,11 +144,17 @@
             <span class="truncate font-medium">{{ namer.label(movement.asset) }}</span>
           </span>
 
-          <span
-            class="shrink-0 font-semibold tabular-nums"
-            [class]="quantityClass(movement.quantity)"
-          >
-            {{ signedQuantity(movement) }}
+          <!-- The running balance stacks under the quantity rather than beside it: two money spans
+               on one line wrap into each other at 375 px, which is where this is read. -->
+          <span class="flex shrink-0 flex-col items-end">
+            <span class="font-semibold tabular-nums" [class]="quantityClass(movement.quantity)">
+              {{ signedQuantity(movement) }}
+            </span>
+            @if (balanceAfter(movement); as left) {
+              <span class="text-muted-color text-sm tabular-nums">
+                {{ t('vaultMovements.balanceAfter') }} {{ left }}
+              </span>
+            }
           </span>
         </div>
 
@@ -57,6 +162,25 @@
           <span>{{ t('vault.movementType.' + movement.movementType) }}</span>
           <span aria-hidden="true">·</span>
           <span>{{ movement.occurredAt | date: 'dd.MM HH:mm' }}</span>
+
+          <!-- Where the row came from, ahead of the actor, because "nereden" is what the reader came
+               for. A real anchor rather than a button: it is a destination, so it keeps middle-click
+               and its own context menu. Hand-typed and count rows carry none — their own type label
+               already says where they came from, and a chip repeating it is a stutter. -->
+          @if (movement.link; as link) {
+            <span aria-hidden="true">·</span>
+            <a
+              [routerLink]="linkTo(link)"
+              class="text-primary -my-1.5 max-w-full truncate"
+              pButton
+              text
+              size="small"
+            >
+              <span class="truncate">{{ link.label }}</span>
+              <i class="pi pi-external-link" aria-hidden="true"></i>
+            </a>
+          }
+
           @if (movement.actorFullName) {
             <span aria-hidden="true">·</span>
             <span class="truncate">{{ movement.actorFullName }}</span>

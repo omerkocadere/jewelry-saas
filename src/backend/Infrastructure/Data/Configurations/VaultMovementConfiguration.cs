@@ -25,7 +25,27 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
         builder.HasIndex(m => new { m.VaultId, m.OccurredAt });
 
         // Cancelling a document has to find the movements it produced, to reverse them.
-        builder.HasIndex(m => new { m.TenantId, m.SourceKind, m.SourceId }).HasFilter("[SourceId] IS NOT NULL");
+        builder.HasIndex(m => new { m.TenantId, m.SourceKind, m.SourceId }).HasFilter("[SourceId] IS NOT NULL");
+
+        // "This drawer, this valuable, newest first" — the history screen's asset filter and the
+        // running balance's scalar. The (VaultId, OccurredAt) index above cannot serve it: it seeks
+        // the drawer and ranges on the date, so the four discriminator columns become a key lookup
+        // per row, and the scalar behind a late page would do one for every movement the drawer has
+        // ever seen. Quantity is included so the SUM never leaves the index; Id is in the key because
+        // it breaks the tie between two movements that share a second, which every multi-line fiş
+        // produces and which the balance walk depends on.
+        builder
+            .HasIndex(m => new
+            {
+                m.VaultId,
+                m.Kind,
+                m.Currency,
+                m.Purity,
+                m.GoldCoinId,
+                m.OccurredAt,
+                m.Id,
+            })
+            .IncludeProperties(m => m.Quantity);
 
         builder
             .HasOne<Vault>()

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { DisplayCurrency, MoneyFlowDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SettlementPipe } from '@shared/money';
@@ -31,7 +32,7 @@ import { tenderIcon, tenderTone } from '../../shared/sale-draft';
  */
 @Component({
   selector: 'app-money-flow',
-  imports: [EmptyState, Explain, SettlementPipe],
+  imports: [EmptyState, Explain, RouterLink, SettlementPipe],
   templateUrl: './money-flow.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -1,7 +1,15 @@
 <section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
-  <h2 class="text-lg font-semibold">
-    {{ t('daySummary.money') }}<app-explain key="daySummary.help.money" />
-  </h2>
+  <!-- Where this money ended up. Named rather than an arrow, because the panel otherwise looks like
+       the whole answer — the same reason the drawer card's rail block names its link. No role gate:
+       every tenant role reaches /my-vault, and which drawers they see is settled server-side. -->
+  <div class="flex items-baseline justify-between gap-2">
+    <h2 class="text-lg font-semibold">
+      {{ t('daySummary.money') }}<app-explain key="daySummary.help.money" />
+    </h2>
+    <a routerLink="/my-vault" class="text-primary shrink-0 text-sm hover:underline">
+      {{ t('daySummary.moneyWhere') }}
+    </a>
+  </div>
 
   @if (isEmpty()) {
     <app-empty-state [message]="t('daySummary.noMoney')" />
