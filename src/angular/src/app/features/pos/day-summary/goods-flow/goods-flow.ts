@@ -34,9 +34,15 @@ function goodsLabelKey(kind: GoodsKind): string {
 /**
  * ⭐ The metal half of a day: what was sold, what was bought, and how the position moved.
  *
- * <p><b>Two figures per row, and the has one is the answer.</b> Lira says what the day was worth at
- * that morning's price; grams say what the shop actually holds. A jeweler reads the second first —
- * which is why the money sits under it in the muted weight rather than beside it.</p>
+ * <p><b>Two figures per row, and the has one is the answer.</b> The grams are what the shop holds
+ * and they never change again; the lira is <c>LineTotal</c> — the money two people agreed on and
+ * actually exchanged, which says nothing about what the goods are worth now. A jeweler reads the
+ * first, which is why the money sits under it in the muted weight rather than beside it.</p>
+ *
+ * <p><b>The lira is not a valuation of the gold, and calling it one was the bug in the help text.</b>
+ * "The money is only that morning's price for it" framed the column as a conversion — it is the
+ * negotiated total, and nothing about a fiş is fixed in the morning: the rate is sealed at the
+ * moment it is rung up.</p>
  *
  * <p><b>Silver prints no has, because it holds none.</b> Zero would read as a counter worth nothing
  * rather than as metal this column does not measure, so the line is simply absent and the money

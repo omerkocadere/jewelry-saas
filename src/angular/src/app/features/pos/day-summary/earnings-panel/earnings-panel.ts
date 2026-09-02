@@ -10,9 +10,9 @@ import { ProfitRankList } from '../profit-rank-list/profit-rank-list';
 /**
  * ⭐ What the counter earned over the period, in has — the half a seller never sees.
  *
- * <p><b>Has rather than lira, and that is the point.</b> A jeweler's position is metal; lira is only
- * what it cost that morning. A month measured in lira flatters itself every time gold moves, and the
- * shop cannot tell a good month from a rising market.</p>
+ * <p><b>Has rather than lira, and that is the point.</b> A jeweler's position is metal, and lira is
+ * only what that metal was worth at the time. A month measured in lira flatters itself every time
+ * gold moves, and the shop cannot tell a good month from a rising market.</p>
  *
  * <p><b>Admin only, and this component never enters the DOM for anyone else.</b> The host does not
  * even fetch. Hiding it is an honest UI and never the boundary — the endpoint's policy is.</p>

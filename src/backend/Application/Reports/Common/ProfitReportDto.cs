@@ -4,10 +4,10 @@ namespace KuyumSmart.Application.Reports.Common;
 /// What the shop actually earned over a period, in grams of fine gold.
 /// </summary>
 /// <remarks>
-/// <para><b>Has rather than lira, and that is the whole point.</b> A jeweler's position is metal; lira
-/// is only what it cost that morning. Grams are also one unit across every currency a fiş may be
-/// written in, so a shop selling in lira and dollars gets one honest total instead of two that cannot
-/// be added.</para>
+/// <para><b>Has rather than lira, and that is the whole point.</b> A jeweler's position is metal, and
+/// lira is only what that metal was worth at the time. Grams are also one unit across every currency a
+/// fiş may be written in, so a shop selling in lira and dollars gets one honest total instead of two
+/// that cannot be added.</para>
 ///
 /// <para>No localized text travels here — dimensions carry their id and the name snapshotted on the
 /// document. The payload is cached per tenant, not per language.</para>
