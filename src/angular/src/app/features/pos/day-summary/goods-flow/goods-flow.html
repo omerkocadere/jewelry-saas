@@ -1,0 +1,76 @@
+<section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
+  <h2 class="text-lg font-semibold">
+    {{ t('daySummary.goods') }}<app-explain key="daySummary.help.goods" />
+  </h2>
+
+  @if (isEmpty()) {
+    <app-empty-state [message]="t('daySummary.noGoods')" />
+  } @else {
+    <!-- Sold and bought, one shape walked twice — see PosGoodsFlow.sides. -->
+    @for (part of sides(); track part.key) {
+      <div class="flex flex-col gap-2">
+        <div class="flex items-baseline justify-between gap-3">
+          <span class="text-sm font-medium">{{ part.label }}</span>
+
+          <!-- Has first and in the page's weight, money under it and muted. The grams are what the
+               shop still holds; the lira is only what they cost that morning. -->
+          <span class="flex shrink-0 flex-col items-end">
+            <span class="text-color text-lg font-semibold tabular-nums">
+              {{ part.side.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+            </span>
+            <span class="text-muted-color text-sm tabular-nums">
+              {{ part.side.amount | settlement: currency() }}
+            </span>
+          </span>
+        </div>
+
+        @if (part.side.rows.length > 0) {
+          <ul class="border-surface flex flex-col gap-2 border-l pl-3">
+            @for (row of part.side.rows; track row.kind) {
+              <li class="flex items-start justify-between gap-3">
+                <span class="flex min-w-0 items-center gap-2">
+                  <i class="pi {{ icon(row.kind) }} {{ tone(row.kind) }} shrink-0" aria-hidden="true"></i>
+                  <span class="min-w-0">
+                    <span class="block truncate text-sm">{{ t(labelKey(row.kind)) }}</span>
+                    <span class="text-muted-color block text-sm tabular-nums">
+                      {{ t('salesSummary.lineCount', { count: row.lineCount }) }}
+                    </span>
+                  </span>
+                </span>
+
+                <span class="flex shrink-0 flex-col items-end">
+                  <!-- Silver holds no fine gold, so its line is absent rather than a nought — "0,000
+                       HAS" reads as a counter worth nothing instead of as metal this column does not
+                       measure. The money below always prints. -->
+                  @if (row.pureGoldGrams !== 0) {
+                    <span class="text-sm font-medium tabular-nums">
+                      {{ row.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+                    </span>
+                  }
+                  <span class="text-muted-color text-sm tabular-nums">
+                    {{ row.amount | settlement: currency() }}
+                  </span>
+                </span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="text-muted-color border-surface border-l pl-3 text-sm">
+            {{ t('daySummary.noneThisWay') }}
+          </p>
+        }
+      </div>
+    }
+
+    <!-- How much heavier the shop is. Uncoloured on purpose: a shop that sells gold runs this
+         negative every good day, so red would call a successful week a problem. -->
+    <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-3">
+      <span class="text-sm font-medium">
+        {{ t('daySummary.flowNet') }}<app-explain key="daySummary.help.goodsNet" />
+      </span>
+      <span class="text-color text-lg font-semibold tabular-nums">
+        {{ goods().netPureGold | fineGram: true }} {{ t('sale.hasShort') }}
+      </span>
+    </div>
+  }
+</section>

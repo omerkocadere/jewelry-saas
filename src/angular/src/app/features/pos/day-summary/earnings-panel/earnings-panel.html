@@ -1,0 +1,111 @@
+<h2 class="text-color mt-2 text-lg font-semibold">
+  {{ t('daySummary.earnings') }}<app-explain key="daySummary.help.earnings" />
+</h2>
+
+@if (failed()) {
+  <app-load-error [message]="t('reports.profit.loadError')" (retry)="retry.emit()" />
+}
+
+@if (totals(); as totals) {
+  <!-- Two columns on a phone, four from xl. The total comes first because it is the answer. -->
+  <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <!-- Coloured, because it is the question the panel is opened to answer: did the period make
+         money. A loss in the same grey as a profit is the failure this guards against. -->
+    <app-stat-card [color]="signTone(totals.totalProfit)">
+      <span class="text-sm">{{ t('reports.profit.total') }}</span>
+      <span class="text-color mt-1 text-lg font-semibold tabular-nums">
+        {{ totals.totalProfit | fineGram: true }} {{ t('sale.hasShort') }}
+      </span>
+      <span class="mt-1 text-xs">
+        {{ t('reports.profit.documentCount', { count: totals.documentCount }) }}
+      </span>
+    </app-stat-card>
+
+    <!-- No cost subtitle. It read "Maliyet 13,702" beside an item profit of 0,869 on a day whose
+         ring cost 5,131 — the rest was the cash counted out for a hurda, which is a costed line
+         with nothing to earn. The figure was right and answered a question nobody had asked. -->
+    <app-stat-card color="neutral">
+      <span class="text-sm">
+        {{ t('reports.profit.itemProfit') }}<app-explain key="daySummary.help.itemProfit" />
+      </span>
+      <span class="text-color mt-1 text-lg font-semibold tabular-nums">
+        {{ totals.itemProfit | fineGram: true }} {{ t('sale.hasShort') }}
+      </span>
+    </app-stat-card>
+
+    <app-stat-card color="neutral">
+      <span class="text-sm">{{ t('reports.profit.tenderProfit') }}</span>
+      <span class="text-color mt-1 text-lg font-semibold tabular-nums">
+        {{ totals.tenderProfit | fineGram: true }} {{ t('sale.hasShort') }}
+      </span>
+      <span class="mt-1 text-xs opacity-80">{{ t('reports.profit.tenderProfitHint') }}</span>
+    </app-stat-card>
+
+    <!-- The second and last coloured tile: how the period compared to what the labels promised. -->
+    <app-stat-card [color]="signTone(totals.targetVariance)">
+      <span class="text-sm">
+        {{ t('reports.profit.variance') }}<app-explain key="daySummary.help.variance" />
+      </span>
+      <!-- The figure keeps the page's own weight in every tone, so the tiles read as one row of
+           numbers. The card carries the state — its wash, its border and its label — and a muted
+           figure here would have looked disabled beside the neutral ones. -->
+      <span class="text-color mt-1 text-lg font-semibold tabular-nums">
+        {{ totals.targetVariance | fineGram: true }} {{ t('sale.hasShort') }}
+      </span>
+      <span class="mt-1 text-xs tabular-nums opacity-80">
+        {{ t('reports.profit.targetShort') }} {{ totals.targetProfit | fineGram }}
+      </span>
+    </app-stat-card>
+  </div>
+
+  <!-- Said out loud rather than silently thinning the period. A fiş rung up during a rate outage is
+       a real sale that simply could not be scored. -->
+  @if (totals.unsealedDocumentCount > 0 || totals.uncostedLineCount > 0) {
+    <p-message severity="warn" class="w-full">
+      {{
+        t('reports.profit.incomplete', {
+          documents: totals.unsealedDocumentCount,
+          lines: totals.uncostedLineCount,
+        })
+      }}
+    </p-message>
+  }
+
+  @if (bestDay(); as best) {
+    <section class="bg-content border-surface rounded-border flex flex-col gap-1 border p-4">
+      <h3 class="text-base font-semibold">{{ t('reports.profit.bestDay') }}</h3>
+      <div class="flex items-baseline justify-between gap-3">
+        <span class="text-muted-color text-sm">
+          {{ best.day | date: 'dd.MM.yyyy' }} ·
+          {{ t('reports.profit.dayCount', { count: dayCount() }) }}
+        </span>
+        <span class="text-2xl font-bold tabular-nums">
+          {{ best.totalProfit | fineGram: true }} {{ t('sale.hasShort') }}
+        </span>
+      </div>
+    </section>
+  }
+
+  <!-- ═══ Where it came from ═══════════════════════════════════════════════ -->
+  <h2 class="text-color mt-2 text-lg font-semibold">{{ t('daySummary.breakdown') }}</h2>
+
+  <!-- One column on a phone, two from lg. Three rankings, one shape. -->
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <app-profit-rank-list
+      [title]="t('reports.profit.byProduct')"
+      [rows]="byProduct()"
+      [emptyMessage]="t('reports.profit.noRows')"
+    />
+    <app-profit-rank-list
+      [title]="t('reports.profit.bySeller')"
+      [rows]="bySeller()"
+      [emptyMessage]="t('reports.profit.noRows')"
+    />
+    <app-profit-rank-list
+      [title]="t('reports.profit.byStore')"
+      [rows]="byStore()"
+      [labels]="stores()"
+      [emptyMessage]="t('reports.profit.noRows')"
+    />
+  </div>
+}

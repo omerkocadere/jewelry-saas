@@ -1,0 +1,93 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import type { DisplayCurrency, GoodsFlowDto, GoodsKind } from '@core/api/models';
+import { injectT } from '@core/i18n';
+import { FineGramPipe, SettlementPipe } from '@shared/money';
+import { EmptyState, Explain } from '@shared/ui';
+import { kindIcon, kindTone } from '@shared/valuables/valuable';
+
+/**
+ * What a barcoded piece shows instead of a metal's own glyph — it is stock, not a substance.
+ *
+ * <p>Routed through {@link kindIcon} for everything else rather than given its own map: the same
+ * drawer of hurda has to read the same on the POS basket, the drawer list and here, and a second
+ * table would be free to drift from the first.</p>
+ */
+function goodsIcon(kind: GoodsKind): string {
+  return kind === 'Product' ? 'pi-tag' : kindIcon(kind);
+}
+
+function goodsTone(kind: GoodsKind): string {
+  return kind === 'Product' ? 'text-primary' : kindTone(kind);
+}
+
+/**
+ * What the counter calls this kind.
+ *
+ * <p>Reuses `sale.tenderKind.*` for the five substances rather than translating them a second time.
+ * The same metal must not be "Hurda Altın" on the POS and something else on the day summary, and two
+ * key sets is how that happens the first time somebody rewords one of them.</p>
+ */
+function goodsLabelKey(kind: GoodsKind): string {
+  return kind === 'Product' ? 'daySummary.goodsProduct' : `sale.tenderKind.${kind}`;
+}
+
+/**
+ * ⭐ The metal half of a day: what was sold, what was bought, and how the position moved.
+ *
+ * <p><b>Two figures per row, and the has one is the answer.</b> Lira says what the day was worth at
+ * that morning's price; grams say what the shop actually holds. A jeweler reads the second first —
+ * which is why the money sits under it in the muted weight rather than beside it.</p>
+ *
+ * <p><b>Silver prints no has, because it holds none.</b> Zero would read as a counter worth nothing
+ * rather than as metal this column does not measure, so the line is simply absent and the money
+ * stands alone.</p>
+ *
+ * <p>375 px: kind and line count left, the two figures stacked right. Nothing scrolls sideways and
+ * nothing depends on a second column existing.</p>
+ */
+@Component({
+  selector: 'app-goods-flow',
+  imports: [EmptyState, Explain, FineGramPipe, SettlementPipe],
+  templateUrl: './goods-flow.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class GoodsFlow {
+  protected readonly t = injectT();
+
+  protected readonly icon = goodsIcon;
+  protected readonly tone = goodsTone;
+  protected readonly labelKey = goodsLabelKey;
+
+  readonly goods = input.required<GoodsFlowDto>();
+
+  /** The money every lira figure is read in — the server's own answer, never re-derived. */
+  readonly currency = input.required<DisplayCurrency>();
+
+  /**
+   * The two directions, as one list the template walks twice.
+   *
+   * <p>Written as data rather than as the same twenty lines of markup pasted under two headings: the
+   * sold side and the bought side are the same shape and must stay it, and a second copy is where
+   * one of them quietly stops printing its has figure.</p>
+   */
+  protected readonly sides = computed(() => {
+    const goods = this.goods();
+
+    return [
+      { key: 'sold', label: this.t('daySummary.goodsSold'), side: goods.sold },
+      { key: 'bought', label: this.t('daySummary.goodsBought'), side: goods.bought },
+    ];
+  });
+
+  /**
+   * Whether anything crossed the counter as goods.
+   *
+   * <p>An all-cash day of services or a day of pure collection is real and has nothing to show here.
+   * Saying so beats three rows of noughts, which read as a request that failed.</p>
+   */
+  protected readonly isEmpty = computed(() => {
+    const goods = this.goods();
+
+    return goods.sold.rows.length === 0 && goods.bought.rows.length === 0;
+  });
+}

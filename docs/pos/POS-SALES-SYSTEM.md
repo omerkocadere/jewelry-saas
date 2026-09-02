@@ -113,6 +113,24 @@ for a period and one drawer; `GetVaultRailTakingsQuery` answers today for every 
 drawer list asks once rather than once per card. The fold is shared because a day that read two ways on
 two screens is a day nobody can reconcile.
 
+## A period is split by substance before direction
+
+**Money and goods are separated first; what came in and what went out only after that.** The two sides
+of a fiş are what the drawer gave and what it took, and a purchase fills them the other way round from
+a sale — so a total per side holds a sale and a purchase at once, and lira added to metal. Reported
+that way, a day of one ring sold for ₺42.000 and one hurda bought for ₺60.000 came back as ₺102.000 of
+sales against ₺102.000 of takings. `SaleFlow` holds the split and `GoodsKind` is its vocabulary: the
+`ValuableKind` enum cannot be it, because it carries `Cash` and has no member for a barcoded piece.
+
+**Cash counted out for a hurda is money paid, never a sale.** It is an item line like any other, and
+the only thing that tells it apart is its `ValuableKind`. The same line also broke the target
+comparison — see *What a fiş earned*.
+
+**One currency narrowing covers every figure the summary returns, grams included.** The gram figures
+used to span every document while the money did not, so a row's two numbers could be counted over
+different sets of fişler with nothing saying so. `OtherCurrencyDocumentCount` is the remainder the
+screen states instead.
+
 **Both of them name the account instead.** `RequiresBankAccount` covers card as well as havale — the
 exact complement of `MovesTheDrawer`, because money either arrives over the counter or it arrives at a
 bank. Without it a day's POS takings could not be tied to the statement that pays for them, and the

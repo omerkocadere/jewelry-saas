@@ -4,9 +4,26 @@
       <app-guide-drawer [title]="t('daySummary.guide.title')">
         <p class="text-color font-medium">{{ t('daySummary.guide.intro') }}</p>
 
+        <!-- The rule the whole screen is built on, said first: lira and metal are never added to
+             each other. Everything below is that rule applied twice. -->
         <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('daySummary.guide.takingsTitle') }}</h3>
-          <p class="text-muted-color">{{ t('daySummary.guide.takingsBody') }}</p>
+          <h3 class="text-color mb-1 font-semibold">{{ t('daySummary.guide.splitTitle') }}</h3>
+          <p class="text-muted-color">{{ t('daySummary.guide.splitBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('daySummary.guide.moneyTitle') }}</h3>
+          <p class="text-muted-color">{{ t('daySummary.guide.moneyBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('daySummary.guide.goodsTitle') }}</h3>
+          <p class="text-muted-color">{{ t('daySummary.guide.goodsBody') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-1 font-semibold">{{ t('daySummary.guide.vaultTitle') }}</h3>
+          <p class="text-muted-color">{{ t('daySummary.guide.vaultBody') }}</p>
         </section>
 
         @if (isAdmin()) {
@@ -29,7 +46,7 @@
   <!--
     375 px: the period buttons on their own row, then the drawer, then the two dates when they are
     needed at all. Everything full-width and reachable with a thumb; from `sm:` the rest share a row.
-    One filter drives both halves of the screen.
+    One filter drives every panel below — money, goods and earnings alike.
   -->
   <form [formRoot]="filterForm" class="flex flex-col gap-3">
     <p-selectbutton
@@ -89,277 +106,50 @@
     </div>
   </form>
 
-  <!-- ═══ What the drawer took ═══════════════════════════════════════════ -->
+  <!-- ═══ What crossed the counter ═══════════════════════════════════════
+       Empty, failed and still loading are three states, never two: gated on the value rather than on
+       a count, so the screen never paints itself in full and then swaps to a refusal. -->
 
-  <h2 class="text-color mt-2 text-lg font-semibold">{{ t('daySummary.takings') }}</h2>
-
-  @if (takingsError()) {
+  @if (flowError()) {
     <app-load-error [message]="t('salesSummary.loadError')" (retry)="reload()" />
-  } @else if (takingsLoading() && !takings()) {
-    <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      @for (card of [1, 2, 3, 4]; track card) {
-        <p-skeleton height="6rem" />
-      }
+  } @else if (flowLoading() && !flow()) {
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <p-skeleton height="16rem" />
+      <p-skeleton height="16rem" />
     </div>
-  } @else if (takings(); as s) {
-    <!-- Two columns at 375 px, not one: four short figures stacked put the gold position below the
-         fold on the one screen read while cashing up. -->
-    <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <app-stat-card color="neutral">
-        <span class="text-sm">{{ t('salesSummary.itemsTotal') }}</span>
-        <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-          {{ s.itemsTotal | settlement: currency() }}
-        </span>
-        <span class="mt-1 text-xs">
-          {{ t('salesSummary.documentCount', { count: s.documentCount }) }}
-        </span>
-      </app-stat-card>
-
-      <app-stat-card color="neutral">
-        <span class="text-sm">{{ t('salesSummary.tendersTotal') }}</span>
-        <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-          {{ s.tendersTotal | settlement: currency() }}
-        </span>
-        @if (commissionBorne() > 0) {
-          <span class="mt-1 text-xs">
-            {{ t('salesSummary.commissionBorne') }}
-            {{ commissionBorne() | settlement: currency() }}
-          </span>
-        }
-      </app-stat-card>
-
-      <app-stat-card color="neutral">
-        <span class="text-sm">{{ t('salesSummary.onAccount') }}</span>
-        <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-          {{ s.currentAccountAmount | settlement: currency() }}
-        </span>
-      </app-stat-card>
-
-      <!-- The position, not the money. A jeweler reads this before the lira: what the day cost is
-           only the price of what it did to the gold. -->
-      <app-stat-card color="neutral">
-        <span class="text-sm">
-          {{ t('salesSummary.pureGoldNet') }}<app-explain key="daySummary.help.pureGoldNet" />
-        </span>
-        <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-          {{ pureGoldNet(s) | fineGram: true }} {{ t('common.gramUnit') }}
-        </span>
-        <span class="mt-1 text-xs tabular-nums">
-          +{{ s.pureGoldIn | fineGram }} / −{{ s.pureGoldOut | fineGram }}
-          {{ t('common.gramUnit') }}
-        </span>
-      </app-stat-card>
+  } @else if (isEmptyPeriod()) {
+    <app-empty-state framed [title]="t('daySummary.emptyTitle')" [message]="t('daySummary.empty')" />
+  } @else if (flow(); as flow) {
+    <!-- One column on a phone, two from lg. Money and goods are the same question asked of two
+         different substances, so they sit side by side rather than one under the other. -->
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <app-money-flow [money]="flow.money" [currency]="flow.currency" />
+      <app-goods-flow [goods]="flow.goods" [currency]="flow.currency" />
     </div>
 
-    <!-- The honest remainder: money totals cover one currency, and a day that also rang up in
-         another must say so rather than silently thin. The gram figures above span every document. -->
-    @if (s.otherCurrencyDocumentCount > 0) {
+    <!-- The honest remainder: every figure above covers one currency, and a period that also rang up
+         in another must say so rather than silently thinning. -->
+    @if (flow.otherCurrencyDocumentCount > 0) {
       <p class="text-muted-color text-sm">
         <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>
-        {{ t('salesSummary.otherCurrencyNote', { count: s.otherCurrencyDocumentCount }) }}
+        {{ t('salesSummary.otherCurrencyNote', { count: flow.otherCurrencyDocumentCount }) }}
       </p>
     }
-
-    <!-- Card and transfer money is at the bank, not in the çekmece, so this is the only place those
-         two totals appear at all. -->
-    <section class="bg-content border-surface rounded-border flex flex-col gap-2 border p-4">
-      <h3 class="text-base font-semibold">{{ t('salesSummary.byTender') }}</h3>
-
-      @for (tender of tenders(); track tender.tenderKind) {
-        <div class="border-surface flex flex-col border-b py-2 last:border-b-0">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <p class="truncate text-sm font-medium">
-                {{ t('sale.tenderKind.' + tender.tenderKind) }}
-              </p>
-              <p class="text-muted-color text-sm tabular-nums">
-                {{ t('salesSummary.lineCount', { count: tender.lineCount }) }}
-              </p>
-            </div>
-
-            <div class="shrink-0 text-right">
-              <p class="text-sm font-semibold tabular-nums">
-                {{ tender.amount | settlement: currency() }}
-              </p>
-              <!-- Above is what the fişler settled: the goods price the customer agreed to. These
-                   two are what actually moved, each printed only when it differs from it. `charged`
-                   is what the bank's POS statement is reconciled against; `net` is what its bank
-                   statement is. -->
-              @if (tender.charged !== tender.amount) {
-                <p class="text-muted-color text-sm tabular-nums">
-                  {{ t('sale.cardChargedShort') }} {{ tender.charged | settlement: currency() }}
-                </p>
-              }
-              @if (tender.net !== tender.amount) {
-                <p class="text-muted-color text-sm tabular-nums">
-                  {{ t('salesSummary.net') }} {{ tender.net | settlement: currency() }}
-                </p>
-              }
-            </div>
-          </div>
-
-          <!-- Empty on everything the drawer takes physically, so this belongs to card and havale
-               alone. It is why the screen can be reconciled at all: a POS statement covers one
-               terminal, and a figure pooling three of them cannot be checked against any. -->
-          @if (tender.byBank.length === 1) {
-            <p class="text-muted-color mt-1 truncate text-sm">
-              {{ tender.byBank[0].bankAccountName ?? t('salesSummary.unknownBank') }}
-            </p>
-          } @else if (tender.byBank.length > 1) {
-            <ul class="border-surface mt-2 flex flex-col gap-1 border-l pl-3">
-              <!-- The nameless row is kept, not hidden: it holds card lines booked before the tender
-                   named its terminal, and dropping it would leave these accounts adding up to less
-                   than the total above them. -->
-              @for (bank of tender.byBank; track bank.bankAccountId) {
-                <li class="flex items-start justify-between gap-3">
-                  <div class="min-w-0">
-                    <p class="truncate text-sm">
-                      {{ bank.bankAccountName ?? t('salesSummary.unknownBank') }}
-                    </p>
-                    <p class="text-muted-color text-sm tabular-nums">
-                      {{ t('salesSummary.lineCount', { count: bank.lineCount }) }}
-                    </p>
-                  </div>
-
-                  <div class="shrink-0 text-right">
-                    <p class="text-sm font-medium tabular-nums">
-                      {{ bank.amount | settlement: currency() }}
-                    </p>
-                    @if (bank.charged !== bank.amount) {
-                      <p class="text-muted-color text-sm tabular-nums">
-                        {{ t('sale.cardChargedShort') }} {{ bank.charged | settlement: currency() }}
-                      </p>
-                    }
-                    @if (bank.net !== bank.amount) {
-                      <p class="text-muted-color text-sm tabular-nums">
-                        {{ t('salesSummary.net') }} {{ bank.net | settlement: currency() }}
-                      </p>
-                    }
-                  </div>
-                </li>
-              }
-            </ul>
-          }
-        </div>
-      } @empty {
-        <p class="text-muted-color py-6 text-center text-sm">{{ t('salesSummary.noTenders') }}</p>
-      }
-    </section>
   }
 
-  <!-- ═══ What the day earned ════════════════════════════════════════════
+  <!-- ═══ What the period earned ═════════════════════════════════════════
        Admin only, and it never enters the DOM for anyone else — the resource above does not even
-       ask. The endpoint's policy is the boundary; this is only what makes the screen honest. -->
-  @if (isAdmin()) {
-    <h2 class="text-color mt-2 text-lg font-semibold">
-      {{ t('daySummary.earnings') }}<app-explain key="daySummary.help.earnings" />
-    </h2>
+       ask. The endpoint's policy is the boundary; this is only what makes the screen honest.
 
-    @if (profitError()) {
-      <app-load-error [message]="t('reports.profit.loadError')" (retry)="reload()" />
-    }
-
-    @if (totals(); as totals) {
-      <!-- Two columns on a phone, four from xl. The total comes first because it is the answer. -->
-      <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <!-- Coloured, because it is the question the screen is opened to answer: did the day make
-             money. A loss in the same grey as a profit is the failure this guards against. -->
-        <app-stat-card [color]="signTone(totals.totalProfit)">
-          <span class="text-sm">{{ t('reports.profit.total') }}</span>
-          <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-            {{ totals.totalProfit | fineGram: true }} {{ t('sale.hasShort') }}
-          </span>
-          <span class="mt-1 text-xs">
-            {{ t('reports.profit.documentCount', { count: totals.documentCount }) }}
-          </span>
-        </app-stat-card>
-
-        <app-stat-card color="neutral">
-          <span class="text-sm">{{ t('reports.profit.itemProfit') }}</span>
-          <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-            {{ totals.itemProfit | fineGram: true }} {{ t('sale.hasShort') }}
-          </span>
-          <span class="mt-1 text-xs tabular-nums">
-            {{ t('reports.profit.costShort') }} {{ totals.cost | fineGram }}
-          </span>
-        </app-stat-card>
-
-        <app-stat-card color="neutral">
-          <span class="text-sm">{{ t('reports.profit.tenderProfit') }}</span>
-          <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-            {{ totals.tenderProfit | fineGram: true }} {{ t('sale.hasShort') }}
-          </span>
-          <span class="mt-1 text-xs opacity-80">{{ t('reports.profit.tenderProfitHint') }}</span>
-        </app-stat-card>
-
-        <!-- The second and last coloured tile: how the day compared to what the labels promised —
-             see PosDaySummary.signTone. -->
-        <app-stat-card [color]="signTone(totals.targetVariance)">
-          <span class="text-sm">
-            {{ t('reports.profit.variance') }}<app-explain key="daySummary.help.variance" />
-          </span>
-          <!-- The figure keeps the page's own weight in every tone, so the tiles read as one row of
-               numbers. The card carries the state — its wash, its border and its label — and a muted
-               figure here would have looked disabled beside the neutral ones. -->
-          <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-            {{ totals.targetVariance | fineGram: true }} {{ t('sale.hasShort') }}
-          </span>
-          <span class="mt-1 text-xs tabular-nums opacity-80">
-            {{ t('reports.profit.targetShort') }} {{ totals.targetProfit | fineGram }}
-          </span>
-        </app-stat-card>
-      </div>
-
-      <!-- Said out loud rather than silently thinning the period. A fiş rung up during a rate outage
-           is a real sale that simply could not be scored. -->
-      @if (totals.unsealedDocumentCount > 0 || totals.uncostedLineCount > 0) {
-        <p-message severity="warn" class="w-full">
-          {{
-            t('reports.profit.incomplete', {
-              documents: totals.unsealedDocumentCount,
-              lines: totals.uncostedLineCount,
-            })
-          }}
-        </p-message>
-      }
-
-      @if (bestDay(); as best) {
-        <section class="bg-content border-surface rounded-border flex flex-col gap-1 border p-4">
-          <h3 class="text-base font-semibold">{{ t('reports.profit.bestDay') }}</h3>
-          <div class="flex items-baseline justify-between gap-3">
-            <span class="text-muted-color text-sm">
-              {{ best.day | date: 'dd.MM.yyyy' }} ·
-              {{ t('reports.profit.dayCount', { count: dayCount() }) }}
-            </span>
-            <span class="text-2xl font-bold tabular-nums">
-              {{ best.totalProfit | fineGram: true }} {{ t('sale.hasShort') }}
-            </span>
-          </div>
-        </section>
-      }
-
-      <!-- ═══ Where it came from ═══════════════════════════════════════════ -->
-      <h2 class="text-color mt-2 text-lg font-semibold">{{ t('daySummary.breakdown') }}</h2>
-
-      <!-- One column on a phone, two from lg. Three rankings, one shape. -->
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <app-profit-rank-list
-          [title]="t('reports.profit.byProduct')"
-          [rows]="byProduct()"
-          [emptyMessage]="t('reports.profit.noRows')"
-        />
-        <app-profit-rank-list
-          [title]="t('reports.profit.bySeller')"
-          [rows]="bySeller()"
-          [emptyMessage]="t('reports.profit.noRows')"
-        />
-        <app-profit-rank-list
-          [title]="t('reports.profit.byStore')"
-          [rows]="byStore()"
-          [labels]="stores()"
-          [emptyMessage]="t('reports.profit.noRows')"
-        />
-      </div>
-    }
+       Gone entirely on a period with no fiş, rather than four tiles of 0,000 HAS under three empty
+       rankings: the panel above has already said there is nothing here, and a screenful of noughts
+       arguing with it reads as a broken request. -->
+  @if (isAdmin() && !isEmptyPeriod()) {
+    <app-earnings-panel
+      [report]="profit()"
+      [stores]="stores()"
+      [failed]="profitError()"
+      (retry)="reload()"
+    />
   }
 </div>

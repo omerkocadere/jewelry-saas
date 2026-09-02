@@ -258,42 +258,92 @@ public sealed record VaultRailTakingsDto(
     IReadOnlyList<TenderTotalDto> ByTender
 );
 
-/// <summary>What a drawer took in over a period, and how.</summary>
-/// <param name="Currency">
-/// The money every figure below is in — the tenant's preferred currency, which the query also
-/// filtered the documents by. Summing fişler written in different currencies would add magnitudes
-/// that share no unit, so documents in another currency are not in these totals at all.
+/// <summary>One kind of goods over a period — the pieces, the hurda, the sarrafiye.</summary>
+/// <param name="Amount">What these lines came to in money, in the period's currency.</param>
+/// <param name="PureGoldGrams">
+/// The fine gold in them, at nominal fineness. <b>Zero on silver</b>, which holds none — so a screen
+/// prints it only where there is something to print, or a silver counter reads as worthless.
 /// </param>
-/// <param name="OtherCurrencyDocumentCount">
-/// Completed documents the money totals exclude because they are written in another currency. The
-/// screen shows this remainder rather than silently thinning the day; the fiş list still holds
-/// every document, and the gram columns span them all.
+public sealed record GoodsRowDto(GoodsKind Kind, int LineCount, decimal Amount, decimal PureGoldGrams);
+
+/// <summary>One direction of goods over a period: everything sold, or everything bought.</summary>
+/// <remarks>
+/// <paramref name="Amount"/> and <paramref name="PureGoldGrams"/> are summed from
+/// <paramref name="Rows"/> rather than aggregated separately, so the breakdown always adds up to the
+/// heading above it — a total the rows contradict sends the reader hunting a line that is not missing.
+/// </remarks>
+public sealed record GoodsSideDto(decimal Amount, decimal PureGoldGrams, IReadOnlyList<GoodsRowDto> Rows);
+
+/// <summary>Goods across the counter over a period, and how the shop's metal position moved.</summary>
+/// <param name="NetPureGold">
+/// <c>Bought − Sold</c> in fine grams: how much heavier the shop is. <b>Not a profit and not a
+/// verdict</b> — a shop that sells gold runs this negative every good day.
 /// </param>
-/// <param name="PureGoldIn">
-/// Fine gold the shop bought over the period — across EVERY document, whatever its currency: grams
-/// are one unit. A jeweler reads this before the lira total: it is the position, and the lira is
-/// only what it cost.
+public sealed record GoodsFlowDto(GoodsSideDto Sold, GoodsSideDto Bought, decimal NetPureGold);
+
+/// <summary>Money across the counter over a period, and how it arrived.</summary>
+/// <param name="Received">
+/// What the shop was paid, over every instrument. Sums <c>LineAmount</c>, so it reconciles against
+/// the fişler.
+/// </param>
+/// <param name="Paid">
+/// What the shop handed over in money — the cash side of a hurda alımı. It is <b>not</b> a sale, and
+/// counting it as one is what made a purchase day read as double the business it was.
+/// </param>
+/// <param name="Net">
+/// <paramref name="Received"/> − <paramref name="Paid"/>. Negative on a buying day, which is a fact
+/// about the day and not a fault in it.
+/// </param>
+/// <param name="OnAccount">
+/// What is still owed either way after the period's fişler: positive, the customers owe the shop.
 /// </param>
 /// <param name="CommissionBorne">
 /// The bank fees the shop agreed to swallow rather than pass on. Money that was rung up and never
-/// arrived — and the one figure on this screen the shop can act on, by moving the rate or the bearer.
-/// <para>Exactly <c>Amount − Net</c> summed over every row in <paramref name="ByTender"/>, folded
+/// arrived — and the one figure here a shop can act on, by moving the rate or the bearer.
+/// <para>Exactly <c>Amount − Net</c> summed over every row in <paramref name="ByInstrument"/>, folded
 /// from those rows so the headline and the breakdown beneath it cannot drift apart. A customer-borne
 /// card leaves the two equal, so the subtraction picks out the store-borne lines on its own.</para>
-/// <para>Stated by the server rather than left to the screen: it is the one figure here a shop can
-/// act on, and a money fold belongs behind the contract rather than in a component.</para>
 /// </param>
+/// <param name="ByInstrument">
+/// How the money came in — nakit, kart, havale — biggest first, each card and havale row split by the
+/// account it landed in. Only the receiving side carries this: money leaves the drawer one way.
+/// </param>
+public sealed record MoneyFlowDto(
+    decimal Received,
+    decimal Paid,
+    decimal Net,
+    decimal OnAccount,
+    decimal CommissionBorne,
+    IReadOnlyList<TenderTotalDto> ByInstrument
+);
+
+/// <summary>What crossed a counter over a period — money on one side, goods on the other.</summary>
+/// <param name="Currency">
+/// The money every figure here is in — the tenant's preferred currency, which the query also filtered
+/// the documents by. Summing fişler written in different currencies would add magnitudes that share
+/// no unit.
+/// </param>
+/// <param name="OtherCurrencyDocumentCount">
+/// Completed documents excluded because they are written in another currency. The screen shows this
+/// remainder rather than silently thinning the period; the fiş list still holds every document.
+/// <para><b>One rule for the whole payload, deliberately.</b> The gram figures used to span every
+/// document while the money figures did not, so a row's two numbers could be counted over different
+/// sets of fişler and nothing said so. A reader cannot hold two denominators at once, and a screen
+/// that asks them to is how a jeweler stops trusting all of it.</para>
+/// </param>
+/// <remarks>
+/// <b>Money and goods, not "satış" and "tahsilat".</b> The two sides of a fiş are what the drawer gave
+/// and what it took, and a purchase fills them the other way round from a sale. A day of one ring sold
+/// for ₺42.000 and one hurda bought for ₺60.000 reported ₺102.000 of sales against ₺102.000 of
+/// takings — two totals each holding lira and metal at once, neither of which existed. Split by
+/// substance first, and the same day states four figures a jeweler recognises. See <c>SaleFlow</c>.
+/// </remarks>
 public sealed record SalesSummaryDto(
     DateOnly From,
     DateOnly To,
     DisplayCurrency Currency,
     int DocumentCount,
     int OtherCurrencyDocumentCount,
-    decimal ItemsTotal,
-    decimal TendersTotal,
-    decimal CurrentAccountAmount,
-    decimal PureGoldIn,
-    decimal PureGoldOut,
-    decimal CommissionBorne,
-    IReadOnlyList<TenderTotalDto> ByTender
+    MoneyFlowDto Money,
+    GoodsFlowDto Goods
 );
