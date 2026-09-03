@@ -1286,7 +1286,7 @@
   "productList.columnCode": "Code",
   "productList.columnCreated": "Erstellt am",
   "productList.columnCreatedBy": "Erstellt von",
-  "productList.columnFixedCost": "Einkaufspreis",
+  "productList.columnCost": "Kosten",
   "productList.columnImage": "Bild",
   "productList.columnLastModified": "Zuletzt geändert",
   "productList.columnLastModifiedBy": "Zuletzt geändert von",

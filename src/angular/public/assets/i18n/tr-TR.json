@@ -1286,7 +1286,7 @@
   "productList.columnCode": "Kod",
   "productList.columnCreated": "Oluşturulma Tarihi",
   "productList.columnCreatedBy": "Oluşturan",
-  "productList.columnFixedCost": "Maliyet",
+  "productList.columnCost": "Maliyet",
   "productList.columnImage": "Resim",
   "productList.columnLastModified": "Son Güncelleme",
   "productList.columnLastModifiedBy": "Son Güncelleyen",

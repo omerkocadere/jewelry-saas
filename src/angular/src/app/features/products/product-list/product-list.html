@@ -541,9 +541,9 @@
                 </div>
               </th>
             }
-            @if (isColVisible('fixedCost')) {
+            @if (isColVisible('cost')) {
               <th scope="col" class="text-right">
-                {{ t('productList.columnFixedCost') }}
+                {{ t('productList.columnCost') }}
               </th>
             }
             @if (isColVisible('profitMargin')) {
@@ -715,10 +715,18 @@
             @if (isColVisible('measurementValue')) {
               <td class="text-right">{{ product.measurementValue ?? '—' }}</td>
             }
-            @if (isColVisible('fixedCost')) {
+            <!-- What the piece cost, in the unit its cost is actually kept in: has for a weighed
+                 piece, money for a fixed-cost one. The unit is printed on every cell, so the two
+                 never have to be told apart by position. Previously this column showed `fixedCost`
+                 alone and stood empty on every gram-based row — which is all but one of them. -->
+            @if (isColVisible('cost')) {
               <td class="text-right">
-                @if (product.fixedCost !== null && product.fixedCost !== undefined) {
-                  <span class="whitespace-nowrap">{{
+                @if (product.costPureGoldGrams !== null && product.costPureGoldGrams !== undefined) {
+                  <span class="whitespace-nowrap tabular-nums">
+                    {{ product.costPureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+                  </span>
+                } @else if (product.fixedCost !== null && product.fixedCost !== undefined) {
+                  <span class="whitespace-nowrap tabular-nums">{{
                     product.fixedCost | settlement: product.fixedCostCurrency
                   }}</span>
                 } @else {

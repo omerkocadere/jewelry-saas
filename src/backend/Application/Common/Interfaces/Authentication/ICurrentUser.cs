@@ -20,6 +20,17 @@ public interface ICurrentUser
     bool IsStockOfficer { get; }
     bool IsAnyAdmin => IsTenantAdmin || IsSuperAdmin;
 
+    /// <summary>
+    /// Whether this user puts stock into the shop — the mirror of <c>CanManageStorePolicy</c>.
+    /// </summary>
+    /// <remarks>
+    /// The right question for a piece's cost, and <see cref="IsAnyAdmin"/> is not: a stock officer
+    /// types the workmanship and the margin in themselves, so withholding them reads as a boundary and
+    /// is only an inconvenience — and a destructive one, since the edit form loads what it will save.
+    /// The seller at the counter is the one who never sees them.
+    /// </remarks>
+    bool CanManageStock => IsAnyAdmin || IsStockOfficer;
+
     /// <summary>Full display name, trimmed. Empty string if both names are absent.</summary>
     string FullName => $"{FirstName} {LastName}".Trim();
 

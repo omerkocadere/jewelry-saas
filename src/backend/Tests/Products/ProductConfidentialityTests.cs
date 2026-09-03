@@ -11,6 +11,11 @@ namespace KuyumSmart.Tests.Products;
 /// A seller belongs to the tenant and still may not see what the shop paid. The three read paths used
 /// to answer that three ways — the scan path gated on ownership, which every seller passes — and the
 /// other two nulled the cost while leaving the two figures it is computed from.
+///
+/// <para><b>The gate is <c>ICurrentUser.CanManageStock</c>, not <c>IsAnyAdmin</c>.</b> A stock officer
+/// types the workmanship and the margin in when they add a piece, and the edit form loads what it
+/// will save — so redacting them from that role hides nothing and wipes the figures on the next save.
+/// The seller at the counter is the only one who never sees them.</para>
 /// </remarks>
 public class ProductConfidentialityTests
 {

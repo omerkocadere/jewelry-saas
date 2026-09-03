@@ -34,7 +34,7 @@ import { ProductDetail } from '@features/products/product-detail/product-detail'
 import { ProductLabelDialog } from '@features/products/product-list/product-label-dialog/product-label-dialog';
 import { TransferCreateDialog } from '@features/transfers/transfer-create-dialog/transfer-create-dialog';
 import { SIGNAL_FORM } from '@shared/forms';
-import { currencySymbol, GramPipe, SettlementPipe } from '@shared/money';
+import { currencySymbol, FineGramPipe, GramPipe, SettlementPipe } from '@shared/money';
 import {
   EmptyState,
   FilterPanel,
@@ -86,7 +86,7 @@ const DEFAULT_COLUMN_KEYS: string[] = [
   'isPublic',
   'grossWeight',
   'netWeight',
-  'fixedCost',
+  'cost',
   'profitMargin',
   'price',
   'categoryName',
@@ -134,6 +134,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     GuideDrawer,
     SettlementPipe,
     GramPipe,
+    FineGramPipe,
     DatePipe,
     SIGNAL_FORM,
     // Still needed outside the filter form: the column-visibility p-select binds `[ngModel]`.
@@ -389,8 +390,11 @@ export class ProductList {
    * server withholds the values (<c>ProductConfidentiality</c>), so a seller who ticked these got two
    * blank columns — no leak, and a plain statement that there is something here they are not shown.
    * The whole design is that the figure has no visible absence either.</p>
+   *
+   * <p>Gated on `canManageStore`, matching the server: a stock officer types the workmanship and the
+   * margin in when they add the piece, so hiding what they entered is not a boundary.</p>
    */
-  private static readonly ConfidentialColumns: ReadonlySet<string> = new Set(['fixedCost', 'profitMargin']);
+  private static readonly ConfidentialColumns: ReadonlySet<string> = new Set(['cost', 'profitMargin']);
 
   /**
    * What is ticked, narrowed to what is offered.
@@ -405,7 +409,7 @@ export class ProductList {
   });
 
   readonly columnOptions = computed(() => this.allColumnOptions().filter(
-    (c) => this.sessionStore.isAnyAdmin() || !ProductList.ConfidentialColumns.has(c.key),
+    (c) => this.sessionStore.canManageStore() || !ProductList.ConfidentialColumns.has(c.key),
   ));
 
   private readonly allColumnOptions = computed(() => [
@@ -417,7 +421,7 @@ export class ProductList {
     { key: 'grossWeight', label: this.t('productList.columnWeight') },
     { key: 'netWeight', label: this.t('productList.columnNetWeight') },
     { key: 'measurementValue', label: this.t('productList.columnMeasurementValue') },
-    { key: 'fixedCost', label: this.t('productList.columnFixedCost') },
+    { key: 'cost', label: this.t('productList.columnCost') },
     { key: 'profitMargin', label: this.t('productList.columnProfitMargin') },
     { key: 'price', label: this.t('productList.columnPrice') },
     { key: 'categoryName', label: this.t('productList.columnCategory') },
@@ -464,7 +468,11 @@ export class ProductList {
     // back rather than throwing. `storage` already absorbs storage-level failures; JSON is ours.
     try {
       const parsed: unknown = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed as string[];
+      // `fixedCost` was this column's key while it showed only the fixed-cost basis. Migrated rather
+      // than dropped: an unknown key is filtered out of the visible set, so a saved layout would
+      // silently lose its cost column on the release that finally made it useful.
+      if (Array.isArray(parsed) && parsed.length > 0)
+        return (parsed as string[]).map((key) => (key === 'fixedCost' ? 'cost' : key));
     } catch {
       /* malformed JSON — fall through to the defaults */
     }

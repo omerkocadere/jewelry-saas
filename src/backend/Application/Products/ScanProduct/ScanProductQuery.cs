@@ -98,7 +98,7 @@ internal sealed class ScanProductQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
         }
 
-        await EnrichDtoAsync(dto, (isOwner || isSuperAdmin) && currentUser.IsAnyAdmin, cancellationToken);
+        await EnrichDtoAsync(dto, (isOwner || isSuperAdmin) && currentUser.CanManageStock, cancellationToken);
 
         dto.IsOwner = isOwner;
 
@@ -146,7 +146,7 @@ internal sealed class ScanProductQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
 
         // Ownership is guaranteed by the global tenant filter, so the role is the whole question.
-        await EnrichDtoAsync(dto, currentUser.IsAnyAdmin, cancellationToken);
+        await EnrichDtoAsync(dto, currentUser.CanManageStock, cancellationToken);
 
         dto.IsOwner = true;
         dto.AccessWarnings = GetOwnerWarnings(dto);
