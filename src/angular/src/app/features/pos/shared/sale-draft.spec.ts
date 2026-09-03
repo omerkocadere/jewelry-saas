@@ -265,6 +265,7 @@ describe('SaleDraft editing', () => {
     quantity: 1,
     basis: 'PerUnit',
     price,
+    labelPrice: price,
     description: null,
     label: `P-${productId}`,
   });
@@ -374,6 +375,7 @@ describe('SaleDraft coalescing', () => {
     quantity: 1,
     basis: 'PerUnit',
     price,
+    labelPrice: price,
     description: null,
     label: `P-${productId}`,
   });
@@ -387,6 +389,7 @@ describe('SaleDraft coalescing', () => {
     quantity: 10,
     basis: 'PerUnit',
     price: 4000,
+    labelPrice: null,
     description: null,
     label: 'Hurda Altın · 22 Ayar',
     ...over,

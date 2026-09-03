@@ -1841,6 +1841,8 @@
   "sale.shareWhatsapp": "WhatsApp'tan gönder",
   "sale.shopOwes": "Müşteriye borçluyuz",
   "sale.standardValue": "Standart değer",
+  "sale.sellerFloor": "En az",
+  "sale.sellerCeiling": "En fazla",
   "sale.status.Cancelled": "İptal",
   "sale.status.Completed": "Tamamlandı",
   "sale.statusLabel": "Durum",

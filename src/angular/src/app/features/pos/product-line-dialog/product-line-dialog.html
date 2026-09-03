@@ -30,6 +30,15 @@
         <label for="productLinePrice">{{ t('sale.unitPrice') }}</label>
       </p-floatlabel>
       <app-field-error [field]="priceForm.price" [label]="t('sale.unitPrice')" />
+
+      <!-- Stated before the seller types, not after they have agreed a figure with a customer. Only
+           where there is a floor: an owner sets the prices and is not held to one. Safe to print
+           here — the customer sees the product page, never the POS. -->
+      @if (floor(); as least) {
+        <p class="text-muted-color text-sm tabular-nums">
+          {{ t('sale.sellerFloor') }}: {{ least | settlement: currency() }}
+        </p>
+      }
     </div>
 
     <!-- The same field a second time, not a second field. One piece has no quantity to multiply by,

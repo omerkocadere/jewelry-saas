@@ -27,6 +27,19 @@ import { isPricedAtPar, kindIcon, kindTone, type ValuableRef } from '@shared/val
  */
 export interface DraftItem extends SaleItemInput {
   readonly label: string;
+
+  /**
+   * What the shop was asking for this piece, before anyone negotiated.
+   *
+   * <p>Kept beside `price` rather than read back off it: `price` becomes whatever the counter
+   * settled on the moment it is edited, and the figure a seller's floor is measured against is the
+   * one that was on the label. Null for a valuable — a çeyrek is priced off a live quote and has no
+   * label to be under; its own limit is a ceiling on the buying side.</p>
+   *
+   * <p>Display and guardrail only. The fiş is written from `price`, and `toItemInput` in
+   * `pos-screen` leaves this behind, the same way `label` is.</p>
+   */
+  readonly labelPrice: number | null;
 }
 
 export interface DraftTender extends SaleTenderInput {

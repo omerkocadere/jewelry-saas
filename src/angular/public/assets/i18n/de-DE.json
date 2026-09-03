@@ -1841,6 +1841,8 @@
   "sale.shareWhatsapp": "Per WhatsApp senden",
   "sale.shopOwes": "Das Geschäft schuldet",
   "sale.standardValue": "Standardwert",
+  "sale.sellerFloor": "Mindestens",
+  "sale.sellerCeiling": "Höchstens",
   "sale.status.Cancelled": "Storniert",
   "sale.status.Completed": "Abgeschlossen",
   "sale.statusLabel": "Status",

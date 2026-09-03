@@ -1841,6 +1841,8 @@
   "sale.shareWhatsapp": "Send on WhatsApp",
   "sale.shopOwes": "The shop owes",
   "sale.standardValue": "Standard value",
+  "sale.sellerFloor": "At least",
+  "sale.sellerCeiling": "At most",
   "sale.status.Cancelled": "Cancelled",
   "sale.status.Completed": "Completed",
   "sale.statusLabel": "Status",

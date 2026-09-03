@@ -481,6 +481,7 @@ export class PosScreen {
         // A barcoded piece is one piece: its own price is the line, so there is no lot to price.
         basis: 'PerUnit',
         price: product.price,
+        labelPrice: product.price,
         description: null,
         label: product.productName ? `${product.code} · ${product.productName}` : product.code,
       });

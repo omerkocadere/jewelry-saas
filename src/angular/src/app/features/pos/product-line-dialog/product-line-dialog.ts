@@ -13,10 +13,12 @@ import type { DisplayCurrency } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
+import { SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import type { DraftItem } from '../shared/sale-draft';
+import { SellerLimits } from '../shared/seller-limits';
 
 /**
  * Corrects the price of a barcoded piece already in the basket.
@@ -37,7 +39,7 @@ import type { DraftItem } from '../shared/sale-draft';
  */
 @Component({
   selector: 'app-product-line-dialog',
-  imports: [AppDialog, FloatLabel, InputNumber, SIGNAL_FORM],
+  imports: [AppDialog, FloatLabel, InputNumber, SIGNAL_FORM, SettlementPipe],
   templateUrl: './product-line-dialog.html',
 })
 export class ProductLineDialog {
@@ -58,6 +60,17 @@ export class ProductLineDialog {
   /** The piece's own name, so the header says which of five rows is being corrected. */
   protected readonly label = computed(() => this.editing()?.label ?? '');
 
+  private readonly limits = inject(SellerLimits);
+
+  /**
+   * The least this piece may go for, or null when the person at the counter has no floor.
+   *
+   * <p>Measured against what was on the label, not against `price` — `price` is already whatever the
+   * counter last settled on, and a floor that moved with it would let a line be walked down a step at
+   * a time.</p>
+   */
+  protected readonly floor = computed(() => this.limits.floorUnder(this.editing()?.labelPrice));
+
   private readonly draft = linkedSignal({
     source: () => ({ visible: this.visible(), editing: this.editing() }),
     computation: ({ editing }) => ({ price: (editing?.price ?? null) as number | null }),
@@ -67,9 +80,11 @@ export class ProductLineDialog {
     this.draft,
     (path) => {
       requiredWhenTouched(path.price);
-      // Zero stands: a piece thrown in for free is a real thing at a counter, and the backend's own
-      // item validator says so in as many words. The ceiling is the one it now enforces.
-      min(path.price, 0);
+      // The shop's floor where there is one, and zero where there is not: a piece thrown in for free
+      // is a real thing at a counter, and the backend's own item validator says so in as many words.
+      // One validator for both because they are the same rule — the least this line may be — and two
+      // would eventually disagree about which wins.
+      min(path.price, () => this.floor() ?? 0);
       max(path.price, MAX_MONEY_AMOUNT);
     },
     {

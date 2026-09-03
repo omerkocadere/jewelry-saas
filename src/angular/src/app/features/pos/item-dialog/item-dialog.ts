@@ -276,6 +276,7 @@ export class ItemDialog {
       basis,
       price,
       description: description || null,
+      labelPrice: null,
       label: this.namer.label(asset),
     });
 

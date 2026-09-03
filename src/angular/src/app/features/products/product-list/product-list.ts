@@ -381,9 +381,34 @@ export class ProductList {
 
   // ── Column visibility toggle ──────────────────────────────────
   readonly selectedColumnKeys = signal<string[]>(this.loadColumnKeys());
-  private readonly visibleColumnSet = computed(() => new Set(this.selectedColumnKeys()));
 
-  readonly columnOptions = computed(() => [
+  /**
+   * Columns that state what the shop paid.
+   *
+   * <p>Not offered at all to anyone who may not see it, rather than offered and left empty: the
+   * server withholds the values (<c>ProductConfidentiality</c>), so a seller who ticked these got two
+   * blank columns — no leak, and a plain statement that there is something here they are not shown.
+   * The whole design is that the figure has no visible absence either.</p>
+   */
+  private static readonly ConfidentialColumns: ReadonlySet<string> = new Set(['fixedCost', 'profitMargin']);
+
+  /**
+   * What is ticked, narrowed to what is offered.
+   *
+   * <p>Filtered rather than trusted: the selection is restored from storage, so a shop owner's saved
+   * layout on a shared browser, or a demotion, would otherwise keep drawing a column this person is
+   * no longer offered.</p>
+   */
+  private readonly visibleColumnSet = computed(() => {
+    const offered = new Set(this.columnOptions().map((c) => c.key));
+    return new Set(this.selectedColumnKeys().filter((key) => offered.has(key)));
+  });
+
+  readonly columnOptions = computed(() => this.allColumnOptions().filter(
+    (c) => this.sessionStore.isAnyAdmin() || !ProductList.ConfidentialColumns.has(c.key),
+  ));
+
+  private readonly allColumnOptions = computed(() => [
     { key: 'productName', label: this.t('productList.columnProductName') },
     { key: 'purity', label: this.t('productList.columnPurity') },
     { key: 'metalType', label: this.t('productList.columnMetalType') },

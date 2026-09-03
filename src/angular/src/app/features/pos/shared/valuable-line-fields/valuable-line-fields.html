@@ -122,3 +122,19 @@
     </span>
   </div>
 }
+
+<!-- What the seller may not go past, next to the figure they are arguing against. Never drawn for an
+     owner: they set the prices and are not held to this. The customer cannot see this screen, which
+     is why the number may be stated here and not on the product page. -->
+@if (ceiling(); as bound) {
+  <p
+    class="mt-1 text-right text-sm tabular-nums"
+    [class.text-muted-color]="!bound.exceeded"
+    [class.text-accent-error]="bound.exceeded"
+  >
+    @if (bound.exceeded) {
+      <i class="pi pi-exclamation-triangle mr-1" aria-hidden="true"></i>
+    }
+    {{ t('sale.sellerCeiling') }}: {{ bound.limit | settlement: currency() }}
+  </p>
+}

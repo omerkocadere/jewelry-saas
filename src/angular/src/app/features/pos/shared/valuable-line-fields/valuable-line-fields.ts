@@ -2,6 +2,7 @@ import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import type { Field } from '@angular/forms/signals';
 import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { SellerLimits } from '../seller-limits';
 import { SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { quantityCurrency, quantityDigits, quantitySuffixKey } from '@shared/valuables/valuable';
@@ -240,5 +241,28 @@ export class ValuableLineFields {
     if (standard === agreed) return null;
 
     return { standard, gain: this.buying() ? standard - agreed : agreed - standard };
+  });
+
+  private readonly limits = inject(SellerLimits);
+
+  /**
+   * The most this line may be taken in for, and whether the counter has gone past it.
+   *
+   * <p>Buying only. On the sell side the shop's figure is the label and the limit is a floor, which
+   * the product dialog owns — a valuable let go is priced off a live quote and has no label to be
+   * under.</p>
+   *
+   * <p>Null for an owner, who has no limit, and null when nothing quotes the line: a limit derived
+   * from a figure that is not there would be a number invented to constrain somebody.</p>
+   */
+  protected readonly ceiling = computed(() => {
+    if (!this.buying() || this.pricedAtPar()) return null;
+
+    const standard = this.standardValue()?.standard;
+    const limit = this.limits.ceilingOver(standard);
+
+    if (limit === null) return null;
+
+    return { limit, exceeded: (this.pricing()?.amount ?? 0) > limit };
   });
 }
