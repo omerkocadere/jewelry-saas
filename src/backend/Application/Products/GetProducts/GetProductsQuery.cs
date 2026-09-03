@@ -159,15 +159,20 @@ internal sealed class GetProductsQueryHandler(
         userNames.Enrich(paginatedProducts.Items);
 
         // What a piece cost is the owner's business, the same rule the fiş's profit column runs on.
-        // ProfitMargin itself stays visible to store staff — that is long-standing and they negotiate
-        // with it — but the has cost behind it is new, and new fields start closed.
+        //
+        // ProfitMargin used to stay visible to store staff, on the reasoning that they negotiate with
+        // it. That was a considered decision and it is deliberately reversed: the margin, the
+        // workmanship and the cost are one fact wearing three faces, and leaving any of them redacts
+        // none of them. What a seller negotiates with now is the shop's own latitude, which says how
+        // far they may go without saying what the shop makes.
         var showsCost = currentUser.IsAnyAdmin;
 
         foreach (var dto in paginatedProducts.Items)
         {
-            (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin, priceCtx);
-            ProductEnrichment.EnrichPureGoldCost(dto, dto.ProfitMargin, priceCtx, showsCost);
+            (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin ?? 0, priceCtx);
+            ProductEnrichment.EnrichPureGoldCost(dto, dto.ProfitMargin ?? 0, priceCtx);
             ProductEnrichment.EnrichCategoryName(dto, localizer);
+            ProductConfidentiality.Redact(dto, showsCost);
 
             if (dto.MainImageKey is { Length: > 0 })
             {

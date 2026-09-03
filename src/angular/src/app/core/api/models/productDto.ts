@@ -16,8 +16,6 @@ import type { ProductState } from './productState';
 
 export interface ProductDto {
   /** @nullable */
-  profitMargin?: number | null;
-  /** @nullable */
   description?: string | null;
   /** @nullable */
   metalRateDisplay?: number | null;
@@ -40,6 +38,8 @@ export interface ProductDto {
   netWeight?: number | null;
   /** @nullable */
   workmanship?: number | null;
+  /** @nullable */
+  profitMargin?: number | null;
   /** @nullable */
   fixedCost?: number | null;
   fixedCostCurrency?: null | DisplayCurrency;

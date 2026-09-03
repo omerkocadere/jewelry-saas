@@ -28,13 +28,6 @@ namespace KuyumSmart.Application.Products.Common;
 /// </summary>
 public class ProductDto : ProductBaseDto
 {
-    /// <summary>
-    /// Profit margin percentage (e.g. 15.00 for 15% markup).
-    /// <c>null</c> when the caller is not the product owner (public short-code access by
-    /// anonymous users or other tenants). Nullable to communicate this conditional visibility.
-    /// </summary>
-    public decimal? ProfitMargin { get; set; }
-
     /// <summary>Free-text product description, notes, or special characteristics.</summary>
     public string? Description { get; set; }
 

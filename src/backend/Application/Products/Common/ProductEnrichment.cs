@@ -77,25 +77,14 @@ public static class ProductEnrichment
     /// way nothing catches: the gram rate a gold piece is priced off <i>is</i> the has rate, so the
     /// bridge multiplies and divides by the same number and pays two roundings for the privilege.</para>
     /// </remarks>
-    /// <param name="showsCost">
-    /// False for a caller who may not see what the shop paid. The two figures are then left null, the
-    /// same shape the public scan path produces — the component that renders them draws nothing rather
-    /// than a zero, which would read as a piece that cost nothing.
-    /// </param>
-    public static void EnrichPureGoldCost(
-        ProductBaseDto dto,
-        decimal profitMargin,
-        PriceCalculationContext ctx,
-        bool showsCost
-    )
+    /// <remarks>
+    /// Fills unconditionally. Who may read the result is <see cref="ProductConfidentiality"/>'s
+    /// question and is asked once, after every enrichment: the price calculation needs the margin
+    /// whether or not the caller may see it, and a gate here would be the third place the same rule
+    /// was written — which is how the scan path came to answer it differently from the other two.
+    /// </remarks>
+    public static void EnrichPureGoldCost(ProductBaseDto dto, decimal profitMargin, PriceCalculationContext ctx)
     {
-        if (!showsCost)
-        {
-            dto.CostPureGoldGrams = null;
-            dto.TargetPureGoldGrams = null;
-            return;
-        }
-
         dto.CostPureGoldGrams =
             ProductCost.PureGoldOf(dto.PricingMode, dto.MetalType, dto.Purity, dto.NetWeight, dto.Workmanship)
             ?? PureGoldFromMoney(dto, ctx);

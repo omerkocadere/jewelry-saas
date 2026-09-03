@@ -51,10 +51,13 @@ internal sealed class GetProductByIdQueryHandler(
             product.ProfitMargin ?? 0,
             priceCtx
         );
-        ProductEnrichment.EnrichPureGoldCost(product, product.ProfitMargin ?? 0, priceCtx, currentUser.IsAnyAdmin);
+        ProductEnrichment.EnrichPureGoldCost(product, product.ProfitMargin ?? 0, priceCtx);
         ProductEnrichment.EnrichMetalRateDisplay(product, priceCtx);
         ProductEnrichment.EnrichCategoryName(product, localizer);
         ProductEnrichment.EnrichDetailImages(product, cfSigningService);
+
+        // Last, after every figure that needs the margin has been worked out from it.
+        ProductConfidentiality.Redact(product, currentUser.IsAnyAdmin);
 
         // This endpoint is authenticated and protected by the global tenant filter,
         // so the product is always owned by the current tenant.

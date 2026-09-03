@@ -98,7 +98,7 @@ internal sealed class ScanProductQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
         }
 
-        await EnrichDtoAsync(dto, cancellationToken);
+        await EnrichDtoAsync(dto, (isOwner || isSuperAdmin) && currentUser.IsAnyAdmin, cancellationToken);
 
         dto.IsOwner = isOwner;
 
@@ -112,6 +112,8 @@ internal sealed class ScanProductQueryHandler(
         if (dto.State == ProductState.Sold && isOwner && currentUser.IsAnyAdmin)
             dto.SaleOutcome = await context.SaleOutcomeAsync(dto.Id, cancellationToken);
 
+        // Two gates, because there are two questions. Ownership decides what a stranger sees — the
+        // barcode, the sale block, the name of whoever rang it up.
         if (!isOwner && !isSuperAdmin)
             NullConfidentialFields(dto);
 
@@ -143,7 +145,8 @@ internal sealed class ScanProductQueryHandler(
         if (dto is null)
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
 
-        await EnrichDtoAsync(dto, cancellationToken);
+        // Ownership is guaranteed by the global tenant filter, so the role is the whole question.
+        await EnrichDtoAsync(dto, currentUser.IsAnyAdmin, cancellationToken);
 
         dto.IsOwner = true;
         dto.AccessWarnings = GetOwnerWarnings(dto);
@@ -151,7 +154,12 @@ internal sealed class ScanProductQueryHandler(
         return dto;
     }
 
-    private async Task EnrichDtoAsync(ProductDto dto, CancellationToken cancellationToken)
+    /// <param name="showsCost">
+    /// Whether this caller may see what the piece cost. Required rather than derived here: it is
+    /// <c>isOwner &amp;&amp; IsAnyAdmin</c>, and ownership is a fact each lookup establishes its own
+    /// way. A rival tenant's admin scanning a public QR is an admin and is not an owner.
+    /// </param>
+    private async Task EnrichDtoAsync(ProductDto dto, bool showsCost, CancellationToken cancellationToken)
     {
         var tenantCurrency = dto.TenantPreferredCurrency;
         var metalRatesTask = exchangeRateService.GetMetalRatesAsync(tenantCurrency, cancellationToken);
@@ -161,27 +169,30 @@ internal sealed class ScanProductQueryHandler(
         var priceCtx = new PriceCalculationContext(metalRatesTask.Result, tenantCurrency, conversionRatesTask.Result);
 
         (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin ?? 0, priceCtx);
-        // Filled unconditionally, then stripped by NullConfidentialFields for a non-owner — the same
-        // order ProfitMargin and Workmanship already travel in. Gating on dto.IsOwner here would read
-        // as the tighter rule and be the looser one: this method runs before either caller sets it.
-        ProductEnrichment.EnrichPureGoldCost(dto, dto.ProfitMargin ?? 0, priceCtx, showsCost: true);
+        // Filled unconditionally, then stripped by ProductConfidentiality once both callers have set
+        // the flags it reads. Gating here would read as the tighter rule and be the looser one: this
+        // method runs before either caller knows who is asking.
+        ProductEnrichment.EnrichPureGoldCost(dto, dto.ProfitMargin ?? 0, priceCtx);
         ProductEnrichment.EnrichMetalRateDisplay(dto, priceCtx);
         ProductEnrichment.EnrichCategoryName(dto, localizer);
         ProductEnrichment.EnrichDetailImages(dto, cfSigningService);
+
+        // Last, and here rather than in the callers: both lookups pass through this method, and the
+        // tenant-scoped one did not redact at all — which is how a barcode scanned at the counter
+        // handed a seller the cost.
+        ProductConfidentiality.Redact(dto, showsCost);
     }
 
+    /// <summary>
+    /// What a <b>stranger</b> may not see: someone outside this tenant, scanning a public QR.
+    /// </summary>
+    /// <remarks>
+    /// Ownership is the right test for exactly these. The money a piece cost is a different question
+    /// with a different answer — a seller is no stranger and still may not see it — and lives in
+    /// <see cref="ProductConfidentiality"/>, which runs for every caller including this one.
+    /// </remarks>
     private static void NullConfidentialFields(ProductDto dto)
     {
-        dto.ProfitMargin = null;
-        dto.Workmanship = null;
-        dto.FixedCost = null;
-        dto.FixedCostCurrency = null;
-
-        // Derived from the four above, so redacting them and leaving these would be no redaction at
-        // all: cost in has times the visible gram rate is the cost in lira, and the target divided by
-        // the cost is the margin. Both are one arithmetic step from what the block exists to hide.
-        dto.CostPureGoldGrams = null;
-        dto.TargetPureGoldGrams = null;
         dto.MetalRateProvider = null;
         dto.CustomBarcode = null;
 

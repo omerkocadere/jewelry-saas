@@ -14,7 +14,6 @@ import type { ProductImageDto } from './productImageDto';
 import type { ProductState } from './productState';
 
 export interface ProductSummaryDto {
-  profitMargin: number;
   mainImage?: null | ProductImageDto;
   created: string;
   /** @nullable */
@@ -42,6 +41,8 @@ export interface ProductSummaryDto {
   netWeight?: number | null;
   /** @nullable */
   workmanship?: number | null;
+  /** @nullable */
+  profitMargin?: number | null;
   /** @nullable */
   fixedCost?: number | null;
   fixedCostCurrency?: null | DisplayCurrency;

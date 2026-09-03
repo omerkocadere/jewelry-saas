@@ -16,13 +16,6 @@ namespace KuyumSmart.Application.Products.Common;
 public class ProductSummaryDto : ProductBaseDto, IAuditUserNames
 {
     /// <summary>
-    /// Profit margin percentage (e.g. 15.00 for 15% markup).
-    /// Non-nullable because the list endpoint is only reachable by authenticated
-    /// owners and admins, so the margin is never hidden in this context.
-    /// </summary>
-    public decimal ProfitMargin { get; set; }
-
-    /// <summary>
     /// S3 object key for the main product image (lowest <c>DisplayOrder</c>).
     /// Populated by Mapster from the product's images collection.
     /// Not serialized — used exclusively by <c>GetProductsQueryHandler</c> to call
