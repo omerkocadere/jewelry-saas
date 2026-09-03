@@ -84,17 +84,6 @@ export function getMenuItems(
       description: t('nav.desc.products'),
       routerLink: '/products',
     },
-    // Beside Ürünler rather than under Kasa: it counts the shelves as well as the drawers, and a
-    // screen answering "dükkânda kaç gram altınım var" filed under a drawer heading reads as though
-    // it were only about the çekmece. Ungated — it carries no cost; the cost screen keeps its own
-    // row inside the Kasa group.
-    {
-      id: 'my-assets',
-      label: t('nav.myAssets'),
-      icon: 'pi pi-wallet',
-      description: t('nav.desc.myAssets'),
-      routerLink: '/assets',
-    },
     {
       id: 'kiosk',
       label: t('nav.kiosk'),
@@ -148,6 +137,17 @@ export function getMenuItems(
           },
         ]
       : []),
+    // Beside Ürünler rather than under Kasa: it counts the shelves as well as the drawers, and a
+    // screen answering "dükkânda kaç gram altınım var" filed under a drawer heading reads as though
+    // it were only about the çekmece. Ungated — it carries no cost; the cost screen keeps its own
+    // row inside the Kasa group.
+    {
+      id: 'my-assets',
+      label: t('nav.myAssets'),
+      icon: 'pi pi-wallet',
+      description: t('nav.desc.myAssets'),
+      routerLink: '/assets',
+    },
     // Ringing up a sale is the job; everything below is a look back at it or the ledger it feeds.
     {
       id: 'pos',
