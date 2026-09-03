@@ -23,8 +23,8 @@ public class SalePolicyTests
     {
         // The default, and the whole point of the setting: the shop's price is the price, and a seller
         // who wants to go under it asks.
-        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(Label, Label, Cost, 0m, isOwner: false));
-        Assert.Equal(PriceVerdict.Refused, SalePolicy.ForSale(Label - 0.01m, Label, Cost, 0m, isOwner: false));
+        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(Label, Label, Cost, 0m, isOwner: false).Verdict);
+        Assert.Equal(PriceVerdict.Refused, SalePolicy.ForSale(Label - 0.01m, Label, Cost, 0m, isOwner: false).Verdict);
     }
 
     [Fact]
@@ -32,8 +32,8 @@ public class SalePolicyTests
     {
         // 12.467 less 10% is 11.220,30.
         Assert.Equal(11_220.30m, SalePolicy.FloorUnder(Label, 10m));
-        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(11_220.30m, Label, Cost, 10m, isOwner: false));
-        Assert.Equal(PriceVerdict.Refused, SalePolicy.ForSale(11_220.29m, Label, Cost, 10m, isOwner: false));
+        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(11_220.30m, Label, Cost, 10m, isOwner: false).Verdict);
+        Assert.Equal(PriceVerdict.Refused, SalePolicy.ForSale(11_220.29m, Label, Cost, 10m, isOwner: false).Verdict);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class SalePolicyTests
     {
         // A latitude wide enough to cross the cost still refuses at the cost, not at the floor — the
         // two lines are checked in the order that makes the tighter one win whichever it is.
-        Assert.Equal(PriceVerdict.Refused, SalePolicy.ForSale(Cost - 1m, Label, Cost, 90m, isOwner: false));
+        Assert.Equal(PriceVerdict.Refused, SalePolicy.ForSale(Cost - 1m, Label, Cost, 90m, isOwner: false).Verdict);
     }
 
     [Fact]
@@ -50,20 +50,20 @@ public class SalePolicyTests
         // ₺10.000 is a fifth under the label — refused for staff at zero latitude — and still over the
         // ₺9.590 cost, so the owner is simply allowed. Deliberately not "half the label": that lands
         // under the cost and would be testing the red line while claiming to test the yellow one.
-        Assert.Equal(PriceVerdict.Refused, SalePolicy.ForSale(10_000m, Label, Cost, 0m, isOwner: false));
-        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(10_000m, Label, Cost, 0m, isOwner: true));
+        Assert.Equal(PriceVerdict.Refused, SalePolicy.ForSale(10_000m, Label, Cost, 0m, isOwner: false).Verdict);
+        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(10_000m, Label, Cost, 0m, isOwner: true).Verdict);
 
         // A kuruş under the cost is a different question, and the answer is a question back.
         Assert.Equal(
             PriceVerdict.NeedsConfirmation,
-            SalePolicy.ForSale(Cost - 0.01m, Label, Cost, 0m, isOwner: true)
+            SalePolicy.ForSale(Cost - 0.01m, Label, Cost, 0m, isOwner: true).Verdict
         );
     }
 
     [Fact]
     public void SellingAboveTheLabel_IsNeverAnyonesProblem()
     {
-        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(Label * 2m, Label, Cost, 0m, isOwner: false));
+        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(Label * 2m, Label, Cost, 0m, isOwner: false).Verdict);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class SalePolicyTests
     {
         // No label and no cost: a rate outage, or a piece nothing quotes. Refusing here would stop the
         // counter over a missing figure rather than over a bad price.
-        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(1m, label: null, cost: null, 0m, isOwner: false));
+        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(1m, label: null, cost: null, 0m, isOwner: false).Verdict);
     }
 
     // ── Buying ────────────────────────────────────────────────────────────────
@@ -80,10 +80,10 @@ public class SalePolicyTests
     public void AtZeroLatitude_TheStandardIsTheSellerCeiling()
     {
         // This is the case that started it: a seller paying 1000 milyem for metal that holds 585.
-        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForPurchase(Standard, Standard, MetalValue, 0m, isOwner: false));
+        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForPurchase(Standard, Standard, MetalValue, 0m, isOwner: false).Verdict);
         Assert.Equal(
             PriceVerdict.Refused,
-            SalePolicy.ForPurchase(Standard + 0.01m, Standard, MetalValue, 0m, isOwner: false)
+            SalePolicy.ForPurchase(Standard + 0.01m, Standard, MetalValue, 0m, isOwner: false).Verdict
         );
     }
 
@@ -92,10 +92,10 @@ public class SalePolicyTests
     {
         var overMelt = MetalValue + 1m;
 
-        Assert.Equal(PriceVerdict.Refused, SalePolicy.ForPurchase(overMelt, Standard, MetalValue, 50m, isOwner: false));
+        Assert.Equal(PriceVerdict.Refused, SalePolicy.ForPurchase(overMelt, Standard, MetalValue, 50m, isOwner: false).Verdict);
         Assert.Equal(
             PriceVerdict.NeedsConfirmation,
-            SalePolicy.ForPurchase(overMelt, Standard, MetalValue, 0m, isOwner: true)
+            SalePolicy.ForPurchase(overMelt, Standard, MetalValue, 0m, isOwner: true).Verdict
         );
     }
 
@@ -106,7 +106,7 @@ public class SalePolicyTests
         // refuse every coin the shop buys.
         Assert.Equal(
             PriceVerdict.Allowed,
-            SalePolicy.ForPurchase(50_000m, standard: 50_000m, metalValue: null, 0m, isOwner: false)
+            SalePolicy.ForPurchase(50_000m, standard: 50_000m, metalValue: null, 0m, isOwner: false).Verdict
         );
     }
 
@@ -127,5 +127,71 @@ public class SalePolicyTests
         // allowed and is refused.
         Assert.Equal(333.33m, SalePolicy.FloorUnder(1000m, 66.667m));
         Assert.Equal(1666.67m, SalePolicy.CeilingOver(1000m, 66.667m));
+    }
+
+    // ── What the refusal is allowed to say ────────────────────────────────
+
+    [Fact]
+    public void TheSellersOwnFloorIsQuotedBack_BecauseTheCounterCouldAlreadyComputeIt()
+    {
+        // label × (1 − latitude), which `SellerLimits` prints client-side from the same two numbers.
+        // Quoting it discloses nothing and saves the seller retyping until something sticks — which is
+        // the whole point, since the floor moves with the metal and their screen is a snapshot.
+        var ruling = SalePolicy.ForSale(11_220.29m, Label, Cost, 10m, isOwner: false);
+
+        Assert.Equal(PriceVerdict.Refused, ruling.Verdict);
+        Assert.Equal(11_220.30m, ruling.Limit);
+    }
+
+    [Fact]
+    public void UnderTheCost_TheLimitIsWithheld_BecauseNamingItWouldBeNamingTheCost()
+    {
+        // A latitude wide enough that the floor (₺1.246,70) falls below the cost (₺9.590): the line that
+        // actually binds is the cost, and the one number a seller must never be handed is the cost.
+        var ruling = SalePolicy.ForSale(Cost - 1m, Label, Cost, 90m, isOwner: false);
+
+        Assert.Equal(PriceVerdict.Refused, ruling.Verdict);
+        Assert.Null(ruling.Limit);
+    }
+
+    [Fact]
+    public void AnOwnerIsNeverQuotedALimit_BecauseTheOnlyLineTheyMeetIsTheCost()
+    {
+        var ruling = SalePolicy.ForSale(Cost - 0.01m, Label, Cost, 0m, isOwner: true);
+
+        Assert.Equal(PriceVerdict.NeedsConfirmation, ruling.Verdict);
+        Assert.Null(ruling.Limit);
+    }
+
+    [Fact]
+    public void AnUnpricedLine_QuotesNothing_BecauseThereIsNoLineToQuote()
+    {
+        Assert.Null(SalePolicy.ForSale(1m, label: null, cost: null, 0m, isOwner: false).Limit);
+    }
+
+    [Fact]
+    public void AnAllowedLineCarriesNoLimit()
+    {
+        Assert.Null(SalePolicy.ForSale(Label, Label, Cost, 0m, isOwner: false).Limit);
+    }
+
+    [Fact]
+    public void BuyingQuotesTheCeilingTheSameWay()
+    {
+        var ruling = SalePolicy.ForPurchase(Standard + 0.01m, Standard, MetalValue, 0m, isOwner: false);
+
+        Assert.Equal(PriceVerdict.Refused, ruling.Verdict);
+        Assert.Equal(Standard, ruling.Limit);
+    }
+
+    [Fact]
+    public void OverTheMelt_TheLimitIsWithheldWhenTheMeltIsTheTighterLine()
+    {
+        // 50% latitude puts the ceiling at ₺15.561, well over the ₺10.647 the metal is worth — so the
+        // melt is what refuses, and the ceiling would be a number that still gets rejected.
+        var ruling = SalePolicy.ForPurchase(MetalValue + 1m, Standard, MetalValue, 50m, isOwner: false);
+
+        Assert.Equal(PriceVerdict.Refused, ruling.Verdict);
+        Assert.Null(ruling.Limit);
     }
 }

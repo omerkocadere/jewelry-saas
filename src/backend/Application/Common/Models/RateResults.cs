@@ -1,0 +1,20 @@
+using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Valuables;
+
+namespace KuyumSmart.Application.Common.Models;
+
+/// <summary>A validated rate value with the feed that supplied it.</summary>
+/// <param name="Price">Validated <c>BuyingPrice</c> in the currency determined by the query context.</param>
+/// <param name="Source">The feed this came from.</param>
+/// <remarks>
+/// Unavailability is signalled by the outer nullable — when you hold a <see cref="MetalRate"/>, both
+/// fields are populated.
+/// </remarks>
+public sealed record MetalRate(decimal Price, Provider Source);
+
+/// <summary>
+/// Metal gram rates returned by <see cref="IExchangeRateService.GetMetalRatesAsync"/>, denominated in
+/// the <see cref="DisplayCurrency"/> the caller asked for (e.g. <c>HAS_USD</c> for
+/// <see cref="DisplayCurrency.USD"/>).
+/// </summary>
+public sealed record MetalRatesResult(MetalRate? Gold, MetalRate? Silver);

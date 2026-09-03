@@ -5,12 +5,11 @@ import { injectT } from '@core/i18n';
 import { SellerLimits } from '../seller-limits';
 import { SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
-import { quantityCurrency, quantityDigits, quantitySuffixKey } from '@shared/valuables/valuable';
+import { injectQuantityInput } from '@shared/valuables/valuable';
 import { priceLine, round } from '../sale-draft';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { SelectButton } from 'primeng/selectbutton';
-import type { InputNumberMode } from 'primeng/types/inputnumber';
 
 /**
  * How much, and at what price — the two numbers every POS line comes down to.
@@ -122,29 +121,13 @@ export class ValuableLineFields {
   readonly showTotal = input(true);
 
   /**
-   * The ISO code the quantity box formats in, or null when the quantity is not money.
+   * Everything the quantity box needs, from the one helper the drawer dialogs share.
    *
    * <p>Guarded on {@link isMetalUnit} as well as on the kind: `SettlementUnit` spans grams as well as
    * currencies, and `Intl.NumberFormat` throws a `RangeError` on "PureGoldGram" — thrown inside
-   * change detection, which tears down the dialog rather than one field. The picker only offers
-   * banknotes here, so this cannot fire today; it is what keeps that true if it ever stops being.</p>
+   * change detection, which tears down the dialog rather than one field.</p>
    */
-  protected readonly quantityCurrency = computed(() =>
-    quantityCurrency(this.kind(), this.quantityUnit()),
-  );
-
-  protected readonly quantityMode = computed<InputNumberMode>(() =>
-    this.quantityCurrency() !== null ? 'currency' : 'decimal',
-  );
-
-  /** The unit written after the number, for the things money has no symbol for. */
-  protected readonly quantitySuffix = computed(() => {
-    const key = quantitySuffixKey(this.kind());
-
-    return key === null ? '' : ` ${this.t(key)}`;
-  });
-
-  protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));
+  protected readonly quantityInput = injectQuantityInput(this.kind, this.quantityUnit);
 
   // ── The row's own money ──────────────────────────────────────────────
 

@@ -34,9 +34,16 @@ export class VaultAssets {
   /** Drawn only when a transfer is actually in flight, which is far from every day. */
   protected readonly hasInTransit = computed(() => this.vault().inTransit.length > 0);
 
-  protected readonly isEmpty = computed(() => {
-    const vault = this.vault();
+  protected readonly isEmpty = computed(() => vaultIsEmpty(this.vault()));
+}
 
-    return vault.rows.length === 0 && vault.inTransit.length === 0 && vault.cash.length === 0;
-  });
+/**
+ * Nothing in the drawers — held, in flight, or in cash.
+ *
+ * Exported because the parent screen asks the same question with the shelves added, and a second
+ * spelling of it there means the next thing a drawer can hold gets remembered in one file and not the
+ * other.
+ */
+export function vaultIsEmpty(vault: VaultAssetsDto): boolean {
+  return vault.rows.length === 0 && vault.inTransit.length === 0 && vault.cash.length === 0;
 }

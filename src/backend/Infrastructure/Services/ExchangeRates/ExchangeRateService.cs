@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;

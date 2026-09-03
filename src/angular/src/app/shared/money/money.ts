@@ -224,6 +224,23 @@ export function balanceToneClass(balance: number): string {
 }
 
 /**
+ * The colour a profit or a gain is drawn in: positive is better, which is the ordinary rule.
+ *
+ * <p><b>The inverse of {@link balanceToneClass}, and the two are not interchangeable.</b> That one
+ * colours debts, where a positive number is money owed to the shop and therefore the thing to chase;
+ * this one colours what the shop earned, where positive is simply good. Nine screens spelled this out
+ * as three `[class.…]` bindings each, repeating the value expression — and its `?? 0` — three times
+ * per site, which is how one of them ended up with no neutral arm at all.</p>
+ *
+ * <p>Colour never carries the meaning by itself: every caller prints the signed number beside it.</p>
+ */
+export function signToneClass(value: number | null | undefined): string {
+  if (value === null || value === undefined || value === 0) return 'text-muted-color';
+
+  return value > 0 ? 'text-accent-success' : 'text-accent-error';
+}
+
+/**
  * The frontend spelling of the backend's `CurrentAccount.Exceeds` — one balance against the
  * customer's risk limit, in one unit.
  *

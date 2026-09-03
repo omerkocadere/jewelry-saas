@@ -101,6 +101,16 @@ export class SaleDetail {
   protected readonly showsProfit = this.session.canSeeEarnings;
 
   /**
+   * The guide's topics, in reading order.
+   *
+   * <p>The earnings and milyem sections explain figures a seller's payload does not carry — see
+   * `SaleConfidentiality` — so they are left out rather than describing a column that is not there.</p>
+   */
+  protected readonly guideSections = computed(() =>
+    this.showsProfit() ? ['twoBaskets', 'earnings', 'milyem'] : ['twoBaskets'],
+  );
+
+  /**
    * Who owes whom, in words.
    *
    * <p>The figure carries its own sign and the screen colours it, but colour is the one thing a

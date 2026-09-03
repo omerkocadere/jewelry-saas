@@ -22,20 +22,13 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import {
-  needsCoin,
-  quantityCurrency,
-  quantityDigits,
-  quantitySuffixKey,
-  valuableRefOf,
-} from '@shared/valuables/valuable';
+import { injectQuantityInput, needsCoin, valuableRefOf } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import type { InputNumberMode } from 'primeng/types/inputnumber';
 
 /**
  * What a person may record against a drawer by hand. Everything else — a tender, a transfer, a count
@@ -98,27 +91,13 @@ export class VaultMovementDialog {
   protected readonly kind = computed(() => this.draft().kind);
 
   /**
-   * Currency mode for money, a plain number for anything weighed or counted.
+   * Everything the quantity box needs — currency mode for money, a plain number for anything weighed
+   * or counted.
    *
-   * The rule is {@link quantityCurrency}'s, shared with the sale dialog, because a drawer entry and
-   * a sale line are the same box asking the same question about the same substance.
+   * Shared with the sale dialog, because a drawer entry and a sale line are the same box asking the
+   * same question about the same substance.
    */
-  protected readonly quantityCurrency = computed(() =>
-    quantityCurrency(this.kind(), this.draft().currency),
-  );
-
-  protected readonly quantityMode = computed<InputNumberMode>(() =>
-    this.quantityCurrency() !== null ? 'currency' : 'decimal',
-  );
-
-  /** Empty for money, which prints its own symbol. */
-  protected readonly quantitySuffix = computed(() => {
-    const key = quantitySuffixKey(this.kind());
-
-    return key === null ? '' : ` ${this.t(key)}`;
-  });
-
-  protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));
+  protected readonly quantityInput = injectQuantityInput(this.kind, () => this.draft().currency);
 
   protected readonly typeOptions = computed(() =>
     RECORDABLE_TYPES.map((value) => ({ value, label: this.t(`vault.movementType.${value}`) })),

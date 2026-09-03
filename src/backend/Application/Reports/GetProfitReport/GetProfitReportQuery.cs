@@ -128,7 +128,7 @@ internal sealed class GetProfitReportQueryHandler(
         if (row is null)
             return new ProfitTotalsDto(0, 0, 0, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m);
 
-        var targetProfit = row.Target - row.Cost;
+        var targetProfit = SaleProfitMath.TargetProfit(row.Cost, row.Target);
 
         return new ProfitTotalsDto(
             row.DocumentCount,
@@ -141,7 +141,7 @@ internal sealed class GetProfitReportQueryHandler(
             row.TenderProfit,
             row.ItemProfit + row.TenderProfit,
             targetProfit,
-            row.ItemProfit - targetProfit
+            SaleProfitMath.TargetVariance(row.Cost, row.Target, row.ItemProfit)
         );
     }
 
@@ -209,8 +209,6 @@ internal sealed class GetProfitReportQueryHandler(
                 g.Key.ProductCode,
                 g.Key.ProductName,
                 SaleCount = g.Count(),
-                Cost = g.Sum(i => i.CostPureGoldGrams ?? 0m),
-                Realized = g.Sum(i => i.RealizedPureGoldGrams ?? 0m),
                 Profit = g.Sum(i => i.ProfitPureGoldGrams ?? 0m),
             })
             .OrderByDescending(r => r.Profit)
@@ -225,8 +223,6 @@ internal sealed class GetProfitReportQueryHandler(
                 string.IsNullOrWhiteSpace(r.ProductName) ? r.ProductCode ?? string.Empty
                     : $"{r.ProductCode} · {r.ProductName}",
                 r.SaleCount,
-                r.Cost,
-                r.Realized,
                 r.Profit
             )),
         ];
@@ -253,8 +249,6 @@ internal sealed class GetProfitReportQueryHandler(
                 g.Key.SellerId,
                 g.Key.SellerFullName,
                 SaleCount = g.Count(),
-                Cost = g.Sum(d => d.CostPureGold),
-                Realized = g.Sum(d => d.RealizedPureGold),
                 Profit = g.Sum(d => d.ItemProfitPureGold + d.TenderProfitPureGold),
             })
             .ToListAsync(cancellationToken);
@@ -265,8 +259,6 @@ internal sealed class GetProfitReportQueryHandler(
                     r.SellerId,
                     r.SellerFullName,
                     r.SaleCount,
-                    r.Cost,
-                    r.Realized,
                     r.Profit
                 ))
                 .OrderByDescending(r => r.Profit),
@@ -288,8 +280,6 @@ internal sealed class GetProfitReportQueryHandler(
             {
                 StoreId = g.Key,
                 SaleCount = g.Count(),
-                Cost = g.Sum(d => d.CostPureGold),
-                Realized = g.Sum(d => d.RealizedPureGold),
                 Profit = g.Sum(d => d.ItemProfitPureGold + d.TenderProfitPureGold),
             })
             .ToListAsync(cancellationToken);
@@ -300,8 +290,6 @@ internal sealed class GetProfitReportQueryHandler(
                     r.StoreId,
                     string.Empty,
                     r.SaleCount,
-                    r.Cost,
-                    r.Realized,
                     r.Profit
                 ))
                 .OrderByDescending(r => r.Profit),

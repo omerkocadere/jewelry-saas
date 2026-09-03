@@ -82,6 +82,19 @@ export class DaySummary {
    */
   protected readonly isAdmin = inject(SessionStore).isTenantAdmin;
 
+  /**
+   * The guide's topics, in reading order.
+   *
+   * <p>The last two explain the earnings panel and the gain this screen deliberately does not show —
+   * both meaningless to a reader who never sees that panel, so the array is built here rather than
+   * `@if`-ed inside the drawer. Same rule, one place.</p>
+   */
+  protected readonly guideSections = computed(() =>
+    this.isAdmin()
+      ? ['split', 'money', 'goods', 'vault', 'earnings', 'notHere']
+      : ['split', 'money', 'goods', 'vault'],
+  );
+
   // A factory, not a constant: `clear` hands its result straight to the model, and a shared object
   // would let one visit's dates alias the next one's.
   private static defaults() {

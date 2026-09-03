@@ -320,7 +320,7 @@ export class ProductDetail {
             p.metalType === 'Gold'
               ? this.t('productDetail.fineGoldWeight')
               : this.t('productDetail.fineSilverWeight'),
-          value: this.fineMetalGrams() ?? getKaratFineness(p.purity) * p.netWeight,
+          value: getKaratFineness(p.purity) * p.netWeight,
         });
       }
     }

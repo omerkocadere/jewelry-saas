@@ -95,18 +95,54 @@ public static class SaleErrors
     );
 
     /// <summary>
-    /// A seller went outside the latitude the shop gave them.
+    /// A seller went outside the latitude the shop gave them, and the limit cannot be named.
     /// </summary>
     /// <remarks>
     /// <b>Deliberately carries no figure.</b> Naming the floor would hand back the label times a
     /// percentage — harmless — but naming why it is that floor, or reporting a limit bound by the cost
-    /// instead, gives up the one number a seller must not have. The POS already prints the limit where
-    /// no customer can read it; a seller who reaches this has gone past what it showed them.
+    /// instead, gives up the one number a seller must not have.
+    ///
+    /// <para>So this is the silent half of the pair, kept for the case
+    /// <see cref="PriceRuling.Limit"/> comes back <c>null</c>: the line the price actually broke was
+    /// the cost, or nothing priced the line at all. Where the seller's own line is the binding one,
+    /// <see cref="PriceBelowSellerFloor"/> says so instead — the docblock this replaces assumed a
+    /// refused seller had "gone past what the POS showed them", which is true right up until the
+    /// metal moves between the scan and the fiş and the screen is quoting a floor that has since
+    /// risen.</para>
     /// </remarks>
     public static readonly Error PriceOutsideSellerLatitude = Error.Validation(
         "Sale.Price.OutsideSellerLatitude",
         "This price is outside what you may agree to. Ask a manager."
     );
+
+    /// <summary>
+    /// A sale line came in under the seller's own floor, which is quoted back at them.
+    /// </summary>
+    /// <remarks>
+    /// <b>Discloses nothing.</b> The figure is <c>label × (1 − latitude)</c> — both of which the counter
+    /// already has, and which <c>SellerLimits</c> computes client-side to print the same number. What
+    /// it adds is the <i>current</i> one: the shop's floor tracks the metal, so a piece scanned before
+    /// a rate tick is quoted against a floor that has since moved, and the seller was reading a
+    /// snapshot. Without the figure they retype until something sticks, with a customer waiting.
+    /// </remarks>
+    /// <param name="currency">The document's own money — the figure means nothing without it.</param>
+    public static Error PriceBelowSellerFloor(decimal floor, string currency) =>
+        Error.Validation(
+            "Sale.Price.BelowSellerFloor",
+            "The least you may take on this line is {0:N2} {1}.",
+            floor,
+            currency
+        );
+
+    /// <summary>A purchase line came in over the seller's own ceiling, which is quoted back at them.</summary>
+    /// <remarks>The buying mirror of <see cref="PriceBelowSellerFloor"/>, and safe for the same reason.</remarks>
+    public static Error PriceAboveSellerCeiling(decimal ceiling, string currency) =>
+        Error.Validation(
+            "Sale.Price.AboveSellerCeiling",
+            "The most you may pay on this line is {0:N2} {1}.",
+            ceiling,
+            currency
+        );
 
     /// <summary>The shop would lose on this line, and nobody has said they mean it.</summary>
     /// <remarks>

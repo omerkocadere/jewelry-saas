@@ -11,7 +11,5 @@ export interface ProfitRankRowDto {
   id: number | null;
   label: string;
   saleCount: number;
-  cost: number;
-  realized: number;
   profit: number;
 }

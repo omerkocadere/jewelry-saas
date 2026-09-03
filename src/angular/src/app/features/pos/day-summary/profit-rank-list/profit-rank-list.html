@@ -16,8 +16,7 @@
           <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ row.label }}</span>
           <span
             class="shrink-0 text-sm font-semibold tabular-nums"
-            [class.text-accent-success]="row.profit > 0"
-            [class.text-accent-error]="row.profit < 0"
+            [class]="signTone(row.profit)"
           >
             {{ row.profit | fineGram: true }} {{ t('sale.hasShort') }}
           </span>

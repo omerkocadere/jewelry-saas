@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Valuables;
+
 namespace KuyumSmart.Domain.Sales;
 
 /// <summary>
@@ -98,7 +100,7 @@ public readonly record struct SaleProfitTotals(
     /// comment explaining that positive meant bad. A number that has to be defended twice is the
     /// wrong number.
     /// </remarks>
-    public decimal TargetVariance => ItemProfit - (Target - Cost);
+    public decimal TargetVariance => SaleProfitMath.TargetVariance(Cost, Target, ItemProfit);
 
     /// <summary>Folds the lines. Null contributions are skipped, and counted.</summary>
     public static SaleProfitTotals Of(
@@ -131,9 +133,10 @@ public readonly record struct SaleProfitTotals(
 /// <summary>The one conversion every profit figure in the module goes through.</summary>
 /// <remarks>
 /// <b>Three decimals, and one place that decides so.</b> Every fine-gram figure in the app is rounded
-/// to three (<c>ValuationMath.FineGramsOf</c>, <c>SaleDocument.PureGoldOut</c>); a division scattered
-/// across four entities would eventually round in four ways and the fiş would stop adding up against
-/// its own report.
+/// to three; a division scattered across four entities would eventually round in four ways and the fiş
+/// would stop adding up against its own report. That one place is
+/// <see cref="ValuationMath.FineGramsOf"/> — this type adds the nullable lift the sale module needs
+/// and nothing else.
 /// </remarks>
 public static class SaleProfitMath
 {
@@ -141,8 +144,26 @@ public static class SaleProfitMath
     /// <paramref name="money"/> expressed in grams of fine gold at <paramref name="pureGoldRate"/>.
     /// </summary>
     /// <returns><c>null</c> when either side is unknown, or the rate is not usable.</returns>
+    /// <remarks>
+    /// The null arm is the whole reason this wrapper exists: a feed outage leaves a sale with no rate,
+    /// and a profit figure that is <i>unknown</i> must not arrive as a zero that reads as "broke even".
+    /// </remarks>
     public static decimal? InPureGold(decimal? money, decimal? pureGoldRate) =>
-        money is { } amount && pureGoldRate is > 0m and { } rate
-            ? Math.Round(amount / rate, 3, MidpointRounding.AwayFromZero)
-            : null;
+        money is { } amount && pureGoldRate is > 0m and { } rate ? ValuationMath.FineGramsOf(amount, rate) : null;
+
+    /// <summary>What a label was set to earn: <c>Target − Cost</c>.</summary>
+    public static decimal TargetProfit(decimal cost, decimal target) => target - cost;
+
+    /// <summary>
+    /// What was actually earned, against what the label planned: <c>profit − TargetProfit</c>.
+    /// </summary>
+    /// <remarks>
+    /// <b>Negative is worse, and every screen colours it by that one rule.</b> The sign was inverted
+    /// once, and a discounted fiş read as a cheerful <c>+0,067</c> until each screen printing it grew
+    /// its own comment saying positive meant bad. One function decides it now — the document total,
+    /// the profit report and a sold piece's outcome all subtract in the same direction, or the same
+    /// figure disagrees with itself across three screens.
+    /// </remarks>
+    public static decimal TargetVariance(decimal cost, decimal target, decimal profit) =>
+        profit - TargetProfit(cost, target);
 }

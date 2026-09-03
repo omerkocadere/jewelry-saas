@@ -12,13 +12,13 @@
         [locale]="locale"
         [inputId]="idPrefix() + 'Quantity'"
         [formField]="quantity()"
-        [mode]="quantityMode()"
-        [currency]="quantityCurrency() ?? currency()"
+        [mode]="quantityInput.mode()"
+        [currency]="quantityInput.currency() ?? currency()"
         currencyDisplay="narrowSymbol"
-        [minFractionDigits]="quantityFractionDigits()"
-        [maxFractionDigits]="quantityFractionDigits()"
+        [minFractionDigits]="quantityInput.fractionDigits()"
+        [maxFractionDigits]="quantityInput.fractionDigits()"
         [min]="0"
-        [suffix]="quantitySuffix()"
+        [suffix]="quantityInput.suffix()"
         fluid
       />
       <label [for]="idPrefix() + 'Quantity'">{{ t('vault.quantity') }}</label>

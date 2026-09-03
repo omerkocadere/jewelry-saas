@@ -1,29 +1,10 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('sale.listTitle')" [subtitle]="t('sale.listSubtitle')">
     <ng-template #actions>
-      <app-guide-drawer [title]="t('saleList.guide.title')">
-        <p class="text-color font-medium">{{ t('saleList.guide.intro') }}</p>
-
-        <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('saleList.guide.twoSidesTitle') }}</h3>
-          <p class="text-muted-color">{{ t('saleList.guide.twoSidesBody') }}</p>
-        </section>
-
-        <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('saleList.guide.statusTitle') }}</h3>
-          <p class="text-muted-color">{{ t('saleList.guide.statusBody') }}</p>
-        </section>
-
-        <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('saleList.guide.filterTitle') }}</h3>
-          <p class="text-muted-color">{{ t('saleList.guide.filterBody') }}</p>
-        </section>
-
-        <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('saleList.guide.exportTitle') }}</h3>
-          <p class="text-muted-color">{{ t('saleList.guide.exportBody') }}</p>
-        </section>
-      </app-guide-drawer>
+      <app-guide-drawer
+        key="saleList.guide"
+        [sections]="['twoSides', 'status', 'filter', 'export']"
+      />
 
       <app-export-button
         [exportFn]="exportFn"

@@ -181,7 +181,14 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         // After the lines are priced and before anything is written: the check needs the shop's own
         // figures, and those are what building a line works out.
-        var policy = CheckPrices(items, tenders, pureGoldRate, await SellerLatitudeAsync(cancellationToken), request.AcceptLoss);
+        var policy = CheckPrices(
+            items,
+            tenders,
+            pureGoldRate,
+            request.Currency,
+            await SellerLatitudeAsync(cancellationToken),
+            request.AcceptLoss
+        );
         if (policy.IsFailure)
             return Result.Failure<SaleWriteResult>(policy.Error);
 
@@ -625,6 +632,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         List<SaleDocumentItem> items,
         List<SaleDocumentTender> tenders,
         decimal? pureGoldRate,
+        DisplayCurrency currency,
         decimal latitudePercent,
         bool acceptLoss
     )
@@ -635,7 +643,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         foreach (var item in items)
         {
-            var verdict = SalePolicy.ForSale(
+            var ruling = SalePolicy.ForSale(
                 item.LineTotal,
                 label: InMoney(item.TargetPureGoldGrams),
                 cost: InMoney(item.CostPureGoldGrams),
@@ -643,13 +651,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 isOwner
             );
 
-            if (Refuse(verdict, acceptLoss) is { } error)
+            if (Refuse(ruling, acceptLoss, currency, SaleErrors.PriceBelowSellerFloor) is { } error)
                 return Result.Failure(error);
         }
 
         foreach (var tender in tenders)
         {
-            var verdict = SalePolicy.ForPurchase(
+            var ruling = SalePolicy.ForPurchase(
                 tender.LineAmount,
                 standard: tender.StandardAmount,
                 // Only metal has a melt value to be capped at. A coin is worth its quote and a
@@ -661,19 +669,31 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 isOwner
             );
 
-            if (Refuse(verdict, acceptLoss) is { } error)
+            if (Refuse(ruling, acceptLoss, currency, SaleErrors.PriceAboveSellerCeiling) is { } error)
                 return Result.Failure(error);
         }
 
         return Result.Success();
     }
 
-    /// <summary>The error a verdict earns, or <c>null</c> when the line may stand.</summary>
-    private static Error? Refuse(PriceVerdict verdict, bool acceptLoss) =>
-        verdict switch
+    /// <summary>The error a ruling earns, or <c>null</c> when the line may stand.</summary>
+    /// <param name="named">
+    /// Builds the refusal that quotes the limit — a floor for a sale, a ceiling for a purchase. Used
+    /// only when <see cref="PriceRuling.Limit"/> is set; the policy withholds it whenever the binding
+    /// line was the cost, so this never has a confidential figure to print.
+    /// </param>
+    private static Error? Refuse(
+        PriceRuling ruling,
+        bool acceptLoss,
+        DisplayCurrency currency,
+        Func<decimal, string, Error> named
+    ) =>
+        ruling switch
         {
-            PriceVerdict.Refused => SaleErrors.PriceOutsideSellerLatitude,
-            PriceVerdict.NeedsConfirmation when !acceptLoss => SaleErrors.PriceBelowCostNeedsConfirmation,
+            { Verdict: PriceVerdict.Refused, Limit: { } limit } => named(limit, currency.ToString()),
+            { Verdict: PriceVerdict.Refused } => SaleErrors.PriceOutsideSellerLatitude,
+            { Verdict: PriceVerdict.NeedsConfirmation } when !acceptLoss =>
+                SaleErrors.PriceBelowCostNeedsConfirmation,
             _ => null,
         };
 

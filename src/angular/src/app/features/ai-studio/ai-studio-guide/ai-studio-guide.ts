@@ -1,35 +1,45 @@
-import { Component, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { injectT } from '@core/i18n';
-import { CLOSE_BUTTON_PROPS, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
-import { DrawerModule } from 'primeng/drawer';
+import { GuideDrawer } from '@shared/ui';
 
 /**
- * The "?" help drawer of the create page — a compact, always-reachable guide instead of an onboarding tour
- * (tours interrupt and get skipped; a drawer is read on demand and never blocks work). Pure presentation; all
- * copy lives in i18n.
+ * How to photograph a piece so the render keeps it — the create page's guide.
  *
- * <para>The "how it works" section is deliberately gone: three steps that restate the three visible controls
- * on the page behind them earned nothing, and every line it occupied pushed the shooting advice — the only
- * part a jeweler cannot work out by looking — below the fold.</para>
+ * <p><b>Content only.</b> The drawer itself is {@link GuideDrawer}: this screen arrived at that shape
+ * first and then kept its own copy of it — the same `position`, `blockScroll`, `styleClass`, close
+ * icon, scroll blocker and back-button handling, written twice. Twelve screens got the shared shell
+ * and this one got a clone, so the next drawer-width or back-button fix would have landed on twelve of
+ * thirteen. The words stay here; the box does not.</p>
  *
- * <para>Order is by how much each one moves the output. Angle leads because it is the only one the jeweler
- * has to DECIDE rather than merely do well: both angle clauses in <c>DirectionComposer</c> anchor every frame
- * to the piece's own photograph and forbid inventing geometry it does not show, so the shot angle IS the
- * output angle for every render and every variation. Permanence is not what makes it first — the intro states
- * once that nothing about the piece is recoverable downstream, and repeating that per section is the patch
- * this ordering exists instead of.</para>
+ * <p><b>Its topics are projected rather than listed.</b> `GuideDrawer`'s `sections` input renders a
+ * heading and a paragraph, which is what a guide about a *figure* needs. These are shooting
+ * instructions: each is a short list, and the last one carries a link. Projecting them keeps the
+ * drawer's abstraction honest instead of widening it until it can express anything.</p>
+ *
+ * <p><b>The trigger is labelled, and that is the point.</b> A "?" is found by whoever goes looking;
+ * this is advice a jeweler does not know they need until their silver comes back blown out. See
+ * `GuideDrawer.label`.</p>
+ *
+ * <para>The "how it works" section is deliberately gone: three steps that restate the three visible
+ * controls on the page behind them earned nothing, and every line it occupied pushed the shooting
+ * advice — the only part a jeweler cannot work out by looking — below the fold.</para>
+ *
+ * <para>Order is by how much each one moves the output. Angle leads because it is the only one the
+ * jeweler has to DECIDE rather than merely do well: both angle clauses in <c>DirectionComposer</c>
+ * anchor every frame to the piece's own photograph and forbid inventing geometry it does not show, so
+ * the shot angle IS the output angle for every render and every variation. Permanence is not what
+ * makes it first — the intro states once that nothing about the piece is recoverable downstream, and
+ * repeating that per section is the patch this ordering exists instead of.</para>
  */
 @Component({
   selector: 'app-ai-studio-guide',
-  imports: [DrawerModule, DrawerScrollBlocker, RouterLink],
+  imports: [GuideDrawer, RouterLink],
   templateUrl: './ai-studio-guide.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AiStudioGuide {
-  protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
-
-  /** Two-way visibility — the host's "?" header button opens it. */
-  readonly visible = model(false);
+  protected readonly t = injectT();
 
   /**
    * Whether to show the way to the credit page at all.
@@ -39,12 +49,6 @@ export class AiStudioGuide {
    * a question this drawer cannot see the inputs for.
    */
   readonly canOpenCreditPage = input.required<boolean>();
-  protected readonly t = injectT();
-
-  constructor() {
-    // Back closes this drawer — see {@link injectModalHistory}.
-    injectModalHistory(this.visible);
-  }
 
   // Deliberately NOT a per-type prescription list. An earlier version named a shot angle for rings, necklaces,
   // earrings and bracelets, which reads as "any other angle is wrong" — and that is false: a ring shot upright

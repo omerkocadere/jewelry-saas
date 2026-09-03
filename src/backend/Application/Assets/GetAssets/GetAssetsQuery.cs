@@ -68,26 +68,7 @@ internal sealed class GetAssetsQueryHandler(
         // balances and it is still the shop's — a transfer is an envelope somebody is carrying across
         // the shop, not a sale. Attributed to the SOURCE drawer: both where it left from, and the only
         // end a store filter or a seller's assignment can place it at.
-        var carried = await context
-            .VaultTransfers.AsNoTracking()
-            .Where(t => t.Status == VaultTransferStatus.Pending && reachableVaults.Contains(t.SourceVaultId))
-            .SelectMany(t => t.Items)
-            .GroupBy(i => new
-            {
-                i.Kind,
-                i.Currency,
-                i.Purity,
-                i.GoldCoinId,
-            })
-            .Select(g => new
-            {
-                g.Key.Kind,
-                g.Key.Currency,
-                g.Key.Purity,
-                g.Key.GoldCoinId,
-                Quantity = g.Sum(i => i.Quantity),
-            })
-            .ToListAsync(cancellationToken);
+        var carried = await InTransitTransfers.ReadAsync(context, reachableVaults, cancellationToken);
 
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe.
         var coins = await coinCatalog.AllAsync(cancellationToken);
@@ -98,41 +79,49 @@ internal sealed class GetAssetsQueryHandler(
             .WhereIf(!shelfVisible, _ => false)
             .WhereIf(scope, p => p.StoreId == scope!.Value);
 
+        // One pass over the shelves, not two. The hallmark rows and the "how many pieces could not be
+        // weighed" line are the same GROUP BY with different aggregates over it, and this screen is
+        // deliberately uncached (see AssetsDto) — so a second scan of every active product was paid on
+        // every open, by every role.
+        //
         // Grouped in SQL and multiplied in memory: the fineness table is a dictionary EF cannot
         // translate. Same split, same reason, as GetTenantReportQuery.
-        var shelf = await stock
-            .Where(p =>
-                p.PricingMode == PricingMode.GramBased
-                && p.MetalType != null
-                && p.Purity != null
-                && p.NetWeight != null
-            )
+        //
+        // Grouped over ALL stock rather than the weighable subset, so the pieces no row can hold — a
+        // fixed-cost watch, a chain with no ayar on file — are counted here too. They hold real metal
+        // and contribute none of it, so they are counted rather than dropped: every total on the screen
+        // is short by whatever they carry and nothing else would say so.
+        var groups = await stock
             .GroupBy(p => new { p.MetalType, p.Purity })
             .Select(g => new
             {
-                Metal = g.Key.MetalType!.Value,
-                Purity = g.Key.Purity!.Value,
-                ProductCount = g.Count(),
-                NetWeightGrams = g.Sum(p => p.NetWeight!.Value),
+                g.Key.MetalType,
+                g.Key.Purity,
+                Total = g.Count(),
+                // A conditional aggregate rather than a filtered query: SUM/COUNT over CASE, which is
+                // one scan for both answers.
+                Weighable = g.Count(p =>
+                    p.PricingMode == PricingMode.GramBased
+                    && p.MetalType != null
+                    && p.Purity != null
+                    && p.NetWeight != null
+                ),
+                NetWeightGrams = g.Sum(p =>
+                    p.PricingMode == PricingMode.GramBased
+                        && p.MetalType != null
+                        && p.Purity != null
+                        && p.NetWeight != null
+                        ? p.NetWeight!.Value
+                        : 0m
+                ),
             })
             .ToListAsync(cancellationToken);
 
-        // The pieces no row can hold: a fixed-cost watch, a chain with no ayar on file. They hold real
-        // metal and contribute none of it, so they are counted rather than dropped — every total above
-        // is short by whatever they carry and nothing else on the screen would say so.
-        var counts = await stock
-            .GroupBy(_ => 1)
-            .Select(g => new
-            {
-                Total = g.Count(),
-                Uncounted = g.Count(p =>
-                    p.PricingMode != PricingMode.GramBased
-                    || p.MetalType == null
-                    || p.Purity == null
-                    || p.NetWeight == null
-                ),
-            })
-            .FirstOrDefaultAsync(cancellationToken);
+        // `Weighable > 0` is what makes the two `!.Value` reads safe: a group with a weighable row in
+        // it has a hallmark and a metal by definition of the count above.
+        var shelf = groups.Where(g => g.Weighable > 0).ToList();
+        var total = groups.Sum(g => g.Total);
+        var uncounted = total - groups.Sum(g => g.Weighable);
 
         return Result.Success(
             AssetFold.Of(
@@ -140,11 +129,18 @@ internal sealed class GetAssetsQueryHandler(
                 // which branch it is showing, and it is theirs whatever the request said.
                 scope,
                 balances,
-                [.. carried.Select(c => (ValuableRef.From(c.Kind, c.Currency, c.Purity, c.GoldCoinId), c.Quantity))],
+                [.. carried.Select(c => (c.Asset, c.Quantity))],
                 coins,
-                [.. shelf.Select(g => new ShelfGroup(g.Metal, g.Purity, g.ProductCount, g.NetWeightGrams))],
-                counts?.Uncounted ?? 0,
-                counts?.Total ?? 0
+                [
+                    .. shelf.Select(g => new ShelfGroup(
+                        g.MetalType!.Value,
+                        g.Purity!.Value,
+                        g.Weighable,
+                        g.NetWeightGrams
+                    )),
+                ],
+                uncounted,
+                total
             )
         );
     }

@@ -206,15 +206,17 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// Money to grams of fine gold, at the module's own three decimals.
+    /// Money to grams of fine gold.
     /// </summary>
     /// <remarks>
     /// Public because <c>VaultPosting</c> converts the shop's standard value with it before handing
     /// the seal back. Two roundings of the same kind of figure, done two ways, is how a drawer's cost
-    /// basis comes to disagree with the movement that set it.
+    /// basis comes to disagree with the movement that set it — so this defers to
+    /// <see cref="ValuationMath.FineGramsOf"/> rather than repeating its arithmetic. Callers guard the
+    /// rate before reaching here; <see cref="ValuationMath.FineGramsOf"/> throws if one forgets.
     /// </remarks>
     public static decimal InPureGold(decimal amount, decimal pureGoldRate) =>
-        Math.Round(amount / pureGoldRate, 3, MidpointRounding.AwayFromZero);
+        ValuationMath.FineGramsOf(amount, pureGoldRate);
 
     /// <summary>
     /// The type's own direction, falling back to <paramref name="direction"/> for the one type that

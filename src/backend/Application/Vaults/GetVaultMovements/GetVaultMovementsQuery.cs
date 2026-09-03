@@ -85,10 +85,7 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
             .WhereIf(request.MovementType, m => m.MovementType == request.MovementType!.Value)
             .WhereIf(request.From, m => m.OccurredAt >= request.From!.Value)
             .WhereIf(toExclusive, m => m.OccurredAt < toExclusive!.Value)
-            .WhereIf(asset?.Kind, m => m.Kind == asset!.Kind)
-            .WhereIf(asset?.Currency, m => m.Currency == asset!.Currency)
-            .WhereIf(asset?.Purity, m => m.Purity == asset!.Purity)
-            .WhereIf(asset?.GoldCoinId, m => m.GoldCoinId == asset!.GoldCoinId)
+            .WhereIf(asset is not null, ValuableFilters.Movement(asset))
             .OrderByDescending(m => m.OccurredAt)
             .ThenByDescending(m => m.Id)
             .Select(m => new VaultMovementDto(
@@ -162,6 +159,11 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
                 : await context
                     .SaleDocuments.AsNoTracking()
                     .Where(d => saleIds.Contains(d.Id))
+                    // Projected, not materialised: ToDictionaryAsync's selectors are Func rather than
+                    // Expression, so without this Select the whole SaleDocument row — every profit
+                    // column, Notes, RowVersion — comes off the wire to read one string, on every page
+                    // of the drawer's history.
+                    .Select(d => new { d.Id, d.DocumentNo })
                     .ToDictionaryAsync(d => d.Id, d => d.DocumentNo, cancellationToken);
 
         // The drawer at the other end, named from this drawer's point of view. A transfer has no
@@ -260,13 +262,8 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
 
         var current = await context
             .VaultBalances.AsNoTracking()
-            .Where(b =>
-                b.VaultId == vaultId
-                && b.Kind == asset.Kind
-                && b.Currency == asset.Currency
-                && b.Purity == asset.Purity
-                && b.GoldCoinId == asset.GoldCoinId
-            )
+            .Where(b => b.VaultId == vaultId)
+            .Where(ValuableFilters.Balance(asset))
             .Select(b => (decimal?)b.Quantity)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -278,13 +275,8 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
 
         var newerThanPage = await context
             .VaultMovements.AsNoTracking()
-            .Where(m =>
-                m.VaultId == vaultId
-                && m.Kind == asset.Kind
-                && m.Currency == asset.Currency
-                && m.Purity == asset.Purity
-                && m.GoldCoinId == asset.GoldCoinId
-            )
+            .Where(m => m.VaultId == vaultId)
+            .Where(ValuableFilters.Movement(asset))
             .Where(m => m.OccurredAt > first.OccurredAt || (m.OccurredAt == first.OccurredAt && m.Id > first.Id))
             .SumAsync(m => m.Quantity, cancellationToken);
 

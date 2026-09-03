@@ -1,35 +1,10 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('assets.title')" [subtitle]="t('assets.subtitle')">
     <ng-template #actions>
-      <app-guide-drawer [title]="t('assets.guide.title')">
-        <p class="text-color font-medium">{{ t('assets.guide.intro') }}</p>
-
-        <!-- The one thing a reader will look for and not find, answered before they hunt. -->
-        <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('assets.guide.noCostTitle') }}</h3>
-          <p class="text-muted-color">{{ t('assets.guide.noCostBody') }}</p>
-        </section>
-
-        <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('assets.guide.sectionsTitle') }}</h3>
-          <p class="text-muted-color">{{ t('assets.guide.sectionsBody') }}</p>
-        </section>
-
-        <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('assets.guide.transitTitle') }}</h3>
-          <p class="text-muted-color">{{ t('assets.guide.transitBody') }}</p>
-        </section>
-
-        <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('assets.guide.notSummedTitle') }}</h3>
-          <p class="text-muted-color">{{ t('assets.guide.notSummedBody') }}</p>
-        </section>
-
-        <section>
-          <h3 class="text-color mb-1 font-semibold">{{ t('assets.guide.storeTitle') }}</h3>
-          <p class="text-muted-color">{{ t('assets.guide.storeBody') }}</p>
-        </section>
-      </app-guide-drawer>
+      <app-guide-drawer
+        key="assets.guide"
+        [sections]="['noCost', 'sections', 'transit', 'notSummed', 'store']"
+      />
     </ng-template>
   </app-page-header>
 

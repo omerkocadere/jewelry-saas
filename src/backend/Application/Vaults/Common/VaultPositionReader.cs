@@ -28,6 +28,12 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
         var anchors = await LatestAnchorsAsync(cancellationToken);
         var movements = await MovementsAsync(vaultIds, ledger.Keys, anchors, cancellationToken);
 
+        // Indexed once rather than rescanned per valuable. The replay below runs for every asset the
+        // shop holds, and filtering the flat list inside it walked the whole ledger each time —
+        // assets × movements record comparisons, which for a year of history and a couple of dozen
+        // valuables is over a million. ValuableRef is a record, so it hashes.
+        var byAsset = movements.ToLookup(m => m.Asset, m => m.Entry);
+
         return
         [
             .. ledger
@@ -44,9 +50,7 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
 
                     var replayed = VaultPositionMath.Replay(
                         opening,
-                        movements
-                            .Where(m => m.Asset == asset && (anchor is null || m.Entry.OccurredAt > anchor.EffectiveAt))
-                            .Select(m => m.Entry)
+                        byAsset[asset].Where(entry => anchor is null || entry.OccurredAt > anchor.EffectiveAt)
                     );
 
                     return new AssetPosition(asset, replayed, ledger.GetValueOrDefault(asset), anchor);
@@ -102,32 +106,12 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
     /// </remarks>
     private async Task AddInTransitAsync(Dictionary<ValuableRef, decimal> ledger, CancellationToken cancellationToken)
     {
-        var rows = await context
-            .VaultTransfers.AsNoTracking()
-            .Where(t => t.Status == VaultTransferStatus.Pending)
-            .SelectMany(t => t.Items)
-            .GroupBy(i => new
-            {
-                i.Kind,
-                i.Currency,
-                i.Purity,
-                i.GoldCoinId,
-            })
-            .Select(g => new
-            {
-                g.Key.Kind,
-                g.Key.Currency,
-                g.Key.Purity,
-                g.Key.GoldCoinId,
-                Quantity = g.Sum(i => i.Quantity),
-            })
-            .ToListAsync(cancellationToken);
+        // Every drawer: cost belongs to the shop, so a transfer between two of its own counters is not
+        // trade and neither end may be left out.
+        var rows = await InTransitTransfers.ReadAsync(context, sourceVaults: null, cancellationToken);
 
         foreach (var row in rows)
-        {
-            var asset = ValuableRef.From(row.Kind, row.Currency, row.Purity, row.GoldCoinId);
-            ledger[asset] = ledger.GetValueOrDefault(asset) + row.Quantity;
-        }
+            ledger[row.Asset] = ledger.GetValueOrDefault(row.Asset) + row.Quantity;
     }
 
     /// <summary>

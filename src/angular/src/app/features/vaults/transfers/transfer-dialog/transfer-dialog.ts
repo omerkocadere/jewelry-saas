@@ -32,17 +32,14 @@ import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import {
+  injectQuantityInput,
   isSameValuable,
   needsCoin,
-  quantityCurrency,
-  quantityDigits,
-  quantitySuffixKey,
   type ValuableRef,
   ValuableNamer,
   valuableRefOf,
 } from '@shared/valuables/valuable';
 import { vaultOptionLabel } from '@shared/valuables/vault-option';
-import type { InputNumberMode } from 'primeng/types/inputnumber';
 
 /**
  * A line the seller has added, beside the labels the list shows it under.
@@ -143,27 +140,13 @@ export class TransferDialog {
   });
 
   /**
-   * Currency mode for money, a plain number for anything weighed or counted.
+   * Everything the quantity box needs — currency mode for money, a plain number for anything weighed
+   * or counted.
    *
-   * The rule is {@link quantityCurrency}'s, shared with the sale dialog, because a drawer entry and
-   * a sale line are the same box asking the same question about the same substance.
+   * Shared with the sale dialog, because a drawer entry and a sale line are the same box asking the
+   * same question about the same substance.
    */
-  protected readonly quantityCurrency = computed(() =>
-    quantityCurrency(this.kind(), this.draft().currency),
-  );
-
-  protected readonly quantityMode = computed<InputNumberMode>(() =>
-    this.quantityCurrency() !== null ? 'currency' : 'decimal',
-  );
-
-  /** Empty for money, which prints its own symbol. */
-  protected readonly quantitySuffix = computed(() => {
-    const key = quantitySuffixKey(this.kind());
-
-    return key === null ? '' : ` ${this.t(key)}`;
-  });
-
-  protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));
+  protected readonly quantityInput = injectQuantityInput(this.kind, () => this.draft().currency);
 
   /** Set when "ekle" is tapped with a valuable already on the list. */
   protected readonly addError = signal<string | null>(null);

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import type { ProductDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FineGramPipe, SettlementPipe } from '@shared/money';
+import { FineGramPipe, SettlementPipe, signToneClass } from '@shared/money';
 import { Explain, UserName } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 
@@ -31,6 +31,9 @@ import { ButtonDirective } from 'primeng/button';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductSaleOutcome {
+  /** Positive is better — the ordinary rule, and the inverse of a balance's colouring. */
+  protected readonly signTone = signToneClass;
+
   protected readonly t = injectT();
 
   readonly product = input.required<ProductDto>();

@@ -76,11 +76,4 @@ public sealed record ProfitDayDto(DateOnly Day, int DocumentCount, decimal ItemP
 /// The name as snapshotted on the document, never joined. A seller who leaves and a product that is
 /// trashed both have to keep reading correctly.
 /// </param>
-public sealed record ProfitRankRowDto(
-    int? Id,
-    string Label,
-    int SaleCount,
-    decimal Cost,
-    decimal Realized,
-    decimal Profit
-);
+public sealed record ProfitRankRowDto(int? Id, string Label, int SaleCount, decimal Profit);

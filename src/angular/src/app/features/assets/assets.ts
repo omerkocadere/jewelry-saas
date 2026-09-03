@@ -16,7 +16,7 @@ import { GoldCoinCatalog } from '@shared/valuables/valuable';
 import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { ShelfAssets } from './shelf-assets/shelf-assets';
-import { VaultAssets } from './vault-assets/vault-assets';
+import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
 
 /**
  * ⭐ "Dükkânda toplam kaç gram altınım var" — the question no screen could answer.
@@ -113,13 +113,7 @@ export class Assets {
   protected readonly isEmpty = computed(() => {
     const assets = this.assets();
 
-    return (
-      assets !== null &&
-      assets.vault.rows.length === 0 &&
-      assets.vault.inTransit.length === 0 &&
-      assets.vault.cash.length === 0 &&
-      assets.shelf.rows.length === 0
-    );
+    return assets !== null && vaultIsEmpty(assets.vault) && assets.shelf.rows.length === 0;
   });
 
   protected reload(): void {

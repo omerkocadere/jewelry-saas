@@ -101,9 +101,7 @@
             <p
               data-print="hide"
               class="text-sm font-medium tabular-nums"
-              [class.text-accent-success]="row.profit > 0"
-              [class.text-muted-color]="row.profit === 0"
-              [class.text-accent-error]="row.profit < 0"
+              [class]="signTone(row.profit)"
             >
               {{ row.profit | fineGram: true }} {{ t('sale.hasShort') }}
             </p>
@@ -170,9 +168,7 @@
         <p
           data-print="hide"
           class="text-sm font-medium tabular-nums"
-          [class.text-accent-success]="profit()! > 0"
-          [class.text-muted-color]="profit() === 0"
-          [class.text-accent-error]="profit()! < 0"
+          [class]="signTone(profit())"
         >
           {{ profit() | fineGram: true }} {{ t('sale.hasShort') }}
         </p>

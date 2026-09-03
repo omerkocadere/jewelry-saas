@@ -10,7 +10,7 @@ import {
 import type { SaleDocumentDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { Explain } from '@shared/ui';
-import { FineGramPipe, SettlementPipe } from '@shared/money';
+import { FineGramPipe, SettlementPipe, signToneClass } from '@shared/money';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { Tag } from 'primeng/tag';
 import { toMovementRows, type MovementDirection } from '../movement-rows';
@@ -41,6 +41,9 @@ import { toMovementRows, type MovementDirection } from '../movement-rows';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SaleMovements {
+  /** Positive is better — the ordinary rule, and the inverse of a balance's colouring. */
+  protected readonly signTone = signToneClass;
+
   private readonly locale = inject(LOCALE_ID);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();

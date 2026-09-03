@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { ProfitRankRowDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FineGramPipe } from '@shared/money';
+import { FineGramPipe, signToneClass } from '@shared/money';
 import { EmptyState } from '@shared/ui';
 
 /**
@@ -19,6 +19,9 @@ import { EmptyState } from '@shared/ui';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfitRankList {
+  /** Positive is better — the ordinary rule, and the inverse of a balance's colouring. */
+  protected readonly signTone = signToneClass;
+
   protected readonly t = injectT();
 
   readonly title = input.required<string>();

@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Sales;
+
 namespace KuyumSmart.Application.Products.Common;
 
 /// <summary>
@@ -34,6 +36,6 @@ public sealed record ProductSaleOutcomeDto(
 {
     public decimal? TargetVariance =>
         TargetPureGoldGrams is { } target && CostPureGoldGrams is { } cost && ProfitPureGoldGrams is { } profit
-            ? profit - (target - cost)
+            ? SaleProfitMath.TargetVariance(cost, target, profit)
             : null;
 }

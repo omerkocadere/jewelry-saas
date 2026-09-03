@@ -13,6 +13,28 @@ public enum PriceVerdict
     Refused = 2,
 }
 
+/// <summary>A verdict, and the line the price was measured against.</summary>
+/// <param name="Limit">
+/// The figure to quote back at the counter, or <c>null</c> to refuse without one.
+///
+/// <para><b>Never the cost, and that is the whole reason this is nullable.</b> Both refusals below
+/// have two lines to trip over, and only one of them is the seller's own: the latitude line is
+/// <c>label × (1 − latitude)</c>, which the POS already prints and the counter can work out from what
+/// is on its own screen — naming it discloses nothing. The other is the cost, and naming <i>that</i>
+/// hands a seller the single number the whole redaction exists to withhold. So the limit travels only
+/// when the seller's own line is the binding one; below the cost, the answer is silence.</para>
+///
+/// <para><b>Why quote it at all.</b> The shop's floor moves with the metal, because the margin it
+/// protects is measured in metal — so a piece scanned at one gold price and rung up at another has a
+/// floor the counter's screen no longer matches. That is the screen being a snapshot rather than the
+/// server being wrong, and the seller should not have to guess the difference by retyping.</para>
+/// </param>
+public readonly record struct PriceRuling(PriceVerdict Verdict, decimal? Limit)
+{
+    /// <summary>Inside every limit. Nothing to say and nothing to quote.</summary>
+    public static PriceRuling Allowed => new(PriceVerdict.Allowed, null);
+}
+
 /// <summary>
 /// Two lines on every price, and who may cross which.
 /// </summary>
@@ -47,7 +69,7 @@ public static class SalePolicy
     /// <param name="cost">What the piece cost the shop, same money. <c>null</c> when uncosted.</param>
     /// <param name="latitudePercent">How far under the label staff may go.</param>
     /// <param name="isOwner">True for <c>IsAnyAdmin</c>. An owner is bound by the red line alone.</param>
-    public static PriceVerdict ForSale(
+    public static PriceRuling ForSale(
         decimal agreed,
         decimal? label,
         decimal? cost,
@@ -55,13 +77,25 @@ public static class SalePolicy
         bool isOwner
     )
     {
-        if (cost is { } floor && agreed < floor)
-            return isOwner ? PriceVerdict.NeedsConfirmation : PriceVerdict.Refused;
+        // The seller's own line, worked out first because both refusals below have to know whether it
+        // is the binding one. An owner has none — they answer to the red line alone.
+        var floor = !isOwner && label is { } asking ? FloorUnder(asking, latitudePercent) : (decimal?)null;
 
-        if (!isOwner && label is { } asking && agreed < FloorUnder(asking, latitudePercent))
-            return PriceVerdict.Refused;
+        if (cost is { } red && agreed < red)
+        {
+            if (isOwner)
+                return new(PriceVerdict.NeedsConfirmation, null);
 
-        return PriceVerdict.Allowed;
+            // Below the cost, the higher of the two lines is what actually binds. Quote it only when
+            // that is the latitude floor; when the cost is higher, the figure to quote would be the
+            // cost, and a comparison against `null` is false, so an unpriced line stays silent too.
+            return new(PriceVerdict.Refused, floor >= red ? floor : null);
+        }
+
+        if (floor is { } yellow && agreed < yellow)
+            return new(PriceVerdict.Refused, yellow);
+
+        return PriceRuling.Allowed;
     }
 
     /// <summary>
@@ -74,7 +108,7 @@ public static class SalePolicy
     /// a currency, whose worth is a market quote rather than a melt: paying over melt for a çeyrek is
     /// ordinary, and treating melt as a ceiling would refuse every coin the shop buys.
     /// </param>
-    public static PriceVerdict ForPurchase(
+    public static PriceRuling ForPurchase(
         decimal agreed,
         decimal? standard,
         decimal? metalValue,
@@ -82,13 +116,21 @@ public static class SalePolicy
         bool isOwner
     )
     {
-        if (metalValue is { } ceiling && agreed > ceiling)
-            return isOwner ? PriceVerdict.NeedsConfirmation : PriceVerdict.Refused;
+        var ceiling = !isOwner && standard is { } book ? CeilingOver(book, latitudePercent) : (decimal?)null;
 
-        if (!isOwner && standard is { } book && agreed > CeilingOver(book, latitudePercent))
-            return PriceVerdict.Refused;
+        if (metalValue is { } red && agreed > red)
+        {
+            if (isOwner)
+                return new(PriceVerdict.NeedsConfirmation, null);
 
-        return PriceVerdict.Allowed;
+            // Mirrored: buying, the binding line is the LOWER of the two.
+            return new(PriceVerdict.Refused, ceiling <= red ? ceiling : null);
+        }
+
+        if (ceiling is { } yellow && agreed > yellow)
+            return new(PriceVerdict.Refused, yellow);
+
+        return PriceRuling.Allowed;
     }
 
     /// <summary>The least a seller may take for something priced at <paramref name="label"/>.</summary>

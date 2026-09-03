@@ -1,5 +1,5 @@
 import { formatNumber } from '@angular/common';
-import { computed, inject, Injectable, LOCALE_ID } from '@angular/core';
+import { computed, inject, Injectable, LOCALE_ID, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
 import type {
@@ -12,6 +12,7 @@ import type {
 import { injectT } from '@core/i18n';
 import { type CurrencyUnit, formatGrams, formatMoney, isMetalUnit } from '@shared/money';
 import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
+import type { InputNumberMode } from 'primeng/types/inputnumber';
 
 /**
  * The kinds a drawer holds, in the order the sales call listed them — scrap first, because it is
@@ -286,19 +287,10 @@ export function quantityDigits(kind: ValuableKind): number {
 }
 
 /**
- * The i18n key for the unit this kind is counted in — money, pieces, or grams.
- *
- * Beside {@link quantityDigits} and {@link isCountedInPieces} because they answer one question
- * between them, and a control that pairs "adet" with two decimals is the failure they exist to stop.
- */
-export function quantityUnitKey(kind: ValuableKind): string {
-  if (needsCurrency(kind)) return 'valuable.amount';
-
-  return isCountedInPieces(kind) ? 'valuable.pieces' : 'valuable.grams';
-}
-
-/**
  * The unit written after a quantity box, or <c>null</c> when the number already carries its own.
+ *
+ * <p>Beside {@link quantityDigits} and {@link isCountedInPieces} because they answer one question
+ * between them, and a control that pairs "adet" with two decimals is the failure they exist to stop.</p>
  *
  * <p><b>Money gets nothing.</b> A cash box runs in `p-inputnumber`'s currency mode, which prints the
  * symbol where the locale wants it: after the number in tr-TR, before it in en-US. Appending a word
@@ -324,6 +316,50 @@ export function quantityCurrency(
   if (!needsCurrency(kind) || unit === null || isMetalUnit(unit)) return null;
 
   return unit;
+}
+
+/**
+ * The four signals a quantity box needs, derived from the valuable it is counting.
+ *
+ * <p><b>One helper because it is one question.</b> A drawer entry, a transfer line and a sale line
+ * are the same box asking the same thing about the same substance, and all three had a verbatim copy
+ * of these four computeds. The pure rules below were already shared; only the signal wrappers were
+ * pasted, which is the half that silently drifts — the `Intl` guard in {@link quantityCurrency} has
+ * to stay in front of every one of them or a "PureGoldGram" tears down the dialog rather than the
+ * field.</p>
+ *
+ * <p>Call it from a field initialiser: {@link injectT} needs the component's injection context.</p>
+ *
+ * @param kind What is being counted.
+ * @param unit The settlement unit, for the kinds that carry one. Null for anything weighed.
+ */
+export function injectQuantityInput(
+  kind: () => ValuableKind,
+  unit: () => SettlementUnit | null,
+): QuantityInput {
+  const t = injectT();
+  const currency = computed(() => quantityCurrency(kind(), unit()));
+
+  return {
+    currency,
+    mode: computed<InputNumberMode>(() => (currency() !== null ? 'currency' : 'decimal')),
+    suffix: computed(() => {
+      const key = quantitySuffixKey(kind());
+
+      return key === null ? '' : ` ${t(key)}`;
+    }),
+    fractionDigits: computed(() => quantityDigits(kind())),
+  };
+}
+
+/** What {@link injectQuantityInput} hands back — one binding per `p-inputnumber` input. */
+export interface QuantityInput {
+  /** ISO code for currency mode, or null when the quantity is not money. */
+  readonly currency: Signal<CurrencyUnit | null>;
+  readonly mode: Signal<InputNumberMode>;
+  /** The unit written after the number, for the things money has no symbol for. */
+  readonly suffix: Signal<string>;
+  readonly fractionDigits: Signal<number>;
 }
 
 /**

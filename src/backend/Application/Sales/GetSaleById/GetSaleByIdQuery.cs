@@ -51,43 +51,47 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
         // margin behind it — the same rule that already nulls ProfitMargin and Workmanship on a
         // product. Enforced here rather than left to the screen: hiding a column in a template is an
         // honest UI, never a boundary, and this payload is one fetch away in any browser.
-        var showsProfit = currentUser.CanSeeEarnings;
-
+        //
+        // Built in full and then gated, so the whole rule lives in SaleConfidentiality rather than in a
+        // ternary per field.
         return Result.Success(
-            new SaleDocumentDto(
-                document.Id,
-                document.DocumentNo,
-                document.Status,
-                document.OccurredAt,
-                document.StoreId,
-                document.VaultId,
-                vaultName,
-                document.CustomerId,
-                customer?.FullName,
-                customer?.PhoneNumber,
-                document.Currency,
-                document.ItemsTotal,
-                document.TendersTotal,
-                document.CurrentAccountAmount,
-                document.CurrentAccountUnit,
-                document.CurrentAccountUnitAmount,
-                document.CurrentAccountRate,
-                document.PureGoldOut,
-                document.PureGoldIn,
-                showsProfit ? document.PureGoldRate : null,
-                showsProfit ? document.CostPureGold : 0m,
-                showsProfit ? document.TargetPureGold : 0m,
-                showsProfit ? document.RealizedPureGold : 0m,
-                showsProfit ? document.ItemProfitPureGold : 0m,
-                showsProfit ? document.TenderProfitPureGold : 0m,
-                showsProfit ? document.TotalProfitPureGold : 0m,
-                showsProfit ? document.UncostedLineCount : (short)0,
-                document.SellerFullName,
-                document.Notes,
-                document.CancelledAt,
-                document.CancelledByFullName,
-                [.. document.Items.Select(i => ToDto(i, showsProfit))],
-                [.. document.Tenders.Select(t => ToDto(t, bankAccountNames, showsProfit))]
+            SaleConfidentiality.Redact(
+                new SaleDocumentDto(
+                    document.Id,
+                    document.DocumentNo,
+                    document.Status,
+                    document.OccurredAt,
+                    document.StoreId,
+                    document.VaultId,
+                    vaultName,
+                    document.CustomerId,
+                    customer?.FullName,
+                    customer?.PhoneNumber,
+                    document.Currency,
+                    document.ItemsTotal,
+                    document.TendersTotal,
+                    document.CurrentAccountAmount,
+                    document.CurrentAccountUnit,
+                    document.CurrentAccountUnitAmount,
+                    document.CurrentAccountRate,
+                    document.PureGoldOut,
+                    document.PureGoldIn,
+                    document.PureGoldRate,
+                    document.CostPureGold,
+                    document.TargetPureGold,
+                    document.RealizedPureGold,
+                    document.ItemProfitPureGold,
+                    document.TenderProfitPureGold,
+                    document.TotalProfitPureGold,
+                    document.UncostedLineCount,
+                    document.SellerFullName,
+                    document.Notes,
+                    document.CancelledAt,
+                    document.CancelledByFullName,
+                    [.. document.Items.Select(ToDto)],
+                    [.. document.Tenders.Select(t => ToDto(t, bankAccountNames))]
+                ),
+                currentUser.CanSeeEarnings
             )
         );
     }
@@ -108,7 +112,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             .ToDictionaryAsync(a => a.Id, a => a.Name, ct);
     }
 
-    private static SaleItemDto ToDto(SaleDocumentItem item, bool showsProfit) =>
+    private static SaleItemDto ToDto(SaleDocumentItem item) =>
         new(
             item.Id,
             item.ProductId,
@@ -119,18 +123,14 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             item.UnitPrice,
             item.LineTotal,
             item.PureGoldGrams,
-            showsProfit ? item.CostPureGoldGrams : null,
-            showsProfit ? item.TargetPureGoldGrams : null,
-            showsProfit ? item.RealizedPureGoldGrams : null,
-            showsProfit ? item.ProfitPureGoldGrams : null,
+            item.CostPureGoldGrams,
+            item.TargetPureGoldGrams,
+            item.RealizedPureGoldGrams,
+            item.ProfitPureGoldGrams,
             item.Description
         );
 
-    private static SaleTenderDto ToDto(
-        SaleDocumentTender tender,
-        Dictionary<int, string> bankAccountNames,
-        bool showsProfit
-    ) =>
+    private static SaleTenderDto ToDto(SaleDocumentTender tender, Dictionary<int, string> bankAccountNames) =>
         new(
             tender.Id,
             tender.TenderKind,
@@ -141,11 +141,9 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             tender.ChargedAmount,
             tender.NetAmount,
             tender.PureGoldGrams,
-            // The standard value survives the redaction: it is what the seller was shown at the
-            // counter to negotiate against, not a margin. The gain it implies does not.
             tender.StandardAmount,
-            showsProfit ? tender.PureGoldValue : null,
-            showsProfit ? tender.ProfitPureGoldGrams : null,
+            tender.PureGoldValue,
+            tender.ProfitPureGoldGrams,
             tender.RateUsed,
             tender.Instalments,
             tender.CommissionRate,

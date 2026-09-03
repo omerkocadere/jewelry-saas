@@ -93,9 +93,7 @@
         </dt>
         <dd
           class="font-medium tracking-wider tabular-nums"
-          [class.text-accent-success]="figures.profit > 0"
-          [class.text-muted-color]="figures.profit === 0"
-          [class.text-accent-error]="figures.profit < 0"
+          [class]="signTone(figures.profit)"
         >
           {{ figures.profit | fineGram: true }} {{ t('sale.hasShort') }}
         </dd>
@@ -112,9 +110,7 @@
                site was the wrong rule. -->
           <dd
             class="font-medium tracking-wider tabular-nums"
-            [class.text-accent-success]="figures.variance > 0"
-            [class.text-muted-color]="figures.variance === 0"
-            [class.text-accent-error]="figures.variance < 0"
+            [class]="signTone(figures.variance)"
           >
             {{ figures.variance | fineGram: true }} {{ t('sale.hasShort') }}
           </dd>

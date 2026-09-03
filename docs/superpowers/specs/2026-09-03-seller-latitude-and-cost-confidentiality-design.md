@@ -125,14 +125,39 @@ Rehber: payın ne işe yaradığı, `0`'ın ne demek olduğu, ve satıcının ma
 - Sınır aşılırken `Tamamla`'dan **önce** uyarı; veresiye uyarısının kalıbı.
 - Yönetici kırmızı çizgiyi aşarsa `ConfirmDialogHelper` ile onay sorulur.
 
+### Ret, rakamı geri söyler — ama yalnız satıcının kendi çizgisini
+
+Ekrandaki taban bir **anlık görüntü**: `product.price` ürün okutulduğu andaki kurla hesaplanır, sunucu
+ise fişin mühürlediği kuruyla yargılar. Formül aynı, kur farklı. Altın barkod ile fiş arasında
+oynarsa — gram bazlı parçalarda; sabit maliyet ve gümüşte kur sadeleşir — satıcı ekranda okuduğu
+tabana yazıp reddedilebilir. Sunucu haklıdır: pay **metal cinsinden** korunur, o yüzden taban altınla
+hareket etmelidir.
+
+Bu yüzden `SalePolicy` artık `PriceRuling` döner: verdict **ve** karşısında değerlendirildiği çizgi.
+
+- Bağlayan çizgi **satıcının kendi tabanı** ise (`label × (1 − pay)`) rakam mesajda yazılır —
+  `Sale.Price.BelowSellerFloor` / `Sale.Price.AboveSellerCeiling`. Bu bir sızıntı değil: `SellerLimits`
+  aynı sayıyı zaten istemcide hesaplıyor. Eklenen tek şey **güncel** olması.
+- Bağlayan çizgi **maliyet** ise rakam **söylenmez** — eski `Sale.Price.OutsideSellerLatitude` mesajı
+  aynen kalır. Maliyeti yazmak, bu tasarımın gizlemek için var olduğu tek sayıyı vermek olurdu.
+
+Canlı taban (kur oynadıkça ekrandaki rakamın güncellenmesi) **bilerek yapılmadı**: istemcide kur akışı
+yok (kur çubuğu tek seferlik, oto-yenileme yazılıp kapatılmış), ve pazarlık sırasında müşteriye söylenen
+fiyatın ekranda oynaması tezgahta reddin kendisinden kötü.
+
 ## Test
 
 **`SalePolicyTests`** — saf, DB'siz:
 - `AtZeroLatitude_TheStandardIsTheSellerLimit` — payın `0` hali, bu işin var olma sebebi
 - `Latitude_WidensBothDirectionsEqually`
 - `ASellerNeverReachesTheRedLine_BecauseTheLatitudeBindsFirst`
+- `TheSellersOwnFloorIsQuotedBack_BecauseTheCounterCouldAlreadyComputeIt`
+- `UnderTheCost_TheLimitIsWithheld_BecauseNamingItWouldBeNamingTheCost` — sızıntı testi
 - `AnAdminBelowCost_NeedsConfirmationRatherThanRefusal`
 - `BuyingAboveTheMetalContent_IsRefusedForEveryone`
+
+**`SalePriceErrorTests`** — mesajın **kültüre göre** biçimlendiğini sabitler: `11.220,30` (tr) ile
+`11,220.30` (en) arasındaki fark, satıcıya ne alabileceğini söyleyen satırda bin kat demek.
 
 **`ProductConfidentialityTests`** — gizli alanları **tek tek sayar**, böylece DTO'ya yarın eklenen bir
 para alanı unutulursa test düşer.

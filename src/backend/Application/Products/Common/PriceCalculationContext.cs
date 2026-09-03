@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Domain.ExchangeRates;
 
 namespace KuyumSmart.Application.Products.Common;

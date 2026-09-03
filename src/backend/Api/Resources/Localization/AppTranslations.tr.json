@@ -563,6 +563,8 @@
   "AiStudio.Direction.auto.Description": "Ürüne uygun, güvenli otomatik sahne seçimi.",
 
   "Sale.Price.OutsideSellerLatitude": "Bu fiyat yetkin dışında. Yöneticine sor.",
+  "Sale.Price.BelowSellerFloor": "Bu satırda en az {0:N2} {1} alabilirsin.",
+  "Sale.Price.AboveSellerCeiling": "Bu satırda en fazla {0:N2} {1} verebilirsin.",
   "Sale.Price.BelowCostNeedsConfirmation": "Bu satır dükkânın zararına. Devam etmek için onayla.",
   "PropertyName.SellerLatitude": "Pazarlık payı"
 }

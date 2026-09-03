@@ -3,12 +3,10 @@ import { Component, computed, inject, input, numberAttribute, signal } from '@an
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import type {
-  GetMovementsParams,
-  VaultMovementDto,
-  VaultMovementLinkDto,
-  VaultMovementType,
-} from '@core/api/models';
+import type { GetMovementsParams, VaultMovementDto, VaultMovementLinkDto } from '@core/api/models';
+// Value import, not `import type`: Orval emits the enum as a runtime const beside the type, and the
+// filter list is read off it.
+import { VaultMovementType } from '@core/api/models';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
@@ -32,19 +30,15 @@ import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 
-/** Every movement type, in the order the drawer dialog offers them. */
-const MOVEMENT_TYPES: readonly VaultMovementType[] = [
-  'OpeningBalance',
-  'SaleTender',
-  'SaleItemOut',
-  'TransferIn',
-  'TransferOut',
-  'CountAdjustment',
-  'Expense',
-  'Deposit',
-  'Withdrawal',
-  'Reversal',
-];
+/**
+ * Every movement type, in the order the contract declares them.
+ *
+ * <p>Read off the generated enum rather than retyped. A hand-written copy drops a new backend type
+ * silently — no compile error, no test, and the history simply cannot be narrowed to the new rows.
+ * Contrast <c>VALUABLE_KINDS</c>, which is explicit on purpose because it reorders the enum to put
+ * scrap first; nothing reorders these.</p>
+ */
+const MOVEMENT_TYPES: readonly VaultMovementType[] = Object.values(VaultMovementType);
 
 /**
  * ⭐ One drawer's history — and, for a single valuable, why it holds what it holds.

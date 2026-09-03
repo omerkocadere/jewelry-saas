@@ -563,6 +563,8 @@
   "AiStudio.Direction.auto.Description": "Eine sichere automatische Szene, passend zum Produkt gewählt.",
 
   "Sale.Price.OutsideSellerLatitude": "Dieser Preis liegt außerhalb Ihrer Befugnis. Fragen Sie eine Führungskraft.",
+  "Sale.Price.BelowSellerFloor": "Für diese Position dürfen Sie mindestens {0:N2} {1} nehmen.",
+  "Sale.Price.AboveSellerCeiling": "Für diese Position dürfen Sie höchstens {0:N2} {1} zahlen.",
   "Sale.Price.BelowCostNeedsConfirmation": "Diese Zeile ist für das Geschäft ein Verlust. Zum Fortfahren bestätigen.",
   "PropertyName.SellerLatitude": "Verhandlungsspielraum"
 }

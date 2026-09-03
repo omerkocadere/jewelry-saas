@@ -1,5 +1,7 @@
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Products.Common;
 
@@ -95,7 +97,7 @@ public static class ProductEnrichment
     /// <summary>The money cost expressed in has, for the pieces that carry no fine gold of their own.</summary>
     private static decimal? PureGoldFromMoney(ProductBaseDto dto, PriceCalculationContext ctx) =>
         CostOf(dto, ctx) is { } money && ctx.Gold?.Price is > 0m and { } hasRate
-            ? Math.Round(money / hasRate, 3, MidpointRounding.AwayFromZero)
+            ? ValuationMath.FineGramsOf(money, hasRate)
             : null;
 
     /// <summary>The rate this product's pricing mode is denominated against.</summary>

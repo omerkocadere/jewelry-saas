@@ -208,6 +208,30 @@ function itemRow(
 }
 
 /**
+ * A fine-gram figure as the ladder prints it: the number, then the unit.
+ *
+ * Module-level rather than a closure inside each basis builder — it is the formatter for every rung
+ * of the earnings ladder, and the ladder is what this file is for.
+ */
+function has(value: number, context: MovementRowContext): string {
+  return `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
+}
+
+/**
+ * The shop's standing value for a tender, in grams of fine gold — or null when it has none.
+ *
+ * <p>One place decides it because two figures depend on it and they must agree: the "book" rung of
+ * the ladder, and the shortfall warning that fires when this sits above the metal actually taken in.
+ * Rounded to the module's three decimals before either reads it, so the warning cannot disagree with
+ * the rung it is warning about.</p>
+ */
+function bookValueInHas(tender: SaleTenderDto, pureGoldRate: number): number | null {
+  if (tender.standardAmount === null || tender.standardAmount === undefined) return null;
+
+  return Math.round((tender.standardAmount / pureGoldRate) * 1000) / 1000;
+}
+
+/**
  * How a sold line's earnings were arrived at, on one scale: what it cost, what its label asked, and
  * what it fetched. The profit printed beside the row is the third less the first.
  *
@@ -219,25 +243,22 @@ function itemBasis(item: SaleItemDto, context: MovementRowContext): MovementBasi
   const { costPureGoldGrams: cost, realizedPureGoldGrams: realized } = item;
   if (cost === null || cost === undefined || realized === null || realized === undefined) return [];
 
-  const has = (value: number) =>
-    `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
-
   return [
-    { label: context.t('sale.basis.cost'), value: has(cost), help: 'sale.help.basisCost' },
+    { label: context.t('sale.basis.cost'), value: has(cost, context), help: 'sale.help.basisCost' },
     // The target is the label's ambition, not a step in the subtraction — it sits between the two so
     // the reader can see at a glance which side of it the sale landed on.
     ...(item.targetPureGoldGrams !== null && item.targetPureGoldGrams !== undefined
       ? [
           {
             label: context.t('sale.basis.target'),
-            value: has(item.targetPureGoldGrams),
+            value: has(item.targetPureGoldGrams, context),
             help: 'sale.help.basisTarget',
           },
         ]
       : []),
     {
       label: context.t('sale.basis.realized'),
-      value: has(realized),
+      value: has(realized, context),
       help: 'sale.help.basisRealized',
     },
   ];
@@ -325,10 +346,11 @@ function shortfallNote(
   const rate = context.pureGoldRate;
 
   if (rate === null || rate <= 0 || tender.pureGoldGrams <= 0) return null;
-  if (tender.standardAmount === null || tender.standardAmount === undefined) return null;
   if (isPricedAtPar(tender.asset.kind, tender.asset.currency, currency)) return null;
 
-  const standard = Math.round((tender.standardAmount / rate) * 1000) / 1000;
+  const standard = bookValueInHas(tender, rate);
+  if (standard === null) return null;
+
   const shortfall = Math.round((standard - tender.pureGoldGrams) * 1000) / 1000;
 
   if (shortfall <= 0) return null;
@@ -352,12 +374,7 @@ function tenderBasis(
   if (rate === null || rate <= 0 || paid === null || paid === undefined) return [];
   if (isPricedAtPar(tender.asset.kind, tender.asset.currency, currency)) return [];
 
-  const has = (value: number) =>
-    `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
-  const standard =
-    tender.standardAmount !== null && tender.standardAmount !== undefined
-      ? Math.round((tender.standardAmount / rate) * 1000) / 1000
-      : null;
+  const standard = bookValueInHas(tender, rate);
 
   // Two rungs, and they are the two the subtraction is made of: the shop's standing value for the
   // line, and what the counter actually agreed. Their difference is the figure in green beside it.
@@ -370,9 +387,9 @@ function tenderBasis(
   // Pozisyonu, beside the cost it is measured against.
   return [
     ...(standard !== null
-      ? [{ label: context.t('sale.basis.book'), value: has(standard), help: 'sale.help.basisBook' }]
+      ? [{ label: context.t('sale.basis.book'), value: has(standard, context), help: 'sale.help.basisBook' }]
       : []),
-    { label: context.t('sale.basis.paid'), value: has(paid), help: 'sale.help.basisPaid' },
+    { label: context.t('sale.basis.paid'), value: has(paid, context), help: 'sale.help.basisPaid' },
   ];
 }
 

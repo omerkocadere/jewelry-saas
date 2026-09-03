@@ -31,16 +31,9 @@
            wraps last and lands on that row by itself; that is fixed on the chip, not here. If the
            second line ever matters, the number to change is this breakpoint, not the icon budget. -->
       <div class="flex w-full flex-wrap items-center justify-end gap-2">
-        <button
-          pButton
-          severity="secondary"
-          [outlined]="true"
-          class="whitespace-nowrap"
-          (click)="guideVisible.set(true)"
-        >
-          <i class="pi pi-question-circle hidden lg:inline"></i>
-          {{ t('aiStudio.guide.open') }}
-        </button>
+        <!-- Renders its own labelled trigger here; the drawer it opens is a sibling of the toolbar
+             in the DOM only, which is what `p-drawer` wants anyway. -->
+        <app-ai-studio-guide [canOpenCreditPage]="canOpenCreditPage()" />
         <!-- Same icon and label as the library page's inspiration link — one look, one name. -->
         <button
           pButton
@@ -669,9 +662,6 @@
     </section>
   </div>
 </div>
-
-<!-- "?" help drawer: how it works, source-photo tips, frame types, set modes, credits. -->
-<app-ai-studio-guide [(visible)]="guideVisible" [canOpenCreditPage]="canOpenCreditPage()" />
 
 <!-- Before/after showcase: a first-time hook and, afterwards, a manually reopenable proof of render
      quality. -->

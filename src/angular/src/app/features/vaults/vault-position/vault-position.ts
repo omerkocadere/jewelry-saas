@@ -5,13 +5,9 @@ import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
-import { FineGramPipe, SettlementPipe } from '@shared/money';
+import { FineGramPipe, SettlementPipe, signToneClass } from '@shared/money';
 import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
-import {
-  GoldCoinCatalog,
-  quantitySuffixKey,
-  ValuableNamer,
-} from '@shared/valuables/valuable';
+import { GoldCoinCatalog, quantitySuffixKey, ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
@@ -57,6 +53,9 @@ import { VaultCostResetDialog } from '../vault-cost-reset-dialog/vault-cost-rese
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VaultPosition {
+  /** Positive is better — the ordinary rule, and the inverse of a balance's colouring. */
+  protected readonly signTone = signToneClass;
+
   private readonly api = inject(VaultsService);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
@@ -84,7 +83,9 @@ export class VaultPosition {
   protected readonly pureGoldRate = computed(() => this.position()?.pureGoldRate ?? null);
   protected readonly currency = computed(() => this.position()?.currency);
 
-  protected readonly isLoading = computed(() => this.resource.isLoading() || this.catalog.isLoading());
+  protected readonly isLoading = computed(
+    () => this.resource.isLoading() || this.catalog.isLoading(),
+  );
   protected readonly isError = computed(() => this.resource.status() === 'error');
   protected readonly isEmpty = computed(
     () => !this.isLoading() && !this.isError() && this.rows().length === 0,
@@ -94,10 +95,33 @@ export class VaultPosition {
     this.resource.reload();
   }
 
+  /**
+   * The rows with everything the card prints, resolved once.
+   *
+   * <p>Every one of these was a method call in the template — `label(row)` twice per card, each
+   * allocating a `ValuableRefDto`, plus a `warnings(row)` whose fresh array made `@for` re-diff on
+   * every check of the view. A position of fifteen valuables is a hundred-odd calls and forty-odd
+   * allocations per pass, for figures that only change when the payload does.</p>
+   *
+   * <p>The same shape the rest of this screen's neighbours already use — `toMovementRows`, the rank
+   * list's `view`, the goods panel's `sides`.</p>
+   */
+  protected readonly cards = computed(() =>
+    this.rows().map((row) => ({
+      row,
+      label: this.label(row),
+      quantity: this.quantity(row),
+      costHelp: this.costHelp(row),
+      unitCost: this.unitCost(row),
+      updateLabel: this.updateLabel(row),
+      warnings: this.warnings(row),
+    })),
+  );
+
   // ── Naming a row ─────────────────────────────────────────────────────
 
   /** The four columns back into the shape the namer and the command both take. */
-  protected asset(row: VaultPositionRowDto): ValuableRefDto {
+  private asset(row: VaultPositionRowDto): ValuableRefDto {
     return {
       assetKey: row.assetKey,
       kind: row.kind,
@@ -107,11 +131,11 @@ export class VaultPosition {
     };
   }
 
-  protected label(row: VaultPositionRowDto): string {
+  private label(row: VaultPositionRowDto): string {
     return this.namer.label(this.asset(row));
   }
 
-  protected quantity(row: VaultPositionRowDto): string {
+  private quantity(row: VaultPositionRowDto): string {
     return this.namer.quantity(this.asset(row), row.quantity);
   }
 
@@ -122,7 +146,7 @@ export class VaultPosition {
    * no purchase price, it has a rate it came in at, and a jeweler reading "Maliyet 6,000 HAS" over
    * 92.000 ₺ is owed the sentence that says why money is on this screen at all.</p>
    */
-  protected costHelp(row: VaultPositionRowDto): string {
+  private costHelp(row: VaultPositionRowDto): string {
     return row.kind === 'Cash' ? 'vaultPosition.help.cashCost' : 'vaultPosition.help.cost';
   }
 
@@ -133,7 +157,7 @@ export class VaultPosition {
    * gram". A button reading "maliyeti güncelle" over a drawer of money asks a question the trade has
    * no answer to, and the dialog it opens already asks the right one.</p>
    */
-  protected updateLabel(row: VaultPositionRowDto): string {
+  private updateLabel(row: VaultPositionRowDto): string {
     return this.t(row.kind === 'Cash' ? 'vaultPosition.updateRate' : 'vaultPosition.updateCost');
   }
 
@@ -159,7 +183,7 @@ export class VaultPosition {
    * differ by the hallmark. Cash gets none: an entry rate is already a rate per gram of has, and
    * "/gr" beside it would name the wrong gram.</p>
    */
-  protected unitCost(
+  private unitCost(
     row: VaultPositionRowDto,
   ): { label: string; help: string; value: number; per: string } | null {
     const unit = row.unitCostPureGold;
@@ -200,15 +224,13 @@ export class VaultPosition {
    * have prompted. The movement count earns its place only once an anchor exists and something
    * after it was written without a cost.</p>
    */
-  protected warnings(row: VaultPositionRowDto): string[] {
+  private warnings(row: VaultPositionRowDto): string[] {
     const messages: string[] = [];
 
     if (!row.isAnchored) messages.push(this.t('vaultPosition.warn.noAnchor'));
 
     if (row.isAnchored && row.unsealedMovementCount > 0) {
-      messages.push(
-        this.t('vaultPosition.warn.unsealed', { count: row.unsealedMovementCount }),
-      );
+      messages.push(this.t('vaultPosition.warn.unsealed', { count: row.unsealedMovementCount }));
     }
 
     if (!row.reconcilesWithLedger) messages.push(this.t('vaultPosition.warn.unreconciled'));
@@ -220,6 +242,20 @@ export class VaultPosition {
 
   // The row stays set while the dialog animates out, so its fields do not blank mid-transition.
   protected readonly resetTarget = signal<VaultPositionRowDto | null>(null);
+
+  /**
+   * The dialog's heading, resolved once per target rather than on every check.
+   *
+   * <p>Both figures are the card's own, so they go through the same helpers the cards do — a second
+   * spelling here would let the dialog name a row differently from the card that opened it.</p>
+   */
+  protected readonly resetLabels = computed(() => {
+    const row = this.resetTarget();
+
+    return row === null
+      ? { label: '', quantity: '' }
+      : { label: this.label(row), quantity: this.quantity(row) };
+  });
   protected readonly resetVisible = signal(false);
 
   protected openReset(row: VaultPositionRowDto): void {

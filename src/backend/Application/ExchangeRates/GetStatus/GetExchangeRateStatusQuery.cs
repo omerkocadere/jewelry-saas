@@ -49,9 +49,17 @@ public partial class GetExchangeRateStatusQueryHandler(
                 _ => HealthStatus.Healthy,
             };
 
-            IReadOnlyList<RateItem> allRates = isSuperAdmin
-                ? await Task.WhenAll(Enum.GetValues<CurrencyCode>().Select(LabelledAsync))
-                : [];
+            // Sequential, never Task.WhenAll: IExchangeRateService resolves through the scoped
+            // IApplicationDbContext, which is not thread-safe. Today every one of these resolves from
+            // the snapshot the two awaits above primed, so the fan-out bought nothing and cost 26 state
+            // machines; the day one of them misses, twenty-six tasks would race one DbContext.
+            List<RateItem> allRates = [];
+
+            if (isSuperAdmin)
+            {
+                foreach (var code in Enum.GetValues<CurrencyCode>())
+                    allRates.Add(await LabelledAsync(code));
+            }
 
             return Result.Success(
                 new ExchangeRateStatusDto
