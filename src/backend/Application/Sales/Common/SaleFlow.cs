@@ -48,7 +48,7 @@ internal static class SaleFlow
             Paid: new MoneyPaidDto(paid.Sum(c => c.Line.Amount), paid.Sum(c => c.Line.LineCount)),
             Sold: Fold(
                 classified
-                    .Where(c => c.Goods is { } kind)
+                    .Where(c => c.Goods.HasValue)
                     .Select(c => (Kind: c.Goods!.Value, c.Line.LineCount, c.Line.Amount, c.Line.PureGoldGrams))
             )
         );
@@ -94,7 +94,7 @@ internal static class SaleFlow
             ),
             Bought: Fold(
                 classified
-                    .Where(c => c.Goods is { } kind)
+                    .Where(c => c.Goods.HasValue)
                     .Select(c => (Kind: c.Goods!.Value, c.Line.LineCount, c.Line.Amount, c.Line.PureGoldGrams))
             )
         );

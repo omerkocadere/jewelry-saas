@@ -58,6 +58,14 @@
        the one state in which the shop earns nothing on metal. -->
   <p-message severity="info" class="w-full">{{ t('valuationSettings.hint') }}</p-message>
 
+  <!-- Live off the edit buffer, so it appears while the figure is being typed rather than after a
+       save. Nothing here blocks the save: the shop is allowed this, it just must not be silent. -->
+  @if (buysOverHallmark(); as marks) {
+    <p-message severity="warn" class="w-full">
+      {{ t('valuationSettings.buysOverHallmark', { marks }) }}
+    </p-message>
+  }
+
   @if (isError()) {
     <app-load-error [message]="t('valuationSettings.loadError')" (retry)="reload()" />
   } @else if (isLoading() && !scrapRates().length) {
@@ -92,7 +100,8 @@
               </label>
               <p-inputnumber
                 [inputId]="'buy-' + rate.purity"
-                [(ngModel)]="rate.buyFineness"
+                [ngModel]="rate.buyFineness"
+                (ngModelChange)="setScrapFineness(rate.purity, 'buy', $event)"
                 [minFractionDigits]="3"
                 [maxFractionDigits]="4"
                 [min]="0"
@@ -107,7 +116,8 @@
               </label>
               <p-inputnumber
                 [inputId]="'sell-' + rate.purity"
-                [(ngModel)]="rate.sellFineness"
+                [ngModel]="rate.sellFineness"
+                (ngModelChange)="setScrapFineness(rate.purity, 'sell', $event)"
                 [minFractionDigits]="3"
                 [maxFractionDigits]="4"
                 [min]="0"
@@ -140,7 +150,8 @@
               </label>
               <p-inputnumber
                 [inputId]="'buy-' + rate.purity"
-                [(ngModel)]="rate.buyFineness"
+                [ngModel]="rate.buyFineness"
+                (ngModelChange)="setScrapFineness(rate.purity, 'buy', $event)"
                 [minFractionDigits]="3"
                 [maxFractionDigits]="4"
                 [min]="0"
@@ -155,7 +166,8 @@
               </label>
               <p-inputnumber
                 [inputId]="'sell-' + rate.purity"
-                [(ngModel)]="rate.sellFineness"
+                [ngModel]="rate.sellFineness"
+                (ngModelChange)="setScrapFineness(rate.purity, 'sell', $event)"
                 [minFractionDigits]="3"
                 [maxFractionDigits]="4"
                 [min]="0"

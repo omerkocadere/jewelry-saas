@@ -99,7 +99,20 @@ export interface MovementRow {
    * it printed between the figures and broke the one thing the ladder is for — three numbers on one
    * scale, read down.</p>
    */
-  readonly basisNote: string | null;
+  readonly basisNote: MovementNote | null;
+}
+
+/**
+ * A sentence under the ladder, and how loudly to say it.
+ *
+ * <p>The tone is decided here because the two cases are not the same statement. A shop buying under
+ * its hallmark is holding metal back for the refinery, which is ordinary and grey. A shop whose book
+ * value sits <i>above</i> the metal has written down gold that never arrived, and the earnings figure
+ * on the same row is high by exactly that much — nothing else on the fiş says so.</p>
+ */
+export interface MovementNote {
+  readonly text: string;
+  readonly tone: 'neutral' | 'warn';
 }
 
 /**
@@ -293,16 +306,28 @@ function tenderRow(
  * and printing one would invent a comparison nobody made.</p>
  */
 /**
- * The part of a metal line's advantage the fiş does not book, said in words.
+ * The gap between the metal a line carries and the book value the fiş priced it at, said in words.
  *
- * <p>Null unless there is one: only metal has a fine content to differ from its book value, and only
- * a shop whose buying milyem sits under the real one has a spread at all.</p>
+ * <p>Null unless there is one: only metal has a fine content to differ from its book value, and a
+ * shop buying at exactly the hallmark has no gap at all.</p>
+ *
+ * <p><b>Both directions, and they are opposite statements.</b> Buying under the hallmark leaves a
+ * milyem payı — real metal in the drawer the fiş declines to book, because the refinery will take it
+ * back at the melt. Buying <i>over</i> the hallmark is the mirror: the shop booked more gold than the
+ * scale handed it, and since earnings are <c>book − paid</c>, the green figure on that same row is
+ * high by the whole difference. Nothing forbids it — a shop may buy above the hallmark to win a
+ * customer, and <c>SaveValuationSettingsCommandValidator</c> says so on purpose — so the only thing
+ * left to do is not print it silently.</p>
+ *
+ * <p>Two keys rather than one signed number: a template reading <c>+{{amount}}</c> rendered the
+ * deficit as the literal string <c>+-0,110</c>, and its sentence ("stays in the drawer as metal")
+ * was false in the very case worth reading.</p>
  */
 function milyemNote(
   tender: SaleTenderDto,
   currency: DisplayCurrency,
   context: MovementRowContext,
-): string | null {
+): MovementNote | null {
   const rate = context.pureGoldRate;
 
   if (rate === null || rate <= 0 || tender.pureGoldGrams <= 0) return null;
@@ -312,9 +337,15 @@ function milyemNote(
   const book = Math.round((tender.standardAmount / rate) * 1000) / 1000;
   const spread = Math.round((tender.pureGoldGrams - book) * 1000) / 1000;
 
-  return spread === 0
-    ? null
-    : context.t('sale.basis.milyemNote', { amount: formatFineGrams(spread, context.locale) });
+  if (spread === 0) return null;
+
+  // Formatted from the magnitude either way: each sentence carries its own direction in words, so a
+  // minus sign inside one would be the second place the direction is stated and the first to disagree.
+  const amount = formatFineGrams(Math.abs(spread), context.locale);
+
+  return spread > 0
+    ? { text: context.t('sale.basis.milyemNote', { amount }), tone: 'neutral' }
+    : { text: context.t('sale.basis.milyemShort', { amount }), tone: 'warn' };
 }
 
 function tenderBasis(

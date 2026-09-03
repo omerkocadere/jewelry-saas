@@ -55,11 +55,13 @@ public class ValuationMathTests
     [Fact]
     public void Scrap_AtNominalFineness_PaysForEveryGramItBooks()
     {
-        // Bullion is assayed, so a bar is bought at its hallmark — payable and nominal coincide.
-        var result = Scrap(Karat.Karat24, grams: 5m, payableFineness: 0.999m, GramRate);
+        // Bought at exactly the hallmark: payable and nominal coincide, so the money and the metal
+        // describe the same five grams and the shop's margin on the line is nothing. Off the constant
+        // rather than a literal — the figure moved once already, when 24K settled at 995.
+        var result = Scrap(Karat.Karat24, grams: 5m, KaratFineness.Karat24Fineness, GramRate);
 
-        Assert.Equal(4.995m, result.PureGoldGrams);
-        Assert.Equal(4.995m * GramRate, result.Amount);
+        Assert.Equal(4.975m, result.PureGoldGrams);
+        Assert.Equal(4.975m * GramRate, result.Amount);
     }
 
     [Fact]
@@ -307,10 +309,11 @@ public class ValuationMathTests
     }
 
     [Fact]
-    public void Bullion_At24Karat_BooksTheBarsCertifiedFineness_NotTheHasFigure()
+    public void Bullion_At24Karat_BooksItsHallmark_995()
     {
-        // A certified gram altın bar is stamped 995 milyem — see KaratFineness.GoldBar24KaratFineness
-        // and sorular.md. 10 g × 0.995, not the 0.999 GetFineness() would give a 24K scrap line.
+        // 10 g × 0.995. The price comes off the bar's own GRAM_ALTIN quote and the metal off the
+        // hallmark, and at 24K that hallmark is 995 for a bar and for scrap alike — see
+        // KaratFineness.Karat24Fineness.
         var result = ValuationMath.Bullion(Karat.Karat24, grams: 10m, barGramRate: 7102.00m);
 
         Assert.Equal(9.950m, result.PureGoldGrams);

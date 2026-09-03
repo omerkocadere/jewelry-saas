@@ -130,10 +130,9 @@ public static class ValuationMath
     /// </summary>
     /// <param name="purity">
     /// One of <c>KaratFineness.GoldBarKarats</c> (24K/22K/14K) — the only hallmarks the market quotes
-    /// a bar at. Used only to book <see cref="ValuationResult.PureGoldGrams"/>, via
-    /// <see cref="KaratExtensions.GetBarFineness"/> — not <see cref="KaratExtensions.GetFineness"/>,
-    /// since a certified 24K bar is stamped 995 milyem, not the 999.9 has-altın figure. Plays no part
-    /// in the price either way.
+    /// a bar at. Used only to book <see cref="ValuationResult.PureGoldGrams"/>, at its plain hallmark:
+    /// a bar and the scrap beside it are the same metal, and 24K is 995 for both. Plays no part in the
+    /// price either way.
     /// </param>
     /// <param name="barGramRate">
     /// What the market pays or charges for one gram of bar <b>at this exact hallmark</b>, in the
@@ -155,7 +154,7 @@ public static class ValuationMath
         Line(
             unitPrice: barGramRate,
             quantity: grams,
-            pureGrams: PureMetal.BarGrams(purity, grams),
+            pureGrams: PureMetal.GoldGrams(purity, grams),
             rateUsed: barGramRate
         );
 

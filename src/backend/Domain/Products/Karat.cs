@@ -57,22 +57,19 @@ public static class KaratFineness
     public const decimal Karat18Fineness = 0.750m;
     public const decimal Karat21Fineness = 0.875m; // Hallmark 875‰. Gulf-standard purity; reaches Turkish counters as scrap (hurda).
     public const decimal Karat22Fineness = 0.916m; // Jewelry hallmark standard (916‰) — not the mathematical fraction 22/24 = 0.9166…
-    public const decimal Karat24Fineness = 0.999m; // Same numeric value as Silver999Fineness (both 99.9% pure) — intentional, distinct symbols.
-
     /// <summary>
-    /// What a certified Turkish gram altın bar (Darphane / GMR / İAR) is actually stamped at — 995
-    /// milyem, not <see cref="Karat24Fineness"/>'s 999.9. Confirmed 2026-08-24: 995 is the standard,
-    /// dominant certified-ingot fineness in the Turkish market; 999.9 is the "has altın"/pure-reference
-    /// figure a few premium refineries also sell. Used only by <see cref="KaratExtensions.GetBarFineness"/>
-    /// for <c>ValuableKind.GoldBar</c> at 24K — scrap (hurda) assayed as 24K still books at
-    /// <see cref="Karat24Fineness"/> until that question is settled; see <c>sorular.md</c>.
+    /// 995‰, and it means the same thing whether the metal arrives as scrap, as a certified bar or as
+    /// a finished piece: on a Turkish counter "24 ayar" <i>is</i> 995. The 999.9 figure is a refinery
+    /// reference, not a hallmark anything trades at here. Settled 2026-09-02 — the bar side had moved
+    /// to 995 on 2026-08-24 while scrap stayed at 999.9, and the split is what made a drawer and the
+    /// fiş that filled it disagree about the same ten grams.
     /// </summary>
-    public const decimal GoldBar24KaratFineness = 0.995m;
+    public const decimal Karat24Fineness = 0.995m;
 
     public const decimal Silver800Fineness = 0.800m;
     public const decimal Silver835Fineness = 0.835m;
     public const decimal Silver925Fineness = 0.925m;
-    public const decimal Silver999Fineness = 0.999m; // Same numeric value as Karat24Fineness (both 99.9% pure) — intentional, distinct symbols.
+    public const decimal Silver999Fineness = 0.999m; // Fine silver really is 999 — 24K gold is 995 here, see Karat24Fineness.
 
     // ── Metal-group sets ──────────────────────────────────────────────────────────
     public static readonly FrozenSet<Karat> GoldKarats = FrozenSet.Create(
@@ -137,16 +134,6 @@ public static class KaratExtensions
             throw new ArgumentException($"Unknown karat: {karat}", nameof(karat));
         return fineness;
     }
-
-    /// <summary>
-    /// Fineness a stamped bar (gram altın) is actually certified at — <see cref="GetFineness"/> for
-    /// every karat except 24K, where a certified bar is 995 milyem
-    /// (<see cref="KaratFineness.GoldBar24KaratFineness"/>) rather than the 999.9 "has altın" figure
-    /// <see cref="GetFineness"/> returns. Callers pricing or booking <c>ValuableKind.GoldBar</c> use
-    /// this, never <see cref="GetFineness"/> directly — scrap keeps <see cref="GetFineness"/>.
-    /// </summary>
-    public static decimal GetBarFineness(this Karat karat) =>
-        karat == Karat.Karat24 ? KaratFineness.GoldBar24KaratFineness : karat.GetFineness();
 
     /// <summary>Returns a human-readable display string (e.g. "14K (585)" for gold, "925" for silver).</summary>
     public static string GetDisplayString(this Karat karat)

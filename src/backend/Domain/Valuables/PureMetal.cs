@@ -59,16 +59,6 @@ public static class PureMetal
         KaratFineness.GoldKarats.Contains(purity) ? Grams(purity, weightInGrams) : 0m;
 
     /// <summary>
-    /// Fine gold grams in <paramref name="weightInGrams"/> of a stamped bar (gram altın) at
-    /// <paramref name="purity"/> — <see cref="KaratExtensions.GetBarFineness"/>, not
-    /// <see cref="KaratExtensions.GetFineness"/>. The one place both the quote
-    /// (<c>ValuationService.ValueBullionAsync</c> / <c>ValuationMath.Bullion</c>) and the drawer/vault
-    /// balance (<see cref="GoldOf"/> below) compute a bar's fine gold, so the two can never disagree.
-    /// </summary>
-    public static decimal BarGrams(Karat purity, decimal weightInGrams) =>
-        weightInGrams * purity.GetBarFineness();
-
-    /// <summary>
     /// Fine <b>gold</b> grams in <paramref name="quantity"/> of <paramref name="asset"/>.
     /// </summary>
     /// <param name="coins">
@@ -96,8 +86,13 @@ public static class PureMetal
                 coin.Fineness,
                 quantity
             ),
-            ValuableKind.ScrapGold when asset.Purity is { } purity => GoldGrams(purity, quantity),
-            ValuableKind.GoldBar when asset.Purity is { } purity => BarGrams(purity, quantity),
+            // Scrap and bar share one rule: a hallmark is a hallmark whatever shape the metal is in.
+            // They were split while 24K scrap booked at 999.9 and a certified bar at 995; both are
+            // 995 now, and a branch that computes the same number twice is a place to drift apart.
+            ValuableKind.ScrapGold or ValuableKind.GoldBar when asset.Purity is { } purity => GoldGrams(
+                purity,
+                quantity
+            ),
             _ => 0m,
         };
 
@@ -133,11 +128,9 @@ public static class PureMetal
     /// <remarks>
     /// <para>The counterpart of <see cref="GoldOf"/>; gold and cash carry none.</para>
     ///
-    /// <para><b>A silver bar uses <see cref="Grams"/>, not <see cref="BarGrams"/>.</b> The 995 figure
-    /// that makes a gold ingot differ from its hallmark
-    /// (<see cref="KaratFineness.GoldBar24KaratFineness"/>) is a fact about the Turkish gold-ingot
-    /// market; a 999 silver bar is 999, and routing it through the gold rule would quietly shave
-    /// four milyem off every silver ingot the drawer holds.</para>
+    /// <para><b>999 here is fine silver and really is 999</b>, unlike the 24K gold mark beside it in
+    /// the same enum, which is 995 (<see cref="KaratFineness.Karat24Fineness"/>). The two marks read
+    /// alike and are four milyem apart, so a silver ingot must never be routed through a gold rule.</para>
     /// </remarks>
     public static decimal SilverOf(ValuableRef asset, decimal quantity) =>
         asset switch

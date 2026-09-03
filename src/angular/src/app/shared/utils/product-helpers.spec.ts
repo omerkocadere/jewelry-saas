@@ -19,7 +19,7 @@ import {
 describe('getKaratFineness', () => {
   it('returns the decimal fineness for known gold karats', () => {
     expect(getKaratFineness('14K')).toBe(0.585);
-    expect(getKaratFineness('24K')).toBe(0.999);
+    expect(getKaratFineness('24K')).toBe(0.995);
     expect(getKaratFineness('8K')).toBe(0.333);
   });
 
@@ -87,7 +87,7 @@ describe('isValidWorkmanship', () => {
 describe('deriveCostFromWorkmanship (forward: workmanship → cost)', () => {
   it('adds workmanship to the purity fineness mark', () => {
     expect(deriveCostFromWorkmanship(100, '14K')).toBe(685); // 100 + 585
-    expect(deriveCostFromWorkmanship(0, '24K')).toBe(999); // 0 + 999
+    expect(deriveCostFromWorkmanship(0, '24K')).toBe(995); // 0 + 995
     expect(deriveCostFromWorkmanship(75, '925')).toBe(1000); // 75 + 925
   });
 

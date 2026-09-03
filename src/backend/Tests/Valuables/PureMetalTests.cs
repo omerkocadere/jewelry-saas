@@ -24,8 +24,9 @@ public class PureMetalTests
     [InlineData(Karat.Karat18, 100, 75.0)]
     [InlineData(Karat.Karat21, 100, 87.5)]
     [InlineData(Karat.Karat22, 100, 91.6)]
-    [InlineData(Karat.Karat24, 100, 99.9)]
+    [InlineData(Karat.Karat24, 100, 99.5)] // 995‰ — "24 ayar" on a Turkish counter, not the 999.9 refinery figure.
     [InlineData(Karat.Silver925, 100, 92.5)]
+    [InlineData(Karat.Silver999, 100, 99.9)] // Fine silver is genuinely 999, four milyem above 24K gold.
     public void Grams_ScalesWeightByNominalFineness(Karat purity, decimal weight, decimal expected)
     {
         Assert.Equal(expected, PureMetal.Grams(purity, weight));

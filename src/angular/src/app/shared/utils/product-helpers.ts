@@ -25,7 +25,9 @@ const GOLD_KARATS: readonly KaratDef[] = [
   { label: '18K (750)', value: '18K', fineness: 0.75, numericValue: 18 },
   { label: '21K (875)', value: '21K', fineness: 0.875, numericValue: 21 },
   { label: '22K (916)', value: '22K', fineness: 0.916, numericValue: 22 },
-  { label: '24K (999)', value: '24K', fineness: 0.999, numericValue: 24 },
+  // 995, not 999.9 — mirrors KaratFineness.Karat24Fineness. "24 ayar" on a Turkish counter is 995
+  // whether the metal is scrap, a certified bar or a finished piece; 999.9 is a refinery reference.
+  { label: '24K (995)', value: '24K', fineness: 0.995, numericValue: 24 },
 ] satisfies readonly KaratDef[];
 
 const SILVER_KARATS: readonly KaratDef[] = [

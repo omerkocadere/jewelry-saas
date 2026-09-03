@@ -137,9 +137,16 @@
 
           <!-- After the ladder, never between its rungs: the three figures are read down one scale,
                and a sentence in the middle of them is the one thing that breaks that. -->
-          @if (row.basisNote) {
-            <span class="text-muted-color border-surface mt-1 border-t pt-1 text-sm">
-              {{ row.basisNote }}
+          @if (row.basisNote; as note) {
+            <span
+              class="border-surface mt-1 border-t pt-1 text-sm"
+              [class.text-muted-color]="note.tone === 'neutral'"
+              [class.text-accent-warn]="note.tone === 'warn'"
+            >
+              @if (note.tone === 'warn') {
+                <i class="pi pi-exclamation-triangle mr-1" aria-hidden="true"></i>
+              }
+              {{ note.text }}
             </span>
           }
         </li>

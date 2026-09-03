@@ -1,7 +1,7 @@
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import type { CoinMarginDto, ScrapRateDto } from '@core/api/models';
+import type { CoinMarginDto, Karat, ScrapRateDto } from '@core/api/models';
 import { ValuationSettingsService } from '@core/api/valuation-settings/valuation-settings.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
@@ -124,6 +124,48 @@ export class ValuationSettings {
    * jeweler should not have to remember which purity they are looking at.</p>
    */
   protected readonly hallmark = getKaratFinenessMark;
+
+  /**
+   * Writes one fineness back through the signal, replacing the row rather than mutating it.
+   *
+   * <p><b>Why not `[(ngModel)]` straight onto the row.</b> A banana box here writes into an object
+   * that happens to live inside the array, and the array's reference never changes — so
+   * `scrapRates()` never notifies and nothing derived from it can ever recompute. The sheet worked
+   * only because nothing was derived: `goldRates` filters on `purity`, which no edit touches, and
+   * `save()` reads the buffer once at submit. The first derived value added to this screen
+   * ({@link buysOverHallmark}) sat silent through every keystroke, which is how the shape showed
+   * itself. Replacing the row is what makes the edit buffer a signal in fact and not just in type.</p>
+   *
+   * <p>A cleared field reads as null from `p-inputnumber`; it lands as 0 and the server's validator
+   * refuses it, which is the honest place for "a fineness of nothing" to be caught.</p>
+   */
+  protected setScrapFineness(purity: Karat, side: 'buy' | 'sell', value: number | null): void {
+    this.scrapRates.update((rows) =>
+      rows.map((row) =>
+        row.purity === purity
+          ? { ...row, ...(side === 'buy' ? { buyFineness: value ?? 0 } : { sellFineness: value ?? 0 }) }
+          : row,
+      ),
+    );
+  }
+
+  /**
+   * Hallmarks whose buying milyem pays for more metal than the mark contains.
+   *
+   * <p><b>A warning, never a block.</b> The server refuses a fineness outside 0–1 and nothing else,
+   * deliberately: a shop may buy over the hallmark to win a customer, and that is a commercial
+   * decision. What it must not do is stay quiet, because the fiş reports a purchase's earnings as
+   * <c>book value − paid</c> — so a book value above the metal prints a gain on a trade that lost
+   * metal, and the drawer is short by the difference with nothing on screen saying so.</p>
+   *
+   * <p>Buying only. Selling above the hallmark is the ordinary margin on a sale, not a shortfall.</p>
+   */
+  protected readonly buysOverHallmark = computed(() =>
+    this.scrapRates()
+      .filter((r) => Math.round(r.buyFineness * 1000) > this.hallmark(r.purity))
+      .map((r) => this.karatLabel(r.purity))
+      .join(', '),
+  );
 
   protected coinName(code: string): string {
     return this.t(`goldCoin.${code}`);

@@ -349,6 +349,14 @@ book value and the metal's actual fine content — is the drawer's, and is earne
 The drawer therefore takes it in at `StandardAmount`, not at what was paid, or the fiş's half would be
 counted a second time.
 
+> **That gap can be negative, and then every sentence above inverts.** Nothing constrains a buying
+> milyem to sit under its hallmark — `SaveValuationSettingsCommandValidator` allows it deliberately,
+> since a shop may buy over the mark to win a customer. Above it, the book value exceeds the metal
+> that arrived, so a tender's `basis − realised` reports a gain on a trade that lost metal, and the
+> drawer is short by the difference. The arithmetic is doing what it was told; only the screens say
+> so — `movement-rows.ts` swaps the fiş's note for a warning, and the settings sheet flags the
+> hallmarks it applies to while the figure is still being typed.
+
 > For what the drawer does with it, see VAULT-CASH-SYSTEM.md § What the drawers cost.
 
 **`UncostedLineCount` rides on the document** so a line nothing quoted is reported rather than
