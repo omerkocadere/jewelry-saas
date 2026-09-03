@@ -387,8 +387,35 @@ line is costed, and an uncosted line lands in the first term and neither of the 
 **Target covers the same lines as cost.** A drawer line has no label and counts at its quote, so
 `Target − Cost` is what the labels planned and the cash paid out for a hurda adds nothing to it.
 
-**Profit is admin-only.** `GetSaleByIdQuery` withholds it, and `ProductDto`'s has cost and target are
-nulled wherever `ProfitMargin` and `Workmanship` already are — they are one division apart.
+**Profit is admin-only.** `GetSaleByIdQuery` withholds it; a product's cost and the figures it is
+rebuilt from go through `ProductConfidentiality` (see PRICING-MODES.md).
+
+---
+
+## What a seller may agree to
+
+`TenantSettings.SellerLatitudePercent` is one number, symmetric, zero by default: selling, the floor is
+the label less it; buying, the ceiling is the shop's standard plus it. `SalePolicy` judges every line
+and `CompleteSaleDocumentCommand` refuses the fiş on the first violation.
+
+**One number because a seller memorises it.** Per-category would have to be looked up, looking up means
+printing it, and the screen it would print on is the one a customer can read.
+
+**An owner is not bound by it.** Under the latitude sits a red line — a piece below its cost, metal
+above the fine content it carries — and there staff are refused while an owner is asked and may resend
+with `AcceptLoss`. The software does not overrule the shop's own commercial decisions, the same stance
+`SaveValuationSettingsCommandValidator` and the transfer mode take; it only declines to make them
+silently.
+
+**Coins and currency have no ceiling on what they may be bought for.** A çeyrek is worth its quote, not
+its melt, and capping it at melt refuses every coin the shop buys.
+
+> **Nothing on the product screen may state the limit.** That screen is customer-visible, and a floor
+> tells the customer exactly how far to push — a worse leak than the cost it replaced. The figure
+> belongs on the POS, which they do not see. For the same reason the owner's cost there is uncovered by
+> holding the price and vanishes on release, with no button, icon or cursor change to announce it:
+> `PressToReveal`. A seller's press mounts nothing at all — an empty block appearing is the same hint
+> by another route.
 
 ---
 

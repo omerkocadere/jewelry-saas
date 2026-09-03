@@ -26,10 +26,21 @@ Both modes share `ProfitMargin` as the markup percentage. The key difference is 
 pieces cross from their money cost at the day's has rate, and come back `null` while the feed is down —
 never zero, which would report a piece that cost nothing.
 
-> **Confidential, like the fields they derive from.** `CostPureGoldGrams` and `TargetPureGoldGrams` are
-> withheld wherever `Workmanship` / `ProfitMargin` / `FixedCost` are: nulled by
-> `ScanProductQuery.NullConfidentialFields`, and gated on `ICurrentUser.IsAnyAdmin` on the
-> authenticated reads. Cost in has times the visible gram rate is the cost in lira.
+> **Confidential, and the set is one list in `ProductConfidentiality`** — cost, target, `Workmanship`,
+> `ProfitMargin`, `FixedCost`, `FixedCostCurrency` — applied by every read path on the way out, gated on
+> `ICurrentUser.IsAnyAdmin`.
+>
+> **A field is confidential if the cost can be rebuilt from it**, not only if it is named cost.
+> `(Workmanship + Fineness) × NetWeight` *is* the cost, and the product screen prints that subtraction
+> under it; cost in has times the visible gram rate is the cost in lira. Nulling one of them and
+> leaving the others redacts nothing, which is what the three read paths each did differently until
+> they were given one gate.
+>
+> **Ownership is not the test.** A seller belongs to the tenant and still may not see it. Ownership
+> answers a different question on the scan path — what a *stranger* sees of the barcode, the sale block
+> and the name of whoever rang it up — and `ScanProductQuery.NullConfidentialFields` keeps only that.
+>
+> What a seller uses instead of the cost is the shop's latitude; see POS-SALES-SYSTEM.md.
 
 ---
 
