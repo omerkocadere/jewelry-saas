@@ -22,4 +22,5 @@ export interface CompleteSaleDocumentCommand {
   notes: string | null;
   items: SaleItemInput[];
   tenders: SaleTenderInput[];
+  acceptLoss: boolean;
 }

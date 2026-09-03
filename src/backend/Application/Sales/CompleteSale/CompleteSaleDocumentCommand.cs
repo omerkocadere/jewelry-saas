@@ -51,7 +51,20 @@ public sealed record CompleteSaleDocumentCommand(
     DateTimeOffset? OccurredAt,
     string? Notes,
     IReadOnlyList<SaleItemInput> Items,
-    IReadOnlyList<SaleTenderInput> Tenders
+    IReadOnlyList<SaleTenderInput> Tenders,
+    /// <summary>
+    /// The owner has been shown that a line trades at a loss and means it.
+    /// </summary>
+    /// <remarks>
+    /// <para>Only an owner can set this to any effect — staff are refused outright and have nothing to
+    /// confirm. It rides on the command rather than being inferred, because "the shop is knowingly
+    /// selling under cost" is a decision somebody made, and a server that assumed it would be making
+    /// that decision on their behalf every time a rate moved.</para>
+    ///
+    /// <para>False by default, so an older client, a script, or a retry cannot agree to it by
+    /// omission.</para>
+    /// </remarks>
+    bool AcceptLoss = false
 ) : ICommand<int>, ITenantScoped, ICacheInvalidating
 {
     // The sale reports read off Products.Sold*, which step 4 below writes. Nothing caches the
@@ -165,6 +178,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var items = itemsResult.Value;
         var tenders = tendersResult.Value;
+
+        // After the lines are priced and before anything is written: the check needs the shop's own
+        // figures, and those are what building a line works out.
+        var policy = CheckPrices(items, tenders, pureGoldRate, await SellerLatitudeAsync(cancellationToken), request.AcceptLoss);
+        if (policy.IsFailure)
+            return Result.Failure<SaleWriteResult>(policy.Error);
+
         var profit = SaleProfitTotals.Of(pureGoldRate, items, tenders);
 
         var totals = new SaleTotals(
@@ -578,6 +598,85 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// fiş's sealed rate — and comes back null when the feed had nothing to say, which is what
     /// <c>SaleDocument.UncostedLineCount</c> then reports rather than hiding.
     /// </remarks>
+    /// <summary>The shop's latitude for staff, or zero when it has never set one.</summary>
+    private async Task<decimal> SellerLatitudeAsync(CancellationToken cancellationToken) =>
+        currentUser.IsAnyAdmin
+            ? 0m // Never read for an owner; skipping the query is the point of asking here.
+            : await context
+                .TenantSettings.Select(s => (decimal?)s.SellerLatitudePercent)
+                .FirstOrDefaultAsync(cancellationToken) ?? 0m;
+
+    /// <summary>
+    /// Holds every line to the shop's own figures before the document exists.
+    /// </summary>
+    /// <remarks>
+    /// <para>Here rather than in the validator: the two lines a price is judged against — a piece's
+    /// cost, a purchase's standard value — are worked out while the lines are built, and a validator
+    /// would have to price the whole basket a second time to see them.</para>
+    ///
+    /// <para>Money throughout, because money is what the counter agreed and what the seller typed. The
+    /// has figures on the lines are converted at the document's own sealed rate, so the comparison is
+    /// the one the fiş will report.</para>
+    ///
+    /// <para>The first violation stops the fiş. A basket refused line by line would have the seller
+    /// fixing one price per attempt, with a customer waiting.</para>
+    /// </remarks>
+    private Result CheckPrices(
+        List<SaleDocumentItem> items,
+        List<SaleDocumentTender> tenders,
+        decimal? pureGoldRate,
+        decimal latitudePercent,
+        bool acceptLoss
+    )
+    {
+        var isOwner = currentUser.IsAnyAdmin;
+
+        decimal? InMoney(decimal? has) => pureGoldRate is > 0m and { } rate && has is { } g ? g * rate : null;
+
+        foreach (var item in items)
+        {
+            var verdict = SalePolicy.ForSale(
+                item.LineTotal,
+                label: InMoney(item.TargetPureGoldGrams),
+                cost: InMoney(item.CostPureGoldGrams),
+                latitudePercent,
+                isOwner
+            );
+
+            if (Refuse(verdict, acceptLoss) is { } error)
+                return Result.Failure(error);
+        }
+
+        foreach (var tender in tenders)
+        {
+            var verdict = SalePolicy.ForPurchase(
+                tender.LineAmount,
+                standard: tender.StandardAmount,
+                // Only metal has a melt value to be capped at. A coin is worth its quote and a
+                // banknote its face, and both are legitimately bought above what they would melt for.
+                metalValue: tender.Kind is ValuableKind.ScrapGold or ValuableKind.GoldBar
+                    ? InMoney(tender.PureGoldGrams)
+                    : null,
+                latitudePercent,
+                isOwner
+            );
+
+            if (Refuse(verdict, acceptLoss) is { } error)
+                return Result.Failure(error);
+        }
+
+        return Result.Success();
+    }
+
+    /// <summary>The error a verdict earns, or <c>null</c> when the line may stand.</summary>
+    private static Error? Refuse(PriceVerdict verdict, bool acceptLoss) =>
+        verdict switch
+        {
+            PriceVerdict.Refused => SaleErrors.PriceOutsideSellerLatitude,
+            PriceVerdict.NeedsConfirmation when !acceptLoss => SaleErrors.PriceBelowCostNeedsConfirmation,
+            _ => null,
+        };
+
     private static LineCosting CostingFor(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx)
     {
         var cost =

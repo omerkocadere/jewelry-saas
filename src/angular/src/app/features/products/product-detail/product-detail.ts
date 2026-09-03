@@ -13,6 +13,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import type { DisplayCurrency, ProductDto, ScanCodeType } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
+import { PressToReveal } from '../shared/press-to-reveal';
 import { injectT } from '@core/i18n';
 import { injectScanner } from '@core/scanning';
 import { SessionStore } from '@core/state';
@@ -80,6 +81,7 @@ type DetailItem =
     '(document:keydown.escape)': 'onEscape()',
   },
   imports: [
+    PressToReveal,
     ProductHasFigures,
     ProductSaleOutcome,
     NgTemplateOutlet,
@@ -145,6 +147,15 @@ export class ProductDetail {
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
   protected readonly t = injectT();
+
+  /**
+   * True while the owner is holding the price down.
+   *
+   * <p>Deliberately not persisted anywhere — not in a signal that survives navigation, not in
+   * storage. Leaving the screen and coming back starts covered, because the reason it is covered is
+   * a person standing at the counter and they do not leave when the route does.</p>
+   */
+  protected readonly peeking = signal(false);
 
   /**
    * The header buttons style their own hover, so PrimeNG's must not paint over it. A field and not

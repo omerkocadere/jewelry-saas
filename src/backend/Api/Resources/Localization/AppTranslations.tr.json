@@ -560,5 +560,9 @@
   "AiStudio.Direction.surprise-me.DisplayName": "Beni Şaşırt",
   "AiStudio.Direction.surprise-me.Description": "Daha cesur, beklenmedik bir yorum — modelin kendi çarpıcı tercihi.",
   "AiStudio.Direction.auto.DisplayName": "Otomatik",
-  "AiStudio.Direction.auto.Description": "Ürüne uygun, güvenli otomatik sahne seçimi."
+  "AiStudio.Direction.auto.Description": "Ürüne uygun, güvenli otomatik sahne seçimi.",
+
+  "Sale.Price.OutsideSellerLatitude": "Bu fiyat yetkin dışında. Yöneticine sor.",
+  "Sale.Price.BelowCostNeedsConfirmation": "Bu satır dükkânın zararına. Devam etmek için onayla.",
+  "PropertyName.SellerLatitude": "Pazarlık payı"
 }

@@ -93,4 +93,30 @@ public static class SaleErrors
         "BankAccount.InUse",
         "This bank account is used by existing documents and cannot be deleted. Close it instead."
     );
+
+    /// <summary>
+    /// A seller went outside the latitude the shop gave them.
+    /// </summary>
+    /// <remarks>
+    /// <b>Deliberately carries no figure.</b> Naming the floor would hand back the label times a
+    /// percentage — harmless — but naming why it is that floor, or reporting a limit bound by the cost
+    /// instead, gives up the one number a seller must not have. The POS already prints the limit where
+    /// no customer can read it; a seller who reaches this has gone past what it showed them.
+    /// </remarks>
+    public static readonly Error PriceOutsideSellerLatitude = Error.Validation(
+        "Sale.Price.OutsideSellerLatitude",
+        "This price is outside what you may agree to. Ask a manager."
+    );
+
+    /// <summary>The shop would lose on this line, and nobody has said they mean it.</summary>
+    /// <remarks>
+    /// Distinct from <see cref="PriceOutsideSellerLatitude"/> because the client does something
+    /// different with it: staff never see it — the latitude refuses them first — and an owner is asked
+    /// a question and may resend with <c>AcceptLoss</c>. A single error code for both would make the
+    /// screen guess which of the two it was looking at.
+    /// </remarks>
+    public static readonly Error PriceBelowCostNeedsConfirmation = Error.Conflict(
+        "Sale.Price.BelowCostNeedsConfirmation",
+        "This line trades below what the goods are worth to the shop. Confirm to continue."
+    );
 }

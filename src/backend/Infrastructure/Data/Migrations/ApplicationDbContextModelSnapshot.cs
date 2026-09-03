@@ -2700,6 +2700,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("PreferredCurrency")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("SellerLatitudePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 

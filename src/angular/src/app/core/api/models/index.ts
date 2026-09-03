@@ -326,6 +326,7 @@ export * from './updateAllowPublicProductsCommand';
 export * from './updateCustomerCommand';
 export * from './updateCustomerTagCommand';
 export * from './updateProductCommand';
+export * from './updateSellerLatitudeCommand';
 export * from './updateStoreCommand';
 export * from './updateSubscriptionCommand';
 export * from './updateSubscriptionPlanCommand';

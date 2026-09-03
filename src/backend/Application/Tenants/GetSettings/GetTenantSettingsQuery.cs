@@ -19,7 +19,7 @@ internal sealed class GetTenantSettingsQueryHandler(IApplicationDbContext contex
         // SuperAdmin has no tenant — return defaults so the UI uses its own fallback values.
         if (!currentUser.TenantId.HasValue)
             return Result.Success(
-                new TenantSettingsDto(true, DisplayCurrency.TRY, null, null, VaultTransferApprovalMode.RequirePermission)
+                new TenantSettingsDto(true, DisplayCurrency.TRY, null, null, VaultTransferApprovalMode.RequirePermission, 0m)
             );
 
         var dto = await context
@@ -29,7 +29,8 @@ internal sealed class GetTenantSettingsQueryHandler(IApplicationDbContext contex
                 s.PreferredCurrency,
                 s.DefaultLabelType,
                 s.DefaultLabelSheetSize,
-                s.VaultTransferApprovalMode
+                s.VaultTransferApprovalMode,
+                s.SellerLatitudePercent
             ))
             .SingleAsync(cancellationToken);
 

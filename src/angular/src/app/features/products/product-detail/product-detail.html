@@ -528,7 +528,10 @@
       <p class="text-sm text-muted-color uppercase tracking-widest mb-2 font-medium">
         {{ t('productDetail.priceLabel') }}
       </p>
-      <div class="text-5xl leading-none tracking-wider text-accent-primary">
+      <div
+        class="text-5xl leading-none tracking-wider text-accent-primary select-none"
+        [(appPressToReveal)]="peeking"
+      >
         {{ p.price | settlement: p.currencyCode }}
       </div>
     </div>
@@ -549,15 +552,24 @@
     }
   </div>
 
-  <!-- What it cost us and what the label was set to earn, in has. Draws nothing for a caller the
-       server withheld the figures from. -->
-  <app-product-has-figures
-    [cost]="p.costPureGoldGrams"
-    [metal]="fineMetalGrams()"
-    [target]="p.targetPureGoldGrams"
-    [price]="p.price"
-    [currency]="p.currencyCode"
-  />
+  <!-- What it cost us and what the label was set to earn, in has. The server withholds it from
+       anyone but an owner, so this draws nothing at all for a seller; for an owner it stays covered
+       until the price is held, because a customer at the counter can read this screen.
+       Unmounted rather than faded: an element kept in the DOM at zero opacity reserves its space, so
+       every product page would carry a blank band under the price for a figure almost nobody is
+       looking at. The 250 ms hold is what tells the owner the gesture took. -->
+  <!-- The cost has to be there as well as asked for. Without it a seller's press mounted an empty
+       host — no data, but a box appearing where none did before, which is the hint the whole gesture
+       exists to withhold. Their press now does nothing at all. -->
+  @if (peeking() && p.costPureGoldGrams !== null && p.costPureGoldGrams !== undefined) {
+    <app-product-has-figures
+      [cost]="p.costPureGoldGrams"
+      [metal]="fineMetalGrams()"
+      [target]="p.targetPureGoldGrams"
+      [price]="p.price"
+      [currency]="p.currencyCode"
+    />
+  }
 
   <!-- What it sold for, who rang it, what it earned, and the fiş that says so — admin only, and
        only once the piece is sold. -->

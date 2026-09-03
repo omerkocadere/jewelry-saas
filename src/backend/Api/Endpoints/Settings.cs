@@ -3,6 +3,7 @@ using KuyumSmart.Application.Tenants.GetSettings;
 using KuyumSmart.Application.Tenants.UpdateAllowPublicProducts;
 using KuyumSmart.Application.Tenants.UpdateCurrency;
 using KuyumSmart.Application.Tenants.UpdateLabelDefaults;
+using KuyumSmart.Application.Tenants.UpdateSellerLatitude;
 using KuyumSmart.Application.Tenants.UpdateVaultTransferApproval;
 
 namespace KuyumSmart.Api.Endpoints;
@@ -43,6 +44,24 @@ public class Settings : IEndpointGroup
             .WithSummary("Set how much approval moving value between the shop's own drawers needs")
             .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        groupBuilder
+            .MapPut(UpdateSellerLatitude, "seller-latitude")
+            .WithSummary("Set how far outside the shop's own price staff may close a deal")
+            .WithDescription(
+                "A percentage, both directions: selling, the floor is the label less this; buying, the "
+                    + "ceiling is the shop's standard plus it. Zero means the shop's figure is the limit. "
+                    + "Owners are not bound by it. Requires TenantAdmin."
+            )
+            .Produces(StatusCodes.Status204NoContent)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+    }
+
+    [EndpointSummary("Set the seller's negotiating latitude")]
+    private static async Task<IResult> UpdateSellerLatitude(ISender sender, UpdateSellerLatitudeCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     private static async Task<IResult> GetSettings(ISender sender)

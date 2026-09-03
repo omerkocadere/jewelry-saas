@@ -560,5 +560,9 @@
   "AiStudio.Direction.surprise-me.DisplayName": "Überrasch mich",
   "AiStudio.Direction.surprise-me.Description": "Eine kühnere, unerwartete Interpretation — die eigene, auffällige Idee des Modells.",
   "AiStudio.Direction.auto.DisplayName": "Automatisch",
-  "AiStudio.Direction.auto.Description": "Eine sichere automatische Szene, passend zum Produkt gewählt."
+  "AiStudio.Direction.auto.Description": "Eine sichere automatische Szene, passend zum Produkt gewählt.",
+
+  "Sale.Price.OutsideSellerLatitude": "Dieser Preis liegt außerhalb Ihrer Befugnis. Fragen Sie eine Führungskraft.",
+  "Sale.Price.BelowCostNeedsConfirmation": "Diese Zeile ist für das Geschäft ein Verlust. Zum Fortfahren bestätigen.",
+  "PropertyName.SellerLatitude": "Verhandlungsspielraum"
 }

@@ -27,6 +27,11 @@ public sealed class TenantSettingsConfiguration : IEntityTypeConfiguration<Tenan
             .HasDefaultValue(VaultTransferApprovalMode.RequirePermission)
             .HasSentinel(VaultTransferApprovalMode.RequirePermission);
 
+        // A percentage between 0 and 100, to the kuruş of a percent. No default: zero is the CLR
+        // default and is also the intended one — the shop's price is the price until it says otherwise
+        // — so an existing row landing on 0 lands on the right answer rather than on a fall-through.
+        builder.Property(s => s.SellerLatitudePercent).HasPrecision(5, 2);
+
         // One-to-one with Tenant (unique FK constraint)
         builder.HasIndex(s => s.TenantId).IsUnique();
     }

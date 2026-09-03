@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { lastValueFrom } from 'rxjs';
+import { from, lastValueFrom } from 'rxjs';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import { CustomersService } from '@core/api/customers/customers.service';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
@@ -35,7 +35,7 @@ import type {
 } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/ui';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { PhonePipe } from '@shared/phone';
 import { EmptyState, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import {
@@ -157,6 +157,7 @@ export class PosScreen {
   private readonly salesApi = inject(SalesService);
   private readonly exchangeRates = inject(ExchangeRatesService);
   private readonly toast = inject(ToastHelper);
+  private readonly confirmHelper = inject(ConfirmDialogHelper);
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
@@ -859,7 +860,16 @@ export class PosScreen {
   // ── Completing ───────────────────────────────────────────────────────
   protected readonly isCompleting = signal(false);
 
-  protected async complete(): Promise<void> {
+  /**
+   * Sends the fiş, and asks once if the shop would be trading at a loss.
+   *
+   * <p><b>Asked after the refusal, not before it.</b> Whether a line is under cost is a question only
+   * the server can answer — the basket holds prices and quantities, and the cost is deliberately not
+   * on the wire even for an owner's POS. So the first attempt goes out plainly, and the one error
+   * code that means "the shop can still choose this" turns into a question rather than a dead end.
+   * Staff never see it: the latitude refuses them first, with a different code and no way past.</p>
+   */
+  protected async complete(acceptLoss = false): Promise<void> {
     if (!this.draft.canComplete() || this.isCompleting()) return;
 
     this.isCompleting.set(true);
@@ -879,6 +889,7 @@ export class PosScreen {
         // The labels are ours, for the basket rows; the wire carries only what the backend asked for.
         items: this.draft.items().map(toItemInput),
         tenders: this.draft.tenders().map(toTenderInput),
+        acceptLoss,
       };
 
       const id = await lastValueFrom(this.salesApi.completeSale(command));
@@ -886,17 +897,45 @@ export class PosScreen {
       this.toast.success(this.t('sale.completed'));
       this.draft.reset();
       await this.router.navigate(['/sales', id]);
-    } catch {
+    } catch (error) {
       // The interceptor has already shown what went wrong — not enough in the drawer, a piece
       // already sold, another seller ahead of us. All three leave the basket exactly as it was, so
       // the seller can fix one line rather than start over.
       this.isCompleting.set(false);
+
+      if (!acceptLoss && codeOf(error) === BELOW_COST) this.confirmLoss();
+
       return;
     }
 
     this.isCompleting.set(false);
   }
+
+  /**
+   * The one refusal an owner may overrule, asked as a question.
+   *
+   * <p>Worded away from the toast the interceptor has already shown: that one says what happened,
+   * this one asks what to do. Repeating it would read as the same message twice and be dismissed as
+   * one.</p>
+   */
+  private confirmLoss(): void {
+    this.confirmHelper.confirmAction(() => from(this.complete(true)), {
+      header: this.t('sale.belowCost.title'),
+      message: this.t('sale.belowCost.body'),
+      successMessage: '',
+      severity: 'warn',
+      acceptLabel: this.t('sale.belowCost.accept'),
+    });
+  }
 }
+
+/** The document's own error code, when the failure carried one. */
+function codeOf(error: unknown): string | undefined {
+  return (error as HttpErrorResponse | undefined)?.error?.code;
+}
+
+/** The shop would lose on a line and only an owner may say to go ahead. */
+const BELOW_COST = 'Sale.Price.BelowCostNeedsConfirmation';
 
 /**
  * The two drafts, reduced to exactly the shapes the command declares.

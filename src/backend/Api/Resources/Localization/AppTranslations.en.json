@@ -560,5 +560,9 @@
   "AiStudio.Direction.surprise-me.DisplayName": "Surprise Me",
   "AiStudio.Direction.surprise-me.Description": "A bolder, unexpected take — the model's own striking interpretation.",
   "AiStudio.Direction.auto.DisplayName": "Auto",
-  "AiStudio.Direction.auto.Description": "A safe automatic scene chosen to suit the product."
+  "AiStudio.Direction.auto.Description": "A safe automatic scene chosen to suit the product.",
+
+  "Sale.Price.OutsideSellerLatitude": "This price is outside what you may agree to. Ask a manager.",
+  "Sale.Price.BelowCostNeedsConfirmation": "This line trades at a loss for the shop. Confirm to continue.",
+  "PropertyName.SellerLatitude": "Negotiating latitude"
 }

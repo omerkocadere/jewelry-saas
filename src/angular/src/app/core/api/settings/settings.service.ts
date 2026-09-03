@@ -15,6 +15,7 @@ import { Observable } from 'rxjs';
 import type {
   TenantSettingsDto,
   UpdateAllowPublicProductsCommand,
+  UpdateSellerLatitudeCommand,
   UpdateTenantCurrencyCommand,
   UpdateTenantLabelDefaultsCommand,
   UpdateVaultTransferApprovalCommand,
@@ -271,5 +272,44 @@ export class SettingsService {
         observe: 'body',
       },
     );
+  }
+  /**
+   * A percentage, both directions: selling, the floor is the label less this; buying, the ceiling is the shop's standard plus it. Zero means the shop's figure is the limit. Owners are not bound by it. Requires TenantAdmin.
+   * @summary Set how far outside the shop's own price staff may close a deal
+   */
+  updateSellerLatitude<TData = void>(
+    updateSellerLatitudeCommand: UpdateSellerLatitudeCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateSellerLatitude<TData = void>(
+    updateSellerLatitudeCommand: UpdateSellerLatitudeCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateSellerLatitude<TData = void>(
+    updateSellerLatitudeCommand: UpdateSellerLatitudeCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateSellerLatitude<TData = void>(
+    updateSellerLatitudeCommand: UpdateSellerLatitudeCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(`/api/Settings/seller-latitude`, updateSellerLatitudeCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(`/api/Settings/seller-latitude`, updateSellerLatitudeCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.put<TData>(`/api/Settings/seller-latitude`, updateSellerLatitudeCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
 }
