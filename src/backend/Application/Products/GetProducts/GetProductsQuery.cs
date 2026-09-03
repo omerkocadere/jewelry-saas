@@ -163,7 +163,7 @@ internal sealed class GetProductsQueryHandler(
         // workmanship and the cost are one fact wearing three faces, and leaving any of them redacts
         // none of them. What a seller negotiates with now is the shop's own latitude, which says how
         // far they may go without saying what the shop makes.
-        var showsCost = currentUser.CanManageStock;
+        var showsCost = currentUser.CanSeeProductCost;
 
         foreach (var dto in paginatedProducts.Items)
         {

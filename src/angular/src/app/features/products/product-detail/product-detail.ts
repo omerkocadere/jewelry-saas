@@ -386,7 +386,7 @@ export class ProductDetail {
     () => !!this.product()?.isOwner && this.session.canMarkSold(this.product()?.storeId),
   );
   readonly showSaleInfo = computed(
-    () => this.product()?.state === 'Sold' && this.session.isAnyAdmin(),
+    () => this.product()?.state === 'Sold' && this.session.canSeeEarnings(),
   );
   readonly isDraft = computed(() => this.product()?.state === 'Draft');
   /**

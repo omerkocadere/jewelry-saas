@@ -37,7 +37,7 @@ internal sealed class GetProductByIdQueryHandler(
         var deletedSellers = await context.Users.DeletedIdsAsync([product.SoldByUserId], cancellationToken);
         product.SoldByUserIsDeleted = deletedSellers.Count > 0;
 
-        if (product.State == ProductState.Sold && currentUser.IsAnyAdmin)
+        if (product.State == ProductState.Sold && currentUser.CanSeeEarnings)
             product.SaleOutcome = await context.SaleOutcomeAsync(request.Id, cancellationToken);
 
         var tenantCurrency = product.TenantPreferredCurrency;
@@ -57,7 +57,7 @@ internal sealed class GetProductByIdQueryHandler(
         ProductEnrichment.EnrichDetailImages(product, cfSigningService);
 
         // Last, after every figure that needs the margin has been worked out from it.
-        ProductConfidentiality.Redact(product, currentUser.CanManageStock);
+        ProductConfidentiality.Redact(product, currentUser.CanSeeProductCost);
 
         // This endpoint is authenticated and protected by the global tenant filter,
         // so the product is always owned by the current tenant.

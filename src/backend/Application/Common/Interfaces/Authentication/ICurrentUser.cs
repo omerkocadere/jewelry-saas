@@ -20,16 +20,37 @@ public interface ICurrentUser
     bool IsStockOfficer { get; }
     bool IsAnyAdmin => IsTenantAdmin || IsSuperAdmin;
 
+    // ── What a role may see of the shop's money ───────────────────────────────
+    //
+    // Named rules rather than a role test at each site, because "is this person an admin" is not the
+    // question and answering it is how both of these went wrong. A field that says what the shop paid
+    // or made goes behind one of these two, and choosing between them is the whole of the decision.
+    //
+    // Scope ("which store, which drawer") and authority ("may overrule someone else's transfer") stay
+    // on IsAnyAdmin: there the question really is whether the person is an admin.
+
     /// <summary>
-    /// Whether this user puts stock into the shop — the mirror of <c>CanManageStorePolicy</c>.
+    /// What a piece cost: its workmanship, its margin, its fixed cost, and the has figures derived
+    /// from them.
     /// </summary>
     /// <remarks>
-    /// The right question for a piece's cost, and <see cref="IsAnyAdmin"/> is not: a stock officer
-    /// types the workmanship and the margin in themselves, so withholding them reads as a boundary and
-    /// is only an inconvenience — and a destructive one, since the edit form loads what it will save.
-    /// The seller at the counter is the one who never sees them.
+    /// <b>Wider than the admins, and it has to be.</b> A stock officer types the workmanship and the
+    /// margin in when they add a piece, and the edit form loads what it will save — gating this on
+    /// <see cref="IsAnyAdmin"/> hid nothing from them and silently wiped both fields on their next
+    /// save. The seller at the counter is the one who never sees them; what they negotiate with is the
+    /// shop's stated latitude.
     /// </remarks>
-    bool CanManageStock => IsAnyAdmin || IsStockOfficer;
+    bool CanSeeProductCost => IsAnyAdmin || IsStockOfficer;
+
+    /// <summary>
+    /// What the shop made: a fiş's profit columns, a drawer's cost basis, the profit report.
+    /// </summary>
+    /// <remarks>
+    /// Narrower than <see cref="CanSeeProductCost"/> on purpose. Knowing what a piece cost is part of
+    /// putting it on the shelf; knowing what the shop earned on it is not part of any job but the
+    /// owner's.
+    /// </remarks>
+    bool CanSeeEarnings => IsAnyAdmin;
 
     /// <summary>Full display name, trimmed. Empty string if both names are absent.</summary>
     string FullName => $"{FirstName} {LastName}".Trim();

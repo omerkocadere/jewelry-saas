@@ -98,7 +98,7 @@ internal sealed class ScanProductQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
         }
 
-        await EnrichDtoAsync(dto, (isOwner || isSuperAdmin) && currentUser.CanManageStock, cancellationToken);
+        await EnrichDtoAsync(dto, (isOwner || isSuperAdmin) && currentUser.CanSeeProductCost, cancellationToken);
 
         dto.IsOwner = isOwner;
 
@@ -109,7 +109,7 @@ internal sealed class ScanProductQueryHandler(
         // query, and an anonymous scan of a sold piece is the common case on this endpoint. The gate
         // is narrower than ownership on purpose — a seller belongs to the tenant and still may not
         // see what the shop made on the piece in their hand.
-        if (dto.State == ProductState.Sold && isOwner && currentUser.IsAnyAdmin)
+        if (dto.State == ProductState.Sold && isOwner && currentUser.CanSeeEarnings)
             dto.SaleOutcome = await context.SaleOutcomeAsync(dto.Id, cancellationToken);
 
         // Two gates, because there are two questions. Ownership decides what a stranger sees — the
@@ -146,7 +146,7 @@ internal sealed class ScanProductQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
 
         // Ownership is guaranteed by the global tenant filter, so the role is the whole question.
-        await EnrichDtoAsync(dto, currentUser.CanManageStock, cancellationToken);
+        await EnrichDtoAsync(dto, currentUser.CanSeeProductCost, cancellationToken);
 
         dto.IsOwner = true;
         dto.AccessWarnings = GetOwnerWarnings(dto);

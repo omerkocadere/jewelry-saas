@@ -28,12 +28,8 @@ never zero, which would report a piece that cost nothing.
 
 > **Confidential, and the set is one list in `ProductConfidentiality`** — cost, target, `Workmanship`,
 > `ProfitMargin`, `FixedCost`, `FixedCostCurrency` — applied by every read path on the way out, gated on
-> `ICurrentUser.CanManageStock`.
->
-> **The gate is whoever puts stock in, not an admin.** A stock officer types the workmanship and the
-> margin in when they add a piece, and the edit form loads what it will save — redacting them from that
-> role hides nothing and wipes the figures on the next save. The seller at the counter is the one who
-> never sees them.
+> `ICurrentUser.CanSeeProductCost` — wider than the admins, because a stock officer types these in.
+> Which question to ask, and the traps under it, are in auth/ROLES-AND-VISIBILITY.md.
 >
 > **A field is confidential if the cost can be rebuilt from it**, not only if it is named cost.
 > `(Workmanship + Fineness) × NetWeight` *is* the cost, and the product screen prints that subtraction

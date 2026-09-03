@@ -391,8 +391,9 @@ export class ProductList {
    * blank columns — no leak, and a plain statement that there is something here they are not shown.
    * The whole design is that the figure has no visible absence either.</p>
    *
-   * <p>Gated on `canManageStore`, matching the server: a stock officer types the workmanship and the
-   * margin in when they add the piece, so hiding what they entered is not a boundary.</p>
+   * <p>Gated on `canSeeProductCost`, matching the server name for name: a stock officer types the
+   * workmanship and the margin in when they add the piece, so hiding what they entered is not a
+   * boundary.</p>
    */
   private static readonly ConfidentialColumns: ReadonlySet<string> = new Set(['cost', 'profitMargin']);
 
@@ -409,7 +410,7 @@ export class ProductList {
   });
 
   readonly columnOptions = computed(() => this.allColumnOptions().filter(
-    (c) => this.sessionStore.canManageStore() || !ProductList.ConfidentialColumns.has(c.key),
+    (c) => this.sessionStore.canSeeProductCost() || !ProductList.ConfidentialColumns.has(c.key),
   ));
 
   private readonly allColumnOptions = computed(() => [

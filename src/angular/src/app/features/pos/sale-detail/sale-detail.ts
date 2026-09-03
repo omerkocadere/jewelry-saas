@@ -98,7 +98,7 @@ export class SaleDetail {
    * is not an admin, so a store staff's payload carries nulls and this flag only stops the column
    * heading being drawn over them. Hiding it here is an honest UI; the endpoint is the boundary.</p>
    */
-  protected readonly showsProfit = computed(() => this.session.isAnyAdmin());
+  protected readonly showsProfit = this.session.canSeeEarnings;
 
   /**
    * Who owes whom, in words.
