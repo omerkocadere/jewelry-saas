@@ -4,13 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { toMovementRows, type MovementRowContext } from './movement-rows';
 
 /**
- * The sentence under a hurda line's earnings ladder, and the case it was written blind to.
+ * The earnings ladder on a hurda line: the two rungs it shows, and the one sentence it adds.
  *
- * <p>A shop buys 24K scrap at 985 milyem and receives metal at 995: the ten-milyem gap is the
- * refinery's, held back from the fiş's earnings and sitting in the drawer as real gold. The mirror
- * case — a buying milyem set <i>above</i> the hallmark — is allowed on purpose by
- * <c>SaveValuationSettingsCommandValidator</c>, and it inverts every part of that sentence: the metal
- * is not in the drawer, and earnings, being <c>book − paid</c>, read high by the whole gap.</p>
+ * <p>A shop buys 24K scrap at 985 milyem and receives metal at 995. The gap is not profit yet — the
+ * drawer carries the metal at the standard, and the gap becomes profit when the metal actually
+ * fetches money — so the ladder shows only what the subtraction is made of, and the fine content
+ * stays on the row above it where it is a fact about stock rather than an input to a sum.</p>
+ *
+ * <p>The mirror case is a fault and stays loud: a buying milyem set <i>above</i> the hallmark is
+ * allowed on purpose by <c>SaveValuationSettingsCommandValidator</c>, and it makes the green figure
+ * report a gain on a trade that lost metal.</p>
  */
 
 const RATE = 7000;
@@ -63,22 +66,33 @@ function scrapTender(overrides: Partial<SaleTenderDto> = {}): SaleTenderDto {
   } as SaleTenderDto;
 }
 
-function noteFor(tender: SaleTenderDto) {
+function rowFor(tender: SaleTenderDto) {
   const sale = { currency: 'TRY', items: [], tenders: [tender] } as unknown as SaleDocumentDto;
-  return toMovementRows(sale, 'in', context)[0].basisNote;
+  return toMovementRows(sale, 'in', context)[0];
 }
 
-describe('milyem note', () => {
-  it('names the refinery share when the shop bought under the hallmark', () => {
-    // Book 68.950 ÷ 7.000 = 9,850 has against 9,950 of metal. The 0,100 is the shop's, but not yet.
-    expect(noteFor(scrapTender())).toEqual({
-      text: 'sale.basis.milyemNote|{"amount":"0.100"}',
-      tone: 'neutral',
-    });
+const noteFor = (tender: SaleTenderDto) => rowFor(tender).basisNote;
+
+/** Each rung as "label|figure", so a reworded translation cannot fail the test. */
+const ladderFor = (tender: SaleTenderDto) =>
+  rowFor(tender).basis.map((rung) => `${rung.label}|${rung.value.split(' ')[0]}`);
+
+describe('the earnings ladder', () => {
+  it('shows the two rungs the subtraction is made of, and not the metal content', () => {
+    // 68.950 ÷ 7.000 = 9,850 standing value against 8,571 paid. The metal's own 9,950 is on the row
+    // above, not here: standing in the ladder it invited a subtraction the fiş does not make.
+    expect(ladderFor(scrapTender())).toEqual([
+      'sale.basis.book|9.850',
+      'sale.basis.paid|8.571',
+    ]);
   });
 
-  it('warns instead of claiming the metal is in the drawer, when book value is above the metal', () => {
-    // 70.000 ÷ 7.000 = 10,000 has booked against 9,950 actually weighed.
+  it('says nothing extra when the standard sits under the metal, which is the ordinary case', () => {
+    expect(noteFor(scrapTender())).toBeNull();
+  });
+
+  it('warns when the standard sits above the metal, because the gain then reads high', () => {
+    // 70.000 ÷ 7.000 = 10,000 booked against 9,950 actually weighed.
     expect(noteFor(scrapTender({ standardAmount: 70_000 }))).toEqual({
       text: 'sale.basis.milyemShort|{"amount":"0.050"}',
       tone: 'warn',
@@ -86,33 +100,35 @@ describe('milyem note', () => {
   });
 
   it('never renders a signed figure into a sentence that already carries the direction', () => {
-    // The bug this pair exists for: one key with a hard-coded "+" printed the deficit as "+-0.050".
+    // The bug the warning was split out for: one key with a hard-coded "+" printed "+-0.050".
     const short = noteFor(scrapTender({ standardAmount: 70_000 }));
 
     expect(short?.text).not.toContain('-');
     expect(short?.text).not.toContain('+');
   });
 
-  it('says nothing when the shop bought at exactly the hallmark', () => {
-    // 9,950 × 7.000 = 69.650. No gap, so no sentence — an explicit "0,000" would read as a figure
-    // worth chasing.
+  it('says nothing when the standard is exactly the metal', () => {
+    // 9,950 × 7.000 = 69.650. Nothing is short, so there is nothing to warn about.
     expect(noteFor(scrapTender({ standardAmount: 69_650 }))).toBeNull();
   });
 
-  it('says nothing about a line that carries no metal', () => {
+  it('draws no ladder for money in the document own currency', () => {
     const cash = scrapTender({
       tenderKind: 'Cash',
       asset: { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null, assetKey: 'CASH:TRY' },
       pureGoldGrams: 0,
     } as Partial<SaleTenderDto>);
 
+    expect(ladderFor(cash)).toEqual([]);
     expect(noteFor(cash)).toBeNull();
   });
 
-  it('says nothing when the fiş was written without a has rate', () => {
-    // No rate, no has, no comparison. Dividing by a missing rate is how a note becomes an Infinity.
+  it('draws no ladder when the fiş was written without a has rate', () => {
+    // No rate, no has, no comparison. Dividing by a missing rate is how a rung becomes an Infinity.
     const sale = { currency: 'TRY', items: [], tenders: [scrapTender()] } as unknown as SaleDocumentDto;
+    const row = toMovementRows(sale, 'in', { ...context, pureGoldRate: null })[0];
 
-    expect(toMovementRows(sale, 'in', { ...context, pureGoldRate: null })[0].basisNote).toBeNull();
+    expect(row.basis).toEqual([]);
+    expect(row.basisNote).toBeNull();
   });
 });

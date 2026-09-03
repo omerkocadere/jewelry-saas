@@ -285,45 +285,39 @@ function tenderRow(
         : null,
     profit: tender.profitPureGoldGrams ?? null,
     basis: tenderBasis(tender, currency, context),
-    basisNote: milyemNote(tender, currency, context),
+    basisNote: shortfallNote(tender, currency, context),
   };
 }
 
 /**
- * How a receipt's earnings were arrived at — and, for metal, what the fiş deliberately left out.
- *
- * <p>Three figures on one scale, which is the only way the two gains on a hurda line can be told
- * apart: the fine gold actually in the metal, what the shop's own milyem says that metal is worth,
- * and what the shop paid. The middle rung is the one the profit column measures against.</p>
+ * How a receipt's earnings were arrived at: the two figures the subtraction is made of.
  *
  * <pre>
- *   1,521  metal in the scrap        ─┐
- *   1,482  the shop's own book value ─┬─ 1,521 − 1,482 = 0,039  milyem, still metal in the drawer
- *   1,429  what was paid             ─┘   1,482 − 1,429 = 0,053  negotiation, booked as profit
+ *   1,482  the shop's standing value for the line  ─┬─ 1,482 − 1,429 = 0,053, the figure in green
+ *   1,429  what the counter actually agreed        ─┘
  * </pre>
  *
  * <p>Empty for money in the document's own currency: its standard is its face, there is no ladder,
  * and printing one would invent a comparison nobody made.</p>
  */
 /**
- * The gap between the metal a line carries and the book value the fiş priced it at, said in words.
+ * Says so when a line's standard sits <b>above</b> the metal it was written against — and says
+ * nothing at all otherwise.
  *
- * <p>Null unless there is one: only metal has a fine content to differ from its book value, and a
- * shop buying at exactly the hallmark has no gap at all.</p>
+ * <p><b>Only the fault, never the ordinary case.</b> A shop buying under its hallmark leaves a gap
+ * that is not profit yet: the drawer carries the metal at the standard, and the gap becomes profit
+ * when the metal actually fetches money. That is normal, it is already on Kasa Pozisyonu as
+ * unrealised gain, and the fiş used to print it too — as a "milyem payı … stays in the drawer as
+ * metal", which named a thing that does not exist. The drawer holds ten grams of hurda; it does not
+ * hold ten grams plus a share.</p>
  *
- * <p><b>Both directions, and they are opposite statements.</b> Buying under the hallmark leaves a
- * milyem payı — real metal in the drawer the fiş declines to book, because the refinery will take it
- * back at the melt. Buying <i>over</i> the hallmark is the mirror: the shop booked more gold than the
- * scale handed it, and since earnings are <c>book − paid</c>, the green figure on that same row is
- * high by the whole difference. Nothing forbids it — a shop may buy above the hallmark to win a
- * customer, and <c>SaveValuationSettingsCommandValidator</c> says so on purpose — so the only thing
- * left to do is not print it silently.</p>
- *
- * <p>Two keys rather than one signed number: a template reading <c>+{{amount}}</c> rendered the
- * deficit as the literal string <c>+-0,110</c>, and its sentence ("stays in the drawer as metal")
- * was false in the very case worth reading.</p>
+ * <p>Above the hallmark the statement inverts and stops being ordinary. Earnings are
+ * <c>standard − paid</c>, so a standard above the metal reports a gain on a trade that lost metal,
+ * and the drawer is short by the difference. Nothing forbids it —
+ * <c>SaveValuationSettingsCommandValidator</c> allows it on purpose, since a shop may buy over the
+ * mark to win a customer — so the only thing left is to not let it pass in silence.</p>
  */
-function milyemNote(
+function shortfallNote(
   tender: SaleTenderDto,
   currency: DisplayCurrency,
   context: MovementRowContext,
@@ -334,18 +328,17 @@ function milyemNote(
   if (tender.standardAmount === null || tender.standardAmount === undefined) return null;
   if (isPricedAtPar(tender.asset.kind, tender.asset.currency, currency)) return null;
 
-  const book = Math.round((tender.standardAmount / rate) * 1000) / 1000;
-  const spread = Math.round((tender.pureGoldGrams - book) * 1000) / 1000;
+  const standard = Math.round((tender.standardAmount / rate) * 1000) / 1000;
+  const shortfall = Math.round((standard - tender.pureGoldGrams) * 1000) / 1000;
 
-  if (spread === 0) return null;
+  if (shortfall <= 0) return null;
 
-  // Formatted from the magnitude either way: each sentence carries its own direction in words, so a
-  // minus sign inside one would be the second place the direction is stated and the first to disagree.
-  const amount = formatFineGrams(Math.abs(spread), context.locale);
-
-  return spread > 0
-    ? { text: context.t('sale.basis.milyemNote', { amount }), tone: 'neutral' }
-    : { text: context.t('sale.basis.milyemShort', { amount }), tone: 'warn' };
+  return {
+    text: context.t('sale.basis.milyemShort', {
+      amount: formatFineGrams(shortfall, context.locale),
+    }),
+    tone: 'warn',
+  };
 }
 
 function tenderBasis(
@@ -361,25 +354,23 @@ function tenderBasis(
 
   const has = (value: number) =>
     `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
-  const book =
+  const standard =
     tender.standardAmount !== null && tender.standardAmount !== undefined
       ? Math.round((tender.standardAmount / rate) * 1000) / 1000
       : null;
 
+  // Two rungs, and they are the two the subtraction is made of: the shop's standing value for the
+  // line, and what the counter actually agreed. Their difference is the figure in green beside it.
+  //
+  // The metal's own fine content used to sit above them as a third rung and no longer does. It is not
+  // an input to this arithmetic — it is what came in, which the row already prints ("10,00 gr ×
+  // ₺6.000,00 · has 9,950 gr"). Standing in the ladder it invited a subtraction the fiş does not make,
+  // and a jeweler who made it got a different, plausible number with nothing to reconcile it against.
+  // Where the metal exceeds the standard, that surplus is unrealised gain and belongs on Kasa
+  // Pozisyonu, beside the cost it is measured against.
   return [
-    // Only where the thing is metal. A dollar has no fine gold in it, and a rung reading 0,000 would
-    // read as a loss rather than as a category that does not apply.
-    ...(tender.pureGoldGrams > 0
-      ? [
-          {
-            label: context.t('sale.basis.metalIn'),
-            value: has(tender.pureGoldGrams),
-            help: 'sale.help.basisMetalIn',
-          },
-        ]
-      : []),
-    ...(book !== null
-      ? [{ label: context.t('sale.basis.book'), value: has(book), help: 'sale.help.basisBook' }]
+    ...(standard !== null
+      ? [{ label: context.t('sale.basis.book'), value: has(standard), help: 'sale.help.basisBook' }]
       : []),
     { label: context.t('sale.basis.paid'), value: has(paid), help: 'sale.help.basisPaid' },
   ];

@@ -100,6 +100,13 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// the book value's 1,482 g it reads as 0,039, which is the refining margin and the only part
     /// genuinely still unearned.</para>
     ///
+    /// <para><b>Nor the metal's own fine content</b>, which is the other way a reader corrects this:
+    /// a drawer ought to hold what is physically in it. Carrying 1,521 leaves the sale nothing to
+    /// realise, and the shop's fifteen-milyem margin never becomes profit at all. Only one value
+    /// balances, and it is the standard the fiş measured against — the two profits sum to
+    /// <c>fetched − paid</c> exactly when <c>basis == standard</c>, which is the whole of the
+    /// algebra. <c>Tests/Vaults/MetalRoundTripTests</c> pins it, including both wrong answers.</para>
+    ///
     /// <para><b>Only meaningful on the way in.</b> Nothing acquires a cost basis by leaving: what goes
     /// out realises against the average the drawer already holds, and what it fetched is
     /// <see cref="PureGoldValue"/>. The column is written either way — a movement is not asked which

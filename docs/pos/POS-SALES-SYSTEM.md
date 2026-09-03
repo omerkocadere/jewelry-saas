@@ -344,17 +344,36 @@ The last row is the invariant: **how a sale was paid for never moves what the sa
 taken in earns its own figure beside the sale's, never inside it.
 
 **A tender's profit is only half of what metal taken in will earn**, and the fiş books exactly that
-half: the discount negotiated against the shop's own book value. What is left — the gap between that
-book value and the metal's actual fine content — is the drawer's, and is earned when the metal leaves.
-The drawer therefore takes it in at `StandardAmount`, not at what was paid, or the fiş's half would be
-counted a second time.
+half: the discount negotiated against the shop's own standard. What is left — the gap between that
+standard and the metal's actual fine content — is the drawer's, and is earned when the metal leaves.
+
+**Exactly one carrying value makes the two halves add up**, and it is the standard the fiş measured
+against. The algebra is one line — `(standard − paid) + (fetched − basis) == fetched − paid` holds
+only when `basis == standard` — and both other answers are ones a reader reaches for on purpose:
+
+| Drawer carries the metal at | What the sale then books | Lifetime total |
+| --- | --- | --- |
+| **`StandardAmount`** | `fetched − standard` | correct |
+| what was **paid** — stock is held at cost | `fetched − paid` | the fiş's half, counted twice |
+| the metal's **fine content** | ~nothing | the shop's own margin, never earned |
+
+Neither wrong answer fails a build, moves a screen, or looks unreasonable in the database, which is
+why `Tests/Vaults/MetalRoundTripTests` pins the identity and both of its failure modes by name.
+
+**The fiş does not print that gap.** It shows the two rungs the subtraction is made of — the standard
+and what was paid — and the metal's fine content stays on the row above as a fact about stock. Shown
+as a ladder rung it invited a subtraction the fiş does not make, under a sentence claiming the gap sat
+"in the drawer as metal", which named a thing that does not exist: the drawer holds ten grams of
+hurda, not ten grams plus a share. The gap is unrealised gain and is already reported as such by
+`VaultPositionRowDto.UnrealizedPureGold` (`MarketPureGold − PureGoldCost`), beside the cost it is
+measured against.
 
 > **That gap can be negative, and then every sentence above inverts.** Nothing constrains a buying
 > milyem to sit under its hallmark — `SaveValuationSettingsCommandValidator` allows it deliberately,
 > since a shop may buy over the mark to win a customer. Above it, the book value exceeds the metal
 > that arrived, so a tender's `basis − realised` reports a gain on a trade that lost metal, and the
 > drawer is short by the difference. The arithmetic is doing what it was told; only the screens say
-> so — `movement-rows.ts` swaps the fiş's note for a warning, and the settings sheet flags the
+> so — this is the one case the fiş still prints a sentence for, and the settings sheet flags the
 > hallmarks it applies to while the figure is still being typed.
 
 > For what the drawer does with it, see VAULT-CASH-SYSTEM.md § What the drawers cost.
