@@ -95,7 +95,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var storeId = vaultResult.Value.StoreId;
 
-        var written = await context.ExecuteInTransactionAsync(ct => WriteAsync(request, storeId, ct), cancellationToken);
+        var written = await context.ExecuteInTransactionAsync(
+            ct => WriteAsync(request, storeId, ct),
+            cancellationToken
+        );
         if (written.IsFailure)
             return Result.Failure<int>(written.Error);
 
@@ -176,13 +179,14 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (tendersResult.IsFailure)
             return Result.Failure<SaleWriteResult>(tendersResult.Error);
 
-        var items = itemsResult.Value;
+        var priced = itemsResult.Value;
+        var items = priced.Select(p => p.Item).ToList();
         var tenders = tendersResult.Value;
 
         // After the lines are priced and before anything is written: the check needs the shop's own
         // figures, and those are what building a line works out.
         var policy = CheckPrices(
-            items,
+            priced,
             tenders,
             pureGoldRate,
             request.Currency,
@@ -271,7 +275,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 asset,
                 item.Quantity,
                 VaultMovementType.SaleItemOut,
-                movementContext with { UnitPrice = item.UnitPrice, Amount = item.LineTotal }
+                movementContext with
+                {
+                    UnitPrice = item.UnitPrice,
+                    Amount = item.LineTotal,
+                }
             );
 
             // Market, even though this line has a standard value of its own: a cost basis is something
@@ -291,7 +299,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 tender.Asset,
                 tender.Quantity,
                 VaultMovementType.SaleTender,
-                movementContext with { UnitPrice = tender.UnitPrice, Amount = tender.LineAmount }
+                movementContext with
+                {
+                    UnitPrice = tender.UnitPrice,
+                    Amount = tender.LineAmount,
+                }
             );
 
             // The drawer takes this in at the shop's OWN valuation, not at what it paid. The gap
@@ -335,8 +347,12 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// all of them keep working unchanged; moving reporting onto <c>SaleDocument</c> is its own job,
     /// and doing it halfway would leave two half-right answers.
     /// </remarks>
-    private static void MarkSold(Product product, SaleDocumentItem item, SaleDocument document, DateTimeOffset occurredAt) =>
-        product.MarkSold(item.LineTotal, document.Currency, occurredAt, document.SellerId, document.SellerFullName);
+    private static void MarkSold(
+        Product product,
+        SaleDocumentItem item,
+        SaleDocument document,
+        DateTimeOffset occurredAt
+    ) => product.MarkSold(item.LineTotal, document.Currency, occurredAt, document.SellerId, document.SellerFullName);
 
     /// <summary>
     /// Works out which register the residual is carried in, converting it to fine grams when the
@@ -447,7 +463,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (ids.Count == 0)
             return Result.Success(new Dictionary<int, Product>());
 
-        var products = await context.Products.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
+        var products = await context
+            .Products.Where(p => ids.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
 
         foreach (var id in ids)
         {
@@ -517,7 +535,12 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var accounts = await context
             .BankAccounts.AsNoTracking()
             .Where(a => ids.Contains(a.Id))
-            .Select(a => new { a.Id, a.Name, a.IsActive })
+            .Select(a => new
+            {
+                a.Id,
+                a.Name,
+                a.IsActive,
+            })
             .ToDictionaryAsync(a => a.Id, cancellationToken);
 
         foreach (var id in ids)
@@ -534,7 +557,18 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
     // ── Building ──────────────────────────────────────────────────────────────
 
-    private async Task<Result<List<SaleDocumentItem>>> BuildItemsAsync(
+    /// <summary>
+    /// A line, and the two figures the shop judges its price against.
+    /// </summary>
+    /// <remarks>
+    /// The lines travel beside the item rather than being read back off it, because the item stores
+    /// its basis in fine grams at three decimals and the price was agreed in money: multiplying those
+    /// grams back by the rate produces a label a few lira away from the one the POS printed from the
+    /// same product, which at zero latitude is the difference between a sale and a refusal.
+    /// </remarks>
+    private readonly record struct PricedItem(SaleDocumentItem Item, PriceLines Lines);
+
+    private async Task<Result<List<PricedItem>>> BuildItemsAsync(
         CompleteSaleDocumentCommand request,
         Dictionary<int, Product> products,
         IReadOnlyDictionary<int, GoldCoin> coins,
@@ -542,7 +576,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        var items = new List<SaleDocumentItem>(request.Items.Count);
+        var items = new List<PricedItem>(request.Items.Count);
         var costCtx = await ProductCostRatesAsync(request, products, cancellationToken);
 
         foreach (var input in request.Items)
@@ -556,18 +590,21 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 // would book the bracelet's 46 g into the shop's gold position. PureMetal answers it
                 // for a product exactly as it does for a drawer line.
                 items.Add(
-                    SaleDocumentItem.ForProduct(
-                        product,
-                        input.Price,
-                        PureMetal.GoldOf(product),
-                        CostingFor(product, pureGoldRate, costCtx)
+                    new PricedItem(
+                        SaleDocumentItem.ForProduct(
+                            product,
+                            input.Price,
+                            PureMetal.GoldOf(product),
+                            CostingFor(product, pureGoldRate, costCtx)
+                        ),
+                        PriceLines.ForProduct(MoneyCostOf(product, pureGoldRate, costCtx), product.ProfitMargin)
                     )
                 );
                 continue;
             }
 
             if (input.Asset is not { } asset || !asset.IsValid())
-                return Result.Failure<List<SaleDocumentItem>>(ValuableErrors.InvalidReference(input.Asset?.AssetKey ?? "?"));
+                return Result.Failure<List<PricedItem>>(ValuableErrors.InvalidReference(input.Asset?.AssetKey ?? "?"));
 
             // A çeyrek out of the drawer has no acquisition cost on file, but it does have a price the
             // shop would ordinarily have asked for it. Selling above that is a gain by exactly the rule
@@ -581,13 +618,21 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 cancellationToken
             );
 
+            var pureGold = PureMetal.GoldOf(asset, input.Quantity, coins);
+
             items.Add(
-                SaleDocumentItem.ForValuable(
-                    asset,
-                    input.Pricing,
-                    PureMetal.GoldOf(asset, input.Quantity, coins),
-                    LineCosting.FromStandard(pureGoldRate, standard.Amount),
-                    input.Description?.Trim()
+                new PricedItem(
+                    SaleDocumentItem.ForValuable(
+                        asset,
+                        input.Pricing,
+                        pureGold,
+                        LineCosting.FromStandard(pureGoldRate, standard.Amount),
+                        input.Description?.Trim()
+                    ),
+                    // The standard is the shop's price list, so it is the yellow line and the seller's
+                    // latitude widens it — the exact mirror of the tender side below. Passing it as the
+                    // red line instead is what refused a çeyrek sold a lira under the shop's own price.
+                    PriceLines.ForValuable(asset.Kind, standard.Amount, InMoney(pureGold, pureGoldRate))
                 )
             );
         }
@@ -611,7 +656,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             ? 0m // Never read for an owner; skipping the query is the point of asking here.
             : await context
                 .TenantSettings.Select(s => (decimal?)s.SellerLatitudePercent)
-                .FirstOrDefaultAsync(cancellationToken) ?? 0m;
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? 0m;
 
     /// <summary>
     /// Holds every line to the shop's own figures before the document exists.
@@ -629,7 +675,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// fixing one price per attempt, with a customer waiting.</para>
     /// </remarks>
     private Result CheckPrices(
-        List<SaleDocumentItem> items,
+        List<PricedItem> items,
         List<SaleDocumentTender> tenders,
         decimal? pureGoldRate,
         DisplayCurrency currency,
@@ -639,17 +685,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     {
         var isOwner = currentUser.IsAnyAdmin;
 
-        decimal? InMoney(decimal? has) => pureGoldRate is > 0m and { } rate && has is { } g ? g * rate : null;
-
-        foreach (var item in items)
+        foreach (var (item, lines) in items)
         {
-            var ruling = SalePolicy.ForSale(
-                item.LineTotal,
-                label: InMoney(item.TargetPureGoldGrams),
-                cost: InMoney(item.CostPureGoldGrams),
-                latitudePercent,
-                isOwner
-            );
+            var ruling = SalePolicy.ForSale(item.LineTotal, lines.Label, lines.Red, latitudePercent, isOwner);
 
             if (Refuse(ruling, acceptLoss, currency, SaleErrors.PriceBelowSellerFloor) is { } error)
                 return Result.Failure(error);
@@ -657,17 +695,15 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         foreach (var tender in tenders)
         {
-            var ruling = SalePolicy.ForPurchase(
-                tender.LineAmount,
-                standard: tender.StandardAmount,
-                // Only metal has a melt value to be capped at. A coin is worth its quote and a
-                // banknote its face, and both are legitimately bought above what they would melt for.
-                metalValue: tender.Kind is ValuableKind.ScrapGold or ValuableKind.GoldBar
-                    ? InMoney(tender.PureGoldGrams)
-                    : null,
-                latitudePercent,
-                isOwner
+            // The same two lines the drawer side of the basket is judged against, read the other way
+            // round: the shop's standard is what it would have paid, and the metal is the ceiling.
+            var lines = PriceLines.ForValuable(
+                tender.Kind,
+                tender.StandardAmount,
+                InMoney(tender.PureGoldGrams, pureGoldRate)
             );
+
+            var ruling = SalePolicy.ForPurchase(tender.LineAmount, lines.Label, lines.Red, latitudePercent, isOwner);
 
             if (Refuse(ruling, acceptLoss, currency, SaleErrors.PriceAboveSellerCeiling) is { } error)
                 return Result.Failure(error);
@@ -675,6 +711,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         return Result.Success();
     }
+
+    /// <summary>Fine grams at the document's sealed rate, or <c>null</c> when the feed had nothing.</summary>
+    private static decimal? InMoney(decimal? pureGoldGrams, decimal? pureGoldRate) =>
+        pureGoldRate is > 0m and { } rate && pureGoldGrams is { } grams ? grams * rate : null;
 
     /// <summary>The error a ruling earns, or <c>null</c> when the line may stand.</summary>
     /// <param name="named">
@@ -692,10 +732,42 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         {
             { Verdict: PriceVerdict.Refused, Limit: { } limit } => named(limit, currency.ToString()),
             { Verdict: PriceVerdict.Refused } => SaleErrors.PriceOutsideSellerLatitude,
-            { Verdict: PriceVerdict.NeedsConfirmation } when !acceptLoss =>
-                SaleErrors.PriceBelowCostNeedsConfirmation,
+            { Verdict: PriceVerdict.NeedsConfirmation } when !acceptLoss => SaleErrors.PriceBelowCostNeedsConfirmation,
             _ => null,
         };
+
+    /// <summary>
+    /// What the piece cost the shop in the document's money — the figure its label is built from.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Money, worked out from the product's own fields, and not from the has columns beside
+    /// it.</b> Those are rounded to three decimals before they are stored, and a label rebuilt by
+    /// multiplying them back by the rate lands a few lira above the one the product screen printed
+    /// from the same milyem and weight. At the default latitude of zero the floor <i>is</i> the label,
+    /// so that difference refused a seller who typed exactly what the screen said.</para>
+    ///
+    /// <para>A gram-based gold piece is costed at the fiş's own sealed has rate — the rate it is
+    /// priced off <i>is</i> the has rate (<c>GetMetalGramRateAsync</c> routes through the same call
+    /// product pricing uses), so asking the board again would only price one line off a second
+    /// instant. Everything else — silver, a fixed-cost piece — needs the rate board, which is fetched
+    /// for exactly those baskets and is <c>null</c> when none of them is present.</para>
+    /// </remarks>
+    private static decimal? MoneyCostOf(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx)
+    {
+        if (product is { PricingMode: PricingMode.GramBased, MetalType: MetalType.Gold })
+        {
+            return ProductCost.MoneyOf(
+                product.PricingMode,
+                product.Purity,
+                product.NetWeight,
+                product.Workmanship,
+                product.FixedCost,
+                pureGoldRate
+            );
+        }
+
+        return costCtx is null ? null : ProductEnrichment.CostOf(product, costCtx);
+    }
 
     private static LineCosting CostingFor(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx)
     {
