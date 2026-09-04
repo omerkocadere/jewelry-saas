@@ -19,6 +19,13 @@ namespace KuyumSmart.Tests.TestSupport;
 /// to ignore the suite. <see cref="RequiresDockerFactAttribute"/> marks these tests skipped instead,
 /// so the rest of the suite still means something — at the cost that a green run does not prove the
 /// SQL ran. Check the skip count before trusting it.</para>
+///
+/// <para><b>The skip is decided before the fixture exists, and it has to be.</b> xUnit reads
+/// <c>Skip</c> while it is discovering tests, which is before any collection fixture is constructed —
+/// so a flag this class sets when the container fails to start is always still null when the question
+/// is asked. It was: with Docker stopped, nine tests ran against an unstarted container and
+/// <c>dotnet test</c> went red, which is precisely the wall this was written to avoid.
+/// <see cref="DockerEndpoint"/> answers it instead, by looking for the socket.</para>
 /// </remarks>
 public sealed class SqlServerFixture : IAsyncLifetime
 {
@@ -26,26 +33,21 @@ public sealed class SqlServerFixture : IAsyncLifetime
         .WithWaitStrategy(Wait.ForUnixContainer().UntilPortIsAvailable(1433))
         .Build();
 
-    /// <summary>Whether the container started; false when Docker is unreachable.</summary>
-    public bool IsAvailable { get; private set; }
-
+    /// <summary>
+    /// Starts the container.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is caught. A machine with no Docker never reaches here — its tests were skipped at
+    /// discovery — so a failure at this point is Docker present and something else wrong: an
+    /// unpullable image, a daemon shutting down, a full disk. That is a real failure and reads better
+    /// as one than as a silent skip.
+    /// </remarks>
     public async Task InitializeAsync()
     {
-        try
-        {
-            await _container.StartAsync();
+        await _container.StartAsync();
 
-            await using var db = CreateContext();
-            await db.Database.EnsureCreatedAsync();
-
-            IsAvailable = true;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Docker absent, daemon down, image unpullable. Recorded rather than thrown so the
-            // dependent tests report as skipped.
-            RequiresDockerFactAttribute.Unavailable = ex.Message;
-        }
+        await using var db = CreateContext();
+        await db.Database.EnsureCreatedAsync();
     }
 
     /// <summary>A context on the container's database. The caller disposes it.</summary>
@@ -74,12 +76,51 @@ public sealed class SqlServerCollection : ICollectionFixture<SqlServerFixture>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
 public sealed class RequiresDockerFactAttribute : FactAttribute
 {
-    /// <summary>Set by <see cref="SqlServerFixture"/> when the container could not start.</summary>
-    internal static string? Unavailable;
-
     public override string? Skip
     {
-        get => Unavailable is null ? base.Skip : $"Docker unavailable: {Unavailable}";
+        get => DockerEndpoint.Missing is { } reason ? $"Docker unavailable: {reason}" : base.Skip;
         set => base.Skip = value;
+    }
+}
+
+/// <summary>
+/// Whether this machine has a Docker daemon to talk to, answered without talking to it.
+/// </summary>
+/// <remarks>
+/// <para><b>Asked at discovery, so it cannot start anything.</b> xUnit v2 wants the skip decision
+/// before a single test runs, which rules out "try the container and see". What is left is the socket
+/// Testcontainers would connect through, and looking for it is cheap and does not need a daemon
+/// running to answer.</para>
+///
+/// <para><b>Wrong in the harmless direction only.</b> An endpoint that exists but does not answer
+/// still fails loudly — the fixture throws and the run is red, which is right, because Docker is
+/// installed and something is broken. An exotic setup this list does not name reports Docker missing
+/// and skips; setting <c>DOCKER_HOST</c> is the way to say otherwise, and it is honoured first.</para>
+/// </remarks>
+internal static class DockerEndpoint
+{
+    /// <summary>Why Docker looks unreachable, or <c>null</c> when an endpoint is there.</summary>
+    internal static string? Missing => s_missing.Value;
+
+    private static readonly Lazy<string?> s_missing = new(Probe);
+
+    private static string? Probe()
+    {
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DOCKER_HOST")))
+            return null;
+
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        string[] endpoints = OperatingSystem.IsWindows()
+            ? [@"\\.\pipe\docker_engine", @"\\.\pipe\dockerDesktopLinuxEngine"]
+            :
+            [
+                "/var/run/docker.sock",
+                Path.Combine(home, ".docker/run/docker.sock"),
+                Path.Combine(home, ".colima/default/docker.sock"),
+                Path.Combine(home, ".rd/docker.sock"),
+            ];
+
+        return endpoints.Any(File.Exists) ? null : "no docker socket and no DOCKER_HOST";
     }
 }
