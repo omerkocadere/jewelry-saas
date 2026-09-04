@@ -138,7 +138,7 @@
             <div class="flex items-baseline justify-between gap-3">
               <dt class="text-muted-color">{{ unit.label }}<app-explain [key]="unit.help" /></dt>
               <dd class="tabular-nums">
-                {{ unit.value | settlement: currency()
+                {{ unit.value | settlement: unit.currency
                 }}<span class="text-muted-color">{{ unit.per }}</span>
               </dd>
             </div>

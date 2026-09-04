@@ -87,14 +87,30 @@ export class VaultCostResetDialog {
    */
   protected readonly isCash = computed(() => this.row()?.kind === 'Cash');
 
+  /**
+   * The money the field is denominated in.
+   *
+   * <p><b>A cash row is quoted in its own currency, not the shop's.</b> "The dollars in this drawer
+   * came in at 250 a gram" is 250 <i>dollars</i>, and printing a ₺ in front of it — on the field, on
+   * the market button, on the card behind them — states a figure wrong by the whole cross rate. Every
+   * other valuable is priced per gram or per piece in the tenant's own money, which is what
+   * {@link currency} carries.</p>
+   */
+  protected readonly fieldCurrency = computed(() =>
+    this.isCash() ? (this.row()?.currency ?? this.currency()) : this.currency(),
+  );
+
   /** What today's market would put this valuable at, in the same unit the field asks for. */
   protected readonly marketUnit = computed(() => {
     const row = this.row();
     const rate = this.pureGoldRate();
 
-    if (!row || rate === null || row.quantity <= 0 || row.marketPureGold === null) return null;
+    if (!row || rate === null || row.quantity <= 0 || !row.marketPureGold) return null;
 
-    return this.isCash() ? rate : (row.marketPureGold / row.quantity) * rate;
+    // Cash is asked the other way round — how much of THIS row's money bought a gram of has — so it
+    // is the holding over its own has value, never the tenant-currency rate. Handing a dollar drawer
+    // the lira rate declared a basis wrong by the cross rate, and the anchor it writes is permanent.
+    return this.isCash() ? row.quantity / row.marketPureGold : (row.marketPureGold / row.quantity) * rate;
   });
 
   private readonly draft = linkedSignal({

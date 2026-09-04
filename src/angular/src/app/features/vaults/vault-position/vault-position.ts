@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import type { ValuableRefDto, VaultPositionRowDto } from '@core/api/models';
+import type {
+  DisplayCurrency,
+  SettlementUnit,
+  ValuableRefDto,
+  VaultPositionRowDto,
+} from '@core/api/models';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
@@ -12,6 +17,20 @@ import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { VaultCostResetDialog } from '../vault-cost-reset-dialog/vault-cost-reset-dialog';
+
+/**
+ * What one unit of a valuable cost, ready to print.
+ *
+ * <p>The currency travels with the figure because it is not always the shop's: a cash row is quoted
+ * in the money that is in the drawer.</p>
+ */
+interface UnitCostView {
+  readonly label: string;
+  readonly help: string;
+  readonly value: number;
+  readonly currency: SettlementUnit | DisplayCurrency | undefined;
+  readonly per: string;
+}
 
 /**
  * ⭐ "Kasamda ne var, kaça mal oldu, bugün satsam ne kazanırım."
@@ -183,9 +202,7 @@ export class VaultPosition {
    * differ by the hallmark. Cash gets none: an entry rate is already a rate per gram of has, and
    * "/gr" beside it would name the wrong gram.</p>
    */
-  private unitCost(
-    row: VaultPositionRowDto,
-  ): { label: string; help: string; value: number; per: string } | null {
+  private unitCost(row: VaultPositionRowDto): UnitCostView | null {
     const unit = row.unitCostPureGold;
 
     if (unit === null || unit === undefined || unit <= 0) return null;
@@ -195,6 +212,10 @@ export class VaultPosition {
         label: this.t('vaultPosition.entryRate'),
         help: 'vaultPosition.help.entryRate',
         value: 1 / unit,
+        // The row's own money, never the shop's. `unitCostPureGold` is has per unit of THIS drawer's
+        // currency, so its reciprocal is dollars a gram on a dollar row — printed with a ₺ it is a
+        // figure out by the whole cross rate, on the screen whose job is saying what the shop paid.
+        currency: row.currency ?? this.currency(),
         per: '',
       };
     }
@@ -208,6 +229,7 @@ export class VaultPosition {
       label: this.t('vaultPosition.unitCost'),
       help: 'vaultPosition.help.unitCost',
       value: unit * rate,
+      currency: this.currency(),
       per: suffix === null ? '' : ` / ${this.t(suffix)}`,
     };
   }
