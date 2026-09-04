@@ -43,10 +43,37 @@ public sealed class VaultCostBasis : BaseAuditableEntity<int>, ITenantEntity
     public ValuableRef Asset => ValuableRef.From(Kind, Currency, Purity, GoldCoinId);
 
     /// <summary>
-    /// The moment the anchor describes. A replay applies movements <b>after</b> this, never including
-    /// it.
+    /// The moment the anchor describes — what the screens print and what orders one anchor after
+    /// another.
     /// </summary>
+    /// <remarks>
+    /// <b>Not what the replay cuts on.</b> That is <see cref="SettledThroughMovementId"/>; see there.
+    /// </remarks>
     public DateTimeOffset EffectiveAt { get; private set; }
+
+    /// <summary>
+    /// The last movement this anchor accounts for. A replay applies everything written after it.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The ledger's own order, not the clock's.</b> The cutoff used to be
+    /// <see cref="EffectiveAt"/> against a movement's <c>OccurredAt</c>, and those are two different
+    /// clocks: <c>OccurredAt</c> is when the deal was struck, which the seller may type. A fiş entered
+    /// on Monday for Saturday's sale lands <i>before</i> an anchor declared on Sunday while its
+    /// quantity is already in the drawer it was counted into — so the replay skipped it, the drawer
+    /// did not, and the two disagreed about that valuable forever. Nothing corrects it either: the
+    /// table is append-only, so the row stayed unreconciled until somebody declared a new basis, and
+    /// the position screen suppressed its unit cost and its unrealised gain for as long as it did.</para>
+    ///
+    /// <para>An id is monotonic and belongs to the shop's own writing order, which is the order the
+    /// balances were built in. The same change closes a narrower window on a busy counter — a sale
+    /// completing between the balance read and the stamp — and one on the other side of it, a
+    /// forward-dated entry that the balance already held and the replay applied a second time.</para>
+    ///
+    /// <para>Zero on the anchors that predate the column, which the migration backfills from the
+    /// timestamps they were written with, and zero is also the honest answer for a shop whose ledger
+    /// is empty: everything after movement zero is everything there is.</para>
+    /// </remarks>
+    public int SettledThroughMovementId { get; private set; }
 
     /// <summary>
     /// How much was held at <see cref="EffectiveAt"/>. Money, grams or pieces, like every other
@@ -94,9 +121,14 @@ public sealed class VaultCostBasis : BaseAuditableEntity<int>, ITenantEntity
     /// as profit earned on day one. That is why the parameter is nullable rather than a decimal that
     /// happens to be zero — the two cases are different facts and only one of them earns anything.
     /// </remarks>
+    /// <param name="settledThroughMovementId">
+    /// The newest movement the shop had written when <paramref name="quantity"/> was read — see
+    /// <see cref="SettledThroughMovementId"/>. Zero for a ledger with nothing in it yet.
+    /// </param>
     public static VaultCostBasis Declare(
         ValuableRef asset,
         DateTimeOffset effectiveAt,
+        int settledThroughMovementId,
         decimal quantity,
         decimal pureGoldCost,
         decimal? previousPureGoldCost,
@@ -111,6 +143,7 @@ public sealed class VaultCostBasis : BaseAuditableEntity<int>, ITenantEntity
         // hold less than nothing, and metal cannot have cost less than nothing to acquire.
         ArgumentOutOfRangeException.ThrowIfNegative(quantity);
         ArgumentOutOfRangeException.ThrowIfNegative(pureGoldCost);
+        ArgumentOutOfRangeException.ThrowIfNegative(settledThroughMovementId);
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
 
         return new VaultCostBasis
@@ -120,6 +153,7 @@ public sealed class VaultCostBasis : BaseAuditableEntity<int>, ITenantEntity
             Purity = asset.Purity,
             GoldCoinId = asset.GoldCoinId,
             EffectiveAt = effectiveAt,
+            SettledThroughMovementId = settledThroughMovementId,
             Quantity = quantity,
             PureGoldCost = pureGoldCost,
             RealizedPureGold = previousPureGoldCost is { } before ? pureGoldCost - before : 0m,

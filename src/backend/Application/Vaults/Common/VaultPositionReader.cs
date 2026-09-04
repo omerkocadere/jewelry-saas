@@ -26,7 +26,7 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
         var ledger = await LedgerAsync(vaultIds, cancellationToken);
         await AddInTransitAsync(ledger, cancellationToken);
         var anchors = await LatestAnchorsAsync(cancellationToken);
-        var movements = await MovementsAsync(vaultIds, ledger.Keys, anchors, cancellationToken);
+        var movements = await MovementsAsync(vaultIds, cancellationToken);
 
         // Indexed once rather than rescanned per valuable. The replay below runs for every asset the
         // shop holds, and filtering the flat list inside it walked the whole ledger each time —
@@ -48,9 +48,11 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
                         ? VaultPosition.Empty
                         : new VaultPosition(anchor.Quantity, anchor.PureGoldCost, anchor.RealizedPureGold, 0);
 
+                    // Written after the anchor, in the ledger's own order — see
+                    // VaultCostBasis.SettledThroughMovementId for why this is not a date comparison.
                     var replayed = VaultPositionMath.Replay(
                         opening,
-                        byAsset[asset].Where(entry => anchor is null || entry.OccurredAt > anchor.EffectiveAt)
+                        byAsset[asset].Where(entry => anchor is null || entry.Id > anchor.SettledThroughMovementId)
                     );
 
                     return new AssetPosition(asset, replayed, ledger.GetValueOrDefault(asset), anchor);
@@ -137,26 +139,24 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
     /// Every movement that could still matter, in one query.
     /// </summary>
     /// <remarks>
-    /// Bounded by the oldest anchor when every valuable the shop holds has one, and unbounded when any
-    /// does not — that valuable has to be replayed from its first movement, and a query per valuable
-    /// would cost more than reading some extra rows once. Narrowed per valuable afterwards.
+    /// <para><b>Each valuable is cut at its own anchor, in SQL.</b> The replay applies movements after
+    /// the newest anchor for that valuable, so a movement no anchor sits at or after is exactly the
+    /// set worth reading — which is what the <c>EXISTS</c> below asks. A valuable that has never been
+    /// anchored matches nothing and keeps its whole history, which is what replaying from empty
+    /// needs.</para>
+    ///
+    /// <para><b>It used to be all or nothing</b>, bounded only when every held valuable had an anchor
+    /// — so the shipping default, a shop that has never declared a basis, read the tenant's entire
+    /// movement table into memory on every position read, and one un-anchored valuable did the same to
+    /// every other. The position is cached for five minutes and dropped by every fiş, so that was a
+    /// full-table read after each sale, growing with the shop's history for as long as it trades.</para>
     /// </remarks>
-    private async Task<List<MovementRow>> MovementsAsync(
-        List<int> vaultIds,
-        IEnumerable<ValuableRef> held,
-        Dictionary<ValuableRef, VaultCostBasis> anchors,
-        CancellationToken cancellationToken
-    )
+    private async Task<List<MovementRow>> MovementsAsync(List<int> vaultIds, CancellationToken cancellationToken)
     {
-        var query = context.VaultMovements.AsNoTracking().Where(m => vaultIds.Contains(m.VaultId));
-
-        if (anchors.Count > 0 && held.All(anchors.ContainsKey))
-        {
-            var from = anchors.Values.Min(a => a.EffectiveAt);
-            query = query.Where(m => m.OccurredAt > from);
-        }
-
-        var rows = await query
+        var rows = await Unsettled(
+                context.VaultMovements.AsNoTracking().Where(m => vaultIds.Contains(m.VaultId)),
+                context.VaultCostBases
+            )
             .Select(m => new
             {
                 m.Id,
@@ -191,6 +191,29 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
             )),
         ];
     }
+
+    /// <summary>
+    /// The movements no anchor has settled yet — each valuable cut at its own, in SQL.
+    /// </summary>
+    /// <remarks>
+    /// Composed rather than written inline so a test can read the SQL it emits: the whole point of the
+    /// clause is that the database applies it, and a shape EF could only evaluate in memory would
+    /// quietly go back to reading the whole table. Takes the two sets rather than the context so that
+    /// test needs nothing but a model.
+    /// </remarks>
+    internal static IQueryable<VaultMovement> Unsettled(
+        IQueryable<VaultMovement> movements,
+        IQueryable<VaultCostBasis> anchors
+    ) =>
+        movements.Where(m =>
+            !anchors.Any(a =>
+                a.Kind == m.Kind
+                && a.Currency == m.Currency
+                && a.Purity == m.Purity
+                && a.GoldCoinId == m.GoldCoinId
+                && a.SettledThroughMovementId >= m.Id
+            )
+        );
 
     private sealed record MovementRow(ValuableRef Asset, PositionEntry Entry);
 }

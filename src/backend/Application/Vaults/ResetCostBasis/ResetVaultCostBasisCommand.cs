@@ -63,13 +63,31 @@ internal sealed class ResetVaultCostBasisCommandHandler(
     TimeProvider timeProvider
 ) : ICommandHandler<ResetVaultCostBasisCommand, VaultCostResetDto>
 {
-    public async Task<Result<VaultCostResetDto>> Handle(
+    public Task<Result<VaultCostResetDto>> Handle(
+        ResetVaultCostBasisCommand request,
+        CancellationToken cancellationToken
+    ) => context.ExecuteInTransactionAsync(ct => DeclareAsync(request, ct), cancellationToken);
+
+    /// <summary>
+    /// Reads where the valuable stands and writes the anchor that settles it.
+    /// </summary>
+    /// <remarks>
+    /// <b>One transaction, because the two halves have to describe the same instant.</b> The quantity
+    /// comes from the drawers and the cutoff from the ledger's newest row, and a fiş completing
+    /// between those two reads would land in neither: not in the snapshot, and not after the cutoff
+    /// either. The row would then disagree with the drawers for good, since the table is append-only.
+    /// </remarks>
+    private async Task<Result<VaultCostResetDto>> DeclareAsync(
         ResetVaultCostBasisCommand request,
         CancellationToken cancellationToken
     )
     {
         var positions = await reader.ReadAsync(cancellationToken);
         var current = positions.FirstOrDefault(p => p.Asset == request.Asset);
+
+        // Read after the position, so nothing the replay saw sits beyond the cutoff. Across every
+        // drawer, like the position itself: a cost belongs to the shop, not to one çekmece.
+        var settledThrough = await context.VaultMovements.MaxAsync(m => (int?)m.Id, cancellationToken) ?? 0;
 
         var quantity = current?.LedgerQuantity ?? 0m;
         var previous = Round(current?.Replayed.PureGoldCost ?? 0m);
@@ -88,6 +106,7 @@ internal sealed class ResetVaultCostBasisCommandHandler(
         var anchor = VaultCostBasis.Declare(
             request.Asset,
             timeProvider.GetUtcNow(),
+            settledThrough,
             quantity,
             Round(request.PureGoldCost),
             before,

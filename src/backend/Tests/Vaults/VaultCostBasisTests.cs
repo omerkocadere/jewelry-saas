@@ -18,6 +18,9 @@ public class VaultCostBasisTests
     private static readonly ValuableRef Scrap22K = ValuableRef.ScrapGold(Karat.Karat22);
     private static readonly DateTimeOffset Now = DateTimeOffset.UnixEpoch;
 
+    /// <summary>The ledger's newest movement when the anchor was declared. Not what these cases are about.</summary>
+    private const int SettledThrough = 4_100;
+
     /// <summary>
     /// 47,300 g of has, valued three ways at a 7.000 ₺ gram — the figures every case below uses.
     /// <code>
@@ -33,7 +36,7 @@ public class VaultCostBasisTests
     private const decimal At6500 = 43.921m;
 
     private static VaultCostBasis Declare(decimal cost, decimal? previous, decimal quantity = Held) =>
-        VaultCostBasis.Declare(Scrap22K, Now, quantity, cost, previous, "dönem kapanışı");
+        VaultCostBasis.Declare(Scrap22K, Now, SettledThrough, quantity, cost, previous, "dönem kapanışı");
 
     [Fact]
     public void TheFirstDeclaration_BooksNothing()
@@ -102,7 +105,7 @@ public class VaultCostBasisTests
     {
         // Six months on, this is the only thing that explains the figure it booked.
         Assert.Throws<ArgumentException>(
-            () => VaultCostBasis.Declare(Scrap22K, Now, Held, At5500, null, "   ")
+            () => VaultCostBasis.Declare(Scrap22K, Now, SettledThrough, Held, At5500, null, "   ")
         );
     }
 
