@@ -33,33 +33,48 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         {
             // Scrap (3) and bar (4) at 24K, on both sides of the fiş. Coins carry catalog weights and
             // are not addressed by a karat, so they are correctly absent here.
+            //
+            // ROUND(…, 3) on both sides of the guard, matching the (12,3) column: the product of a
+            // three-decimal quantity and a three-decimal hallmark carries six, so comparing the raw
+            // product against the stored figure reports every row as different and rewrites the lot on
+            // every run.
             migrationBuilder.Sql(
                 """
                 UPDATE SaleDocumentTenders
-                SET PureGoldGrams = Quantity * 0.995
+                SET PureGoldGrams = ROUND(Quantity * 0.995, 3)
                 WHERE Kind IN (3, 4) AND Purity = 24
-                  AND PureGoldGrams <> Quantity * 0.995;
+                  AND PureGoldGrams <> ROUND(Quantity * 0.995, 3);
 
                 UPDATE SaleDocumentItems
-                SET PureGoldGrams = Quantity * 0.995
+                SET PureGoldGrams = ROUND(Quantity * 0.995, 3)
                 WHERE Kind IN (3, 4) AND Purity = 24
-                  AND PureGoldGrams <> Quantity * 0.995;
+                  AND PureGoldGrams <> ROUND(Quantity * 0.995, 3);
                 """
             );
 
             // A sold product's metal is its own net weight at its hallmark - one piece, so no quantity
-            // multiplier - and only where the piece is priced by weight and is gold. Mirrors
-            // PureMetal.GoldOf(Product): a fixed-price piece carries no billable metal, and a silver
-            // mark converts just as happily into a column that would then be reporting gold.
+            // multiplier.
+            //
+            // Read off the LINE, never off the product row it points at. A fiş line snapshots purity
+            // and net weight precisely so a later edit cannot restate a closed document (see
+            // SaleDocumentItem) - and joining Products to fetch them back would do exactly that: a
+            // piece sold at 8,20 g whose weight was later corrected would have its March fiş rewritten
+            // to today's figure, and one sold at 22K and later edited to 24K would be handed a
+            // hallmark it never traded at.
+            //
+            // PureGoldGrams > 0 is what the join was really being asked for. The line carries no
+            // MetalType or PricingMode column, but it does carry the answer those two decide: a
+            // fixed-cost piece and a silver one both booked zero metal at sale time (PureMetal.GoldOf),
+            // and 24K is a gold-only mark, so a positive figure on a 24K line is a gram-based gold
+            // piece and nothing else can be.
             migrationBuilder.Sql(
                 """
-                UPDATE i
-                SET i.PureGoldGrams = p.NetWeight * 0.995
-                FROM SaleDocumentItems i
-                JOIN Products p ON p.Id = i.ProductId
-                WHERE p.Purity = 24 AND p.MetalType = 0 AND p.PricingMode = 0
-                  AND p.NetWeight IS NOT NULL
-                  AND i.PureGoldGrams <> p.NetWeight * 0.995;
+                UPDATE SaleDocumentItems
+                SET PureGoldGrams = ROUND(NetWeight * 0.995, 3)
+                WHERE ProductId IS NOT NULL AND Purity = 24
+                  AND NetWeight IS NOT NULL
+                  AND PureGoldGrams > 0
+                  AND PureGoldGrams <> ROUND(NetWeight * 0.995, 3);
                 """
             );
 
