@@ -21,7 +21,7 @@ import { Skeleton } from 'primeng/skeleton';
 import { EarningsPanel } from './earnings-panel/earnings-panel';
 import { GoodsFlow } from './goods-flow/goods-flow';
 import { MoneyFlow } from './money-flow/money-flow';
-import { rangeOf, type ProfitPeriod } from './profit-period';
+import { rangeOf, type DatePreset } from '../shared/date-presets';
 
 /**
  * ⭐ "Bugün ne aldık, ne verdik, ne kazandık" — closing time, on one screen.
@@ -99,7 +99,7 @@ export class DaySummary {
   // would let one visit's dates alias the next one's.
   private static defaults() {
     return {
-      period: 'today' as ProfitPeriod,
+      period: 'today' as DatePreset,
       vaultId: null as number | null,
       from: new Date(),
       to: new Date(),
@@ -114,7 +114,7 @@ export class DaySummary {
   protected readonly periods = computed(() =>
     (['today', 'week', 'month', 'custom'] as const).map((value) => ({
       value,
-      label: this.t(`reports.profit.period.${value}`),
+      label: this.t(`datePreset.${value}`),
     })),
   );
 

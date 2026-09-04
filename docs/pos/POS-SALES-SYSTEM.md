@@ -450,6 +450,11 @@ a second line for the same product is the same ring sold twice and is refused.
 - **`VaultPosting` consulting the database before `Local`.** One fiş can carry two lira tenders; a
   second lookup returns a fresh untracked row for a balance this unit of work already changed, and EF
   then inserts a duplicate against the unique index or applies only the last movement.
+- **Reading a fiş's direction off its money totals.** `ItemsTotal` and `TendersTotal` are equal on
+  every document that settled — and equal at ₺42.000 for a ring sold and at ₺60.000 for a hurda
+  bought, because the cash the shop hands over is an item like any other. Only
+  `PureGoldIn − PureGoldOut` says which way the deal went, and it is a direction, never a verdict: a
+  shop that sells gold runs it negative on every good day.
 - **`GroupBy` projected straight into a record constructor.** EF rewrites the aggregates as
   `AsQueryable()` calls and refuses to translate. Project to an anonymous type and map after
   materialisation — `GetSalesSummaryQuery` records the shape.

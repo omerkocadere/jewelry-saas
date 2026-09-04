@@ -1,4 +1,4 @@
-import { rangeOf } from './profit-period';
+import { rangeOf } from './date-presets';
 
 /**
  * The preset windows, pinned on a known Thursday.

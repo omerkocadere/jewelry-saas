@@ -14,5 +14,6 @@ export type ExportSalesParams = {
   Status?: SaleDocumentStatus;
   From?: string;
   To?: string;
+  SearchTerm?: string;
   Format?: ExportFormat;
 };

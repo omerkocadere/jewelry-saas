@@ -26,6 +26,8 @@ public sealed record GetSalesQuery : QueryParamsBase, IQuery<PaginatedList<SaleD
 
     /// <inheritdoc cref="ISaleFilter.To" />
     public DateOnly? To { get; init; }
+
+    // SearchTerm comes from QueryParamsBase and satisfies ISaleFilter as it stands.
 }
 
 internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -42,7 +44,7 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
 
         var page = await context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(request, reachable)
+            .ApplySaleFilters(request, reachable, context.Customers)
             .OrderByDescending(d => d.OccurredAt)
             .ThenByDescending(d => d.Id)
             .Select(d => new SaleDocumentListItemDto(
@@ -59,7 +61,8 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
                 d.CurrentAccountAmount,
                 d.PureGoldOut,
                 d.PureGoldIn,
-                d.SellerFullName
+                d.SellerFullName,
+                d.Items.Count + d.Tenders.Count
             ))
             .PageByAsync(request, cancellationToken);
 

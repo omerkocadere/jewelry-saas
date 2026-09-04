@@ -28,6 +28,12 @@ public sealed record GetSalesExportQuery : IQuery<byte[]>, ITenantScoped, ISaleF
     public SaleDocumentStatus? Status { get; init; }
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
+
+    /// <inheritdoc cref="ISaleFilter.SearchTerm" />
+    /// <remarks>Declared here rather than inherited: an export is not paged, so it has no
+    /// <c>QueryParamsBase</c> to carry it.</remarks>
+    public string? SearchTerm { get; init; }
+
     public ExportFormat? Format { get; init; }
 }
 
@@ -48,7 +54,7 @@ internal sealed class GetSalesExportQueryHandler(
 
         var rows = await context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(request, reachable)
+            .ApplySaleFilters(request, reachable, context.Customers)
             .OrderByDescending(d => d.OccurredAt)
             .ThenByDescending(d => d.Id)
             .Take(ExportLimit)

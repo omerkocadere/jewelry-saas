@@ -6,7 +6,18 @@ namespace KuyumSmart.Application.Sales.Common;
 
 /// <summary>One fiş as the list shows it.</summary>
 /// <param name="CurrentAccountAmount">
-/// Positive: the customer owes. Negative: the shop owes. The one column a jeweler scans a list for.
+/// Positive: the customer owes. Negative: the shop owes. Zero on every fiş that closed, which is most
+/// of them — so a list draws it where a fiş left something open and nowhere else.
+/// </param>
+/// <param name="PureGoldOut">
+/// With <paramref name="PureGoldIn"/>, the only pair here that says which way the deal went.
+/// <paramref name="ItemsTotal"/> and <paramref name="TendersTotal"/> do not: on a settled fiş they are
+/// equal, and they are equal on a ring sold for ₺42.000 and on a hurda bought for ₺60.000 alike,
+/// because the cash the shop hands over is an item like any other. The metal is what differs.
+/// </param>
+/// <param name="LineCount">
+/// Items and tenders together — how big the fiş is, which nothing else here says. One ring paid in
+/// cash and five pieces settled four ways read identically without it.
 /// </param>
 public sealed record SaleDocumentListItemDto(
     int Id,
@@ -22,7 +33,8 @@ public sealed record SaleDocumentListItemDto(
     decimal CurrentAccountAmount,
     decimal PureGoldOut,
     decimal PureGoldIn,
-    string SellerFullName
+    string SellerFullName,
+    int LineCount
 );
 
 /// <summary>One line of what the customer took away.</summary>

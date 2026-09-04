@@ -1,13 +1,17 @@
 import { endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns';
 
 /**
- * The four windows a shop owner actually asks for.
+ * The windows a shop owner actually asks for, on any screen that reads a period.
  *
  * <p>"Custom" is not a period — it is the absence of one, and the pair of dates the user picked
  * stands in its place. Keeping it in the same union is what lets the selector, the query and the
  * reset be one signal rather than a preset plus a flag that can disagree with it.</p>
+ *
+ * <p><b>A screen may offer fewer, never more.</b> The fiş list adds an "all time" of its own, which
+ * is not a window at all and so cannot be a member here: every value in this union resolves to a
+ * pair of dates, and that is what {@link rangeOf} promises its callers.</p>
  */
-export type ProfitPeriod = 'today' | 'week' | 'month' | 'custom';
+export type DatePreset = 'today' | 'week' | 'month' | 'custom';
 
 export interface DayRange {
   readonly from: Date;
@@ -25,8 +29,8 @@ export interface DayRange {
  * midnight UTC and `To` is taken to the end of that day. A month-to-date question therefore asks for
  * the whole month and simply has no fişler in its future half.</p>
  */
-export function rangeOf(period: ProfitPeriod, today: Date, custom: DayRange): DayRange {
-  switch (period) {
+export function rangeOf(preset: DatePreset, today: Date, custom: DayRange): DayRange {
+  switch (preset) {
     case 'today':
       return { from: today, to: today };
     case 'week':

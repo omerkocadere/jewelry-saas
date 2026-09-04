@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Sales;
 
 namespace KuyumSmart.Application.Sales.Common;
@@ -19,6 +20,16 @@ internal interface ISaleFilter
 
     /// <summary>Inclusive to the end of that day.</summary>
     DateOnly? To { get; }
+
+    /// <summary>
+    /// Free text over the fiş number and the customer's name — the two things a jeweler has when they
+    /// go looking for one document. Null on the aggregate readers, which are asked about a period
+    /// rather than about a fiş.
+    /// <para>Named for <see cref="QueryParamsBase.SearchTerm"/>, which the paged query already
+    /// inherits: a second spelling would put two free-text parameters on one endpoint, and the client
+    /// generated from it offers both with nothing to say which one searches.</para>
+    /// </summary>
+    string? SearchTerm { get; }
 }
 
 internal static class SaleFilters
@@ -30,10 +41,16 @@ internal static class SaleFilters
     /// the server resolves alongside the page, which is how the vault-side handlers already spell it.
     /// Awaiting it first bought nothing but a round trip on every sales screen.</para>
     /// </param>
+    /// <param name="customers">
+    /// The customer rows <see cref="ISaleFilter.SearchTerm"/> matches names against. Passed in because a
+    /// fiş holds only a <c>CustomerId</c> — the name lives one table away, and a document number is
+    /// the half of the search nobody remembers.
+    /// </param>
     public static IQueryable<SaleDocument> ApplySaleFilters(
         this IQueryable<SaleDocument> query,
         ISaleFilter filter,
-        IQueryable<int> reachableVaultIds
+        IQueryable<int> reachableVaultIds,
+        IQueryable<Customer> customers
     )
     {
         // Days in, instants out — the conversion happens once, here, at an explicit UTC anchor.
@@ -45,12 +62,22 @@ internal static class SaleFilters
         // it belongs in the range.
         var toExclusiveUtc = filter.To?.AtMidnightUtc().AddDays(1);
 
+        // Trimmed once: a term arriving with a trailing space from a phone keyboard would otherwise
+        // match nothing and look like a fiş that is not there.
+        var term = filter.SearchTerm?.Trim();
+
         return query
             .Where(d => reachableVaultIds.Contains(d.VaultId))
             .WhereIf(filter.VaultId, d => d.VaultId == filter.VaultId!.Value)
             .WhereIf(filter.CustomerId, d => d.CustomerId == filter.CustomerId!.Value)
             .WhereIf(filter.Status, d => d.Status == filter.Status!.Value)
             .WhereIf(fromUtc, d => d.OccurredAt >= fromUtc!.Value)
-            .WhereIf(toExclusiveUtc, d => d.OccurredAt < toExclusiveUtc!.Value);
+            .WhereIf(toExclusiveUtc, d => d.OccurredAt < toExclusiveUtc!.Value)
+            .WhereIf(
+                term,
+                d =>
+                    d.DocumentNo.Contains(term!)
+                    || customers.Any(c => c.Id == d.CustomerId && c.FullName.Contains(term!))
+            );
     }
 }

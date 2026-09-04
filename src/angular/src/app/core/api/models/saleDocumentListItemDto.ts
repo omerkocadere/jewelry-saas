@@ -25,4 +25,5 @@ export interface SaleDocumentListItemDto {
   pureGoldOut: number;
   pureGoldIn: number;
   sellerFullName: string;
+  lineCount: number;
 }

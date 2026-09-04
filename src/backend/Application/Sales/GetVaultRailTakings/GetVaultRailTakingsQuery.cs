@@ -46,6 +46,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
         public int? VaultId => null;
         public int? CustomerId => null;
         public SaleDocumentStatus? Status => SaleDocumentStatus.Completed;
+        public string? SearchTerm => null;
     }
 
     public async Task<Result<IReadOnlyList<VaultRailTakingsDto>>> Handle(
@@ -62,7 +63,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
         // no unit. There is no gram figure here to span the excluded ones.
         var documents = context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(new TodaysRails(today, today), reachable)
+            .ApplySaleFilters(new TodaysRails(today, today), reachable, context.Customers)
             .Where(d => d.Currency == currency);
 
         var grouped = await documents
