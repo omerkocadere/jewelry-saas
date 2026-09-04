@@ -79,8 +79,13 @@ export class DaySummary {
    *
    * <p>Mirrors the endpoint's own policy exactly. Hiding it is an honest UI and never the boundary —
    * the server refuses a seller regardless, which is why the resource below does not even ask.</p>
+   *
+   * <p><b><code>canSeeEarnings</code>, not <code>isTenantAdmin</code>.</b> The profit endpoint runs
+   * under <c>TenantAdminOrSuperAdmin</c>, so asking the narrower question left a SuperAdmin — and
+   * anyone impersonating a shop — looking at a day summary with the earnings panel missing and no
+   * request ever sent for it. This is the signal that exists to name that policy on the client.</p>
    */
-  protected readonly isAdmin = inject(SessionStore).isTenantAdmin;
+  protected readonly isAdmin = inject(SessionStore).canSeeEarnings;
 
   /**
    * The guide's topics, in reading order.

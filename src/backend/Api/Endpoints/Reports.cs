@@ -39,8 +39,9 @@ public class Reports : IEndpointGroup
                     + "cost, target and realised totals, the shortfall against the price list, and "
                     + "breakdowns by day, product, seller and store. Reads completed sale documents, "
                     + "so it covers both the profit on what was sold and the gain on metal taken in. "
-                    + "From/To default to today. Optionally filter by StoreId. Requires TenantAdmin "
-                    + "or SuperAdmin role."
+                    + "From/To default to today. Optionally filter by VaultId - a drawer belongs to "
+                    + "exactly one store, so it narrows further than a store filter would. Requires "
+                    + "TenantAdmin or SuperAdmin role."
             )
             .Produces<ProfitReportDto>(200)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
@@ -73,7 +74,7 @@ public class Reports : IEndpointGroup
     /// <summary>
     /// Retrieves realised profit in fine gold for a period.
     /// </summary>
-    /// <param name="query">Query parameters: From, To and an optional StoreId filter.</param>
+    /// <param name="query">Query parameters: From, To and an optional VaultId filter.</param>
     /// <param name="mediator">Mediator instance.</param>
     /// <returns>Period totals plus breakdowns by day, product, seller and store.</returns>
     static async Task<IResult> GetProfitReport([AsParameters] GetProfitReportQuery query, IMediator mediator)
