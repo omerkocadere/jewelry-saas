@@ -48,7 +48,18 @@ export class SellerLimits {
  * <p>Mirrors <c>SalePolicy.FloorUnder</c> / <c>CeilingOver</c>. Rounding to nearest instead leaves a
  * kuruş the screen prints as allowed and the server rejects, on the one line the seller was reading
  * the limit off.</p>
+ *
+ * <p><b>Snapped to the whole kuruş it is a hair away from, before the outward step.</b> The server
+ * does this in `decimal`, where the arithmetic is exact; here it is doubles, where `0,29 × 100` is
+ * `28,999999999999996` and flooring it prints ₺0,28 as the limit for a piece the shop is asking
+ * ₺0,29 for. It is not a latitude problem — that example is at latitude <i>zero</i>, the shipping
+ * default, where the floor is supposed to be the label itself. The exact figure always lands on a
+ * ten-thousandth of a kuruş or coarser, so anything within a millionth of a whole one is float noise
+ * and nothing else.</p>
  */
 function roundOutward(value: number, direction: (n: number) => number): number {
-  return direction(value * 100) / 100;
+  const kurus = value * 100;
+  const whole = Math.round(kurus);
+
+  return direction(Math.abs(kurus - whole) < 1e-6 ? whole : kurus) / 100;
 }

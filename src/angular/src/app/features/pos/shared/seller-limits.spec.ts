@@ -52,6 +52,19 @@ describe('SellerLimits', () => {
     expect(limits().ceilingOver(1000)).toBe(1666.67);
   });
 
+  it('does not lose a kuruş to the arithmetic itself', () => {
+    // Every one of these is exact in the server's `decimal` and inexact in a double: 0,29 × 100 is
+    // 28,999999999999996, and flooring that hands the counter a limit a kuruş under the shop's own
+    // price — at latitude zero, where the floor is supposed to BE the price. Nothing about it needs a
+    // latitude to go wrong, which is why the first two are at the default.
+    expect(limits().floorUnder(0.29)).toBe(0.29);
+    expect(limits().ceilingOver(0.07)).toBe(0.07);
+
+    latitude.set(10);
+    expect(limits().floorUnder(4850.3)).toBe(4365.27);
+    expect(limits().ceilingOver(4850.3)).toBe(5335.33);
+  });
+
   it('gives an owner no limit at all', () => {
     isAnyAdmin.set(true);
     latitude.set(10);
