@@ -1,17 +1,12 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <!-- Reached from both the create page and the library, so the arrow steps back through history and
+       only falls back to the studio when there is nowhere to step. -->
   <app-page-header
     [title]="t('aiStudio.inspirations.title')"
     [subtitle]="t('aiStudio.inspirations.subtitle')"
-  >
-    <ng-template #actions>
-      <!-- Reached from both the create page and the library — a plain routerLink back to one of them
-           would strand a jeweler coming from the other, so this returns to wherever they came from. -->
-      <button pButton (click)="goBack()">
-        <i class="pi pi-arrow-left"></i>
-        {{ t('common.back') }}
-      </button>
-    </ng-template>
-  </app-page-header>
+    [backTo]="['/ai-studio']"
+    preferHistory
+  />
 
   <!-- One control row, no collapsible panel. This page has exactly two controls — a view switch and a scene
        filter — and wrapping a single select in a panel that hides itself was ceremony around one dropdown.

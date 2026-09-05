@@ -1,5 +1,9 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header [title]="t('productTrash.title')" [subtitle]="t('productTrash.subtitle')">
+  <app-page-header
+    [title]="t('productTrash.title')"
+    [subtitle]="t('productTrash.subtitle')"
+    backTo="/products"
+  >
     <ng-template #actions>
       @if (sessionStore.isAnyAdmin()) {
         <button pButton severity="danger" [outlined]="true" (click)="emptyTrash()">
@@ -7,10 +11,6 @@
           {{ t('productTrash.emptyTrash') }}
         </button>
       }
-      <button pButton (click)="backToProducts()">
-        <i class="pi pi-arrow-left"></i>
-        {{ t('common.back') }}
-      </button>
     </ng-template>
   </app-page-header>
 

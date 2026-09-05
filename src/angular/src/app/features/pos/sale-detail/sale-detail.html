@@ -1,22 +1,23 @@
 <div data-print="page" class="max-w-9xl mx-auto flex flex-col gap-4">
-  @if (isError()) {
-    <app-load-error [message]="t('sale.loadError')" (retry)="reload()" />
-  }
+  <!-- Paper only, and first on the page: on screen the shop's own name is redundant — the jeweler
+       knows where they work — but the customer keeps this page, and a receipt with no shop on it
+       names nobody. -->
+  <div data-print="only" class="hidden border-b pb-3 text-center">
+    <p class="text-lg font-semibold">{{ shopName() }}</p>
+    <p class="text-sm tracking-wide">{{ t('sale.receiptTitle') }}</p>
+  </div>
 
-  @if (isLoading()) {
-    <p-skeleton height="20rem" />
-  }
-
-  @if (sale(); as s) {
-    <!-- Paper only. On screen the shop's own name is redundant — the jeweler knows where they work —
-         but the customer keeps this page, and a receipt with no shop on it names nobody. -->
-    <div data-print="only" class="hidden border-b pb-3 text-center">
-      <p class="text-lg font-semibold">{{ shopName() }}</p>
-      <p class="text-sm tracking-wide">{{ t('sale.receiptTitle') }}</p>
-    </div>
-
-    <app-page-header [title]="s.documentNo" [subtitle]="s.vaultName + ' · ' + s.sellerFullName">
-      <ng-template #actions>
+  <!-- Outside every branch, because the way back has to exist while the fiş is still loading and
+       while it has failed, which is exactly when it is needed most — and now it costs no row: the
+       arrow rides at the head of the title. The number replaces the screen's name the moment it
+       arrives; the actions wait for the fiş, since there is nothing to print or send before it. -->
+  <app-page-header
+    [title]="sale()?.documentNo ?? t('sale.detailTitle')"
+    [subtitle]="headerSubtitle()"
+    [backTo]="['/sales']"
+  >
+    <ng-template #actions>
+      @if (sale()) {
         <!-- `data-print="hide"`: the guide is the shop's own reading of the fiş, and the copy the
              customer keeps has no use for it. -->
         <span data-print="hide">
@@ -49,9 +50,19 @@
             <span>{{ t('sale.shareWhatsapp') }}</span>
           </a>
         }
-      </ng-template>
-    </app-page-header>
+      }
+    </ng-template>
+  </app-page-header>
 
+  @if (isError()) {
+    <app-load-error [message]="t('sale.loadError')" (retry)="reload()" />
+  }
+
+  @if (isLoading()) {
+    <p-skeleton height="20rem" />
+  }
+
+  @if (sale(); as s) {
     <div class="flex flex-wrap items-center gap-2">
       @if (s.status === 'Cancelled') {
         <p-tag [value]="t('sale.status.Cancelled')" severity="danger" />
@@ -59,6 +70,15 @@
         <p-tag [value]="t('sale.status.Completed')" severity="success" />
       }
       <span class="text-muted-color text-base">{{ s.occurredAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+
+      <!-- Every has figure on this page divides by it, and the customer's copy is the only record of
+           what gold cost at that minute. Printed for every role: it is the price the counter quoted
+           out loud, not a margin. -->
+      @if (s.pureGoldRate; as rate) {
+        <span class="text-muted-color text-base tabular-nums">
+          {{ t('sale.sealedRate') }} {{ rate | settlement: s.currency }}
+        </span>
+      }
 
       @if (s.customerId) {
         <a [routerLink]="['/customers', s.customerId]" class="text-primary truncate text-base">
@@ -99,7 +119,7 @@
           }
         </div>
         <span
-          class="shrink-0 text-2xl font-bold tabular-nums"
+          class="shrink-0 text-xl font-semibold tabular-nums"
           [class.text-accent-success]="s.totalProfitPureGold > 0"
           [class.text-accent-error]="s.totalProfitPureGold < 0"
         >
@@ -125,7 +145,7 @@
           }
         </div>
         <span
-          class="shrink-0 text-2xl font-bold tabular-nums"
+          class="shrink-0 text-xl font-semibold tabular-nums"
           [class.text-accent-error]="s.currentAccountAmount > 0"
           [class.text-accent-success]="s.currentAccountAmount < 0"
         >
@@ -145,19 +165,32 @@
               </p>
             }
           </div>
-          <span class="shrink-0 text-2xl font-bold tabular-nums">
+          <span class="shrink-0 text-xl font-semibold tabular-nums">
             {{ metal.amount | settlement: metal.unit }}
           </span>
         </div>
       }
 
-      <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2 text-base">
-        <span class="text-muted-color">{{ t('sale.pureGold') }}</span>
-        <span class="tabular-nums">
-          +{{ s.pureGoldIn | fineGram }} / −{{ s.pureGoldOut | fineGram }}
-          {{ t('valuable.grams') }}
-        </span>
-      </div>
+      <!-- Only the sides that moved. A fiş that took metal in and gave none out read
+           "+9,950 / −0,000", and a signed nought is not a direction anything went. A document with no
+           metal on either side drops the row entirely rather than stating two of them. -->
+      @if (s.pureGoldIn || s.pureGoldOut) {
+        <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2 text-base">
+          <span class="text-muted-color">{{ t('sale.pureGold') }}</span>
+          <span class="tabular-nums">
+            @if (s.pureGoldIn) {
+              +{{ s.pureGoldIn | fineGram }}
+            }
+            @if (s.pureGoldIn && s.pureGoldOut) {
+              /
+            }
+            @if (s.pureGoldOut) {
+              −{{ s.pureGoldOut | fineGram }}
+            }
+            {{ t('valuable.grams') }}
+          </span>
+        </div>
+      }
 
       @if (s.notes) {
         <p class="text-muted-color border-surface border-t pt-2 text-sm">{{ s.notes }}</p>

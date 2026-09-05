@@ -3,14 +3,14 @@
     <ng-template #actions>
       <app-guide-drawer
         key="saleList.guide"
-        [sections]="['twoSides', 'metal', 'status', 'filter', 'export']"
+        [sections]="['twoSides', 'metal', 'direction', 'status', 'filter', 'export']"
       />
 
       <app-export-button
+        variant="button"
         [exportFn]="exportFn"
         [fileName]="exportFileName"
         [rowCount]="sales.totalCount()"
-        size="large"
       />
     </ng-template>
   </app-page-header>
@@ -89,6 +89,18 @@
     </div>
   </form>
 
+  <!-- One grid, two columns, three rows — not two independent stacks. Stacked separately the sides
+       had three lines and four, so nothing lined up and the type sizes fanned out down the right
+       edge. `items-baseline` puts the customer's name and the figure beside it on one baseline, which
+       is what makes a pair read as a row rather than as two lists that happen to be adjacent.
+
+       <b>`text-sm` is the floor.</b> Everything but the headline was `text-xs` once, which is 12px on
+       a phone held at arm's length over a counter. Nothing on a working screen is smaller than the
+       body text of the app.
+
+       <b>Each row pairs things that belong together.</b> The number and the moment go on row one
+       because "which fiş, when" is one question; the price and the time were on a shared line for a
+       while and read as a single mangled figure. -->
   <ul class="flex flex-col gap-2">
     @for (row of rows(); track row.sale.id) {
       @let sale = row.sale;
@@ -96,70 +108,92 @@
       <li>
         <a
           [routerLink]="['/sales', sale.id]"
-          class="bg-content border-surface rounded-border hover:bg-highlight flex flex-col gap-2 border p-3"
+          class="bg-content border-surface rounded-border hover:bg-highlight flex overflow-hidden border"
         >
-          <div class="flex items-start justify-between gap-3">
-            <div class="flex min-w-0 items-start gap-2">
-              <!-- Which way the goods went, as an icon and never a colour: metal leaving is what a
-                   good selling day looks like, so green-in/red-out would paint a shop's best week in
-                   warnings. The signed figure beside it carries the same fact in text. -->
-              <i
-                class="pi {{ icon(row.reading.direction) }} text-muted-color mt-1 shrink-0"
-                aria-hidden="true"
-              ></i>
-              <span class="sr-only">{{ t('sale.direction.' + row.reading.direction) }}</span>
+          <!-- The verdict, and the only thing on the card that is one: green where the fiş made
+               money, red where it lost, plain where there is nothing to say — including for a reader
+               who may not see earnings, whose cards are all plain rather than coded by something
+               else. On the edge rather than on the figure: a bright number on every row is a page
+               that shouts every line equally, which is the same as shouting none. -->
+          <span class="w-1.5 shrink-0 {{ row.stripe }}" aria-hidden="true"></span>
 
-              <div class="min-w-0">
-                <p class="truncate text-lg font-semibold tabular-nums">{{ sale.documentNo }}</p>
-                <p class="text-muted-color truncate text-base">
-                  {{ sale.customerName ?? t('sale.walkIn') }}
-                </p>
-              </div>
+          <div
+            class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 p-3"
+          >
+            <div class="flex min-w-0 items-center gap-2">
+              <!-- Which way the goods went, as a word. An arrow alone could not be read: up is
+                   equally "sold" and "went up". The tint is a category and never a verdict — a shop
+                   that sells gold runs "çıktı" every good day, so this palette is `category-*` and
+                   not the green/red the stripe carries. -->
+              <span
+                class="rounded-border inline-flex shrink-0 items-center gap-1 border px-2 py-0.5 text-sm font-medium {{
+                  row.style.chip
+                }}"
+              >
+                <i class="pi {{ row.style.icon }} text-xs" aria-hidden="true"></i>
+                {{ row.directionLabel }}
+              </span>
+
             </div>
 
-            <!-- The deal, in the unit that tells one deal from another. `settlement`, never a bare
-                 `number`: a fiş carries the currency it was written in, and a lira amount and a
-                 dollar amount look identical without their symbol. -->
-            <div class="shrink-0 text-right">
-              @if (row.reading.direction === 'cash') {
-                <p class="text-2xl font-bold tabular-nums">
-                  {{ row.amount | settlement: sale.currency }}
-                </p>
-              } @else {
-                <p class="text-2xl font-bold tabular-nums">
-                  {{ row.reading.net | fineGram: true }}
-                  <span class="text-muted-color text-sm font-normal">{{ t('sale.hasShort') }}</span>
-                </p>
-                <p class="text-muted-color text-sm tabular-nums">
-                  {{ row.amount | settlement: sale.currency }}
-                </p>
+            <!-- The rate heads the column because it dates every figure under it: two fişler an hour
+                 apart are not comparable in has until the reader knows what gold did between them. -->
+            <span class="text-muted-color shrink-0 text-sm tabular-nums">
+              @if (sale.pureGoldRate; as rate) {
+                {{ t('sale.rateUsed') }} {{ rate | settlement: sale.currency }}
               }
-            </div>
-          </div>
+            </span>
 
-          <div class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-            @if (sale.status === 'Cancelled') {
-              <p-tag [value]="t('sale.status.Cancelled')" severity="danger" />
-            }
+            <span class="truncate text-base font-medium">
+              {{ sale.customerName ?? t('sale.walkIn') }}
+              @if (sale.status === 'Cancelled') {
+                <p-tag [value]="t('sale.status.Cancelled')" severity="danger" />
+              }
+            </span>
+
+            <!-- One headline, not one per role. Whoever may see what the fiş earned reads that;
+                 whoever may not reads the money, and nothing says a figure was withheld. No label
+                 beside it: it is the only has figure on the card, and the stripe says whether it was
+                 a gain. -->
+            <span class="shrink-0 whitespace-nowrap text-lg font-semibold tabular-nums">
+              @if (row.profit !== null) {
+                {{ row.profit | fineGram: true }}
+                <span class="text-muted-color text-sm font-normal">{{ t('sale.hasShort') }}</span>
+              } @else {
+                {{ row.amount | settlement: sale.currency }}
+              }
+            </span>
+
+            <span class="text-muted-color truncate text-sm tabular-nums">
+              {{ sale.documentNo }} · {{ sale.occurredAt | date: 'dd.MM HH:mm' }}
+            </span>
+
+            <span class="text-muted-color shrink-0 text-sm tabular-nums">
+              @if (row.profit !== null) {
+                {{ row.amount | settlement: sale.currency }}
+              }
+            </span>
+
+            <!-- Across both columns: who rang it up and out of which drawer is the least urgent line
+                 on the card, and squeezed into half the width at 375 px it was the one that lost its
+                 end to an ellipsis. -->
+            <span class="text-muted-color col-span-2 truncate text-sm">
+              {{ t('sale.lineCount', { count: sale.lineCount }) }} · {{ sale.sellerFullName }} ·
+              {{ sale.vaultName }}
+            </span>
 
             <!-- Only where a fiş left something open, which is the minority of them. Drawn on every
                  card it was ₺0,00 in the biggest type on the screen. The word travels with the
                  colour — a red figure alone does not say who owes whom. -->
             @if (sale.currentAccountAmount) {
-              <span class="font-medium" [class]="balanceTone(sale.currentAccountAmount)">
+              <span
+                class="col-span-2 truncate text-sm font-medium"
+                [class]="balanceTone(sale.currentAccountAmount)"
+              >
                 {{ sale.currentAccountAmount > 0 ? t('sale.customerOwes') : t('sale.shopOwes') }}
                 {{ sale.currentAccountAmount | settlement: sale.currency : true }}
               </span>
-              <span aria-hidden="true">·</span>
             }
-
-            <span>{{ t('sale.lineCount', { count: sale.lineCount }) }}</span>
-            <span aria-hidden="true">·</span>
-            <span>{{ sale.occurredAt | date: 'dd.MM HH:mm' }}</span>
-            <span aria-hidden="true">·</span>
-            <span class="truncate">{{ sale.sellerFullName }}</span>
-            <span aria-hidden="true">·</span>
-            <span class="truncate">{{ sale.vaultName }}</span>
           </div>
         </a>
       </li>

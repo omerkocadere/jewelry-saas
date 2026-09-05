@@ -104,16 +104,31 @@ public sealed record VaultPositionRowDto(
     /// Whether every figure on this row can be read at face value.
     /// </summary>
     /// <remarks>
-    /// Stated once here rather than reassembled in the template: three separate reasons make a row
-    /// unreliable and a screen that checked two of them would be wrong in a way nobody notices.
+    /// <para>Stated once here rather than reassembled in the template: two separate reasons make a row
+    /// unreliable and a screen that checked one of them would be wrong in a way nobody notices.</para>
+    ///
+    /// <para><b><see cref="IsAnchored"/> is deliberately not one of them.</b> It used to be, and it hid
+    /// the answer on exactly the rows that had one: scrap taken in on a fiş, whose whole quantity
+    /// arrived through movements the fiş had already costed, printed a dash under "bugün satsan"
+    /// beside a stated cost — the screen naming a cost and then saying it had none. The two conditions
+    /// that remain already cover what the anchor was guarding against. Metal that predates the
+    /// movement history leaves the replay short of the ledger, which is
+    /// <see cref="ReconcilesWithLedger"/>; metal that arrived with no figure on it is
+    /// <see cref="UnsealedMovementCount"/>. Pass both and every gram held came in through a costed
+    /// movement, anchor or no anchor — there is nothing left for one to declare.</para>
+    ///
+    /// <para>An anchor still matters for what it does: it re-bases a cost and banks the difference as
+    /// realised. It is simply not evidence, and requiring it as evidence withheld a figure the row
+    /// could prove.</para>
     /// </remarks>
-    public bool IsComplete => IsAnchored && ReconcilesWithLedger && UnsealedMovementCount == 0;
+    public bool IsComplete => ReconcilesWithLedger && UnsealedMovementCount == 0;
 }
 
 /// <summary>The position as one line.</summary>
 /// <param name="UnanchoredAssetCount">
-/// Valuables the shop has never declared a cost for. Counted rather than hidden: the totals below
-/// them are understated by exactly whatever those cost.
+/// Valuables whose cost has never been re-based by hand. <b>Not a fault and not a gap</b> — one that
+/// arrived entirely through costed movements is complete without an anchor. Carried so the screen can
+/// offer to set one, never to withhold a figure.
 /// </param>
 /// <param name="UnreconciledAssetCount">
 /// Valuables whose replay did not reproduce the drawer's own balance. Any figure above is suspect
@@ -129,8 +144,13 @@ public sealed record VaultPositionTotalsDto(
 )
 {
     /// <summary>Whether every figure in this line can be read at face value.</summary>
-    public bool IsComplete =>
-        UnanchoredAssetCount == 0 && UnreconciledAssetCount == 0 && UnsealedMovementCount == 0;
+    /// <remarks>
+    /// <see cref="UnanchoredAssetCount"/> is not a term, for the reason
+    /// <see cref="VaultPositionRowDto.IsComplete"/> gives at length: an unanchored valuable whose
+    /// movements reconcile and are all costed is complete. It stays on the record because the screen
+    /// still names which rows have never been re-based.
+    /// </remarks>
+    public bool IsComplete => UnreconciledAssetCount == 0 && UnsealedMovementCount == 0;
 
     /// <summary>The shop's paper gain, or <c>null</c> while any row below is unreadable — see
     /// <see cref="VaultPositionRowDto.UnrealizedPureGold"/>. A total assembled from rows that cannot

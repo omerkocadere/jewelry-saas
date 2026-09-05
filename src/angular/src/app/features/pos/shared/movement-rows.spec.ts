@@ -1,4 +1,4 @@
-import type { SaleDocumentDto, SaleTenderDto } from '@core/api/models';
+import type { SaleDocumentDto, SaleItemDto, SaleTenderDto } from '@core/api/models';
 import type { ValuableNamer } from '@shared/valuables/valuable';
 import { describe, expect, it } from 'vitest';
 import { toMovementRows, type MovementRowContext } from './movement-rows';
@@ -45,7 +45,13 @@ function scrapTender(overrides: Partial<SaleTenderDto> = {}): SaleTenderDto {
   return {
     id: 1,
     tenderKind: 'ScrapGold',
-    asset: { kind: 'ScrapGold', currency: null, purity: '24K', goldCoinId: null, assetKey: 'SCRAP:24' },
+    asset: {
+      kind: 'ScrapGold',
+      currency: null,
+      purity: '24K',
+      goldCoinId: null,
+      assetKey: 'SCRAP:24',
+    },
     quantity: 10,
     unitPrice: 6000,
     lineAmount: 60000,
@@ -81,10 +87,7 @@ describe('the earnings ladder', () => {
   it('shows the two rungs the subtraction is made of, and not the metal content', () => {
     // 68.950 ÷ 7.000 = 9,850 standing value against 8,571 paid. The metal's own 9,950 is on the row
     // above, not here: standing in the ladder it invited a subtraction the fiş does not make.
-    expect(ladderFor(scrapTender())).toEqual([
-      'sale.basis.book|9.850',
-      'sale.basis.paid|8.571',
-    ]);
+    expect(ladderFor(scrapTender())).toEqual(['sale.basis.book|9.850', 'sale.basis.paid|8.571']);
   });
 
   it('says nothing extra when the standard sits under the metal, which is the ordinary case', () => {
@@ -115,7 +118,13 @@ describe('the earnings ladder', () => {
   it('draws no ladder for money in the document own currency', () => {
     const cash = scrapTender({
       tenderKind: 'Cash',
-      asset: { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null, assetKey: 'CASH:TRY' },
+      asset: {
+        kind: 'Cash',
+        currency: 'TRY',
+        purity: null,
+        goldCoinId: null,
+        assetKey: 'CASH:TRY',
+      },
       pureGoldGrams: 0,
     } as Partial<SaleTenderDto>);
 
@@ -125,10 +134,116 @@ describe('the earnings ladder', () => {
 
   it('draws no ladder when the fiş was written without a has rate', () => {
     // No rate, no has, no comparison. Dividing by a missing rate is how a rung becomes an Infinity.
-    const sale = { currency: 'TRY', items: [], tenders: [scrapTender()] } as unknown as SaleDocumentDto;
+    const sale = {
+      currency: 'TRY',
+      items: [],
+      tenders: [scrapTender()],
+    } as unknown as SaleDocumentDto;
     const row = toMovementRows(sale, 'in', { ...context, pureGoldRate: null })[0];
 
     expect(row.basis).toEqual([]);
     expect(row.basisNote).toBeNull();
+  });
+});
+
+/**
+ * One line of what the shop handed over. The cash figures are the ones a jeweler met first: ₺60.000
+ * paid out of a lira drawer on a lira fiş, which is 8,571 has at this rate whichever way it is asked.
+ */
+function payoutItem(overrides: Partial<SaleItemDto> = {}): SaleItemDto {
+  return {
+    id: 1,
+    productId: null,
+    productCode: null,
+    productName: null,
+    asset: { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null, assetKey: 'CASH:TRY' },
+    quantity: 60_000,
+    unitPrice: 1,
+    lineTotal: 60_000,
+    pureGoldGrams: 0,
+    costPureGoldGrams: 8.571,
+    targetPureGoldGrams: null,
+    realizedPureGoldGrams: 8.571,
+    profitPureGoldGrams: 0,
+    description: null,
+    ...overrides,
+  } as SaleItemDto;
+}
+
+const givenLadderFor = (item: SaleItemDto) => {
+  const sale = { currency: 'TRY', items: [item], tenders: [] } as unknown as SaleDocumentDto;
+
+  return toMovementRows(sale, 'out', context)[0].basis.map(
+    (rung) => `${rung.label}|${rung.value.split(' ')[0]}`,
+  );
+};
+
+describe('the ladder on what the shop gave', () => {
+  it('draws none for money in the document own currency', () => {
+    // What a jeweler actually met: "Maliyet 8,571 · Eline geçen 8,571" under a ₺60.000 payout. Lira
+    // has no standard against itself, so both rungs are the same division and the gain is always
+    // nought — three lines that could not come out any other way.
+    expect(givenLadderFor(payoutItem())).toEqual([]);
+  });
+
+  it('keeps it for foreign cash, which does have a standard to miss', () => {
+    const dollars = payoutItem({
+      asset: {
+        kind: 'Cash',
+        currency: 'USD',
+        purity: null,
+        goldCoinId: null,
+        assetKey: 'CASH:USD',
+      },
+      costPureGoldGrams: 6,
+      realizedPureGoldGrams: 5.8,
+      profitPureGoldGrams: -0.2,
+    } as Partial<SaleItemDto>);
+
+    expect(givenLadderFor(dollars)).toEqual([
+      'sale.basis.standardSale|6.000',
+      'sale.basis.realized|5.800',
+    ]);
+  });
+
+  it('measures a drawer line against the standard sale, never against a cost it does not have', () => {
+    // The çeyrek's own cost is the drawer's question — `LineCosting.FromStandard` hands this line the
+    // shop's standard *selling* value, which is the mirror of "Standart alışın" on the other side.
+    const coin = payoutItem({
+      asset: { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3, assetKey: 'COIN:3' },
+      quantity: 1,
+      unitPrice: 12_000,
+      lineTotal: 12_000,
+      costPureGoldGrams: 1.65,
+      realizedPureGoldGrams: 1.714,
+      profitPureGoldGrams: 0.064,
+    } as Partial<SaleItemDto>);
+
+    expect(givenLadderFor(coin)).toEqual([
+      'sale.basis.standardSale|1.650',
+      'sale.basis.realized|1.714',
+    ]);
+  });
+
+  it('measures a barcoded piece against its own cost, and shows the label it aimed at', () => {
+    const ring = payoutItem({
+      productId: 42,
+      productCode: 'RNG-1',
+      productName: 'Alyans',
+      asset: null,
+      quantity: 1,
+      unitPrice: 40_000,
+      lineTotal: 40_000,
+      costPureGoldGrams: 5.131,
+      targetPureGoldGrams: 6.671,
+      realizedPureGoldGrams: 5.714,
+      profitPureGoldGrams: 0.583,
+    } as Partial<SaleItemDto>);
+
+    expect(givenLadderFor(ring)).toEqual([
+      'sale.basis.cost|5.131',
+      'sale.basis.target|6.671',
+      'sale.basis.realized|5.714',
+    ]);
   });
 });

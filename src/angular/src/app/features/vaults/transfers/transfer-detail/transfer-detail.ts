@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import type { VaultTransferDto } from '@core/api/models';
 import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
@@ -29,7 +28,7 @@ import { transferSeverity } from '../transfer-status';
  */
 @Component({
   selector: 'app-transfer-detail',
-  imports: [ButtonDirective, DatePipe, GramPipe, LoadError, PageHeader, RouterLink, Skeleton, Tag],
+  imports: [ButtonDirective, DatePipe, GramPipe, LoadError, PageHeader, Skeleton, Tag],
   templateUrl: './transfer-detail.html',
 })
 export class TransferDetail {

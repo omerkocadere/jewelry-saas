@@ -111,7 +111,7 @@
 @if (showTotal() && standardValue(); as standard) {
   <div class="mt-2 flex flex-col items-end gap-0.5 text-sm">
     <span class="text-muted-color tabular-nums">
-      {{ t('sale.standardValue') }}: {{ standard.standard | settlement: currency() }}
+      {{ standardLabel() }}: {{ standard.standard | settlement: currency() }}
     </span>
     <span
       class="font-medium tabular-nums"

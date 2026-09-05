@@ -7,7 +7,7 @@ import type {
 } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import { formatFineGrams } from '@shared/money';
-import { isPricedAtPar, ValuableNamer } from '@shared/valuables/valuable';
+import { isPricedAtPar, quantitySuffixKey, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
  * Which way a line moved. Carried as data because it is the one thing the merged list must not lose.
@@ -59,7 +59,12 @@ export interface MovementRow {
    * of a thing there is depends on what the thing is, and {@link ValuableNamer.quantity} is where
    * that rule lives. A raw decimal pipe here printed a 2,60 gram hurda as "2,6".</p>
    */
-  readonly unit: { readonly quantity: string; readonly price: number } | null;
+  readonly unit: {
+    readonly quantity: string;
+    readonly price: number;
+    /** What the price is per — "/gr", "/adet", or empty. See {@link unitOf}. */
+    readonly per: string;
+  } | null;
   /** Fine gold on the line, in grams; null when the line carries none. */
   readonly pureGold: number | null;
   /** Taksit and bank name — plain text, printed under the unit price. */
@@ -240,11 +245,36 @@ function bookValueInHas(tender: SaleTenderDto, pureGoldRate: number): number | n
  * itself, and the document says why elsewhere.</p>
  */
 function itemBasis(item: SaleItemDto, context: MovementRowContext): MovementBasis[] {
+  // Money in the fiş's own currency has no value other than its face, so both rungs are the same
+  // division of the same figure and the gain under them is always nought. The receiving side has
+  // always known this (`tenderBasis` opens with the identical guard); this side printed the same
+  // figure twice under every payout — three lines of arithmetic that could not come out any other
+  // way. Foreign cash keeps its ladder: paying out dollars does have a standard to miss. A barcoded
+  // piece carries no valuable at all, so it never reaches this.
+  if (item.asset && isPricedAtPar(item.asset.kind, item.asset.currency, context.currency)) return [];
+
   const { costPureGoldGrams: cost, realizedPureGoldGrams: realized } = item;
   if (cost === null || cost === undefined || realized === null || realized === undefined) return [];
 
+  // <b>The first rung is two different figures, and it used to wear one word.</b> A barcoded piece is
+  // measured against what it cost the shop — (işçilik + milyem) × net gram. Anything off the drawer is
+  // measured against the shop's own standard <i>selling</i> value instead (`LineCosting.FromStandard`),
+  // which is the mirror of "Standart alışın" on the receiving side and is not a cost at all. Calling
+  // both "Maliyet" printed that word over a figure that was never what the çeyrek cost.
+  const isProduct = item.productId !== null && item.productId !== undefined;
+
   return [
-    { label: context.t('sale.basis.cost'), value: has(cost, context), help: 'sale.help.basisCost' },
+    isProduct
+      ? {
+          label: context.t('sale.basis.cost'),
+          value: has(cost, context),
+          help: 'sale.help.basisCost',
+        }
+      : {
+          label: context.t('sale.basis.standardSale'),
+          value: has(cost, context),
+          help: 'sale.help.basisStandardSale',
+        },
     // The target is the label's ambition, not a step in the subtraction — it sits between the two so
     // the reader can see at a glance which side of it the sale landed on.
     ...(item.targetPureGoldGrams !== null && item.targetPureGoldGrams !== undefined
@@ -450,11 +480,20 @@ function unitOf(
   price: number,
   currency: DisplayCurrency,
   context: MovementRowContext,
-): { quantity: string; price: number } | null {
+): { quantity: string; price: number; per: string } | null {
   // The shared rule, not a second spelling of it: `pos-screen.rateOf` asks the same question about
   // the same rows, and a lira that is "at par" on the basket but not on the receipt is the one
   // disagreement this fiş must never show.
   if (asset === null || isPricedAtPar(asset.kind, asset.currency, currency)) return null;
 
-  return { quantity: context.namer.quantity(asset, quantity), price };
+  // "10,00 gr × ₺6.000,00" was read as the day's gold price — a jeweler seeing a bare figure beside a
+  // weight assumes the has rate, and on this fiş the two were ₺6.000 and ₺7.000. The denominator says
+  // which it is: what the seller agreed per gram on the scale, not per gram of has.
+  const per = quantitySuffixKey(asset.kind);
+
+  return {
+    quantity: context.namer.quantity(asset, quantity),
+    price,
+    per: per === null ? '' : `/${context.t(per)}`,
+  };
 }

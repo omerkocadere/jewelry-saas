@@ -44,7 +44,7 @@
                right, it is not a second amount. -->
           <p class="text-muted-color text-sm tabular-nums">
             @if (row.unit; as unit) {
-              {{ unit.quantity }} × {{ unit.price | settlement: sale().currency }}
+              {{ unit.quantity }} × {{ unit.price | settlement: sale().currency }}{{ unit.per }}
             }
             @if (row.pureGold; as pureGold) {
               @if (row.unit) {
@@ -83,7 +83,7 @@
                hands the customer a written record of the discount to argue from. -->
           @if (row.standardAmount !== null) {
             <p data-print="hide" class="text-muted-color text-sm tabular-nums">
-              {{ t('sale.standardValue') }}:
+              {{ t('sale.basis.book') }}:
               {{ row.standardAmount | settlement: sale().currency }}
             </p>
           }
@@ -103,7 +103,9 @@
               class="text-sm font-medium tabular-nums"
               [class]="signTone(row.profit)"
             >
-              {{ row.profit | fineGram: true }} {{ t('sale.hasShort') }}
+              @if (row.profit) {
+                {{ row.profit | fineGram: true }} {{ t('sale.hasShort') }}
+              }
             </p>
           }
         </div>

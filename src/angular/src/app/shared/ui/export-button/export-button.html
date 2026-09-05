@@ -1,20 +1,24 @@
-<!-- No tooltip: it only rendered on mobile, where PrimeNG's hover event never fires. `iconOnly` on
-     mobile too — without it the lone icon keeps labelled padding and measures 23.6 px tall, under
-     the 24 px WCAG floor. -->
+<!-- Two dresses, and which one is a question about where the button sits rather than what it does —
+     see `variant`. No tooltip on the icon: it only ever rendered on mobile, where PrimeNG's hover
+     event never fires. `iconOnly` there too — without it the lone icon keeps labelled padding and
+     measures 23.6 px tall, under the 24 px WCAG floor. -->
+@let icon = variant() === 'icon';
+
 <button
   pButton
   severity="secondary"
-  text
-  [size]="size()"
-  rounded
-  [iconOnly]="isMobile()"
+  [text]="icon"
+  [outlined]="!icon"
+  [rounded]="icon"
+  [size]="icon ? 'small' : undefined"
+  [iconOnly]="icon && isMobile()"
   [disabled]="exporting()"
   [attr.aria-busy]="exporting()"
   [attr.aria-label]="t('common.exportExcel')"
   (click)="onClick($event)"
 >
   <i class="pi" [class]="exporting() ? 'pi-spinner pi-spin' : 'pi-download'"></i>
-  @if (!isMobile()) {
+  @if (!icon || !isMobile()) {
     {{ t('common.exportExcel') }}
   }
 </button>

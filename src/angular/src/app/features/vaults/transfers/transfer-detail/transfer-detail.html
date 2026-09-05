@@ -1,14 +1,8 @@
 <div class="mx-auto flex max-w-3xl flex-col gap-4 pb-24">
-  <app-page-header [title]="t('vaultTransfer.detailTitle')">
-    <!-- PageHeader projects a #actions template, not plain content. Written as bare children the
-         button renders nowhere and nothing says so. -->
-    <ng-template #actions>
-      <a pButton [routerLink]="['/my-vault/transfers']" [text]="true">
-        <i class="pi pi-arrow-left" aria-hidden="true"></i>
-        {{ t('common.back') }}
-      </a>
-    </ng-template>
-  </app-page-header>
+  <app-page-header
+    [title]="t('vaultTransfer.detailTitle')"
+    [backTo]="['/my-vault/transfers']"
+  />
 
   @if (isLoading()) {
     <p-skeleton height="12rem" />

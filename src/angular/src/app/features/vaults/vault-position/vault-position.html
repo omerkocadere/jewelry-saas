@@ -41,20 +41,25 @@
   @if (!isEmpty() && totals(); as totals) {
     <!-- The shop's one line. Two columns at 375 px, because four numbers each on their own row is a
          screen the jeweler has to scroll to compare — and comparing is the entire point. -->
+    <!-- `justify-between` on every cell, not a height on any of them: a grid row stretches to its
+         tallest cell, so one label that wraps drops its own figure a line below the figure beside
+         it. Pinning the labels to the top and the figures to the bottom keeps the four numbers on
+         two clean lines whatever the label does — and it wraps in Turkish at 375 px before it wraps
+         in German anywhere. -->
     <section
       class="bg-content border-surface rounded-border grid grid-cols-2 gap-4 border p-4 xl:grid-cols-4"
       [attr.aria-label]="t('vaultPosition.totals')"
     >
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col justify-between gap-1">
         <span class="text-muted-color text-sm">
-          {{ t('vaultPosition.totalCost') }}<app-explain key="vaultPosition.help.cost" />
+          {{ t('vaultPosition.totalCost') }}<app-explain key="vaultPosition.help.totalCost" />
         </span>
         <span class="text-lg font-semibold tabular-nums">
           {{ totals.pureGoldCost | fineGram }} {{ t('sale.hasShort') }}
         </span>
       </div>
 
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col justify-between gap-1">
         <span class="text-muted-color text-sm">
           {{ t('vaultPosition.totalMarket') }}<app-explain key="vaultPosition.help.totalMarket" />
         </span>
@@ -67,9 +72,10 @@
         </span>
       </div>
 
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col justify-between gap-1">
         <span class="text-muted-color text-sm">
-          {{ t('vaultPosition.unrealized') }}<app-explain key="vaultPosition.help.unrealized" />
+          {{ t('vaultPosition.totalUnrealized')
+          }}<app-explain key="vaultPosition.help.totalUnrealized" />
         </span>
         <span
           class="text-lg font-semibold tabular-nums"
@@ -83,7 +89,7 @@
         </span>
       </div>
 
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col justify-between gap-1">
         <span class="text-muted-color text-sm">
           {{ t('vaultPosition.realized') }}<app-explain key="vaultPosition.help.realized" />
         </span>
@@ -96,11 +102,15 @@
       </div>
     </section>
 
-    <!-- Stated once above the rows rather than repeated on each: when several valuables have never
-         been costed, the totals themselves are understated and that is the fact worth reading first. -->
-    @if (totals.unanchoredAssetCount > 0) {
+    <!-- Stated once above the rows rather than repeated on each: when movements went in without a
+         figure the totals themselves are understated, and that is the fact worth reading first.
+
+         Keyed off the unsealed count, never off `unanchoredAssetCount`. A valuable nobody has
+         re-based by hand is not a gap — one bought on a fiş carries its cost from the fiş — and
+         warning about it put an orange bar over a set of totals that were complete. -->
+    @if (totals.unsealedMovementCount > 0) {
       <p-message severity="warn" styleClass="w-full">
-        {{ t('vaultPosition.warn.totalsIncomplete', { count: totals.unanchoredAssetCount }) }}
+        {{ t('vaultPosition.warn.totalsIncomplete', { count: totals.unsealedMovementCount }) }}
       </p-message>
     }
 
@@ -146,7 +156,7 @@
 
           <div class="flex items-baseline justify-between gap-3">
             <dt class="text-muted-color">
-              {{ t('vaultPosition.market') }}<app-explain key="vaultPosition.help.market" />
+              {{ card.market.label }}<app-explain [key]="card.market.help" />
             </dt>
             <dd class="tabular-nums">
               @if (card.row.marketPureGold !== null) {
@@ -161,7 +171,7 @@
                are the working. -->
           <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-1.5">
             <dt class="text-muted-color">
-              {{ t('vaultPosition.unrealized') }}<app-explain key="vaultPosition.help.unrealized" />
+              {{ card.pending.label }}<app-explain [key]="card.pending.help" />
             </dt>
             <dd class="font-medium tabular-nums" [class]="signTone(card.row.unrealizedPureGold)">
               @if (

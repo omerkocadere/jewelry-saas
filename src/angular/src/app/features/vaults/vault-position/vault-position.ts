@@ -24,6 +24,12 @@ import { VaultCostResetDialog } from '../vault-cost-reset-dialog/vault-cost-rese
  * <p>The currency travels with the figure because it is not always the shop's: a cash row is quoted
  * in the money that is in the drawer.</p>
  */
+/** A row label and the `?` behind it, chosen by what the row holds. */
+interface LabelledHelp {
+  readonly label: string;
+  readonly help: string;
+}
+
 interface UnitCostView {
   readonly label: string;
   readonly help: string;
@@ -131,6 +137,8 @@ export class VaultPosition {
       label: this.label(row),
       quantity: this.quantity(row),
       costHelp: this.costHelp(row),
+      market: this.market(row),
+      pending: this.pending(row),
       unitCost: this.unitCost(row),
       updateLabel: this.updateLabel(row),
       warnings: this.warnings(row),
@@ -167,6 +175,34 @@ export class VaultPosition {
    */
   private costHelp(row: VaultPositionRowDto): string {
     return row.kind === 'Cash' ? 'vaultPosition.help.cashCost' : 'vaultPosition.help.cost';
+  }
+
+  /**
+   * What the row's second figure is called.
+   *
+   * <p><b>"Bugünkü değeri" was wrong on metal and it was the label that misled hardest.</b> Ten grams
+   * of 24K hold 9,950 has and no jeweler is paid 9,950 for them — a toptancı takes their cut. The
+   * figure is the metal <i>inside</i>, which is a fact about the alloy and does not move when gold
+   * does. Money is the opposite: ₺32.000 really is worth whatever it buys today, and that changes
+   * every hour. One label could not be true of both, so there are two.</p>
+   */
+  private market(row: VaultPositionRowDto): LabelledHelp {
+    return row.kind === 'Cash'
+      ? { label: this.t('vaultPosition.marketCash'), help: 'vaultPosition.help.marketCash' }
+      : { label: this.t('vaultPosition.market'), help: 'vaultPosition.help.market' };
+  }
+
+  /**
+   * What the row's bottom line is called — the part not yet earned.
+   *
+   * <p>"Gerçekleşmemiş" is an accountant's word and nobody at a counter says it. On metal the plain
+   * question is "bugün satsam ne kazanırım"; on money there is no selling, only a rate that moved
+   * under it, which the trade already calls kur farkı.</p>
+   */
+  private pending(row: VaultPositionRowDto): LabelledHelp {
+    return row.kind === 'Cash'
+      ? { label: this.t('vaultPosition.unrealizedCash'), help: 'vaultPosition.help.unrealizedCash' }
+      : { label: this.t('vaultPosition.unrealized'), help: 'vaultPosition.help.unrealized' };
   }
 
   /**
@@ -235,27 +271,35 @@ export class VaultPosition {
   }
 
   /**
-   * Why a row's figures cannot be read at face value, in the order a jeweler can act on.
+   * Why a row's figures cannot be read at face value, and what the reader can do about it.
    *
-   * <p>"Never costed" comes first because it is the one they fix themselves, with the button on the
-   * same card. A reconciliation failure is last and is a bug, not a task.</p>
+   * <p><b>Never "you did not enter a cost" on a card that prints one.</b> That is what the first
+   * line used to say, keyed off <c>isAnchored</c> — a hand-declared re-basing — while the line above
+   * it printed <c>pureGoldCost</c>, what the movements add up to. Both are "giriş değeri" in Turkish,
+   * so a drawer of scrap bought on a fiş stated a cost of 9,850 has and, two lines down, that no cost
+   * had been entered. Every gram of it had arrived through a costed movement.</p>
    *
-   * <p><b>At most two, never three.</b> A valuable that has never been costed has no costed
-   * movements either, so counting them is the same fact in a second sentence: the reader is told
-   * the figures are missing, then told the total looks low, and does the one thing either would
-   * have prompted. The movement count earns its place only once an anchor exists and something
-   * after it was written without a cost.</p>
+   * <p>What is left are the two facts that genuinely leave a figure unreadable, each naming its own
+   * cause. A row that reconciles and carries a figure on every movement is complete, anchor or no
+   * anchor, and says nothing at all — which is the ordinary case for anything bought on a fiş.</p>
    */
   private warnings(row: VaultPositionRowDto): string[] {
     const messages: string[] = [];
 
-    if (!row.isAnchored) messages.push(this.t('vaultPosition.warn.noAnchor'));
-
-    if (row.isAnchored && row.unsealedMovementCount > 0) {
+    if (row.unsealedMovementCount > 0) {
       messages.push(this.t('vaultPosition.warn.unsealed', { count: row.unsealedMovementCount }));
     }
 
-    if (!row.reconcilesWithLedger) messages.push(this.t('vaultPosition.warn.unreconciled'));
+    // Short of the ledger, two ways, and the reader can act on only one of them. Never re-based: the
+    // button on this card is the fix. Re-based and still short: a bug, and telling a jeweler to
+    // declare a cost would send them to do something that cannot help.
+    if (!row.reconcilesWithLedger) {
+      messages.push(
+        this.t(
+          row.isAnchored ? 'vaultPosition.warn.unreconciled' : 'vaultPosition.warn.costIncomplete',
+        ),
+      );
+    }
 
     return messages;
   }

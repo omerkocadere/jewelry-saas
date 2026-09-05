@@ -83,6 +83,13 @@ export class SaleDetail {
   /** The shop's own name, off the session profile — the heading on the page the customer keeps. */
   protected readonly shopName = computed(() => this.session.user()?.tenantName ?? '');
 
+  /** Undefined until the fiş lands, so the header does not print a lone separator while loading. */
+  protected readonly headerSubtitle = computed(() => {
+    const s = this.sale();
+
+    return s ? `${s.vaultName} · ${s.sellerFullName}` : undefined;
+  });
+
   /**
    * Cancelling reverses drawer movements and a customer's debt, so it is a supervisor's call — the
    * same line the endpoint's policy draws. Hiding the button is an honest UI, never the boundary.

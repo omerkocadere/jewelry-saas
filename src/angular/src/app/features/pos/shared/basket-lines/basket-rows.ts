@@ -1,7 +1,12 @@
 import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import { formatMoney } from '@shared/money';
-import { isPricedAtPar, ValuableNamer, type ValuableRef } from '@shared/valuables/valuable';
+import {
+  isPricedAtPar,
+  quantitySuffixKey,
+  ValuableNamer,
+  type ValuableRef,
+} from '@shared/valuables/valuable';
 import {
   cardSettlement,
   itemAsset,
@@ -166,7 +171,13 @@ function rateOf(
 ): string | null {
   if (kind !== null && isPricedAtPar(kind, currency, context.currency)) return null;
 
-  return money(unitPrice, context);
+  // "10,00 gr × ₺6.000,00" was read as the day's gold price — a jeweler seeing a bare figure beside
+  // a weight assumes the has rate, and on this fiş the two were ₺6.000 and ₺7.000. The denominator
+  // says which one it is: it is what the seller agreed per gram on the scale, not per gram of has.
+  const per = kind === null ? null : quantitySuffixKey(kind);
+  const price = money(unitPrice, context);
+
+  return per === null ? price : `${price}/${context.t(per)}`;
 }
 
 /** The document's money — the same rule the `settlement` pipe renders the totals with. */

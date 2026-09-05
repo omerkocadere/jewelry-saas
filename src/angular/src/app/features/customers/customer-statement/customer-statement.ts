@@ -2,7 +2,6 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
-import { RouterLink } from '@angular/router';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type { SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
@@ -12,7 +11,6 @@ import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
 import { EmptyState, ExportButton, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { format } from 'date-fns';
-import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
@@ -32,7 +30,6 @@ import { Skeleton } from 'primeng/skeleton';
   selector: 'app-customer-statement',
   imports: [
     GuideDrawer,
-    ButtonDirective,
     DatePicker,
     DatePipe,
     EmptyState,
@@ -40,7 +37,6 @@ import { Skeleton } from 'primeng/skeleton';
     FloatLabel,
     LoadError,
     PageHeader,
-    RouterLink,
     Select,
     SettlementPipe,
     SIGNAL_FORM,

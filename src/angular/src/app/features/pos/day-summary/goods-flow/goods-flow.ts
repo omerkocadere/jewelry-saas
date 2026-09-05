@@ -5,6 +5,7 @@ import { injectT } from '@core/i18n';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
 import { EmptyState, Explain } from '@shared/ui';
 import { kindIcon, kindTone } from '@shared/valuables/valuable';
+import { effectiveHasRate } from './goods-rate';
 
 /**
  * What a barcoded piece shows instead of a metal's own glyph — it is stock, not a substance.
@@ -45,6 +46,11 @@ function goodsLabelKey(kind: GoodsKind): string {
  * negotiated total, and nothing about a fiş is fixed in the morning: the rate is sealed at the
  * moment it is rung up.</p>
  *
+ * <p><b>Each side also states what a gram of has changed hands for</b> — see {@link effectiveHasRate}.
+ * Both halves of that division were already on the card and nobody was doing it, which left the
+ * shop's central pair of numbers ("hası kaça aldım, kaça verdim") to be worked out by eye or, worse,
+ * by netting the two sides against each other.</p>
+ *
  * <p><b>Silver prints no has, because it holds none.</b> Zero would read as a counter worth nothing
  * rather than as metal this column does not measure, so the line is simply absent and the money
  * stands alone.</p>
@@ -81,8 +87,18 @@ export class GoodsFlow {
     const goods = this.goods();
 
     return [
-      { key: 'sold', label: this.t('daySummary.goodsSold'), side: goods.sold },
-      { key: 'bought', label: this.t('daySummary.goodsBought'), side: goods.bought },
+      {
+        key: 'sold',
+        label: this.t('daySummary.goodsSold'),
+        side: goods.sold,
+        rate: effectiveHasRate(goods.sold),
+      },
+      {
+        key: 'bought',
+        label: this.t('daySummary.goodsBought'),
+        side: goods.bought,
+        rate: effectiveHasRate(goods.bought),
+      },
     ];
   });
 

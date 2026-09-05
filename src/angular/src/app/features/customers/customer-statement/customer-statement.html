@@ -2,21 +2,17 @@
   <app-page-header
     [title]="t('currentAccount.statementTitle')"
     [subtitle]="statement()?.customerFullName ?? ''"
+    [backTo]="['/customers', customerId()]"
   >
     <ng-template #actions>
       <app-guide-drawer key="statement.guide" [sections]="['unit', 'columns', 'edges']" />
 
-      <a pButton severity="secondary" outlined [routerLink]="['/customers', customerId()]">
-        <i class="pi pi-arrow-left"></i>
-        {{ t('common.back') }}
-      </a>
-
       @if (statement(); as s) {
         <app-export-button
+          variant="button"
           [exportFn]="exportFn"
           [fileName]="exportFileName"
           [rowCount]="s.lines.length"
-          size="large"
         />
       }
     </ng-template>

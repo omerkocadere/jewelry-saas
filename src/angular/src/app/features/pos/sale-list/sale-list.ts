@@ -36,10 +36,31 @@ import { readSale, type SaleDirection, type SaleReading } from './sale-reading';
 /** The list's own extra window: not a period, and so not a member of {@link DatePreset}. */
 type SalePreset = DatePreset | 'all';
 
+/** The icon and tint one direction is drawn with. */
+interface DirectionStyle {
+  readonly icon: string;
+  readonly chip: string;
+}
+
 /** A fiş with what the card leads with, worked out once per fetch. */
 interface SaleRow {
   readonly sale: SaleDocumentListItemDto;
   readonly reading: SaleReading;
+
+  /** The direction's icon and tint, and the edge colour the fiş's verdict earned. */
+  readonly style: DirectionStyle;
+  readonly stripe: string;
+
+  /** "Altın girdi" / "Altın çıktı" / "Takas" / "Para" — resolved here, so the template holds no key. */
+  readonly directionLabel: string;
+
+  /**
+   * What the fiş earned, or null for a reader who may not see it.
+   *
+   * <p>Straight off the payload rather than derived: the server withholds it, and a client-side
+   * decision would leave the figure on the wire for anyone with a browser.</p>
+   */
+  readonly profit: number | null;
 
   /**
    * The fiş's money: the larger of what the drawer gave and what it took.
@@ -195,29 +216,66 @@ export class SaleList {
    * but a template calling it is a function call in a binding, which runs on every pass.</p>
    */
   protected readonly rows = computed<SaleRow[]>(() =>
-    this.sales.accumulatedItems().map((sale) => ({
-      sale,
-      reading: readSale(sale.pureGoldIn, sale.pureGoldOut),
-      amount: Math.max(sale.itemsTotal, sale.tendersTotal),
-    })),
+    this.sales.accumulatedItems().map((sale) => {
+      const reading = readSale(sale.pureGoldIn, sale.pureGoldOut);
+
+      return {
+        sale,
+        reading,
+        amount: Math.max(sale.itemsTotal, sale.tendersTotal),
+        style: SaleList.styles[reading.direction],
+        stripe: SaleList.stripeOf(sale.totalProfitPureGold ?? null),
+        directionLabel: this.t(`sale.direction.${reading.direction}`),
+        profit: sale.totalProfitPureGold ?? null,
+      };
+    }),
   );
 
   /**
-   * What each direction is drawn as.
+   * The icon and tint each direction wears.
    *
-   * <p>An icon and never a colour. Metal leaving is what a good selling day looks like, so green for
-   * "in" and red for "out" would paint a shop's best week in warnings — the rule
-   * <c>GoodsFlowDto.NetPureGold</c> already states on the backend: direction is not a verdict.</p>
+   * <p><b>`category-*`, never `accent-*`.</b> Those are the palette for "one of many, no severity
+   * meaning", which is what a direction is: a shop that sells gold runs "çıktı" every good day, so
+   * green-in/red-out would paint its best week in warnings — the rule <c>GoodsFlowDto.NetPureGold</c>
+   * already states on the backend. The green and red on this card belong to the stripe, which carries
+   * the one thing that <i>is</i> a verdict.</p>
+   *
+   * <p>The word carries the meaning and the tint only repeats it. A bare arrow was on the card first
+   * and nobody could say which way it pointed — up is equally "sold" and "went up".</p>
    */
-  private static readonly icons: Record<SaleDirection, string> = {
-    in: 'pi-arrow-circle-down',
-    out: 'pi-arrow-circle-up',
-    even: 'pi-sync',
-    cash: 'pi-money-bill',
+  private static readonly styles: Record<SaleDirection, DirectionStyle> = {
+    in: {
+      icon: 'pi-arrow-down-left',
+      chip: 'bg-category-teal-surface border-category-teal-surface-edge text-category-teal',
+    },
+    out: {
+      icon: 'pi-arrow-up-right',
+      chip: 'bg-category-indigo-surface border-category-indigo-surface-edge text-category-indigo',
+    },
+    even: {
+      icon: 'pi-sync',
+      chip: 'bg-category-cyan-surface border-category-cyan-surface-edge text-category-cyan',
+    },
+    cash: {
+      icon: 'pi-wallet',
+      chip: 'bg-emphasis border-surface text-muted-color',
+    },
   };
 
-  protected icon(direction: SaleDirection): string {
-    return SaleList.icons[direction];
+  /**
+   * The card's only colour, and it goes on the edge rather than on the figure.
+   *
+   * <p>A green 20px number on every row is a page that shouts every line equally. A 4px stripe is
+   * findable while scanning and silent while reading, which is what the one thing on the card that is
+   * a verdict deserves.</p>
+   *
+   * <p>Plain for a reader who may not see earnings: every one of their cards is uncoloured rather
+   * than coded by something else, so nobody learns a colour that means two things.</p>
+   */
+  private static stripeOf(profit: number | null): string {
+    if (profit === null || profit === 0) return 'bg-emphasis';
+
+    return profit > 0 ? 'bg-accent-success' : 'bg-accent-error';
   }
 
   /** Exactly what the filters select — the same criteria the list is reading. */

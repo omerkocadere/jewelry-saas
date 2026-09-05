@@ -29,6 +29,15 @@
             <span class="text-muted-color text-sm tabular-nums">
               {{ part.side.amount | settlement: currency() }}
             </span>
+
+            <!-- The money above divided by the has above it — the pair a jeweler runs the shop on.
+                 Absent on a silver-only side, which has no has to price. -->
+            @if (part.rate; as rate) {
+              <span class="text-muted-color text-sm tabular-nums">
+                {{ t('daySummary.perHasGram') }} {{ rate | settlement: currency() }}
+                <app-explain key="daySummary.help.hasRate" />
+              </span>
+            }
           </span>
         </div>
 
@@ -37,7 +46,10 @@
             @for (row of part.side.rows; track row.kind) {
               <li class="flex items-start justify-between gap-3">
                 <span class="flex min-w-0 items-center gap-2">
-                  <i class="pi {{ icon(row.kind) }} {{ tone(row.kind) }} shrink-0" aria-hidden="true"></i>
+                  <i
+                    class="pi {{ icon(row.kind) }} {{ tone(row.kind) }} shrink-0"
+                    aria-hidden="true"
+                  ></i>
                   <span class="min-w-0">
                     <span class="block truncate text-sm">{{ t(labelKey(row.kind)) }}</span>
                     <span class="text-muted-color block text-sm tabular-nums">

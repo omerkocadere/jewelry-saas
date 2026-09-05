@@ -19,6 +19,20 @@ namespace KuyumSmart.Application.Sales.Common;
 /// Items and tenders together — how big the fiş is, which nothing else here says. One ring paid in
 /// cash and five pieces settled four ways read identically without it.
 /// </param>
+/// <param name="TotalProfitPureGold">
+/// What the fiş made, in grams of has — the figure the whole document exists to produce, and the one
+/// an owner scans a list for.
+/// <para><b><c>null</c> for anyone who may not see earnings</b>, which is every role but the admins.
+/// Withheld here rather than hidden on screen: the payload is one fetch away in any browser, and this
+/// endpoint is read by the counter. The card draws the metal that moved instead — a fact the seller is
+/// already told by the fiş in their hand.</para>
+/// </param>
+/// <param name="PureGoldRate">
+/// The has gram rate the document was sealed at — what an ounce of the day's news actually cost the
+/// counter. <c>null</c> where the feed had nothing to say when the fiş was rung up.
+/// <para>On a list it is the figure that dates every other one: two fişler an hour apart are not
+/// comparable in metal until the reader knows gold moved ₺45 between them.</para>
+/// </param>
 public sealed record SaleDocumentListItemDto(
     int Id,
     string DocumentNo,
@@ -34,7 +48,9 @@ public sealed record SaleDocumentListItemDto(
     decimal PureGoldOut,
     decimal PureGoldIn,
     string SellerFullName,
-    int LineCount
+    int LineCount,
+    decimal? TotalProfitPureGold,
+    decimal? PureGoldRate
 );
 
 /// <summary>One line of what the customer took away.</summary>

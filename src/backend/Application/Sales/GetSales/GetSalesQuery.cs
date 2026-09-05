@@ -42,6 +42,10 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
         // takings. Admins see the lot; everyone else sees the drawers they are assigned to.
         var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
 
+        // Read once and captured into the projection, so the column is a constant `NULL` in the SQL
+        // for a seller rather than a figure the API sends and the screen declines to draw.
+        var showsProfit = currentUser.CanSeeEarnings;
+
         var page = await context
             .SaleDocuments.AsNoTracking()
             .ApplySaleFilters(request, reachable, context.Customers)
@@ -62,7 +66,9 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
                 d.PureGoldOut,
                 d.PureGoldIn,
                 d.SellerFullName,
-                d.Items.Count + d.Tenders.Count
+                d.Items.Count + d.Tenders.Count,
+                showsProfit ? d.ItemProfitPureGold + d.TenderProfitPureGold : null,
+                d.PureGoldRate
             ))
             .PageByAsync(request, cancellationToken);
 

@@ -1,10 +1,51 @@
 <div [class]="rowClass()">
-  <div>
-    <h1 class="text-xl sm:text-2xl font-semibold text-color">{{ title() }}</h1>
-    @if (subtitle(); as text) {
-      <p class="text-muted-color text-sm mt-1">{{ text }}</p>
+  <!-- The arrow rides at the head of the title, never on a line of its own. A back control is one
+       glyph, and a whole row of a 667px screen spent on it is a row the reader scrolls past on every
+       detail page. `min-w-0` so a long title wraps beside it instead of pushing it off. -->
+  <div class="flex min-w-0 items-center gap-2">
+    @if (backTo(); as target) {
+      @if (preferHistory()) {
+        <button
+          data-print="hide"
+          pButton
+          type="button"
+          text
+          rounded
+          severity="secondary"
+          iconOnly
+          class="shrink-0"
+          [attr.aria-label]="t('common.back')"
+          [title]="t('common.back')"
+          (click)="goBack(target)"
+        >
+          <i class="pi pi-arrow-left" aria-hidden="true"></i>
+        </button>
+      } @else {
+        <a
+          data-print="hide"
+          pButton
+          text
+          rounded
+          severity="secondary"
+          iconOnly
+          class="shrink-0"
+          [routerLink]="target"
+          [attr.aria-label]="t('common.back')"
+          [title]="t('common.back')"
+        >
+          <i class="pi pi-arrow-left" aria-hidden="true"></i>
+        </a>
+      }
     }
+
+    <div class="min-w-0">
+      <h1 class="text-color text-xl font-semibold sm:text-2xl">{{ title() }}</h1>
+      @if (subtitle(); as text) {
+        <p class="text-muted-color mt-1 text-sm">{{ text }}</p>
+      }
+    </div>
   </div>
+
   @if (actionsTemplate(); as actions) {
     <div [class]="actionsClass()">
       <ng-container [ngTemplateOutlet]="actions" />
