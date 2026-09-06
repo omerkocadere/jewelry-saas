@@ -152,15 +152,25 @@
             </span>
 
             <!-- One headline, not one per role. Whoever may see what the fiş earned reads that;
-                 whoever may not reads the money, and nothing says a figure was withheld. No label
-                 beside it: it is the only has figure on the card, and the stripe says whether it was
-                 a gain. -->
-            <span class="shrink-0 whitespace-nowrap text-lg font-semibold tabular-nums">
+                 whoever may not reads the money, and nothing says a figure was withheld.
+
+                 <b>Named, because the chip above it is about has as well.</b> It carried no label,
+                 on the reasoning that it was the only has figure on the card — but the direction
+                 sits directly over it, and a reader takes the number under “Altın aldın” for the
+                 metal that came in. On a fiş that gave a ring and took a hurda the two even land
+                 close: 0,351 of metal against 0,397 of profit, near enough that nothing would
+                 prompt the question. One word settles it. -->
+            <span class="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
               @if (row.profit !== null) {
-                {{ row.profit | fineGram: true }}
-                <span class="text-muted-color text-sm font-normal">{{ t('sale.hasShort') }}</span>
+                <span class="text-muted-color text-sm font-normal">{{ t('sale.profitColumn') }}</span>
+                <span class="text-lg font-semibold tabular-nums">
+                  {{ row.profit | fineGram: true }}
+                  <span class="text-muted-color text-sm font-normal">{{ t('sale.hasShort') }}</span>
+                </span>
               } @else {
-                {{ row.amount | settlement: sale.currency }}
+                <span class="text-lg font-semibold tabular-nums">
+                  {{ row.amount | settlement: sale.currency }}
+                </span>
               }
             </span>
 
