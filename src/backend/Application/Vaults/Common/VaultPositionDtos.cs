@@ -146,9 +146,19 @@ public sealed record VaultPositionTotalsDto(
     /// </remarks>
     public bool IsComplete => UnreconciledAssetCount == 0 && UnsealedMovementCount == 0;
 
-    /// <summary>The shop's paper gain, or <c>null</c> while any row below is unreadable — see
+    /// <summary>
+    /// What the holding is worth today against what it was taken in at — <b>a valuation, not a gain.</b>
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The shop's earnings are not on this screen and must not be named here.</b> A movement
+    /// books what it earned and a fiş sums its own; this says what is held and what it stands at. The
+    /// two were both called kâr once, computed different ways, and the jeweler was left to work out
+    /// which of them answered the question they had asked.</para>
+    ///
+    /// <para><c>null</c> while any row below is unreadable — see
     /// <see cref="VaultPositionRowDto.UnrealizedPureGold"/>. A total assembled from rows that cannot
-    /// be trusted is the same lie, only harder to trace.</summary>
+    /// be trusted is the same lie, only harder to trace.</para>
+    /// </remarks>
     public decimal? UnrealizedPureGold =>
         IsComplete && MarketPureGold is { } market ? market - PureGoldCost : null;
 }

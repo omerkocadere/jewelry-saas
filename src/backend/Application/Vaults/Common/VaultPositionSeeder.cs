@@ -152,10 +152,10 @@ internal sealed partial class VaultPositionSeeder(IApplicationDbContext context,
         CancellationToken cancellationToken
     )
     {
-        var rows = await context
-            .VaultMovements.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(m => m.TenantId == tenantId)
+        var rows = await Unsettled(
+                context.VaultMovements.IgnoreQueryFilters().AsNoTracking().Where(m => m.TenantId == tenantId),
+                context.VaultCostBases.IgnoreQueryFilters().Where(a => a.TenantId == tenantId)
+            )
             .Select(m => new
             {
                 m.Id,
@@ -192,6 +192,32 @@ internal sealed partial class VaultPositionSeeder(IApplicationDbContext context,
             ),
         ];
     }
+
+    /// <summary>
+    /// The movements no anchor has settled yet — each valuable cut at its own, in SQL.
+    /// </summary>
+    /// <remarks>
+    /// <para>Composed rather than written inline so a test can read the SQL it emits: the whole point
+    /// of the clause is that the database applies it, and a shape EF could only evaluate in memory
+    /// would quietly go back to reading the whole table. Takes the two sets rather than the context so
+    /// that test needs nothing but a model.</para>
+    ///
+    /// <para>A valuable that has never been anchored matches nothing here and keeps its whole history,
+    /// which is what replaying from empty needs.</para>
+    /// </remarks>
+    internal static IQueryable<VaultMovement> Unsettled(
+        IQueryable<VaultMovement> movements,
+        IQueryable<VaultCostBasis> anchors
+    ) =>
+        movements.Where(m =>
+            !anchors.Any(a =>
+                a.Kind == m.Kind
+                && a.Currency == m.Currency
+                && a.Purity == m.Purity
+                && a.GoldCoinId == m.GoldCoinId
+                && a.SettledThroughMovementId >= m.Id
+            )
+        );
 
     [LoggerMessage(
         Level = LogLevel.Information,

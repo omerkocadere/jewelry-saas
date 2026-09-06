@@ -10,8 +10,14 @@ namespace KuyumSmart.Application.Vaults.GetVaultPosition;
 /// What the shop's drawers hold, what it cost to acquire, and what it is worth now.
 /// </summary>
 /// <remarks>
-/// <para>The replay itself is <see cref="VaultPositionReader"/>, shared with the command that resets a
-/// cost. All this adds is today's worth, which is the one figure the ledger cannot answer.</para>
+/// <para>The figures come from <see cref="VaultPositionReader"/>, which reads the drawer's own live
+/// position and checks it against the balances. All this adds is today's worth, which is the one
+/// figure the ledger cannot answer.</para>
+///
+/// <para><b>No profit is published here, and that is deliberate.</b> What the shop earned belongs to
+/// the movement that earned it — <c>VaultMovement.RealizedProfitPureGold</c> — and a fiş adds its own
+/// up. A second figure with the word kâr on it, computed a different way, is how a jeweler ends up
+/// with two answers to one question.</para>
 ///
 /// <para><b>Admin-only, enforced at the endpoint.</b> A cost basis is the shop's margin seen from the
 /// other end — what it paid — and it is withheld from a seller for the same reason
@@ -61,7 +67,7 @@ internal sealed class GetVaultPositionQueryHandler(
                     position.Asset.Purity,
                     position.Asset.GoldCoinId,
                     position.LedgerQuantity,
-                    VaultPositionMath.Round(position.Replayed.PureGoldCost),
+                    VaultPositionMath.Round(position.Held.PureGoldCost),
                     VaultPositionMath.MarketValueInPureGold(
                         position.Asset,
                         position.LedgerQuantity,
@@ -70,7 +76,7 @@ internal sealed class GetVaultPositionQueryHandler(
                         conversions,
                         coins
                     ),
-                    position.Replayed.UnsealedMovementCount,
+                    position.Held.UnsealedMovementCount,
                     IsAnchored: position.Anchor is not null,
                     position.Anchor?.EffectiveAt,
                     position.ReconcilesWithLedger,
@@ -84,7 +90,7 @@ internal sealed class GetVaultPositionQueryHandler(
                 return row.IsComplete && position.LedgerQuantity > 0m
                     ? row with
                     {
-                        UnitCostPureGold = position.Replayed.PureGoldCost / position.LedgerQuantity,
+                        UnitCostPureGold = position.Held.PureGoldCost / position.LedgerQuantity,
                     }
                     : row;
             })

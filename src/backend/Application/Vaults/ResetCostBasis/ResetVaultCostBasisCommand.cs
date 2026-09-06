@@ -90,7 +90,7 @@ internal sealed class ResetVaultCostBasisCommandHandler(
         var settledThrough = await context.VaultMovements.MaxAsync(m => (int?)m.Id, cancellationToken) ?? 0;
 
         var quantity = current?.LedgerQuantity ?? 0m;
-        var previous = Round(current?.Replayed.PureGoldCost ?? 0m);
+        var previous = Round(current?.Held.PureGoldCost ?? 0m);
 
         // Cost without something to hold it against is a number attached to nothing: the next movement
         // in would inherit it as if the metal had been there all along. Settling an emptied valuable at

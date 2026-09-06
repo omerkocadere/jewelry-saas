@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.Vaults;
 
 /// <summary>
-/// Pins the cutoff <see cref="VaultPositionReader"/> replays from to the database.
+/// Pins the cutoff <see cref="VaultPositionSeeder"/> replays from to the database.
 /// </summary>
 /// <remarks>
 /// <para>The position is replayed from each valuable's newest anchor, and which movements that leaves
@@ -25,7 +25,7 @@ public class UnsettledMovementsTests
     {
         using var db = ModelOnlyContext.Create();
 
-        return VaultPositionReader.Unsettled(db.VaultMovements.AsNoTracking(), db.VaultCostBases).ToQueryString();
+        return VaultPositionSeeder.Unsettled(db.VaultMovements.AsNoTracking(), db.VaultCostBases).ToQueryString();
     }
 
     [Fact]

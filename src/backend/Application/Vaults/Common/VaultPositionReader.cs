@@ -4,14 +4,23 @@ using KuyumSmart.Domain.Vaults;
 namespace KuyumSmart.Application.Vaults.Common;
 
 /// <summary>
-/// Replays what every valuable cost the shop, from its last declared anchor and the movements after it.
+/// What every valuable is held at, read from the drawer's own live figures and checked against them.
 /// </summary>
 /// <remarks>
-/// <para>The one place the ledger is turned into a position. Two callers need it — the report that
-/// shows the figures and the command that resets one of them — and a second implementation would be
-/// free to disagree with the first about the very number it is about to overwrite.</para>
+/// <para><b>It used to replay the whole ledger on every read.</b> That was the only way to answer
+/// "what did this cost" while nothing recorded the answer — and it meant the cost was recomputed by
+/// this reader, again by the command that resets it, and not at all by the fiş, which measured a
+/// payout against the shop's own price list instead. Three answers to one question, which the jeweler
+/// met as two different figures both labelled kâr. <see cref="VaultAssetPosition"/> is the row that
+/// was missing; <c>VaultPosting</c> keeps it, and this reads it.</para>
 ///
-/// <para><b>Across every drawer.</b> Quantity lives in a drawer; cost belongs to the shop. See
+/// <para><b>The position is checked against the balances, never trusted over them.</b>
+/// <see cref="VaultBalance"/> is what a drawer holds and a count can prove; the position is derived
+/// state. Where they disagree the row says so and every figure on it is withheld —
+/// <c>VaultPositionRowDto.IsComplete</c> — because a plausible number nobody can check is worse than
+/// none. <c>VaultPositionSeeder</c> is what rebuilds a position that has drifted.</para>
+///
+/// <para><b>Across every drawer.</b> Quantity lives in a çekmece; cost belongs to the shop. See
 /// <see cref="VaultCostBasis"/> for why a per-drawer basis would book profit on carrying gold from the
 /// depo to the counter.</para>
 /// </remarks>
@@ -19,56 +28,39 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
 {
     public async Task<IReadOnlyList<AssetPosition>> ReadAsync(CancellationToken cancellationToken)
     {
-        // Closed drawers included: a drawer is closed rather than emptied, and what it still holds is
-        // still the shop's.
-        var vaultIds = await context.Vaults.AsNoTracking().Select(v => v.Id).ToListAsync(cancellationToken);
-
-        var ledger = await LedgerAsync(vaultIds, cancellationToken);
+        var ledger = await LedgerAsync(cancellationToken);
         await AddInTransitAsync(ledger, cancellationToken);
-        var anchors = await LatestAnchorsAsync(cancellationToken);
-        var movements = await MovementsAsync(vaultIds, cancellationToken);
 
-        // Indexed once rather than rescanned per valuable. The replay below runs for every asset the
-        // shop holds, and filtering the flat list inside it walked the whole ledger each time —
-        // assets × movements record comparisons, which for a year of history and a couple of dozen
-        // valuables is over a million. ValuableRef is a record, so it hashes.
-        var byAsset = movements.ToLookup(m => m.Asset, m => m.Entry);
+        var positions = await context.VaultAssetPositions.AsNoTracking().ToListAsync(cancellationToken);
+        var anchors = await LatestAnchorsAsync(cancellationToken);
+
+        var byAsset = positions.ToDictionary(p => p.Asset, p => p.Snapshot);
 
         return
         [
             .. ledger
-                .Keys.Union(anchors.Keys)
+                .Keys.Union(byAsset.Keys)
                 .OrderBy(asset => asset.Kind)
                 .ThenBy(asset => asset.AssetKey)
-                .Select(asset =>
-                {
-                    var anchor = anchors.GetValueOrDefault(asset);
-
-                    var opening = anchor is null
-                        ? VaultPosition.Empty
-                        : new VaultPosition(anchor.Quantity, anchor.PureGoldCost, 0);
-
-                    // Written after the anchor, in the ledger's own order — see
-                    // VaultCostBasis.SettledThroughMovementId for why this is not a date comparison.
-                    var replayed = VaultPositionMath.Replay(
-                        opening,
-                        byAsset[asset].Where(entry => anchor is null || entry.Id > anchor.SettledThroughMovementId)
-                    );
-
-                    return new AssetPosition(asset, replayed, ledger.GetValueOrDefault(asset), anchor);
-                }),
+                .Select(asset => new AssetPosition(
+                    asset,
+                    byAsset.GetValueOrDefault(asset),
+                    ledger.GetValueOrDefault(asset),
+                    anchors.GetValueOrDefault(asset)
+                )),
         ];
     }
 
     /// <summary>What the drawers actually hold, summed across them — the ledger's own answer.</summary>
-    private async Task<Dictionary<ValuableRef, decimal>> LedgerAsync(
-        List<int> vaultIds,
-        CancellationToken cancellationToken
-    )
+    /// <remarks>
+    /// Closed drawers included: a drawer is closed rather than emptied, and what it still holds is
+    /// still the shop's.
+    /// </remarks>
+    private async Task<Dictionary<ValuableRef, decimal>> LedgerAsync(CancellationToken cancellationToken)
     {
         var rows = await context
             .VaultBalances.AsNoTracking()
-            .Where(b => vaultIds.Contains(b.VaultId) && b.Quantity != 0m)
+            .Where(b => b.Quantity != 0m)
             .GroupBy(b => new
             {
                 b.Kind,
@@ -102,9 +94,9 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
     ///
     /// <para>Leaving it out would contradict the rule this whole type is built on: cost is held per
     /// tenant precisely because moving metal between the shop's own drawers is not trade. It would also
-    /// raise a false alarm — the replay skips both transfer legs, so a transfer in flight makes the
-    /// replayed quantity disagree with the drawers' own, and every row would report itself
-    /// untrustworthy for as long as somebody was walking between two counters.</para>
+    /// raise a false alarm — the position skips both transfer legs, so a transfer in flight makes it
+    /// disagree with the drawers' own totals, and every row would report itself untrustworthy for as
+    /// long as somebody was walking between two counters.</para>
     /// </remarks>
     private async Task AddInTransitAsync(Dictionary<ValuableRef, decimal> ledger, CancellationToken cancellationToken)
     {
@@ -120,8 +112,9 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
     /// The newest anchor per valuable.
     /// </summary>
     /// <remarks>
-    /// Picked in memory: the table holds a handful of rows per tenant — one per period close — and
-    /// asking SQL for a per-group newest means a correlated subquery per valuable to save a page read.
+    /// Read for what it says about the shop's own housekeeping — when a cost was last re-based by
+    /// hand — and no longer as a starting point for anything: the position carries the running figure
+    /// now. Picked in memory: the table holds a handful of rows per tenant, one per period close.
     /// </remarks>
     private async Task<Dictionary<ValuableRef, VaultCostBasis>> LatestAnchorsAsync(CancellationToken cancellationToken)
     {
@@ -134,105 +127,28 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
                 g => g.OrderByDescending(a => a.EffectiveAt).ThenByDescending(a => a.Id).First()
             );
     }
-
-    /// <summary>
-    /// Every movement that could still matter, in one query.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>Each valuable is cut at its own anchor, in SQL.</b> The replay applies movements after
-    /// the newest anchor for that valuable, so a movement no anchor sits at or after is exactly the
-    /// set worth reading — which is what the <c>EXISTS</c> below asks. A valuable that has never been
-    /// anchored matches nothing and keeps its whole history, which is what replaying from empty
-    /// needs.</para>
-    ///
-    /// <para><b>It used to be all or nothing</b>, bounded only when every held valuable had an anchor
-    /// — so the shipping default, a shop that has never declared a basis, read the tenant's entire
-    /// movement table into memory on every position read, and one un-anchored valuable did the same to
-    /// every other. The position is cached for five minutes and dropped by every fiş, so that was a
-    /// full-table read after each sale, growing with the shop's history for as long as it trades.</para>
-    /// </remarks>
-    private async Task<List<MovementRow>> MovementsAsync(List<int> vaultIds, CancellationToken cancellationToken)
-    {
-        var rows = await Unsettled(
-                context.VaultMovements.AsNoTracking().Where(m => vaultIds.Contains(m.VaultId)),
-                context.VaultCostBases
-            )
-            .Select(m => new
-            {
-                m.Id,
-                m.OccurredAt,
-                m.MovementType,
-                m.SourceKind,
-                m.SourceId,
-                m.Quantity,
-                m.CostBasisPureGold,
-                m.PureGoldValue,
-                m.Kind,
-                m.Currency,
-                m.Purity,
-                m.GoldCoinId,
-            })
-            .ToListAsync(cancellationToken);
-
-        return
-        [
-            .. rows.Select(m => new MovementRow(
-                ValuableRef.From(m.Kind, m.Currency, m.Purity, m.GoldCoinId),
-                new PositionEntry(
-                    m.Id,
-                    m.OccurredAt,
-                    m.MovementType,
-                    m.SourceKind,
-                    m.SourceId,
-                    m.Quantity,
-                    m.CostBasisPureGold,
-                    m.PureGoldValue
-                )
-            )),
-        ];
-    }
-
-    /// <summary>
-    /// The movements no anchor has settled yet — each valuable cut at its own, in SQL.
-    /// </summary>
-    /// <remarks>
-    /// Composed rather than written inline so a test can read the SQL it emits: the whole point of the
-    /// clause is that the database applies it, and a shape EF could only evaluate in memory would
-    /// quietly go back to reading the whole table. Takes the two sets rather than the context so that
-    /// test needs nothing but a model.
-    /// </remarks>
-    internal static IQueryable<VaultMovement> Unsettled(
-        IQueryable<VaultMovement> movements,
-        IQueryable<VaultCostBasis> anchors
-    ) =>
-        movements.Where(m =>
-            !anchors.Any(a =>
-                a.Kind == m.Kind
-                && a.Currency == m.Currency
-                && a.Purity == m.Purity
-                && a.GoldCoinId == m.GoldCoinId
-                && a.SettledThroughMovementId >= m.Id
-            )
-        );
-
-    private sealed record MovementRow(ValuableRef Asset, PositionEntry Entry);
 }
 
-/// <summary>One valuable, as the ledger and the replay each see it.</summary>
-/// <param name="LedgerQuantity">
-/// What the drawers hold. The authoritative figure — <paramref name="Replayed"/> is checked against
-/// it rather than trusted over it, because a replay that disagrees is a bug and not a correction.
+/// <summary>One valuable, as the drawers and the position each see it.</summary>
+/// <param name="Held">
+/// What the movements say the shop holds and what it cost — <see cref="VaultAssetPosition"/>. Default
+/// for a valuable the drawers hold but the position has never recorded, which
+/// <see cref="ReconcilesWithLedger"/> then reports rather than hides.
 /// </param>
-/// <param name="Anchor">The declared cost this was replayed from, or <c>null</c> if none was ever set.</param>
+/// <param name="LedgerQuantity">
+/// What the drawers hold. The authoritative figure — <paramref name="Held"/> is checked against it
+/// rather than trusted over it, because a position that disagrees is a bug and not a correction.
+/// </param>
+/// <param name="Anchor">The last cost declared by hand, or <c>null</c> if none ever was.</param>
 internal sealed record AssetPosition(
     ValuableRef Asset,
-    VaultPosition Replayed,
+    VaultPosition Held,
     decimal LedgerQuantity,
     VaultCostBasis? Anchor
 )
 {
-    /// <summary>Whether the replay reproduced what the drawers hold, at the module's own precision.</summary>
+    /// <summary>Whether the position reproduces what the drawers hold, at the module's own precision.</summary>
     public bool ReconcilesWithLedger =>
-        Math.Round(Replayed.Quantity, 3, MidpointRounding.AwayFromZero)
+        Math.Round(Held.Quantity, 3, MidpointRounding.AwayFromZero)
         == Math.Round(LedgerQuantity, 3, MidpointRounding.AwayFromZero);
 }
