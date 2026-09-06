@@ -620,13 +620,20 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
             var pureGold = PureMetal.GoldOf(asset, input.Quantity, coins);
 
+            // What the drawer paid, asked of the writer that is about to relieve this very metal.
+            // VaultPosting caches its answer for the unit of work, so the figure this line is costed
+            // against and the figure the movement is relieved at are one read rather than two.
+            var carrying = await vaultPosting.CarryingUnitCostAsync(asset, cancellationToken);
+
             items.Add(
                 new PricedItem(
                     SaleDocumentItem.ForValuable(
                         asset,
                         input.Pricing,
                         pureGold,
-                        LineCosting.FromStandard(pureGoldRate, standard.Amount),
+                        // The board below is still the yellow line and still prints under the row; it
+                        // is a plan, and a plan is not a cost.
+                        LineCosting.FromVault(pureGoldRate, carrying, input.Quantity),
                         input.Description?.Trim()
                     ),
                     // The standard is the shop's price list, so it is the yellow line and the seller's

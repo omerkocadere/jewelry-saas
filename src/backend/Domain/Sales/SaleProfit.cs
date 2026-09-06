@@ -30,13 +30,27 @@ public readonly record struct LineCosting(decimal? PureGoldRate, decimal? Cost, 
     /// <summary>Nothing is known about this line's basis — no rate, or nothing quotes it.</summary>
     public static LineCosting None => default;
 
-    /// <summary>A line off the drawer, whose basis is the shop's own standard value in money.</summary>
+    /// <summary>A line off the drawer, measured against what the drawer paid for it.</summary>
+    /// <param name="unitCarryingCost">
+    /// What one unit is held at, in grams of fine gold — <c>VaultPositionMath.CarryingUnitCost</c>,
+    /// asked of the drawer's own writer so the fiş and the movement cannot quote different figures.
+    /// <c>null</c> when the drawer cannot account for the whole holding, which leaves the line
+    /// uncosted rather than free.
+    /// </param>
     /// <remarks>
-    /// No <see cref="Target"/>: the quote it was priced against is the target, and restating it as a
-    /// second column would make every drawer line look like it had a margin plan behind it.
+    /// <para><b>What the shop's own board would have asked is not a cost.</b> It was the basis here
+    /// once, and it made real gains disappear: scrap taken in at 890 milyem and sold at the board's
+    /// 916 earns 0,026 a gram, and measuring the sale against the board reported nothing. Cash was
+    /// worse — its board price is its face, so every payout earned exactly zero while the drawer's own
+    /// position screen showed the gain the shop had actually made. That was the second kâr the jeweler
+    /// kept finding. A board is a plan; a gain is what a sale fetched over what the metal cost.</para>
+    ///
+    /// <para><b>No <see cref="Target"/>.</b> The drawer bought this and nobody labelled it, so it
+    /// planned nothing to fall short of. <see cref="SaleProfitTotals.DrawerProfit"/> is what keeps its
+    /// gain out of the variance.</para>
     /// </remarks>
-    public static LineCosting FromStandard(decimal? pureGoldRate, decimal? standardAmount) =>
-        new(pureGoldRate, SaleProfitMath.InPureGold(standardAmount, pureGoldRate), Target: null);
+    public static LineCosting FromVault(decimal? pureGoldRate, decimal? unitCarryingCost, decimal quantity) =>
+        new(pureGoldRate, SaleProfitMath.HeldAt(unitCarryingCost, quantity), Target: null);
 }
 
 /// <summary>
@@ -56,6 +70,16 @@ public readonly record struct TenderCosting(decimal? PureGoldRate, decimal? Stan
 /// <summary>
 /// A whole document's profit, folded from its lines.
 /// </summary>
+/// <param name="DrawerProfit">
+/// The part of <paramref name="ItemProfit"/> that came off the drawer rather than the shelf — a
+/// payout of cash the rate moved under, a çeyrek sold above what it was held at.
+///
+/// <para><b>Carried so the variance can exclude it.</b> A drawer line was never labelled, so it
+/// planned nothing to fall short of; <c>Target − Cost</c> already leaves it out, because the fold
+/// reads a drawer line's cost in place of its absent target. Leaving it in the profit term alone
+/// made the two sides cover different lines, and a fiş that discounted a ring by 0,067 while earning
+/// 0,153 on a payout read as 0,086 ahead of a price list it had missed.</para>
+/// </param>
 /// <param name="UncostedLineCount">
 /// Lines whose basis could not be established and which therefore contribute to no profit figure here.
 /// Carried on the document so a report can say "3 lines are not in this number" without joining to the
@@ -80,6 +104,7 @@ public readonly record struct SaleProfitTotals(
     decimal Target,
     decimal Realized,
     decimal ItemProfit,
+    decimal DrawerProfit,
     decimal TenderProfit,
     short UncostedLineCount
 )
@@ -91,7 +116,8 @@ public readonly record struct SaleProfitTotals(
     public decimal TotalProfit => ItemProfit + TenderProfit;
 
     /// <summary>
-    /// What the fiş made against what its labels planned: <c>ItemProfit − (Target − Cost)</c>.
+    /// What the fiş's <b>labelled</b> lines made against what their labels planned:
+    /// <c>(ItemProfit − DrawerProfit) − (Target − Cost)</c>.
     /// </summary>
     /// <remarks>
     /// <b>Signed the way every other figure in the app is signed</b> — negative is worse, and the
@@ -100,7 +126,7 @@ public readonly record struct SaleProfitTotals(
     /// comment explaining that positive meant bad. A number that has to be defended twice is the
     /// wrong number.
     /// </remarks>
-    public decimal TargetVariance => SaleProfitMath.TargetVariance(Cost, Target, ItemProfit);
+    public decimal TargetVariance => SaleProfitMath.TargetVariance(Cost, Target, ItemProfit - DrawerProfit);
 
     /// <summary>Folds the lines. Null contributions are skipped, and counted.</summary>
     public static SaleProfitTotals Of(
@@ -121,6 +147,7 @@ public readonly record struct SaleProfitTotals(
             Target: items.Sum(i => i.TargetPureGoldGrams ?? i.CostPureGoldGrams ?? 0m),
             Realized: items.Sum(i => i.RealizedPureGoldGrams ?? 0m),
             ItemProfit: items.Sum(i => i.ProfitPureGoldGrams ?? 0m),
+            DrawerProfit: items.Where(i => i.ProductId is null).Sum(i => i.ProfitPureGoldGrams ?? 0m),
             TenderProfit: tenders.Sum(t => t.ProfitPureGoldGrams ?? 0m),
             // A fiş with more lines than a short can hold is not a fiş. Saturating rather than
             // wrapping: a count that rolled over to a small number would read as "almost everything is
@@ -150,6 +177,19 @@ public static class SaleProfitMath
     /// </remarks>
     public static decimal? InPureGold(decimal? money, decimal? pureGoldRate) =>
         money is { } amount && pureGoldRate is > 0m and { } rate ? ValuationMath.FineGramsOf(amount, rate) : null;
+
+    /// <summary>
+    /// A per-unit fine-gold cost applied to a quantity — what a whole drawer line is held at.
+    /// </summary>
+    /// <remarks>
+    /// <b>Not an overload of <see cref="InPureGold"/>, deliberately.</b> That one divides by a rate
+    /// and this one multiplies by a quantity; two methods with one name and opposite arithmetic is a
+    /// call site nobody can read. The rounding is the module's, decided once in
+    /// <see cref="ValuationMath.RoundFineGrams"/> — and applied to the product, because a lira held
+    /// at 0,0001398 has rounds to nothing on its own.
+    /// </remarks>
+    public static decimal? HeldAt(decimal? unitCost, decimal quantity) =>
+        unitCost is { } unit ? ValuationMath.RoundFineGrams(unit * quantity) : null;
 
     /// <summary>What a label was set to earn: <c>Target − Cost</c>.</summary>
     public static decimal TargetProfit(decimal cost, decimal target) => target - cost;

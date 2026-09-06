@@ -216,13 +216,13 @@ public class SaleProfitTests
     [Fact]
     public void AnUnquotedLine_IsCountedRatherThanSilentlyDropped()
     {
-        // A çeyrek nobody quotes today: it sells, it just cannot be scored. Left uncounted, a fiş of
-        // five such lines would report a confident 0,000 profit.
+        // A çeyrek the drawer cannot account for: it sells, it just cannot be scored. Left uncounted,
+        // a fiş of five such lines would report a confident 0,000 profit.
         var unquoted = SaleDocumentItem.ForValuable(
             ValuableRef.Coin(3),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 1m, price: 12_500m),
             pureGoldGrams: 1.606664m,
-            LineCosting.FromStandard(HasRate, standardAmount: null)
+            LineCosting.FromVault(HasRate, unitCarryingCost: null, quantity: 1m)
         );
 
         var totals = SaleProfitTotals.Of(HasRate, [RingSoldFor(12_000m), unquoted], []);
@@ -232,86 +232,156 @@ public class SaleProfitTests
     }
 
     [Fact]
-    public void ADrawerLineSoldAboveTheShopsOwnQuote_EarnsTheDifference()
+    public void ADrawerLineIsMeasuredAgainstWhatTheDrawerPaid()
     {
-        // Two çeyrek the shop would have asked 10.900 each for, sold at 11.000. The same rule as the
-        // hurda, on the other side of the counter.
+        // Two çeyrek the drawer holds at 1,550 has apiece, sold at 11.000 each. What the shop's own
+        // board would have asked for them does not enter this: a gain is what a sale fetched over what
+        // the metal cost, and a board is a plan.
         var coins = SaleDocumentItem.ForValuable(
             ValuableRef.Coin(3),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 2m, price: 11_000m),
             pureGoldGrams: 3.213328m,
-            LineCosting.FromStandard(HasRate, standardAmount: 21_800m)
+            LineCosting.FromVault(HasRate, unitCarryingCost: 1.550m, quantity: 2m)
         );
 
         Assert.Equal(22_000m, coins.LineTotal);
 
-        // Basis 21.800 ÷ 7.000 = 3,114; realised 22.000 ÷ 7.000 = 3,143.
-        Assert.Equal(3.114m, coins.CostPureGoldGrams);
+        // Held at 2 × 1,550 = 3,100; realised 22.000 ÷ 7.000 = 3,143.
+        Assert.Equal(3.100m, coins.CostPureGoldGrams);
         Assert.Equal(3.143m, coins.RealizedPureGoldGrams);
-        Assert.Equal(0.029m, coins.ProfitPureGoldGrams);
+        Assert.Equal(0.043m, coins.ProfitPureGoldGrams);
 
-        // No target: the quote it was priced against already is one.
+        // No target: the drawer bought this, it was never labelled.
         Assert.Null(coins.TargetPureGoldGrams);
     }
 
-    // ── Against the labels ────────────────────────────────────────────────────
-
-    /// <summary>The 60.000 ₺ a hurda alımı pays out: a line that is worth its face and plans no margin.</summary>
-    private static SaleDocumentItem CashPaidOut(decimal amount) =>
-        SaleDocumentItem.ForValuable(
-            ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
-            LinePricing.Of(PriceBasis.PerUnit, quantity: amount, price: 1m),
-            pureGoldGrams: 0m,
-            LineCosting.FromStandard(HasRate, standardAmount: amount)
-        );
-
     [Fact]
-    public void CashPaidOutForScrap_IsMeantToFetchExactlyWhatItCost()
+    public void ADrawerLineWithNoCarryingValue_IsCountedRatherThanZeroed()
     {
-        var cash = CashPaidOut(60_000m);
-
-        // 60.000 ÷ 7.000, costed and realised alike; no label, so no target of its own.
-        Assert.Equal(8.571m, cash.CostPureGoldGrams);
-        Assert.Equal(8.571m, cash.RealizedPureGoldGrams);
-        Assert.Null(cash.TargetPureGoldGrams);
-
-        var totals = SaleProfitTotals.Of(HasRate, [cash], []);
-
-        // The fold reads the quote as the target, so the two columns cover the same lines and the gap
-        // between them is what the labels planned — nothing, here. Summing Target over labelled lines
-        // alone left this 8,571 in Cost and out of Target, and the day read as 8,4 has ahead of a price
-        // list nobody had beaten.
-        Assert.Equal(totals.Cost, totals.Target);
-        Assert.Equal(0m, totals.TargetVariance);
-    }
-
-    [Fact]
-    public void ADrawerLineSoldAboveItsQuote_IsThatMuchAheadOfTheLabels()
-    {
+        // The drawer holds metal the position cannot account for. Null, never zero: zero would report
+        // the whole 22.000 ₺ as profit.
         var coins = SaleDocumentItem.ForValuable(
             ValuableRef.Coin(3),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 2m, price: 11_000m),
             pureGoldGrams: 3.213328m,
-            LineCosting.FromStandard(HasRate, standardAmount: 21_800m)
+            LineCosting.FromVault(HasRate, unitCarryingCost: null, quantity: 2m)
         );
 
-        var totals = SaleProfitTotals.Of(HasRate, [coins], []);
+        Assert.Null(coins.CostPureGoldGrams);
+        Assert.Null(coins.ProfitPureGoldGrams);
+        Assert.Equal(3.143m, coins.RealizedPureGoldGrams);
 
-        // The quote was the label. 22.000 against 21.800 is 0,029 over it, and the variance says so.
-        Assert.Equal(0.029m, totals.TargetVariance);
+        Assert.Equal(1, SaleProfitTotals.Of(HasRate, [coins], []).UncostedLineCount);
+    }
+
+    // ── What the drawer's own money did ───────────────────────────────────────
+
+    /// <summary>The lira a hurda alımı counts out, held at the rate the drawer took it in at.</summary>
+    /// <remarks>
+    /// This is the figure the shop owner's old system printed as <c>maliyet 6,99 has</c> beside a
+    /// 50.000 ₺ payout, and the one this app used to leave at face value — which reported every payout
+    /// as earning exactly nothing, on a line where the trade knows better.
+    /// </remarks>
+    private static SaleDocumentItem CashPaidOut(decimal amount, decimal? unitCarryingCost) =>
+        SaleDocumentItem.ForValuable(
+            ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
+            LinePricing.Of(PriceBasis.PerUnit, quantity: amount, price: 1m),
+            pureGoldGrams: 0m,
+            LineCosting.FromVault(HasRate, unitCarryingCost, amount)
+        );
+
+    [Fact]
+    public void CashPaidOutEarnsWhatTheRateDidWhileTheShopHeldIt()
+    {
+        // 50.000 ₺ that came in when has stood at 7.153 — 6,990 has, so 0,0001398 a lira — paid out on
+        // a day has stands at 7.000. The shop's money bought more metal then than metal costs now.
+        var cash = CashPaidOut(50_000m, unitCarryingCost: 0.0001398m);
+
+        Assert.Equal(6.990m, cash.CostPureGoldGrams);
+        Assert.Equal(7.143m, cash.RealizedPureGoldGrams);
+        Assert.Equal(0.153m, cash.ProfitPureGoldGrams);
+
+        // Money the drawer bought at no label, so nothing to fall short of.
+        Assert.Null(cash.TargetPureGoldGrams);
+    }
+
+    [Fact]
+    public void CashPaidOutAfterGoldRose_BooksALoss()
+    {
+        // The mirror, and the reason this line is worth booking at all: the same lira came in at 6.800
+        // and buys less metal now. A shop that only ever booked the good direction would be reporting
+        // half a position.
+        var cash = CashPaidOut(50_000m, unitCarryingCost: 0.000147m);
+
+        Assert.Equal(7.350m, cash.CostPureGoldGrams);
+        Assert.Equal(7.143m, cash.RealizedPureGoldGrams);
+        Assert.Equal(-0.207m, cash.ProfitPureGoldGrams);
+    }
+
+    // ── Against the labels ────────────────────────────────────────────────────
+
+    [Fact]
+    public void DrawerProfitIsExcludedFromTheTargetVariance()
+    {
+        // A labelled ring and an unlabelled payout on one fiş. The ring fell 0,067 short of its label;
+        // the cash earned 0,153 on a rate that moved while the shop held it. The two must not cancel —
+        // a variance that netted them would report a discounted ring as beating its price list.
+        var totals = SaleProfitTotals.Of(
+            HasRate,
+            [RingSoldFor(12_000m), CashPaidOut(50_000m, unitCarryingCost: 0.0001398m)],
+            []
+        );
+
+        Assert.Equal(0.153m, totals.DrawerProfit);
+        Assert.Equal(0.497m, totals.ItemProfit);
+
+        // The ring alone is measured against the ring's label: 0,344 made against 0,411 planned.
+        Assert.Equal(-0.067m, totals.TargetVariance);
+    }
+
+    [Fact]
+    public void TheThreeSourcesAddUpToTheTotal()
+    {
+        // The shop owner's three letters: AS off the shelf, what the drawer paid out, HG on metal
+        // taken in. Nothing else earns, and nothing is counted twice.
+        var scrap = SaleDocumentTender.Take(
+            TenderKind.ScrapGold,
+            ValuableRef.ScrapGold(Karat.Karat14),
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
+            pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
+            costing: new TenderCosting(HasRate, 10_374m)
+        );
+
+        var totals = SaleProfitTotals.Of(
+            HasRate,
+            [RingSoldFor(12_000m), CashPaidOut(50_000m, unitCarryingCost: 0.0001398m)],
+            [scrap]
+        );
+
+        var labelled = totals.ItemProfit - totals.DrawerProfit;
+
+        Assert.Equal(0.344m, labelled);
+        Assert.Equal(0.153m, totals.DrawerProfit);
+        Assert.Equal(0.053m, totals.TenderProfit);
+        Assert.Equal(labelled + totals.DrawerProfit + totals.TenderProfit, totals.TotalProfit);
     }
 
     [Fact]
     public void ADayOfOneSaleAndOnePurchase_IsMeasuredAgainstTheRingsLabelAlone()
     {
+        // The hurda alımı pays out lira the drawer took in at today's own rate, so it earns nothing
+        // and the day is the ring's story alone.
         var sale = SaleProfitTotals.Of(HasRate, [RingSoldFor(12_000m)], [CashOf(12_000m)]);
-        var purchase = SaleProfitTotals.Of(HasRate, [CashPaidOut(60_000m)], []);
+        var purchase = SaleProfitTotals.Of(HasRate, [CashPaidOut(60_000m, 8.571m / 60_000m)], []);
+
+        Assert.Equal(0m, purchase.ItemProfit);
 
         // The report sums the sealed columns over the day and reads the gap once, exactly like this.
         var targetProfit = sale.Target + purchase.Target - (sale.Cost + purchase.Cost);
+        var labelled = sale.ItemProfit - sale.DrawerProfit + purchase.ItemProfit - purchase.DrawerProfit;
 
         // The ring's own 0,411 — the cash paid out for the hurda has no label to fall short of.
         Assert.Equal(0.411m, targetProfit);
-        Assert.Equal(-0.067m, sale.ItemProfit + purchase.ItemProfit - targetProfit);
+        Assert.Equal(-0.067m, labelled - targetProfit);
     }
 }

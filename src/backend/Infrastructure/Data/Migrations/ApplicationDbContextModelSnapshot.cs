@@ -2033,6 +2033,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<decimal>("DrawerProfitPureGold")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
                     b.Property<decimal>("ItemProfitPureGold")
                         .HasPrecision(12, 3)
                         .HasColumnType("decimal(12,3)");

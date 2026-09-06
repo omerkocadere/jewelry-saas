@@ -83,6 +83,21 @@ public static class ValuationMath
     }
 
     /// <summary>
+    /// The module's fine-gram precision, applied to a figure no division produced.
+    /// </summary>
+    /// <remarks>
+    /// <para>Beside <see cref="FineGramsOf"/> because it is the same decision — three decimals, away
+    /// from zero — reached without a rate. A per-unit carrying cost times a quantity is the case: the
+    /// drawer already holds the figure in has, so there is nothing to convert and only the product to
+    /// round.</para>
+    ///
+    /// <para><b>The rounding happens on the product, never on the unit.</b> A lira is held at
+    /// 0,0001398 has; rounded first it is 0,000 and fifty thousand of them are free.</para>
+    /// </remarks>
+    public static decimal RoundFineGrams(decimal fineGrams) =>
+        Math.Round(fineGrams, 3, MidpointRounding.AwayFromZero);
+
+    /// <summary>
     /// Values scrap (hurda) held by weight — gold or silver, priced per gram against the shop's own
     /// milyem.
     /// </summary>

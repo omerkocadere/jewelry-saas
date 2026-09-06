@@ -138,6 +138,21 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     public decimal TenderProfitPureGold { get; private set; }
 
     /// <summary>
+    /// The part of <see cref="ItemProfitPureGold"/> that came off the drawer rather than the shelf.
+    /// </summary>
+    /// <remarks>
+    /// <para>A payout of cash the rate moved under, a çeyrek sold above what the drawer held it at.
+    /// Real earnings, and the fiş counts them — but nobody labelled them, so they must not reach
+    /// <c>SaleProfitTotals.TargetVariance</c>, which asks how the shop did against its own price list.
+    /// </para>
+    ///
+    /// <para><b>Stored rather than re-derived</b>, for the reason <see cref="CostPureGold"/> is: the
+    /// profit report sums it in SQL to read the variance over a period, and a per-line predicate
+    /// written there would need the lines joined back in.</para>
+    /// </remarks>
+    public decimal DrawerProfitPureGold { get; private set; }
+
+    /// <summary>
     /// Lines this document could not cost, and which therefore appear in none of the figures above.
     /// </summary>
     /// <remarks>
@@ -238,6 +253,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             TargetPureGold = profit.Target,
             RealizedPureGold = profit.Realized,
             ItemProfitPureGold = profit.ItemProfit,
+            DrawerProfitPureGold = profit.DrawerProfit,
             TenderProfitPureGold = profit.TenderProfit,
             UncostedLineCount = profit.UncostedLineCount,
             OccurredAt = context.OccurredAt,

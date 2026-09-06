@@ -47,6 +47,7 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         builder.Property(d => d.TargetPureGold).HasPrecision(12, 3);
         builder.Property(d => d.RealizedPureGold).HasPrecision(12, 3);
         builder.Property(d => d.ItemProfitPureGold).HasPrecision(12, 3);
+        builder.Property(d => d.DrawerProfitPureGold).HasPrecision(12, 3);
         builder.Property(d => d.TenderProfitPureGold).HasPrecision(12, 3);
 
         // Derived from the two above and mapped nowhere — a stored copy would be a third figure that
