@@ -3033,6 +3033,60 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("Vaults");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.Vaults.VaultAssetPosition", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Currency")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GoldCoinId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PureGoldCost")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<int?>("Purity")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnsealedMovementCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Kind", "Currency", "Purity", "GoldCoinId")
+                        .IsUnique();
+
+                    b.ToTable("VaultAssetPositions");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.Vaults.VaultBalance", b =>
                 {
                     b.Property<int>("Id")
@@ -3346,6 +3400,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("RealizedProfitPureGold")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
 
                     b.Property<int?>("SourceId")
                         .HasColumnType("int");

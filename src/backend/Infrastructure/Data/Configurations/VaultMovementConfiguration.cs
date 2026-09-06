@@ -20,6 +20,7 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
         builder.Property(m => m.PureGoldRate).HasPrecision(18, 4);
         builder.Property(m => m.PureGoldValue).HasPrecision(12, 3);
         builder.Property(m => m.CostBasisPureGold).HasPrecision(12, 3);
+        builder.Property(m => m.RealizedProfitPureGold).HasPrecision(12, 3);
 
         // A drawer's history is "this drawer, newest first" — the one query this table exists to serve.
         builder.HasIndex(m => new { m.VaultId, m.OccurredAt });

@@ -48,7 +48,14 @@ public readonly record struct MovementBasis
     /// which is the honest outcome.
     /// </remarks>
     public static MovementBasis CarriedFrom(VaultMovement original) =>
-        new() { Carried = new MovementSeal(original.PureGoldRate, original.CostBasisPureGold) };
+        new()
+        {
+            Carried = new MovementSeal(
+                original.PureGoldRate,
+                original.CostBasisPureGold,
+                original.RealizedProfitPureGold is { } earned ? -earned : null
+            ),
+        };
 
     /// <summary>The shop's own value for the line, when it has one and it differs from what was paid.</summary>
     public decimal? StandardAmount { get; private init; }
@@ -65,8 +72,18 @@ public readonly record struct MovementBasis
 /// nothing to value it with.
 /// </param>
 /// <param name="CostBasisPureGold">
-/// What the drawer gave up for this, in grams of fine gold — the figure a position report measures
-/// against. <b>Only meaningful on the way in.</b> On the way out there is no new basis: what leaves
-/// realises against the average the drawer already holds, and what it fetched is <c>PureGoldValue</c>.
+/// What the drawer gave up for this, in grams of fine gold — the figure a position measures against.
+/// Coming in it is what the valuable cost; going out it is what was relieved from the average, which
+/// only <c>VaultPositionMath.Apply</c> can say and so reaches the movement through
+/// <c>VaultMovement.Relieve</c> rather than through this seal.
 /// </param>
-public readonly record struct MovementSeal(decimal? PureGoldRate, decimal? CostBasisPureGold);
+/// <param name="RealizedProfitPureGold">
+/// What the movement earned. <b>Carried only by <see cref="MovementBasis.CarriedFrom"/>, and negated
+/// there.</b> A current movement works its own out; an undoing one must book the exact negative of
+/// what it undoes, or a cancelled fiş leaves a profit behind it that no sale ever made.
+/// </param>
+public readonly record struct MovementSeal(
+    decimal? PureGoldRate,
+    decimal? CostBasisPureGold,
+    decimal? RealizedProfitPureGold = null
+);

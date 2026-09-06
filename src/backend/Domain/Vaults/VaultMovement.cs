@@ -107,12 +107,34 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// <c>fetched − paid</c> exactly when <c>basis == standard</c>, which is the whole of the
     /// algebra. <c>Tests/Vaults/MetalRoundTripTests</c> pins it, including both wrong answers.</para>
     ///
-    /// <para><b>Only meaningful on the way in.</b> Nothing acquires a cost basis by leaving: what goes
-    /// out realises against the average the drawer already holds, and what it fetched is
-    /// <see cref="PureGoldValue"/>. The column is written either way — a movement is not asked which
-    /// direction it is — and <c>VaultPositionMath</c> is where the distinction is made.</para>
+    /// <para><b>Meaningful both ways, and one sentence covers them.</b> This is what the drawer gave
+    /// up. Coming in that is what the valuable cost; going out it is what was relieved from the
+    /// drawer's average — <c>VaultPositionMath.Apply</c> works it out and <see cref="Relieve"/>
+    /// records it. Historical outgoing rows carry the movement's own value here, which under this
+    /// rule reads as "relieved exactly what it fetched", a profit of nothing — which is what the app
+    /// reported at the time. Nothing had to be rewritten to make that true.</para>
     /// </remarks>
     public decimal? CostBasisPureGold { get; private set; }
+
+    /// <summary>
+    /// What this movement earned the shop, in grams of fine gold. Signed: negative is a loss.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The drawer earns by giving up less than it took, whichever way the metal moved.</b>
+    /// One rule, read in the direction of travel: <c>CostBasis − PureGoldValue</c> coming in, the
+    /// reverse going out. Taking hurda in under the shop's own milyem earns the gap; paying out cash
+    /// that came in when gold was dearer earns what the rate did while the shop held it. Those are the
+    /// two figures the trade already reads on a fiş, and they were never in one column before.</para>
+    ///
+    /// <para><b>Stored rather than subtracted on read</b>, for the reason
+    /// <c>SaleDocumentItem.ProfitPureGoldGrams</c> is: the reports sum it in SQL, and a subtraction
+    /// written there would round in the database while every figure beside it rounded in C#.</para>
+    ///
+    /// <para><c>null</c> when the movement could not be valued — a feed outage on the way out leaves
+    /// what was relieved known and what it fetched unknown. <b>Never zero for unknown:</b> zero is a
+    /// real answer and means the shop broke even.</para>
+    /// </remarks>
+    public decimal? RealizedProfitPureGold { get; private set; }
 
     public string? Description { get; private set; }
 
@@ -194,6 +216,11 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// <para><see cref="CostBasisPureGold"/> falls back to what was paid, which is the ordinary case
     /// and the whole of it for cash. Only a line the shop valued for itself — scrap under its milyem,
     /// a coin taken under the day's buying price — arrives with a figure of its own.</para>
+    ///
+    /// <para><b>Only the incoming half is finished here.</b> What a movement gives up on the way out
+    /// is not known until the drawer's position has been asked, so that half is <see cref="Relieve"/>
+    /// and runs a moment later. A carried seal is the exception: it already holds both figures,
+    /// because the movement it undoes did.</para>
     /// </remarks>
     public void Stamp(MovementSeal seal)
     {
@@ -203,6 +230,37 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
         PureGoldRate = rate;
         PureGoldValue = InPureGold(amount, rate);
         CostBasisPureGold = seal.CostBasisPureGold ?? PureGoldValue;
+
+        // What the drawer gave up, less what it got — read in the direction of travel. A carried seal
+        // wins outright: an undoing movement must book the exact negative of what it undoes, and
+        // re-deriving it here would round a second time and leave a milligram behind per voided fiş.
+        RealizedProfitPureGold =
+            seal.RealizedProfitPureGold
+            ?? (CostBasisPureGold is { } basis && PureGoldValue is { } value ? basis - value : null);
+    }
+
+    /// <summary>
+    /// Records what the drawer gave up for this movement on the way out, and what it therefore earned.
+    /// </summary>
+    /// <param name="relieved">
+    /// What <c>VaultPositionMath.Apply</c> took out of the position for it. <c>null</c> when the drawer
+    /// could not say, and the movement then reports no basis and no profit rather than a guess.
+    /// </param>
+    /// <remarks>
+    /// <para>Separate from <see cref="Stamp"/> because the two halves are known at different moments:
+    /// the rate before the position is touched, the relieved cost only after. Folding them into one
+    /// call would mean passing a figure that does not exist yet.</para>
+    ///
+    /// <para>The profit is <c>fetched − relieved</c>, the mirror of the incoming rule. A payout of
+    /// lira that came in when gold was dearer earns what the rate did while the shop held it; one
+    /// made after gold rose books the loss, and a drawer that only ever recorded the good direction
+    /// would be reporting half a position.</para>
+    /// </remarks>
+    public void Relieve(decimal? relieved)
+    {
+        CostBasisPureGold = relieved;
+        RealizedProfitPureGold =
+            PureGoldValue is { } value && relieved is { } cost ? value - cost : null;
     }
 
     /// <summary>
@@ -217,6 +275,15 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// </remarks>
     public static decimal InPureGold(decimal amount, decimal pureGoldRate) =>
         ValuationMath.FineGramsOf(amount, pureGoldRate);
+
+    /// <summary>This movement as <c>VaultPositionMath</c> reads it.</summary>
+    /// <remarks>
+    /// One conversion, used by the drawer as it writes and by the replay as it rebuilds. Spelled out
+    /// in both places instead, the two would eventually disagree about which columns matter — and the
+    /// guarantee that a rebuild reproduces the live row rests on them reading the same movement.
+    /// </remarks>
+    public PositionEntry ToPositionEntry() =>
+        new(Id, OccurredAt, MovementType, SourceKind, SourceId, Quantity, CostBasisPureGold, PureGoldValue);
 
     /// <summary>
     /// The type's own direction, falling back to <paramref name="direction"/> for the one type that
