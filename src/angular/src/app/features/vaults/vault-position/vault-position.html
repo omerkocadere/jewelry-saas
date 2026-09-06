@@ -10,10 +10,8 @@
           'cash',
           'market',
           'unrealized',
-          'realized',
           'dash',
           'reset',
-          'twoProfits',
         ]"
       />
     </ng-template>
@@ -47,7 +45,7 @@
          two clean lines whatever the label does — and it wraps in Turkish at 375 px before it wraps
          in German anywhere. -->
     <section
-      class="bg-content border-surface rounded-border grid grid-cols-2 gap-4 border p-4 xl:grid-cols-4"
+      class="bg-content border-surface rounded-border grid grid-cols-2 gap-4 border p-4 sm:grid-cols-3"
       [attr.aria-label]="t('vaultPosition.totals')"
     >
       <div class="flex flex-col justify-between gap-1">
@@ -89,17 +87,6 @@
         </span>
       </div>
 
-      <div class="flex flex-col justify-between gap-1">
-        <span class="text-muted-color text-sm">
-          {{ t('vaultPosition.realized') }}<app-explain key="vaultPosition.help.realized" />
-        </span>
-        <span
-          class="text-lg font-semibold tabular-nums"
-          [class]="signTone(totals.realizedPureGold)"
-        >
-          {{ totals.realizedPureGold | fineGram: true }} {{ t('sale.hasShort') }}
-        </span>
-      </div>
     </section>
 
     <!-- Stated once above the rows rather than repeated on each: when movements went in without a
@@ -184,16 +171,6 @@
             </dd>
           </div>
 
-          @if (card.row.realizedPureGold !== 0) {
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-color">
-                {{ t('vaultPosition.realized') }}<app-explain key="vaultPosition.help.realized" />
-              </dt>
-              <dd class="font-medium tabular-nums" [class]="signTone(card.row.realizedPureGold)">
-                {{ card.row.realizedPureGold | fineGram: true }} {{ t('sale.hasShort') }}
-              </dd>
-            </div>
-          }
         </dl>
 
         @for (warning of card.warnings; track warning) {

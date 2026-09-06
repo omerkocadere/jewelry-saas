@@ -13,6 +13,7 @@ import { suppressErrors } from '@core/interceptors';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
+import { FineGramPipe, signToneClass } from '@shared/money';
 import {
   EmptyState,
   Explain,
@@ -63,7 +64,7 @@ const MOVEMENT_TYPES: readonly VaultMovementType[] = Object.values(VaultMovement
  */
 @Component({
   selector: 'app-vault-movements',
-  imports: [
+  imports: [FineGramPipe, 
     ButtonDirective,
     DatePicker,
     DatePipe,
@@ -223,6 +224,36 @@ export class VaultMovements {
   }
 
   /** What the drawer held after this row, in the valuable's own unit. */
+  /** Positive is better — the ordinary rule for a gain. */
+  protected readonly signTone = signToneClass;
+
+  /**
+   * What the drawer gave up, what the movement came to, and the gap — already formatted.
+   *
+   * <p>The three figures the trade reads a fiş by, on every drawer row: a hurda taken in under the
+   * shop’s own milyem earns the gap, a payout of lira the rate moved under earns what the rate
+   * did. One rule, read in the direction of travel, so a purchase and a payout wear the same three
+   * words.</p>
+   *
+   * <p><b>Null for a reader who may not see cost</b> — the server withholds the pair rather than
+   * the screen, so a seller reading the endpoint directly gets the same answer — and null while
+   * the movement could not be valued, which the row then simply does not mention. A dash beside
+   * three headings would be three questions the row cannot answer.</p>
+   */
+  protected figures(movement: VaultMovementDto): {
+    cost: number;
+    value: number;
+    profit: number;
+  } | null {
+    const { costBasisPureGold: cost, pureGoldValue: value, realizedProfitPureGold: profit } = movement;
+
+    return cost === null || cost === undefined
+      || value === null || value === undefined
+      || profit === null || profit === undefined
+      ? null
+      : { cost, value, profit };
+  }
+
   protected balanceAfter(movement: VaultMovementDto): string | null {
     return movement.balanceAfter === null || movement.balanceAfter === undefined
       ? null

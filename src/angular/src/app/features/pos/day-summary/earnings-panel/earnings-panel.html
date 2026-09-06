@@ -7,8 +7,9 @@
 }
 
 @if (totals(); as totals) {
-  <!-- Two columns on a phone, four from xl. The total comes first because it is the answer. -->
-  <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+  <!-- Two columns on a phone, five from xl. The total comes first because it is the answer, and the
+       three under it are the three trades it is made of. -->
+  <div class="grid grid-cols-2 gap-3 xl:grid-cols-5">
     <!-- Coloured, because it is the question the panel is opened to answer: did the period make
          money. A loss in the same grey as a profit is the failure this guards against. -->
     <app-stat-card [color]="signTone(totals.totalProfit)">
@@ -26,11 +27,21 @@
          with nothing to earn. The figure was right and answered a question nobody had asked. -->
     <app-stat-card color="neutral">
       <span class="text-sm">
-        {{ t('reports.profit.itemProfit') }}<app-explain key="daySummary.help.itemProfit" />
+        {{ t('reports.profit.productProfit') }}<app-explain key="daySummary.help.itemProfit" />
       </span>
       <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-        {{ totals.itemProfit | fineGram: true }} {{ t('sale.hasShort') }}
+        {{ productProfit() | fineGram: true }} {{ t('sale.hasShort') }}
       </span>
+    </app-stat-card>
+
+    <app-stat-card color="neutral">
+      <span class="text-sm">
+        {{ t('reports.profit.drawerProfit') }}<app-explain key="daySummary.help.drawerProfit" />
+      </span>
+      <span class="text-color mt-1 text-lg font-semibold tabular-nums">
+        {{ totals.drawerProfit | fineGram: true }} {{ t('sale.hasShort') }}
+      </span>
+      <span class="mt-1 text-xs opacity-80">{{ t('reports.profit.drawerProfitHint') }}</span>
     </app-stat-card>
 
     <app-stat-card color="neutral">
@@ -106,6 +117,11 @@
       [rows]="byStore()"
       [labels]="stores()"
       [emptyMessage]="t('reports.profit.noRows')"
+    />
+    <app-profit-rank-list
+      [title]="t('reports.profit.byTender')"
+      [rows]="byTender()"
+      [emptyMessage]="t('reports.profit.noTenderRows')"
     />
   </div>
 }

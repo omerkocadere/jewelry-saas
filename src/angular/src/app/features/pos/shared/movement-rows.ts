@@ -240,41 +240,34 @@ function bookValueInHas(tender: SaleTenderDto, pureGoldRate: number): number | n
  * How a sold line's earnings were arrived at, on one scale: what it cost, what its label asked, and
  * what it fetched. The profit printed beside the row is the third less the first.
  *
- * <p>Empty when the line was never costed — a piece with no workmanship on file, or a fiş written
- * while the rate feed was down. Nothing is invented to fill the gap; the row simply does not explain
- * itself, and the document says why elsewhere.</p>
+ * <p><b>Par money keeps its ladder.</b> It lost one on the reasoning that lira has no standard
+ * against itself — true of its face value, false of its cost. Fifty thousand taken in when has stood
+ * at 7.153 is held at 6,990 has and is worth 7,143 going out today, and that difference is what the
+ * shop made by holding money instead of metal. The receiving side is the one with nothing to say: a
+ * par-money tender settles the fiş at face and takes no position, which is the shop owner's own
+ * <c>NG = 0,0000</c>.</p>
+ *
+ * <p>Empty when the line was never costed — a piece with no workmanship on file, a drawer the
+ * position cannot account for, or a fiş written while the rate feed was down. Nothing is invented to
+ * fill the gap; the row simply does not explain itself, and the document says why elsewhere.</p>
  */
 function itemBasis(item: SaleItemDto, context: MovementRowContext): MovementBasis[] {
-  // Money in the fiş's own currency has no value other than its face, so both rungs are the same
-  // division of the same figure and the gain under them is always nought. The receiving side has
-  // always known this (`tenderBasis` opens with the identical guard); this side printed the same
-  // figure twice under every payout — three lines of arithmetic that could not come out any other
-  // way. Foreign cash keeps its ladder: paying out dollars does have a standard to miss. A barcoded
-  // piece carries no valuable at all, so it never reaches this.
-  if (item.asset && isPricedAtPar(item.asset.kind, item.asset.currency, context.currency)) return [];
-
   const { costPureGoldGrams: cost, realizedPureGoldGrams: realized } = item;
   if (cost === null || cost === undefined || realized === null || realized === undefined) return [];
 
-  // <b>The first rung is two different figures, and it used to wear one word.</b> A barcoded piece is
-  // measured against what it cost the shop — (işçilik + milyem) × net gram. Anything off the drawer is
-  // measured against the shop's own standard <i>selling</i> value instead (`LineCosting.FromStandard`),
-  // which is the mirror of "Standart alışın" on the receiving side and is not a cost at all. Calling
-  // both "Maliyet" printed that word over a figure that was never what the çeyrek cost.
+  // One word on the first rung now, and it is the right one. It used to be two: a barcoded piece was
+  // measured against what it cost the shop, and anything off the drawer against the shop's own
+  // *selling* board — a plan, not a cost. A drawer line is measured against what the drawer paid for
+  // it now, so both rungs are costs and both may say so. The two still explain themselves
+  // differently, which is what the `?` behind each is for.
   const isProduct = item.productId !== null && item.productId !== undefined;
 
   return [
-    isProduct
-      ? {
-          label: context.t('sale.basis.cost'),
-          value: has(cost, context),
-          help: 'sale.help.basisCost',
-        }
-      : {
-          label: context.t('sale.basis.standardSale'),
-          value: has(cost, context),
-          help: 'sale.help.basisStandardSale',
-        },
+    {
+      label: context.t('sale.basis.cost'),
+      value: has(cost, context),
+      help: isProduct ? 'sale.help.basisCost' : 'sale.help.basisDrawerCost',
+    },
     // The target is the label's ambition, not a step in the subtraction — it sits between the two so
     // the reader can see at a glance which side of it the sale landed on.
     ...(item.targetPureGoldGrams !== null && item.targetPureGoldGrams !== undefined

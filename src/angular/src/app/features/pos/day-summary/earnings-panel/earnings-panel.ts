@@ -1,9 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import type { ProfitReportDto } from '@core/api/models';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import type { ProfitRankRowDto, ProfitReportDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { FineGramPipe } from '@shared/money';
 import { Explain, LoadError, StatCard, type StatAccent } from '@shared/ui';
+import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
 import { Message } from 'primeng/message';
 import { ProfitRankList } from '../profit-rank-list/profit-rank-list';
 
@@ -17,9 +18,15 @@ import { ProfitRankList } from '../profit-rank-list/profit-rank-list';
  * <p><b>Admin only, and this component never enters the DOM for anyone else.</b> The host does not
  * even fetch. Hiding it is an honest UI and never the boundary — the endpoint's policy is.</p>
  *
+ * <p><b>The total is split three ways, because they are three trades.</b> A piece off the shelf earns
+ * workmanship and negotiation; metal taken in earns the gap under the shop's own milyem; what the
+ * drawer pays out earns whatever the rate did while the shop held it. Added into one figure they were
+ * indistinguishable, and a good month of craft looked exactly like a good month of holding the right
+ * currency.</p>
+ *
  * <p>Two tiles carry colour and no others: the total, which is the question the screen is opened to
  * answer, and the variance, which is how that compared to the labels. Their components stay neutral,
- * so the panel has an answer and a supporting cast rather than four tiles shouting at once.</p>
+ * so the panel has an answer and a supporting cast rather than five tiles shouting at once.</p>
  */
 @Component({
   selector: 'app-earnings-panel',
@@ -34,6 +41,13 @@ import { ProfitRankList } from '../profit-rank-list/profit-rank-list';
 })
 export class EarningsPanel {
   protected readonly t = injectT();
+
+  private readonly namer = inject(ValuableNamer);
+
+  // Injected but not read here: the tender ranking names its coins through `ValuableNamer`, and the
+  // catalog has to be in flight before the first row paints or every coin renders as "unknown" and
+  // then flips.
+  private readonly catalog = inject(GoldCoinCatalog);
 
   readonly report = input.required<ProfitReportDto | null>();
 
@@ -61,6 +75,34 @@ export class EarningsPanel {
   protected readonly byProduct = computed(() => this.report()?.byProduct ?? []);
   protected readonly bySeller = computed(() => this.report()?.bySeller ?? []);
   protected readonly byStore = computed(() => this.report()?.byStore ?? []);
+
+  /**
+   * What the shelf earned — the labelled half, with the drawer's own gains taken out.
+   *
+   * <p>This is the figure the shop owner's requirement calls <c>AS</c>, and the only one the target
+   * variance is measured against: a payout that gained on a rate movement was never labelled, so it
+   * has no plan to have beaten.</p>
+   */
+  protected readonly productProfit = computed(() => {
+    const totals = this.totals();
+    return totals === null ? 0 : totals.itemProfit - totals.drawerProfit;
+  });
+
+  /**
+   * Which valuables the shop earned on by taking them in, biggest first.
+   *
+   * <p>Mapped into the ranking's own shape rather than teaching that component a second one: a
+   * valuable has no integer id, so the key falls back to its name, which is unique across the list
+   * because the namer produces one string per valuable.</p>
+   */
+  protected readonly byTender = computed<ProfitRankRowDto[]>(() =>
+    (this.report()?.byTender ?? []).map((row) => ({
+      id: null,
+      label: this.namer.label(row.asset),
+      saleCount: row.tenderCount,
+      profit: row.profit,
+    })),
+  );
 
   /**
    * The best day of the period, so the daily series says something without a chart.

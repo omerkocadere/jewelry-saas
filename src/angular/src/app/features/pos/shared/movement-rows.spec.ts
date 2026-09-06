@@ -179,11 +179,18 @@ const givenLadderFor = (item: SaleItemDto) => {
 };
 
 describe('the ladder on what the shop gave', () => {
-  it('draws none for money in the document own currency', () => {
-    // What a jeweler actually met: "Maliyet 8,571 · Eline geçen 8,571" under a ₺60.000 payout. Lira
-    // has no standard against itself, so both rungs are the same division and the gain is always
-    // nought — three lines that could not come out any other way.
-    expect(givenLadderFor(payoutItem())).toEqual([]);
+  it('keeps it for par money, because the drawer paid for that money too', () => {
+    // The ladder was taken away from this row on the reasoning that lira has no standard against
+    // itself. True of its face value and false of its cost: 50.000 taken in when has stood at 7.153
+    // is held at 6,990 and is worth 7,143 going out. That gap is what the shop made by holding money
+    // instead of metal, and it is the figure the old system printed on every Nakit Çıkışı row.
+    const payout = payoutItem({
+      costPureGoldGrams: 6.99,
+      realizedPureGoldGrams: 7.143,
+      profitPureGoldGrams: 0.153,
+    } as Partial<SaleItemDto>);
+
+    expect(givenLadderFor(payout)).toEqual(['sale.basis.cost|6.990', 'sale.basis.realized|7.143']);
   });
 
   it('keeps it for foreign cash, which does have a standard to miss', () => {
@@ -200,15 +207,12 @@ describe('the ladder on what the shop gave', () => {
       profitPureGoldGrams: -0.2,
     } as Partial<SaleItemDto>);
 
-    expect(givenLadderFor(dollars)).toEqual([
-      'sale.basis.standardSale|6.000',
-      'sale.basis.realized|5.800',
-    ]);
+    expect(givenLadderFor(dollars)).toEqual(['sale.basis.cost|6.000', 'sale.basis.realized|5.800']);
   });
 
-  it('measures a drawer line against the standard sale, never against a cost it does not have', () => {
-    // The çeyrek's own cost is the drawer's question — `LineCosting.FromStandard` hands this line the
-    // shop's standard *selling* value, which is the mirror of "Standart alışın" on the other side.
+  it('measures a drawer line against what the drawer paid for it', () => {
+    // `LineCosting.FromVault` hands this line what the drawer holds the çeyrek at, so the first rung
+    // is a cost in the ordinary sense and wears the ordinary word.
     const coin = payoutItem({
       asset: { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3, assetKey: 'COIN:3' },
       quantity: 1,
@@ -219,10 +223,7 @@ describe('the ladder on what the shop gave', () => {
       profitPureGoldGrams: 0.064,
     } as Partial<SaleItemDto>);
 
-    expect(givenLadderFor(coin)).toEqual([
-      'sale.basis.standardSale|1.650',
-      'sale.basis.realized|1.714',
-    ]);
+    expect(givenLadderFor(coin)).toEqual(['sale.basis.cost|1.650', 'sale.basis.realized|1.714']);
   });
 
   it('measures a barcoded piece against its own cost, and shows the label it aimed at', () => {
