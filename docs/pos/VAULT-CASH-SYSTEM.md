@@ -162,17 +162,24 @@ no pair for.
 
 ## What the drawers cost
 
-`VaultCostBasis` anchors one valuable's cost; `VaultPositionMath` replays the movements after it on a
-weighted average. Three rules decide every figure it produces:
+`VaultAssetPosition` holds what each valuable is held at, per tenant, on a weighted average.
+`VaultPosting` advances it as it writes each movement — the drawer's cost has a live row the way its
+quantity always did — and `VaultPositionMath.Replay` is the fold of the same `Apply` step, used to
+rebuild or verify a row rather than to answer a read. `VaultCostBasis` is the separate thing: what a
+human declared, append-only. Four rules decide every figure:
 
 - **Per tenant, never per drawer.** Carrying metal from the depo to the çekmece is not trade, so
   `TransferIn`/`TransferOut` leave the replay and the basis is held across every drawer. Per drawer,
   the receiving side "buys" at today's rate while the sending side "sells". Quantity lives in a drawer;
   cost belongs to the shop.
-- **A cancelled document is dropped whole, never replayed as two halves.** The sale relieves metal at
-  the average of that moment and the reversal puts it back with no record of what that average was — so
-  the drawer would balance while the average drifted, once per voided fiş. Any `SourceId` group
-  carrying a `Reversal` leaves the replay entirely.
+- **A reversal puts back exactly what was relieved**, carried on its seal. An outgoing movement records
+  what the average gave up (`CostBasisPureGold`) and what it therefore earned; the reversal restores
+  both, negated. Without that record a cancellation balanced the drawer while the average drifted, once
+  per voided fiş — which is why cancelled documents used to be dropped from the replay whole.
+- **Only an arrival can leave a position incomplete.** Metal going out is relieved at an average
+  already in has, so a payout written during a feed outage still knows what it took — only its own
+  profit goes unanswered. Counting it as unsealed instead left every later sale of that valuable
+  uncosted over a figure the drawer had all along.
 - **The first anchor books nothing.** Declaring what the shop already holds is an opening balance;
   every later one books the difference as realised, signed. Absorbing it instead would let a good month
   be erased by typing a bigger number, and nothing downstream would disagree.
@@ -182,9 +189,15 @@ weighted average. Three rules decide every figure it produces:
   walking between two counters.
 
 An anchor is append-only — superseding one is how a period closes, and the history is the only thing
-that explains where a period's profit went. The replay is reconciled against the drawers' own balances
-and reports the disagreement rather than a figure nobody can check. `VaultPositionReader` is the single
-implementation, shared by the report and the command that re-bases a cost.
+that explains where a period's profit went. The position is reconciled against the drawers' own
+balances and reports the disagreement rather than a figure nobody can check; `VaultPositionSeeder`
+rebuilds one that has drifted, and seeds a tenant that traded before the row existed.
+
+**What the shop earned is not on the position.** A movement carries its own
+`RealizedProfitPureGold` — what the drawer gave up less what it got, read in the direction of travel —
+so a gain can be summed in SQL, attributed to a fiş, and read on the row a jeweler is looking at. An
+accumulator on the position would be a second answer to a question the ledger already answers, and the
+screen showing it was the second "kâr" a jeweler could not reconcile with the day's.
 
 ---
 
@@ -384,8 +397,8 @@ adjusting by the older difference would undo that sale.
   needs `[ngModelOptions]="{ standalone: true }"`.
 - **Drawer figures are not cached** — every one changes with each collection, sale and transfer, and
   one thirty seconds stale is one a seller will act on. The two exceptions are the coin catalog
-  (`CacheTags.GoldCoins`) and the position report (`CacheTags.VaultPosition`), which replays history
-  rather than reading a balance and is read by an owner, not at the counter. **Every command that
+  (`CacheTags.GoldCoins`) and the position report (`CacheTags.VaultPosition`), which answers a cost
+  question rather than a counter one and is read by an owner. **Every command that
   writes a movement must invalidate that tag** — sales, cancellations, transfers, counts, collections
   and hand-typed movements all do, and one that forgets shows a stale position with nothing on screen
   to suggest it.

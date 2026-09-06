@@ -336,12 +336,22 @@ Every line is measured against what it should have been worth:
 | Line | Basis | Realised | Profit |
 | --- | --- | --- | --- |
 | Barcoded product | the piece's own cost, `(İşçilik + Milyem) × NetGram` | `LineTotal ÷ rate` | realised − basis |
-| Valuable out of the drawer | the shop's standard **selling** value ÷ rate | `LineTotal ÷ rate` | realised − basis |
+| Valuable out of the drawer | what the drawer paid — its carrying value × quantity | `LineTotal ÷ rate` | realised − basis |
 | Tender — hurda, coin, foreign cash | the shop's standard **buying** value ÷ rate | `LineAmount ÷ rate` | basis − realised |
-| Money in the document's own currency | face value | face value | **0,000** |
+| Money **taken in**, in the document's own currency | face value | face value | **0,000** |
 
 The last row is the invariant: **how a sale was paid for never moves what the sale earned.** Metal
 taken in earns its own figure beside the sale's, never inside it.
+
+**Money paid *out* is row two, not row four.** Its face has no rate against itself, but the drawer's
+lira are held in has, and spending them books whatever the rate did meanwhile. Measuring a payout
+against its face reported every one as earning exactly nothing while the position screen showed the
+gain — the two figures a jeweler found and could not reconcile.
+
+**A drawer line's cost is asked of `VaultPosting`, not of a reader.** The writer that is about to
+relieve that metal answers, and caches its answer for the unit of work, so the figure the line is
+measured against and the figure the movement is relieved at are one read. A fiş is one moment: its
+lines share one sealed rate and one carrying average.
 
 **A tender's profit is only half of what metal taken in will earn**, and the fiş books exactly that
 half: the discount negotiated against the shop's own standard. What is left — the gap between that
@@ -384,8 +394,11 @@ silently dropped — silence must never read as zero.
 **Cost is a stored column; `TotalProfit` is not.** `Realized − ItemProfit` equals cost only while every
 line is costed, and an uncosted line lands in the first term and neither of the others.
 
-**Target covers the same lines as cost.** A drawer line has no label and counts at its quote, so
-`Target − Cost` is what the labels planned and the cash paid out for a hurda adds nothing to it.
+**Target and profit both cover the labelled lines only.** A drawer line was never labelled, so it
+planned nothing to fall short of: `Target − Cost` already excludes it — the fold reads its cost in
+place of its absent target — and `DrawerProfitPureGold` is what keeps its *gain* out of the other
+term. Left in, a fiş that discounted a ring while earning on a payout read as ahead of a price list
+it had missed.
 
 **Profit is admin-only.** `GetSaleByIdQuery` withholds it; a product's cost and the figures it is
 rebuilt from go through `ProductConfidentiality` (see PRICING-MODES.md).
