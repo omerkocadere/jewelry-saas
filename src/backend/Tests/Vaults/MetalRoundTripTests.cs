@@ -77,7 +77,12 @@ public class MetalRoundTripTests
             fetchedPureGold
         );
 
-        return VaultPositionMath.Replay(VaultPosition.Empty, [bought, sold]).RealizedPureGold;
+        // The gain belongs to the movement that earned it, so it is asked of the step rather than
+        // of the position: what the metal fetched, less what the drawer was relieved of.
+        var held = VaultPositionMath.Replay(VaultPosition.Empty, [bought]);
+        var step = VaultPositionMath.Apply(held, sold);
+
+        return fetchedPureGold - step.RelievedPureGold!.Value;
     }
 
     [Fact]

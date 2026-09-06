@@ -23,10 +23,6 @@ public class VaultPositionMathTests
     private static PositionEntry Out(decimal quantity, decimal? fetched, VaultMovementType type = VaultMovementType.SaleItemOut) =>
         new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, VaultSourceKind.Manual, null, -quantity, null, fetched);
 
-    /// <summary>A movement belonging to a document, so a cancellation can find its pair.</summary>
-    private static PositionEntry OfDocument(int documentId, PositionEntry entry) =>
-        entry with { SourceKind = VaultSourceKind.SaleDocument, SourceId = documentId };
-
     [Fact]
     public void TwoPurchasesAtDifferentRates_AverageIsWeightedByQuantity()
     {
@@ -40,24 +36,25 @@ public class VaultPositionMathTests
         Assert.Equal(30m, position.Quantity);
         Assert.Equal(30m, position.PureGoldCost);
         Assert.Equal(1m, position.UnitCostPureGold);
-        Assert.Equal(0m, position.RealizedPureGold);
     }
 
     [Fact]
-    public void ASale_RealizesAgainstTheAverageAndLeavesItUnchanged()
+    public void ASale_RelievesAtTheAverageAndLeavesItUnchanged()
     {
         // 30 g held at 1,000 has a gram. Half of it leaves and fetches 1,100 a gram.
-        var position = VaultPositionMath.Replay(
-            VaultPosition.Empty,
-            [In(20m, 20m), In(10m, 10m), Out(15m, 16.5m)]
-        );
+        var held = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 20m), In(10m, 10m)]);
 
-        Assert.Equal(15m, position.Quantity);
-        Assert.Equal(15m, position.PureGoldCost);
+        var step = VaultPositionMath.Apply(held, Out(15m, 16.5m));
+
+        Assert.Equal(15m, step.Position.Quantity);
+        Assert.Equal(15m, step.Position.PureGoldCost);
 
         // Selling half the gold does not change what the other half cost.
-        Assert.Equal(1m, position.UnitCostPureGold);
-        Assert.Equal(1.5m, position.RealizedPureGold);
+        Assert.Equal(1m, step.Position.UnitCostPureGold);
+
+        // 15 g left at the average, so 15,000 has went with them and the movement earned the
+        // 1,500 above it. The gain is the movement's — see VaultMovement.RealizedProfitPureGold.
+        Assert.Equal(15m, step.RelievedPureGold);
     }
 
     [Fact]
@@ -77,7 +74,6 @@ public class VaultPositionMathTests
 
         Assert.Equal(10m, position.Quantity);
         Assert.Equal(10m, position.PureGoldCost);
-        Assert.Equal(0m, position.RealizedPureGold);
     }
 
     [Fact]
@@ -92,15 +88,17 @@ public class VaultPositionMathTests
 
         Assert.Equal(1.482m, position.PureGoldCost);
 
-        // The metal leaves at its full fine content once refined.
-        var refined = VaultPositionMath.Replay(position, [Out(1.521m, 1.521m)]);
+        // The metal leaves at its full fine content once refined, and what it earned is what it
+        // fetched less what the drawer was relieved of.
+        var refined = VaultPositionMath.Apply(position, Out(1.521m, 1.521m));
+        var earned = 1.521m - refined.RelievedPureGold!.Value;
 
         // Rounded at three decimals, which is where every has figure in the module is read and
-        // stored. The replay itself rounds nothing — 1,482 ÷ 1,521 does not terminate, so relieving
-        // the whole holding leaves a residue around 1e-28. Rounding each step to hide it is what
-        // actually loses grams; rounding once at the edge does not.
-        Assert.Equal(0.039m, decimal.Round(refined.RealizedPureGold, 3));
-        Assert.Equal(0.092m, decimal.Round(0.053m + refined.RealizedPureGold, 3));
+        // stored. The arithmetic itself rounds nothing — 1,482 ÷ 1,521 does not terminate, so
+        // relieving the whole holding leaves a residue around 1e-28. Rounding each step to hide it
+        // is what actually loses grams; rounding once at the edge does not.
+        Assert.Equal(0.039m, decimal.Round(earned, 3));
+        Assert.Equal(0.092m, decimal.Round(0.053m + earned, 3));
     }
 
     [Fact]
@@ -117,33 +115,10 @@ public class VaultPositionMathTests
     }
 
     [Fact]
-    public void ACancelledDocument_LeavesNeitherQuantityNorProfitBehind()
-    {
-        // The sale relieved metal at the average of that moment; the reversal puts it back with no
-        // record of what that average was. Replaying the two halves in sequence would balance the
-        // drawer while the average quietly drifted — so the document is dropped whole.
-        var entries = new[]
-        {
-            In(30m, 30m),
-            OfDocument(7, Out(10m, 12m)),
-            OfDocument(7, In(10m, 12m) with { MovementType = VaultMovementType.Reversal }),
-        };
-
-        var position = VaultPositionMath.Replay(VaultPosition.Empty, entries);
-
-        Assert.Equal(30m, position.Quantity);
-        Assert.Equal(30m, position.PureGoldCost);
-        Assert.Equal(1m, position.UnitCostPureGold);
-
-        // The 2,000 the cancelled sale appeared to earn is not the shop's.
-        Assert.Equal(0m, position.RealizedPureGold);
-    }
-
-    [Fact]
     public void AnAnchor_IsWhereTheReplayStarts()
     {
         // A period close: 47,300 g declared at 6.500 a gram, then an ordinary purchase after it.
-        var opening = new VaultPosition(Quantity: 47.300m, PureGoldCost: 43.907m, RealizedPureGold: 0m, UnsealedMovementCount: 0);
+        var opening = new VaultPosition(Quantity: 47.300m, PureGoldCost: 43.907m, UnsealedMovementCount: 0);
 
         var position = VaultPositionMath.Replay(opening, [In(2.700m, 2.500m)]);
 
@@ -165,18 +140,17 @@ public class VaultPositionMathTests
 
         Assert.Equal(ordered.Quantity, shuffled.Quantity);
         Assert.Equal(ordered.PureGoldCost, shuffled.PureGoldCost);
-        Assert.Equal(ordered.RealizedPureGold, shuffled.RealizedPureGold);
     }
 
     [Fact]
     public void AnEmptiedDrawer_HoldsNoCostAndNoAverage()
     {
-        // Everything bought at 1,000 leaves at 1,200: the cost goes with it and only the gain stays.
+        // Everything bought at 1,000 leaves at 1,200: the whole cost goes with it, and the 2,000
+        // it earned is stamped on the movement rather than left behind here.
         var position = VaultPositionMath.Replay(VaultPosition.Empty, [In(10m, 10m), Out(10m, 12m)]);
 
         Assert.Equal(0m, position.Quantity);
         Assert.Equal(0m, position.PureGoldCost);
         Assert.Equal(0m, position.UnitCostPureGold);
-        Assert.Equal(2m, position.RealizedPureGold);
     }
 }

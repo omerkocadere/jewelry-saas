@@ -30,7 +30,6 @@ public class VaultPositionCompletenessTests
             Quantity: 10m,
             PureGoldCost: 9.850m,
             MarketPureGold: 9.950m,
-            RealizedPureGold: 0m,
             UnsealedMovementCount: unsealed,
             IsAnchored: anchored,
             AnchoredAt: null,
@@ -82,7 +81,6 @@ public class VaultPositionCompletenessTests
         var totals = new VaultPositionTotalsDto(
             PureGoldCost: 32.221m,
             MarketPureGold: 32.841m,
-            RealizedPureGold: 0m,
             UnsealedMovementCount: 0,
             UnanchoredAssetCount: 1,
             UnreconciledAssetCount: 0
@@ -98,7 +96,6 @@ public class VaultPositionCompletenessTests
         var totals = new VaultPositionTotalsDto(
             PureGoldCost: 32.221m,
             MarketPureGold: 32.841m,
-            RealizedPureGold: 0m,
             UnsealedMovementCount: 0,
             UnanchoredAssetCount: 0,
             UnreconciledAssetCount: 1

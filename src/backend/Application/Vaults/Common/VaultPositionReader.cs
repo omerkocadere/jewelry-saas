@@ -46,7 +46,7 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
 
                     var opening = anchor is null
                         ? VaultPosition.Empty
-                        : new VaultPosition(anchor.Quantity, anchor.PureGoldCost, anchor.RealizedPureGold, 0);
+                        : new VaultPosition(anchor.Quantity, anchor.PureGoldCost, 0);
 
                     // Written after the anchor, in the ledger's own order — see
                     // VaultCostBasis.SettledThroughMovementId for why this is not a date comparison.

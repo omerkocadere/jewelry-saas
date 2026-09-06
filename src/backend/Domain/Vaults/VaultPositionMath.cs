@@ -35,52 +35,79 @@ public static class VaultPositionMath
     /// Every movement of this one valuable after the anchor. Order does not matter: this sorts, so a
     /// caller cannot get the average wrong by forgetting an <c>OrderBy</c>.
     /// </param>
-    public static VaultPosition Replay(VaultPosition opening, IEnumerable<PositionEntry> entries)
+    /// <remarks>
+    /// <para><b>The fold of <see cref="Apply"/>, and nothing else.</b> The drawer advances its live
+    /// position with that same function as each movement is written; this rebuilds the position from
+    /// the ledger. Two implementations of one rule would eventually disagree, and the disagreement
+    /// would be a cost basis nobody could explain.</para>
+    ///
+    /// <para><b>A cancelled document is not filtered here any more, and does not need to be.</b> The
+    /// filter existed because a reversal put metal back with no record of the average it had left at,
+    /// so the drawer balanced while the average drifted once per voided fiş. A reversal now carries the
+    /// original's relieved cost on its seal — see <c>MovementBasis.CarriedFrom</c> — and puts back
+    /// exactly what was taken, which leaves nothing for a filter to undo.</para>
+    /// </remarks>
+    public static VaultPosition Replay(VaultPosition opening, IEnumerable<PositionEntry> entries) =>
+        entries
+            .OrderBy(e => e.OccurredAt)
+            .ThenBy(e => e.Id)
+            .Aggregate(opening, (position, entry) => Apply(position, entry).Position);
+
+    /// <summary>
+    /// Applies one movement to a position: the step the drawer takes as it writes, and the replay takes
+    /// as it rebuilds.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Coming in</b> the movement brings its own cost — which is not always what was paid; see
+    /// <c>VaultMovement.CostBasisPureGold</c>. There is nothing to relieve, and a movement carrying no
+    /// figure leaves the position incomplete, because what it cost is genuinely unknown. Counted rather
+    /// than treated as zero: zero would read as metal acquired for nothing and turn into invented
+    /// profit the moment it left.</para>
+    ///
+    /// <para><b>Going out</b> nothing acquires a cost by leaving: it is relieved at the average the
+    /// drawer already holds, and the average itself does not move — selling half your gold does not
+    /// change what the rest cost. <b>No rate is needed for this half</b>, because the average is
+    /// already in has. A movement written during a feed outage still knows what it took out; only what
+    /// it fetched is unknown, and only its profit goes unanswered. Counting it as unsealed — which is
+    /// what this used to do — left every later sale of that valuable uncosted over a figure the drawer
+    /// had all along.</para>
+    ///
+    /// <para><b>A transfer between the shop's own drawers is not trade.</b> It changes where metal
+    /// sits, not what the shop owns or what it paid, and counting it would let a jeweler book a profit
+    /// by carrying gold from the depo to the counter. This is why the position is held per tenant
+    /// rather than per drawer; see <see cref="VaultCostBasis"/>.</para>
+    ///
+    /// <para>Nothing is rounded here. Rounding each step and then summing is how a ledger ends up short
+    /// by a tenth of a gram; callers round at the storage or display edge.</para>
+    /// </remarks>
+    public static PositionStep Apply(VaultPosition position, PositionEntry entry)
     {
-        var rows = entries.ToList();
-        var cancelled = CancelledSources(rows);
+        if (entry.MovementType is VaultMovementType.TransferIn or VaultMovementType.TransferOut)
+            return new PositionStep(position, null);
 
-        var quantity = opening.Quantity;
-        var cost = opening.PureGoldCost;
-        var realized = opening.RealizedPureGold;
-        var unsealed = opening.UnsealedMovementCount;
-
-        foreach (var entry in rows.OrderBy(e => e.OccurredAt).ThenBy(e => e.Id))
+        if (entry.Quantity >= 0m)
         {
-            if (Skips(entry, cancelled))
-                continue;
+            var arrived = position with { Quantity = position.Quantity + entry.Quantity };
 
-            if (entry.Quantity > 0m)
-            {
-                // Coming in. What it cost is what the drawer gave up for it — which is not always what
-                // it paid; see VaultMovement.CostBasisPureGold.
-                quantity += entry.Quantity;
-
-                if (entry.CostBasisPureGold is { } basis)
-                    cost += basis;
-                else
-                    unsealed++;
-            }
-            else
-            {
-                // Going out. Nothing acquires a cost by leaving: it is relieved at the average the
-                // drawer already holds, and whatever it fetched above that is earned. The average
-                // itself does not move — selling half your gold does not change what the rest cost.
-                var leaving = -entry.Quantity;
-                var average = quantity <= 0m ? 0m : cost / quantity;
-                var relieved = average * leaving;
-
-                if (entry.PureGoldValue is { } fetched)
-                    realized += fetched - relieved;
-                else
-                    unsealed++;
-
-                quantity -= leaving;
-                cost -= relieved;
-            }
+            return new PositionStep(
+                entry.CostBasisPureGold is { } basis
+                    ? arrived with { PureGoldCost = position.PureGoldCost + basis }
+                    : arrived with { UnsealedMovementCount = position.UnsealedMovementCount + 1 },
+                null
+            );
         }
 
-        return new VaultPosition(quantity, cost, realized, unsealed);
+        var leaving = -entry.Quantity;
+        var relieved = position.UnitCostPureGold * leaving;
+
+        return new PositionStep(
+            position with
+            {
+                Quantity = position.Quantity - leaving,
+                PureGoldCost = position.PureGoldCost - relieved,
+            },
+            relieved
+        );
     }
 
     /// <summary>
@@ -178,41 +205,6 @@ public static class VaultPositionMath
     /// </remarks>
     public static decimal Round(decimal value) => Math.Round(value, 3, MidpointRounding.AwayFromZero);
 
-    /// <summary>
-    /// The documents whose movements were undone, so both halves can be dropped together.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>A cancelled fiş contributed nothing, so it must leave nothing behind</b> — no
-    /// quantity, no cost, and above all no realised profit. Replaying its two halves in sequence
-    /// cannot achieve that: the sale relieves metal at the average of that moment, and the reversal
-    /// puts it back with no record of what that average was. The drawer would balance while the
-    /// average quietly drifted, once per voided fiş.</para>
-    ///
-    /// <para>Pairing them individually is not possible — <c>SourceId</c> names the document, not the
-    /// movement it reverses — and it is also unnecessary. Cancellation is all-or-nothing
-    /// (<c>CancelSaleDocumentCommand</c> reverses every movement a document wrote), so the presence of
-    /// one <see cref="VaultMovementType.Reversal"/> condemns the whole group, and dropping the group
-    /// leaves quantity and cost exactly where they were before the document existed.</para>
-    ///
-    /// <para>Movements typed in by hand carry no <c>SourceId</c> and cannot be reversed this way, so
-    /// they are never caught by it.</para>
-    /// </remarks>
-    private static HashSet<(VaultSourceKind, int)> CancelledSources(List<PositionEntry> rows) =>
-        [
-            .. rows
-                .Where(e => e.MovementType is VaultMovementType.Reversal && e.SourceId is not null)
-                .Select(e => (e.SourceKind, e.SourceId!.Value)),
-        ];
-
-    /// <remarks>
-    /// <b>A transfer between the shop's own drawers is not trade.</b> It changes where metal sits, not
-    /// what the shop owns or what it paid — and counting it would let a jeweler book a profit by
-    /// carrying gold from the depo to the counter. This is why the basis is held per tenant rather
-    /// than per drawer; see <see cref="VaultCostBasis"/>.
-    /// </remarks>
-    private static bool Skips(PositionEntry entry, HashSet<(VaultSourceKind, int)> cancelled) =>
-        entry.MovementType is VaultMovementType.TransferIn or VaultMovementType.TransferOut
-        || (entry.SourceId is { } id && cancelled.Contains((entry.SourceKind, id)));
 }
 
 /// <summary>One movement, reduced to what a replay needs of it.</summary>
@@ -230,27 +222,43 @@ public readonly record struct PositionEntry(
     decimal? PureGoldValue
 );
 
-/// <summary>Where one valuable stands: how much, at what cost, and what has been earned on it.</summary>
-/// <param name="RealizedPureGold">
-/// Profit already banked on this valuable — what leaving metal fetched above what it was held at,
-/// plus whatever declaring a new anchor settled. Distinct from the unrealised gain, which is a
-/// question about today's rate and therefore not this type's to answer.
+/// <summary>A position after one movement, and what that movement took out of it.</summary>
+/// <param name="RelievedPureGold">
+/// What an outgoing movement was relieved at, in grams of fine gold — the figure the drawer gave up.
+/// <c>null</c> on anything coming in, and on a transfer, which relieves nothing.
+///
+/// <para><b>Returned rather than left for the caller to re-derive.</b> The movement stamps it and a
+/// reversal puts it back verbatim; a caller multiplying the average out again would round separately,
+/// and the two would drift a milligram per voided fiş.</para>
 /// </param>
+public readonly record struct PositionStep(VaultPosition Position, decimal? RelievedPureGold);
+
+/// <summary>Where one valuable stands: how much the shop holds, and what it cost.</summary>
 /// <param name="UnsealedMovementCount">
-/// Movements that moved quantity but carried no fine-gold figure. A missing rate is one cause and
-/// not the only one — a movement written before this column existed has a rate and no basis — so
-/// neither this count nor the message beside it names a cause. Counted rather than treated as
-/// zero: zero would read as metal acquired for nothing and turn into invented profit the moment it
-/// left. A caller reporting any figure here must report this count beside it.
+/// Movements that <b>arrived</b> carrying no fine-gold figure. A missing rate is one cause and not
+/// the only one — a movement written before that column existed has a rate and no basis — so neither
+/// this count nor the message beside it names a cause. Counted rather than treated as zero: zero
+/// would read as metal acquired for nothing and turn into invented profit the moment it left. A
+/// caller reporting any figure here must report this count beside it.
+///
+/// <para><b>Only the incoming half can raise it.</b> Metal leaving is relieved at an average that is
+/// already in has, so a payout written during a feed outage still knows what it took; only what it
+/// fetched goes unanswered, and that is the movement's own profit rather than this position's
+/// integrity.</para>
 /// </param>
+/// <remarks>
+/// <b>What has been earned is deliberately not here.</b> Profit belongs to the movement that earned
+/// it — <c>VaultMovement.RealizedProfitPureGold</c> — where it can be summed in SQL, attributed to a
+/// fiş, and read on the row a jeweler is looking at. An accumulator here would be a second answer to
+/// a question the ledger already answers.
+/// </remarks>
 public readonly record struct VaultPosition(
     decimal Quantity,
     decimal PureGoldCost,
-    decimal RealizedPureGold,
     int UnsealedMovementCount
 )
 {
-    /// <summary>No anchor, nothing held, nothing earned.</summary>
+    /// <summary>Nothing held, nothing paid.</summary>
     public static VaultPosition Empty => default;
 
     /// <summary>What one unit is held at. Zero when the drawer is empty — there is nothing to average.</summary>

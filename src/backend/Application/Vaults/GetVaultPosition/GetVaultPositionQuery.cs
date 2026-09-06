@@ -70,7 +70,6 @@ internal sealed class GetVaultPositionQueryHandler(
                         conversions,
                         coins
                     ),
-                    VaultPositionMath.Round(position.Replayed.RealizedPureGold),
                     position.Replayed.UnsealedMovementCount,
                     IsAnchored: position.Anchor is not null,
                     position.Anchor?.EffectiveAt,
@@ -102,7 +101,6 @@ internal sealed class GetVaultPositionQueryHandler(
         new(
             rows.Sum(r => r.PureGoldCost),
             rows.Any(r => r.MarketPureGold is null) ? null : rows.Sum(r => r.MarketPureGold!.Value),
-            rows.Sum(r => r.RealizedPureGold),
             rows.Sum(r => r.UnsealedMovementCount),
             rows.Count(r => !r.IsAnchored),
             rows.Count(r => !r.ReconcilesWithLedger)

@@ -36,10 +36,6 @@ public sealed record VaultPositionDto(
 /// fine content, which is why a rising gold price moves no metal row. <c>null</c> when nothing could
 /// value it — a currency the feed carries no pair for.
 /// </param>
-/// <param name="RealizedPureGold">
-/// Earned and banked since the anchor: what leaving metal fetched above what it was held at, plus
-/// whatever declaring the anchor itself settled.
-/// </param>
 /// <param name="AnchoredAt">
 /// When the current anchor was declared, so the screen can say how recently a cost was last
 /// re-based. Re-basing every few weeks means the figures are being managed rather than measured,
@@ -78,7 +74,6 @@ public sealed record VaultPositionRowDto(
     decimal Quantity,
     decimal PureGoldCost,
     decimal? MarketPureGold,
-    decimal RealizedPureGold,
     int UnsealedMovementCount,
     bool IsAnchored,
     DateTimeOffset? AnchoredAt,
@@ -137,7 +132,6 @@ public sealed record VaultPositionRowDto(
 public sealed record VaultPositionTotalsDto(
     decimal PureGoldCost,
     decimal? MarketPureGold,
-    decimal RealizedPureGold,
     int UnsealedMovementCount,
     int UnanchoredAssetCount,
     int UnreconciledAssetCount
