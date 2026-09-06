@@ -39,6 +39,28 @@ internal sealed class VaultPosting(IApplicationDbContext context, IExchangeRateS
     /// </remarks>
     private readonly Dictionary<DisplayCurrency, decimal?> _rates = [];
 
+    /// <summary>
+    /// The tenant-level positions this unit of work has touched.
+    /// </summary>
+    /// <remarks>
+    /// The same reason <c>VaultBalances.Local</c> is consulted before the database below: one fiş can
+    /// carry two lira lines, and a second lookup would hand back a fresh untracked row for a position
+    /// this unit of work has already advanced.
+    /// </remarks>
+    private readonly Dictionary<ValuableRef, VaultAssetPosition> _positions = [];
+
+    /// <summary>
+    /// What each valuable was held at when this unit of work first asked.
+    /// </summary>
+    /// <remarks>
+    /// <b>A fiş is one moment, and this is what makes that true rather than merely intended.</b> Its
+    /// lines already share one sealed has rate; they share one carrying average for the same reason.
+    /// Answering afresh after the fiş had posted a line would measure its second payout against a
+    /// position its first payout had already moved, and the two lines would report gains from
+    /// different moments of the same transaction.
+    /// </remarks>
+    private readonly Dictionary<ValuableRef, decimal?> _carrying = [];
+
     /// <returns>
     /// <see cref="VaultErrors.InsufficientQuantity"/> when the drawer does not hold enough to take
     /// the movement out. A state conflict, not a validation failure: the request was well formed and
@@ -50,6 +72,80 @@ internal sealed class VaultPosting(IApplicationDbContext context, IExchangeRateS
     /// carry has to say so at the moment it knows. <c>MovementBasis.Market</c> is the ordinary answer
     /// and says out loud that today's rate is meant.
     /// </param>
+    /// <summary>
+    /// What one unit of <paramref name="asset"/> is held at, in grams of fine gold.
+    /// </summary>
+    /// <returns>
+    /// <c>null</c> when the drawer cannot account for the whole holding — something arrived with no
+    /// figure on it, or the position disagrees with the balances. The caller leaves its line uncosted;
+    /// zero would report the metal as acquired for free and turn its whole value into profit.
+    /// </returns>
+    /// <remarks>
+    /// <b>Asked of the writer, deliberately.</b> The figure a fiş measures a payout against and the
+    /// figure the movement is relieved at have to be the same one — and here they are the same read,
+    /// because this caches the row and <see cref="ApplyAsync"/> advances that same row. Asking a
+    /// separate reader would be two answers again, which is the whole thing this design removes.
+    /// </remarks>
+    public async Task<decimal?> CarryingUnitCostAsync(ValuableRef asset, CancellationToken cancellationToken)
+    {
+        if (_carrying.TryGetValue(asset, out var cached))
+            return cached;
+
+        var position = await PositionAsync(asset, cancellationToken);
+        var held = await LedgerQuantityAsync(asset, cancellationToken);
+
+        var unit = VaultPositionMath.CarryingUnitCost(position.Snapshot, held);
+        _carrying[asset] = unit;
+
+        return unit;
+    }
+
+    /// <summary>The tenant's live position for one valuable, opened if it has never held any.</summary>
+    private async Task<VaultAssetPosition> PositionAsync(ValuableRef asset, CancellationToken cancellationToken)
+    {
+        if (_positions.TryGetValue(asset, out var tracked))
+            return tracked;
+
+        var position =
+            context.VaultAssetPositions.Local.FirstOrDefault(p => p.Asset == asset)
+            ?? await context.VaultAssetPositions.FirstOrDefaultAsync(
+                p =>
+                    p.Kind == asset.Kind
+                    && p.Currency == asset.Currency
+                    && p.Purity == asset.Purity
+                    && p.GoldCoinId == asset.GoldCoinId,
+                cancellationToken
+            );
+
+        if (position is null)
+        {
+            position = VaultAssetPosition.Open(asset);
+            context.VaultAssetPositions.Add(position);
+        }
+
+        _positions[asset] = position;
+        return position;
+    }
+
+    /// <summary>
+    /// What the drawers actually hold of one valuable, summed across every one of them.
+    /// </summary>
+    /// <remarks>
+    /// The position is checked against this rather than trusted over it — <c>VaultBalance</c> is the
+    /// authority on what is in a çekmece, and a cost that covers less than the metal present is not a
+    /// rough average but a figure about nothing.
+    /// </remarks>
+    private async Task<decimal> LedgerQuantityAsync(ValuableRef asset, CancellationToken cancellationToken) =>
+        await context
+            .VaultBalances.AsNoTracking()
+            .Where(b =>
+                b.Kind == asset.Kind
+                && b.Currency == asset.Currency
+                && b.Purity == asset.Purity
+                && b.GoldCoinId == asset.GoldCoinId
+            )
+            .SumAsync(b => b.Quantity, cancellationToken);
+
     public async Task<Result> ApplyAsync(
         VaultMovement movement,
         MovementBasis basis,
@@ -80,6 +176,20 @@ internal sealed class VaultPosting(IApplicationDbContext context, IExchangeRateS
 
         if (!balance.TryApply(movement))
             return Result.Failure(VaultErrors.InsufficientQuantity);
+
+        // The shop's cost, advanced by the very function the replay folds — see
+        // VaultPositionMath.Apply. A transfer falls through it untouched, and that decision lives
+        // there rather than here so the drawer and the rebuild cannot disagree about what counts.
+        // After TryApply, never before: a movement the drawer refuses must leave no trace.
+        var position = await PositionAsync(asset, cancellationToken);
+        var step = VaultPositionMath.Apply(position.Snapshot, movement.ToPositionEntry());
+        position.Set(step.Position);
+
+        // Only the outgoing half learns anything here: what it was relieved at, and so what it earned.
+        // A carried seal already holds both — it is undoing a movement that worked them out — and
+        // recomputing would round a second time and leave a milligram behind per voided fiş.
+        if (movement.Quantity < 0m && basis.Carried is null)
+            movement.Relieve(step.RelievedPureGold);
 
         context.VaultMovements.Add(movement);
         return Result.Success();
