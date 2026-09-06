@@ -45,11 +45,6 @@ public static class DependencyInjection
         // it reads through, and shared so the position report and the command that resets a cost can
         // never disagree about the number one of them is overwriting.
         services.AddScoped<Vaults.Common.VaultPositionReader>();
-
-        // The same mirror, narrowed to the valuables on one fiş — a sale asks it what the drawer paid
-        // before it can say what a payout earned. Separate from the reader above because it is read on
-        // the write path and must not drag the whole position in with it.
-        services.AddScoped<Vaults.Common.VaultCarryingValues>();
         services.AddScoped<TenantProvisioningService>();
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();
