@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Reports.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Sales;
 
 namespace KuyumSmart.Application.Reports.GetProfitReport;
@@ -97,8 +98,11 @@ internal sealed class GetProfitReportQueryHandler(
         var byProduct = await ByProductAsync(documents, GetProfitReportQuery.RankedProducts, cancellationToken);
         var bySeller = await BySellerAsync(documents, cancellationToken);
         var byStore = await ByStoreAsync(documents, cancellationToken);
+        var byTender = await ByTenderAsync(documents, cancellationToken);
 
-        return Result.Success(new ProfitReportDto(from, to, totals, daily, byProduct, bySeller, byStore));
+        return Result.Success(
+            new ProfitReportDto(from, to, totals, daily, byProduct, bySeller, byStore, byTender)
+        );
     }
 
     /// <remarks>
@@ -261,6 +265,55 @@ internal sealed class GetProfitReportQueryHandler(
                     r.SellerId,
                     r.SellerFullName,
                     r.SaleCount,
+                    r.Profit
+                ))
+                .OrderByDescending(r => r.Profit),
+        ];
+    }
+
+    /// <remarks>
+    /// The label is left empty and the id travels alone: the client already holds the store list, and
+    /// a name resolved here would be a second copy that goes stale the day a branch is renamed.
+    /// </remarks>
+    /// <remarks>
+    /// <para>Grouped on the four ledger columns rather than on <c>AssetKey</c>, so the client gets the
+    /// same shape it names every other valuable by.</para>
+    ///
+    /// <para><b>Only lines that took a position are counted.</b> Money in the fiş's own currency
+    /// settles it at face and earns nothing by design — that is the shop owner's <c>NG = 0,0000</c> —
+    /// and a list padded with rows of nought would bury the hurda that is the question being asked.</para>
+    /// </remarks>
+    private static async Task<IReadOnlyList<ProfitTenderRowDto>> ByTenderAsync(
+        IQueryable<SaleDocument> documents,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = await documents
+            .SelectMany(d => d.Tenders)
+            .Where(t => t.ProfitPureGoldGrams != null && t.ProfitPureGoldGrams != 0m)
+            .GroupBy(t => new
+            {
+                t.Kind,
+                t.Currency,
+                t.Purity,
+                t.GoldCoinId,
+            })
+            .Select(g => new
+            {
+                g.Key.Kind,
+                g.Key.Currency,
+                g.Key.Purity,
+                g.Key.GoldCoinId,
+                TenderCount = g.Count(),
+                Profit = g.Sum(t => t.ProfitPureGoldGrams ?? 0m),
+            })
+            .ToListAsync(cancellationToken);
+
+        return
+        [
+            .. rows.Select(r => new ProfitTenderRowDto(
+                    ValuableRefDto.From(ValuableRef.From(r.Kind, r.Currency, r.Purity, r.GoldCoinId)),
+                    r.TenderCount,
                     r.Profit
                 ))
                 .OrderByDescending(r => r.Profit),

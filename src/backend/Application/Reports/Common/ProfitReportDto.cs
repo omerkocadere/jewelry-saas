@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Vaults.Common;
+
 namespace KuyumSmart.Application.Reports.Common;
 
 /// <summary>
@@ -19,7 +21,8 @@ public sealed record ProfitReportDto(
     IReadOnlyList<ProfitDayDto> Daily,
     IReadOnlyList<ProfitRankRowDto> ByProduct,
     IReadOnlyList<ProfitRankRowDto> BySeller,
-    IReadOnlyList<ProfitRankRowDto> ByStore
+    IReadOnlyList<ProfitRankRowDto> ByStore,
+    IReadOnlyList<ProfitTenderRowDto> ByTender
 );
 
 /// <summary>The period's headline figures.</summary>
@@ -77,3 +80,14 @@ public sealed record ProfitDayDto(DateOnly Day, int DocumentCount, decimal ItemP
 /// trashed both have to keep reading correctly.
 /// </param>
 public sealed record ProfitRankRowDto(int? Id, string Label, int SaleCount, decimal Profit);
+
+/// <summary>What taking one kind of valuable in earned over the period.</summary>
+/// <remarks>
+/// <para><b>Its own shape rather than <see cref="ProfitRankRowDto"/>.</b> That one is keyed by an
+/// <c>int</c> and a valuable has no integer identity — a 22K hurda is four columns.</para>
+///
+/// <para>The label is left to the client for the reason <c>ByStore</c> leaves its own:
+/// <c>ValuableNamer</c> is already there, and a name resolved on the server is a second copy that
+/// goes stale the day a coin is renamed.</para>
+/// </remarks>
+public sealed record ProfitTenderRowDto(ValuableRefDto Asset, int TenderCount, decimal Profit);
