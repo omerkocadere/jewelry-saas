@@ -220,6 +220,7 @@ export * from './productSummaryDto';
 export * from './profitDayDto';
 export * from './profitRankRowDto';
 export * from './profitReportDto';
+export * from './profitTenderRowDto';
 export * from './profitTotalsDto';
 export * from './promoteAssetToInspirationCommand';
 export * from './provider';

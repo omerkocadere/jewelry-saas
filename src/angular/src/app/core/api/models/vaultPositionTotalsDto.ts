@@ -10,7 +10,6 @@ export interface VaultPositionTotalsDto {
   pureGoldCost: number;
   /** @nullable */
   marketPureGold: number | null;
-  realizedPureGold: number;
   unsealedMovementCount: number;
   unanchoredAssetCount: number;
   unreconciledAssetCount: number;

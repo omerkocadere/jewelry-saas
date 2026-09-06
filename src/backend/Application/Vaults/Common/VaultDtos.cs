@@ -109,6 +109,18 @@ public sealed record VaultAssetOptionDto(
 /// <para>Null too when the drawer has no balance row for the named valuable: there is nothing to count
 /// back from, and zero would be an assertion.</para>
 /// </param>
+/// <param name="CostBasisPureGold">
+/// What the drawer gave up, in grams of fine gold: what the valuable cost coming in, what was
+/// relieved from the average going out. <c>null</c> on a movement nothing could value.
+/// </param>
+/// <param name="PureGoldValue">
+/// What the movement was worth in metal at the rate it moved: what was paid coming in, what it
+/// fetched going out.
+/// </param>
+/// <param name="RealizedProfitPureGold">
+/// What the movement earned — the gap between the two above, read in the direction of travel.
+/// <b>Withheld from a reader who may not see cost</b>, the same way every other margin figure is.
+/// </param>
 /// <param name="Link">
 /// Where this row's reader can go, or <c>null</c> when there is nowhere. A count adjustment and a
 /// hand-typed deposit have no document to open — and their own type label already says where they came
@@ -128,6 +140,9 @@ public sealed record VaultMovementDto(
     string? Description,
     string ActorFullName,
     decimal? BalanceAfter,
+    decimal? CostBasisPureGold,
+    decimal? PureGoldValue,
+    decimal? RealizedProfitPureGold,
     VaultMovementLinkDto? Link
 );
 

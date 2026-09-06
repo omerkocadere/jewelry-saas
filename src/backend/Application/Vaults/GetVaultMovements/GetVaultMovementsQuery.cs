@@ -76,6 +76,12 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
         var toExclusive = request.To?.EndOfDayExclusive();
         var asset = request.Asset();
 
+        // Cost and the gain on it are the shop’s margin seen from the other end, withheld from a
+        // seller the way ProfitMargin is. PureGoldValue stays: it is the line’s own amount at the
+        // rate it moved, and the amount is already on the row. Hiding one of the pair is what makes
+        // the redaction real — value minus cost is the gain, so leaving both would state it.
+        var mayReadCost = currentUser.IsAnyAdmin;
+
         // The sort is hard-coded and is now a correctness constraint rather than a default: the
         // running balance walks this exact order, and `Id` is what breaks the tie between two
         // movements that share a second — which every multi-line fiş produces.
@@ -102,6 +108,9 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
                 m.Description,
                 m.ActorFullName,
                 BalanceAfter: null,
+                CostBasisPureGold: mayReadCost ? m.CostBasisPureGold : null,
+                PureGoldValue: m.PureGoldValue,
+                RealizedProfitPureGold: mayReadCost ? m.RealizedProfitPureGold : null,
                 Link: null
             ))
             .PageByAsync(request, cancellationToken);

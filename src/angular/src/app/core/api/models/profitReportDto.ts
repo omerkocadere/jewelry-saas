@@ -7,6 +7,7 @@
  */
 import type { ProfitDayDto } from './profitDayDto';
 import type { ProfitRankRowDto } from './profitRankRowDto';
+import type { ProfitTenderRowDto } from './profitTenderRowDto';
 import type { ProfitTotalsDto } from './profitTotalsDto';
 
 export interface ProfitReportDto {
@@ -17,4 +18,5 @@ export interface ProfitReportDto {
   byProduct: ProfitRankRowDto[];
   bySeller: ProfitRankRowDto[];
   byStore: ProfitRankRowDto[];
+  byTender: ProfitTenderRowDto[];
 }

@@ -127,12 +127,13 @@ internal sealed class GetProfitReportQueryHandler(
                 Target = g.Sum(d => d.TargetPureGold),
                 Realized = g.Sum(d => d.RealizedPureGold),
                 ItemProfit = g.Sum(d => d.ItemProfitPureGold),
+                DrawerProfit = g.Sum(d => d.DrawerProfitPureGold),
                 TenderProfit = g.Sum(d => d.TenderProfitPureGold),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (row is null)
-            return new ProfitTotalsDto(0, 0, 0, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m);
+            return new ProfitTotalsDto(0, 0, 0, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m);
 
         var targetProfit = SaleProfitMath.TargetProfit(row.Cost, row.Target);
 
@@ -144,10 +145,14 @@ internal sealed class GetProfitReportQueryHandler(
             row.Target,
             row.Realized,
             row.ItemProfit,
+            row.DrawerProfit,
             row.TenderProfit,
             row.ItemProfit + row.TenderProfit,
             targetProfit,
-            SaleProfitMath.TargetVariance(row.Cost, row.Target, row.ItemProfit)
+            // Labelled lines only, both sides. Target − Cost already leaves a drawer line out —
+            // the fold reads its cost in place of its absent target — so counting its gain in the
+            // profit term alone would report a discounted ring as beating the shop's price list.
+            SaleProfitMath.TargetVariance(row.Cost, row.Target, row.ItemProfit - row.DrawerProfit)
         );
     }
 

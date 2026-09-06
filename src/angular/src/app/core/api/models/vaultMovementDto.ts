@@ -30,5 +30,11 @@ export interface VaultMovementDto {
   actorFullName: string;
   /** @nullable */
   balanceAfter: number | null;
+  /** @nullable */
+  costBasisPureGold: number | null;
+  /** @nullable */
+  pureGoldValue: number | null;
+  /** @nullable */
+  realizedProfitPureGold: number | null;
   link: null | VaultMovementLinkDto;
 }

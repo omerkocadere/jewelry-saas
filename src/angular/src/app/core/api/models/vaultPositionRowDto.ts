@@ -20,7 +20,6 @@ export interface VaultPositionRowDto {
   pureGoldCost: number;
   /** @nullable */
   marketPureGold: number | null;
-  realizedPureGold: number;
   unsealedMovementCount: number;
   isAnchored: boolean;
   /** @nullable */

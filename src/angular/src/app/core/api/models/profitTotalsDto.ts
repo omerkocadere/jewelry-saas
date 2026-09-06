@@ -14,6 +14,7 @@ export interface ProfitTotalsDto {
   target: number;
   realized: number;
   itemProfit: number;
+  drawerProfit: number;
   tenderProfit: number;
   totalProfit: number;
   targetProfit: number;

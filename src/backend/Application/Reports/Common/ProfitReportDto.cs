@@ -56,6 +56,7 @@ public sealed record ProfitTotalsDto(
     decimal Target,
     decimal Realized,
     decimal ItemProfit,
+    decimal DrawerProfit,
     decimal TenderProfit,
     decimal TotalProfit,
     decimal TargetProfit,
