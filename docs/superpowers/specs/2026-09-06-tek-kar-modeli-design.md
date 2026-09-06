@@ -102,7 +102,7 @@ Muhammet Bey'in `AS` (raf) / `NG`–`HG` (kasa) ayrımının aynısı.
 
 | | Nasıl | Bedeli |
 | --- | --- | --- |
-| **A · Fiş kasadan sorar** ⭐ | Fiş açılırken kasanın o anki taşıma değeri bir kez okunur; fişin bütün satırları o değere göre maliyetlenir | Fiş başına 2 ek sorgu · şema değişikliği yok |
+| **A · Fiş kasadan sorar** ⭐ | Fiş açılırken kasanın o anki taşıma değeri bir kez okunur; fişin bütün satırları o değere göre maliyetlenir | Fiş başına 2 ek sorgu · taşıma değeri için tablo/sütun yok |
 | B · Harekete kâr mühürlenir | `VaultPosting` çıkan harekete kârı yazar | Yeni sütun + migration + iptalde ters kayıt taşıma değerini taşımalı |
 | C · Kasa canlı pozisyon tablosu tutar | `VaultCostBasis` çıpadan canlı satıra döner | Yeni tablo + migration + sessizce bozulabilen yeni değişmez |
 
@@ -147,6 +147,36 @@ internal sealed class VaultCarryingValues(IApplicationDbContext context)
 ondan maliyetler. `StandardValueAsync(..., ValuationSide.Sell, ...)` **kalır** — satır altında
 "standart satış değeri" olarak gösterilir ve `PriceLines`'ın sarı çizgisi olmaya devam eder; artık
 maliyet olarak kullanılmaz.
+
+**`Domain/Sales/SaleDocument.cs` + `SaleProfit.cs` — hedef sapmasını dürüst tutmak**
+
+Maliyet değişince `TargetVariance` bozuluyor. Bugün `ItemProfit − (Target − Cost)`; `Cost`
+kasadan çıkan satır için o satırın kendi kotasyonu olduğundan `Target − Cost` katkısı sıfırdı ve
+denge tutuyordu. Yeni maliyet kotasyon değil, o yüzden **etiketi olmayan bir satırın kârı hedef
+sapmasına sızar**: kasadan satılan hurdanın `0,520`'si "etiketlerini 0,520 has geçtin" diye okunur.
+Etiket yoktu.
+
+Ayrımı taşıyan tek bir sütun eklenir:
+
+```csharp
+/// <summary>Kasadan çıkan satırların kârı — ItemProfit'in içindeki, etiketi olmayan pay.</summary>
+public decimal DrawerProfitPureGold { get; private set; }
+```
+
+```
+TargetVariance = (ItemProfit − DrawerProfit) − (Target − Cost)
+```
+
+`ItemProfit`, `Cost`, `Target` anlamlarını korur; `Cost` kasadan çıkan satırın taşıma değerini
+kapsamaya devam eder, dolayısıyla `Target − Cost` katkısı yine sıfırdır ve `Realized − Cost =
+ItemProfit` özdeşliği bozulmaz.
+
+**Bedava gelen kazanç:** Gün Sonu artık kârı Muhammet Bey'in üç harfine ayırabiliyor —
+`AS` ürün kârı (`ItemProfit − DrawerProfit`), `HG` hurda alım kârı (`TenderProfit`), kasadan
+çıkanın kârı (`DrawerProfit`, eski ekranın `Nakit Çıkışı · 0,03`'ü).
+
+Bir migration gerektirir: `AddDrawerProfitToSaleDocument`. Mekanik, varsayılan `0` — geçmiş
+fişlerde kasadan çıkan satırın kârı zaten sıfırdı.
 
 **`Application/Vaults/Common/VaultPositionDtos.cs`**
 
@@ -207,11 +237,25 @@ ekranda görünmeyen bir kavramı canlı tutar.
 - `AnAssetWithAnUnsealedMovement_HasNoCarryingValue` — sıfır değil, yok
 - `OutgoingMovementsDoNotMoveTheAverage` — A kararının dayanağı
 
-**`Tests/Sales/SaleProfitTests.cs` — eklenir**
+**`Tests/Sales/SaleProfitTests.cs` — mevcut, güncellenir**
 
-- `MuhammetScenario2_CashOnly_Earns0_3443` — 14K 2gr, 12.000 ₺, kur 7.000
-- `MuhammetScenario3_CashAndScrap_Earns0_3977` — `0,3443 + 0,0534`
-- `TenderMethodDoesNotChangeItemProfit` — iki senaryoda `ItemProfit` aynı
+Muhammet Bey'in iki senaryosu **zaten burada pinli** (`AllCashFis_EarnsExactlyWhatTheRingEarned`,
+`HowItWasPaidDoesNotMoveWhatTheSaleEarned`, `ScrapTakenBelowTheShopsOwnMilyem_EarnsItsOwnProfit`).
+Bu testler değişmez ve değişmemeli — yeşil kalmaları, değişikliğin onun modelini bozmadığının
+kanıtı.
+
+Eski davranışı pinleyen üç test **kasten** değişir:
+
+| Test | Bugün pinlediği | Yeni pinleyeceği |
+| --- | --- | --- |
+| `CashPaidOutForScrap_IsMeantToFetchExactlyWhatItCost` | ödenen nakit kâr üretmez | taşıma değerine göre kur farkı üretir → **adı da değişir** |
+| `ADrawerLineSoldAboveTheShopsOwnQuote_EarnsTheDifference` | maliyet = dükkânın kotasyonu | maliyet = kasanın taşıma değeri |
+| `ADrawerLineSoldAboveItsQuote_IsThatMuchAheadOfTheLabels` | kasadan çıkanın kârı hedef sapmasına girer | `DrawerProfit` ayrıldığı için girmez |
+
+**Eklenecek:**
+
+- `DrawerProfitIsExcludedFromTheTargetVariance` — etiketi olmayan satır hedefi kirletmez
+- `TheThreeSourcesAddUpToTheTotal` — `(ItemProfit − DrawerProfit) + DrawerProfit + TenderProfit`
 
 ## Kapsam dışı — bilerek
 
