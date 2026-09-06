@@ -9,8 +9,7 @@ kasanın kârı. İkisi de doğru hesaplanıyor, ikisi de aynı kelimeyle adland
 "bugün ne kazandım" sorusunun tamamını cevaplamıyor.
 
 Hedef müşteri (Muhammet Bey) kendi eski sisteminden geliyor. Orada **tek kâr** var: her hareketin
-kendi kârı, fişte toplanır. Sistem ona uyacak — biz onu kendi modelimize ikna etmeye
-çalışmayacağız.
+kendi kârı, fişte toplanır. Sistem ona uyacak.
 
 ## Doğrulama — Muhammet Bey'in metni ↔ mevcut kod
 
@@ -28,135 +27,192 @@ Değişikliğe karar vermeden önce bütün metin madde madde koda karşı okund
 | Nakit girişinde HAS karşılığı **mühürlenir** | `SaleDocumentTender.PureGoldValue` — docblock'un adı "The seal" | ✅ |
 | `2,60 × 0,570 = 1,482 HAS = 10.374 ₺` standart alış | `ValuationSide.Buy` + `TenantScrapRate.BuyFineness` | ✅ |
 | `10.374 − 10.000 = 374 ₺ = 0,0534 HAS` ek kazanç | `SaleDocumentTender.ProfitPureGoldGrams` — docblock'ta birebir aynı örnek | ✅ |
-| Toplam işlem kârı `0,3443 + 0,0534 = 0,3977` | `SaleProfitTotals.TotalProfit = ItemProfit + TenderProfit` | ✅ |
-| Tahsilat şekli satış kârını değiştirmemeli | `SaleDocumentTender.Cost` yalnız `LineAmount`'tan türer; komisyon ayrı | ✅ |
-| Her hareket ayrı satır, kendi HAS karşılığı ve kârıyla | `movement-rows.ts` → `MovementCode` (`AS`/`NG`/`HG`) | ✅ |
-| Rapor: ürün / personel / şube / günlük-haftalık-aylık | `GetProfitReport` — `ByProduct`, `BySeller`, `ByStore`, `Daily` | ✅ |
-| Rapor: **hurda alımlarından** oluşan HAS kârı | Yalnız toplam var, varlık kırılımı yok | ⚠️ eksik |
-| *"İleride bu nakit kullanıldığında oluşabilecek ayrıca kâr veya zarar"* | Kasada var, fişte ve Gün Sonu'nda **yok** | ❌ eksik |
+| Toplam işlem kârı `0,3443 + 0,0534 = 0,3977` | `SaleProfitTotals.TotalProfit` | ✅ |
+| Tahsilat şekli satış kârını değiştirmemeli | `SaleDocumentTender.Cost` yalnız `LineAmount`'tan türer | ✅ |
+| Rapor: ürün / personel / şube / günlük-haftalık-aylık | `GetProfitReport` | ✅ |
+| **"her hareket kendi kâr/zararını ayrıca üretmelidir"** | Yalnız fiş satırları üretiyor; kasa hareketinin kârı yok | ❌ |
+| *"İleride bu nakit kullanıldığında oluşabilecek ayrıca kâr veya zarar"* | Kasada var, fişte ve Gün Sonu'nda yok | ❌ |
+| Rapor: **hurda alımlarından** oluşan HAS kârı | Yalnız toplam var, kırılım yok | ⚠️ |
 
-**Sonuç: model doğru, iki boşluk var.** Muhammet Bey'in istediği hesabın tamamı zaten kurulu.
-Değiştirilecek olan kâr tanımı değil, kasadan çıkan bir satırın maliyetini nereden aldığı.
+**Model doğru, boşluklar yapısal.** Değiştirilecek olan kâr tanımı değil, kârın nerede yaşadığı.
 
-## Doğrulama — eski sistemin ekranı ↔ mevcut kod
+## Doğrulama — eski sistemin ekranı
 
 Ekran görüntüsündeki hurda alım fişi (fiş 19391, has kuru 7.103,59):
 
-| Hareket | Eski sistem | Bugün bizde | Yeni kuralla |
+| Hareket | maliyet | satış | kâr |
 | --- | --- | --- | --- |
-| Hurda Alışı 10,1 gr 22K | maliyet `9,21` · satış `7,04` · **kâr `2,17`** | aynı kural (`0,890` vs `0,912` milyem farkı ayarlardan) | değişmez |
-| Nakit Çıkışı 50.000 ₺ | maliyet `6,99` · satış `7,02` · **kâr `0,03`** | **`0,000`** | **`0,03`** |
-| Fiş başlığı | **`2,20 gr`** | eksik | tam |
+| Hurda Alışı 10,1 gr 22K (milyem 912) | 9,21 | 7,04 | **+2,17** |
+| Nakit Çıkışı 50.000 ₺ | 6,99 | 7,02 | **+0,03** |
+| **Fiş başlığı** | | | **2,20** |
 
-Eski sistemin `maliyet 6,99 has` satırı, kasanın nakit için tuttuğu **taşıma değeridir** — bizim
-`VaultPositionMath.Replay`'in ürettiği ağırlıklı ortalamanın aynısı. Yani eski sistemde de kasa
-maliyet tabanı var; farkı, o rakamın **fişin içinde** durması ve fişin kârına girmesi.
+İki gözlem, ikisi de tasarımı belirliyor:
 
-**İşaret kuralı.** Etiketler sabit, çıkarma yöne göre dönüyor:
+1. **Üç rakam hareketin üstünde durur**, fiş satırının değil. Elle girilmiş bir hareket de aynı üçünü
+   taşır.
+2. **`maliyet 6,99` kasanın nakit için tuttuğu taşıma değeridir** — bizim replay'imizin ürettiği
+   ağırlıklı ortalamanın aynısı. Eski sistemde de kasa maliyet tabanı var; farkı, o rakamın **fişin
+   içinde** durması ve fişin kârına girmesi.
 
-```
-giren hareket : kâr = maliyet − değer      (hurda: 9,21 − 7,04 = 2,17)
-çıkan hareket : kâr = değer − maliyet      (nakit: 7,02 − 6,99 = 0,03)
-```
-
-**Sözcük seçimi.** Eski ekran `satış / maliyet / kar` diyor; bizim sözlüğümüz
-`getirdiği / maliyet / kâr`. Muhammet Bey'in **yazdığı** metin `maliyet / hedef kâr / gerçekleşen /
-kâr` kullanıyor — bizim sözlüğümüzle aynı. Yazılı metin birinci öncelik olduğu için mevcut sözlük
-korunur; eski ekranın üç rakamlı yapısı ve sırası (değer, maliyet, kâr) alınır.
-
-## Bulunan iki boşluk
-
-**1 · Kasadan çıkan malın maliyeti yanlış yerden geliyor.**
-[`CompleteSaleDocumentCommand.cs:629`](../../../src/backend/Application/Sales/CompleteSale/CompleteSaleDocumentCommand.cs)
-kasadan çıkan bir satırı `LineCosting.FromStandard` ile, yani **dükkânın kendi satış listesiyle**
-maliyetliyor. Bu bir kâr değil, listeye göre sapmadır.
-
-Bu tenant'ın gerçek ayarlarıyla (DB'den doğrulandı):
-
-| Ayar | Alış milyemi | Satış milyemi |
-| --- | --- | --- |
-| 22K | 0,8900 | 0,9160 |
-| 24K | 0,9850 | 0,9950 |
-
-Kasadaki 20 gr 22K hurda `17,800 has`'a girmiş, içinde `18,320 has` var. Listeden satarsan:
+**İşaret kuralı.** Etiketler sabit, çıkarma yöne göre döner:
 
 ```
-bugün  : maliyet = 20 × 0,916 = 18,320  →  kâr 0,000
-doğrusu: maliyet = kasanın ortalaması   →  kâr 0,520
+giren  : kâr = maliyet − değer      (hurda: 9,21 − 7,04 = 2,17)
+çıkan  : kâr = değer − maliyet      (nakit: 7,02 − 6,99 = 0,03)
 ```
 
-**2 · Nakdin kur farkı fişte yok.** Aynı kusurun para tarafındaki hâli: par para satırının maliyeti
-nominal değeri sayılıyor, kasanın taşıma değeri değil. Eski sistemin `0,03`'ü buradan geliyor.
+**Sözcük seçimi.** Eski ekran `satış / maliyet / kar` diyor; Muhammet Bey'in **yazdığı** metin
+`maliyet / hedef kâr / gerçekleşen / kâr` kullanıyor — bizim sözlüğümüzle aynı. Yazılı metin birinci
+öncelik olduğu için mevcut sözlük korunur; eski ekranın üç rakamlı yapısı ve sırası alınır.
 
-**Tek değişiklik ikisini birden kapatıyor**, çünkü ikisi de aynı satır: kasadan çıkan bir kıymet.
+## Kök neden — sistem asimetrik
+
+`VaultBalance` **miktarı** canlı bir satırda tutuyor ve replay ona karşı doğrulanıyor. **Maliyetin
+böyle bir satırı yok.** O yüzden maliyet, ihtiyaç duyulan her yerde yeniden hesaplanıyor:
+
+- `GetVaultPositionQuery` → `VaultPositionReader` replay eder
+- `ResetVaultCostBasisCommand` → aynı replay'i tekrar eder
+- Fiş → hiç sormaz, dükkânın satış listesini maliyet sanar
+
+Kullanıcının gördüğü "iki ayrı kâr" bu boşluğun belirtisi. Ekranlardan birini susturmak belirtiyi
+gizler, sebebi bırakır.
 
 ## Kural
 
-> **Rafta duranın kârını fiş hesaplar — ürünün kendi maliyetinden.
-> Kasada duranın kârını kasa hesaplar — taşıma değerinden.
-> "Kâr" kelimesi uygulamada tek yerde geçer: fişte.**
+> **Defterin canlı cevabı bir satırda durur. Kasanın tek yazıcısı onu her harekette günceller ve
+> hareketin kârını damgalar. Rafta duranın kârını fiş hesaplar — kasadan hiç geçmez.**
 
 Muhammet Bey'in `AS` (raf) / `NG`–`HG` (kasa) ayrımının aynısı.
 
-## Karar — taşıma değeri nereden gelir
+### Bilgi tek yönde akar
 
-| | Nasıl | Bedeli |
+Hiçbir gerçek iki farklı tabandan hesaplanmaz:
+
+| Gerçek | Kimin bildiği | Nasıl akar |
 | --- | --- | --- |
-| **A · Fiş kasadan sorar** ⭐ | Fiş açılırken kasanın o anki taşıma değeri bir kez okunur; fişin bütün satırları o değere göre maliyetlenir | Fiş başına 2 ek sorgu · taşıma değeri için tablo/sütun yok |
-| B · Harekete kâr mühürlenir | `VaultPosting` çıkan harekete kârı yazar | Yeni sütun + migration + iptalde ters kayıt taşıma değerini taşımalı |
-| C · Kasa canlı pozisyon tablosu tutar | `VaultCostBasis` çıpadan canlı satıra döner | Yeni tablo + migration + sessizce bozulabilen yeni değişmez |
+| Ürünün maliyeti | Ürün kartı | Fiş hesaplar, kasa görmez |
+| Standart alış değeri (pazarlık kazancı) | Fiş — kotasyonu o alır | Fiş → `MovementBasis.AtStandard` → kasa mühürler |
+| Kasanın taşıma değeri | Kasa — canlı pozisyon | Kasa → fiş satırının maliyeti |
 
-**A seçildi.** Gerekçe tek ve teknik: **çıkan mal ortalamayı oynatmaz** —
-`VaultPositionMath.Replay`'in kendi cümlesi, *"selling half your gold does not change what the rest
-cost."* Ortalamayı sadece **giren** mal oynatır. O yüzden bir fişin bütün çıkan satırlarını, fiş
-açıldığı andaki ortalamaya göre maliyetlemek matematiksel olarak tam doğrudur; satır sırası
-sonucu değiştirmez. B ve C aynı sonucu daha çok makineyle veriyor.
+## Karar — üç seçenek
 
-**Kayda geçsin:** bir fiş aynı kıymeti hem alıp hem verirse (nakit girip para üstü çıkması),
-çıkan satır **fişin açıldığı andaki** ortalamaya göre maliyetlenir — giren satırın oynattığı yeni
-ortalamaya göre değil. Bir fiş tek andır; bütün satırları tek has kuruyla mühürlendiği gibi tek
-ortalamayla da maliyetlenir.
+| | Nasıl | Sonuç |
+| --- | --- | --- |
+| A · Fiş kasadan sorar | Fiş açılırken replay ile taşıma değeri okunur | İki hesap kalır · sıcak yolda replay · elle girilen hareketin kârı yok · "çıkan mal ortalamayı oynatmaz" varsayımına dayanır |
+| B · Sadece harekete kâr mühürlenir | Kâr sütunu eklenir, taşıma değeri yine replay'den | Sıcak yoldaki replay kalır |
+| **C · Kasa canlı pozisyon tutar** ⭐ | Pozisyon satırı + hareket kârı, tek yazıcı | Tek hesap · O(1) · her hareketin kârı var · varsayım yok |
+
+**C seçildi.** A ilk planda seçilmişti ve gerekçesi "yeni tablo gerekmiyor"du — bu bir erdem değil,
+diff'i küçük tutma içgüdüsüydü. Doğruluk ve kalıcılık ölçütlerinin dördünde de C kazanıyor; A yalnız
+risk ve diff boyutunda öndeydi ve ikisi de kriter değil.
 
 ## Değişiklikler
 
-### Backend
-
-**`Application/Vaults/Common/VaultCarryingValues.cs` — yeni**
-
-Verilen kıymet kümesi için birim taşıma değerini has cinsinden döndürür. Mevcut
-`VaultPositionReader`'ın replay'ini daraltır; yeni aritmetik yok.
+### 1 · `VaultAssetPosition` — defterin canlı cevabı
 
 ```csharp
-internal sealed class VaultCarryingValues(IApplicationDbContext context)
+/// <summary>
+/// Where one valuable stands for this tenant right now: how much the ledger holds, and what it cost.
+/// </summary>
+/// <remarks>
+/// <para><b>The cost's answer to <see cref="VaultBalance"/>.</b> Quantity has had a live row since the
+/// beginning and the replay is checked against it; cost had none, so it was recomputed wherever it was
+/// needed — by the position screen, by the cost reset, and not at all by the fiş, which used the
+/// shop's price list instead. Three answers to one question is what a missing row looks like.</para>
+///
+/// <para><b>Distinct from <see cref="VaultCostBasis"/>, and the pair is the point.</b> The anchor is
+/// what a human declared and is append-only audit; this is what the ledger says now and is overwritten
+/// on every movement. Neither can stand in for the other.</para>
+///
+/// <para><b>Per tenant, never per drawer.</b> Moving metal from the depo to the çekmece is not a
+/// purchase; see <see cref="VaultCostBasis"/>.</para>
+/// </remarks>
+public sealed class VaultAssetPosition : BaseAuditableEntity<int>, ITenantEntity
 {
-    /// <summary>Her kıymetin bir biriminin has cinsinden taşıma değeri.</summary>
-    /// <remarks>Mührü eksik hareketi olan kıymet listeye hiç girmez — bkz. Kenar durumlar.</remarks>
-    public Task<IReadOnlyDictionary<ValuableRef, decimal>> ReadAsync(
-        IReadOnlySet<ValuableRef> assets, CancellationToken cancellationToken);
+    public int TenantId { get; set; }
+    // Kind · Currency · Purity · GoldCoinId — benzersiz index (TenantId + dördü)
+    public decimal Quantity { get; private set; }        // (18,2), VaultBalance ile aynı hassasiyet
+    public decimal PureGoldCost { get; private set; }    // (12,3)
+    public int UnsealedMovementCount { get; private set; }
 }
 ```
 
-**`Domain/Sales/SaleProfit.cs`**
+### 2 · `VaultPositionMath` — tek adım fonksiyonu
 
-`LineCosting.FromStandard` yerine `LineCosting.FromVault(pureGoldRate, unitCarryingValue, quantity)`.
-`FromStandard` silinir — kasadan çıkan satırın maliyeti artık satış listesi değil.
+```csharp
+public static VaultPosition Apply(VaultPosition position, PositionEntry entry)   // yeni, saf
+public static VaultPosition Replay(VaultPosition opening, IEnumerable<PositionEntry> entries)
+```
 
-**`Application/Sales/CompleteSale/CompleteSaleDocumentCommand.cs`**
+`Replay`, `Apply`'ın sıralı katlaması olur. **Canlı güncelleme ve replay aynı fonksiyonu çağırır**, o
+yüzden "yeniden kurarsan canlıyı birebir bulursun" bir umut değil, yapısal zorunluluk olur.
 
-`BuildItemsAsync` fişin kasadan çıkan kıymetleri için taşıma değerlerini bir kez okur, her satırı
-ondan maliyetler. `StandardValueAsync(..., ValuationSide.Sell, ...)` **kalır** — satır altında
-"standart satış değeri" olarak gösterilir ve `PriceLines`'ın sarı çizgisi olmaya devam eder; artık
-maliyet olarak kullanılmaz.
+`Apply` çıkan hareket için düşülen maliyeti de döndürür — mühür ona ihtiyaç duyuyor:
 
-**`Domain/Sales/SaleDocument.cs` + `SaleProfit.cs` — hedef sapmasını dürüst tutmak**
+```csharp
+public readonly record struct PositionStep(VaultPosition Position, decimal? RelievedPureGold);
+```
 
-Maliyet değişince `TargetVariance` bozuluyor. Bugün `ItemProfit − (Target − Cost)`; `Cost`
-kasadan çıkan satır için o satırın kendi kotasyonu olduğundan `Target − Cost` katkısı sıfırdı ve
-denge tutuyordu. Yeni maliyet kotasyon değil, o yüzden **etiketi olmayan bir satırın kârı hedef
-sapmasına sızar**: kasadan satılan hurdanın `0,520`'si "etiketlerini 0,520 has geçtin" diye okunur.
-Etiket yoktu.
+### 3 · `VaultMovement` — hareketin kendi kârı
 
-Ayrımı taşıyan tek bir sütun eklenir:
+Bir sütun eklenir:
+
+```csharp
+/// <summary>What this movement earned, in grams of fine gold. Signed by direction.</summary>
+public decimal? RealizedProfitPureGold { get; private set; }
+```
+
+`CostBasisPureGold` her iki yönde de **aynı anlama** kavuşur: kasanın verdiği.
+
+- **giren:** ne mal oldu (bugünkü anlam, değişmiyor) · kâr = `CostBasis − Value`
+- **çıkan:** ne düşüldü (yeni; bugün `?? PureGoldValue` ile dolduruluyor) · kâr = `Value − CostBasis`
+
+**Geçmiş veri yeni yorumda kendiliğinden tutarlı.** Eski çıkan satırlarda `CostBasis == PureGoldValue`,
+yani "düşülen = getirdiği → kâr 0" — uygulamanın bugüne kadar söylediğinin aynısı. Hareket tablosuna
+veri migration'ı **gerekmiyor**; kapalı belgeler yeniden yazılmaz.
+
+### 4 · `VaultPosting` — tek yazıcı, artık maliyetin de
+
+`ApplyAsync` şunu yapar: mührü basar → pozisyon satırını bulur/açar → **transfer ise pozisyona hiç
+dokunmaz** → `VaultPositionMath.Apply` ile ilerletir → çıkanın düşülen maliyetini ve kârını harekete
+damgalar → `VaultBalance`'ı bugünkü gibi günceller.
+
+Fişin sorabilmesi için bir okuma yüzü kazanır:
+
+```csharp
+/// <returns>Null when the drawer cannot account for the whole holding — the line stays uncosted.</returns>
+public Task<decimal?> CarryingUnitCostAsync(ValuableRef asset, CancellationToken cancellationToken);
+```
+
+**Verdiği cevabı iş birimi boyunca saklar** (`_rates` ile aynı kalıp), o yüzden fişin okuduğu rakam ile
+hareketin uygulandığı rakam ayrı iki hesap değil, **aynı okumadır**.
+
+### 5 · İptal — numara kalkıyor
+
+`VaultPositionMath.CancelledSources` silinir. Bugün var olma sebebi docblock'ta yazılı: ters kayıt
+malı geri koyarken **hangi ortalamadan düşüldüğünü bilmiyordu**. Artık biliyor — orijinal hareket
+düşülen maliyeti taşıyor ve `MovementBasis.CarriedFrom` onu aynen geri koyuyor. Miktar sıfır, maliyet
+sıfır, kâr sıfır; ortalama hiç kaymıyor. Mühür kârı da taşır, ters kayıt onun negatifini damgalar.
+
+### 6 · Kuru olmayan çıkan hareket — bugünden daha doğru
+
+Çıkan bir hareket **ne düşüldüğünü kur olmadan da bilir** — ortalama zaten has cinsinden. Kur yoksa
+yalnız `PureGoldValue` bilinmez, dolayısıyla kâr boş kalır; pozisyon **sağlam kalır**.
+
+Bugün böyle değil: replay onu mühürsüz sayıyor, kıymet "eksik" işaretleniyor. C'de bu düzeliyor, ve
+bu önemli — aksi hâlde bir sayım farkı o kıymetin **bütün gelecek fiş satırlarını** maliyetsiz
+bırakırdı. Yalnız **giren** bir hareketin mührü eksikse pozisyon eksik olur, çünkü orada gerçekten ne
+ödendiği bilinmiyor.
+
+### 7 · Fiş tarafı
+
+`LineCosting.FromStandard` gider, `FromVault(pureGoldRate, unitCarryingCost, quantity)` gelir.
+`StandardValueAsync(..., Sell, ...)` **kalır** — `PriceLines`'ın sarı çizgisi ve satır altındaki
+"standart satış değeri" ondan gelir; artık maliyet değildir.
+
+**Hedef sapması ayrışır.** `Cost` kotasyon olmaktan çıkınca etiketi olmayan bir satırın kârı
+`TargetVariance`'a sızıyor: kasadan satılan hurdanın `0,520`'si "etiketlerini geçtin" diye okunur.
+Etiket yoktu. Ayrımı taşıyan tek sütun:
 
 ```csharp
 /// <summary>Kasadan çıkan satırların kârı — ItemProfit'in içindeki, etiketi olmayan pay.</summary>
@@ -167,121 +223,105 @@ public decimal DrawerProfitPureGold { get; private set; }
 TargetVariance = (ItemProfit − DrawerProfit) − (Target − Cost)
 ```
 
-`ItemProfit`, `Cost`, `Target` anlamlarını korur; `Cost` kasadan çıkan satırın taşıma değerini
-kapsamaya devam eder, dolayısıyla `Target − Cost` katkısı yine sıfırdır ve `Realized − Cost =
-ItemProfit` özdeşliği bozulmaz.
+**Bedava gelen kazanç:** Gün Sonu kârı Muhammet Bey'in üç harfine ayrılabiliyor — `AS` ürün kârı
+(`ItemProfit − DrawerProfit`), kasadan çıkanın kârı (`DrawerProfit`), `HG` hurda alım kârı
+(`TenderProfit`).
 
-**Bedava gelen kazanç:** Gün Sonu artık kârı Muhammet Bey'in üç harfine ayırabiliyor —
-`AS` ürün kârı (`ItemProfit − DrawerProfit`), `HG` hurda alım kârı (`TenderProfit`), kasadan
-çıkanın kârı (`DrawerProfit`, eski ekranın `Nakit Çıkışı · 0,03`'ü).
+### 8 · Okuyanlar
 
-Bir migration gerektirir: `AddDrawerProfitToSaleDocument`. Mekanik, varsayılan `0` — geçmiş
-fişlerde kasadan çıkan satırın kârı zaten sıfırdı.
+| Yer | Bugün | Sonra |
+| --- | --- | --- |
+| `GetVaultPositionQuery` | Bütün defteri replay eder | Pozisyon satırlarını okur, `VaultBalance` toplamına karşı doğrular |
+| `ResetVaultCostBasisCommand` | Aynı replay'i tekrar eder | Tek satır okur, çıpayı yazar, satırı yeni değere çeker |
+| `VaultPositionReader` | Sıcak yolda | **Yeniden kurma ve mutabakat aracı** — seed migration'ı ve doğrulama testi kullanır |
+| Kasa Hareketleri | Kâr göstermiyor | Her satırda maliyet / değer / kâr |
 
-**`Application/Vaults/Common/VaultPositionDtos.cs`**
+### 9 · Kasa Pozisyonu ekranı
 
-`RealizedPureGold` satır ve toplam DTO'larından çıkar. `UnrealizedPureGold` kalır — adı ve
-açıklaması kâr değil **bugünkü değer farkı** olur.
+`RealizedPureGold` satır ve toplam DTO'larından çıkar; ekranda **"kâr" kelimesi geçmez**. Üç şey
+söyler: kasada ne var, kasaya kaça girdi, bugün ne eder. `UnrealizedPureGold` kalır — kâr değil,
+bugünkü değer farkı.
 
-**`Application/Reports/GetProfitReport/GetProfitReportQuery.cs`**
+### 10 · Raporlama
 
-`ByTenderAsync` eklenir: `ProfitPureGoldGrams != null` olan `SaleDocumentTender` satırlarını
-`(Kind, Currency, Purity, GoldCoinId)` dörtlüsüne göre gruplar, kâra göre azalan sıralar.
-Muhammet Bey'in listesindeki *"Hurda alımlarından oluşan HAS kârı"* maddesinin karşılığı.
+`GetProfitReport` `ByTenderAsync` kazanır: `SaleDocumentTender` satırlarını kıymete göre gruplar.
+Muhammet Bey'in listesindeki *"Hurda alımlarından oluşan HAS kârı"* maddesi.
 
-Kendi DTO'su olur, `ProfitRankRowDto` zorlanmaz — o şeklin `Id`'si `int` ve bir kıymetin `int`
-kimliği yok:
+Kendi DTO'su olur — `ProfitRankRowDto`'nun `Id`'si `int` ve bir kıymetin `int` kimliği yok:
 
 ```csharp
 public sealed record ProfitTenderRowDto(ValuableRefDto Asset, int Count, decimal Profit);
 ```
 
-Etiket sunucuda çözülmez: istemcide `ValuableNamer` zaten var ve orada çözülen ad ekranın geri
-kalanıyla aynı olur — `ByStore`'un adı istemciye bırakmasıyla aynı gerekçe.
+Etiket sunucuda çözülmez; istemcide `ValuableNamer` var — `ByStore`'un adı istemciye bırakmasıyla
+aynı gerekçe.
 
-### Frontend
+### 11 · Migration
 
-| Dosya | İş |
-| --- | --- |
-| `features/vaults/vault-position/` | Baştan yazılır. Kâr satırları çıkar; ekran üç şey söyler: kasada ne var, kasaya kaça girdi, bugün ne eder. Angular 22 signals + PrimeNG 22, 375 px önce. |
-| `features/pos/shared/movement-rows.ts` | **Veren taraftaki** par para koruması kaldırılır — kasadan çıkan nakdin has cinsinden taşıma değeri vardır ve eski ekranın `maliyet 6,99`'u odur. Alan taraf (tahsilat) dokunulmaz: par para tahsilatı kâr üretmez, bu Muhammet Bey'in `NG = 0,0000` kuralıdır. Merdiven eski ekranın üç rakamlı yapısını alır: değer, maliyet, kâr. |
-| `features/pos/day-summary/earnings-panel/` | Hurda alım kârı sıralaması eklenir (`profit-rank-list` yeniden kullanılır). |
-| `public/assets/i18n/{tr-TR,en-US,de-DE}.json` | Üç dosya. `vaultPosition.realized*` anahtarları silinir, `vaultPosition.unrealized*` yeniden yazılır, `reports.profit.byTender` eklenir. |
-
-**Orval** backend sözleşmesi değiştiği için yeniden üretilir (iki terminal).
-
-### Kaldırılan sözcükler
-
-`vaultPosition.realized`, `vaultPosition.help.realized.*`, `vaultPosition.guide.realizedBody`,
-`vaultPosition.warn.*` içinde kâra atıf yapanlar. Üç dilde de silinir — geride kalan anahtar,
-ekranda görünmeyen bir kavramı canlı tutar.
+İki tanesi tek migration'da: `VaultAssetPositions` tablosu + `VaultMovements.RealizedProfitPureGold`.
+Ardından **bir kereye mahsus seed**: mevcut çıpa ve hareketlerden `VaultPositionReader` ile her kıymetin
+pozisyonu hesaplanır ve satır olarak yazılır. Idempotent bir komut olarak yazılır (`SeedVaultPositions`),
+migration içine gömülmez — bir veri işini şema migration'ına gömmek onu geri alınamaz yapar.
 
 ## Kenar durumlar
 
 | Durum | Davranış |
 | --- | --- |
-| Kıymetin mührü eksik hareketi var (`UnsealedMovementCount > 0`) | Taşıma değeri **eksik** sayılır, satır maliyetsiz kalır, `UncostedLineCount`'a girer. Ekran zaten "şu kadar satır bu rakama dahil değil" diyor. Sıfır yazılmaz — sıfır "bedavaya geldi" demektir. |
-| Kıymet kasada hiç bulunmamış | Olamaz: `VaultBalance.TryApply` yetersiz miktarda hareketi reddeder. Kasadan bir şey çıkıyorsa kasa onu almıştır. |
-| Kur beslemesi yok | Fiş yine kesilir, kâr rakamı üretilmez — bugünkü davranış. |
-| Fiş iptali | Değişmiyor: `MovementBasis.CarriedFrom` ters kaydı orijinalin mührüyle yazar, `Replay` iptal edilmiş belgeyi bütün olarak düşürür. |
-| Elle girilen kasa hareketi (masraf, sayım farkı) | Kâr üretmez — bugünkü davranış. Muhammet Bey'in kârı işlem/fiş bazında. |
-| Maliyet tabanı sıfırlama | Yazdığı fark güne kâr yazmaz; sıfırlama geçmişinde durur. Elle yazılan bir rakam kâr üretmemeli. |
+| Giren hareketin mührü yok | Pozisyon eksik sayılır (`UnsealedMovementCount++`), taşıma değeri **null**, fiş satırı maliyetsiz kalır ve `UncostedLineCount`'a girer. Sıfır yazılmaz. |
+| Çıkan hareketin kuru yok | Düşülen maliyet bilinir ve damgalanır; kâr **null**. Pozisyon sağlam kalır. |
+| Kıymet kasada hiç bulunmamış | Olamaz: `VaultBalance.TryApply` yetersiz miktarı reddeder. |
+| Transfer (drawer → drawer) | Pozisyona hiç dokunulmaz. Alım satım değil. |
+| Fiş iptali | Ters kayıt orijinalin mührünü aynen taşır — miktar, maliyet ve kâr sıfırlanır, ortalama kaymaz. |
+| Elle girilen hareket (masraf, sayım) | Kendi kâr/zararını taşır ve Kasa Hareketleri'nde görünür. **Gün Sonu'na girmez** — Gün Sonu fişleri toplar, Muhammet Bey'in kârı da işlem bazında. |
+| Maliyet tabanı sıfırlama | Farkı çıpaya yazar, güne kâr yazmaz. Elle yazılan bir rakam kâr üretmemeli. |
+| Pozisyon defterle tutmuyor | `GetVaultPositionQuery` bugünkü gibi uyarır; replay ile yeniden kurulabilir. |
 
 ## Testler
 
-**`Tests/Vaults/VaultCarryingValueTests.cs` — yeni**
+**`Tests/Vaults/VaultCarryingValueTests.cs`** — mevcut, 6 test, ayakta kalıyor. Seed ve mutabakatın
+kuralı.
 
-- `CashLeavingAtAHigherRate_EarnsTheDifference` — eski ekranın `0,03`'ü
-- `CashLeavingAtALowerRate_BooksALoss` — aynı kural, ters yön
-- `ScrapBoughtUnderItsHallmark_EarnsTheGapWhenItLeaves` — `20 × (0,916 − 0,890) = 0,520`
-- `AnAssetWithAnUnsealedMovement_HasNoCarryingValue` — sıfır değil, yok
-- `OutgoingMovementsDoNotMoveTheAverage` — A kararının dayanağı
+**`Tests/Vaults/VaultPositionApplyTests.cs` — yeni**
+- `ReplayIsTheFoldOfApply` — aynı hareket dizisi, iki yol, aynı sonuç. **C'nin ana garantisi.**
+- `AnOutgoingMovementRelievesAtTheAverageAndReportsIt`
+- `AReversalPutsBackExactlyWhatWasRelieved` — ortalama kaymaz
+- `ATransferMovesNothing`
+- `AnOutgoingMovementWithNoRate_KeepsThePositionWhole` — kâr null, pozisyon sağlam
+- `AnIncomingMovementWithNoSeal_MarksThePositionIncomplete`
 
-**`Tests/Sales/SaleProfitTests.cs` — mevcut, güncellenir**
-
-Muhammet Bey'in iki senaryosu **zaten burada pinli** (`AllCashFis_EarnsExactlyWhatTheRingEarned`,
-`HowItWasPaidDoesNotMoveWhatTheSaleEarned`, `ScrapTakenBelowTheShopsOwnMilyem_EarnsItsOwnProfit`).
-Bu testler değişmez ve değişmemeli — yeşil kalmaları, değişikliğin onun modelini bozmadığının
-kanıtı.
-
-Eski davranışı pinleyen üç test **kasten** değişir:
-
-| Test | Bugün pinlediği | Yeni pinleyeceği |
-| --- | --- | --- |
-| `CashPaidOutForScrap_IsMeantToFetchExactlyWhatItCost` | ödenen nakit kâr üretmez | taşıma değerine göre kur farkı üretir → **adı da değişir** |
-| `ADrawerLineSoldAboveTheShopsOwnQuote_EarnsTheDifference` | maliyet = dükkânın kotasyonu | maliyet = kasanın taşıma değeri |
-| `ADrawerLineSoldAboveItsQuote_IsThatMuchAheadOfTheLabels` | kasadan çıkanın kârı hedef sapmasına girer | `DrawerProfit` ayrıldığı için girmez |
-
-**Eklenecek:**
-
-- `DrawerProfitIsExcludedFromTheTargetVariance` — etiketi olmayan satır hedefi kirletmez
-- `TheThreeSourcesAddUpToTheTotal` — `(ItemProfit − DrawerProfit) + DrawerProfit + TenderProfit`
+**`Tests/Sales/SaleProfitTests.cs`** — mevcut. Muhammet Bey'in iki senaryosunu pinleyen testler
+**değişmez ve yeşil kalır**; değişikliğin onun modelini bozmadığının kanıtı. Eski davranışı
+pinleyen üçü kasten değişir, ve eklenir:
+- `CashPaidOutEarnsWhatTheRateDidWhileTheShopHeldIt` — eski ekranın `0,03`'ü
+- `CashPaidOutAfterGoldRose_BooksALoss`
+- `ADrawerLineIsMeasuredAgainstWhatTheDrawerPaid`
+- `ADrawerLineWithNoCarryingValue_IsCountedRatherThanZeroed`
+- `DrawerProfitIsExcludedFromTheTargetVariance`
+- `TheThreeSourcesAddUpToTheTotal`
 
 ## Kapsam dışı — bilerek
 
-- **Dönemsel otomatik çıpa.** Hiç açılış bakiyesi girilmemiş bir dükkânda replay her fişte bütün
-  geçmişi okur. Bugün sorun değil (pozisyon ekranı zaten böyle çalışıyor), büyüdükçe olur. Ayrı ve
-  küçük bir iş.
-- **Kasa Pozisyonu'nun maliyet tabanı sıfırlama akışı.** Çalışıyor, dokunulmuyor.
-- **Elle girilen hareketlerin kâra dahil edilmesi.** Muhammet Bey'in modelinde yok.
+- **Geçmiş hareketlere kâr damgalamak.** Kapalı belgeler yeniden yazılmaz; geçmiş satırlar yeni
+  yorumda zaten sıfır kâr diyor ve bu uygulamanın bugüne kadar söylediği.
+- **Elle girilen hareketleri Gün Sonu'na katmak.** Muhammet Bey'in modelinde yok.
+- **Maliyet tabanını şube seviyesine indirmek.** Transfer kuralını yeniden düşünmeyi gerektirir.
 
 ## Doğrulama
 
 ```powershell
-dotnet build src/backend/Api            # sıfır hata
-dotnet test  src/backend/Tests          # yeni senaryolar dahil yeşil
-cd src/angular; npm run lint            # yeni uyarı yok
-cd src/angular; npm test                # yeşil
-cd src/angular; npm run build           # prod build
+dotnet build src/backend/Api
+dotnet test  src/backend/Tests
+cd src/angular; npm run lint; npm test; npm run build
 ```
 
 375×667, karanlık tema, gerçek tarayıcı:
 
-1. Hurda alım fişi kes (nakit çıkışı olan) → nakit satırında **kâr sıfır değil**, kasanın taşıma
-   değerine göre hesaplanmış
+1. Hurda alım fişi kes → **nakit satırında kâr sıfır değil**, kasanın taşıma değerine göre
 2. Fiş başlığındaki toplam kâr = satırların kârlarının toplamı, elle doğrula
-3. Kasadaki 22K hurdayı listeden sat → Gün Sonu **`+0,520`** diyor (bugün `0,000` diyor)
-4. Kasa Pozisyonu'nda **"kâr" kelimesi hiç geçmiyor**; "Kesinleşen kâr" satırı yok
-5. Gün Sonu'nda hurda alım kârı sıralaması dolu ve toplamı `tenderProfit` kutusuna eşit
-6. Her adımda `scrollWidth === clientWidth`
-7. Üç dilde ham anahtar yok
+3. Kasa Hareketleri'nde her satırda maliyet / değer / kâr — eski ekranın üçlüsü
+4. Kasadaki 22K hurdayı listeden sat → Gün Sonu `+0,520` diyor (bugün `0,000`)
+5. Kasa Pozisyonu'nda **"kâr" kelimesi hiç geçmiyor**
+6. Gün Sonu'nda beş kutu; ürün + kasa + hurda = toplam
+7. Bir fişi iptal et → kasa pozisyonu **iptalden önceki rakama birebir** dönüyor
+8. `StoreStaff` ile maliyet/kâr hiçbir yerde yok — **API'den de gelmiyor**
+9. Her adımda `scrollWidth === clientWidth`, üç dilde ham anahtar yok
