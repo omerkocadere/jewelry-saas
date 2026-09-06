@@ -45,6 +45,10 @@ public static class DependencyInjection
         // it reads through, and shared so the position report and the command that resets a cost can
         // never disagree about the number one of them is overwriting.
         services.AddScoped<Vaults.Common.VaultPositionReader>();
+
+        // Gives a tenant that traded before the position table existed the rows it would have.
+        // One-off, from a Hangfire startup job — see HangfireExtensions.
+        services.AddScoped<Vaults.Common.IVaultPositionSeeder, Vaults.Common.VaultPositionSeeder>();
         services.AddScoped<TenantProvisioningService>();
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();
