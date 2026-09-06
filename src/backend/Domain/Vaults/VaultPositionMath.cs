@@ -84,6 +84,44 @@ public static class VaultPositionMath
     }
 
     /// <summary>
+    /// What one unit of a valuable is held at, in grams of fine gold — or <c>null</c> when the replay
+    /// cannot answer for everything the drawer holds.
+    /// </summary>
+    /// <param name="replayed">The position <see cref="Replay"/> produced for this valuable.</param>
+    /// <param name="ledgerQuantity">
+    /// What the drawers actually hold, summed from <c>VaultBalance</c>. The replay is checked against
+    /// it rather than trusted over it — the same rule <c>VaultPositionRowDto.IsComplete</c> states.
+    /// </param>
+    /// <remarks>
+    /// <para><b>Null is not zero, and the difference is the whole point.</b> Zero says the metal was
+    /// acquired for nothing, which turns its entire value into profit the moment it leaves. Null says
+    /// the shop does not know, and a line costed from null is left out of every profit figure and
+    /// counted in <c>SaleDocument.UncostedLineCount</c>.</para>
+    ///
+    /// <para><b>Not rounded.</b> A lira is held at 0,0001398 has and three decimals would report it as
+    /// free. The caller multiplies by a quantity first and rounds the product, which is the only
+    /// rounding the figure should ever see.</para>
+    ///
+    /// <para><b>Metal leaving does not move this.</b> <see cref="Replay"/> relieves an outgoing
+    /// movement at the average and leaves the average where it was, so every outgoing line of one fiş
+    /// may be costed against the figure that stood when the fiş opened, in any order. That is what
+    /// lets a sale read this once instead of re-reading it per line.</para>
+    /// </remarks>
+    public static decimal? CarryingUnitCost(VaultPosition replayed, decimal ledgerQuantity)
+    {
+        if (replayed.UnsealedMovementCount > 0)
+            return null;
+
+        // The replay must account for everything held. Metal that predates the ledger cost something
+        // nobody recorded, and averaging the part that is known over the whole would quote a price the
+        // shop never paid.
+        if (replayed.Quantity != ledgerQuantity || ledgerQuantity <= 0m)
+            return null;
+
+        return replayed.PureGoldCost / ledgerQuantity;
+    }
+
+    /// <summary>
     /// What a holding is worth today in fine gold, with none of the shop's own margin in it.
     /// </summary>
     /// <remarks>
