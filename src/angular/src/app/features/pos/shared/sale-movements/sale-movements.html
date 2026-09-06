@@ -97,15 +97,19 @@
             {{ row.amount | settlement: sale().currency }}
           </p>
 
+          <!-- A computed nought is printed, not hidden. Money in the fiş’s own currency settles it at
+               face and takes no position, so its gain is exactly zero — and saying so is the point: the
+               row was scored and found even. Hidden behind a truthiness check it read as "not
+               calculated", and the panel total under it printed the 0,000 the row would not.
+               A tender that does take a position — a negotiated dollar, a hurda — prints its real
+               figure here; null stays absent, because unknown is not zero. -->
           @if (showProfit() && row.profit !== null) {
             <p
               data-print="hide"
               class="text-sm font-medium tabular-nums"
               [class]="signTone(row.profit)"
             >
-              @if (row.profit) {
-                {{ row.profit | fineGram: true }} {{ t('sale.hasShort') }}
-              }
+              {{ row.profit | fineGram: true }} {{ t('sale.hasShort') }}
             </p>
           }
         </div>
