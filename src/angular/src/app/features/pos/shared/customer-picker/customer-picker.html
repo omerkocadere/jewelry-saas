@@ -1,0 +1,51 @@
+<app-entity-autocomplete
+  [(selection)]="customer"
+  [searchFn]="searchFn"
+  optionLabel="fullName"
+  [minQueryLength]="minQueryLength"
+  [placeholder]="t('sale.findCustomer')"
+  [emptyMessage]="t('sale.noCustomerMatch')"
+  scrollHeight="12rem"
+>
+  <!-- Every open balance, each in its own unit — a dollar debt must show beside the name as readily
+       as a lira one. Wrapping, not stacking: on a 375 px counter phone a customer open in three
+       registers must not turn every option into a tower. -->
+  <ng-template #itemTemplate let-option>
+    <span class="flex w-full items-center justify-between gap-2">
+      <span class="min-w-0">
+        <span class="block truncate text-sm">{{ option.fullName }}</span>
+        @if (option.phoneNumber) {
+          <span class="text-muted-color block truncate text-xs">
+            {{ option.phoneNumber | phone }}
+          </span>
+        }
+      </span>
+      @if (option.balances.length) {
+        <span class="flex max-w-[50%] flex-wrap justify-end gap-x-2">
+          @for (balance of option.balances; track balance.unit) {
+            <span class="text-xs tabular-nums" [class]="tone(balance.balance)">
+              {{ balance.balance | settlement: balance.unit }}
+            </span>
+          }
+        </span>
+      }
+    </span>
+  </ng-template>
+</app-entity-autocomplete>
+
+<!-- What this component exists for. The debt was on screen while the seller chose and gone the
+     instant they picked, because the chosen name lands in a native input that cannot carry it. It
+     goes here instead, and it stays for the rest of the fiş — a credit limit is what decides whether
+     a *warning* fires, never whether the figure is worth seeing. -->
+@if (customer() !== null && balances().length) {
+  <div class="flex items-baseline justify-between gap-3 text-sm">
+    <span class="text-muted-color shrink-0">{{ t('sale.openBalance') }}</span>
+    <span class="flex flex-wrap justify-end gap-x-3">
+      @for (balance of balances(); track balance.unit) {
+        <span class="font-medium tabular-nums" [class]="tone(balance.balance)">
+          {{ balance.balance | settlement: balance.unit }}
+        </span>
+      }
+    </span>
+  </div>
+}

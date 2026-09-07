@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import type {
   CommissionBearer,
+  CustomerOptionDto,
   DisplayCurrency,
   PriceBasis,
   SaleItemInput,
@@ -84,7 +85,16 @@ export class SaleDraft {
    * lost access to it mid-sale.</p>
    */
   readonly vaultId: WritableSignal<number | null>;
-  readonly customerId = signal<number | null>(null);
+
+  /**
+   * Whose fiş this is — the whole option, not an id beside a name.
+   *
+   * <p>It was `customerId` and `customerName` side by side, and every writer had to remember
+   * both: the picker set two, `reset` cleared two, and the screen that displayed the name kept
+   * its own copy of the balances that arrived with it. One object cannot half-agree with
+   * itself. `CompleteSaleDocumentCommand` takes the id off it at the last moment.</p>
+   */
+  readonly customer = signal<CustomerOptionDto | null>(null);
 
   /**
    * The register the residual is left in — the document's money, or grams of fine gold.
@@ -94,7 +104,6 @@ export class SaleDraft {
    * from the basket, so it is asked.</p>
    */
   readonly currentAccountUnit = signal<SettlementUnit | null>(null);
-  readonly customerName = signal<string | null>(null);
   readonly notes = signal('');
 
   /**
@@ -151,7 +160,7 @@ export class SaleDraft {
     () =>
       this.vaultId() !== null &&
       !this.isEmpty() &&
-      (this.isSettled() || this.customerId() !== null),
+      (this.isSettled() || this.customer() !== null),
   );
 
   addItem(item: DraftItem): void {
@@ -198,8 +207,7 @@ export class SaleDraft {
 
   /** Clears everything but the drawer, which the seller keeps working out of. */
   reset(): void {
-    this.customerId.set(null);
-    this.customerName.set(null);
+    this.customer.set(null);
     this.currentAccountUnit.set(null);
     this.notes.set('');
     this.items.set([]);

@@ -282,73 +282,10 @@
     class="bg-content border-surface fixed right-0 bottom-0 left-(--rail) z-10 border-t px-4 py-3 shadow-lg transition-[left] duration-250 sm:px-6 lg:px-10"
   >
     <div class="max-w-9xl mx-auto flex flex-col gap-2">
-      <!-- Who owes what is left. Only asked for once there is something left to owe — a paid-up sale
-         needs no name, and asking for one anyway is a field between the seller and the receipt. -->
-      @if (draft.customerId() !== null) {
-        <div class="flex items-center gap-2">
-          <i class="pi pi-user text-muted-color shrink-0" aria-hidden="true"></i>
-          <span class="min-w-0 flex-1 truncate text-sm">{{ draft.customerName() }}</span>
-          <button
-            pButton
-            type="button"
-            [text]="true"
-            class="shrink-0"
-            [attr.aria-label]="t('sale.clearCustomer')"
-            (click)="clearCustomer()"
-          >
-            <i class="pi pi-times" aria-hidden="true"></i>
-          </button>
-        </div>
-      } @else {
-        <div class="relative">
-          <input
-            pInputText
-            type="search"
-            class="w-full"
-            [(ngModel)]="customerTerm"
-            [placeholder]="t('sale.findCustomer')"
-            [attr.aria-label]="t('sale.findCustomer')"
-          />
-
-          @if (customerMatches().length) {
-            <ul
-              class="bg-content border-surface rounded-border absolute bottom-full left-0 z-20 mb-1 max-h-56 w-full overflow-y-auto border shadow-lg"
-            >
-              @for (match of customerMatches(); track match.id) {
-                <li>
-                  <button
-                    type="button"
-                    class="hover:bg-highlight flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
-                    (click)="pickCustomer(match)"
-                  >
-                    <span class="min-w-0">
-                      <span class="block truncate text-sm">{{ match.fullName }}</span>
-                      @if (match.phoneNumber) {
-                        <span class="text-muted-color block truncate text-xs">{{
-                          match.phoneNumber | phone
-                        }}</span>
-                      }
-                    </span>
-                    <!-- Every open balance, each in its own unit — a dollar debt must show beside
-                         the name as readily as a lira one. Colour follows the app-wide rule: red is
-                         what they owe us. Wrapping, not stacking: on a 375px counter phone a
-                         customer open in three registers must not turn every option into a tower. -->
-                    @if (match.balances.length > 0) {
-                      <span class="flex max-w-[50%] flex-wrap justify-end gap-x-2">
-                        @for (b of match.balances; track b.unit) {
-                          <span class="text-xs tabular-nums" [class]="balanceTone(b.balance)">
-                            {{ b.balance | settlement: b.unit }}
-                          </span>
-                        }
-                      </span>
-                    }
-                  </button>
-                </li>
-              }
-            </ul>
-          }
-        </div>
-      }
+      <!-- Who owes what is left, and what they already owed. Only asked for once there is
+         something left to owe — a paid-up sale needs no name, and asking for one anyway is a
+         field between the seller and the receipt. -->
+      <app-customer-picker [(customer)]="draft.customer" [balances]="openBalances()" />
 
       <!-- Three numbers, one line: taken, given, and what is between them. -->
       <div class="flex items-baseline justify-between gap-3 text-sm">
@@ -404,8 +341,7 @@
         </div>
       }
 
-      <!-- A flag, not a block: the sale still completes — the jeweler at the counter knows things
-           the limit does not. The figures repeat in text what the colour alone may not carry. -->
+
       @if (creditWarning(); as warning) {
         <p class="text-accent-warn text-xs">
           <i class="pi pi-exclamation-triangle mr-1" aria-hidden="true"></i>

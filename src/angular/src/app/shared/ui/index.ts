@@ -48,7 +48,8 @@ export { DecorativeLine } from './decorative-line/decorative-line';
 // — no cost, because only lazy features reference them and the bundler keeps them out of the entry.
 // Measure again before adding a third.
 export { EntityAutocomplete } from './entity-autocomplete/entity-autocomplete';
-export type { EntitySearchResult } from './entity-autocomplete/entity-autocomplete';
+export { idBackedSelection } from './entity-autocomplete/entity-autocomplete';
+export type { EntityOption, IdBackedSelection } from './entity-autocomplete/entity-autocomplete';
 export { TenantAutocomplete } from './tenant-autocomplete/tenant-autocomplete';
 export { UserAutocomplete } from './user-autocomplete/user-autocomplete';
 export { UserFilter } from './user-filter/user-filter';

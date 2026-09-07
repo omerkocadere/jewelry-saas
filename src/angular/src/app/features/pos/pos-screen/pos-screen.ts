@@ -25,7 +25,6 @@ import { PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
 import type {
   CompleteSaleDocumentCommand,
   SettlementUnit,
-  CustomerOptionDto,
   ProductDto,
   SaleItemInput,
   SaleTenderInput,
@@ -36,7 +35,6 @@ import type {
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
-import { PhonePipe } from '@shared/phone';
 import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import {
   balanceToneClass,
@@ -69,6 +67,7 @@ import { ProductLineDialog } from '../product-line-dialog/product-line-dialog';
 import { KindButtons, type KindButton } from '../shared/kind-buttons/kind-buttons';
 import { TenderDialog } from '../tender-dialog/tender-dialog';
 import { BasketLines } from '@features/pos/shared/basket-lines/basket-lines';
+import { CustomerPicker } from '@features/pos/shared/customer-picker/customer-picker';
 import {
   toItemRows,
   toTenderRows,
@@ -126,6 +125,7 @@ interface TenderEdit {
   imports: [
     BasketLines,
     ButtonDirective,
+    CustomerPicker,
     DecimalPipe,
     EmptyState,
     Explain,
@@ -138,7 +138,6 @@ interface TenderEdit {
     LoadError,
     Message,
     PageHeader,
-    PhonePipe,
     ProductLineDialog,
     RouterLink,
     Select,
@@ -521,34 +520,6 @@ export class PosScreen {
   }
 
   // ── Customer ─────────────────────────────────────────────────────────
-  protected readonly customerTerm = signal('');
-
-  private readonly customerResource = rxResource({
-    // Two characters before the first request: a single letter matches most of the book and is a
-    // query nobody wanted.
-    params: () =>
-      this.customerTerm().trim().length >= 2
-        ? { Term: this.customerTerm().trim(), Limit: 8 }
-        : undefined,
-    stream: ({ params }) => this.customersApi.searchCustomers(params),
-  });
-
-  // hasValue() for the same reason as `vaults` — a failed search must leave the seller with an empty
-  // suggestion list, not a frozen counter.
-  protected readonly customerMatches = computed<CustomerOptionDto[]>(() =>
-    this.customerResource.hasValue() ? this.customerResource.value() : [],
-  );
-
-  protected pickCustomer(customer: CustomerOptionDto): void {
-    this.draft.customerId.set(customer.id);
-    this.draft.customerName.set(customer.fullName);
-    this.customerTerm.set('');
-  }
-
-  protected clearCustomer(): void {
-    this.draft.customerId.set(null);
-    this.draft.customerName.set(null);
-  }
 
   /**
    * The picked customer's limit and open balances — asked the moment a name goes on the fiş, so the
@@ -558,9 +529,9 @@ export class PosScreen {
    */
   private readonly creditStanding = rxResource({
     params: () => {
-      const id = this.draft.customerId();
+      const id = this.draft.customer()?.id;
 
-      return id === null ? undefined : { id };
+      return id === undefined ? undefined : { id };
     },
     stream: ({ params }) => this.currentAccountsApi.getCreditStanding(params.id),
   });
@@ -593,6 +564,15 @@ export class PosScreen {
       limit: this.settlementLabel(creditLimit, unit),
     };
   });
+
+  /**
+   * The picked customer's open balances, handed to the picker so they stay on screen for the rest
+   * of the fiş. Same read as {@link creditWarning} uses, so the strip and the warning cannot
+   * disagree about what somebody owes.
+   */
+  protected readonly openBalances = computed(() =>
+    this.creditStanding.hasValue() ? this.creditStanding.value().balances : [],
+  );
 
   /** The same spelling `SettlementPipe` prints — the warning must read like the figures around it. */
   private settlementLabel(value: number, unit: SettlementUnit): string {
@@ -655,7 +635,7 @@ export class PosScreen {
    * toast after the tap — veresiye with nobody's name on it is a debt the shop cannot collect.
    */
   protected readonly needsCustomer = computed(
-    () => !this.draft.isSettled() && this.draft.customerId() === null,
+    () => !this.draft.isSettled() && this.draft.customer() === null,
   );
 
   // ── Line dialogs ─────────────────────────────────────────────────────
@@ -881,7 +861,7 @@ export class PosScreen {
     try {
       const command: CompleteSaleDocumentCommand = {
         vaultId: this.draft.vaultId()!,
-        customerId: this.draft.customerId(),
+        customerId: this.draft.customer()?.id ?? null,
         currency: this.draft.currency(),
         // Null keeps the debt in money. Sent as chosen, never inferred from the basket: a fiş full of
         // gold may still be settled in lira, and guessing would decide the price risk for the shop.
