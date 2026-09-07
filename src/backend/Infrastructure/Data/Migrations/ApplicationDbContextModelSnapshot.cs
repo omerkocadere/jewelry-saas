@@ -3432,10 +3432,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("VaultId", "OccurredAt");
-
                     b.HasIndex("TenantId", "SourceKind", "SourceId")
                         .HasFilter("[SourceId] IS NOT NULL");
+
+                    b.HasIndex("VaultId", "OccurredAt", "Id");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "OccurredAt", "Id"), new[] { "Kind", "Currency", "Purity", "GoldCoinId", "Quantity" });
 
                     b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id");
 

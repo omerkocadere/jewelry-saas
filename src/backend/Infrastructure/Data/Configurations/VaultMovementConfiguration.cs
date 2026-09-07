@@ -23,7 +23,28 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
         builder.Property(m => m.RealizedProfitPureGold).HasPrecision(12, 3);
 
         // A drawer's history is "this drawer, newest first" — the one query this table exists to serve.
-        builder.HasIndex(m => new { m.VaultId, m.OccurredAt });
+        // Id is in the key and the four discriminators ride along because the running balance now
+        // sums *every* valuable newer than a page in one grouped read, where it used to take one
+        // scalar for the single valuable a filter had named. That read seeks the drawer and ranges on
+        // the date — zero rows on an unfiltered first page, since nothing is newer than the top row —
+        // and the included columns are what keep it from leaving the index to find out which valuable
+        // each row moved. The asset index below cannot serve it: its date column sits behind four
+        // unconstrained ones, so the range degrades into a scan of everything the drawer ever did.
+        builder
+            .HasIndex(m => new
+            {
+                m.VaultId,
+                m.OccurredAt,
+                m.Id,
+            })
+            .IncludeProperties(m => new
+            {
+                m.Kind,
+                m.Currency,
+                m.Purity,
+                m.GoldCoinId,
+                m.Quantity,
+            });
 
         // Cancelling a document has to find the movements it produced, to reverse them.
         builder.HasIndex(m => new { m.TenantId, m.SourceKind, m.SourceId }).HasFilter("[SourceId] IS NOT NULL");

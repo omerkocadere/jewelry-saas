@@ -128,12 +128,15 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
 
         var linked = await WithLinksAsync(withKeys, request.VaultId, cancellationToken);
 
-        // Only when the query named one valuable, and never under a type filter. Both rules are the
-        // server's to enforce: a screen must not be able to ask for a figure that would be meaningless.
+        // Never under a type filter, and that rule is the server's to enforce: a screen must not be
+        // able to ask for a figure that would be meaningless. A type filter is the one narrowing that
+        // punches holes *inside* the page — the skipped rows moved the drawer between two visible ones
+        // — so the walk down would be wrong rather than merely partial. A date range narrows to a
+        // contiguous window and an asset filter to one ladder; both stay exact.
         return Result.Success(
-            asset is null || request.MovementType is not null
+            request.MovementType is not null
                 ? linked
-                : await WithRunningBalanceAsync(linked, request.VaultId, asset, cancellationToken)
+                : await WithRunningBalanceAsync(linked, request.VaultId, cancellationToken)
         );
     }
 
@@ -250,15 +253,19 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
 
     /// <summary>Fills the "kalan" column by counting back from what the drawer holds now.</summary>
     /// <remarks>
-    /// Two scalars and a pure walk. "Newer" is spelled as the same total order the page is sorted by —
-    /// comparing <c>OccurredAt</c> alone would drop one leg of every multi-line fiş — and it is
-    /// absolute over the whole ledger rather than over the page or the filter, which is what keeps the
-    /// column exact on page nine and under a date range alike.
+    /// <para>Two grouped reads and a pure walk, whatever the page holds. "Newer" is spelled as the
+    /// same total order the page is sorted by — comparing <c>OccurredAt</c> alone would drop one leg of
+    /// every multi-line fiş — and it is absolute over the whole ledger rather than over the page or the
+    /// filter, which is what keeps the column exact on page nine and under a date range alike.</para>
+    ///
+    /// <para><b>One anchor answers for every valuable.</b> The page is a contiguous slice of one global
+    /// order, so between its first row and the first row of any one valuable there is only page content
+    /// — which holds no newer row of that valuable, by definition of being its first. The single grouped
+    /// sum below therefore serves them all, rather than a query per valuable on the page.</para>
     /// </remarks>
     private async Task<PaginatedList<VaultMovementDto>> WithRunningBalanceAsync(
         PaginatedList<VaultMovementDto> page,
         int vaultId,
-        ValuableRef asset,
         CancellationToken cancellationToken
     )
     {
@@ -269,27 +276,53 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
         // 50 rows `QueryParamsBase` caps a request at.
         var rows = page.Items.ToList();
 
-        var current = await context
+        var heldNow = await context
             .VaultBalances.AsNoTracking()
             .Where(b => b.VaultId == vaultId)
-            .Where(ValuableFilters.Balance(asset))
-            .Select(b => (decimal?)b.Quantity)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        // No balance row for this valuable: nothing to count back from, and zero would be an assertion.
-        if (current is not { } balance)
-            return page;
+            .Select(b => new
+            {
+                b.Kind,
+                b.Currency,
+                b.Purity,
+                b.GoldCoinId,
+                b.Quantity,
+            })
+            .ToListAsync(cancellationToken);
 
         var first = rows[0];
 
-        var newerThanPage = await context
+        var newer = await context
             .VaultMovements.AsNoTracking()
             .Where(m => m.VaultId == vaultId)
-            .Where(ValuableFilters.Movement(asset))
             .Where(m => m.OccurredAt > first.OccurredAt || (m.OccurredAt == first.OccurredAt && m.Id > first.Id))
-            .SumAsync(m => m.Quantity, cancellationToken);
+            .GroupBy(m => new
+            {
+                m.Kind,
+                m.Currency,
+                m.Purity,
+                m.GoldCoinId,
+            })
+            .Select(g => new
+            {
+                g.Key.Kind,
+                g.Key.Currency,
+                g.Key.Purity,
+                g.Key.GoldCoinId,
+                Quantity = g.Sum(m => m.Quantity),
+            })
+            .ToListAsync(cancellationToken);
 
-        var balances = RunningBalance.Of([.. rows.Select(m => m.Quantity)], balance, newerThanPage);
+        var balances = RunningBalance.Of(
+            [.. rows.Select(m => new RunningBalance.Row<ValuableRef>(KeyOf(m.Asset), m.Quantity))],
+            heldNow.ToDictionary(
+                b => ValuableRef.From(b.Kind, b.Currency, b.Purity, b.GoldCoinId),
+                b => b.Quantity
+            ),
+            newer.ToDictionary(
+                g => ValuableRef.From(g.Kind, g.Currency, g.Purity, g.GoldCoinId),
+                g => g.Quantity
+            )
+        );
 
         return new PaginatedList<VaultMovementDto>(
             [.. rows.Select((m, i) => m with { BalanceAfter = balances[i] })],
@@ -298,4 +331,8 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
             page.PageSize
         );
     }
+
+    /// <summary>The four columns as the one value both dictionaries are keyed by.</summary>
+    private static ValuableRef KeyOf(ValuableRefDto asset) =>
+        ValuableRef.From(asset.Kind, asset.Currency, asset.Purity, asset.GoldCoinId);
 }

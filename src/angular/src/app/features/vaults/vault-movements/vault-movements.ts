@@ -187,21 +187,16 @@ export class VaultMovements {
   /**
    * Why the running balance is not on screen, or null while it is.
    *
-   * <p>Both cases are said out loud. The type filter's was already: a column that simply vanished
-   * reads as a bug. The other is the screen's own silence — the balance is the answer this page
-   * exists to give, and a reader who never happens to pick a valuable never finds out it is on
-   * offer. That was the state the drawer was opened in every single time.</p>
-   *
-   * <p>Ordered: a type filter withholds the balance even when a valuable is picked, so it answers
-   * first. Nothing is said while the option list is still arriving — there is not yet anything to
-   * ask the reader to pick.</p>
+   * <p>One reason left, and it is said out loud because a column that simply vanishes reads as a
+   * bug. Picking a valuable is no longer one of them: every row now carries its own valuable's
+   * balance, which is what the screen was built to answer and what it used to withhold from any
+   * visit that did not first narrow the list — which was all of them.</p>
    */
-  protected readonly balanceNote = computed(() => {
-    if (this.criteria().movementType !== null) return this.t('vaultMovements.typeFilterHidesBalance');
-    if (this.criteria().assetKey !== null || !this.assets().length) return null;
-
-    return this.t('vaultMovements.pickAssetForBalance');
-  });
+  protected readonly balanceNote = computed(() =>
+    this.criteria().movementType === null
+      ? null
+      : this.t('vaultMovements.typeFilterHidesBalance'),
+  );
 
   protected readonly isLoading = computed(
     () => this.vaultResource.isLoading() || this.catalog.isLoading(),
