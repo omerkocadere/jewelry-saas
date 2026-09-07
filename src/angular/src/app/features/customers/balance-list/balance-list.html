@@ -189,7 +189,15 @@
         </ng-template>
 
         <ng-template #body let-row>
-          <tr>
+          <!-- The row opens the customer, the same as the address book next door and the same as
+               this list's own phone card. `tabindex` and the Enter handler because a `tr` is not
+               focusable and the actions cell would otherwise be the only keyboard route in. -->
+          <tr
+            class="cursor-pointer"
+            tabindex="0"
+            (click)="openCustomer(row.customerId)"
+            (keydown.enter)="openCustomer(row.customerId)"
+          >
             <td>
               <div class="font-medium">{{ row.customerFullName }}</div>
               <div class="text-muted-color text-sm">{{ row.phoneNumber | phone }}</div>
@@ -221,20 +229,27 @@
               {{ row.aging.over90 | settlement: row.agedUnit }}
             </td>
             <td>{{ row.lastMovementAt | date: 'shortDate' }}</td>
+            <!-- The one action that is not "open this customer", on the screen whose errand is
+                 deciding who to phone. It is what the card at 375px has always offered and the desk
+                 table did not. -->
             <td class="text-center">
-              <button
-                pButton
-                type="button"
-                iconOnly
-                size="small"
-                [text]="true"
-                [raised]="true"
-                severity="info"
-                [attr.aria-label]="t('common.viewDetails')"
-                (click)="openCustomer(row.customerId)"
-              >
-                <i class="pi pi-eye"></i>
-              </button>
+              @if (whatsappFor(row.phoneNumber); as href) {
+                <a
+                  pButton
+                  iconOnly
+                  size="small"
+                  [text]="true"
+                  [raised]="true"
+                  severity="success"
+                  [href]="href"
+                  target="_blank"
+                  rel="noopener"
+                  [attr.aria-label]="t('customer.openWhatsapp')"
+                  (click)="$event.stopPropagation()"
+                >
+                  <i class="pi pi-whatsapp"></i>
+                </a>
+              }
             </td>
           </tr>
         </ng-template>
