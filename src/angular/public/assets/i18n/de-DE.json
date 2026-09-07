@@ -1769,6 +1769,8 @@
   "sale.help.basisTarget.title": "Ziel",
   "sale.help.commissionBearer.body": "Es ändert sich, auf welcher Seite des Warenpreises die Gebühr liegt. Geschäft trägt: Das Terminal wird mit dem Warenpreis belastet und die Bank zahlt weniger aus — die Gebühr sind Ihre Kosten. Kunde trägt: Das Terminal wird höher belastet, Sie erhalten den Warenpreis vollständig, und die Gebühr kommt auf das, was der Kunde zu zahlen zugesagt hat.",
   "sale.help.commissionBearer.title": "Wer trägt die Kartengebühr?",
+  "sale.help.residualUnit.body": "In welchem Register die Restschuld geführt wird. Bei Lira wird die Schuld auf den heutigen Lira-Betrag festgeschrieben; was der Kurs auch tut, diese Zahl ändert sich nicht. Bei Feingold wird sie zum Kurs des Augenblicks in Gramm umgerechnet und folgt dem Gold — steigt der Kurs, wächst Ihre Forderung in Lira, fällt er, schrumpft sie. Wer Gold gegeben hat, möchte meist Gold zu bekommen haben. Die Wahl wird auf dem Beleg versiegelt und ist später nicht änderbar; Lira-Konto und Gramm-Konto eines Kunden sind getrennte Auszüge.",
+  "sale.help.residualUnit.title": "Restbetrag führen in",
   "sale.instalments": "Raten",
   "sale.instalmentsShort": "Raten",
   "sale.inVault": "In der Kasse",

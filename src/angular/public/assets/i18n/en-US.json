@@ -1769,6 +1769,8 @@
   "sale.help.basisTarget.title": "Target",
   "sale.help.commissionBearer.body": "What changes is which side of the goods price the fee falls on. Shop bears: the terminal is charged the goods price and the bank deposits less — the fee is your own cost. Customer bears: the terminal is charged more, so you receive the goods price in full and the fee rides on top of what the customer agreed to pay.",
   "sale.help.commissionBearer.title": "Who pays the card fee?",
+  "sale.help.residualUnit.body": "Which register the remaining debt is kept in. Choose lira and the debt is fixed at today's lira figure; whatever the rate does, that number does not move. Choose fine gold and it is converted to grams at the rate of the moment and tracks gold — if the rate rises what you are owed in lira grows, and if it falls it shrinks. A jeweler who gave gold usually wants to be owed gold. The choice is sealed onto the fiş and cannot be changed later; a customer's lira ledger and gram ledger are separate statements.",
+  "sale.help.residualUnit.title": "Carry residual in",
   "sale.instalments": "Instalments",
   "sale.instalmentsShort": "inst.",
   "sale.inVault": "In vault",

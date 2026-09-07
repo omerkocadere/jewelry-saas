@@ -37,7 +37,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { PhonePipe } from '@shared/phone';
-import { EmptyState, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
+import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import {
   balanceToneClass,
   exceedsCreditLimit,
@@ -128,6 +128,7 @@ interface TenderEdit {
     ButtonDirective,
     DecimalPipe,
     EmptyState,
+    Explain,
     FloatLabel,
     FormsModule,
     GuideDrawer,

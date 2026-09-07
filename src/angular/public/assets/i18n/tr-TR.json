@@ -1769,6 +1769,8 @@
   "sale.help.basisTarget.title": "Hedef",
   "sale.help.commissionBearer.body": "Değişen, komisyonun mal fiyatının hangi tarafına düştüğü. Mağaza öderse terminale mal fiyatı girilir ve bankadan sana daha azı yatar — komisyon senin masrafındır. Müşteri öderse terminale daha fazlası girilir; sana mal fiyatı tam yatar, komisyon müşterinin ödediğinin üstüne biner.",
   "sale.help.commissionBearer.title": "Komisyonu kim öder?",
+  "sale.help.residualUnit.body": "Kalan borcun hangi defterde tutulacağı. Türk Lirası seçersen borç bugünkü lira tutarında sabitlenir; kur ne yaparsa yapsın o rakam değişmez. Has Altın seçersen borç o anki kurdan grama çevrilir ve altına endekslenir — kur yükselirse alacağının lira karşılığı büyür, düşerse küçülür. Altın verdiği işi altın olarak takip etmek isteyen kuyumcu bunu seçer. Karar fişte mühürlenir, sonradan değişmez; müşterinin lira defteri ile gram defteri ayrı ekstrelerdir.",
+  "sale.help.residualUnit.title": "Kalan birimi",
   "sale.inVault": "Kasada",
   "sale.instalments": "Taksit",
   "sale.instalmentsShort": "taksit",

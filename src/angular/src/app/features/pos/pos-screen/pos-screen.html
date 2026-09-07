@@ -385,7 +385,13 @@
         }
 
         <div class="flex items-center justify-between gap-3">
-          <span class="text-muted-color text-sm">{{ t('sale.residualUnit') }}</span>
+          <!-- The one control on this screen that asks the seller a question rather than reporting an
+             answer, so it carries the "?" the reporting figures do not need: lira or gold is a
+             decision about what happens to the debt when the rate moves, and nothing else on the
+             screen says so. -->
+          <span class="text-muted-color text-sm">
+            {{ t('sale.residualUnit') }}<app-explain key="sale.help.residualUnit" />
+          </span>
           <p-selectbutton
             [(ngModel)]="draft.currentAccountUnit"
             [options]="residualUnitOptions()"
