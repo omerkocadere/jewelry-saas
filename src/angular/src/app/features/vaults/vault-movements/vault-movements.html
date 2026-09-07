@@ -76,24 +76,23 @@
 
   <!-- What the drawer holds of the picked valuable, in the same shape the drawer card draws it, so
        the two screens cannot print one figure two ways. -->
-  @if (selectedAsset(); as picked) {
+  @if (balanceStrip(); as held) {
     <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
       <span class="text-muted-color min-w-0 truncate text-sm">
-        {{ namer.label(picked.asset) }} — {{ t('vaultMovements.balanceNow')
+        {{ held.label }} — {{ t('vaultMovements.balanceNow')
         }}<app-explain key="vaultMovements.help.balanceNow" />
       </span>
       <span class="shrink-0 text-xl font-semibold tabular-nums">
-        {{ namer.quantity(picked.asset, picked.quantity) }}
+        {{ held.quantity }}
       </span>
     </div>
   }
 
-  <!-- A column that simply vanished would read as a bug. It goes because a type filter punches holes
-       in the order and the rows it hides moved the drawer too. -->
-  @if (balanceHiddenByType()) {
+  <!-- Why the running balance is not on screen. Never both reasons at once — see `balanceNote`. -->
+  @if (balanceNote(); as note) {
     <p class="text-muted-color text-sm">
       <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>
-      {{ t('vaultMovements.typeFilterHidesBalance') }}
+      {{ note }}
     </p>
   }
 
@@ -104,24 +103,21 @@
   <!-- One list on every screen size. A drawer's history is a stream of unlike things — pieces,
        grams, lira — and a table of it would need a column per unit with one number in each. -->
   <ul class="flex flex-col gap-2">
-    @for (movement of movements.accumulatedItems(); track movement.id) {
+    @for (row of rows(); track row.id) {
       <li class="bg-content border-surface rounded-border flex flex-col gap-1 border p-3">
         <div class="flex items-start justify-between gap-2">
           <span class="flex min-w-0 items-center gap-2">
-            <i
-              class="pi {{ icon(movement.asset.kind) }} text-muted-color shrink-0"
-              aria-hidden="true"
-            ></i>
-            <span class="truncate font-medium">{{ namer.label(movement.asset) }}</span>
+            <i class="pi {{ row.icon }} text-muted-color shrink-0" aria-hidden="true"></i>
+            <span class="truncate font-medium">{{ row.label }}</span>
           </span>
 
           <!-- The running balance stacks under the quantity rather than beside it: two money spans
                on one line wrap into each other at 375 px, which is where this is read. -->
           <span class="flex shrink-0 flex-col items-end">
-            <span class="font-semibold tabular-nums" [class]="quantityClass(movement.quantity)">
-              {{ signedQuantity(movement) }}
+            <span class="font-semibold tabular-nums" [class]="row.quantityTone">
+              {{ row.quantity }}
             </span>
-            @if (balanceAfter(movement); as left) {
+            @if (row.balanceAfter; as left) {
               <span class="text-muted-color text-sm tabular-nums">
                 {{ t('vaultMovements.balanceAfter') }} {{ left }}
               </span>
@@ -130,18 +126,18 @@
         </div>
 
         <div class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span>{{ t('vault.movementType.' + movement.movementType) }}</span>
+          <span>{{ row.cause }}</span>
           <span aria-hidden="true">·</span>
-          <span>{{ movement.occurredAt | date: 'dd.MM HH:mm' }}</span>
+          <span>{{ row.occurredAt | date: 'dd.MM HH:mm' }}</span>
 
           <!-- Where the row came from, ahead of the actor, because "nereden" is what the reader came
                for. A real anchor rather than a button: it is a destination, so it keeps middle-click
-               and its own context menu. Hand-typed and count rows carry none — their own type label
+               and its own context menu. Hand-typed and count rows carry none — their own cause
                already says where they came from, and a chip repeating it is a stutter. -->
-          @if (movement.link; as link) {
+          @if (row.link; as link) {
             <span aria-hidden="true">·</span>
             <a
-              [routerLink]="linkTo(link)"
+              [routerLink]="link.route"
               class="text-primary -my-1.5 max-w-full truncate"
               pButton
               text
@@ -152,43 +148,47 @@
             </a>
           }
 
-          @if (movement.actorFullName) {
+          @if (row.actor; as actor) {
             <span aria-hidden="true">·</span>
-            <span class="truncate">{{ movement.actorFullName }}</span>
+            <span class="truncate">{{ actor }}</span>
           }
         </div>
 
         <!-- What the drawer gave up, what the movement came to, and the gap between them — read in
-             the direction of travel, so a purchase and a payout wear the same three words. Drawn
-             only for a reader who may see cost, and only once the movement could be valued; the
-             row is complete without it and says nothing rather than printing a dash. -->
-        @if (figures(movement); as f) {
+             the direction of travel, so a purchase and a payout wear the same three words. Absent
+             wherever it would say nothing: withheld by role, unvalued, or a gap that rounds away.
+             See `DrawerLedger`. -->
+        @if (row.ledger; as ledger) {
           <dl class="border-surface grid max-w-sm grid-cols-3 gap-x-4 gap-y-1 border-t pt-2 text-sm">
             <div class="flex flex-col">
               <dt class="text-muted-color">{{ t('vaultMovements.cost') }}</dt>
-              <dd class="font-medium tabular-nums">{{ f.cost | fineGram }} {{ t('sale.hasShort') }}</dd>
+              <dd class="font-medium tabular-nums">
+                {{ ledger.cost | fineGram }} {{ t('sale.hasShort') }}
+              </dd>
             </div>
             <div class="flex flex-col">
               <dt class="text-muted-color">{{ t('vaultMovements.value') }}</dt>
-              <dd class="font-medium tabular-nums">{{ f.value | fineGram }} {{ t('sale.hasShort') }}</dd>
+              <dd class="font-medium tabular-nums">
+                {{ ledger.value | fineGram }} {{ t('sale.hasShort') }}
+              </dd>
             </div>
             <div class="flex flex-col">
               <dt class="text-muted-color">{{ t('vaultMovements.profit') }}</dt>
-              <dd class="font-medium tabular-nums" [class]="signTone(f.profit)">
-                {{ f.profit | fineGram: true }} {{ t('sale.hasShort') }}
+              <dd class="font-medium tabular-nums" [class]="ledger.profitTone">
+                {{ ledger.profit | fineGram: true }} {{ t('sale.hasShort') }}
               </dd>
             </div>
           </dl>
         }
 
-        @if (movement.description) {
-          <p class="text-muted-color text-sm">{{ movement.description }}</p>
+        @if (row.description; as description) {
+          <p class="text-muted-color text-sm">{{ description }}</p>
         }
       </li>
     }
   </ul>
 
-  @if (movements.status() !== 'loading' && !movements.accumulatedItems().length) {
+  @if (movements.status() !== 'loading' && !rows().length) {
     <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t('vault.noMovements')" />
   }
 

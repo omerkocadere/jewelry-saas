@@ -3,7 +3,7 @@ import { Component, computed, inject, input, numberAttribute, signal } from '@an
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import type { GetMovementsParams, VaultMovementDto, VaultMovementLinkDto } from '@core/api/models';
+import type { GetMovementsParams, VaultMovementDto } from '@core/api/models';
 // Value import, not `import type`: Orval emits the enum as a runtime const beside the type, and the
 // filter list is read off it.
 import { VaultMovementType } from '@core/api/models';
@@ -13,7 +13,7 @@ import { suppressErrors } from '@core/interceptors';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
-import { FineGramPipe, signToneClass } from '@shared/money';
+import { FineGramPipe } from '@shared/money';
 import {
   EmptyState,
   Explain,
@@ -25,11 +25,12 @@ import {
 } from '@shared/ui';
 import { formatDay } from '@shared/utils/date-range';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
-import { GoldCoinCatalog, kindIcon, ValuableNamer } from '@shared/valuables/valuable';
+import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
+import { toDrawerRows } from './drawer-rows';
 
 /**
  * Every movement type, in the order the contract declares them.
@@ -52,11 +53,13 @@ const MOVEMENT_TYPES: readonly VaultMovementType[] = Object.values(VaultMovement
  * <p><b>The running balance needs one valuable and the server decides that.</b> Down a mixed list the
  * column would print ₺32.000, then 5 adet, then 9,99 gr: three units that look like a series and are
  * not. It is also withheld under a movement-type filter, because a type filter punches holes in the
- * order and the rows it hides moved the drawer all the same. See <c>VaultMovementDto.BalanceAfter</c>.</p>
+ * order and the rows it hides moved the drawer all the same. See <c>VaultMovementDto.BalanceAfter</c>.
+ * Both conditions are <i>said</i> — {@link balanceNote} — because a column that silently vanishes
+ * reads as a bug, and a reader who never picks a valuable never learns the column exists.</p>
  *
- * <p><b>Nothing linked to this screen until now.</b> `/my-vault/:id` had no `routerLink` anywhere in
- * the app — the drawer card's only button opened the "record a movement" dialog. The answer a jeweler
- * was looking for could not be reached without typing the URL.</p>
+ * <p><b>The rows are projected, not computed in the template.</b> `toDrawerRows` decides the sign,
+ * the tone, the route and whether the has figures are worth printing; the template binds fields.
+ * The same shape `movement-rows.ts` uses for a fiş, and testable without rendering anything.</p>
  *
  * <p>375 px: filters collapse into `app-filter-panel` — four controls in a bare row is the filter row
  * nobody reaches — then the balance strip, then one card per movement with the running balance
@@ -64,13 +67,14 @@ const MOVEMENT_TYPES: readonly VaultMovementType[] = Object.values(VaultMovement
  */
 @Component({
   selector: 'app-vault-movements',
-  imports: [FineGramPipe, 
+  imports: [
     ButtonDirective,
     DatePicker,
     DatePipe,
     EmptyState,
     Explain,
     FilterPanel,
+    FineGramPipe,
     FloatLabel,
     GuideDrawer,
     InfiniteScroll,
@@ -87,14 +91,12 @@ const MOVEMENT_TYPES: readonly VaultMovementType[] = Object.values(VaultMovement
 export class VaultMovements {
   private readonly api = inject(VaultsService);
   private readonly catalog = inject(GoldCoinCatalog);
-  protected readonly namer = inject(ValuableNamer);
+  private readonly namer = inject(ValuableNamer);
   protected readonly movements = inject(TableState<VaultMovementDto>);
   protected readonly t = injectT();
 
   /** From the route. `numberAttribute` because a route param arrives as a string. */
   readonly id = input.required({ transform: numberAttribute });
-
-  protected readonly icon = kindIcon;
 
   // ── The drawer ───────────────────────────────────────────────────────
 
@@ -117,18 +119,38 @@ export class VaultMovements {
   /** Hoisted to a field: `valueOr` builds a computed, and calling it inside another rebuilds one. */
   protected readonly assets = valueOr(this.assetsResource, []);
 
-  private readonly assetByKey = computed(() => new Map(this.assets().map((a) => [a.asset.assetKey, a])));
+  private readonly assetByKey = computed(
+    () => new Map(this.assets().map((a) => [a.asset.assetKey, a])),
+  );
 
   /**
-   * The picked valuable, for the balance strip.
+   * The picked valuable.
    *
    * <p>Null while the option list is still in flight even though a key is set — which is exactly what
    * `params` below tests before it lets a request go out.</p>
    */
-  protected readonly selectedAsset = computed(() => {
+  private readonly selectedAsset = computed(() => {
     const key = this.criteria().assetKey;
 
     return key ? (this.assetByKey().get(key) ?? null) : null;
+  });
+
+  /**
+   * What the drawer holds of it right now, named and counted — or null while nothing is picked.
+   *
+   * <p>Named here rather than in the template for the same reason the rows are: naming a valuable
+   * and counting it in its own unit are `ValuableNamer`'s decisions, and a template that calls it
+   * re-asks on every change-detection pass.</p>
+   */
+  protected readonly balanceStrip = computed(() => {
+    const picked = this.selectedAsset();
+
+    return picked === null
+      ? null
+      : {
+          label: this.namer.label(picked.asset),
+          quantity: this.namer.quantity(picked.asset, picked.quantity),
+        };
   });
 
   protected readonly assetOptions = computed(() =>
@@ -162,11 +184,38 @@ export class VaultMovements {
   /** A filter form has no validators — the model *is* the criteria. */
   protected readonly filterForm = form(this.criteria);
 
-  /** Said on screen rather than left as a column that silently vanished. */
-  protected readonly balanceHiddenByType = computed(() => this.criteria().movementType !== null);
+  /**
+   * Why the running balance is not on screen, or null while it is.
+   *
+   * <p>Both cases are said out loud. The type filter's was already: a column that simply vanished
+   * reads as a bug. The other is the screen's own silence — the balance is the answer this page
+   * exists to give, and a reader who never happens to pick a valuable never finds out it is on
+   * offer. That was the state the drawer was opened in every single time.</p>
+   *
+   * <p>Ordered: a type filter withholds the balance even when a valuable is picked, so it answers
+   * first. Nothing is said while the option list is still arriving — there is not yet anything to
+   * ask the reader to pick.</p>
+   */
+  protected readonly balanceNote = computed(() => {
+    if (this.criteria().movementType !== null) return this.t('vaultMovements.typeFilterHidesBalance');
+    if (this.criteria().assetKey !== null || !this.assets().length) return null;
+
+    return this.t('vaultMovements.pickAssetForBalance');
+  });
 
   protected readonly isLoading = computed(
     () => this.vaultResource.isLoading() || this.catalog.isLoading(),
+  );
+
+  /**
+   * The list as the template renders it — every decision already made. See `drawer-rows.ts`.
+   *
+   * <p>A `computed` over the accumulated page rather than methods the template calls per row: those
+   * re-ran on every change-detection pass, once per row per figure, and could not be tested without
+   * rendering the screen.</p>
+   */
+  protected readonly rows = computed(() =>
+    toDrawerRows(this.movements.accumulatedItems(), { namer: this.namer, t: this.t }),
   );
 
   constructor() {
@@ -200,80 +249,5 @@ export class VaultMovements {
       // reaches the user twice.
       fetch: (params) => this.api.getMovements(this.id(), params, suppressErrors()),
     });
-  }
-
-  // ── Presenting a row ─────────────────────────────────────────────────
-
-  protected quantityClass(quantity: number): string {
-    return quantity > 0 ? 'text-accent-success' : 'text-accent-error';
-  }
-
-  /**
-   * The quantity with an explicit sign: `+5 adet`, `−12.400,00 ₺`.
-   *
-   * A sign rather than a word beside it. Direction is already what most movement types mean — a
-   * "Çıkış" row labelled "Çıkış" twice is a stutter — but it cannot be left to colour alone, which
-   * never carries meaning by itself. A leading sign is text, reads at a glance, and stays correct
-   * for the one type whose name does not imply a direction: a count adjustment.
-   */
-  protected signedQuantity(movement: VaultMovementDto): string {
-    const magnitude = this.namer.quantity(movement.asset, Math.abs(movement.quantity));
-
-    // U+2212 MINUS SIGN, not a hyphen: it aligns with the digits in a tabular-nums column.
-    return `${movement.quantity > 0 ? '+' : '−'}${magnitude}`;
-  }
-
-  /** What the drawer held after this row, in the valuable's own unit. */
-  /** Positive is better — the ordinary rule for a gain. */
-  protected readonly signTone = signToneClass;
-
-  /**
-   * What the drawer gave up, what the movement came to, and the gap — already formatted.
-   *
-   * <p>The three figures the trade reads a fiş by, on every drawer row: a hurda taken in under the
-   * shop’s own milyem earns the gap, a payout of lira the rate moved under earns what the rate
-   * did. One rule, read in the direction of travel, so a purchase and a payout wear the same three
-   * words.</p>
-   *
-   * <p><b>Null for a reader who may not see cost</b> — the server withholds the pair rather than
-   * the screen, so a seller reading the endpoint directly gets the same answer — and null while
-   * the movement could not be valued, which the row then simply does not mention. A dash beside
-   * three headings would be three questions the row cannot answer.</p>
-   */
-  protected figures(movement: VaultMovementDto): {
-    cost: number;
-    value: number;
-    profit: number;
-  } | null {
-    const { costBasisPureGold: cost, pureGoldValue: value, realizedProfitPureGold: profit } = movement;
-
-    return cost === null || cost === undefined
-      || value === null || value === undefined
-      || profit === null || profit === undefined
-      ? null
-      : { cost, value, profit };
-  }
-
-  protected balanceAfter(movement: VaultMovementDto): string | null {
-    return movement.balanceAfter === null || movement.balanceAfter === undefined
-      ? null
-      : this.namer.quantity(movement.asset, movement.balanceAfter);
-  }
-
-  /**
-   * Where the row leads, as this app spells its routes.
-   *
-   * <p>The server sends a target and an id, never a URL — and the id is the thing to <b>open</b>,
-   * which on a collection is the customer rather than the ledger entry the movement came from.</p>
-   */
-  protected linkTo(link: VaultMovementLinkDto): unknown[] {
-    switch (link.target) {
-      case 'SaleDocument':
-        return ['/sales', link.id];
-      case 'VaultTransfer':
-        return ['/my-vault/transfers', link.id];
-      default:
-        return ['/customers', link.id, 'statement'];
-    }
   }
 }
