@@ -1,4 +1,4 @@
-import { Component, inject, input, model } from '@angular/core';
+import { Component, computed, inject, input, model } from '@angular/core';
 import { CustomersService } from '@core/api/customers/customers.service';
 import type { CurrentAccountBalanceDto, CustomerOptionDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
@@ -23,6 +23,7 @@ import type { Observable } from 'rxjs';
  */
 @Component({
   selector: 'app-customer-picker',
+  host: { class: 'flex flex-col gap-2' },
   imports: [EntityAutocomplete, PhonePipe, SettlementPipe],
   templateUrl: './customer-picker.html',
 })
@@ -33,14 +34,25 @@ export class CustomerPicker {
   readonly customer = model<CustomerOptionDto | null>(null);
 
   /**
-   * The picked customer's open balances.
+   * The screen's own credit-standing read, or <c>null</c> while it has yet to answer.
    *
-   * <p>Supplied by the screen rather than kept from the pick: the screen reads credit standing the
-   * moment a name goes on the fiş — it needs the limit for its own warning — and that read is the
-   * authoritative one. Keeping the search result's copy instead would be a second answer to the same
-   * question, which is the shape of the bug this component was written to remove.</p>
+   * <p>Nullable rather than an empty array, because the two mean opposite things: an empty array is
+   * a customer who owes nothing, and showing that while the read is still in flight is what made
+   * the line flicker in — absent on the pick, present a fifth of a second later.</p>
    */
-  readonly balances = input<readonly CurrentAccountBalanceDto[]>([]);
+  readonly balances = input<readonly CurrentAccountBalanceDto[] | null>(null);
+
+  /**
+   * What to print: the fresher read once it lands, and until then what the pick already knew.
+   *
+   * <p>Not two sources of one figure — one figure with a head start. The search result carries the
+   * same balances the standing read returns, milliseconds earlier, so the line is right from the
+   * first frame and simply stays right. An errored standing read falls back the same way, which is
+   * better than a debt disappearing because a fetch failed.</p>
+   */
+  protected readonly openBalances = computed(
+    () => this.balances() ?? this.customer()?.balances ?? [],
+  );
 
   /** Red is what they owe us — the balance rule, never the profit one. */
   protected readonly tone = balanceToneClass;

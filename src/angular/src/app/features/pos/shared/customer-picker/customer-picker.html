@@ -37,11 +37,11 @@
      instant they picked, because the chosen name lands in a native input that cannot carry it. It
      goes here instead, and it stays for the rest of the fiş — a credit limit is what decides whether
      a *warning* fires, never whether the figure is worth seeing. -->
-@if (customer() !== null && balances().length) {
+@if (customer() !== null && openBalances().length) {
   <div class="flex items-baseline justify-between gap-3 text-sm">
     <span class="text-muted-color shrink-0">{{ t('sale.openBalance') }}</span>
     <span class="flex flex-wrap justify-end gap-x-3">
-      @for (balance of balances(); track balance.unit) {
+      @for (balance of openBalances(); track balance.unit) {
         <span class="font-medium tabular-nums" [class]="tone(balance.balance)">
           {{ balance.balance | settlement: balance.unit }}
         </span>

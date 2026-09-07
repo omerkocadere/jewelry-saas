@@ -899,7 +899,17 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             .FirstOrDefaultAsync(a => a.CustomerId == id, cancellationToken);
 
         if (account is null)
-            return Result.Failure<CurrentAccount?>(CustomerErrors.NotFound(id));
+        {
+            // A customer card without an account behind it. `CreateCustomerCommand` opens one with
+            // every customer, so this is only ever a card that predates that — and telling the seller
+            // "customer not found" about somebody they just picked off a list was a lie the counter
+            // could do nothing about. Opening it here is the same thing, a few months late.
+            if (!await context.Customers.AnyAsync(c => c.Id == id, cancellationToken))
+                return Result.Failure<CurrentAccount?>(CustomerErrors.NotFound(id));
+
+            account = CurrentAccount.Open(id);
+            context.CurrentAccounts.Add(account);
+        }
 
         // A closed account only blocks the fiş when the fiş would post to it. A paid-up sale to a
         // customer whose account was closed is an ordinary sale.

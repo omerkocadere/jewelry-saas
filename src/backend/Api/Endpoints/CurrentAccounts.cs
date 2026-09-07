@@ -38,10 +38,11 @@ public sealed class CurrentAccounts : IEndpointGroup
             .Produces<CurrentAccountStatementDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // No 404 on this one: a customer with no account owes nothing, which is an answer the
+        // counter can use. See GetCustomerCreditStandingQueryHandler.
         reads
             .MapGet(GetCreditStanding, "{customerId:int}/credit-standing")
-            .Produces<CustomerCreditStandingDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .Produces<CustomerCreditStandingDto>(StatusCodes.Status200OK);
 
         // The same page the screen shows, as a file. A read, so the same policy: the customer asking
         // for their ekstre is standing at the counter, not waiting for an admin.

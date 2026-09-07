@@ -38,9 +38,12 @@ internal sealed class GetCustomerCreditStandingQueryHandler(IApplicationDbContex
             ))
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (standing is null)
-            return Result.Failure<CustomerCreditStandingDto>(CurrentAccountErrors.NotFound(request.CustomerId));
-
-        return Result.Success(standing);
+        // No account is an answer, not a failure: a customer without one owes nothing and has no
+        // limit, which is exactly where a new customer stands. A 404 here put "3 numaralı müşterinin
+        // cari hesabı bulunmuyor" on a seller's screen mid-sale, about somebody they had just picked
+        // out of a list — and the counter has nothing useful to do with that. Customers created before
+        // an account was opened alongside them are the ones it fires for; CompleteSaleDocumentCommand
+        // opens theirs the moment a fiş needs one.
+        return Result.Success(standing ?? new CustomerCreditStandingDto(null, null, []));
     }
 }

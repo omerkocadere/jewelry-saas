@@ -569,9 +569,12 @@ export class PosScreen {
    * The picked customer's open balances, handed to the picker so they stay on screen for the rest
    * of the fiş. Same read as {@link creditWarning} uses, so the strip and the warning cannot
    * disagree about what somebody owes.
+   *
+   * <p><c>null</c>, not an empty array, while the read is in flight: the picker prints what the pick
+   * already knew until this answers, and an empty array would tell it the customer owes nothing.</p>
    */
   protected readonly openBalances = computed(() =>
-    this.creditStanding.hasValue() ? this.creditStanding.value().balances : [],
+    this.creditStanding.hasValue() ? this.creditStanding.value().balances : null,
   );
 
   /** The same spelling `SettlementPipe` prints — the warning must read like the figures around it. */
