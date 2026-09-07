@@ -45,7 +45,9 @@
     </app-stat-card>
 
     <app-stat-card color="neutral">
-      <span class="text-sm">{{ t('reports.profit.tenderProfit') }}</span>
+      <span class="text-sm">
+        {{ t('reports.profit.tenderProfit') }}<app-explain key="daySummary.help.tenderProfit" />
+      </span>
       <span class="text-color mt-1 text-lg font-semibold tabular-nums">
         {{ totals.tenderProfit | fineGram: true }} {{ t('sale.hasShort') }}
       </span>

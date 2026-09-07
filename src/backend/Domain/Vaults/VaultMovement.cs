@@ -180,6 +180,22 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
         if (!asset.IsValid())
             throw new ArgumentException($"'{asset.AssetKey}' is not a valid valuable reference.", nameof(asset));
 
+        // Money is its own price. A caller that names no amount for cash is not withholding a
+        // judgement — there is none to make — and the consequence of letting it through is out of
+        // all proportion: an unpriced arrival cannot be sealed, an unsealed arrival marks the
+        // drawer's whole position for that currency incomplete, and from then on every payout out
+        // of it books no profit at all. A hand-posted ₺5.000 collection did exactly that, and the
+        // ledger went on stamping each payout with a profit the fiş refused to record.
+        var priced =
+            asset.Kind == ValuableKind.Cash && context.Amount is null
+                ? context with
+                {
+                    UnitPrice = 1m,
+                    Amount = quantity,
+                    Currency = context.Currency ?? asset.Currency,
+                }
+                : context;
+
         return new VaultMovement
         {
             VaultId = vaultId,
@@ -189,15 +205,15 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
             GoldCoinId = asset.GoldCoinId,
             Quantity = SignOf(movementType, direction) * quantity,
             MovementType = movementType,
-            SourceKind = context.SourceKind,
-            SourceId = context.SourceId,
-            UnitPrice = context.UnitPrice,
-            Amount = context.Amount,
-            ValuationCurrency = context.Currency,
-            Description = context.Description,
-            OccurredAt = context.OccurredAt,
-            ActorId = context.ActorId,
-            ActorFullName = context.ActorFullName,
+            SourceKind = priced.SourceKind,
+            SourceId = priced.SourceId,
+            UnitPrice = priced.UnitPrice,
+            Amount = priced.Amount,
+            ValuationCurrency = priced.Currency,
+            Description = priced.Description,
+            OccurredAt = priced.OccurredAt,
+            ActorId = priced.ActorId,
+            ActorFullName = priced.ActorFullName,
         };
     }
 
