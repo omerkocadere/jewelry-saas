@@ -18,6 +18,10 @@
   -->
   <app-filter-panel>
     <form [formRoot]="filterForm" class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <!-- No placeholder on this one. `variant="on"` prints the label inside the field until
+           something is chosen, and a placeholder prints in the same place — "Tüm kıymetler" and
+           "Kıymet" were rendering on top of each other as an unreadable smear. The other three
+           controls here never carried one. -->
       <p-floatlabel variant="on">
         <p-select
           inputId="movementAsset"
@@ -26,7 +30,6 @@
           optionLabel="label"
           optionValue="value"
           [showClear]="true"
-          [placeholder]="t('vaultMovements.filter.allAssets')"
           fluid
         />
         <label for="movementAsset">{{ t('vaultMovements.filter.asset') }}</label>
