@@ -1,7 +1,9 @@
 <div class="mx-auto flex max-w-3xl flex-col gap-4 pb-24">
+  <!-- History first: a transfer is opened from its own list and from the drawer row it moved. -->
   <app-page-header
     [title]="t('vaultTransfer.detailTitle')"
     [backTo]="['/my-vault/transfers']"
+    preferHistory
   />
 
   @if (isLoading()) {

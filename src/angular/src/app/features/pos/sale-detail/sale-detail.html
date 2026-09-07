@@ -11,10 +11,13 @@
        while it has failed, which is exactly when it is needed most — and now it costs no row: the
        arrow rides at the head of the title. The number replaces the screen's name the moment it
        arrives; the actions wait for the fiş, since there is nothing to print or send before it. -->
+  <!-- History first: a fiş is opened from the list, from the drawer row it moved, and from a
+       customer's ledger entry. Only the first of those wants /sales back. -->
   <app-page-header
     [title]="sale()?.documentNo ?? t('sale.detailTitle')"
     [subtitle]="headerSubtitle()"
     [backTo]="['/sales']"
+    preferHistory
   >
     <ng-template #actions>
       @if (sale()) {
