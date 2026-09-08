@@ -161,7 +161,9 @@ sonra `sale-detail`'de görünüyor. Kuyumcu fişinin hangi kurla mühürlenece�
 Son bilinen: ₺7.000,00 · 31.08 23:55
 ```
 
-- Alan boş açılmaz; son bilinen rakam **öneri** olarak gelir, körlemesine yazılmasın diye
+- **Alan boş açılır, son bilinen rakam onun altında okunaklı olarak durur.** İlk yazdığım şey bunun tersiydi — kutuya doldurulsun, kuyumcu onaylasın demiştim. Yanlıştı, ve gerekçesi bu
+  belgenin kendi cümlesinde: *"onaylanmış bayat rakam ile sessizce kullanılmış bayat rakam arasındaki fark"*. Dolu bir kutuyu geçmek onaylamak değil, arasına bir dokunuş girmiş sessizce kullanmaktır.
+  Kesici gerekçe ise şu: rakam kutuda gelirse sapma **yapı gereği** hep %0 olur ve aşağıdaki uyarı ölü koda döner — yani ön doldurma, tek gerçek emniyet ağını kapatırdı. Amaç (körlemesine yazılmasın) rakamı **okunaklı** yaparak karşılanır, kutuya koyarak değil.
 - Girilen rakam son bilinenden çok saparsa **uyarır, engellemez** — kapatmamak şart
 - Fişte birden çok para birimi varsa her biri için bir satır
 - Alan dolana kadar `Fişi tamamla` pasif. Bu alışverişi kapatmak değil, gereken tek rakamı istemek
