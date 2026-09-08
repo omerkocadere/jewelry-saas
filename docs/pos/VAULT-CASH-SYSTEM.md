@@ -156,7 +156,19 @@ could not tell "look one up" from "the original had none", and the second silent
 gain on a transaction that, once cancelled, never took a position.
 
 Null when the movement has no `Amount` or no `ValuationCurrency`, and for any currency the feed carries
-no pair for.
+no pair for — **on the way out only. Nothing enters a drawer uncosted:** an arrival that cannot be
+sealed fails the command (`VaultErrors.ArrivalNotCosted`) rather than being written, because one such
+row makes `CarryingUnitCost` refuse for that valuable for good and nothing rewrites a sealed movement
+afterwards. A transfer is exempt because the replay skips both its legs, and a carried seal is exempt
+or a fiş written before this rule could never be cancelled.
+
+**One reader decides what rate a write is sealed at** — `PureGoldRates`, scoped to the request, so a
+fiş and the drawer movements it writes cannot carry different figures. The feed outranks everything
+while it can answer inside its freshness window; a rate a person typed is used only in its silence and
+is stamped `PureGoldRateSource.Entered`, because a hand-entered figure that reads like the feed's is a
+profit column nobody can audit. **A rate outside the window may be shown and never priced:**
+`GetLastKnownMetalGramRateAsync` exists for the screen to offer a suggestion with its age, and no write
+path may read it.
 
 ---
 
@@ -166,7 +178,7 @@ no pair for.
 `VaultPosting` advances it as it writes each movement — the drawer's cost has a live row the way its
 quantity always did — and `VaultPositionMath.Replay` is the fold of the same `Apply` step, used to
 rebuild or verify a row rather than to answer a read. `VaultCostBasis` is the separate thing: what a
-human declared, append-only. Four rules decide every figure:
+human declared, append-only. Five rules decide every figure:
 
 - **Per tenant, never per drawer.** Carrying metal from the depo to the çekmece is not trade, so
   `TransferIn`/`TransferOut` leave the replay and the basis is held across every drawer. Per drawer,
@@ -183,15 +195,22 @@ human declared, append-only. Four rules decide every figure:
 - **The first anchor books nothing.** Declaring what the shop already holds is an opening balance;
   every later one books the difference as realised, signed. Absorbing it instead would let a good month
   be erased by typing a bigger number, and nothing downstream would disagree.
+- **A count is not a trade.** It changes how many there are, never what one cost, so a surplus enters
+  at the drawer's own average and a shortage leaves at it — neither needs a rate, both halves being in
+  has already. A surplus entering at nothing would book found metal as profit and let a shop
+  manufacture a good month by recording badly; a shortage fetches nothing, so it books the loss.
 - **Metal in transit still counts as held.** A pending transfer is in no drawer's contents by design,
   but the shop owns it; leaving it out would contradict the first rule and — because the replay skips
   both transfer legs — would make every row report itself unreconciled for as long as somebody was
   walking between two counters.
 
 An anchor is append-only — superseding one is how a period closes, and the history is the only thing
-that explains where a period's profit went. The position is reconciled against the drawers' own
-balances and reports the disagreement rather than a figure nobody can check; `VaultPositionSeeder`
-rebuilds one that has drifted, and seeds a tenant that traded before the row existed.
+that explains where a period's profit went. **Declaring one moves the live position to it**, unsealed
+count included — the repair the position screen offers a jeweler looking at a dash. The position is
+reconciled
+against the drawers' own balances and reports the disagreement rather than a figure nobody can check;
+`VaultPositionSeeder` is for a tenant that has no rows at all, not the route by which a declaration
+takes effect.
 
 **What the shop earned is not on the position.** A movement carries its own
 `RealizedProfitPureGold` — what the drawer gave up less what it got, read in the direction of travel —
