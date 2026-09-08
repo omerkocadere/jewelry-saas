@@ -16,6 +16,7 @@
   Bir şeyin etrafından dolaşmak — bozuk bir dosyaya hizadan yazmak, parametre listesini uzatmak —
   yamadır ve reddedilir.
 - **Kod içindeki her yorum ve docblock İNGİLİZCE yazılır.** Repo geneli böyle. Alan terimleri (`fiş`, `kâr`, `has`, `milyem`, `₺`) İngilizce cümlenin içinde aynen kullanılır — çevrilmezler.
+- **Commit mesajları da İNGİLİZCE.** Konu satırı ve gövde. Alan terimleri aynı kuralla İngilizce cümlenin içinde kalır.
 - **Mobile-first, 375 px önce.** Her ekran `375×667` tarayıcıda doğrulanır; `scrollWidth === clientWidth`.
 - **Angular 22 / PrimeNG 22.** `changeDetection: OnPush` **yazılmaz** — v22'de varsayılan.
 - **i18n altı dosya, hiçbiri opsiyonel değil:** `Api/Resources/Localization/AppTranslations.{tr,en,de}.json` ve `angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`.
@@ -863,7 +864,7 @@ Beklenen: `metalGramRateDto.ts` içinde `lastKnown` ve `lastKnownAsOf`; komut mo
 
 ```bash
 git add src/angular/src/app/core/api
-git commit -m "chore(api): istemci yeniden üretildi"
+git commit -m "chore(api): regenerate the client"
 ```
 
 ---
@@ -1002,7 +1003,7 @@ Beklenen: 5 test geçer.
 
 ```bash
 git add src/angular
-git commit -m "feat(shared): işlem kuru — besleme sustuğunda soran, konuşurken gösteren"
+git commit -m "feat(shared): the transaction rate asks when the feed is silent, shows when it is not"
 ```
 
 ---
@@ -1056,7 +1057,7 @@ Beklenen: yeni uyarı yok, build başarılı.
 
 ```bash
 git add src/angular
-git commit -m "feat(pos,vaults,cari): üç ekran da kuru gösterir, sustuğunda sorar"
+git commit -m "feat(pos,vaults,cari): all three counters show the rate, and ask for it in silence"
 ```
 
 ---
@@ -1100,7 +1101,7 @@ cd src/angular && npm run lint && npm run build && npm test
 
 ```bash
 git add -A
-git commit -m "docs(pos): besleme kesikken satış — referanslar"
+git commit -m "docs(pos): trade during a feed outage"
 ```
 
 ---
