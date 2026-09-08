@@ -1,7 +1,6 @@
 import {
   Component,
   computed,
-  DOCUMENT,
   effect,
   inject,
   input,
@@ -9,20 +8,19 @@ import {
   model,
   untracked,
 } from '@angular/core';
-import { outputFromObservable, rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { outputFromObservable, rxResource, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type { DisplayCurrency, GetMetalGramRateParams, MetalGramRateDto } from '@core/api/models';
 import { SettlementUnit } from '@core/api/models';
 import { injectT, LanguageManager } from '@core/i18n';
+import { injectVisibleTick } from '@core/utils/refresh-tick';
 import { formatRelativeTime, injectMinuteTick } from '@core/utils/relative-time';
 import { valueOr } from '@core/utils/resource-value';
 import { formatMoney, SettlementPipe } from '@shared/money';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
-import { EMPTY, fromEvent, interval } from 'rxjs';
-import { map, scan, startWith, switchMap } from 'rxjs/operators';
 
 /** How far a typed rate may drift from the last known one before the counter is asked to confirm it. */
 export const DEVIATION_WARNING_PERCENT = 10;
@@ -35,6 +33,10 @@ export const DEVIATION_WARNING_PERCENT = 10;
  * afterwards — and the design's stated recovery ("reddedilir, ekran uyarır, tek tekrar") does not
  * exist, because the retry meets the identical screen with no field on it.</p>
  *
+ * <p>Exported because `PosScreen` polls the same feed for its residual preview and has to do it on
+ * the same beat: the figure the seller reads out loud and the figure the write is sealed at have to
+ * move together, and two cadences would be two answers again.</p>
+ *
  * <p><b>A minute, read against a fifteen-minute window.</b> Production seals at
  * `ExchangeRateOptions.MaxRateAgeMinutes` = 15, so the screen is at worst a minute behind the
  * server's own verdict — the counter learns the feed has gone quiet while the customer is still
@@ -44,7 +46,7 @@ export const DEVIATION_WARNING_PERCENT = 10;
  * for five seconds, so the cost is one cheap request a minute per open tab, and none behind a hidden
  * one.</p>
  */
-const RATE_REFRESH_MS = 60_000;
+export const RATE_REFRESH_MS = 60_000;
 
 /**
  * Whether the transaction rate has to come from the counter's own hand rather than the feed.
@@ -114,8 +116,6 @@ export function deviationPercent(lastKnown: number | null, entered: number): num
 export class PureGoldRate {
   private readonly exchangeRates = inject(ExchangeRatesService);
   private readonly language = inject(LanguageManager);
-  // The token rather than the global, to stay SSR-safe like every other document reader here.
-  private readonly document = inject(DOCUMENT);
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
@@ -145,26 +145,8 @@ export class PureGoldRate {
   /** Keeps "Son bilinen: … dakika önce" counting forward while this sits open through a sale. */
   private readonly tick = injectMinuteTick();
 
-  /**
-   * Ticks while the tab is in front, and stops entirely while it is behind.
-   *
-   * <p>The shape `valuable-quote` already uses for a dialog that is not on screen: a `switchMap`ped
-   * interval that is torn down rather than left running for the lifetime of a POS tab somebody left
-   * open overnight. See {@link RATE_REFRESH_MS} for the cadence and why.</p>
-   */
-  private readonly refreshTick = toSignal(
-    fromEvent(this.document, 'visibilitychange').pipe(
-      startWith(null),
-      map(() => this.document.visibilityState === 'visible'),
-      // `startWith(0)` inside the switchMap: coming back to a tab that sat hidden asks again at
-      // once, which is precisely when the answer is most likely to have changed.
-      switchMap((visible) => (visible ? interval(RATE_REFRESH_MS).pipe(startWith(0)) : EMPTY)),
-      // Outside it, so a restart continues the count rather than emitting 0 again — signals compare
-      // with `Object.is`, and a repeated 0 is not a change, so that refresh would be dropped.
-      scan((n) => n + 1, 0),
-    ),
-    { initialValue: 0 },
-  );
+  /** See {@link RATE_REFRESH_MS} for the cadence and why, and `injectVisibleTick` for the shape. */
+  private readonly refreshTick = injectVisibleTick(RATE_REFRESH_MS);
 
   private readonly quote = rxResource({
     params: (): GetMetalGramRateParams => ({
@@ -183,11 +165,19 @@ export class PureGoldRate {
   private readonly quoted = valueOr(this.quote, null);
 
   /**
-   * Whether the <b>first</b> answer is still in flight. A background refresh is not loading: the
-   * screen already has an answer to show, and letting `reload()` count here would flash
-   * "Kur alınıyor…" over the read-out once a minute for as long as a fiş is open.
+   * Whether the <b>first</b> answer for this currency is still in flight. Angular draws that line
+   * itself: `status()` is `'loading'` only while `extRequest.reload === 0`, which is a fresh request
+   * — a first mount or a currency switch — and `'reloading'` for every `reload()` after it.
+   *
+   * <p><b>Not `isLoading() && !hasValue()`.</b> That reads correctly for a refresh over a resolved
+   * answer and wrongly for a refresh over a <i>failed</i> one: reloading from `'error'` is allowed,
+   * `isLoading()` covers `'reloading'`, and `hasValue()` stays false while the error stands — so both
+   * terms were true and the template flipped out of `needsInput` into "Kur alınıyor…" for the length
+   * of every failed request. That tears the `<p-inputnumber>` out of the DOM once a minute, taking
+   * focus and the phone's keyboard with it, mid-sale, on the one screen this exists for. The typed
+   * figure survived in the model; the interruption is the defect.</p>
    */
-  protected readonly isLoading = computed(() => this.quote.isLoading() && !this.quote.hasValue());
+  protected readonly isLoading = computed(() => this.quote.status() === 'loading');
 
   /**
    * The feed's own figure once it has genuinely answered — `null` otherwise. The read-out renders

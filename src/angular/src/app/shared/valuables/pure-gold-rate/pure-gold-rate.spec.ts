@@ -6,9 +6,9 @@ import { LanguageManager } from '@core/i18n';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { formatMoney } from '@shared/money';
 import { providePrimeNG } from 'primeng/config';
-import { BehaviorSubject, NEVER, of, type Observable } from 'rxjs';
-import { describe, expect, it } from 'vitest';
-import { deviationPercent, needsEntry, PureGoldRate } from './pure-gold-rate';
+import { BehaviorSubject, NEVER, of, switchMap, throwError, timer, type Observable } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
+import { deviationPercent, needsEntry, PureGoldRate, RATE_REFRESH_MS } from './pure-gold-rate';
 
 describe('pure gold rate', () => {
   it('is a display while the feed can answer', () => {
@@ -248,6 +248,67 @@ describe('PureGoldRate — what the parent is told about its submit gate', () =>
     await fixture.whenStable();
 
     expect(fixture.componentInstance.satisfied()).toBe(true);
+  });
+});
+
+/** Everything the component has drawn, for the "is the field still there" assertions. */
+function textOf(fixture: ComponentFixture<HostComponent>): string {
+  return (fixture.nativeElement as HTMLElement).textContent ?? '';
+}
+
+describe('PureGoldRate — a refresh over a failed request keeps the field on screen', () => {
+  // The one state `isLoading() && !hasValue()` got wrong. Reloading from 'error' is allowed,
+  // `isLoading()` covers 'reloading', and `hasValue()` stays false while the error stands — so both
+  // terms were true and the template flipped out of the input state into "Kur alınıyor…" for the
+  // length of every failed request, tearing the <p-inputnumber> out of the DOM once a minute and
+  // taking focus and the phone's keyboard with it. `status() === 'loading'` is the distinction
+  // Angular already draws: a fresh request, never a reload.
+  it('keeps the input mounted while a failing feed is retried', async () => {
+    // The request has to take *time* to fail, or there is no window to assert in: a synchronously
+    // erroring stream is back in 'error' within one microtask, and the flash this pins lasts exactly
+    // as long as a real request to an unreachable feed does.
+    const ROUND_TRIP_MS = 200;
+    const unreachable = timer(ROUND_TRIP_MS).pipe(
+      switchMap(() => throwError(() => new Error('the feed is unreachable'))),
+    );
+
+    vi.useFakeTimers();
+
+    try {
+      await configure(unreachable);
+
+      const fixture = TestBed.createComponent(HostComponent);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(ROUND_TRIP_MS);
+      fixture.detectChanges();
+
+      // A failed first load already asks for the figure — the counter types one and carries on.
+      const input = () => (fixture.nativeElement as HTMLElement).querySelector('#pureGoldRateRate');
+      expect(textOf(fixture)).toContain('rate.feedDown');
+      expect(input()).not.toBeNull();
+
+      fixture.componentInstance.enteredRate.set(7100);
+      fixture.detectChanges();
+
+      // One refresh later: the retry is in flight and the feed is still down. The resource is
+      // 'reloading' with no value — the state the old `isLoading() && !hasValue()` read as "loading".
+      await vi.advanceTimersByTimeAsync(RATE_REFRESH_MS);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).not.toContain('rate.loading');
+      expect(textOf(fixture)).toContain('rate.feedDown');
+      expect(input()).not.toBeNull();
+      expect(fixture.componentInstance.enteredRate()).toBe(7100);
+
+      // And it is still there once the retry has failed too.
+      await vi.advanceTimersByTimeAsync(ROUND_TRIP_MS);
+      fixture.detectChanges();
+
+      expect(input()).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

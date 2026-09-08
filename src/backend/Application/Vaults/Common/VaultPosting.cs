@@ -43,11 +43,20 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
     /// <para><b>Decimals, deliberately, and not the rows they came from.</b>
     /// <c>ExecuteInTransactionAsync</c> clears the change tracker before each attempt, so anything
     /// held here that was an <i>entity</i> would come back detached on a replay — and a detached row
-    /// answers reads normally while silently persisting nothing. These are figures read from a
-    /// database state a rolled-back attempt has restored exactly, so a replay recomputes them to the
-    /// same numbers. The position rows themselves are asked of <see cref="VaultPositions.ForAsync"/>
-    /// every time for precisely that reason: its <c>Local</c>-first lookup is the change tracker's own
-    /// cache, and the change tracker is what the replay clears.</para>
+    /// answers reads normally while silently persisting nothing. A number cannot detach, so the worst
+    /// a replay does to this cache is keep it. The position rows themselves are asked of
+    /// <see cref="VaultPositions.ForAsync"/> every time for precisely that reason: its
+    /// <c>Local</c>-first lookup is the change tracker's own cache, and the change tracker is what
+    /// the replay clears.</para>
+    ///
+    /// <para><b>What a replay does keep, honestly stated.</b> These figures are <i>not</i> re-read on
+    /// a retry. Our own rolled-back attempt restores the rows they describe, so against that alone
+    /// they are still right; a <i>concurrent</i> commit landing between the two attempts would not be
+    /// seen, and the second attempt would advance a freshly-read position while measuring against an
+    /// average from before that commit. Bounded by the retry window, off by whatever that commit
+    /// moved, and traded against the invariant above — clearing it would let the lines of one fiş be
+    /// measured from different moments, which is the failure this cache exists to prevent and the
+    /// commoner of the two by far.</para>
     /// </remarks>
     private readonly Dictionary<ValuableRef, decimal?> _carrying = [];
 

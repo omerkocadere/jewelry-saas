@@ -60,11 +60,18 @@ public static class VaultErrors
 
     /// <summary>Something reached the drawer that nothing could put a cost on.</summary>
     /// <remarks>
-    /// <b>Refusing is the lenient option.</b> Letting it through costs that valuable every profit
-    /// figure the shop will ever quote on it - <c>CarryingUnitCost</c> answers nothing while one
-    /// uncosted arrival stands, and nothing rewrites a sealed movement afterwards. The commonest cause
-    /// is a rate the feed could not supply inside <c>MaxRateAgeMinutes</c>; the cure is that window,
-    /// not a figure invented here.
+    /// <para><b>Refusing is the lenient option.</b> Letting it through costs that valuable every
+    /// profit figure the shop will ever quote on it - <c>CarryingUnitCost</c> answers nothing while
+    /// one uncosted arrival stands, and nothing rewrites a sealed movement afterwards.</para>
+    ///
+    /// <para><b>Two callers, two cures, and the message names both.</b> The commonest is a rate the
+    /// feed could not supply inside <c>MaxRateAgeMinutes</c>, and the cure is the has gram rate field
+    /// the three writing screens put on screen the moment the feed goes silent. The other is a count
+    /// surplus against a position whose own average is unknown (<c>VaultPosting.ApplyAsync</c> ->
+    /// <c>VaultMovement.Adjust(null)</c>) - and the count screen has no rate field, because a count
+    /// needs no rate: both its halves are already in has. Its cure is <c>ResetVaultCostBasis</c>,
+    /// reached from Kasa Pozisyonu. A message naming only the rate sends that jeweler looking for a
+    /// box that is not there.</para>
     /// </remarks>
     public static readonly Error ArrivalNotCosted = Error.Conflict(
         "Vault.ArrivalNotCosted",

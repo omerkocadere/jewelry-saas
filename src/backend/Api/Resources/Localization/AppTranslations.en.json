@@ -502,7 +502,7 @@
   "Vault.NotAssigned": "You are not assigned to this vault.",
   "Vault.Inactive": "This vault is closed and takes no new movements.",
   "Vault.InsufficientQuantity": "The vault does not hold enough of this valuable.",
-  "Vault.ArrivalNotCosted": "What this valuable enters the vault at could not be established. Type the current rate into the has gram rate field on screen and save again.",
+  "Vault.ArrivalNotCosted": "What this valuable enters the vault at could not be established. Type the current rate into the has gram rate field if the screen offers one; on a count surplus it means the vault's own average is unknown — update the entry value on the Vault Position screen.",
   "Vault.CurrencyNotPriceable": "There is no has gram rate for this currency, so it cannot enter a vault. Choose a different currency.",
   "Vault.Conflict.BalanceChanged": "The vault balance was changed by another operation. Please reload and try again.",
   "Vault.MovementTypeNotRecordable": "A {0} movement comes from a document and cannot be recorded by hand.",

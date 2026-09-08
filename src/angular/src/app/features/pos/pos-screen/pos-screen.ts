@@ -4,9 +4,11 @@ import {
   afterRenderEffect,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
   LOCALE_ID,
 } from '@angular/core';
@@ -33,6 +35,7 @@ import type {
   VaultSummaryDto,
 } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
+import { injectVisibleTick } from '@core/utils/refresh-tick';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
@@ -51,7 +54,7 @@ import {
   kindTone,
   ValuableNamer,
 } from '@shared/valuables/valuable';
-import { PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
+import { PureGoldRate, RATE_REFRESH_MS } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { FormsModule } from '@angular/forms';
@@ -347,6 +350,13 @@ export class PosScreen {
   protected readonly barHeight = signal(0);
 
   constructor() {
+    // See `residualRateTick`. Reads only the tick; everything it does is `untracked`, so a reload
+    // that resolves into a new value can never re-arm this.
+    effect(() => {
+      this.residualRateTick();
+      untracked(() => this.gramRate.reload());
+    });
+
     // ResizeObserver, not a signal read per row: the bar's height depends on which of several
     // independent conditions are showing (customer picked vs. search box, settled vs. not, a
     // credit warning, "needs customer"), and tracking each one here would silently drift the moment
@@ -609,6 +619,22 @@ export class PosScreen {
   });
 
   /**
+   * Re-asks {@link gramRate} on the same beat the rate control re-asks its own feed.
+   *
+   * <p>Without it the preview short-circuits on a figure fetched when the residual register was
+   * picked and never refreshed: the feed goes quiet, `fed > 0` still holds against the stale number,
+   * and the screen says one "kalan ≈ X gram" out loud while the server seals at the rate the counter
+   * typed. Two answers to one question, which is the disease this whole branch removes — the refresh
+   * reached the control and not its sibling here.</p>
+   *
+   * <p>`reload()`, not a changed `params` object, for the reason `PureGoldRate` gives: a new request
+   * drops the resolved stream, so the gram figure would blank out of the strip every minute. It is a
+   * documented no-op while the resource is idle, which is what a fiş with no metal residual leaves
+   * it — no request goes out until a register is actually picked.</p>
+   */
+  private readonly residualRateTick = injectVisibleTick(RATE_REFRESH_MS);
+
+  /**
    * The rate the residual will actually be converted at, resolved in the same order the server
    * resolves it: the feed while it can speak, and only in its silence the figure the counter typed.
    *
@@ -617,7 +643,9 @@ export class PosScreen {
    * screen does about that. Growing that control to two rates is a different job: silver is a
    * separate instrument with its own pair, and the counter has nowhere to type one.</p>
    *
-   * <p>`null` when the residual is not carried in metal at all, which needs no rate.</p>
+   * <p>`null` when the residual is not carried in metal at all, which needs no rate — and `null`
+   * rather than a typed zero, which `fineGramsOf` would divide by. `[min]="0.01"` on the input is a
+   * courtesy, not a guarantee: the same guard the feed half carries belongs on both halves.</p>
    */
   private readonly residualRate = computed(() => {
     const unit = this.draft.currentAccountUnit();
@@ -626,7 +654,10 @@ export class PosScreen {
     const fed = this.gramRate.hasValue() ? this.gramRate.value().gramRate : null;
     if (fed !== null && fed > 0) return fed;
 
-    return unit === 'PureGoldGram' ? this.enteredPureGoldRate() : null;
+    if (unit !== 'PureGoldGram') return null;
+
+    const entered = this.enteredPureGoldRate();
+    return entered !== null && entered > 0 ? entered : null;
   });
 
   /**
@@ -659,7 +690,8 @@ export class PosScreen {
    * exists to remove.</p>
    */
   protected readonly residualUnpriceable = computed(() => {
-    if (this.draft.isSettled() || this.draft.currentAccountUnit() !== 'PureSilverGram') return false;
+    if (this.draft.isSettled() || this.draft.currentAccountUnit() !== 'PureSilverGram')
+      return false;
 
     return this.residualRate() === null;
   });
