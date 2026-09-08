@@ -4,6 +4,7 @@
   [busy]="entryForm().submitting()"
   submitFor="entryForm"
   [submitLabel]="t('currentAccount.post')"
+  [submitDisabled]="!rateSatisfied()"
   width="max-w-lg"
 >
   <form id="entryForm" [formRoot]="entryForm" class="mt-2 flex flex-col gap-4">

@@ -152,15 +152,19 @@ export class SaleDraft {
   /**
    * Whether the basket may be completed.
    *
-   * Mirrors the two refusals the backend would give, so the seller is stopped by a disabled button
+   * Mirrors two of the refusals the backend would give, so the seller is stopped by a disabled button
    * rather than by a red toast after the tap: a document needs a drawer and something on it, and one
    * that does not settle needs a customer.
+   *
+   * <p><b>Not the third one.</b> `PosScreen.canComplete` wraps this with a further check — the
+   * has-gram rate must be present — because that refusal belongs to the screen, not the draft: the
+   * rate is a `PosScreen`-owned signal (`pureGoldRate`), not a fact about the basket itself. Read
+   * `draft.canComplete()` directly and the rate check is silently skipped; `PosScreen` is the one
+   * that must be asked.</p>
    */
   readonly canComplete = computed(
     () =>
-      this.vaultId() !== null &&
-      !this.isEmpty() &&
-      (this.isSettled() || this.customer() !== null),
+      this.vaultId() !== null && !this.isEmpty() && (this.isSettled() || this.customer() !== null),
   );
 
   addItem(item: DraftItem): void {
@@ -393,7 +397,9 @@ export function lineTotalOf(
   quantity: number | null,
   price: number | null,
 ): number {
-  return quantity !== null && price !== null && quantity > 0 ? priceLine(basis, quantity, price).amount : 0;
+  return quantity !== null && price !== null && quantity > 0
+    ? priceLine(basis, quantity, price).amount
+    : 0;
 }
 
 /**

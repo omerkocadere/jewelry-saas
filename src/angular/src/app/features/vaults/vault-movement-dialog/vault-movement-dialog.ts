@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { form, maxLength, min } from '@angular/forms/signals';
 import type {
+  DisplayCurrency,
   Karat,
   RecordVaultMovementCommand,
   SettlementUnit,
@@ -118,33 +119,77 @@ export class VaultMovementDialog {
   protected readonly kind = computed(() => this.draft().kind);
 
   /**
-   * Whether this movement has to say what the valuable cost.
+   * Whether this movement has to say what the valuable <i>cost</i>.
    *
    * <p><b>Something that is not money, arriving.</b> Money's quantity <i>is</i> its value, so asking
    * would be asking the counter to retype a figure it has already given — the drawer fills it in.
-   * Something leaving is relieved at an average the drawer already holds, in has, and needs no figure
-   * at all; asking there would invite a second opinion on a cost the shop has already settled, which
-   * is the one thing this whole design removes.</p>
+   * Something leaving is relieved at an average the drawer already holds, in has, and needs no
+   * <i>value</i> typed in; asking there would invite a second opinion on a cost the shop has already
+   * settled, which is the one thing this whole design removes.</p>
    *
    * <p>What is left is the single case where only a person knows the answer and the ledger has
-   * nothing to derive it from.</p>
+   * nothing to derive it from. <b>This is a question about a value, not about a rate</b> — a cash
+   * movement of any kind still needs the has-gram rate to seal what it fetched or what it cost in
+   * has, even on a departure this never asks about. See `needsRate`.</p>
    */
   protected readonly needsValue = computed(
     () => this.kind() !== 'Cash' && ARRIVALS.includes(this.draft().movementType),
   );
 
   /**
-   * The has-gram rate this arrival will be sealed at — a quiet read-out while the feed answers, a
+   * Whether this movement will be sealed at a has-gram rate at all — true exactly when it has a
+   * `ValuationCurrency`.
+   *
+   * <p><b>Cash always prices itself</b> — `VaultMovement.Create` gives every cash movement a
+   * `ValuationCurrency` of its own currency, regardless of direction, so a cash `Deposit` (the
+   * dialog's own default draft) and a cash `Withdrawal`/`Expense` alike need the rate. A non-cash
+   * arrival gets a `ValuationCurrency` the moment `needsValue()` is answered — the shop's own
+   * currency, the same one `unitValue` is typed in. A non-cash departure has neither: see
+   * `needsValue`'s own docblock for why it asks for no figure, cost or rate, at all.</p>
+   */
+  protected readonly needsRate = computed(() => this.kind() === 'Cash' || this.needsValue());
+
+  /**
+   * The rate's own currency, narrowed to what `PureGoldRate`'s feed can actually quote — `null` when
+   * `needsRate()` is false, or when the movement's own currency is one `DisplayCurrency` does not
+   * cover (sterling; a metal-priced cash movement does not exist, so that is the only case here).
+   *
+   * <p>Cash is valued in its own currency (`draft().currency`); a non-cash arrival is valued in the
+   * shop's preferred currency (`this.currency()`) — the same two expressions the command itself uses
+   * for `valuationCurrency` below.</p>
+   */
+  protected readonly rateCurrency = computed<DisplayCurrency | null>(() => {
+    if (!this.needsRate()) return null;
+
+    const unit = this.kind() === 'Cash' ? this.draft().currency : this.currency();
+    return unit === 'TRY' || unit === 'USD' || unit === 'EUR' ? unit : null;
+  });
+
+  /** Whether `<app-pure-gold-rate>` is actually on screen right now — what `rateSatisfied` gates on. */
+  protected readonly showsRate = computed(() => this.rateCurrency() !== null);
+
+  /**
+   * The has-gram rate this movement will be sealed at — a quiet read-out while the feed answers, a
    * required field the instant it goes silent. See `PureGoldRate`.
    *
    * <p>Reset on every open, the same way `draft` is: this dialog's component instance outlives any
-   * one movement, and a rate typed for the last arrival must never carry forward and look like a
-   * fresh answer for this one.</p>
+   * one movement, and a rate typed for the last one must never carry forward and look like a fresh
+   * answer for this one.</p>
    */
   protected readonly pureGoldRate = linkedSignal({
     source: this.visible,
     computation: () => null as number | null,
   });
+
+  /**
+   * Whether the rate question, if this movement even asks one, has been answered — true with nothing
+   * to answer at all. Mirrors the same refusal the backend would give (`ArrivalNotCosted`, or a
+   * departure that silently books no realized kâr), so the seller is stopped by a disabled Kaydet
+   * rather than a 409 whose message says to wait for the rate to come back.
+   */
+  protected readonly rateSatisfied = computed(() =>
+    this.showsRate() ? this.pureGoldRate() !== null : true,
+  );
 
   /**
    * Per gram for anything weighed, per piece for sarrafiye — the same unit the quantity box above it

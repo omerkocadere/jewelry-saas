@@ -119,6 +119,11 @@ export class CollectionDialog {
     return unit === 'TRY' || unit === 'USD' || unit === 'EUR' ? unit : null;
   });
 
+  /** Whether `<app-pure-gold-rate>` is actually on screen right now — what `rateSatisfied` gates on. */
+  protected readonly showsRate = computed(
+    () => this.canNameVault() && this.rateCurrency() !== null,
+  );
+
   /**
    * The has-gram rate this entry will be sealed at, when it names a drawer — a quiet read-out while
    * the feed answers, a required field the instant it goes silent. See `PureGoldRate`.
@@ -130,6 +135,20 @@ export class CollectionDialog {
     source: this.visible,
     computation: () => null as number | null,
   });
+
+  /**
+   * Whether the rate question, if this entry even asks one, has been answered — true with nothing to
+   * answer at all. A correction, a metal unit, or sterling never mounts the rate field, and none of
+   * those may become permanently unsubmittable for a question they were never asked.
+   *
+   * <p>Nothing here refuses on its own the way the vault dialog's `ArrivalNotCosted` does — a
+   * collection posted with the feed down and no vault named simply succeeds and books no realized
+   * kâr, silently, forever. Gating Kaydet the same way the vault dialog and POS do is what stops that
+   * before the toast says "success".</p>
+   */
+  protected readonly rateSatisfied = computed(() =>
+    this.showsRate() ? this.pureGoldRate() !== null : true,
+  );
 
   private readonly vaultOptions = rxResource({
     // Only once the dialog opens: a drawer list fetched behind a closed dialog is a request per

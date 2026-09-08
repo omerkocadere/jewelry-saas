@@ -4,6 +4,7 @@
   [busy]="movementForm().submitting()"
   submitFor="vaultMovementForm"
   [submitLabel]="t('vault.record')"
+  [submitDisabled]="!rateSatisfied()"
   width="max-w-lg"
 >
   <form id="vaultMovementForm" [formRoot]="movementForm" class="mt-2 flex flex-col gap-4">
@@ -100,13 +101,20 @@
         </div>
 
         <p class="text-muted-color text-sm">{{ t('vault.valueHint') }}</p>
-
-        <app-pure-gold-rate
-          [currency]="currency()"
-          [(rate)]="pureGoldRate"
-          idPrefix="movementPureGoldRate"
-        />
       </div>
+    }
+
+    <!-- Hoisted out of the value block above, not nested in it: a cash movement never renders that
+         block at all (money's quantity is its own value — see `needsValue`) but still prices itself
+         and so still needs this. Sits right after the question of what the movement is worth, or of
+         whether it asks that question at all — it is part of the movement, not an appendix to the
+         cost field. See `needsRate`. -->
+    @if (rateCurrency(); as currency) {
+      <app-pure-gold-rate
+        [currency]="currency"
+        [(rate)]="pureGoldRate"
+        idPrefix="movementPureGoldRate"
+      />
     }
 
     <div class="flex flex-col gap-2">
