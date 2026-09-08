@@ -62,6 +62,17 @@
       </div>
     </div>
 
+    <!-- The has-gram rate this entry will seal at, once it names a drawer — see `rateCurrency`. Sits
+         beside the amount and unit that decide it, not beside the drawer picker further down, since
+         picking a vault never changes the currency this rate is for. -->
+    @if (canNameVault() && rateCurrency(); as currency) {
+      <app-pure-gold-rate
+        [currency]="currency"
+        [(rate)]="pureGoldRate"
+        idPrefix="collectionPureGoldRate"
+      />
+    }
+
     <!-- Only the two correction types go either way. Everything else has its direction fixed by
          what it is, and asking again would be one more place to get it wrong. -->
     @if (needsDirection()) {

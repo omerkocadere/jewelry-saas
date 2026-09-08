@@ -307,6 +307,16 @@
         </span>
       </div>
 
+      <!-- The has-gram rate this fiş will seal at — a quiet read-out while the feed answers, a
+           required field the instant it goes silent. Every fiş prices at least one line off this
+           rate sooner or later, so it sits right under the number it will seal, not tucked behind
+           the residual-unit choice below. -->
+      <app-pure-gold-rate
+        [currency]="draft.currency()"
+        [(rate)]="pureGoldRate"
+        idPrefix="posSaleRate"
+      />
+
       <!-- Which register the debt is carried in. Offered only when there is one to carry, and beside
          the figure rather than buried in a dialog: it is half of what the two of them just agreed. -->
       @if (!draft.isSettled()) {
@@ -341,7 +351,6 @@
         </div>
       }
 
-
       @if (creditWarning(); as warning) {
         <p class="text-accent-warn text-xs">
           <i class="pi pi-exclamation-triangle mr-1" aria-hidden="true"></i>
@@ -357,7 +366,7 @@
         pButton
         type="button"
         class="w-full"
-        [disabled]="!draft.canComplete() || isCompleting()"
+        [disabled]="!canComplete() || isCompleting()"
         [loading]="isCompleting()"
         (click)="complete()"
       >

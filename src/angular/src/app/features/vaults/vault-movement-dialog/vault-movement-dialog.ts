@@ -24,6 +24,7 @@ import { ToastHelper } from '@core/ui';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
+import { PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
 import { injectQuantityInput, needsCoin, valuableRefOf } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import { injectValuableQuote } from '@shared/valuables/valuable-quote';
@@ -77,6 +78,7 @@ const ARRIVALS: VaultMovementType[] = ['OpeningBalance', 'Deposit'];
     DatePicker,
     FloatLabel,
     InputNumber,
+    PureGoldRate,
     Select,
     SettlementPipe,
     Textarea,
@@ -130,6 +132,19 @@ export class VaultMovementDialog {
   protected readonly needsValue = computed(
     () => this.kind() !== 'Cash' && ARRIVALS.includes(this.draft().movementType),
   );
+
+  /**
+   * The has-gram rate this arrival will be sealed at — a quiet read-out while the feed answers, a
+   * required field the instant it goes silent. See `PureGoldRate`.
+   *
+   * <p>Reset on every open, the same way `draft` is: this dialog's component instance outlives any
+   * one movement, and a rate typed for the last arrival must never carry forward and look like a
+   * fresh answer for this one.</p>
+   */
+  protected readonly pureGoldRate = linkedSignal({
+    source: this.visible,
+    computation: () => null as number | null,
+  });
 
   /**
    * Per gram for anything weighed, per piece for sarrafiye — the same unit the quantity box above it
@@ -219,6 +234,7 @@ export class VaultMovementDialog {
             valuationCurrency: total === null ? null : this.currency(),
             occurredAt: draft.occurredAt.toISOString(),
             description: draft.description || null,
+            pureGoldRate: this.pureGoldRate(),
           };
 
           const failure = await submitToApi(field, (o) =>

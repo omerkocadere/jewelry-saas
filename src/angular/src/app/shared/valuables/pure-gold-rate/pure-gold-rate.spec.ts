@@ -4,6 +4,7 @@ import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.se
 import type { DisplayCurrency, MetalGramRateDto } from '@core/api/models';
 import { LanguageManager } from '@core/i18n';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { formatMoney } from '@shared/money';
 import { providePrimeNG } from 'primeng/config';
 import { NEVER, of, type Observable } from 'rxjs';
 import { describe, expect, it } from 'vitest';
@@ -119,6 +120,27 @@ describe('PureGoldRate — the write path never carries a stale figure', () => {
     });
 
     expect(fixture.componentInstance.rate()).toBeNull();
+  });
+
+  // The display branch renders `feedRate()`, never the two-way `rate` model — a caller may already
+  // be writing a restored draft into `rate` while the feed still answers, and that draft must never
+  // appear under "İşlem kuru" dressed up as the feed's own figure.
+  it('renders the feed while it answers, even after a parent writes over `rate`', async () => {
+    const fixture = await renderResolved({
+      gramRate: 7000,
+      provider: 'Harem',
+      lastKnown: 7000,
+      lastKnownAsOf: null,
+    });
+
+    // The constructor effect tracks only `quoted()` and reads `rate` under `untracked`, so this
+    // write is never seen by the effect and survives.
+    fixture.componentInstance.rate.set(9999);
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(formatMoney(7000, 'en-US', 'TRY'));
+    expect(text).not.toContain(formatMoney(9999, 'en-US', 'TRY'));
   });
 });
 

@@ -51,6 +51,7 @@ import {
   kindTone,
   ValuableNamer,
 } from '@shared/valuables/valuable';
+import { PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { FormsModule } from '@angular/forms';
@@ -139,6 +140,7 @@ interface TenderEdit {
     Message,
     PageHeader,
     ProductLineDialog,
+    PureGoldRate,
     RouterLink,
     Select,
     SelectButton,
@@ -846,6 +848,21 @@ export class PosScreen {
   protected readonly isCompleting = signal(false);
 
   /**
+   * The has-gram rate this fiş will be sealed at — the feed's own figure while it can speak, or
+   * whatever the counter typed the moment it goes silent. `PureGoldRate` owns reading and writing it;
+   * this screen only holds the value and reads it once, at the moment of completion.
+   */
+  protected readonly pureGoldRate = signal<number | null>(null);
+
+  /**
+   * A fiş cannot be sealed without a rate — disabling the button here is not closing the sale, it is
+   * asking for the one figure still missing before the drawer can be trusted.
+   */
+  protected readonly canComplete = computed(
+    () => this.pureGoldRate() !== null && this.draft.canComplete(),
+  );
+
+  /**
    * Sends the fiş, and asks once if the shop would be trading at a loss.
    *
    * <p><b>Asked after the refusal, not before it.</b> Whether a line is under cost is a question only
@@ -855,7 +872,7 @@ export class PosScreen {
    * Staff never see it: the latitude refuses them first, with a different code and no way past.</p>
    */
   protected async complete(acceptLoss = false): Promise<void> {
-    if (!this.draft.canComplete() || this.isCompleting()) return;
+    if (!this.canComplete() || this.isCompleting()) return;
 
     this.isCompleting.set(true);
 
@@ -875,6 +892,12 @@ export class PosScreen {
         items: this.draft.items().map(toItemInput),
         tenders: this.draft.tenders().map(toTenderInput),
         acceptLoss,
+        // One currency, one entry — the document has exactly one, so the list the backend accepts
+        // (built to disambiguate across several) never holds more than the document's own rate.
+        pureGoldRates:
+          this.pureGoldRate() === null
+            ? null
+            : [{ currency: this.draft.currency(), rate: this.pureGoldRate()! }],
       };
 
       const id = await lastValueFrom(this.salesApi.completeSale(command));
