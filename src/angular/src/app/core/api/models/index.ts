@@ -229,6 +229,7 @@ export * from './providerReadingDto';
 export * from './providerStatus';
 export * from './pulseLeaderRowDto';
 export * from './pulseTotalsDto';
+export * from './pureGoldRateInput';
 export * from './purityBreakdownDto';
 export * from './purityDistributionDto';
 export * from './qrScanCodeType';

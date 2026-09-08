@@ -11,4 +11,8 @@ export interface MetalGramRateDto {
   gramRate: number | null;
   /** @nullable */
   provider: string | null;
+  /** @nullable */
+  lastKnown: number | null;
+  /** @nullable */
+  lastKnownAsOf: string | null;
 }

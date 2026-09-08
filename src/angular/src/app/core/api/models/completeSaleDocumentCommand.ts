@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { DisplayCurrency } from './displayCurrency';
+import type { PureGoldRateInput } from './pureGoldRateInput';
 import type { SaleItemInput } from './saleItemInput';
 import type { SaleTenderInput } from './saleTenderInput';
 import type { SettlementUnit } from './settlementUnit';
@@ -23,4 +24,6 @@ export interface CompleteSaleDocumentCommand {
   items: SaleItemInput[];
   tenders: SaleTenderInput[];
   acceptLoss: boolean;
+  /** @nullable */
+  pureGoldRates?: PureGoldRateInput[] | null;
 }
