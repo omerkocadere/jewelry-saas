@@ -106,7 +106,19 @@ public static class VaultPositionMath
                 Quantity = position.Quantity - leaving,
                 PureGoldCost = position.PureGoldCost - relieved,
             },
-            relieved
+            // Reported only while the average covers everything held. With an unpriced arrival in
+            // the position the average is a figure about nothing — which is exactly why
+            // CarryingUnitCost refuses it, and why a fiş asking that question books no drawer
+            // profit. This branch never asked, so the ledger row stamped one anyway: ₺30.000
+            // counted out of such a drawer read +0,405 Has on the movement and 0,000 on the fiş
+            // that produced it. Two answers to one question, and the second "kâr" a jeweler could
+            // never reconcile with the day's.
+            //
+            // The position above still relieves, because the average has to stay stable while it
+            // is wrong: relieving nothing would raise it as the drawer drained, and an average
+            // that climbs while metal leaves is worse than one that is merely understated. What
+            // is withheld here is the report, not the arithmetic.
+            position.UnsealedMovementCount > 0 ? null : relieved
         );
     }
 

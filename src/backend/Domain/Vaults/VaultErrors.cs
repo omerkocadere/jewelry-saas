@@ -58,6 +58,19 @@ public static class VaultErrors
         "The vault does not hold enough of this valuable."
     );
 
+    /// <summary>Something reached the drawer that nothing could put a cost on.</summary>
+    /// <remarks>
+    /// <b>Refusing is the lenient option.</b> Letting it through costs that valuable every profit
+    /// figure the shop will ever quote on it - <c>CarryingUnitCost</c> answers nothing while one
+    /// uncosted arrival stands, and nothing rewrites a sealed movement afterwards. The commonest cause
+    /// is a rate the feed could not supply inside <c>MaxRateAgeMinutes</c>; the cure is that window,
+    /// not a figure invented here.
+    /// </remarks>
+    public static readonly Error ArrivalNotCosted = Error.Conflict(
+        "Vault.ArrivalNotCosted",
+        "What this valuable cost cannot be established, so it cannot enter the vault."
+    );
+
     /// <summary>
     /// Raised when DbUpdateConcurrencyException is caught — two sellers moved the same drawer at once
     /// and the second lost the race. Retry, do not merge: the quantity the caller read is stale.

@@ -501,6 +501,7 @@
   "Vault.NotAssigned": "You are not assigned to this vault.",
   "Vault.Inactive": "This vault is closed and takes no new movements.",
   "Vault.InsufficientQuantity": "The vault does not hold enough of this valuable.",
+  "Vault.ArrivalNotCosted": "What this valuable enters the vault at could not be established. The current rate may be unavailable; try again once it returns.",
   "Vault.Conflict.BalanceChanged": "The vault balance was changed by another operation. Please reload and try again.",
   "Vault.MovementTypeNotRecordable": "A {0} movement comes from a document and cannot be recorded by hand.",
   "VaultTransfer.Get.NotFound": "Transfer {0} was not found.",

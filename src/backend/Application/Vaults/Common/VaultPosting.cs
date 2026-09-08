@@ -143,9 +143,49 @@ internal sealed class VaultPosting(IApplicationDbContext context, IExchangeRateS
         CancellationToken cancellationToken
     )
     {
-        movement.Stamp(basis.Carried ?? await SealAsync(movement, basis.StandardAmount, cancellationToken));
-
         var asset = movement.Asset;
+
+        // A count neither bought nor sold: both its halves are already in has, so it needs no rate and
+        // asks for none. See VaultMovement.Adjust for why a surplus enters at the average rather than
+        // at nothing.
+        if (movement.MovementType == VaultMovementType.CountAdjustment)
+        {
+            movement.Adjust(
+                movement.Quantity > 0m
+                    ? await CarryingUnitCostAsync(asset, cancellationToken) * movement.Quantity
+                    : null
+            );
+        }
+        else
+        {
+            movement.Stamp(basis.Carried ?? await SealAsync(movement, basis.StandardAmount, cancellationToken));
+        }
+
+        // Nothing enters this drawer uncosted.
+        //
+        // One arrival the drawer cannot cost makes CarryingUnitCost refuse for that valuable forever:
+        // every later payout books no profit, the position screen prints a dash, and nothing rewrites a
+        // movement after the fact. The damage is permanent and out of all proportion to the input.
+        //
+        // So the rule lives here rather than at the six call sites - one place, and a seventh writer
+        // inherits it without anyone deciding to. The commonest cause is a rate the feed could not
+        // supply inside its freshness window; refusing the movement turns a bad minute at the counter
+        // into a bad minute, instead of a cost basis that can never answer again. How tolerant that is
+        // belongs to MaxRateAgeMinutes, not to a figure invented here.
+        //
+        // Departures are untouched and must stay so: they relieve at an average already in has and need
+        // no rate, which this module settled once already. A transfer is exempt because
+        // VaultPositionMath skips both its legs - it moves metal between the shop's own drawers and
+        // changes no cost. A carried seal is exempt because reversing an unstamped movement leaves the
+        // reversal unstamped, and refusing that would make a legacy fis impossible to cancel.
+        if (
+            movement.Quantity > 0m
+            && movement.CostBasisPureGold is null
+            && basis.Carried is null
+            && movement.MovementType
+                is not (VaultMovementType.TransferIn or VaultMovementType.TransferOut)
+        )
+            return Result.Failure(VaultErrors.ArrivalNotCosted);
 
         var balance =
             context.VaultBalances.Local.FirstOrDefault(b => b.VaultId == movement.VaultId && b.Asset == asset)

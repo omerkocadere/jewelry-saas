@@ -127,4 +127,50 @@ public class VaultPositionApplyTests
         Assert.Null(step.RelievedPureGold);
         Assert.Null(VaultPositionMath.CarryingUnitCost(step.Position, ledgerQuantity: 10m));
     }
+
+    /// <summary>
+    /// <b>Leaving an incomplete position relieves nothing it can report.</b> The average covers less
+    /// than the metal, so a share of it is a figure about nothing.
+    /// </summary>
+    /// <remarks>
+    /// This is the one that got out. <c>CarryingUnitCost</c> has always refused an incomplete
+    /// position, so a fiş measuring a payout against it booked no drawer profit — but this branch
+    /// never asked, and stamped the movement with a share of the same broken average anyway.
+    /// ₺30.000 counted out of such a drawer read <c>+0,405 Has</c> on the ledger row and
+    /// <c>0,000</c> on the fiş that produced it: two answers to one question, and the second kâr a
+    /// jeweler could not reconcile with the day's.
+    /// </remarks>
+    [Fact]
+    public void LeavingAnIncompletePosition_ReportsNoCostAndSoNoProfit()
+    {
+        var poisoned = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m), In(10m, cost: null)]);
+
+        var step = VaultPositionMath.Apply(poisoned, Out(5m, fetched: 4.600m));
+
+        Assert.Null(step.RelievedPureGold);
+
+        // The same refusal the fiş already made, from the same position — that agreement is the
+        // whole point, and reading both here is what would fail if either side moved alone.
+        Assert.Null(VaultPositionMath.CarryingUnitCost(poisoned, ledgerQuantity: 30m));
+    }
+
+    /// <summary>
+    /// The average is still relieved even while it is withheld, so it does not climb as the drawer
+    /// drains. An average that rises while metal leaves is worse than one that is understated: the
+    /// first invents profit for whatever is left, the second only declines to answer.
+    /// </summary>
+    [Fact]
+    public void AnIncompletePositionStillRelieves_SoItsAverageDoesNotClimb()
+    {
+        var poisoned = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m), In(10m, cost: null)]);
+        var before = poisoned.UnitCostPureGold;
+
+        var step = VaultPositionMath.Apply(poisoned, Out(6m, fetched: 5.400m));
+
+        Assert.Equal(24m, step.Position.Quantity);
+        Assert.Equal(before, step.Position.UnitCostPureGold);
+
+        // And it stays incomplete: a departure answers nothing about the arrival that broke it.
+        Assert.Equal(1, step.Position.UnsealedMovementCount);
+    }
 }

@@ -72,16 +72,9 @@
   </div>
 
   <!-- Said out loud rather than silently thinning the period. A fiş rung up during a rate outage is
-       a real sale that simply could not be scored. -->
-  @if (totals.unsealedDocumentCount > 0 || totals.uncostedLineCount > 0) {
-    <p-message severity="warn" class="w-full">
-      {{
-        t('reports.profit.incomplete', {
-          documents: totals.unsealedDocumentCount,
-          lines: totals.uncostedLineCount,
-        })
-      }}
-    </p-message>
+       a real sale that simply could not be scored. Which sentence is true is `incomplete`'s job. -->
+  @if (incomplete(); as note) {
+    <p-message severity="warn" class="w-full">{{ note }}</p-message>
   }
 
   @if (bestDay(); as best) {

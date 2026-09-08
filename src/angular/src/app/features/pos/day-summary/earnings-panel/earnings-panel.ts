@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import type { ProfitRankRowDto, ProfitReportDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { FineGramPipe } from '@shared/money';
@@ -37,7 +37,6 @@ import { ProfitRankList } from '../profit-rank-list/profit-rank-list';
   host: { class: 'flex flex-col gap-4' },
   imports: [DatePipe, Explain, FineGramPipe, LoadError, Message, ProfitRankList, StatCard],
   templateUrl: './earnings-panel.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EarningsPanel {
   protected readonly t = injectT();
@@ -72,6 +71,31 @@ export class EarningsPanel {
   }
 
   protected readonly totals = computed(() => this.report()?.totals ?? null);
+
+  /**
+   * What the period could not score, named exactly — or nothing, when it scored everything.
+   *
+   * <p><b>Two causes, and they are independent.</b> A fiş rung up while the rate feed was down
+   * carries no has figure at all; a line whose valuable had no cost basis could not be measured
+   * against one. Either can happen without the other.</p>
+   *
+   * <p>One string named both counts, so a day with only the second opened
+   * <i>"0 fiş satış anında kur olmadığı için…"</i> — a clause about nothing, standing in front of
+   * the one that mattered, in the sentence whose entire job is to say precisely what was left out.</p>
+   */
+  protected readonly incomplete = computed(() => {
+    const totals = this.totals();
+    if (totals === null) return null;
+
+    const documents = totals.unsealedDocumentCount;
+    const lines = totals.uncostedLineCount;
+
+    if (documents > 0 && lines > 0) return this.t('reports.profit.incomplete', { documents, lines });
+    if (documents > 0) return this.t('reports.profit.incompleteDocuments', { count: documents });
+    if (lines > 0) return this.t('reports.profit.incompleteLines', { count: lines });
+
+    return null;
+  });
   protected readonly byProduct = computed(() => this.report()?.byProduct ?? []);
   protected readonly bySeller = computed(() => this.report()?.bySeller ?? []);
   protected readonly byStore = computed(() => this.report()?.byStore ?? []);

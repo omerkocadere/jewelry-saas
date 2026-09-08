@@ -501,6 +501,7 @@
   "Vault.NotAssigned": "Sie sind dieser Kasse nicht zugewiesen.",
   "Vault.Inactive": "Diese Kasse ist geschlossen und nimmt keine neuen Bewegungen an.",
   "Vault.InsufficientQuantity": "Die Kasse enthält nicht genug von diesem Wert.",
+  "Vault.ArrivalNotCosted": "Der Einstandswert dieses Postens konnte nicht ermittelt werden. Möglicherweise ist kein aktueller Kurs verfügbar; bitte erneut versuchen, sobald er vorliegt.",
   "Vault.Conflict.BalanceChanged": "Der Kassenbestand wurde durch einen anderen Vorgang geändert. Bitte neu laden und erneut versuchen.",
   "Vault.MovementTypeNotRecordable": "Eine {0}-Bewegung stammt aus einem Beleg und kann nicht von Hand erfasst werden.",
   "VaultTransfer.Get.NotFound": "Transfer {0} wurde nicht gefunden.",

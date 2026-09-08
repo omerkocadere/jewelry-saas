@@ -256,6 +256,35 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
+    /// Records a count adjustment, which neither bought nor sold anything.
+    /// </summary>
+    /// <param name="pureGoldCost">
+    /// What the drawer already holds a unit of this at, times the surplus - <c>null</c> going out,
+    /// where <see cref="Relieve"/> takes the cost from the average a moment later.
+    /// </param>
+    /// <remarks>
+    /// <para><b>It fetched nothing, and that is a fact rather than a missing rate.</b> Two grams found
+    /// in a drawer were sold to nobody, and two grams missing were not either. Saying so is what lets
+    /// <see cref="Relieve"/> book a shortage as the loss it is - the metal is gone and the
+    /// has it cost went with it. Left unsaid, as it was, a shop could lose a gram a month and no figure
+    /// anywhere would move.</para>
+    ///
+    /// <para><b>No rate, and none is wanted.</b> Both halves are already in fine gold: what the drawer
+    /// holds a gram at, and what it therefore gave up. A count taken while the feed is down is still a
+    /// count, and pricing one in money would be inventing a sale that never happened.</para>
+    ///
+    /// <para><b>A surplus is a correction, not a windfall.</b> It enters at the average, so the average
+    /// does not move: a count changes how many there are, never what one cost. Entering it at nothing
+    /// instead would book found metal as profit - and let a shop manufacture a good month by recording
+    /// badly, which is the one door this whole model exists to close.</para>
+    /// </remarks>
+    public void Adjust(decimal? pureGoldCost)
+    {
+        PureGoldValue = 0m;
+        CostBasisPureGold = pureGoldCost;
+    }
+
+    /// <summary>
     /// Records what the drawer gave up for this movement on the way out, and what it therefore earned.
     /// </summary>
     /// <param name="relieved">
