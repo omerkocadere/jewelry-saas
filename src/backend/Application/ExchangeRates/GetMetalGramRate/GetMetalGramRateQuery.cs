@@ -50,14 +50,19 @@ internal sealed class GetMetalGramRateQueryHandler(IExchangeRateService exchange
     )
     {
         var rate = await exchangeRates.GetMetalGramRateAsync(request.Unit, request.Currency, cancellationToken);
+
+        if (rate is not null)
+            return Result.Success(new MetalGramRateDto(rate.Price, rate.Source.ToString(), null, null));
+
+        // Only reached in the feed's silence. The POS streams this query on every residual
+        // unit/currency change, and GetLastKnownMetalGramRateAsync has no index to serve it — asking
+        // it while a fresh rate is already available would turn a full scan into the hot path.
         var lastKnown = await exchangeRates.GetLastKnownMetalGramRateAsync(
             request.Unit,
             request.Currency,
             cancellationToken
         );
 
-        return Result.Success(
-            new MetalGramRateDto(rate?.Price, rate?.Source.ToString(), lastKnown?.Price, lastKnown?.AsOf)
-        );
+        return Result.Success(new MetalGramRateDto(null, null, lastKnown?.Price, lastKnown?.AsOf));
     }
 }

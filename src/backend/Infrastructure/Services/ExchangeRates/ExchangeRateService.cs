@@ -113,14 +113,24 @@ public sealed class ExchangeRateService(
         // rows inside MaxRateAgeMinutes, and a stale row is exactly what this method exists to surface.
         // No caching either — this is read once, when the feed has already gone quiet, not on the hot
         // path a burst of product rows would hit.
+        //
+        // Ordered by QueryDate, not RateDate: QueryDate is when we looked, RateDate is when the feed
+        // says the market moved, and HaremFeedMapper keeps the two apart on purpose so a provider
+        // gone quiet while still answering can be told apart from one genuinely moving. Every other
+        // newest-row decision in this subsystem (RateStore.LoadAsync's ORDER BY) already reads
+        // QueryDate; "the moment it was read" in this method's own docblock is QueryDate too. The
+        // (QueryDate, Id) tiebreak matches RateStore.LoadAsync for the same reason: a batch written in
+        // one transaction shares a timestamp, and without it the figure shown could flip between two
+        // reads of identical data.
         var row = await dbContext
             .ExchangeRates.AsNoTracking()
             .Where(r => r.CurrencyCode == code && r.BuyingPrice > 0m)
-            .OrderByDescending(r => r.RateDate)
-            .Select(r => new { r.BuyingPrice, r.RateDate })
+            .OrderByDescending(r => r.QueryDate)
+            .ThenByDescending(r => r.Id)
+            .Select(r => new { r.BuyingPrice, r.QueryDate })
             .FirstOrDefaultAsync(cancellationToken);
 
-        return row is null ? null : new LastKnownMetalRate(row.BuyingPrice, row.RateDate);
+        return row is null ? null : new LastKnownMetalRate(row.BuyingPrice, row.QueryDate);
     }
 
     // -------------------------------------------------------------------------
