@@ -54,7 +54,9 @@ export function deviationPercent(lastKnown: number | null, entered: number): num
 
 /**
  * The transaction rate for a has-gram line: a quiet read-out while the gram-rate feed can answer, a
- * required input the instant it goes silent.
+ * required input the instant it goes silent — and quiet again, never the alarm, for the moment in
+ * between where the feed simply has not answered yet (first mount, or a currency switch still in
+ * flight). See `needsInput`.
  *
  * <p>Three screens price a has-gram line off the same feed — POS sell, POS buy, and the vault
  * count-adjustment dialog that seals a residual — and all three hit the same wall: the backend
@@ -91,6 +93,14 @@ export class PureGoldRate {
   readonly currency = input.required<DisplayCurrency>();
 
   /**
+   * Prefix for this instance's DOM ids. `pos-screen` can mount this three times at once (sell,
+   * buy, and the vault count-adjustment dialog) — a bare `pureGoldRate` id would make every
+   * `<label for>` after the first one focus somebody else's field, and on a phone that label *is*
+   * the float-label's tap target.
+   */
+  readonly idPrefix = input('pureGoldRate');
+
+  /**
    * The rate to seal the line at: the feed's own figure while it answers, the counter's own typed
    * number the moment it does not. `null` while nothing usable exists yet — a caller must not let a
    * `null` reach the write path.
@@ -115,7 +125,28 @@ export class PureGoldRate {
    */
   private readonly quoted = valueOr(this.quote, null);
 
-  protected readonly needsInput = computed(() => needsEntry(this.quoted()));
+  /** Whether the fetch (first load, or a reload after `currency` changed) is still in flight. */
+  protected readonly isLoading = computed(() => this.quote.isLoading());
+
+  /**
+   * The feed's own figure once it has genuinely answered — `null` otherwise. The display state
+   * renders this, never the two-way `rate` model: a caller may already be writing a restored draft
+   * into `rate` (this mounts three times, each with its own caller-owned value), and that draft
+   * must never appear under "İşlem kuru" dressed up as the feed's own answer.
+   */
+  protected readonly feedRate = computed(() => this.quoted()?.gramRate ?? null);
+
+  /**
+   * Whether the screen must show the required-input state right now.
+   *
+   * <p>`needsEntry` alone is true for the entire first fetch too, since `quoted()` reads `null`
+   * until the first response lands — see `valueOr`. Gated here on `!quote.isLoading()` so that
+   * window renders as quiet rather than as the outage banner: mounting on a slow connection, or
+   * switching currency while the new rate is in flight, would otherwise flash the warning and a
+   * required field on every open. That is how a counter learns to ignore the one banner that
+   * matters.</p>
+   */
+  protected readonly needsInput = computed(() => !this.isLoading() && needsEntry(this.quoted()));
 
   /**
    * The last-known figure and when it was seen, formatted for the caption. `null` when the feed has

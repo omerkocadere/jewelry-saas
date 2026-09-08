@@ -1,10 +1,15 @@
-@if (needsInput()) {
+@if (isLoading()) {
+  <div class="flex items-center justify-between gap-3">
+    <span class="text-muted-color text-sm">{{ t('rate.transaction') }}</span>
+    <span class="text-muted-color text-sm">{{ t('rate.loading') }}</span>
+  </div>
+} @else if (needsInput()) {
   <p-message severity="warn" class="w-full">{{ t('rate.feedDown') }}</p-message>
 
   <p-floatlabel variant="on">
     <p-inputnumber
       [locale]="locale"
-      inputId="pureGoldRate"
+      [inputId]="idPrefix() + 'Rate'"
       [(ngModel)]="rate"
       mode="currency"
       [currency]="currency()"
@@ -14,12 +19,13 @@
       [min]="0"
       fluid
     />
-    <label for="pureGoldRate">{{ t('rate.enterIt') }}</label>
+    <label [for]="idPrefix() + 'Rate'">{{ t('rate.enterIt') }}</label>
   </p-floatlabel>
 
   @if (lastKnown(); as known) {
-    <p class="text-muted-color text-sm">
-      {{ t('rate.lastKnown', { rate: known.rate, at: known.at }) }}
+    <p class="text-sm">
+      <span class="text-color">{{ t('rate.lastKnown', { rate: known.rate }) }}</span>
+      <span class="text-muted-color">· {{ known.at }}</span>
     </p>
   } @else {
     <p class="text-muted-color text-sm">{{ t('rate.noneAtAll') }}</p>
@@ -32,7 +38,7 @@
   <div class="flex items-center justify-between gap-3">
     <span class="text-muted-color text-sm">{{ t('rate.transaction') }}</span>
     <span class="text-sm tabular-nums">
-      {{ rate() | settlement: currency() }}
+      {{ feedRate() | settlement: currency() }}
       <span class="text-muted-color">{{ t('rate.perGram') }}</span>
     </span>
   </div>
