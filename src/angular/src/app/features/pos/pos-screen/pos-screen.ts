@@ -4,11 +4,9 @@ import {
   afterRenderEffect,
   Component,
   computed,
-  effect,
   ElementRef,
   inject,
   signal,
-  untracked,
   viewChild,
   LOCALE_ID,
 } from '@angular/core';
@@ -35,7 +33,6 @@ import type {
   VaultSummaryDto,
 } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
-import { injectVisibleTick } from '@core/utils/refresh-tick';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
@@ -54,7 +51,11 @@ import {
   kindTone,
   ValuableNamer,
 } from '@shared/valuables/valuable';
-import { PureGoldRate, RATE_REFRESH_MS } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
+import {
+  ARRIVAL_NOT_COSTED,
+  GOLD_RATE_UNAVAILABLE,
+  PureGoldRate,
+} from '@shared/valuables/pure-gold-rate/pure-gold-rate';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { FormsModule } from '@angular/forms';
@@ -350,13 +351,6 @@ export class PosScreen {
   protected readonly barHeight = signal(0);
 
   constructor() {
-    // See `residualRateTick`. Reads only the tick; everything it does is `untracked`, so a reload
-    // that resolves into a new value can never re-arm this.
-    effect(() => {
-      this.residualRateTick();
-      untracked(() => this.gramRate.reload());
-    });
-
     // ResizeObserver, not a signal read per row: the bar's height depends on which of several
     // independent conditions are showing (customer picked vs. search box, settled vs. not, a
     // credit warning, "needs customer"), and tracking each one here would silently drift the moment
@@ -617,22 +611,6 @@ export class PosScreen {
     },
     stream: ({ params }) => this.exchangeRates.getMetalGramRate(params),
   });
-
-  /**
-   * Re-asks {@link gramRate} on the same beat the rate control re-asks its own feed.
-   *
-   * <p>Without it the preview short-circuits on a figure fetched when the residual register was
-   * picked and never refreshed: the feed goes quiet, `fed > 0` still holds against the stale number,
-   * and the screen says one "kalan ≈ X gram" out loud while the server seals at the rate the counter
-   * typed. Two answers to one question, which is the disease this whole branch removes — the refresh
-   * reached the control and not its sibling here.</p>
-   *
-   * <p>`reload()`, not a changed `params` object, for the reason `PureGoldRate` gives: a new request
-   * drops the resolved stream, so the gram figure would blank out of the strip every minute. It is a
-   * documented no-op while the resource is idle, which is what a fiş with no metal residual leaves
-   * it — no request goes out until a register is actually picked.</p>
-   */
-  private readonly residualRateTick = injectVisibleTick(RATE_REFRESH_MS);
 
   /**
    * The rate the residual will actually be converted at, resolved in the same order the server
@@ -939,6 +917,16 @@ export class PosScreen {
   protected readonly rateSatisfied = signal(false);
 
   /**
+   * The rate control itself, so a refusal can send it back to the feed.
+   *
+   * <p>Unconditional in the template, so this is never empty in practice — read through `?.` anyway
+   * rather than asserted, because a `viewChild` that a future edit puts behind an `@if` would
+   * otherwise throw inside a `catch`, turning a refusal the seller can fix into a screen that
+   * stops.</p>
+   */
+  private readonly rateControl = viewChild(PureGoldRate);
+
+  /**
    * A fiş cannot be sealed without a rate, and a residual cannot be carried in metal nothing can
    * price — disabling the button here is not closing the sale, it is asking for the one figure still
    * missing before the drawer can be trusted.
@@ -997,7 +985,22 @@ export class PosScreen {
       // the seller can fix one line rather than start over.
       this.isCompleting.set(false);
 
-      if (!acceptLoss && codeOf(error) === BELOW_COST) this.confirmLoss();
+      // The two refusals this screen can do something about, and they are mutually exclusive.
+      //
+      // A rate refusal means the feed went quiet after this screen was drawn, so the read-out is
+      // still showing a figure the server will no longer seal at. Both halves are sent back to it:
+      // the control, which opens the input the counter types in, and the residual preview, so the
+      // gram figure the seller reads out loud cannot outlive the rate it was worked out from. This
+      // is the whole recovery — no clock re-asks either of them, because a refused fiş leaves the
+      // basket exactly as it was and the tap is the only moment the answer matters.
+      const code = codeOf(error);
+
+      if (code === ARRIVAL_NOT_COSTED || code === GOLD_RATE_UNAVAILABLE) {
+        this.rateControl()?.refresh();
+        this.gramRate.reload();
+      } else if (!acceptLoss && code === BELOW_COST) {
+        this.confirmLoss();
+      }
 
       return;
     }

@@ -14,7 +14,6 @@ import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.se
 import type { DisplayCurrency, GetMetalGramRateParams, MetalGramRateDto } from '@core/api/models';
 import { SettlementUnit } from '@core/api/models';
 import { injectT, LanguageManager } from '@core/i18n';
-import { injectVisibleTick } from '@core/utils/refresh-tick';
 import { formatRelativeTime, injectMinuteTick } from '@core/utils/relative-time';
 import { valueOr } from '@core/utils/resource-value';
 import { formatMoney, SettlementPipe } from '@shared/money';
@@ -24,29 +23,6 @@ import { Message } from 'primeng/message';
 
 /** How far a typed rate may drift from the last known one before the counter is asked to confirm it. */
 export const DEVIATION_WARNING_PERCENT = 10;
-
-/**
- * How often the feed is re-asked while this is on screen and the tab is in front.
- *
- * <p><b>Why it refreshes at all.</b> The request fires when `currency` changes and never again, so a
- * POS tab drawn while the feed was healthy keeps showing the read-out through an outage that starts
- * afterwards — and the design's stated recovery ("reddedilir, ekran uyarır, tek tekrar") does not
- * exist, because the retry meets the identical screen with no field on it.</p>
- *
- * <p>Exported because `PosScreen` polls the same feed for its residual preview and has to do it on
- * the same beat: the figure the seller reads out loud and the figure the write is sealed at have to
- * move together, and two cadences would be two answers again.</p>
- *
- * <p><b>A minute, read against a fifteen-minute window.</b> Production seals at
- * `ExchangeRateOptions.MaxRateAgeMinutes` = 15, so the screen is at worst a minute behind the
- * server's own verdict — the counter learns the feed has gone quiet while the customer is still
- * being served, rather than on the tap. Anything much slower and a whole conversation happens
- * against a read-out that is already wrong; anything much faster buys nothing, since the server's
- * answer only changes on the quarter-hour boundary the window draws. The backend caches its snapshot
- * for five seconds, so the cost is one cheap request a minute per open tab, and none behind a hidden
- * one.</p>
- */
-export const RATE_REFRESH_MS = 60_000;
 
 /**
  * Whether the transaction rate has to come from the counter's own hand rather than the feed.
@@ -75,6 +51,26 @@ export function deviationPercent(lastKnown: number | null, entered: number): num
   if (lastKnown === null || lastKnown <= 0) return null;
   return Math.round((Math.abs(entered - lastKnown) / lastKnown) * 100);
 }
+
+/**
+ * The two refusals a fresh look at this feed can lift.
+ *
+ * <p>Both mean the same thing to a screen: the write reached the point where it had to say what one
+ * has gram costs, and nothing could. The first is the drawer's own gate — an arrival it cannot value
+ * is not written at all — and the second is the residual conversion's. Asking again turns the quiet
+ * read-out into the input the counter types in, with the last-known figure and its age beside it,
+ * and the same tap goes through. See {@link PureGoldRate.refresh}.</p>
+ *
+ * <p><b>`SilverRateUnavailable` is deliberately not here.</b> This control quotes has and only has,
+ * so a gold-rate field against a silver residual would be a box that cannot lift the refusal — a
+ * screen that looks broken rather than a shop with no silver rate.</p>
+ *
+ * <p>Named here rather than wrapped in a predicate: a screen that reacts to a refusal already reads
+ * its code for its own reasons, and one more `===` beside the ones it has is less to carry than a
+ * second way of asking.</p>
+ */
+export const ARRIVAL_NOT_COSTED = 'Vault.ArrivalNotCosted';
+export const GOLD_RATE_UNAVAILABLE = 'ExchangeRate.Query.GoldRateUnavailable';
 
 /**
  * The transaction rate for a has-gram line: a quiet read-out while the gram-rate feed can answer, a
@@ -145,9 +141,6 @@ export class PureGoldRate {
   /** Keeps "Son bilinen: … dakika önce" counting forward while this sits open through a sale. */
   private readonly tick = injectMinuteTick();
 
-  /** See {@link RATE_REFRESH_MS} for the cadence and why, and `injectVisibleTick` for the shape. */
-  private readonly refreshTick = injectVisibleTick(RATE_REFRESH_MS);
-
   private readonly quote = rxResource({
     params: (): GetMetalGramRateParams => ({
       Unit: SettlementUnit.PureGoldGram,
@@ -212,6 +205,27 @@ export class PureGoldRate {
   readonly satisfiedChange = outputFromObservable(toObservable(this.satisfied));
 
   /**
+   * Asks the feed again, for a parent whose write was just refused because nothing could price it.
+   *
+   * <p>The quote is fetched when {@link currency} changes and at no other time, so a screen drawn
+   * while the feed was healthy keeps its read-out through an outage that begins afterwards: the
+   * counter taps, the server refuses, and the retry meets the identical screen with no field on it.
+   * A counter that cannot get past its own screen is the one thing this control exists to
+   * prevent.</p>
+   *
+   * <p><b>Driven by the refusal, not by a clock.</b> An interval pays on every open tab all day to
+   * notice something the tap notices for nothing — and the tap is the only moment the answer changes
+   * anything, since a refused write leaves the basket exactly as it was. {@link ARRIVAL_NOT_COSTED}
+   * and {@link GOLD_RATE_UNAVAILABLE} are the refusals that mean this.</p>
+   *
+   * <p>`reload()` rather than a fresh request: it keeps the previous answer on screen while the new
+   * one is in flight, and is a documented no-op while the first load is still running.</p>
+   */
+  refresh(): void {
+    this.quote.reload();
+  }
+
+  /**
    * The last-known figure and when it was seen, formatted for the caption. `null` when the feed has
    * never quoted this currency at all, which is `rate.noneAtAll`'s cue instead.
    */
@@ -239,16 +253,6 @@ export class PureGoldRate {
   });
 
   constructor() {
-    // Re-asks the feed on the cadence above. `reload()` rather than a new `params` object: a changed
-    // request drops the resolved stream, so `value()` goes undefined and the read-out would blank to
-    // "Kur alınıyor…" every minute. A reload keeps the same request, so the previous answer stands
-    // until the new one lands. Reloading while the *first* load is still in flight is a documented
-    // no-op, which is what the tick fired at construction does.
-    effect(() => {
-      this.refreshTick();
-      untracked(() => this.quote.reload());
-    });
-
     // A typed figure belongs to one currency and to one silence, and this is the whole of what
     // clears it.
     //

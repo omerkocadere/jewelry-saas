@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type { DisplayCurrency, MetalGramRateDto } from '@core/api/models';
@@ -8,7 +8,7 @@ import { formatMoney } from '@shared/money';
 import { providePrimeNG } from 'primeng/config';
 import { BehaviorSubject, NEVER, of, switchMap, throwError, timer, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { deviationPercent, needsEntry, PureGoldRate, RATE_REFRESH_MS } from './pure-gold-rate';
+import { deviationPercent, needsEntry, PureGoldRate } from './pure-gold-rate';
 
 describe('pure gold rate', () => {
   it('is a display while the feed can answer', () => {
@@ -68,6 +68,9 @@ const STUB_LANGUAGE = { currentDateFnsLocale: () => undefined } as unknown as La
   />`,
 })
 class HostComponent {
+  /** The control itself: `refresh()` is what a parent calls after a refusal, and what these drive. */
+  readonly rate = viewChild.required(PureGoldRate);
+
   readonly currency = signal<DisplayCurrency>('TRY');
   readonly enteredRate = signal<number | null>(null);
   /** Seeded to the opposite of every assertion below, so a control that never reports fails them. */
@@ -260,9 +263,13 @@ describe('PureGoldRate — a refresh over a failed request keeps the field on sc
   // The one state `isLoading() && !hasValue()` got wrong. Reloading from 'error' is allowed,
   // `isLoading()` covers 'reloading', and `hasValue()` stays false while the error stands — so both
   // terms were true and the template flipped out of the input state into "Kur alınıyor…" for the
-  // length of every failed request, tearing the <p-inputnumber> out of the DOM once a minute and
-  // taking focus and the phone's keyboard with it. `status() === 'loading'` is the distinction
-  // Angular already draws: a fresh request, never a reload.
+  // length of every failed request, tearing the <p-inputnumber> out of the DOM and taking focus and
+  // the phone's keyboard with it. `status() === 'loading'` is the distinction Angular already draws:
+  // a fresh request, never a reload.
+  //
+  // The retry is `refresh()`, which is the only thing that re-asks: a refused write sends the
+  // control back to its feed, and that is exactly the moment the counter is mid-sale with the
+  // keyboard open.
   it('keeps the input mounted while a failing feed is retried', async () => {
     // The request has to take *time* to fail, or there is no window to assert in: a synchronously
     // erroring stream is back in 'error' within one microtask, and the flash this pins lasts exactly
@@ -290,9 +297,10 @@ describe('PureGoldRate — a refresh over a failed request keeps the field on sc
       fixture.componentInstance.enteredRate.set(7100);
       fixture.detectChanges();
 
-      // One refresh later: the retry is in flight and the feed is still down. The resource is
-      // 'reloading' with no value — the state the old `isLoading() && !hasValue()` read as "loading".
-      await vi.advanceTimersByTimeAsync(RATE_REFRESH_MS);
+      // The refusal sends it back to the feed: the retry is in flight and the feed is still down.
+      // The resource is 'reloading' with no value — what the old `isLoading() && !hasValue()` read
+      // as "loading".
+      fixture.componentInstance.rate().refresh();
       fixture.detectChanges();
       fixture.detectChanges();
 
