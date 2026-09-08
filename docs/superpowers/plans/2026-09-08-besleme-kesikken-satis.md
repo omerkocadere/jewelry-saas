@@ -13,6 +13,9 @@
 ## Global Constraints
 
 - **Yama yok.** Dokunulan dosya gerekiyorsa baştan yazılır; mevcut şekil yolu tıkıyorsa şekil değişir.
+  Bir şeyin etrafından dolaşmak — bozuk bir dosyaya hizadan yazmak, parametre listesini uzatmak —
+  yamadır ve reddedilir.
+- **Kod içindeki her yorum ve docblock İNGİLİZCE yazılır.** Repo geneli böyle. Alan terimleri (`fiş`, `kâr`, `has`, `milyem`, `₺`) İngilizce cümlenin içinde aynen kullanılır — çevrilmezler.
 - **Mobile-first, 375 px önce.** Her ekran `375×667` tarayıcıda doğrulanır; `scrollWidth === clientWidth`.
 - **Angular 22 / PrimeNG 22.** `changeDetection: OnPush` **yazılmaz** — v22'de varsayılan.
 - **i18n altı dosya, hiçbiri opsiyonel değil:** `Api/Resources/Localization/AppTranslations.{tr,en,de}.json` ve `angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`.
@@ -665,10 +668,12 @@ git commit -m "feat(pos): fiş, beslemenin sessizliğinde kuru taşır"
 
 ```csharp
     /// <summary>
-    /// Besleme susmuşsa tezgâhın yazdığı has gram kuru. Besleme konuşabiliyorsa yok sayılır.
+    /// The has gram rate the counter typed, for a write happening while the feed cannot answer.
+    /// Ignored entirely whenever the feed can.
     /// </summary>
     /// <remarks>
-    /// Fişteki gibi liste değil tek rakam: bu iki işlemin para birimi tektir ve belirsiz değildir.
+    /// One figure rather than the fiş's list: these two operations each move exactly one currency,
+    /// so there is nothing to disambiguate.
     /// </remarks>
     decimal? PureGoldRate = null
 ```
@@ -676,7 +681,9 @@ git commit -m "feat(pos): fiş, beslemenin sessizliğinde kuru taşır"
 - [ ] **Step 2: İki handler'da bildir** — `vaultPosting.ApplyAsync` çağrısından **önce**
 
 ```csharp
-        // Kasaya yazmadan önce: hangi rakamın geçerli olduğuna PureGoldRates karar verir.
+        // Before anything reaches the drawer: VaultPosting resolves through this same scoped
+        // instance, so a rate declared here reaches the movement it writes. Declared after, it
+        // would silently do nothing.
         if (request.PureGoldRate is { } entered)
             rates.Declare(currency, entered);
 ```
@@ -686,7 +693,7 @@ git commit -m "feat(pos): fiş, beslemenin sessizliğinde kuru taşır"
 - [ ] **Step 3: İki validator kuralı** — her ikisine
 
 ```csharp
-        // Sıfır ya da eksi kur, kur değildir.
+        // Zero is not a rate, and below zero is not a number anybody typed on purpose.
         RuleFor(x => x.PureGoldRate)
             .GreaterThan(0)
             .When(x => x.PureGoldRate is not null)
@@ -723,17 +730,17 @@ git commit -m "feat(vaults,cari): elle giriş ve tahsilat da kuru taşır"
 
 ```csharp
     /// <summary>
-    /// Bu çiftin <b>en son</b> okunan değeri, yaşı ne olursa olsun — ya da hiç yazılmamışsa null.
+    /// This pair's <b>newest</b> reading, whatever its age — or null if one was never written.
     /// </summary>
     /// <remarks>
-    /// <para><b>Fiyatlamak için değil, göstermek için.</b> <see cref="GetMetalGramRateAsync"/> tazelik
-    /// penceresinin dışındaki satırı hiç döndürmez, ve bu doğrudur: bayat kurla sessizce mühürlemek
-    /// bu modülün kapattığı hatadır. Ama o yüzden ekran "kur yok" ile "kur var ama bayat"ı ayırt
-    /// edemiyordu, ve besleme sustuğunda kuyumcuya boş bir kutudan başka bir şey sunamıyordu.</para>
+    /// <para><b>To show, never to price.</b> <see cref="GetMetalGramRateAsync"/> refuses a row outside
+    /// the freshness window, and it is right to: sealing quietly at a stale rate is the fault this
+    /// module closed. But that left the screen unable to tell "no rate" from "a rate, but stale", so
+    /// when the feed went silent it had nothing to offer the jeweler but an empty box.</para>
     ///
-    /// <para>Buradan dönen rakam yazma yolunun hiç bakmadığı bir öneridir; ekran onu yaşıyla birlikte
-    /// gösterir ve insan onaylar. Onaylanmış bayat rakam ile sessizce kullanılmış bayat rakam
-    /// arasındaki fark, bu metodun var olma sebebidir.</para>
+    /// <para>What comes back here is a suggestion the write path never reads. The screen shows it
+    /// beside its age and a person confirms it. That confirmation — a stale figure a human accepted
+    /// versus one used behind their back — is this method's whole reason to exist.</para>
     /// </remarks>
     Task<LastKnownMetalRate?> GetLastKnownMetalGramRateAsync(
         SettlementUnit metalUnit,
@@ -745,7 +752,7 @@ git commit -m "feat(vaults,cari): elle giriş ve tahsilat da kuru taşır"
 `Application/Common/Models/RateResults.cs` içine:
 
 ```csharp
-/// <summary>Bir çiftin en son okunan değeri ve o okumanın anı.</summary>
+/// <summary>A pair's newest reading, and the moment it was read.</summary>
 public sealed record LastKnownMetalRate(decimal Price, DateTimeOffset AsOf);
 ```
 
@@ -780,13 +787,13 @@ Mevcut `GetMetalGramRateAsync`'in yaptığı sembol eşlemesini aynen kullan, am
 
 ```csharp
 /// <param name="GramRate">
-/// Şu an kullanılabilir olan kur. <c>null</c> ise besleme susmuş demektir — ve yazma yolu da onu
-/// kullanamaz, yani ekranın giriş alanı açması gereken hâl budur.
+/// The rate usable right now. <c>null</c> means the feed has gone silent — the write path cannot use
+/// one either, and this is exactly the state where the screen must open its input.
 /// </param>
 /// <param name="LastKnown">
-/// En son okunan değer, yaşı ne olursa olsun. Yalnızca öneri: hiçbir fiyat bundan hesaplanmaz.
+/// The newest reading, whatever its age. A suggestion only: no price is ever computed from it.
 /// </param>
-/// <param name="LastKnownAsOf">O okumanın anı. Ekran rakamın yanına yaşını yazar.</param>
+/// <param name="LastKnownAsOf">When that reading was taken. The screen prints its age beside it.</param>
 public sealed record MetalGramRateDto(
     decimal? GramRate,
     string? Provider,
@@ -907,7 +914,7 @@ describe('pure gold rate', () => {
     expect(deviationPercent(7000, 70000)).toBe(900);
   });
 
-  // Uyarı bir eşiğin üstünde çıkar; sıfıra bölmek diye bir şey olmasın.
+  // The warning fires above a threshold; there must be no such thing as dividing by zero here.
   it('has nothing to compare against when nothing is known', () => {
     expect(deviationPercent(null, 7000)).toBeNull();
     expect(deviationPercent(0, 7000)).toBeNull();
