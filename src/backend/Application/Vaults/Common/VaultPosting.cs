@@ -23,22 +23,13 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// changed — EF would then insert a duplicate against the unique index, or apply only the last
 /// movement. <c>Local</c> is what keeps a multi-line document adding up.</para>
 ///
-/// <para>A service rather than a static helper because it now needs a rate. Scoped, alongside the
-/// <see cref="IApplicationDbContext"/> it writes through.</para>
+/// <para>A service rather than a static helper because state has to survive across the calls within
+/// one unit of work — the positions and carrying costs below, not the rate, which now lives in
+/// <see cref="PureGoldRates"/> instead. Scoped, alongside the <see cref="IApplicationDbContext"/> it
+/// writes through and the <see cref="PureGoldRates"/> it reads from.</para>
 /// </remarks>
-internal sealed class VaultPosting(IApplicationDbContext context, IExchangeRateService exchangeRates)
+internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates rates)
 {
-    /// <summary>
-    /// Has gram rates already resolved on this unit of work, by the money they are quoted in.
-    /// </summary>
-    /// <remarks>
-    /// <c>IExchangeRateService</c> caches its snapshot for a few seconds, so the saving is small — but
-    /// a ten-line fiş asking ten times still reads oddly in a trace, and a drawer's movements are
-    /// overwhelmingly in one currency. Null values are cached too: a feed that had nothing to say a
-    /// moment ago will not have changed its mind inside one transaction.
-    /// </remarks>
-    private readonly Dictionary<DisplayCurrency, decimal?> _rates = [];
-
     /// <summary>
     /// The tenant-level positions this unit of work has touched.
     /// </summary>
@@ -227,17 +218,13 @@ internal sealed class VaultPosting(IApplicationDbContext context, IExchangeRateS
     }
 
     /// <summary>
-    /// Today's seal for a movement: the has gram rate, and what the movement cost in fine gold.
+    /// Bugünün mührü: has gram kuru, nereden geldiği, ve hareketin has cinsinden maliyeti.
     /// </summary>
     /// <remarks>
-    /// <para>The cost is left <c>null</c> unless the caller supplied a book value, and
-    /// <see cref="VaultMovement.Stamp"/> then falls back to what was paid — the ordinary case, and the
-    /// whole of it for cash. Only a line the shop valued for itself arrives with a figure of its own,
-    /// and it is converted here with the movement's own rounding so the two can never disagree.</para>
-    ///
-    /// <para>No rate means no seal at all: a movement priced in sterling gets none, because the
-    /// pricing engine carries no pair for it and a rate invented for the occasion would be worse than
-    /// the gap it filled.</para>
+    /// Kur <see cref="PureGoldRates"/>'ten gelir — fişin okuduğu yerin aynısı, ki fiş ile onun
+    /// yazdığı kasa hareketleri farklı rakam taşıyamasın. Sterlinle fiyatlanmış bir hareket hâlâ
+    /// mühür almaz: fiyatlama motorunun o çift için karşılığı yok ve uydurulmuş bir kur, doldurduğu
+    /// boşluktan kötüdür.
     /// </remarks>
     private async Task<MovementSeal> SealAsync(
         VaultMovement movement,
@@ -245,37 +232,16 @@ internal sealed class VaultPosting(IApplicationDbContext context, IExchangeRateS
         CancellationToken cancellationToken
     )
     {
-        if (await RateForAsync(movement.ValuationCurrency, cancellationToken) is not { } rate || rate <= 0m)
+        if (movement.ValuationCurrency?.ToDisplayCurrency() is not { } currency)
+            return default;
+
+        if (await rates.ForAsync(currency, cancellationToken) is not { } resolved)
             return default;
 
         return new MovementSeal(
-            rate,
-            standardAmount is { } standard ? VaultMovement.InPureGold(standard, rate) : null
+            resolved.Price,
+            standardAmount is { } standard ? VaultMovement.InPureGold(standard, resolved.Price) : null,
+            RateSource: resolved.Source
         );
-    }
-
-    /// <summary>
-    /// The price of a gram of fine gold in <paramref name="valuationCurrency"/>, or <c>null</c> when
-    /// there is nothing to value or nothing to value it with.
-    /// </summary>
-    /// <remarks>
-    /// A movement priced in sterling gets no stamp: <c>ToDisplayCurrency</c> returns null because the
-    /// pricing engine carries no pair for it, and a rate invented for the occasion would be worse than
-    /// the gap it filled.
-    /// </remarks>
-    private async Task<decimal?> RateForAsync(SettlementUnit? valuationCurrency, CancellationToken cancellationToken)
-    {
-        if (valuationCurrency?.ToDisplayCurrency() is not { } currency)
-            return null;
-
-        if (_rates.TryGetValue(currency, out var cached))
-            return cached;
-
-        var rate = (
-            await exchangeRates.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, currency, cancellationToken)
-        )?.Price;
-
-        _rates[currency] = rate;
-        return rate;
     }
 }
