@@ -137,17 +137,25 @@ export class CollectionDialog {
   });
 
   /**
-   * Whether the rate question, if this entry even asks one, has been answered — true with nothing to
-   * answer at all. A correction, a metal unit, or sterling never mounts the rate field, and none of
-   * those may become permanently unsubmittable for a question they were never asked.
+   * Whether the rate question, if this write would actually read one, has been answered — true with
+   * nothing to answer at all. `showsRate()` alone is not that write: `PureGoldRate.Declare` is only
+   * ever reached from `PostToDrawerAsync`, which runs only when `vaultId` is set, so the field can be
+   * on screen (a Collection/Payment in a real `DisplayCurrency`) while nothing downstream will ever
+   * read what it holds — naming no drawer, the bank-transfer case the field's own hint calls out.
+   * Gating on `showsRate()` alone would demand a figure from a counter who typed none of it into the
+   * write, for a case the field itself says needs no drawer at all.
    *
-   * <p>Nothing here refuses on its own the way the vault dialog's `ArrivalNotCosted` does — a
-   * collection posted with the feed down and no vault named simply succeeds and books no realized
-   * kâr, silently, forever. Gating Kaydet the same way the vault dialog and POS do is what stops that
-   * before the toast says "success".</p>
+   * <p>The two entry types this gate actually matters for behave differently with a vault named and
+   * the feed down. A <b>Collection</b> writes a `Deposit`, which the drawer refuses outright —
+   * `ArrivalNotCosted`, a 409 — so the counter already sees a red toast without this gate; nothing
+   * silent there. A <b>Payment</b> writes a `Withdrawal`, which the drawer accepts unpriced and
+   * succeeds, booking a null realized kâr forever with nothing downstream able to notice. Gating
+   * Kaydet the same way the vault dialog and POS do is what stops that one case before the toast says
+   * "success" — and only that case, since naming no drawer books nothing at all, so there is no kâr
+   * to lose either way.</p>
    */
   protected readonly rateSatisfied = computed(() =>
-    this.showsRate() ? this.pureGoldRate() !== null : true,
+    this.showsRate() && this.draft().vaultId !== null ? this.pureGoldRate() !== null : true,
   );
 
   private readonly vaultOptions = rxResource({

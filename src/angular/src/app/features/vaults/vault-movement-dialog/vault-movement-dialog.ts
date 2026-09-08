@@ -137,8 +137,11 @@ export class VaultMovementDialog {
   );
 
   /**
-   * Whether this movement will be sealed at a has-gram rate at all — true exactly when it has a
-   * `ValuationCurrency`.
+   * Whether this movement will be sealed at a has-gram rate at all — true once the write, if it can
+   * succeed, would carry a `ValuationCurrency`. That holds at seal time, not on every render before
+   * it: a non-cash arrival with `unitValue` still blank sends `valuationCurrency: null` today (`total`
+   * needs both `unitValue` and `quantity`), even while this already reads `true` — `unitValue` is
+   * `requiredWhen` exactly this condition, so the two agree by the time a submit can go through.
    *
    * <p><b>Cash always prices itself</b> — `VaultMovement.Create` gives every cash movement a
    * `ValuationCurrency` of its own currency, regardless of direction, so a cash `Deposit` (the
@@ -154,9 +157,14 @@ export class VaultMovementDialog {
    * `needsRate()` is false, or when the movement's own currency is one `DisplayCurrency` does not
    * cover (sterling; a metal-priced cash movement does not exist, so that is the only case here).
    *
-   * <p>Cash is valued in its own currency (`draft().currency`); a non-cash arrival is valued in the
-   * shop's preferred currency (`this.currency()`) — the same two expressions the command itself uses
-   * for `valuationCurrency` below.</p>
+   * <p>Cash is valued in its own currency (`draft().currency`) — the same currency `valuableRefOf`
+   * already puts on the command's own `currency` field, since a cash movement's `ValuationCurrency`
+   * is its asset's currency by domain rule, not anything this command names explicitly
+   * (`valuationCurrency` is sent `null` for cash below — `total` never fires for it, since
+   * `needsValue()` never does). A non-cash arrival is valued in the shop's preferred currency
+   * (`this.currency()`), which the command <i>does</i> send, as `valuationCurrency`, the moment it has
+   * a `total` to attach it to. Same resulting figure in both cases; a different expression carries
+   * it.</p>
    */
   protected readonly rateCurrency = computed<DisplayCurrency | null>(() => {
     if (!this.needsRate()) return null;
