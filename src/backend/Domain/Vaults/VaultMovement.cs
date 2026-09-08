@@ -254,6 +254,7 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
             return;
 
         PureGoldRate = rate;
+        PureGoldRateSource = seal.RateSource;
         PureGoldValue = InPureGold(amount, rate);
         CostBasisPureGold = seal.CostBasisPureGold ?? PureGoldValue;
 

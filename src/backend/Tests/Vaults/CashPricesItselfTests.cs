@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -134,5 +135,42 @@ public class CashPricesItselfTests
         );
 
         Assert.Null(movement.Amount);
+    }
+
+    /// <summary>
+    /// Mühür kurun kendisini taşıdığı gibi nereden geldiğini de taşır — yoksa elle girilmiş bir kur,
+    /// beslemeden gelenden ayırt edilemez.
+    /// </summary>
+    [Fact]
+    public void ASealCarriesWhereItsRateCameFrom()
+    {
+        var movement = VaultMovement.Create(
+            VaultId,
+            ValuableRef.Cash(SettlementUnit.TRY),
+            5_000m,
+            VaultMovementType.Deposit,
+            Bare
+        );
+
+        movement.Stamp(new MovementSeal(7_000m, null, null, PureGoldRateSource.Entered));
+
+        Assert.Equal(PureGoldRateSource.Entered, movement.PureGoldRateSource);
+    }
+
+    /// <summary>Mühürlenemeyen hareket kaynak da taşımaz: olmayan bir kurun nereden gelmediği yazılmaz.</summary>
+    [Fact]
+    public void AnUnsealedMovementCarriesNoSourceEither()
+    {
+        var movement = VaultMovement.Create(
+            VaultId,
+            ValuableRef.ScrapGold(Karat.Karat22),
+            20m,
+            VaultMovementType.Deposit,
+            Bare
+        );
+
+        movement.Stamp(new MovementSeal(7_000m, null, null, PureGoldRateSource.Feed));
+
+        Assert.Null(movement.PureGoldRateSource);
     }
 }

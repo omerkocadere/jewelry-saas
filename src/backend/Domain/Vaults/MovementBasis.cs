@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.ExchangeRates;
+
 namespace KuyumSmart.Domain.Vaults;
 
 /// <summary>
@@ -53,7 +55,8 @@ public readonly record struct MovementBasis
             Carried = new MovementSeal(
                 original.PureGoldRate,
                 original.CostBasisPureGold,
-                original.RealizedProfitPureGold is { } earned ? -earned : null
+                original.RealizedProfitPureGold is { } earned ? -earned : null,
+                original.PureGoldRateSource
             ),
         };
 
@@ -82,8 +85,13 @@ public readonly record struct MovementBasis
 /// there.</b> A current movement works its own out; an undoing one must book the exact negative of
 /// what it undoes, or a cancelled fiş leaves a profit behind it that no sale ever made.
 /// </param>
+/// <param name="RateSource">
+/// <paramref name="PureGoldRate"/> nereden geldi. Kur yoksa anlamsız, ve <c>Stamp</c> zaten hiçbir
+/// şey yazmaz.
+/// </param>
 public readonly record struct MovementSeal(
     decimal? PureGoldRate,
     decimal? CostBasisPureGold,
-    decimal? RealizedProfitPureGold = null
+    decimal? RealizedProfitPureGold = null,
+    PureGoldRateSource? RateSource = null
 );
