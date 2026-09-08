@@ -15,6 +15,13 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
 
         RuleForEach(x => x.Items).SetValidator(new SaleItemInputValidator(localizer));
         RuleForEach(x => x.Tenders).SetValidator(new SaleTenderInputValidator(localizer));
+
+        // Sıfır kur, kur değildir: bölen olarak kullanılıyor ve sıfırla mühürlenen bir fiş her
+        // rakamını kaybeder. Yokluğu geçerli — besleme konuşuyorsa bu alan hiç doldurulmaz.
+        RuleForEach(x => x.PureGoldRates)
+            .Must(entered => entered.Rate > 0m)
+            .When(x => x.PureGoldRates is not null)
+            .WithName(localizer["PropertyName.Rate"]);
     }
 
     private sealed class SaleItemInputValidator : AbstractValidator<SaleItemInput>

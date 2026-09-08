@@ -15,6 +15,14 @@ using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Sales.CompleteSale;
 
+/// <summary>Tezgâhtaki insanın yazdığı has gram kuru, bir para birimi için.</summary>
+/// <remarks>
+/// Liste, çünkü bir fiş birden çok para birimi taşıyabilir: ₺ yazılmış bir fişin içindeki dolar
+/// tahsilatı doların has kurunu ister ve o başka bir rakamdır. Besleme konuşabiliyorsa hepsi yok
+/// sayılır — bu alan yalnızca sessizlikte okunur.
+/// </remarks>
+public sealed record PureGoldRateInput(DisplayCurrency Currency, decimal Rate);
+
 /// <summary>
 /// Closes a fiş: what the customer took, what they handed over, and what is left between them.
 /// </summary>
@@ -64,7 +72,11 @@ public sealed record CompleteSaleDocumentCommand(
     /// <para>False by default, so an older client, a script, or a retry cannot agree to it by
     /// omission.</para>
     /// </remarks>
-    bool AcceptLoss = false
+    bool AcceptLoss = false,
+    /// <summary>
+    /// Besleme susmuşsa tezgâhın yazdığı kur(lar). Besleme konuşabiliyorsa yok sayılır.
+    /// </summary>
+    IReadOnlyList<PureGoldRateInput>? PureGoldRates = null
 ) : ICommand<int>, ITenantScoped, ICacheInvalidating
 {
     // The sale reports read off Products.Sold*, which step 4 below writes. Nothing caches the
@@ -80,6 +92,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     IGoldCoinCatalog coinCatalog,
     IExchangeRateService exchangeRates,
     VaultPosting vaultPosting,
+    PureGoldRates rates,
     TimeProvider timeProvider,
     ILogger<CompleteSaleDocumentCommandHandler> logger
 ) : ICommandHandler<CompleteSaleDocumentCommand, int>
@@ -163,13 +176,17 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // the tender side cannot be priced off two different instants and leave the document's own
         // arithmetic not adding up.
         //
-        // A missing rate is NOT fatal here, unlike in ResolveResidualAsync. A residual has to be sized
-        // in something and guessing would invent a debt; a profit figure can simply be absent, and
-        // refusing the sale would close the counter over a feed outage. Every profit column then reads
-        // null and the screen says why.
-        var pureGoldRate = (
-            await exchangeRates.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, request.Currency, cancellationToken)
-        )?.Price;
+        // Tezgâhın yazdığı rakam(lar) önce bildirilir; hangisinin geçerli olduğuna PureGoldRates karar
+        // verir. Besleme konuşabiliyorsa bunlar okunmaz bile. Bildirim, kasaya ilk yazımdan önce
+        // olmalı — VaultPosting da aynı PureGoldRates örneğinden okur, o yüzden burada bildirilen
+        // rakam kasa hareketlerine kendiliğinden ulaşır.
+        foreach (var entered in request.PureGoldRates ?? [])
+            rates.Declare(entered.Currency, entered.Rate);
+
+        // Kurun yokluğu burada ölümcül değil: bir kâr sütunu boş kalabilir. Ölümcül olan, kasaya
+        // maliyeti bilinmeyen bir şeyin girmesi — onu VaultPosting reddeder.
+        var resolved = await rates.ForAsync(request.Currency, cancellationToken);
+        var pureGoldRate = resolved?.Price;
 
         var itemsResult = await BuildItemsAsync(request, products, coins, pureGoldRate, cancellationToken);
         if (itemsResult.IsFailure)
@@ -235,7 +252,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             residual,
             profit,
             counterContext,
-            request.Notes?.Trim()
+            request.Notes?.Trim(),
+            resolved?.Source
         );
 
         foreach (var item in items)

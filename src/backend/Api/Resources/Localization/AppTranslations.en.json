@@ -202,6 +202,7 @@
   "PropertyName.TenderKind": "Tender Type",
   "PropertyName.Product": "Product",
   "PropertyName.Price": "Unit Price",
+  "PropertyName.Rate": "Rate",
   "PropertyName.Instalments": "Instalments",
   "PropertyName.CommissionRate": "Commission Rate",
   "PropertyName.CommissionBearer": "Commission Paid By",

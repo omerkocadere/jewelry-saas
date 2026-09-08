@@ -202,6 +202,7 @@
   "PropertyName.TenderKind": "Zahlungsart",
   "PropertyName.Product": "Produkt",
   "PropertyName.Price": "Einzelpreis",
+  "PropertyName.Rate": "Kurs",
   "PropertyName.Instalments": "Raten",
   "PropertyName.CommissionRate": "Provisionssatz",
   "PropertyName.CommissionBearer": "Provision zahlt",
