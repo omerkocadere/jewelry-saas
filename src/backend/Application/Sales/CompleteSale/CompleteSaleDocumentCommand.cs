@@ -213,7 +213,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (policy.IsFailure)
             return Result.Failure<SaleWriteResult>(policy.Error);
 
-        var profit = SaleProfitTotals.Of(pureGoldRate, items, tenders);
+        var profit = SaleProfitTotals.Of(pureGoldRate, items, tenders, resolved?.Source);
 
         var totals = new SaleTotals(
             ItemsTotal: items.Sum(i => i.LineTotal),
@@ -252,8 +252,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             residual,
             profit,
             counterContext,
-            request.Notes?.Trim(),
-            resolved?.Source
+            request.Notes?.Trim()
         );
 
         foreach (var item in items)

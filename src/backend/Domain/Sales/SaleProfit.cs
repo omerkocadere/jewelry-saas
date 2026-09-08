@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Domain.Sales;
@@ -70,6 +71,17 @@ public readonly record struct TenderCosting(decimal? PureGoldRate, decimal? Stan
 /// <summary>
 /// A whole document's profit, folded from its lines.
 /// </summary>
+/// <param name="RateSource">
+/// Where <paramref name="PureGoldRate"/> came from — the feed, or a figure somebody at the counter
+/// typed while it was silent. <c>null</c> whenever the rate is, which <see cref="Of"/> guarantees by
+/// returning <see cref="None"/> before it folds anything.
+///
+/// <para><b>Beside the rate, not handed to <c>SaleDocument.Complete</c> as an argument of its own.</b>
+/// It is a fact <i>about</i> the rate, and the two passed separately can go out of step: nothing would
+/// catch a fiş stamped <c>Feed</c> over a figure a jeweler typed, and every profit column on it would
+/// then read as if the market had agreed to them. A number torn from the context that qualifies it is
+/// the error this whole module exists to stop making.</para>
+/// </param>
 /// <param name="DrawerProfit">
 /// The part of <paramref name="ItemProfit"/> that came off the drawer rather than the shelf — a
 /// payout of cash the rate moved under, a çeyrek sold above what it was held at.
@@ -100,6 +112,7 @@ public readonly record struct TenderCosting(decimal? PureGoldRate, decimal? Stan
 /// </remarks>
 public readonly record struct SaleProfitTotals(
     decimal? PureGoldRate,
+    PureGoldRateSource? RateSource,
     decimal Cost,
     decimal Target,
     decimal Realized,
@@ -129,10 +142,17 @@ public readonly record struct SaleProfitTotals(
     public decimal TargetVariance => SaleProfitMath.TargetVariance(Cost, Target, ItemProfit - DrawerProfit);
 
     /// <summary>Folds the lines. Null contributions are skipped, and counted.</summary>
+    /// <param name="rateSource">
+    /// Where <paramref name="pureGoldRate"/> came from. Trailing and optional because the fold itself
+    /// is indifferent to it — a caller with a rate and no story about it, which is every test of this
+    /// arithmetic, gets the same totals either way. It rides along so that whatever is stored cannot
+    /// hold one without the other.
+    /// </param>
     public static SaleProfitTotals Of(
         decimal? pureGoldRate,
         IReadOnlyCollection<SaleDocumentItem> items,
-        IReadOnlyCollection<SaleDocumentTender> tenders
+        IReadOnlyCollection<SaleDocumentTender> tenders,
+        PureGoldRateSource? rateSource = null
     )
     {
         if (pureGoldRate is not > 0m)
@@ -143,6 +163,7 @@ public readonly record struct SaleProfitTotals(
 
         return new SaleProfitTotals(
             PureGoldRate: pureGoldRate,
+            RateSource: rateSource,
             Cost: items.Sum(i => i.CostPureGoldGrams ?? 0m),
             Target: items.Sum(i => i.TargetPureGoldGrams ?? i.CostPureGoldGrams ?? 0m),
             Realized: items.Sum(i => i.RealizedPureGoldGrams ?? 0m),

@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
@@ -383,5 +384,26 @@ public class SaleProfitTests
         // The ring's own 0,411 — the cash paid out for the hurda has no label to fall short of.
         Assert.Equal(0.411m, targetProfit);
         Assert.Equal(-0.067m, labelled - targetProfit);
+    }
+
+    /// <summary>
+    /// A rate and where it came from are one fact and travel as one. Handed to
+    /// <c>SaleDocument.Complete</c> as two arguments they could be passed out of step — a fiş stamped
+    /// <c>Feed</c> over a figure somebody typed — and nothing downstream could tell.
+    /// </summary>
+    [Fact]
+    public void TheRateCarriesWhereItCameFrom()
+    {
+        var typed = SaleProfitTotals.Of(HasRate, [RingSoldFor(12_000m)], [], PureGoldRateSource.Entered);
+
+        Assert.Equal(HasRate, typed.PureGoldRate);
+        Assert.Equal(PureGoldRateSource.Entered, typed.RateSource);
+
+        // No rate is no provenance either: there is nothing left for a source to be a fact about, and a
+        // document reporting one would say the rate had an origin while showing no rate.
+        var outage = SaleProfitTotals.Of(null, [RingSoldFor(12_000m)], [], PureGoldRateSource.Entered);
+
+        Assert.Null(outage.PureGoldRate);
+        Assert.Null(outage.RateSource);
     }
 }

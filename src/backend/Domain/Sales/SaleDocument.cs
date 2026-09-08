@@ -204,16 +204,6 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
 
     private SaleDocument() { }
 
-    /// <param name="pureGoldRateSource">
-    /// <see cref="PureGoldRateSource"/> nereden geldi. <paramref name="profit"/> içindeki
-    /// <c>PureGoldRate</c>'in yanında değil, ayrı bir parametre olarak gelir, çünkü
-    /// <see cref="SaleProfitTotals"/> saf bir hesap sonucudur ve hangi para biriminin kimin
-    /// okuduğunu bilmez; kurun nereden geldiği çağıranın (handler'ın) bildiği bir provenance
-    /// bilgisidir. Bunu <see cref="SaleProfitTotals"/>'a eklemek, o kaydın sınandığı her testi —
-    /// hesabın kendisiyle ilgisi olmayan bir kaynak söylemeye zorlardı. Kur null ise bu da null
-    /// olmalı; hangisinin geçerli olduğuna karar veren <c>PureGoldRates.ForAsync</c> zaten ikisini
-    /// bir arada döner.
-    /// </param>
     /// <exception cref="InvalidOperationException">
     /// The document does not settle and names no customer. Veresiye with nobody's name on it is a
     /// debt the shop cannot collect; the handler returns a field error long before this, and this is
@@ -229,8 +219,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         LedgerResidual residual,
         SaleProfitTotals profit,
         SaleDocumentContext context,
-        string? notes = null,
-        PureGoldRateSource? pureGoldRateSource = null
+        string? notes = null
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(documentNo);
@@ -270,7 +259,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             PureGoldOut = totals.PureGoldOut,
             PureGoldIn = totals.PureGoldIn,
             PureGoldRate = profit.PureGoldRate,
-            PureGoldRateSource = pureGoldRateSource,
+            PureGoldRateSource = profit.RateSource,
             CostPureGold = profit.Cost,
             TargetPureGold = profit.Target,
             RealizedPureGold = profit.Realized,
