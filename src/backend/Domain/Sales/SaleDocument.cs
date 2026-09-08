@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Domain.Sales;
@@ -109,6 +110,15 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     /// is then zero and the screen says so rather than showing a nought.</para>
     /// </remarks>
     public decimal? PureGoldRate { get; private set; }
+
+    /// <summary>
+    /// <see cref="PureGoldRate"/> nereden geldi. Kur null ise bu da null.
+    /// </summary>
+    /// <remarks>
+    /// Elle girilmiş bir kur beslemeden gelenle karıştırılamasın diye. Bu fişin kâr rakamları
+    /// yazılmış bir sayıya dayanıyorsa okuyan bunu bilmelidir.
+    /// </remarks>
+    public PureGoldRateSource? PureGoldRateSource { get; private set; }
 
     /// <summary>What the goods cost the shop, in grams of has.</summary>
     /// <remarks>

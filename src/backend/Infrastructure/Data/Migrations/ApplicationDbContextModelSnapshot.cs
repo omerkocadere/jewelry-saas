@@ -2070,6 +2070,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<int?>("PureGoldRateSource")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("RealizedPureGold")
                         .HasPrecision(12, 3)
                         .HasColumnType("decimal(12,3)");
@@ -3393,6 +3396,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<decimal?>("PureGoldRate")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<int?>("PureGoldRateSource")
+                        .HasColumnType("int");
 
                     b.Property<decimal?>("PureGoldValue")
                         .HasPrecision(12, 3)

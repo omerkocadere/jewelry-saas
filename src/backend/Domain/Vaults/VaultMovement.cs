@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
@@ -68,6 +69,15 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// <c>SaleDocument.CurrentAccountRate</c> exists.
     /// </remarks>
     public decimal? PureGoldRate { get; private set; }
+
+    /// <summary>
+    /// <see cref="PureGoldRate"/> nereden geldi. Kur null ise bu da null.
+    /// </summary>
+    /// <remarks>
+    /// Elle girilmiş bir kur beslemeden gelenle karıştırılamasın diye. Bu satırın kâr rakamları
+    /// yazılmış bir sayıya dayanıyorsa okuyan bunu bilmelidir.
+    /// </remarks>
+    public PureGoldRateSource? PureGoldRateSource { get; private set; }
 
     /// <summary>
     /// <see cref="Amount"/> in grams of fine gold at <see cref="PureGoldRate"/> — what this movement was
