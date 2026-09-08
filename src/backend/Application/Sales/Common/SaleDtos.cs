@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
 
@@ -33,6 +34,13 @@ namespace KuyumSmart.Application.Sales.Common;
 /// <para>On a list it is the figure that dates every other one: two fişler an hour apart are not
 /// comparable in metal until the reader knows gold moved ₺45 between them.</para>
 /// </param>
+/// <param name="PureGoldRateSource">
+/// Where <paramref name="PureGoldRate"/> came from — the feed, or somebody at the counter who typed
+/// it because the feed had nothing to say. Travels beside the rate rather than folded into it: the
+/// two numbers alone cannot tell a reader which is which, and a hand-entered rate must never be
+/// mistaken for the feed's. <c>null</c> exactly where <paramref name="PureGoldRate"/> is — nothing
+/// sealed the document, so there is no source to name either.
+/// </param>
 public sealed record SaleDocumentListItemDto(
     int Id,
     string DocumentNo,
@@ -50,7 +58,8 @@ public sealed record SaleDocumentListItemDto(
     string SellerFullName,
     int LineCount,
     decimal? TotalProfitPureGold,
-    decimal? PureGoldRate
+    decimal? PureGoldRate,
+    PureGoldRateSource? PureGoldRateSource
 );
 
 /// <summary>One line of what the customer took away.</summary>
@@ -177,6 +186,14 @@ public sealed record SaleDocumentDto(
     /// which the screen says rather than printing a nought.
     /// </summary>
     decimal? PureGoldRate,
+    /// <summary>
+    /// Where <see cref="PureGoldRate"/> came from — the feed, or somebody at the counter who typed it
+    /// because the feed had nothing to say. Kept beside the rate rather than folded into it: the fiş
+    /// screen can then say "rate entered by hand" so a reader knows that fiş's profit figures rest on
+    /// a number somebody typed, and a hand-entered rate can never be mistaken for the feed's.
+    /// <c>null</c> exactly where <see cref="PureGoldRate"/> is.
+    /// </summary>
+    PureGoldRateSource? PureGoldRateSource,
     decimal CostPureGold,
     decimal TargetPureGold,
     decimal RealizedPureGold,

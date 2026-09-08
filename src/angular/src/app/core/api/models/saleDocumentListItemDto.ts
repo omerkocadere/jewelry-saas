@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { DisplayCurrency } from './displayCurrency';
+import type { PureGoldRateSource } from './pureGoldRateSource';
 import type { SaleDocumentStatus } from './saleDocumentStatus';
 
 export interface SaleDocumentListItemDto {
@@ -30,4 +31,5 @@ export interface SaleDocumentListItemDto {
   totalProfitPureGold: number | null;
   /** @nullable */
   pureGoldRate: number | null;
+  pureGoldRateSource: null | PureGoldRateSource;
 }

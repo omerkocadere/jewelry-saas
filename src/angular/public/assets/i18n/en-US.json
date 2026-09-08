@@ -1859,6 +1859,7 @@
   "sale.scanError.wrongStore": "{{code}} is not in this register’s store — it is at {{store}}",
   "sale.scanFailed": "Could not look up {{code}} — try again",
   "sale.scanPlaceholder": "Scan a barcode or type a product code",
+  "sale.rateEntered": "rate entered by hand",
   "sale.sealedRate": "Rate used",
   "sale.searchPlaceholder": "Search document no or customer",
   "sale.shareWhatsapp": "Send on WhatsApp",

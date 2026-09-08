@@ -68,7 +68,8 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
                 d.SellerFullName,
                 d.Items.Count + d.Tenders.Count,
                 showsProfit ? d.ItemProfitPureGold + d.TenderProfitPureGold : null,
-                d.PureGoldRate
+                d.PureGoldRate,
+                d.PureGoldRateSource
             ))
             .PageByAsync(request, cancellationToken);
 

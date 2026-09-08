@@ -1859,6 +1859,7 @@
   "sale.scanError.wrongStore": "{{code}} gehört nicht zur Filiale dieser Kasse — es liegt in {{store}}",
   "sale.scanFailed": "{{code}} konnte nicht abgefragt werden — bitte erneut versuchen",
   "sale.scanPlaceholder": "Barcode scannen oder Produktcode eingeben",
+  "sale.rateEntered": "Kurs manuell erfasst",
   "sale.sealedRate": "Verwendeter Kurs",
   "sale.searchPlaceholder": "Belegnummer oder Kunde suchen",
   "sale.shareWhatsapp": "Per WhatsApp senden",

@@ -77,6 +77,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                     document.PureGoldOut,
                     document.PureGoldIn,
                     document.PureGoldRate,
+                    document.PureGoldRateSource,
                     document.CostPureGold,
                     document.TargetPureGold,
                     document.RealizedPureGold,

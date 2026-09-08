@@ -42,6 +42,10 @@ public static class SaleConfidentiality
             : dto with
             {
                 PureGoldRate = null,
+                // Travels with the rate, not separately: a source with no rate beside it would still
+                // tell a StoreStaff whether the counter typed a number that day, which is exactly the
+                // fact the rate itself was withheld to hide.
+                PureGoldRateSource = null,
                 CostPureGold = 0m,
                 TargetPureGold = 0m,
                 RealizedPureGold = 0m,

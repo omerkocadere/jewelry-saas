@@ -2,6 +2,7 @@ using System.Reflection;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
@@ -42,6 +43,7 @@ public class SaleConfidentialityTests
             PureGoldOut: 1.781m,
             PureGoldIn: 0m,
             PureGoldRate: 7_000m,
+            PureGoldRateSource: PureGoldRateSource.Entered,
             CostPureGold: 1.370m,
             TargetPureGold: 1.781m,
             RealizedPureGold: 1.781m,
@@ -104,6 +106,9 @@ public class SaleConfidentialityTests
         var dto = SaleConfidentiality.Redact(Fis(), showsProfit: false);
 
         Assert.Null(dto.PureGoldRate);
+        // Travels with the rate, not separately: a source with no rate beside it would still tell a
+        // seller whether the counter typed a number that day, which the rate itself was withheld to hide.
+        Assert.Null(dto.PureGoldRateSource);
         Assert.Equal(0m, dto.CostPureGold);
         Assert.Equal(0m, dto.TargetPureGold);
         Assert.Equal(0m, dto.RealizedPureGold);
@@ -164,6 +169,7 @@ public class SaleConfidentialityTests
         var dto = SaleConfidentiality.Redact(Fis(), showsProfit: true);
 
         Assert.Equal(7_000m, dto.PureGoldRate);
+        Assert.Equal(PureGoldRateSource.Entered, dto.PureGoldRateSource);
         Assert.Equal(1.370m, dto.CostPureGold);
         Assert.Equal(0.464m, dto.TotalProfitPureGold);
         Assert.Equal(0.411m, Assert.Single(dto.Items).ProfitPureGoldGrams);

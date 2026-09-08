@@ -80,6 +80,11 @@
       @if (s.pureGoldRate; as rate) {
         <span class="text-muted-color text-base tabular-nums">
           {{ t('sale.sealedRate') }} {{ rate | settlement: s.currency }}
+          <!-- Quiet on purpose: the ordinary case (fed rate) says nothing here, and this only ever
+               marks the exception — a rate somebody typed because the feed had nothing to say. -->
+          @if (s.pureGoldRateSource === 'Entered') {
+            <span class="text-sm">({{ t('sale.rateEntered') }})</span>
+          }
         </span>
       }
 
