@@ -63,6 +63,12 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
             .When(x => x.ValuationCurrency is not null)
             .WithName(localizer["PropertyName.Currency"]);
 
+        // Zero is not a rate, and below zero is not a number anybody typed on purpose.
+        RuleFor(x => x.PureGoldRate)
+            .GreaterThan(0)
+            .When(x => x.PureGoldRate is not null)
+            .WithName(localizer["PropertyName.Rate"]);
+
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
     }
 

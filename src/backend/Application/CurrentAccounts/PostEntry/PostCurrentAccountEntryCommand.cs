@@ -46,7 +46,16 @@ public sealed record PostCurrentAccountEntryCommand(
     LedgerDirection? Direction,
     DateTimeOffset? OccurredAt,
     int? VaultId,
-    string? Description
+    string? Description,
+    /// <summary>
+    /// The has gram rate the counter typed, for a write happening while the feed cannot answer.
+    /// Ignored entirely whenever the feed can.
+    /// </summary>
+    /// <remarks>
+    /// One figure rather than the fiş's list: these two operations each move exactly one currency,
+    /// so there is nothing to disambiguate.
+    /// </remarks>
+    decimal? PureGoldRate = null
 ) : ICommand<int>, ITenantScoped, ICacheInvalidating
 {
     // Writes vault movements, so the position replay behind them is now stale. It is the first
@@ -58,6 +67,7 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     VaultPosting vaultPosting,
+    PureGoldRates rates,
     TimeProvider timeProvider
 ) : ICommandHandler<PostCurrentAccountEntryCommand, int>
 {
@@ -196,6 +206,14 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
                 Description: description
             )
         );
+
+        // Before anything reaches the drawer: VaultPosting resolves through this same scoped
+        // instance, so a rate declared here reaches the movement it writes. Declared after, it
+        // would silently do nothing. This movement is always cash in request.Unit, so that is the
+        // one currency there is to declare against; ToDisplayCurrency is null for sterling, and a
+        // rate typed for a currency the pricing engine cannot value has nothing to attach to.
+        if (request.PureGoldRate is { } entered && request.Unit.ToDisplayCurrency() is { } currency)
+            rates.Declare(currency, entered);
 
         var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
         if (posted.IsFailure)

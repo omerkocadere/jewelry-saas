@@ -42,7 +42,16 @@ public sealed record RecordVaultMovementCommand(
     decimal? Amount,
     SettlementUnit? ValuationCurrency,
     DateTimeOffset? OccurredAt,
-    string? Description
+    string? Description,
+    /// <summary>
+    /// The has gram rate the counter typed, for a write happening while the feed cannot answer.
+    /// Ignored entirely whenever the feed can.
+    /// </summary>
+    /// <remarks>
+    /// One figure rather than the fiş's list: these two operations each move exactly one currency,
+    /// so there is nothing to disambiguate.
+    /// </remarks>
+    decimal? PureGoldRate = null
 ) : ICommand<int>, ITenantScoped, ICacheInvalidating
 {
     internal ValuableRef Asset => ValuableRef.From(Kind, Currency, Purity, GoldCoinId);
@@ -57,6 +66,7 @@ internal sealed class RecordVaultMovementCommandHandler(
     ICurrentUser currentUser,
     IGoldCoinCatalog coinCatalog,
     VaultPosting vaultPosting,
+    PureGoldRates rates,
     TimeProvider timeProvider
 ) : ICommandHandler<RecordVaultMovementCommand, int>
 {
@@ -97,6 +107,17 @@ internal sealed class RecordVaultMovementCommandHandler(
             ),
             request.Direction
         );
+
+        // Before anything reaches the drawer: VaultPosting resolves through this same scoped
+        // instance, so a rate declared here reaches the movement it writes. Declared after, it
+        // would silently do nothing. The currency is the movement's own valuation currency, not the
+        // tenant's display currency — a hand-posted entry can be typed in a currency the tenant does
+        // not otherwise show, and there is nothing to declare against when it names none at all.
+        if (
+            request.PureGoldRate is { } entered
+            && movement.ValuationCurrency?.ToDisplayCurrency() is { } currency
+        )
+            rates.Declare(currency, entered);
 
         var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
         if (posted.IsFailure)
