@@ -42,7 +42,7 @@ public static class DependencyInjection
         services.AddScoped<Vaults.Common.PureGoldRates>();
 
         // The drawer's single writer. Scoped, because it holds the DbContext it queues into and the
-        // positions it has already replayed on this unit of work.
+        // positions it has already advanced on this unit of work.
         services.AddScoped<Vaults.Common.VaultPosting>();
 
         // The mirror of the writer: turns the ledger back into what it cost. Scoped for the DbContext
