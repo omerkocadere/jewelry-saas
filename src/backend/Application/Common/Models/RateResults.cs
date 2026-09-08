@@ -18,3 +18,6 @@ public sealed record MetalRate(decimal Price, Provider Source);
 /// <see cref="DisplayCurrency.USD"/>).
 /// </summary>
 public sealed record MetalRatesResult(MetalRate? Gold, MetalRate? Silver);
+
+/// <summary>A pair's newest reading, and the moment it was read.</summary>
+public sealed record LastKnownMetalRate(decimal Price, DateTimeOffset AsOf);

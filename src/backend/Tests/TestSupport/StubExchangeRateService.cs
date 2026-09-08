@@ -15,13 +15,19 @@ namespace KuyumSmart.Tests.TestSupport;
 /// <see cref="NotSupportedException"/> so that the day a test starts leaning on one, it says so by
 /// breaking.
 /// </remarks>
-internal class StubExchangeRateService(decimal? gramRate) : IExchangeRateService
+internal class StubExchangeRateService(decimal? gramRate, DateTimeOffset? asOf = null) : IExchangeRateService
 {
     public virtual Task<MetalRate?> GetMetalGramRateAsync(
         SettlementUnit metalUnit,
         DisplayCurrency currency,
         CancellationToken cancellationToken = default
     ) => Task.FromResult(gramRate is { } price ? new MetalRate(price, Provider.Harem) : null);
+
+    public virtual Task<LastKnownMetalRate?> GetLastKnownMetalGramRateAsync(
+        SettlementUnit metalUnit,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult(asOf is { } when && gramRate is { } price ? new LastKnownMetalRate(price, when) : null);
 
     public Task<PairSnapshot> GetPairSnapshotAsync(
         CurrencyCode symbol,

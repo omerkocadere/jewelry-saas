@@ -6,11 +6,20 @@ namespace KuyumSmart.Application.ExchangeRates.GetMetalGramRate;
 
 /// <summary>The rate one gram of fine metal trades at, in the money being converted from.</summary>
 /// <param name="GramRate">
-/// <c>null</c> when no provider has a usable rate. The screen leaves the figure blank rather than
-/// showing a zero — a residual of "0 gram" is a debt that quietly disappears.
+/// The rate usable right now. <c>null</c> means the feed has gone silent — the write path cannot use
+/// one either, and this is exactly the state where the screen must open its input.
 /// </param>
-/// <param name="Provider">Which feed supplied it, or <c>null</c> alongside a null rate.</param>
-public sealed record MetalGramRateDto(decimal? GramRate, string? Provider);
+/// <param name="Provider">Which feed supplied <paramref name="GramRate"/>, or <c>null</c> alongside a null rate.</param>
+/// <param name="LastKnown">
+/// The newest reading, whatever its age. A suggestion only: no price is ever computed from it.
+/// </param>
+/// <param name="LastKnownAsOf">When that reading was taken. The screen prints its age beside it.</param>
+public sealed record MetalGramRateDto(
+    decimal? GramRate,
+    string? Provider,
+    decimal? LastKnown,
+    DateTimeOffset? LastKnownAsOf
+);
 
 /// <summary>
 /// The rate a money residual converts into grams of fine metal at.
@@ -41,7 +50,14 @@ internal sealed class GetMetalGramRateQueryHandler(IExchangeRateService exchange
     )
     {
         var rate = await exchangeRates.GetMetalGramRateAsync(request.Unit, request.Currency, cancellationToken);
+        var lastKnown = await exchangeRates.GetLastKnownMetalGramRateAsync(
+            request.Unit,
+            request.Currency,
+            cancellationToken
+        );
 
-        return Result.Success(new MetalGramRateDto(rate?.Price, rate?.Source.ToString()));
+        return Result.Success(
+            new MetalGramRateDto(rate?.Price, rate?.Source.ToString(), lastKnown?.Price, lastKnown?.AsOf)
+        );
     }
 }

@@ -19,12 +19,17 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 ///
 /// <para><b>This class decides nothing.</b> Which instrument answers a question is
 /// <see cref="RatePairs"/>; whether a reading can be trusted is <see cref="RateVerdict"/>; which
-/// provider to trade on is <see cref="PairSnapshot"/>; how to read the table is
-/// <see cref="RateStore"/>. Each of those is pure or single-purpose and tested on its own. What is
-/// left here — and all that should be — is caching and composition.</para>
+/// provider to trade on is <see cref="PairSnapshot"/>; how to read a windowed, cached snapshot of the
+/// table is <see cref="RateStore"/>. Each of those is pure or single-purpose and tested on its own.
+/// What is left here — and all that should be — is caching and composition.</para>
+///
+/// <para>The one exception is <see cref="GetLastKnownMetalGramRateAsync"/>: a single row read
+/// straight off <c>dbContext</c>, with no window and no cache, because the whole point of that read
+/// is to ignore the freshness cutoff <see cref="RateStore"/> exists to apply.</para>
 /// </remarks>
 public sealed class ExchangeRateService(
     RateStore store,
+    IApplicationDbContext dbContext,
     IOptionsSnapshot<ExchangeRateOptions> options,
     HybridCache hybridCache
 ) : IExchangeRateService
@@ -83,14 +88,39 @@ public sealed class ExchangeRateService(
         CancellationToken cancellationToken = default
     )
     {
-        if (!metalUnit.IsMetal())
+        // CodeFor is the same lookup GetMetalRatesAsync makes for this metal, so this and product
+        // pricing can never end up on different instruments: both resolve has, never a bar, through
+        // RatePairs.ForMetal — there is exactly one place that mapping is spelled out.
+        if (!metalUnit.IsMetal() || CodeFor(metalUnit, currency) is not { } code)
             throw new ArgumentException($"{metalUnit} is money, not a weight unit.", nameof(metalUnit));
 
-        // Deliberately routed through GetMetalRatesAsync rather than resolving a code here, so this
-        // and product pricing can never end up on different instruments: both read has, never a bar.
-        var metals = await GetMetalRatesAsync(currency, cancellationToken);
+        var rate = await TradedRateAsync(code, cancellationToken);
 
-        return metalUnit == SettlementUnit.PureSilverGram ? metals.Silver : metals.Gold;
+        return rate is null ? null : new MetalRate(rate.BuyingPrice, rate.Provider);
+    }
+
+    /// <inheritdoc />
+    public async Task<LastKnownMetalRate?> GetLastKnownMetalGramRateAsync(
+        SettlementUnit metalUnit,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!metalUnit.IsMetal() || CodeFor(metalUnit, currency) is not { } code)
+            return null;
+
+        // Bypasses RateStore and the snapshot cache on purpose: RateStore.LoadAsync only ever returns
+        // rows inside MaxRateAgeMinutes, and a stale row is exactly what this method exists to surface.
+        // No caching either — this is read once, when the feed has already gone quiet, not on the hot
+        // path a burst of product rows would hit.
+        var row = await dbContext
+            .ExchangeRates.AsNoTracking()
+            .Where(r => r.CurrencyCode == code && r.BuyingPrice > 0m)
+            .OrderByDescending(r => r.RateDate)
+            .Select(r => new { r.BuyingPrice, r.RateDate })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return row is null ? null : new LastKnownMetalRate(row.BuyingPrice, row.RateDate);
     }
 
     // -------------------------------------------------------------------------
@@ -111,6 +141,25 @@ public sealed class ExchangeRateService(
     // -------------------------------------------------------------------------
     // Composition
     // -------------------------------------------------------------------------
+
+    /// <summary>
+    /// The instrument <paramref name="currency"/> converts into <paramref name="metalUnit"/> at, or
+    /// <c>null</c> when <paramref name="metalUnit"/> is not a metal weight at all.
+    /// </summary>
+    /// <remarks>
+    /// The one place <see cref="SettlementUnit"/> is turned into a <see cref="MetalType"/> for
+    /// <see cref="RatePairs.ForMetal"/>. <see cref="GetMetalGramRateAsync"/> and
+    /// <see cref="GetLastKnownMetalGramRateAsync"/> both take a <c>(SettlementUnit, DisplayCurrency)</c>
+    /// pair and both call this rather than each spelling out the same selection — a second copy is
+    /// exactly how a rate ends up read off the wrong symbol without anything downstream noticing.
+    /// </remarks>
+    private static CurrencyCode? CodeFor(SettlementUnit metalUnit, DisplayCurrency currency) =>
+        metalUnit switch
+        {
+            SettlementUnit.PureGoldGram => RatePairs.ForMetal(MetalType.Gold, currency),
+            SettlementUnit.PureSilverGram => RatePairs.ForMetal(MetalType.Silver, currency),
+            _ => null,
+        };
 
     /// <summary>The reading the counter should trade on for <paramref name="symbol"/>, if any.</summary>
     private async Task<ExchangeRate?> TradedRateAsync(CurrencyCode symbol, CancellationToken cancellationToken)

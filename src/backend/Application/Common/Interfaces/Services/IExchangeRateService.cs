@@ -9,7 +9,8 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 /// </summary>
 /// <remarks>
 /// Four of these answer "what does this cost"; <see cref="GetPairSnapshotAsync"/> answers "and can we
-/// believe it", for the health screens.
+/// believe it"; <see cref="GetLastKnownMetalGramRateAsync"/> answers "what's the newest we have, and
+/// how old is it" — for the moment a screen must show something even though nothing here can be priced.
 /// </remarks>
 public interface IExchangeRateService
 {
@@ -96,6 +97,25 @@ public interface IExchangeRateService
     /// <param name="currency">The money being converted from.</param>
     /// <exception cref="ArgumentException"><paramref name="metalUnit"/> is a currency, not a weight.</exception>
     Task<MetalRate?> GetMetalGramRateAsync(
+        SettlementUnit metalUnit,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// This pair's <b>newest</b> reading, whatever its age — or null if one was never written.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>To show, never to price.</b> <see cref="GetMetalGramRateAsync"/> refuses a row outside
+    /// the freshness window, and it is right to: sealing quietly at a stale rate is the fault this
+    /// module closed. But that left the screen unable to tell "no rate" from "a rate, but stale", so
+    /// when the feed went silent it had nothing to offer the jeweler but an empty box.</para>
+    ///
+    /// <para>What comes back here is a suggestion the write path never reads. The screen shows it
+    /// beside its age and a person confirms it. That confirmation — a stale figure a human accepted
+    /// versus one used behind their back — is this method's whole reason to exist.</para>
+    /// </remarks>
+    Task<LastKnownMetalRate?> GetLastKnownMetalGramRateAsync(
         SettlementUnit metalUnit,
         DisplayCurrency currency,
         CancellationToken cancellationToken = default
