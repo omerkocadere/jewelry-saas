@@ -112,7 +112,8 @@
     @if (rateCurrency(); as currency) {
       <app-pure-gold-rate
         [currency]="currency"
-        [(rate)]="pureGoldRate"
+        [(enteredRate)]="enteredPureGoldRate"
+        (satisfiedChange)="rateReported.set($event)"
         idPrefix="movementPureGoldRate"
       />
     }

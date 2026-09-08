@@ -17,11 +17,16 @@ namespace KuyumSmart.Application.Sales.CompleteSale;
 
 /// <summary>A has gram rate somebody at the counter typed, for one currency.</summary>
 /// <remarks>
-/// A list, because one fiş can carry more than one currency: a dollar tender inside a ₺ fiş wants
-/// the dollar's own has rate, and that is a different number. All of it is ignored while the feed
-/// can speak — this field is read in its silence and nowhere else.
+/// <para>A list, because one fiş can carry more than one currency: a dollar tender inside a ₺ fiş
+/// wants the dollar's own has rate, and that is a different number. All of it is ignored while the
+/// feed can speak — this field is read in its silence and nowhere else.</para>
+///
+/// <para><b>Entered, and the name says so.</b> The screen sends this only when it has actually shown
+/// somebody a field and somebody has filled it in; the feed's own figure never reaches the wire. A
+/// contract that merely said "rate" is how a healthy screen came to post the feed's number back as a
+/// declaration and have it sealed <c>Entered</c>.</para>
 /// </remarks>
-public sealed record PureGoldRateInput(DisplayCurrency Currency, decimal Rate);
+public sealed record EnteredPureGoldRate(DisplayCurrency Currency, decimal Rate);
 
 /// <summary>
 /// Closes a fiş: what the customer took, what they handed over, and what is left between them.
@@ -74,9 +79,10 @@ public sealed record CompleteSaleDocumentCommand(
     /// </remarks>
     bool AcceptLoss = false,
     /// <summary>
-    /// The rate or rates the counter typed while the feed was silent. Ignored whenever it can speak.
+    /// The rate or rates the counter typed while the feed was silent. Ignored whenever it can speak,
+    /// and never carrying anything the feed said — see <see cref="EnteredPureGoldRate"/>.
     /// </summary>
-    IReadOnlyList<PureGoldRateInput>? PureGoldRates = null
+    IReadOnlyList<EnteredPureGoldRate>? EnteredPureGoldRates = null
 ) : ICommand<int>, ITenantScoped, ICacheInvalidating
 {
     // The sale reports read off Products.Sold*, which step 4 below writes. Nothing caches the
@@ -180,7 +186,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // stands — it never reads these while the feed can speak. Declaring has to happen before the
         // first write to the drawer: VaultPosting reads the same PureGoldRates instance, so a figure
         // declared here reaches the drawer's movements on its own.
-        foreach (var entered in request.PureGoldRates ?? [])
+        foreach (var entered in request.EnteredPureGoldRates ?? [])
             rates.Declare(entered.Currency, entered.Rate);
 
         // A missing rate is not fatal here, unlike in ResolveResidualAsync. A residual has to be
@@ -378,9 +384,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// seller asked for metal.
     /// </summary>
     /// <remarks>
-    /// <para><b>The rate is fetched here, never accepted from the client.</b> A client-supplied gram
+    /// <para><b>The rate is decided here, never accepted from the client.</b> A client-supplied gram
     /// rate is a record of what the shop was told it was quoted, and this one decides how much metal
-    /// a customer owes for years afterwards.</para>
+    /// a customer owes for years afterwards. For has that decision is <see cref="PureGoldRates"/>'s —
+    /// the feed while it can speak, and a figure typed at the counter only in its silence, stamped so
+    /// nobody can mistake one for the other.</para>
     ///
     /// <para>Unlike a line price, a missing rate is <b>fatal</b> here rather than swallowed. A line
     /// with no quote falls back to a price the seller types; there is nothing to type here, and
@@ -409,10 +417,24 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 : Result.Failure<LedgerResidual>(SaleErrors.ResidualCurrencyMismatch);
         }
 
-        // The same call the POS screen previews the conversion with — see
-        // IExchangeRateService.GetMetalGramRateAsync. One door, so the grams the seller says out loud
-        // and the grams written here cannot come off two different instruments.
-        var gramRate = (await exchangeRates.GetMetalGramRateAsync(unit, request.Currency, cancellationToken))?.Price;
+        // Has goes through the one reader; silver does not, and the asymmetry is the point.
+        //
+        // PureGoldRates is already what this fiş and every drawer movement it writes are sealed by, so
+        // asking it here makes the residual the same figure rather than a second answer to the same
+        // question twenty-five lines later. Decisively, it is also the only reader that can see the
+        // rate the jeweler just typed: reading the feed a second way refused a routine credit fiş
+        // carried in has for exactly as long as the feed was quiet, which is the outage this whole
+        // branch exists to trade through.
+        //
+        // Silver is a genuinely different instrument with its own pair, and there is nowhere at the
+        // counter to type a silver rate — PureGoldRates quotes has and nothing else. So it keeps the
+        // direct read, and keeps refusing when the feed cannot answer. The POS disables completion for
+        // that case rather than letting the seller tap into this refusal; see
+        // PosScreen.residualUnpriceable.
+        var gramRate =
+            unit == SettlementUnit.PureGoldGram
+                ? (await rates.ForAsync(request.Currency, cancellationToken))?.Price
+                : (await exchangeRates.GetMetalGramRateAsync(unit, request.Currency, cancellationToken))?.Price;
 
         if (gramRate is not > 0m)
         {

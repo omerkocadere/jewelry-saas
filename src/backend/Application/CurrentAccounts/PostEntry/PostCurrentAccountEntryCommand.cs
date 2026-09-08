@@ -52,10 +52,14 @@ public sealed record PostCurrentAccountEntryCommand(
     /// Ignored entirely whenever the feed can.
     /// </summary>
     /// <remarks>
-    /// One figure rather than the fiş's list: these two operations each move exactly one currency,
-    /// so there is nothing to disambiguate.
+    /// <para>One figure rather than the fiş's list: these two operations each move exactly one
+    /// currency, so there is nothing to disambiguate.</para>
+    ///
+    /// <para><b>Entered, and the name says so.</b> The screen sends this only when it has shown
+    /// somebody a field and somebody has filled it in; the feed's own figure never reaches the
+    /// wire.</para>
     /// </remarks>
-    decimal? PureGoldRate = null
+    decimal? EnteredPureGoldRate = null
 ) : ICommand<int>, ITenantScoped, ICacheInvalidating
 {
     // Writes vault movements, so the position replay behind them is now stale. It is the first
@@ -212,7 +216,7 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
         // would silently do nothing. This movement is always cash in request.Unit, so that is the
         // one currency there is to declare against; ToDisplayCurrency is null for sterling, and a
         // rate typed for a currency the pricing engine cannot value has nothing to attach to.
-        if (request.PureGoldRate is { } entered && request.Unit.ToDisplayCurrency() is { } currency)
+        if (request.EnteredPureGoldRate is { } entered && request.Unit.ToDisplayCurrency() is { } currency)
             rates.Declare(currency, entered);
 
         var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);

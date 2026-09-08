@@ -24,9 +24,9 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
 
         // A zero rate is not a rate: it is used as a divisor, and a fiş sealed at zero loses every
         // figure on it. Absence is valid — while the feed can speak this field is never filled in.
-        RuleForEach(x => x.PureGoldRates)
+        RuleForEach(x => x.EnteredPureGoldRates)
             .Must(entered => entered.Rate > 0m)
-            .When(x => x.PureGoldRates is not null)
+            .When(x => x.EnteredPureGoldRates is not null)
             .WithName(localizer["PropertyName.Rate"]);
     }
 

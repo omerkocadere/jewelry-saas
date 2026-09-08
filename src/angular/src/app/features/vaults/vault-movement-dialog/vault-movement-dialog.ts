@@ -177,17 +177,29 @@ export class VaultMovementDialog {
   protected readonly showsRate = computed(() => this.rateCurrency() !== null);
 
   /**
-   * The has-gram rate this movement will be sealed at — a quiet read-out while the feed answers, a
-   * required field the instant it goes silent. See `PureGoldRate`.
+   * The has-gram rate somebody at the counter typed for this movement, and nothing else — `null`
+   * whenever the feed was answering, which is nearly always. Written by `PureGoldRate`, which never
+   * puts the feed's own figure here: the server reads this in the feed's silence and stamps whatever
+   * it finds `Entered`, so a figure nobody chose must never reach it.
    *
    * <p>Reset on every open, the same way `draft` is: this dialog's component instance outlives any
    * one movement, and a rate typed for the last one must never carry forward and look like a fresh
    * answer for this one.</p>
    */
-  protected readonly pureGoldRate = linkedSignal({
+  protected readonly enteredPureGoldRate = linkedSignal({
     source: this.visible,
     computation: () => null as number | null,
   });
+
+  /**
+   * Whether the rate control holds the figure the write needs. Reported by `PureGoldRate` rather than
+   * derived here: only it can see whether the feed answered, and three dialogs re-deriving that from
+   * a typed value alone is how a healthy screen came to send the feed's own number back.
+   *
+   * <p>Reset on every open with the field itself — the control is destroyed with the dialog, so
+   * nothing would push a fresh `false` into a stale `true`.</p>
+   */
+  protected readonly rateReported = linkedSignal({ source: this.visible, computation: () => false });
 
   /**
    * Whether the rate question, if this movement even asks one, has been answered — true with nothing
@@ -195,9 +207,7 @@ export class VaultMovementDialog {
    * departure that silently books no realized kâr), so the seller is stopped by a disabled Kaydet
    * rather than a 409 whose message says to wait for the rate to come back.
    */
-  protected readonly rateSatisfied = computed(() =>
-    this.showsRate() ? this.pureGoldRate() !== null : true,
-  );
+  protected readonly rateSatisfied = computed(() => !this.showsRate() || this.rateReported());
 
   /**
    * Per gram for anything weighed, per piece for sarrafiye — the same unit the quantity box above it
@@ -287,7 +297,7 @@ export class VaultMovementDialog {
             valuationCurrency: total === null ? null : this.currency(),
             occurredAt: draft.occurredAt.toISOString(),
             description: draft.description || null,
-            pureGoldRate: this.pureGoldRate(),
+            enteredPureGoldRate: this.enteredPureGoldRate(),
           };
 
           const failure = await submitToApi(field, (o) =>

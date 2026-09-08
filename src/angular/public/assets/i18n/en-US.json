@@ -1852,6 +1852,7 @@
   "sale.remaining": "Remaining",
   "sale.residualInGrams": "In fine grams",
   "sale.residualUnit": "Carry residual in",
+  "sale.residualUnpriceable": "No silver rate — the residual cannot be carried in silver grams. Change the residual unit.",
   "sale.saveLine": "Save line",
   "sale.scanError.alreadySold": "{{code}} has already been sold",
   "sale.scanError.duplicate": "{{code}} is already on the receipt",

@@ -1852,6 +1852,7 @@
   "sale.remaining": "Kalan",
   "sale.residualInGrams": "Has karşılığı",
   "sale.residualUnit": "Kalan birimi",
+  "sale.residualUnpriceable": "Gümüş kuru alınamıyor — kalan gümüş gram olarak taşınamaz. Kalan birimini değiştir.",
   "sale.saveLine": "Satırı kaydet",
   "sale.scanError.alreadySold": "{{code}} zaten satılmış",
   "sale.scanError.duplicate": "{{code}} zaten fişte",

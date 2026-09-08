@@ -22,5 +22,5 @@ export interface PostCurrentAccountEntryCommand {
   /** @nullable */
   description: string | null;
   /** @nullable */
-  pureGoldRate?: number | null;
+  enteredPureGoldRate?: number | null;
 }

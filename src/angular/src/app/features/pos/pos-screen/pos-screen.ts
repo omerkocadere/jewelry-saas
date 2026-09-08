@@ -609,17 +609,59 @@ export class PosScreen {
   });
 
   /**
+   * The rate the residual will actually be converted at, resolved in the same order the server
+   * resolves it: the feed while it can speak, and only in its silence the figure the counter typed.
+   *
+   * <p><b>Has, and only has.</b> `PureGoldRate` quotes the has gram and nothing else, so a residual
+   * carried in silver has nothing to fall back to — see {@link residualUnpriceable} for what the
+   * screen does about that. Growing that control to two rates is a different job: silver is a
+   * separate instrument with its own pair, and the counter has nowhere to type one.</p>
+   *
+   * <p>`null` when the residual is not carried in metal at all, which needs no rate.</p>
+   */
+  private readonly residualRate = computed(() => {
+    const unit = this.draft.currentAccountUnit();
+    if (unit === null) return null;
+
+    const fed = this.gramRate.hasValue() ? this.gramRate.value().gramRate : null;
+    if (fed !== null && fed > 0) return fed;
+
+    return unit === 'PureGoldGram' ? this.enteredPureGoldRate() : null;
+  });
+
+  /**
    * What the residual comes to in grams, or null while there is no rate or no metal chosen.
    *
    * The number the seller is actually agreeing out loud — "kalan 4,58 gram" — so it has to be on the
    * screen before they tap, not on the fiş afterwards.
    */
   protected readonly residualInGrams = computed(() => {
-    if (this.draft.currentAccountUnit() === null) return null;
+    const rate = this.residualRate();
 
-    const rate = this.gramRate.hasValue() ? this.gramRate.value().gramRate : null;
+    return rate === null ? null : fineGramsOf(this.draft.currentAccountAmount(), rate);
+  });
 
-    return rate && rate > 0 ? fineGramsOf(this.draft.currentAccountAmount(), rate) : null;
+  /**
+   * Whether this fiş asks for a residual in silver while nothing can price silver.
+   *
+   * <p>`CompleteSaleDocumentCommand.ResolveResidualAsync` refuses that outright, because a debt has
+   * to be sized in something and guessing would invent one. The screen has to know it before the
+   * tap: "Fişi tamamla" enabled onto a refusal is a red toast after the seller has already told the
+   * customer the sale is done, which is the shape `sale-draft.canComplete` exists to avoid.</p>
+   *
+   * <p><b>Silver only, and gold deliberately absent.</b> Gold is covered by {@link rateSatisfied} —
+   * the rate control asks this same feed and offers the counter a field the moment it goes silent,
+   * so a has residual is priceable exactly when the fiş is sealable at all, and that is the whole
+   * point of the branch. Silver is a separate instrument with its own pair and no field to type it
+   * in, so the honest answer is to say so here rather than to enable a button for a write the server
+   * will refuse. Asking the has feed twice — once here, once inside the control — and refusing when
+   * the two disagree would stall a sale over a dropped request, which is the failure this branch
+   * exists to remove.</p>
+   */
+  protected readonly residualUnpriceable = computed(() => {
+    if (this.draft.isSettled() || this.draft.currentAccountUnit() !== 'PureSilverGram') return false;
+
+    return this.residualRate() === null;
   });
 
   /**
@@ -848,18 +890,29 @@ export class PosScreen {
   protected readonly isCompleting = signal(false);
 
   /**
-   * The has-gram rate this fiş will be sealed at — the feed's own figure while it can speak, or
-   * whatever the counter typed the moment it goes silent. `PureGoldRate` owns reading and writing it;
-   * this screen only holds the value and reads it once, at the moment of completion.
+   * The has-gram rate somebody at this counter typed, and nothing else — `null` for every fiş rung up
+   * while the feed could speak, which is nearly all of them.
+   *
+   * <p>Written by `PureGoldRate`, which never puts the feed's own figure in here. That is what keeps
+   * the fiş from declaring a rate nobody chose: the server reads this only in the feed's silence and
+   * stamps whatever it finds `Entered`.</p>
    */
-  protected readonly pureGoldRate = signal<number | null>(null);
+  protected readonly enteredPureGoldRate = signal<number | null>(null);
 
   /**
-   * A fiş cannot be sealed without a rate — disabling the button here is not closing the sale, it is
-   * asking for the one figure still missing before the drawer can be trusted.
+   * Whether the rate control has the figure this fiş will be sealed at — the feed's, or one somebody
+   * typed. Reported by `PureGoldRate` rather than derived here: the feed's answer is deliberately
+   * invisible to this screen, so it is not a question this screen can answer.
+   */
+  protected readonly rateSatisfied = signal(false);
+
+  /**
+   * A fiş cannot be sealed without a rate, and a residual cannot be carried in metal nothing can
+   * price — disabling the button here is not closing the sale, it is asking for the one figure still
+   * missing before the drawer can be trusted.
    */
   protected readonly canComplete = computed(
-    () => this.pureGoldRate() !== null && this.draft.canComplete(),
+    () => this.rateSatisfied() && !this.residualUnpriceable() && this.draft.canComplete(),
   );
 
   /**
@@ -893,11 +946,12 @@ export class PosScreen {
         tenders: this.draft.tenders().map(toTenderInput),
         acceptLoss,
         // One currency, one entry — the document has exactly one, so the list the backend accepts
-        // (built to disambiguate across several) never holds more than the document's own rate.
-        pureGoldRates:
-          this.pureGoldRate() === null
+        // (built to disambiguate across several) never holds more than the document's own rate. Null
+        // whenever nobody typed one, which is what tells the server the feed was speaking.
+        enteredPureGoldRates:
+          this.enteredPureGoldRate() === null
             ? null
-            : [{ currency: this.draft.currency(), rate: this.pureGoldRate()! }],
+            : [{ currency: this.draft.currency(), rate: this.enteredPureGoldRate()! }],
       };
 
       const id = await lastValueFrom(this.salesApi.completeSale(command));

@@ -6,7 +6,7 @@ import { LanguageManager } from '@core/i18n';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { formatMoney } from '@shared/money';
 import { providePrimeNG } from 'primeng/config';
-import { NEVER, of, type Observable } from 'rxjs';
+import { BehaviorSubject, NEVER, of, type Observable } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { deviationPercent, needsEntry, PureGoldRate } from './pure-gold-rate';
 
@@ -61,11 +61,17 @@ const STUB_LANGUAGE = { currentDateFnsLocale: () => undefined } as unknown as La
 
 @Component({
   imports: [PureGoldRate],
-  template: `<app-pure-gold-rate [currency]="currency()" [(rate)]="rate" />`,
+  template: `<app-pure-gold-rate
+    [currency]="currency()"
+    [(enteredRate)]="enteredRate"
+    (satisfiedChange)="satisfied.set($event)"
+  />`,
 })
 class HostComponent {
   readonly currency = signal<DisplayCurrency>('TRY');
-  readonly rate = signal<number | null>(null);
+  readonly enteredRate = signal<number | null>(null);
+  /** Seeded to the opposite of every assertion below, so a control that never reports fails them. */
+  readonly satisfied = signal<boolean | null>(null);
 }
 
 /** Configures `HostComponent` against a stubbed feed serving `stream`. Does not render yet — the
@@ -99,8 +105,13 @@ async function renderResolved(dto: MetalGramRateDto): Promise<ComponentFixture<H
   return fixture;
 }
 
-describe('PureGoldRate — the write path never carries a stale figure', () => {
-  it('mirrors the feed onto `rate` while it answers', async () => {
+describe('PureGoldRate — only what a person typed ever leaves', () => {
+  // The finding this component was rewritten for. The model used to mirror `gramRate`, so a healthy
+  // screen posted the feed's own number back as a *declaration*: with the server's freshness window
+  // lapsed a moment later, the handler found no feed rate, fell back to that figure and stamped it
+  // `Entered` — on a number nobody typed. Making the model unable to hold the feed's figure is what
+  // makes that unrepresentable rather than merely checked.
+  it('leaves the model empty while the feed answers', async () => {
     const fixture = await renderResolved({
       gramRate: 7000,
       provider: 'Harem',
@@ -108,10 +119,10 @@ describe('PureGoldRate — the write path never carries a stale figure', () => {
       lastKnownAsOf: null,
     });
 
-    expect(fixture.componentInstance.rate()).toBe(7000);
+    expect(fixture.componentInstance.enteredRate()).toBeNull();
   });
 
-  it('never seeds `rate` from `lastKnown` when the feed goes silent', async () => {
+  it('never seeds the model from `lastKnown` when the feed goes silent', async () => {
     const fixture = await renderResolved({
       gramRate: null,
       provider: null,
@@ -119,13 +130,13 @@ describe('PureGoldRate — the write path never carries a stale figure', () => {
       lastKnownAsOf: null,
     });
 
-    expect(fixture.componentInstance.rate()).toBeNull();
+    expect(fixture.componentInstance.enteredRate()).toBeNull();
   });
 
-  // The display branch renders `feedRate()`, never the two-way `rate` model — a caller may already
-  // be writing a restored draft into `rate` while the feed still answers, and that draft must never
-  // appear under "İşlem kuru" dressed up as the feed's own figure.
-  it('renders the feed while it answers, even after a parent writes over `rate`', async () => {
+  // The display branch renders `feedRate()`, never the model — a caller may already be writing a
+  // restored draft into it while the feed still answers, and that draft must never appear under
+  // "İşlem kuru" dressed up as the feed's own figure.
+  it('renders the feed while it answers, even after a parent writes over the model', async () => {
     const fixture = await renderResolved({
       gramRate: 7000,
       provider: 'Harem',
@@ -133,14 +144,110 @@ describe('PureGoldRate — the write path never carries a stale figure', () => {
       lastKnownAsOf: null,
     });
 
-    // The constructor effect tracks only `quoted()` and reads `rate` under `untracked`, so this
-    // write is never seen by the effect and survives.
-    fixture.componentInstance.rate.set(9999);
+    // The clearing effect tracks `currency` and `feedRate`, neither of which this write moves, so it
+    // does not re-fire and the value survives to be rendered — or, as asserted, not rendered.
+    fixture.componentInstance.enteredRate.set(9999);
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain(formatMoney(7000, 'en-US', 'TRY'));
     expect(text).not.toContain(formatMoney(9999, 'en-US', 'TRY'));
+  });
+});
+
+/** The feed answering nothing at all — the state that puts the input on screen. */
+const SILENT: MetalGramRateDto = {
+  gramRate: null,
+  provider: null,
+  lastKnown: 7000,
+  lastKnownAsOf: null,
+};
+
+describe('PureGoldRate — a typed figure belongs to one currency and one silence', () => {
+  it('drops a figure typed for the currency before it', async () => {
+    const fixture = await renderResolved(SILENT);
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.enteredRate()).toBe(7100);
+
+    fixture.componentInstance.currency.set('USD');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // A lira rate is not the dollar's. Carrying it across would put a figure nobody typed for this
+    // currency on the wire, stamped `Entered`.
+    expect(fixture.componentInstance.enteredRate()).toBeNull();
+  });
+
+  // The design's own ruling on the race: "besleme kazanır". Once it can speak it is the only
+  // authority and the server ignores a declared figure outright, so a number typed during the outage
+  // is history — and leaving it would let a feed that goes quiet again a minute later re-arm the
+  // submit button on a figure nobody has looked at since.
+  it('drops what was typed once the feed comes back', async () => {
+    const feed = new BehaviorSubject<MetalGramRateDto>(SILENT);
+    await configure(feed);
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.enteredRate()).toBe(7100);
+
+    feed.next({ gramRate: 7050, provider: 'Harem', lastKnown: 7050, lastKnownAsOf: null });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.enteredRate()).toBeNull();
+    expect(fixture.componentInstance.satisfied()).toBe(true);
+  });
+});
+
+describe('PureGoldRate — what the parent is told about its submit gate', () => {
+  it('reports satisfied off the feed alone', async () => {
+    const fixture = await renderResolved({
+      gramRate: 7000,
+      provider: 'Harem',
+      lastKnown: 7000,
+      lastKnownAsOf: null,
+    });
+
+    expect(fixture.componentInstance.satisfied()).toBe(true);
+  });
+
+  // The parent cannot answer this for itself: the feed's figure is deliberately invisible to it, and
+  // the model it *can* see is null in both the healthy case and the unanswered one.
+  it('reports unsatisfied while the feed is silent and nobody has typed', async () => {
+    const fixture = await renderResolved({
+      gramRate: null,
+      provider: null,
+      lastKnown: 7000,
+      lastKnownAsOf: null,
+    });
+
+    expect(fixture.componentInstance.satisfied()).toBe(false);
+  });
+
+  it('reports satisfied once the counter types one', async () => {
+    const fixture = await renderResolved({
+      gramRate: null,
+      provider: null,
+      lastKnown: 7000,
+      lastKnownAsOf: null,
+    });
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.satisfied()).toBe(true);
   });
 });
 

@@ -313,7 +313,8 @@
            the residual-unit choice below. -->
       <app-pure-gold-rate
         [currency]="draft.currency()"
-        [(rate)]="pureGoldRate"
+        [(enteredRate)]="enteredPureGoldRate"
+        (satisfiedChange)="rateSatisfied.set($event)"
         idPrefix="posSaleRate"
       />
 
@@ -360,6 +361,12 @@
 
       @if (needsCustomer()) {
         <p class="text-accent-error text-xs">{{ t('sale.customerRequired') }}</p>
+      }
+
+      <!-- Silver has no rate field to fall back on, so the refusal is said here rather than left to
+           a toast after the tap. See `residualUnpriceable`. -->
+      @if (residualUnpriceable()) {
+        <p class="text-accent-error text-xs">{{ t('sale.residualUnpriceable') }}</p>
       }
 
       <button

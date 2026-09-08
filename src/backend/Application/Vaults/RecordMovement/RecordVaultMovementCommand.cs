@@ -48,10 +48,14 @@ public sealed record RecordVaultMovementCommand(
     /// Ignored entirely whenever the feed can.
     /// </summary>
     /// <remarks>
-    /// One figure rather than the fiş's list: these two operations each move exactly one currency,
-    /// so there is nothing to disambiguate.
+    /// <para>One figure rather than the fiş's list: these two operations each move exactly one
+    /// currency, so there is nothing to disambiguate.</para>
+    ///
+    /// <para><b>Entered, and the name says so.</b> The screen sends this only when it has shown
+    /// somebody a field and somebody has filled it in; the feed's own figure never reaches the
+    /// wire.</para>
     /// </remarks>
-    decimal? PureGoldRate = null
+    decimal? EnteredPureGoldRate = null
 ) : ICommand<int>, ITenantScoped, ICacheInvalidating
 {
     internal ValuableRef Asset => ValuableRef.From(Kind, Currency, Purity, GoldCoinId);
@@ -114,7 +118,7 @@ internal sealed class RecordVaultMovementCommandHandler(
         // tenant's display currency — a hand-posted entry can be typed in a currency the tenant does
         // not otherwise show, and there is nothing to declare against when it names none at all.
         if (
-            request.PureGoldRate is { } entered
+            request.EnteredPureGoldRate is { } entered
             && movement.ValuationCurrency?.ToDisplayCurrency() is { } currency
         )
             rates.Declare(currency, entered);

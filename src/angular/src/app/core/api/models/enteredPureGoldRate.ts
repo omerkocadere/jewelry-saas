@@ -7,7 +7,7 @@
  */
 import type { DisplayCurrency } from './displayCurrency';
 
-export interface PureGoldRateInput {
+export interface EnteredPureGoldRate {
   currency: DisplayCurrency;
   rate: number;
 }

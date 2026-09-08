@@ -1852,6 +1852,7 @@
   "sale.remaining": "Offen",
   "sale.residualInGrams": "In Feingramm",
   "sale.residualUnit": "Restbetrag führen in",
+  "sale.residualUnpriceable": "Kein Silberkurs — der Restbetrag kann nicht in Silbergramm geführt werden. Bitte die Einheit ändern.",
   "sale.saveLine": "Position speichern",
   "sale.scanError.alreadySold": "{{code}} wurde bereits verkauft",
   "sale.scanError.duplicate": "{{code}} steht bereits auf dem Beleg",
