@@ -63,6 +63,24 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
             .When(x => x.ValuationCurrency is not null)
             .WithName(localizer["PropertyName.Currency"]);
 
+        // Sterling is refused here rather than by the drawer. Nothing can put a has gram rate against
+        // it, so the movement would reach VaultPosting, fail to seal, and come back as
+        // ArrivalNotCosted -- a 409 raised over a currency the counter picked in a field that is still
+        // on screen, with the rate field hidden because there is no rate to type. See
+        // SettlementUnitExtensions.CanBeSealedInHas; departures are untouched, since they relieve at an
+        // average already in has.
+        RuleFor(x => x.Currency)
+            .Must(unit => unit!.Value.CanBeSealedInHas())
+            .When(x => x.Kind == ValuableKind.Cash && x.Currency is not null && IsArrival(x))
+            .WithName(localizer["PropertyName.Currency"])
+            .WithMessage(localizer[VaultErrors.CurrencyNotPriceable.Code]);
+
+        RuleFor(x => x.ValuationCurrency)
+            .Must(unit => unit!.Value.CanBeSealedInHas())
+            .When(x => x.Kind != ValuableKind.Cash && x.ValuationCurrency is not null && IsArrival(x))
+            .WithName(localizer["PropertyName.Currency"])
+            .WithMessage(localizer[VaultErrors.CurrencyNotPriceable.Code]);
+
         // Zero is not a rate, and below zero is not a number anybody typed on purpose.
         RuleFor(x => x.EnteredPureGoldRate)
             .GreaterThan(0)
@@ -80,5 +98,12 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
     /// person knows the answer and the ledger has nothing to derive it from.
     /// </remarks>
     private static bool MustDeclareValue(RecordVaultMovementCommand command) =>
-        command.Kind != ValuableKind.Cash && command.MovementType.NaturalSign() is 1;
+        command.Kind != ValuableKind.Cash && IsArrival(command);
+
+    /// <summary>Whether this movement puts something <i>into</i> the drawer.</summary>
+    /// <remarks>
+    /// The direction the seal rules are about: only an arrival needs a cost, and only an arrival is
+    /// refused when nothing can establish one.
+    /// </remarks>
+    private static bool IsArrival(RecordVaultMovementCommand command) => command.MovementType.NaturalSign() is 1;
 }

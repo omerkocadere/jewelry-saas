@@ -1,5 +1,7 @@
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Sales.CompleteSale;
 
@@ -107,6 +109,22 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .Must(x => x.Asset.IsValid())
                 .WithName(localizer["PropertyName.TenderKind"])
                 .WithMessage(localizer["Valuable.InvalidReference"]);
+
+            // Sterling cash cannot be taken over the counter, because nothing can put a has gram rate
+            // against it: the tender would reach VaultPosting as an arrival, fail to seal and bring
+            // the whole fiş down with ArrivalNotCosted, a 409 whose message names no line. Said here
+            // so the refusal arrives against the tender that caused it. A card or a havale in sterling
+            // is untouched — that money is at the bank and writes no drawer movement. See
+            // SettlementUnitExtensions.CanBeSealedInHas.
+            RuleFor(x => x.Currency)
+                .Must(unit => unit!.Value.CanBeSealedInHas())
+                .When(x =>
+                    x.Currency is not null
+                    && x.TenderKind.ToValuableKind() == ValuableKind.Cash
+                    && x.TenderKind.MovesTheDrawer()
+                )
+                .WithName(localizer["PropertyName.Currency"])
+                .WithMessage(localizer[VaultErrors.CurrencyNotPriceable.Code]);
 
             // A havale or a card that does not say where it landed answers none of the questions it
             // exists for — chiefly "which terminal took today's takings", which the bank's statement

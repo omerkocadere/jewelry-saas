@@ -1,0 +1,247 @@
+using FluentValidation.TestHelper;
+using KuyumSmart.Application.CurrentAccounts.PostEntry;
+using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Sales.CompleteSale;
+using KuyumSmart.Application.Vaults.RecordMovement;
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
+using KuyumSmart.Tests.TestSupport;
+
+namespace KuyumSmart.Tests.Vaults;
+
+/// <summary>
+/// Sterling is refused where the counter chose it, not by the drawer at the end of a transaction.
+/// </summary>
+/// <remarks>
+/// <para><c>SettlementUnit.GBP</c> has no <c>DisplayCurrency</c>, so nothing can put a has gram rate
+/// against it and <c>VaultPosting.SealAsync</c> produces no seal at all. Before this the movement went
+/// all the way to the drawer and came back as <c>ArrivalNotCosted</c> — a 409 raised over a currency
+/// still visible in a field, with the rate box hidden because there is no rate to type, so the screen
+/// showed nothing to fix. Longer before that it went in <i>unstamped and succeeded</i>, which is worse
+/// still: one uncosted arrival makes <c>CarryingUnitCost</c> refuse for that valuable for good.</para>
+///
+/// <para>Three doors, one rule (<see cref="SettlementUnitExtensions.CanBeSealedInHas"/>): a hand-posted
+/// movement, a cari collection, and a fiş tender. Departures are deliberately untouched — they relieve
+/// at an average the drawer already holds, in has, and ask no rate.</para>
+/// </remarks>
+public class SterlingCannotEnterADrawerTests
+{
+    [Theory]
+    [InlineData(SettlementUnit.TRY)]
+    [InlineData(SettlementUnit.USD)]
+    [InlineData(SettlementUnit.EUR)]
+    public void ThePricingCurrencies_CanBeSealed(SettlementUnit unit) => Assert.True(unit.CanBeSealedInHas());
+
+    [Fact]
+    public void Sterling_CannotBeSealed() => Assert.False(SettlementUnit.GBP.CanBeSealedInHas());
+
+    // ── A hand-posted drawer movement ────────────────────────────────────
+    private static RecordVaultMovementCommand Movement(
+        SettlementUnit currency,
+        VaultMovementType type = VaultMovementType.Deposit
+    ) =>
+        new(
+            VaultId: 1,
+            Kind: ValuableKind.Cash,
+            Currency: currency,
+            Purity: null,
+            GoldCoinId: null,
+            Quantity: 500m,
+            MovementType: type,
+            Direction: null,
+            UnitPrice: null,
+            Amount: null,
+            ValuationCurrency: null,
+            OccurredAt: null,
+            Description: null
+        );
+
+    [Fact]
+    public void ASterlingDeposit_IsRefusedAtTheCurrencyField()
+    {
+        var result = new RecordVaultMovementCommandValidator(new FakeLocalizer()).TestValidate(
+            Movement(SettlementUnit.GBP)
+        );
+
+        result
+            .ShouldHaveValidationErrorFor(x => x.Currency)
+            .WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
+    }
+
+    [Fact]
+    public void ALiraDeposit_Passes()
+    {
+        var result = new RecordVaultMovementCommandValidator(new FakeLocalizer()).TestValidate(
+            Movement(SettlementUnit.TRY)
+        );
+
+        result.ShouldNotHaveValidationErrorFor(x => x.Currency);
+    }
+
+    /// <summary>
+    /// Paying sterling <i>out</i> of a drawer still works: what leaves is relieved at the average the
+    /// position already holds, in has, so it needs no rate and refusing it would strand whatever
+    /// sterling a shop was holding before this rule.
+    /// </summary>
+    [Theory]
+    [InlineData(VaultMovementType.Withdrawal)]
+    [InlineData(VaultMovementType.Expense)]
+    public void ASterlingDeparture_IsUntouched(VaultMovementType type)
+    {
+        var result = new RecordVaultMovementCommandValidator(new FakeLocalizer()).TestValidate(
+            Movement(SettlementUnit.GBP, type)
+        );
+
+        result.ShouldNotHaveValidationErrorFor(x => x.Currency);
+    }
+
+    /// <summary>A non-cash arrival is valued in a currency of its own, and the same rule reaches it.</summary>
+    [Fact]
+    public void AScrapArrival_ValuedInSterling_IsRefused()
+    {
+        var command = new RecordVaultMovementCommand(
+            VaultId: 1,
+            Kind: ValuableKind.ScrapGold,
+            Currency: null,
+            Purity: Karat.Karat22,
+            GoldCoinId: null,
+            Quantity: 20m,
+            MovementType: VaultMovementType.Deposit,
+            Direction: null,
+            UnitPrice: 3_990m,
+            Amount: 79_800m,
+            ValuationCurrency: SettlementUnit.GBP,
+            OccurredAt: null,
+            Description: null
+        );
+
+        var result = new RecordVaultMovementCommandValidator(new FakeLocalizer()).TestValidate(command);
+
+        result
+            .ShouldHaveValidationErrorFor(x => x.ValuationCurrency)
+            .WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
+    }
+
+    // ── A cari entry that names a drawer ─────────────────────────────────
+    private static PostCurrentAccountEntryCommand Entry(
+        SettlementUnit unit,
+        CurrentAccountEntryType entryType = CurrentAccountEntryType.Collection,
+        int? vaultId = 1
+    ) =>
+        new(
+            CustomerId: 1,
+            Unit: unit,
+            Amount: 500m,
+            EntryType: entryType,
+            Direction: null,
+            OccurredAt: null,
+            VaultId: vaultId,
+            Description: null
+        );
+
+    [Fact]
+    public void ASterlingCollectionIntoADrawer_IsRefusedAtTheUnitField()
+    {
+        var result = new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidate(
+            Entry(SettlementUnit.GBP)
+        );
+
+        result.ShouldHaveValidationErrorFor(x => x.Unit).WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
+    }
+
+    /// <summary>
+    /// The money did not go through a till — a bank transfer against a debt — so no drawer movement is
+    /// written and there is nothing to seal. The balance may still be carried in sterling.
+    /// </summary>
+    [Fact]
+    public void ASterlingCollectionNamingNoDrawer_Passes()
+    {
+        var result = new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidate(
+            Entry(SettlementUnit.GBP, vaultId: null)
+        );
+
+        result.ShouldNotHaveValidationErrorFor(x => x.Unit);
+    }
+
+    /// <summary>A payment out writes a withdrawal, which is a departure and asks no rate.</summary>
+    [Fact]
+    public void ASterlingPaymentOutOfADrawer_Passes()
+    {
+        var result = new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidate(
+            Entry(SettlementUnit.GBP, CurrentAccountEntryType.Payment)
+        );
+
+        result.ShouldNotHaveValidationErrorFor(x => x.Unit);
+    }
+
+    // ── A fiş tender ─────────────────────────────────────────────────────
+    private static CompleteSaleDocumentCommand Fis(TenderKind kind, SettlementUnit currency) =>
+        new(
+            VaultId: 1,
+            CustomerId: null,
+            Currency: DisplayCurrency.TRY,
+            CurrentAccountUnit: null,
+            OccurredAt: null,
+            Notes: null,
+            Items: [],
+            Tenders:
+            [
+                new SaleTenderInput(
+                    TenderKind: kind,
+                    Currency: currency,
+                    Purity: null,
+                    GoldCoinId: null,
+                    Quantity: 500m,
+                    Basis: PriceBasis.PerUnit,
+                    Price: 1m,
+                    Instalments: kind == TenderKind.CreditCard ? 1 : null,
+                    CommissionRate: kind == TenderKind.CreditCard ? 0m : null,
+                    CommissionBearer: kind == TenderKind.CreditCard ? CommissionBearer.Store : null,
+                    BankAccountId: kind.RequiresBankAccount() ? 1 : null,
+                    Description: null
+                ),
+            ]
+        );
+
+    [Fact]
+    public void ASterlingCashTender_IsRefusedOnItsOwnLine()
+    {
+        var result = new CompleteSaleDocumentCommandValidator(new FakeLocalizer()).TestValidate(
+            Fis(TenderKind.Cash, SettlementUnit.GBP)
+        );
+
+        result
+            .ShouldHaveValidationErrorFor("Tenders[0].Currency")
+            .WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
+    }
+
+    /// <summary>
+    /// A card or a havale in sterling is money that is at the bank, not in the çekmece — it writes no
+    /// drawer movement, so nothing has to be sealed and nothing is refused.
+    /// </summary>
+    [Theory]
+    [InlineData(TenderKind.CreditCard)]
+    [InlineData(TenderKind.BankTransfer)]
+    public void ASterlingTenderThatNeverReachesTheDrawer_Passes(TenderKind kind)
+    {
+        var result = new CompleteSaleDocumentCommandValidator(new FakeLocalizer()).TestValidate(
+            Fis(kind, SettlementUnit.GBP)
+        );
+
+        result.ShouldNotHaveValidationErrorFor("Tenders[0].Currency");
+    }
+
+    [Fact]
+    public void ALiraCashTender_Passes()
+    {
+        var result = new CompleteSaleDocumentCommandValidator(new FakeLocalizer()).TestValidate(
+            Fis(TenderKind.Cash, SettlementUnit.TRY)
+        );
+
+        result.ShouldNotHaveValidationErrorFor("Tenders[0].Currency");
+    }
+}

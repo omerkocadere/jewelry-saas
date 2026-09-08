@@ -57,9 +57,10 @@ public class SettlementUnitTests
     [InlineData(SettlementUnit.PureSilverGram)]
     public void UnitsWithNoLiveRate_MapToNoDisplayCurrency(SettlementUnit unit)
     {
-        // Sterling is a tender a jeweler accepts but the pricing engine has no rate pair for, so its
-        // line price is typed in. Returning null is what forces that, rather than silently pricing
-        // sterling as if it were lira.
+        // Sterling is a unit a balance may be carried in but the pricing engine has no rate pair for,
+        // so its line price is typed in and it cannot enter a drawer at all — see
+        // SterlingCannotEnterADrawerTests. Returning null is what forces both, rather than silently
+        // pricing sterling as if it were lira.
         Assert.Null(unit.ToDisplayCurrency());
     }
 

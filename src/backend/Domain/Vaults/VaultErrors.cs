@@ -72,6 +72,26 @@ public static class VaultErrors
     );
 
     /// <summary>
+    /// Something is arriving priced in a currency the pricing engine carries no has pair for — in
+    /// practice sterling.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>A validation failure, and raised before the write rather than by it.</b> The drawer
+    /// already refuses this as <see cref="ArrivalNotCosted"/>, but it does so at the far end of a
+    /// transaction, as a 409, over a currency the counter chose in a field that is still on screen —
+    /// and with the rate field hidden, since there is no has rate to type for sterling. Nothing there
+    /// tells the jeweler which control to change. The condition is knowable from the request alone, so
+    /// it is answered where a field error can point at the box that caused it.</para>
+    ///
+    /// <para><b>Not a reason to accept it unstamped.</b> A sterling deposit used to go in with no seal
+    /// and succeed; one such row makes <c>CarryingUnitCost</c> refuse for that valuable for good.</para>
+    /// </remarks>
+    public static readonly Error CurrencyNotPriceable = Error.Validation(
+        "Vault.CurrencyNotPriceable",
+        "There is no has gram rate for this currency, so it cannot enter a vault."
+    );
+
+    /// <summary>
     /// Raised when DbUpdateConcurrencyException is caught — two sellers moved the same drawer at once
     /// and the second lost the race. Retry, do not merge: the quantity the caller read is stale.
     /// </summary>

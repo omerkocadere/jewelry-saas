@@ -1,4 +1,6 @@
 using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 
@@ -24,6 +26,18 @@ public class PostCurrentAccountEntryCommandValidator : AbstractValidator<PostCur
             .NotNull()
             .When(x => x.EntryType.NaturalSign() is null)
             .WithName(localizer["PropertyName.Direction"]);
+
+        // A collection into a drawer is cash arriving, and sterling cannot arrive: nothing can put a
+        // has gram rate against it, so the deposit would reach VaultPosting, fail to seal and come
+        // back as ArrivalNotCosted -- a 409 over a unit the counter picked in a field still on screen,
+        // with no rate field beside it because there is no rate to type. A payment out is untouched:
+        // it relieves at an average the drawer already holds, in has. See
+        // SettlementUnitExtensions.CanBeSealedInHas.
+        RuleFor(x => x.Unit)
+            .Must(unit => unit.CanBeSealedInHas())
+            .When(x => x.VaultId is not null && x.EntryType == CurrentAccountEntryType.Collection)
+            .WithName(localizer["PropertyName.Unit"])
+            .WithMessage(localizer[VaultErrors.CurrencyNotPriceable.Code]);
 
         // Zero is not a rate, and below zero is not a number anybody typed on purpose.
         RuleFor(x => x.EnteredPureGoldRate)
