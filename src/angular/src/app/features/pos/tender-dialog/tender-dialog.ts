@@ -55,7 +55,7 @@ import {
   type DraftTender,
 } from '../shared/sale-draft';
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
-import { injectValuableQuote } from '../shared/valuable-quote';
+import { injectValuableQuote } from '@shared/valuables/valuable-quote';
 
 /**
  * What to offer when the chosen terminal has no commission sheet yet.

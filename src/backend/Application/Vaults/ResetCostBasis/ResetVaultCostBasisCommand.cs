@@ -114,6 +114,20 @@ internal sealed class ResetVaultCostBasisCommandHandler(
         );
 
         context.VaultCostBases.Add(anchor);
+
+        // An anchor is not an audit row, and this is the line that makes the summary above true.
+        // Nothing else moves the live position to a declaration: VaultPosting advances it one
+        // movement at a time and never reads an anchor, and VaultPositionSeeder folds one only for
+        // a tenant that has no rows at all. Without this the command wrote history and changed
+        // nothing a jeweler could see -- the dash stayed on the position screen, CarryingUnitCost
+        // went on refusing to answer, and every later payout of that valuable booked no profit,
+        // which is the exact state this command is the screen's documented cure for.
+        //
+        // Inside the transaction the anchor was measured in, so the quantity it settles and the
+        // quantity the position carries are read from the same instant.
+        var position = await VaultPositions.ForAsync(context, request.Asset, cancellationToken);
+        position.Set(anchor.Settles);
+
         await context.SaveChangesAsync(cancellationToken);
 
         return Result.Success(

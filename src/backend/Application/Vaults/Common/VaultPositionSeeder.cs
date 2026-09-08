@@ -77,9 +77,7 @@ internal sealed partial class VaultPositionSeeder(IApplicationDbContext context,
         {
             var anchor = anchors.GetValueOrDefault(asset);
 
-            var opening = anchor is null
-                ? VaultPosition.Empty
-                : new VaultPosition(anchor.Quantity, anchor.PureGoldCost, 0);
+            var opening = anchor?.Settles ?? VaultPosition.Empty;
 
             // Written after the anchor, in the ledger's own order — see
             // VaultCostBasis.SettledThroughMovementId for why this is not a date comparison.

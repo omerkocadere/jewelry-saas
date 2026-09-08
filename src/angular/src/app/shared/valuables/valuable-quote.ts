@@ -9,7 +9,7 @@ import {
   isSameValuable,
   needsCoin,
   needsCurrency,
-} from '@shared/valuables/valuable';
+} from './valuable';
 import { EMPTY, interval } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 

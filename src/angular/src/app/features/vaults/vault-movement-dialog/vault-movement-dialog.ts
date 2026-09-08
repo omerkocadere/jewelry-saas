@@ -18,12 +18,15 @@ import type {
   VaultSummaryDto,
 } from '@core/api/models';
 import { VaultsService } from '@core/api/vaults/vaults.service';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import { injectQuantityInput, needsCoin, valuableRefOf } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
+import { injectValuableQuote } from '@shared/valuables/valuable-quote';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -43,12 +46,29 @@ const RECORDABLE_TYPES: VaultMovementType[] = [
 ];
 
 /**
- * Record one movement against a drawer: what it started with, money in, money out, or something the
- * shop spent.
+ * The two that add to a drawer, and so the two that have to say what the valuable cost.
  *
- * The quantity is always a positive magnitude — direction comes from what kind of movement it is,
+ * <p>Kept as a list rather than derived from a sign, because the sign lives in the domain and the
+ * screen has no business restating it: `VaultMovementTypeExtensions.NaturalSign` is the one owner,
+ * and the backend validator asks it. This is the same two names, spelled once.</p>
+ */
+const ARRIVALS: VaultMovementType[] = ['OpeningBalance', 'Deposit'];
+
+/**
+ * Record one movement against a drawer: what it started with, something put in, something taken out,
+ * or something the shop spent.
+ *
+ * <p>The quantity is always a positive magnitude — direction comes from what kind of movement it is,
  * never from a minus sign. That is the drawer's own rule, and it is enforced here because a sign
- * typed into a box is the easiest way to invent metal that is not there.
+ * typed into a box is the easiest way to invent metal that is not there.</p>
+ *
+ * <p><b>An arrival also says what it was worth</b>, and for a long time it did not. The command has
+ * carried the field since it was written and the handler asks the drawer for "today's rate, and what
+ * was paid is what it cost" — but this screen sent null, so the drawer took in metal it could not
+ * value. One unpriced arrival marks the whole position for that valuable incomplete, and from then on
+ * every payout out of it books no profit at all: twenty grams of hurda typed in by hand cost a shop
+ * every profit figure it would ever have quoted on 22 ayar. Nothing on screen said so, because
+ * nothing on screen had asked.</p>
  */
 @Component({
   selector: 'app-vault-movement-dialog',
@@ -58,6 +78,7 @@ const RECORDABLE_TYPES: VaultMovementType[] = [
     FloatLabel,
     InputNumber,
     Select,
+    SettlementPipe,
     Textarea,
     ValuablePicker,
     SIGNAL_FORM,
@@ -69,6 +90,9 @@ export class VaultMovementDialog {
   private readonly api = inject(VaultsService);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
+
+  /** What the shop keeps its books in — the money a declared value is read as. */
+  protected readonly currency = inject(LookupData).preferredCurrency;
 
   readonly visible = model.required<boolean>();
   readonly vault = input<VaultSummaryDto | null>(null);
@@ -83,12 +107,37 @@ export class VaultMovementDialog {
       purity: '22K' as Karat,
       goldCoinId: null as number | null,
       quantity: null as number | null,
+      unitValue: null as number | null,
       occurredAt: new Date(),
       description: '',
     }),
   });
 
   protected readonly kind = computed(() => this.draft().kind);
+
+  /**
+   * Whether this movement has to say what the valuable cost.
+   *
+   * <p><b>Something that is not money, arriving.</b> Money's quantity <i>is</i> its value, so asking
+   * would be asking the counter to retype a figure it has already given — the drawer fills it in.
+   * Something leaving is relieved at an average the drawer already holds, in has, and needs no figure
+   * at all; asking there would invite a second opinion on a cost the shop has already settled, which
+   * is the one thing this whole design removes.</p>
+   *
+   * <p>What is left is the single case where only a person knows the answer and the ledger has
+   * nothing to derive it from.</p>
+   */
+  protected readonly needsValue = computed(
+    () => this.kind() !== 'Cash' && ARRIVALS.includes(this.draft().movementType),
+  );
+
+  /**
+   * Per gram for anything weighed, per piece for sarrafiye — the same unit the quantity box above it
+   * is counting in, so the two read as one sentence.
+   */
+  protected readonly unitValueLabel = computed(() =>
+    this.t(needsCoin(this.kind()) ? 'vault.unitValuePerPiece' : 'vault.unitValuePerGram'),
+  );
 
   /**
    * Everything the quantity box needs — currency mode for money, a plain number for anything weighed
@@ -102,6 +151,22 @@ export class VaultMovementDialog {
   protected readonly typeOptions = computed(() =>
     RECORDABLE_TYPES.map((value) => ({ value, label: this.t(`vault.movementType.${value}`) })),
   );
+
+  /**
+   * What the whole arrival is worth at the unit figure on screen — the number that reaches the
+   * drawer as its cost.
+   *
+   * <p>Shown rather than typed. A jeweler weighs and argues per gram, and a total box beside a
+   * quantity box is two places to say one thing: the moment they disagree, one of them is a cost
+   * nobody meant.</p>
+   */
+  protected readonly totalValue = computed(() => {
+    const { unitValue, quantity } = this.draft();
+
+    if (unitValue === null || quantity === null) return null;
+
+    return Math.round(unitValue * quantity * 100) / 100;
+  });
 
   protected readonly movementForm = form(
     this.draft,
@@ -119,6 +184,14 @@ export class VaultMovementDialog {
       // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
       // bare conditional validate turns the select red the moment the dialog opens on a coin.
       requiredWhen(path.goldCoinId, () => needsCoin(this.kind()), 'coinRequired');
+
+      // See `needsValue`. The backend refuses the same shape — this is what turns that refusal into
+      // a field the counter can fix instead of a server error it cannot read.
+      requiredWhen(path.unitValue, () => this.needsValue(), 'valueRequired');
+
+      // Free is a real answer — stock inherited, a piece settled at nothing. Below nothing is not:
+      // the position would carry the difference as invented profit the moment the metal left.
+      min(path.unitValue, 0);
     },
     {
       submission: {
@@ -128,6 +201,10 @@ export class VaultMovementDialog {
 
           const draft = this.draft();
 
+          // Read once: what reaches the drawer and what the screen asked for must be the same
+          // decision, or a movement lands priced in a currency its own value was never read in.
+          const total = this.needsValue() ? this.totalValue() : null;
+
           const command: RecordVaultMovementCommand = {
             vaultId: vault.id,
             ...valuableRefOf(draft.kind, draft),
@@ -135,9 +212,11 @@ export class VaultMovementDialog {
             movementType: draft.movementType,
             // Only a count adjustment goes both ways, and a count adjustment does not arrive here.
             direction: null,
-            unitPrice: null,
-            amount: null,
-            valuationCurrency: null,
+            unitPrice: total === null ? null : draft.unitValue,
+            amount: total,
+            // Money for cash is filled in by the drawer itself — its quantity is its value, and a
+            // currency named here would be the screen's opinion about a tautology.
+            valuationCurrency: total === null ? null : this.currency(),
             occurredAt: draft.occurredAt.toISOString(),
             description: draft.description || null,
           };
@@ -156,4 +235,40 @@ export class VaultMovementDialog {
       },
     },
   );
+
+  /**
+   * The shop's own figure for this valuable, filled in while nobody has typed over it and offered as
+   * a button once somebody has.
+   *
+   * <p>Asked only where a value is wanted: cash and every departure send no request at all. `Buy`
+   * because a drawer arrival is the shop taking something in, and what it would pay is the figure it
+   * carries the metal at — the same side the counter's own tender lines are quoted on.</p>
+   */
+  protected readonly quote = injectValuableQuote(
+    {
+      visible: computed(() => this.visible() && this.needsValue()),
+      kind: this.kind,
+      currency: computed(() => this.draft().currency),
+      purity: computed(() => this.draft().purity),
+      goldCoinId: computed(() => this.draft().goldCoinId),
+      side: 'Buy',
+      quoteIn: this.currency,
+    },
+    {
+      value: computed(() => this.draft().unitValue),
+      dirty: computed(() => this.movementForm.unitValue().dirty()),
+      set: (unitValue) => this.draft.update((draft) => ({ ...draft, unitValue })),
+    },
+  );
+
+  /**
+   * Puts the shop's own figure back after somebody has typed over it.
+   *
+   * <p>Written through the field rather than the draft so the box on screen reflects it: while
+   * nothing has been typed the quote is already keeping the field at this number, and this is the
+   * only way back to it afterwards.</p>
+   */
+  protected useStandard(unitValue: number): void {
+    this.movementForm.unitValue().value.set(unitValue);
+  }
 }

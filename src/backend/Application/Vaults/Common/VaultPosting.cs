@@ -100,29 +100,20 @@ internal sealed class VaultPosting(IApplicationDbContext context, IExchangeRateS
         return unit;
     }
 
-    /// <summary>The tenant's live position for one valuable, opened if it has never held any.</summary>
+    /// <summary>
+    /// The tenant's live position for one valuable, held for the rest of this unit of work.
+    /// </summary>
+    /// <remarks>
+    /// The lookup itself is <see cref="VaultPositions.ForAsync"/>, shared with the command that
+    /// declares an anchor. The dictionary is this class's own: one fiş asks for the same valuable
+    /// on the tender and again on the payout.
+    /// </remarks>
     private async Task<VaultAssetPosition> PositionAsync(ValuableRef asset, CancellationToken cancellationToken)
     {
         if (_positions.TryGetValue(asset, out var tracked))
             return tracked;
 
-        var position =
-            context.VaultAssetPositions.Local.FirstOrDefault(p => p.Asset == asset)
-            ?? await context.VaultAssetPositions.FirstOrDefaultAsync(
-                p =>
-                    p.Kind == asset.Kind
-                    && p.Currency == asset.Currency
-                    && p.Purity == asset.Purity
-                    && p.GoldCoinId == asset.GoldCoinId,
-                cancellationToken
-            );
-
-        if (position is null)
-        {
-            position = VaultAssetPosition.Open(asset);
-            context.VaultAssetPositions.Add(position);
-        }
-
+        var position = await VaultPositions.ForAsync(context, asset, cancellationToken);
         _positions[asset] = position;
         return position;
     }

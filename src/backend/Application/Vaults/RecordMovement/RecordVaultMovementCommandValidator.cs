@@ -32,6 +32,25 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
             .WithName(localizer["PropertyName.Kind"])
             .WithMessage(localizer["Valuable.InvalidReference"]);
 
+        // What a valuable cost is knowable only to the person putting it in the drawer, and the
+        // drawer can never work it out afterwards. An arrival carrying no figure leaves the whole
+        // position for that valuable uncostable -- CarryingUnitCost returns null while a single one
+        // stands -- so every later payout out of it books no profit. The screen used to send null
+        // here for everything, and twenty grams of hand-posted hurda cost a shop every profit figure
+        // it would ever have quoted on 22 ayar.
+        RuleFor(x => x.Amount)
+            .NotNull()
+            .When(MustDeclareValue)
+            .WithName(localizer["PropertyName.Amount"]);
+
+        // Free is a real answer -- inherited stock, a gift settled at nothing. Negative is not: metal
+        // cannot have cost less than nothing to acquire, and the position would carry the difference
+        // as invented profit the moment it left.
+        RuleFor(x => x.Amount)
+            .GreaterThanOrEqualTo(0)
+            .When(x => x.Amount is not null)
+            .WithName(localizer["PropertyName.Amount"]);
+
         // A price without its currency is "50,000 of what?", which is not a price. The pair travels
         // together or not at all.
         RuleFor(x => x.ValuationCurrency)
@@ -46,4 +65,14 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
 
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
     }
+
+    /// <summary>Whether this movement has to say what the valuable was worth.</summary>
+    /// <remarks>
+    /// <b>An arrival of something that is not money.</b> Money prices itself, so a caller omitting
+    /// its value is withholding no judgement; a departure is relieved at the average the drawer
+    /// already holds, in has, and needs no figure at all. What is left is the one case where only a
+    /// person knows the answer and the ledger has nothing to derive it from.
+    /// </remarks>
+    private static bool MustDeclareValue(RecordVaultMovementCommand command) =>
+        command.Kind != ValuableKind.Cash && command.MovementType.NaturalSign() is 1;
 }

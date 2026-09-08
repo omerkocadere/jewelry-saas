@@ -38,6 +38,35 @@ public class VaultCostBasisTests
     private static VaultCostBasis Declare(decimal cost, decimal? previous, decimal quantity = Held) =>
         VaultCostBasis.Declare(Scrap22K, Now, SettledThrough, quantity, cost, previous, "dönem kapanışı");
 
+    /// <summary>
+    /// An anchor settles every arrival nobody priced — the whole reason the position screen sends a
+    /// jeweler looking at a dash to declare one.
+    /// </summary>
+    /// <remarks>
+    /// The count does not go to zero because those movements are forgiven. It goes to zero because
+    /// the declaration states the cost outright, so what any one of them cost stops mattering. Before
+    /// this figure existed the command wrote its row and left the live position untouched: the dash
+    /// stayed, and the screen's own advice did nothing.
+    /// </remarks>
+    [Fact]
+    public void AnAnchor_SettlesEveryArrivalNobodyPriced()
+    {
+        var anchor = Declare(At5500, previous: null);
+
+        Assert.Equal(new VaultPosition(Held, At5500, UnsealedMovementCount: 0), anchor.Settles);
+    }
+
+    /// <summary>
+    /// A valuable the shop has stopped carrying settles at nothing, and the position has to follow it
+    /// down. Left at its old figure the next gram in would inherit a cost the metal never had.
+    /// </summary>
+    [Fact]
+    public void AnEmptiedValuable_SettlesAtNothing()
+    {
+        var anchor = Declare(cost: 0m, previous: At5500, quantity: 0m);
+
+        Assert.Equal(VaultPosition.Empty, anchor.Settles);
+    }
     [Fact]
     public void TheFirstDeclaration_BooksNothing()
     {

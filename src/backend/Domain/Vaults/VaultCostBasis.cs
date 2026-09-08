@@ -106,6 +106,21 @@ public sealed class VaultCostBasis : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public decimal UnitCostPureGold => Quantity == 0m ? 0m : PureGoldCost / Quantity;
 
+    /// <summary>
+    /// This anchor as a position: what the shop says it holds, at what it says that cost, with
+    /// nothing left unaccounted for.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Settling is what an anchor is for.</b> A declaration answers the question an
+    /// unpriced arrival left open, so the count of those goes to zero. That is the whole repair,
+    /// and the reason the position screen sends a jeweler looking at a dash here.</para>
+    ///
+    /// <para>Written once and read twice — the command that declares an anchor moves the live
+    /// position to it, and the seeder starts its replay from it. Two spellings would let a rebuilt
+    /// position disagree with the one the shop had been keeping, over a figure nobody could check.</para>
+    /// </remarks>
+    public VaultPosition Settles => new(Quantity, PureGoldCost, UnsealedMovementCount: 0);
+
     private VaultCostBasis() { }
 
     /// <param name="previousPureGoldCost">
