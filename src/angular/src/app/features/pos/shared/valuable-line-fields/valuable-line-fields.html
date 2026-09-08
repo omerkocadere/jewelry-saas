@@ -106,20 +106,35 @@
   </div>
 }
 
-<!-- Only when the counter has agreed something other than the book value. Two lines, right-aligned
-     under the figure they explain, and gone entirely the moment the two agree. -->
+<!-- Only when the box holds something other than the shop's own figure. Right-aligned under the
+     number it explains, and gone entirely the moment the two agree.
+
+     The figure is the way back to itself: tapping it makes this printed number the line's, which is
+     why the box takes `offer` — the same money said the way the current basis reads it. A full-width
+     row at 375 px with `min-h-11` under it, because it sits directly under the total and a thin
+     text link there is a mis-tap onto the number above. The gain is absent while the box is empty:
+     there is nothing yet to be a gain over. -->
 @if (showTotal() && standardValue(); as standard) {
   <div class="mt-2 flex flex-col items-end gap-0.5 text-sm">
-    <span class="text-muted-color tabular-nums">
-      {{ standardLabel() }}: {{ standard.standard | settlement: currency() }}
-    </span>
-    <span
-      class="font-medium tabular-nums"
-      [class.text-accent-success]="standard.gain > 0"
-      [class.text-accent-error]="standard.gain < 0"
+    <button
+      type="button"
+      class="text-primary flex min-h-11 items-center gap-1.5 tabular-nums hover:underline"
+      (click)="useStandard(standard.offer)"
+      [attr.aria-label]="t('sale.useStandardPrice')"
     >
-      {{ t('sale.lineGain') }}: {{ standard.gain | settlement: currency() }}
-    </span>
+      <i class="pi pi-replay text-xs" aria-hidden="true"></i>
+      {{ standardLabel() }}: {{ standard.standard | settlement: currency() }}
+    </button>
+
+    @if (standard.gain !== null) {
+      <span
+        class="font-medium tabular-nums"
+        [class.text-accent-success]="standard.gain > 0"
+        [class.text-accent-error]="standard.gain < 0"
+      >
+        {{ t('sale.lineGain') }}: {{ standard.gain | settlement: currency() }}
+      </span>
+    }
   </div>
 }
 

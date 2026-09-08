@@ -11,6 +11,61 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { SelectButton } from 'primeng/selectbutton';
 
+/** What a line is being measured against, and what the counter has put in the box. */
+export interface StandardAgainstInput {
+  /** What one unit is worth at the shop's own rates, or null when nothing quotes it. */
+  readonly unitPrice: number | null;
+  readonly quantity: number | null;
+  /** The line's money as the box currently reads, or null while the box is empty. */
+  readonly agreed: number | null;
+  /** Whether the box means the whole line rather than one unit. */
+  readonly isLot: boolean;
+  /** True when the shop is taking this in rather than handing it out — the gain's sign. */
+  readonly buying: boolean;
+}
+
+/**
+ * The shop's own money for a line, the gap the counter agreed instead, and the figure a tap puts
+ * back in the box — or `null` when there is nothing to say.
+ *
+ * <p>Null while the box already holds it, which is the ordinary case and the one where printing
+ * anything would be noise. Null too when there is no quantity or no quote: a line price offered
+ * against no quantity is a number invented out of half a line.</p>
+ *
+ * <p><b>Answered over an empty box.</b> `agreed` is null there, so there is no gain to state and
+ * every reason to still offer the way back: clearing the price marks the field dirty, a dirty field
+ * is never refilled from the feed, and without this the shop's own number was unreachable short of
+ * closing the dialog and starting the line again.</p>
+ *
+ * <p>The shop's own figure is always a <i>rate</i> times a quantity, whatever basis the counter
+ * settled on: a milyem is a price per gram and never a price for the lot. `offer` is that same money
+ * said the way the box means it — the lot's total under `Lot`, one unit's price under `PerUnit` — so
+ * a tap makes the printed figure come true rather than merely near.</p>
+ *
+ * <p>The <b>sign is read from the seller's side of the counter</b>: taking metal in for less than it
+ * is worth is a gain, letting it go for less is a loss, and the two are the same subtraction with
+ * the operands swapped.</p>
+ */
+export function standardAgainst({
+  unitPrice,
+  quantity,
+  agreed,
+  isLot,
+  buying,
+}: StandardAgainstInput): { standard: number; gain: number | null; offer: number } | null {
+  if (unitPrice === null || quantity === null || quantity <= 0) return null;
+
+  const standard = priceLine('PerUnit', quantity, unitPrice).amount;
+
+  if (agreed === standard) return null;
+
+  return {
+    standard,
+    gain: agreed === null ? null : buying ? standard - agreed : agreed - standard,
+    offer: isLot ? standard : unitPrice,
+  };
+}
+
 /**
  * How much, and at what price — the two numbers every POS line comes down to.
  *
@@ -196,35 +251,39 @@ export class ValuableLineFields {
   });
 
   /**
-   * The shop's own value for this line, and what the counter has agreed instead.
+   * {@link standardAgainst}, read off this form.
    *
-   * <p>Null while they are the same number, which is the ordinary case and the one where printing
-   * both would be noise — and always the case for money in the fiş's own currency, whose standard is
-   * its face. A jeweler only wants to see this when there is a gap to argue about.</p>
-   *
-   * <p>The shop's own figure is always a <i>rate</i> times a quantity, whatever basis the counter
-   * settled on: a milyem is a price per gram and never a price for the lot.</p>
-   *
-   * <p>The <b>sign is read from the seller's side of the counter</b>: taking metal in for less than
-   * it is worth is a gain, letting it go for less is a loss, and the two are the same subtraction
-   * with the operands swapped. {@link buying} says which.</p>
+   * <p>Par money is the one case the rule itself does not know about and this does: money in the
+   * fiş's own currency has its face for a standard, so there is never a gap and never anything to
+   * offer. The price box is not even drawn for it.</p>
    */
-  protected readonly standardValue = computed(() => {
-    const unitPrice = this.standardUnitPrice();
-    const quantity = this.quantity()().value();
-    const pricing = this.pricing();
+  protected readonly standardValue = computed(() =>
+    this.pricedAtPar()
+      ? null
+      : standardAgainst({
+          unitPrice: this.standardUnitPrice(),
+          quantity: this.quantity()().value(),
+          // null is "the box is empty" — a state to offer a way out of rather than to price.
+          agreed: this.pricing()?.amount ?? null,
+          isLot: this.isLot(),
+          buying: this.buying(),
+        }),
+  );
 
-    if (unitPrice === null || quantity === null || pricing === null || this.pricedAtPar()) {
-      return null;
-    }
-
-    const standard = priceLine('PerUnit', quantity, unitPrice).amount;
-    const agreed = pricing.amount;
-
-    if (standard === agreed) return null;
-
-    return { standard, gain: this.buying() ? standard - agreed : agreed - standard };
-  });
+  /**
+   * Puts the shop's own figure back in the price box.
+   *
+   * <p>Marked dirty for the reason {@link convertPrice} gives, and for one more: an untouched price
+   * is refilled from the feed every fifteen seconds, and under `Lot` what it would write is a unit
+   * price into a box that means the whole line. Dirty also keeps this a one-shot — the counter
+   * pressed a button to set a number, and a number that moved by itself afterwards would not be the
+   * one they pressed for. The offer comes back the moment the market leaves it, which is this same
+   * block saying so again.</p>
+   */
+  protected useStandard(price: number): void {
+    this.price()().value.set(price);
+    this.price()().markAsDirty();
+  }
 
   /**
    * What the shop's own figure is called here — the same word the fiş and its earnings ladder use.
