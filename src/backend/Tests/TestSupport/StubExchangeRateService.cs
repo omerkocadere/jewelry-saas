@@ -7,12 +7,13 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Tests.TestSupport;
 
 /// <summary>
-/// Has gram kurunu söyleyen, geri kalanına dokunulduğunda patlayan çift.
+/// A double that answers the has gram rate and throws the moment anything else is touched.
 /// </summary>
 /// <remarks>
-/// Repoda mock kütüphanesi yok ve olmasın: elle yazılmış bir çift, hangi metodun gerçekten
-/// çağrıldığını sessizce gizlemez. Kullanılmayanlar <see cref="NotSupportedException"/> atar, çünkü
-/// bir gün biri onlardan birine dayanırsa test kırılarak söylemelidir.
+/// There is no mocking library in this repo, and there should not be: a hand-written double cannot
+/// quietly hide which method was really called. The unused members throw
+/// <see cref="NotSupportedException"/> so that the day a test starts leaning on one, it says so by
+/// breaking.
 /// </remarks>
 internal class StubExchangeRateService(decimal? gramRate) : IExchangeRateService
 {

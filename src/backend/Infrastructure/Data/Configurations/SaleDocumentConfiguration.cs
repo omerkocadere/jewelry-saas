@@ -43,7 +43,7 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         // The seal, at the same (18,4) as every other rate on this document.
         builder.Property(d => d.PureGoldRate).HasPrecision(18, 4);
 
-        // Enum, int olarak. Varsayılan yok: eski satırlarda kur da yok, kaynağı da.
+        // The enum, stored as an int. No default: an older row has no rate, and so no source either.
         builder.Property(d => d.PureGoldRateSource).HasConversion<int>();
 
         builder.Property(d => d.CostPureGold).HasPrecision(12, 3);

@@ -8,8 +8,8 @@ using KuyumSmart.Tests.TestSupport;
 namespace KuyumSmart.Tests.Vaults;
 
 /// <summary>
-/// <b>Besleme konuşabildiği sürece tek yetkili odur.</b> İnsan rakamı yalnızca onun sessizliğinde
-/// geçerlidir, ve o zaman damgalıdır.
+/// <b>While the feed can speak it is the only authority.</b> A typed figure stands only in its
+/// silence, and when it does it is stamped as such.
 /// </summary>
 public class PureGoldRatesTests
 {
@@ -23,7 +23,7 @@ public class PureGoldRatesTests
 
         var resolved = await rates.ForAsync(DisplayCurrency.TRY, default);
 
-        // Canlı beslemeyi elle girilen bir sayının ezmesi, bu tasarımın kapatmayı reddettiği kapı.
+        // A typed number overruling a live feed is the door this design refuses to leave open.
         Assert.Equal(7_050m, resolved!.Value.Price);
         Assert.Equal(PureGoldRateSource.Feed, resolved.Value.Source);
     }
@@ -49,8 +49,8 @@ public class PureGoldRatesTests
     }
 
     /// <summary>
-    /// Kur para birimine bağlı: ₺ fiş içindeki dolar tahsilatı doların has kurunu ister. Lira için
-    /// yazılan rakam dolar satırını kurtarmaz.
+    /// A rate is a fact about one currency: a dollar tender inside a ₺ fiş wants the dollar's own has
+    /// rate. A figure typed for lira does not rescue the dollar line.
     /// </summary>
     [Fact]
     public async Task ADeclarationBelongsToOneCurrency()
@@ -70,7 +70,7 @@ public class PureGoldRatesTests
         await rates.ForAsync(DisplayCurrency.TRY, default);
         await rates.ForAsync(DisplayCurrency.TRY, default);
 
-        // Bir fiş aynı para biriminde on satır taşır; on tur atmasın.
+        // A fiş carries ten lines in the same currency; it should not make ten round trips.
         Assert.Equal(1, stub.Calls);
     }
 

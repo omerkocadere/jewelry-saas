@@ -138,8 +138,8 @@ public class CashPricesItselfTests
     }
 
     /// <summary>
-    /// Mühür kurun kendisini taşıdığı gibi nereden geldiğini de taşır — yoksa elle girilmiş bir kur,
-    /// beslemeden gelenden ayırt edilemez.
+    /// A seal carries where its rate came from as surely as it carries the rate — otherwise a typed
+    /// figure cannot be told apart from one the feed gave.
     /// </summary>
     [Fact]
     public void ASealCarriesWhereItsRateCameFrom()
@@ -157,7 +157,10 @@ public class CashPricesItselfTests
         Assert.Equal(PureGoldRateSource.Entered, movement.PureGoldRateSource);
     }
 
-    /// <summary>Mühürlenemeyen hareket kaynak da taşımaz: olmayan bir kurun nereden gelmediği yazılmaz.</summary>
+    /// <summary>
+    /// A movement that cannot be sealed carries no source either: a rate that was never applied has
+    /// no provenance to record.
+    /// </summary>
     [Fact]
     public void AnUnsealedMovementCarriesNoSourceEither()
     {

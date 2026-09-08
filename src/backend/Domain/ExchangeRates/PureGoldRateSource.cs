@@ -1,18 +1,22 @@
 namespace KuyumSmart.Domain.ExchangeRates;
 
-/// <summary>Bir kaydın mühürlendiği has gram kurunun nereden geldiği.</summary>
+/// <summary>Where the has gram rate a record was sealed at came from.</summary>
 /// <remarks>
-/// <para><b>Sonradan hesaplanamaz.</b> Besleme geri gelir, satırlar birikir, ve "o an tazesi var
-/// mıydı" sorusu geriye dönük cevapsız kalır. Yazılmazsa kaybolur.</para>
+/// <para><b>It cannot be worked out afterwards.</b> The feed comes back, rows pile up, and "was
+/// there a fresh quote at that moment" stops having an answer. Unwritten, it is lost.</para>
 ///
-/// <para><c>bool</c> değil enum: iptal kaydı orijinalin mührünü taşır, kaynağını da taşımak
-/// zorundadır — ve üçüncü bir kaynak çıktığı gün iki değerli bir alan yalan söylemeye başlar.</para>
+/// <para>An enum rather than a <c>bool</c>: a cancellation carries the original's seal and has to
+/// carry its source with it — and the day a third source appears, a two-valued field starts lying
+/// about every row already stored under it.</para>
 /// </remarks>
 public enum PureGoldRateSource
 {
-    /// <summary>Besleme verdi, tazelik penceresi içinde.</summary>
+    /// <summary>The feed answered, inside its freshness window.</summary>
     Feed = 1,
 
-    /// <summary>Besleme susmuştu; tezgâhtaki insan yazdı. Kim yazdığı satırın kendi aktör alanında.</summary>
+    /// <summary>
+    /// The feed was silent and somebody at the counter typed it. Who they were is on the row's own
+    /// actor fields.
+    /// </summary>
     Entered = 2,
 }

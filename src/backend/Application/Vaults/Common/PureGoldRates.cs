@@ -4,22 +4,23 @@ using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Vaults.Common;
 
-/// <summary>Bir yazının mühürleneceği has gram kuru, ve nereden geldiği.</summary>
+/// <summary>The has gram rate a write will be sealed at, and where it came from.</summary>
 public readonly record struct ResolvedPureGoldRate(decimal Price, PureGoldRateSource Source);
 
 /// <summary>
-/// Bir yazının mühürleneceği kurun <b>tek</b> sahibi.
+/// The <b>one</b> owner of the rate a write is sealed at.
 /// </summary>
 /// <remarks>
-/// <para><b>Neden tek.</b> Fiş kendi okumasını yapıyordu, kasa kendi okumasını. Pratikte aynı anlık
-/// görüntüye düşüyorlardı ama garanti yoktu — ve "bir soruya iki cevap" bu modülün tekrar tekrar
-/// ürettiği hata. Tek okuma varsa iki rakam ayrışamaz.</para>
+/// <para><b>Why one.</b> The fiş read the feed for itself and the drawer read it again for itself.
+/// In practice they landed on the same snapshot, but nothing guaranteed it — and "two answers to
+/// one question" is the mistake this module keeps making. With a single reading the two figures
+/// cannot come apart.</para>
 ///
-/// <para><b>Besleme konuşabildiği sürece tek yetkili odur.</b> Bildirilen rakam yalnızca onun
-/// sessizliğinde kullanılır. Tersi, tezgâhtaki birinin kendi kurunu canlı beslemenin üstüne
-/// yazabilmesi olurdu — ve kâr bu rakamdan hesaplanıyor.</para>
+/// <para><b>While the feed can speak it is the only authority.</b> A declared figure is used in its
+/// silence and nowhere else. The other way round would let somebody at the counter write their own
+/// rate over a live one — and every kâr on the document is computed from that number.</para>
 ///
-/// <para>İstek başına yaşar (scoped): bildirim de, önbellek de bir işleme aittir.</para>
+/// <para>Scoped to the request: the declaration and the cache both belong to one unit of work.</para>
 /// </remarks>
 internal sealed class PureGoldRates(IExchangeRateService exchangeRates)
 {
@@ -27,17 +28,18 @@ internal sealed class PureGoldRates(IExchangeRateService exchangeRates)
     private readonly Dictionary<DisplayCurrency, decimal?> _feed = [];
 
     /// <summary>
-    /// Beslemenin sessizliğinde kullanılacak rakamı bildirir. İşlemin sahibi handler, yazmaya
-    /// başlamadan önce çağırır.
+    /// Declares the figure to use in the feed's silence. The handler that owns the unit of work calls
+    /// this before it writes anything.
     /// </summary>
     /// <remarks>
-    /// Para birimi başına, çünkü kur para birimine bağlıdır: ₺ fiş içindeki dolar tahsilatı doların
-    /// has kurunu ister ve o başka bir rakamdır.
+    /// Per currency, because a rate is a fact about one: a dollar tender inside a ₺ fiş wants the
+    /// dollar's own has rate, and that is a different number.
     /// </remarks>
     public void Declare(DisplayCurrency currency, decimal rate) => _declared[currency] = rate;
 
     /// <summary>
-    /// Bu yazının mühürleneceği kur, ya da <c>null</c> — ne besleme ne insan cevap verebiliyorsa.
+    /// The rate this write is sealed at, or <c>null</c> when neither the feed nor a person could
+    /// answer.
     /// </summary>
     public async Task<ResolvedPureGoldRate?> ForAsync(DisplayCurrency currency, CancellationToken cancellationToken)
     {
@@ -47,8 +49,8 @@ internal sealed class PureGoldRates(IExchangeRateService exchangeRates)
                 await exchangeRates.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, currency, cancellationToken)
             )?.Price;
 
-            // Null de önbelleklenir: bir an önce cevap veremeyen besleme, aynı işlem içinde fikir
-            // değiştirmiş olmaz.
+            // Null is cached too: a feed that had nothing to say a moment ago will not have changed
+            // its mind inside one unit of work.
             _feed[currency] = fed;
         }
 

@@ -15,11 +15,11 @@ using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Sales.CompleteSale;
 
-/// <summary>Tezgâhtaki insanın yazdığı has gram kuru, bir para birimi için.</summary>
+/// <summary>A has gram rate somebody at the counter typed, for one currency.</summary>
 /// <remarks>
-/// Liste, çünkü bir fiş birden çok para birimi taşıyabilir: ₺ yazılmış bir fişin içindeki dolar
-/// tahsilatı doların has kurunu ister ve o başka bir rakamdır. Besleme konuşabiliyorsa hepsi yok
-/// sayılır — bu alan yalnızca sessizlikte okunur.
+/// A list, because one fiş can carry more than one currency: a dollar tender inside a ₺ fiş wants
+/// the dollar's own has rate, and that is a different number. All of it is ignored while the feed
+/// can speak — this field is read in its silence and nowhere else.
 /// </remarks>
 public sealed record PureGoldRateInput(DisplayCurrency Currency, decimal Rate);
 
@@ -74,7 +74,7 @@ public sealed record CompleteSaleDocumentCommand(
     /// </remarks>
     bool AcceptLoss = false,
     /// <summary>
-    /// Besleme susmuşsa tezgâhın yazdığı kur(lar). Besleme konuşabiliyorsa yok sayılır.
+    /// The rate or rates the counter typed while the feed was silent. Ignored whenever it can speak.
     /// </summary>
     IReadOnlyList<PureGoldRateInput>? PureGoldRates = null
 ) : ICommand<int>, ITenantScoped, ICacheInvalidating
@@ -176,15 +176,17 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // the tender side cannot be priced off two different instants and leave the document's own
         // arithmetic not adding up.
         //
-        // Tezgâhın yazdığı rakam(lar) önce bildirilir; hangisinin geçerli olduğuna PureGoldRates karar
-        // verir. Besleme konuşabiliyorsa bunlar okunmaz bile. Bildirim, kasaya ilk yazımdan önce
-        // olmalı — VaultPosting da aynı PureGoldRates örneğinden okur, o yüzden burada bildirilen
-        // rakam kasa hareketlerine kendiliğinden ulaşır.
+        // What the counter typed is declared first, and PureGoldRates decides which figure actually
+        // stands — it never reads these while the feed can speak. Declaring has to happen before the
+        // first write to the drawer: VaultPosting reads the same PureGoldRates instance, so a figure
+        // declared here reaches the drawer's movements on its own.
         foreach (var entered in request.PureGoldRates ?? [])
             rates.Declare(entered.Currency, entered.Rate);
 
-        // Kurun yokluğu burada ölümcül değil: bir kâr sütunu boş kalabilir. Ölümcül olan, kasaya
-        // maliyeti bilinmeyen bir şeyin girmesi — onu VaultPosting reddeder.
+        // A missing rate is not fatal here, unlike in ResolveResidualAsync. A residual has to be
+        // sized in something and guessing would invent a debt; a profit column can simply be absent,
+        // and refusing the sale would close the counter over a feed outage. What is fatal is
+        // something entering the drawer with no cost behind it, and VaultPosting is what refuses it.
         var resolved = await rates.ForAsync(request.Currency, cancellationToken);
         var pureGoldRate = resolved?.Price;
 

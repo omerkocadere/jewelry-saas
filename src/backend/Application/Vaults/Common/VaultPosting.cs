@@ -218,13 +218,15 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
     }
 
     /// <summary>
-    /// Bugünün mührü: has gram kuru, nereden geldiği, ve hareketin has cinsinden maliyeti.
+    /// Today's seal: the has gram rate, where it came from, and what the movement cost in fine gold.
     /// </summary>
     /// <remarks>
-    /// Kur <see cref="PureGoldRates"/>'ten gelir — fişin okuduğu yerin aynısı, ki fiş ile onun
-    /// yazdığı kasa hareketleri farklı rakam taşıyamasın. Sterlinle fiyatlanmış bir hareket hâlâ
-    /// mühür almaz: fiyatlama motorunun o çift için karşılığı yok ve uydurulmuş bir kur, doldurduğu
-    /// boşluktan kötüdür.
+    /// <para>The rate comes from <see cref="PureGoldRates"/> — the same place the fiş reads, so a fiş
+    /// and the drawer movements it writes cannot carry different figures.</para>
+    ///
+    /// <para>No rate still means no seal at all: a movement priced in sterling gets none, because the
+    /// pricing engine carries no pair for it and a rate invented for the occasion would be worse than
+    /// the gap it filled.</para>
     /// </remarks>
     private async Task<MovementSeal> SealAsync(
         VaultMovement movement,

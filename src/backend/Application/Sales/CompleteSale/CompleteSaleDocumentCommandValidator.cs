@@ -16,8 +16,8 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
         RuleForEach(x => x.Items).SetValidator(new SaleItemInputValidator(localizer));
         RuleForEach(x => x.Tenders).SetValidator(new SaleTenderInputValidator(localizer));
 
-        // Sıfır kur, kur değildir: bölen olarak kullanılıyor ve sıfırla mühürlenen bir fiş her
-        // rakamını kaybeder. Yokluğu geçerli — besleme konuşuyorsa bu alan hiç doldurulmaz.
+        // A zero rate is not a rate: it is used as a divisor, and a fiş sealed at zero loses every
+        // figure on it. Absence is valid — while the feed can speak this field is never filled in.
         RuleForEach(x => x.PureGoldRates)
             .Must(entered => entered.Rate > 0m)
             .When(x => x.PureGoldRates is not null)

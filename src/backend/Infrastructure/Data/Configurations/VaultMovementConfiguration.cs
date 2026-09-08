@@ -18,7 +18,7 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
         // PureGoldValue is what the drawer paid; CostBasisPureGold is what it gave up, and the two
         // part company whenever the shop takes something in under its own book value.
         builder.Property(m => m.PureGoldRate).HasPrecision(18, 4);
-        // Enum, int olarak. Varsayılan yok: eski satırlarda kur da yok, kaynağı da.
+        // The enum, stored as an int. No default: an older row has no rate, and so no source either.
         builder.Property(m => m.PureGoldRateSource).HasConversion<int>();
         builder.Property(m => m.PureGoldValue).HasPrecision(12, 3);
         builder.Property(m => m.CostBasisPureGold).HasPrecision(12, 3);

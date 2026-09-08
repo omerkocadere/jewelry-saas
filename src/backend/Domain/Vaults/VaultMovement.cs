@@ -71,11 +71,12 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     public decimal? PureGoldRate { get; private set; }
 
     /// <summary>
-    /// <see cref="PureGoldRate"/> nereden geldi. Kur null ise bu da null.
+    /// Where <see cref="PureGoldRate"/> came from. <c>null</c> whenever the rate is.
     /// </summary>
     /// <remarks>
-    /// Elle girilmiş bir kur beslemeden gelenle karıştırılamasın diye. Bu satırın kâr rakamları
-    /// yazılmış bir sayıya dayanıyorsa okuyan bunu bilmelidir.
+    /// So that a typed rate is never taken for one the feed gave. This row's kâr figures are computed
+    /// from that number, and whoever reads them is entitled to know when they rest on a figure
+    /// somebody wrote down.
     /// </remarks>
     public PureGoldRateSource? PureGoldRateSource { get; private set; }
 

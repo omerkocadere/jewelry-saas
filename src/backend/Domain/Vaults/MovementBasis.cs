@@ -86,8 +86,8 @@ public readonly record struct MovementBasis
 /// what it undoes, or a cancelled fiş leaves a profit behind it that no sale ever made.
 /// </param>
 /// <param name="RateSource">
-/// <paramref name="PureGoldRate"/> nereden geldi. Kur yoksa anlamsız, ve <c>Stamp</c> zaten hiçbir
-/// şey yazmaz.
+/// Where <paramref name="PureGoldRate"/> came from. Meaningless without a rate — and with no rate
+/// <c>Stamp</c> writes nothing at all.
 /// </param>
 public readonly record struct MovementSeal(
     decimal? PureGoldRate,

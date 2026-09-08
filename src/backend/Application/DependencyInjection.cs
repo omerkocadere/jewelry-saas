@@ -37,12 +37,12 @@ public static class DependencyInjection
         // Application services (business logic only, no infrastructure dependencies)
         services.AddScoped<ISubscriptionLimitService, SubscriptionLimitService>();
 
-        // VaultPosting ve fiş handler'ı aynı örneği paylaşsın diye scoped: ikisi de aynı işlemin
-        // kurunu okur, ve ayrı örnekler ayrı cevaplar demektir.
+        // Scoped so that VaultPosting and the fiş handler share one instance: both read the rate for
+        // the same unit of work, and two instances would mean two answers.
         services.AddScoped<Vaults.Common.PureGoldRates>();
 
         // The drawer's single writer. Scoped, because it holds the DbContext it queues into and the
-        // has rates it has already resolved on this unit of work.
+        // positions it has already replayed on this unit of work.
         services.AddScoped<Vaults.Common.VaultPosting>();
 
         // The mirror of the writer: turns the ledger back into what it cost. Scoped for the DbContext
