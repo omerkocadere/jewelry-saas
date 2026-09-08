@@ -64,6 +64,22 @@ export function isMetalUnit(unit: SettlementUnit): unit is MetalUnit {
   return METAL_UNITS.has(unit);
 }
 
+/**
+ * True for the money the pricing engine can put a has gram rate against.
+ *
+ * <p>The client half of `SettlementUnitExtensions.CanBeSealedInHas`. Sterling is the one unit a
+ * balance may be carried in that no rate pair covers, so nothing can say what a sterling banknote
+ * cost in has — and a drawer refuses an arrival it cannot value. Offering it as a cash valuable
+ * only moves that refusal one tap later.</p>
+ *
+ * <p>A type guard, because narrowing to {@link DisplayCurrency} is what lets a caller hand the unit
+ * to the rate feed at all. Named here because a second screen was about to spell the same three-way
+ * comparison out for itself, and the fourth door is the one that forgets it.</p>
+ */
+export function isPriceableCurrency(unit: SettlementUnit): unit is DisplayCurrency {
+  return unit === 'TRY' || unit === 'USD' || unit === 'EUR';
+}
+
 // ── Formatting ──────────────────────────────────────────────────────────────
 
 /**

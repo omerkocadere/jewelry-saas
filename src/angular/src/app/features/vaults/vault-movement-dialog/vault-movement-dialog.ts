@@ -23,7 +23,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
-import { SettlementPipe } from '@shared/money';
+import { isPriceableCurrency, SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import { PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
 import { injectQuantityInput, needsCoin, valuableRefOf } from '@shared/valuables/valuable';
@@ -170,7 +170,7 @@ export class VaultMovementDialog {
     if (!this.needsRate()) return null;
 
     const unit = this.kind() === 'Cash' ? this.draft().currency : this.currency();
-    return unit === 'TRY' || unit === 'USD' || unit === 'EUR' ? unit : null;
+    return isPriceableCurrency(unit) ? unit : null;
   });
 
   /** Whether `<app-pure-gold-rate>` is actually on screen right now — what `rateSatisfied` gates on. */
