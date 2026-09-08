@@ -44,5 +44,18 @@ public sealed class ExchangeRateConfiguration : IEntityTypeConfiguration<Exchang
                 r.QueryDate,
             })
             .IncludeProperties(r => new { r.BuyingPrice, r.SellingPrice });
+
+        // The last-known read: WHERE CurrencyCode = @code ORDER BY QueryDate DESC, Id DESC, TOP 1 —
+        // see ExchangeRateService.GetLastKnownMetalGramRateAsync. It names no Provider, so the
+        // composite above cannot seek for it: Provider leads that key, and a scan over a table that
+        // grows by a row per pair per poll is what a screen open during an outage would pay for. Every
+        // screen that asks this is one somebody is standing in front of with a customer waiting.
+        //
+        // (CurrencyCode, QueryDate) ascending, scanned backwards from the end of the code's own range,
+        // is exactly QueryDate DESC then — via the clustered key SQL Server carries at the leaf — Id
+        // DESC, which is the tiebreak the query asks for and RateStore.LoadAsync uses for the same
+        // reason. BuyingPrice is included because the projection reads it and the predicate filters on
+        // it; SellingPrice is not, since this read never looks at it.
+        builder.HasIndex(r => new { r.CurrencyCode, r.QueryDate }).IncludeProperties(r => r.BuyingPrice);
     }
 }

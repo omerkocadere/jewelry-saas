@@ -24,31 +24,30 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// movement. <c>Local</c> is what keeps a multi-line document adding up.</para>
 ///
 /// <para>A service rather than a static helper because state has to survive across the calls within
-/// one unit of work — the positions and carrying costs below, not the rate, which now lives in
+/// one unit of work — the carrying costs below, not the rate, which now lives in
 /// <see cref="PureGoldRates"/> instead. Scoped, alongside the <see cref="IApplicationDbContext"/> it
 /// writes through and the <see cref="PureGoldRates"/> it reads from.</para>
 /// </remarks>
 internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates rates)
 {
     /// <summary>
-    /// The tenant-level positions this unit of work has touched.
-    /// </summary>
-    /// <remarks>
-    /// The same reason <c>VaultBalances.Local</c> is consulted before the database below: one fiş can
-    /// carry two lira lines, and a second lookup would hand back a fresh untracked row for a position
-    /// this unit of work has already advanced.
-    /// </remarks>
-    private readonly Dictionary<ValuableRef, VaultAssetPosition> _positions = [];
-
-    /// <summary>
     /// What each valuable was held at when this unit of work first asked.
     /// </summary>
     /// <remarks>
-    /// <b>A fiş is one moment, and this is what makes that true rather than merely intended.</b> Its
-    /// lines already share one sealed has rate; they share one carrying average for the same reason.
-    /// Answering afresh after the fiş had posted a line would measure its second payout against a
-    /// position its first payout had already moved, and the two lines would report gains from
-    /// different moments of the same transaction.
+    /// <para><b>A fiş is one moment, and this is what makes that true rather than merely intended.</b>
+    /// Its lines already share one sealed has rate; they share one carrying average for the same
+    /// reason. Answering afresh after the fiş had posted a line would measure its second payout
+    /// against a position its first payout had already moved, and the two lines would report gains
+    /// from different moments of the same transaction.</para>
+    ///
+    /// <para><b>Decimals, deliberately, and not the rows they came from.</b>
+    /// <c>ExecuteInTransactionAsync</c> clears the change tracker before each attempt, so anything
+    /// held here that was an <i>entity</i> would come back detached on a replay — and a detached row
+    /// answers reads normally while silently persisting nothing. These are figures read from a
+    /// database state a rolled-back attempt has restored exactly, so a replay recomputes them to the
+    /// same numbers. The position rows themselves are asked of <see cref="VaultPositions.ForAsync"/>
+    /// every time for precisely that reason: its <c>Local</c>-first lookup is the change tracker's own
+    /// cache, and the change tracker is what the replay clears.</para>
     /// </remarks>
     private readonly Dictionary<ValuableRef, decimal?> _carrying = [];
 
@@ -82,31 +81,13 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
         if (_carrying.TryGetValue(asset, out var cached))
             return cached;
 
-        var position = await PositionAsync(asset, cancellationToken);
+        var position = await VaultPositions.ForAsync(context, asset, cancellationToken);
         var held = await LedgerQuantityAsync(asset, cancellationToken);
 
         var unit = VaultPositionMath.CarryingUnitCost(position.Snapshot, held);
         _carrying[asset] = unit;
 
         return unit;
-    }
-
-    /// <summary>
-    /// The tenant's live position for one valuable, held for the rest of this unit of work.
-    /// </summary>
-    /// <remarks>
-    /// The lookup itself is <see cref="VaultPositions.ForAsync"/>, shared with the command that
-    /// declares an anchor. The dictionary is this class's own: one fiş asks for the same valuable
-    /// on the tender and again on the payout.
-    /// </remarks>
-    private async Task<VaultAssetPosition> PositionAsync(ValuableRef asset, CancellationToken cancellationToken)
-    {
-        if (_positions.TryGetValue(asset, out var tracked))
-            return tracked;
-
-        var position = await VaultPositions.ForAsync(context, asset, cancellationToken);
-        _positions[asset] = position;
-        return position;
     }
 
     /// <summary>
@@ -203,7 +184,13 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
         // VaultPositionMath.Apply. A transfer falls through it untouched, and that decision lives
         // there rather than here so the drawer and the rebuild cannot disagree about what counts.
         // After TryApply, never before: a movement the drawer refuses must leave no trace.
-        var position = await PositionAsync(asset, cancellationToken);
+        //
+        // Asked afresh every time, and cheap: VaultPositions.ForAsync reads ChangeTracker.Local first,
+        // so a second line on the same valuable gets the row this unit of work has already advanced
+        // rather than a duplicate. A dictionary here would be a second cache of the same rows that
+        // ExecuteInTransactionAsync's ChangeTracker.Clear cannot reach — on a replayed attempt it
+        // handed back detached entities, and position.Set on a detached row writes nothing at all.
+        var position = await VaultPositions.ForAsync(context, asset, cancellationToken);
         var step = VaultPositionMath.Apply(position.Snapshot, movement.ToPositionEntry());
         position.Set(step.Position);
 
