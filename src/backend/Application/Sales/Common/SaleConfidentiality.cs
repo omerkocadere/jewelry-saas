@@ -57,6 +57,36 @@ public static class SaleConfidentiality
                 Tenders = [.. dto.Tenders.Select(Redact)],
             };
 
+    /// <summary>
+    /// The same strip over a list row — the second read path onto the same document.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The list is not a lighter version of the fiş, it is the one the counter has open all
+    /// day.</b> It carries its own record rather than <see cref="SaleDocumentDto"/>, so it sat outside
+    /// this gate and published a rate and a rate <i>source</i> that <see cref="Redact(SaleDocumentDto,
+    /// bool)"/> deliberately nulls — two read paths stating opposite rules about one column.</para>
+    ///
+    /// <para><b><see cref="SaleDocumentListItemDto.TotalProfitPureGold"/> is nulled here rather than in
+    /// the query's projection.</b> It used to be a <c>showsProfit ? … : null</c> in the SQL, which is
+    /// one more place the decision lives — the fourteen inline ternaries this class was written to
+    /// replace. The figure is a sum of two columns already on the row, so building it and removing it
+    /// costs nothing worth keeping a second rule for.</para>
+    ///
+    /// <para><b>The rate goes even though a determined reader could approximate it</b> from the money
+    /// and the fine grams already on the row. Approximating is not reading it, the fiş screen already
+    /// withholds it, and a column that is withheld in one place and printed in another teaches a reader
+    /// that neither rule is real. The <i>source</i> is reconstructible from nothing at all.</para>
+    /// </remarks>
+    public static SaleDocumentListItemDto Redact(SaleDocumentListItemDto dto, bool showsProfit) =>
+        showsProfit
+            ? dto
+            : dto with
+            {
+                TotalProfitPureGold = null,
+                PureGoldRate = null,
+                PureGoldRateSource = null,
+            };
+
     private static SaleItemDto Redact(SaleItemDto item) =>
         item with
         {

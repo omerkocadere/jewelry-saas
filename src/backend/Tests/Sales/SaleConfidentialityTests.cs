@@ -100,6 +100,34 @@ public class SaleConfidentialityTests
             ]
         );
 
+    /// <summary>The same fiş as the list draws it, every earnings figure populated.</summary>
+    /// <remarks>
+    /// A second read path over the same document, and the one the counter actually has open all day.
+    /// It is not <see cref="SaleDocumentDto"/> and never passed through the gate, which is how it came
+    /// to publish a rate and a rate <i>source</i> the fiş screen withholds.
+    /// </remarks>
+    private static SaleDocumentListItemDto ListRow() =>
+        new(
+            Id: 1,
+            DocumentNo: "F-2026-000418",
+            Status: SaleDocumentStatus.Completed,
+            OccurredAt: DateTimeOffset.UnixEpoch,
+            CustomerId: null,
+            CustomerName: null,
+            VaultName: "Vitrin",
+            Currency: DisplayCurrency.TRY,
+            ItemsTotal: 12_467m,
+            TendersTotal: 12_467m,
+            CurrentAccountAmount: 0m,
+            PureGoldOut: 1.781m,
+            PureGoldIn: 0m,
+            SellerFullName: "Ayşe",
+            LineCount: 2,
+            TotalProfitPureGold: 0.464m,
+            PureGoldRate: 7_000m,
+            PureGoldRateSource: PureGoldRateSource.Entered
+        );
+
     [Fact]
     public void ASellerReadsNothingThatSaysWhatTheFisEarned()
     {
@@ -116,6 +144,40 @@ public class SaleConfidentialityTests
         Assert.Equal(0m, dto.TenderProfitPureGold);
         Assert.Equal(0m, dto.TotalProfitPureGold);
         Assert.Equal(0, dto.UncostedLineCount);
+    }
+
+    [Fact]
+    public void TheListRowWithholdsWhatTheFisScreenWithholds()
+    {
+        // Two read paths over one document said opposite things about the same column. The rate
+        // predates this branch and is partly reconstructible from the public figures beside it; the
+        // source is reconstructible from nothing and says out loud whether somebody typed a number
+        // that day — which is precisely the fact the rate was withheld to hide.
+        var row = SaleConfidentiality.Redact(ListRow(), showsProfit: false);
+
+        Assert.Null(row.TotalProfitPureGold);
+        Assert.Null(row.PureGoldRate);
+        Assert.Null(row.PureGoldRateSource);
+    }
+
+    [Fact]
+    public void TheListRowKeepsWhatTheCustomerIsTold()
+    {
+        var row = SaleConfidentiality.Redact(ListRow(), showsProfit: false);
+
+        Assert.Equal("F-2026-000418", row.DocumentNo);
+        Assert.Equal(12_467m, row.ItemsTotal);
+        Assert.Equal(1.781m, row.PureGoldOut);
+    }
+
+    [Fact]
+    public void AnAdminKeepsEveryFigureOnTheListToo()
+    {
+        var row = SaleConfidentiality.Redact(ListRow(), showsProfit: true);
+
+        Assert.Equal(0.464m, row.TotalProfitPureGold);
+        Assert.Equal(7_000m, row.PureGoldRate);
+        Assert.Equal(PureGoldRateSource.Entered, row.PureGoldRateSource);
     }
 
     [Fact]
@@ -189,6 +251,7 @@ public class SaleConfidentialityTests
     [InlineData(typeof(SaleDocumentDto))]
     [InlineData(typeof(SaleItemDto))]
     [InlineData(typeof(SaleTenderDto))]
+    [InlineData(typeof(SaleDocumentListItemDto))]
     public void EveryEarningsLookingProperty_IsAccountedFor(Type type)
     {
         // Left on purpose: what the sale was, not what it made. PureGoldOut/In are the metal that
@@ -210,6 +273,10 @@ public class SaleConfidentialityTests
         {
             _ when type == typeof(SaleItemDto) => redacted.Items.Single(),
             _ when type == typeof(SaleTenderDto) => redacted.Tenders.Single(),
+            _ when type == typeof(SaleDocumentListItemDto) => SaleConfidentiality.Redact(
+                ListRow(),
+                showsProfit: false
+            ),
             _ => redacted,
         };
 

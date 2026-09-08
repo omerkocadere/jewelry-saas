@@ -42,8 +42,12 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
         // takings. Admins see the lot; everyone else sees the drawers they are assigned to.
         var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
 
-        // Read once and captured into the projection, so the column is a constant `NULL` in the SQL
-        // for a seller rather than a figure the API sends and the screen declines to draw.
+        // What the shop makes is the owner's business, and the rule is SaleConfidentiality's — the same
+        // one the fiş screen reads through, applied over the built row rather than written into the
+        // projection. The two used to disagree: the profit column was gated here with a ternary while
+        // the rate and its source were emitted unconditionally, so a seller's list published a figure
+        // the fiş screen withholds. Enforced on the wire, never on the screen: hiding a column in a
+        // template is an honest UI and the payload is one fetch away in any browser.
         var showsProfit = currentUser.CanSeeEarnings;
 
         var page = await context
@@ -67,12 +71,12 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
                 d.PureGoldIn,
                 d.SellerFullName,
                 d.Items.Count + d.Tenders.Count,
-                showsProfit ? d.ItemProfitPureGold + d.TenderProfitPureGold : null,
+                d.ItemProfitPureGold + d.TenderProfitPureGold,
                 d.PureGoldRate,
                 d.PureGoldRateSource
             ))
             .PageByAsync(request, cancellationToken);
 
-        return Result.Success(page);
+        return Result.Success(page.Map(row => SaleConfidentiality.Redact(row, showsProfit)));
     }
 }
