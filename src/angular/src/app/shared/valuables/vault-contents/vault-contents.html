@@ -42,16 +42,16 @@
        Sized `auto`, each column is exactly as wide as its longest row and no wider.
 
        `contents` on the row is what puts the four spans into the list's grid rather than the row's
-       own box; `role` is restored beside it because a browser that drops the box drops the list
-       semantics with it. The four spans are always rendered, empty where a row has no fine weight —
-       a missing cell would slide every column of every row below it one place to the left. -->
+       own box. It carries no explicit role: the accessibility bug that once made one necessary is
+       fixed in every browser this ships to, and no other list in the app spells one out. The four
+       spans are always rendered, empty where a row has no fine weight — a missing cell would slide
+       every column of every row below it one place to the left. -->
   @if (balances().length) {
     <ul
-      role="list"
       class="border-surface grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-2 gap-y-1 border-t pt-2 text-sm"
     >
       @for (row of balances(); track row.asset.assetKey) {
-        <li role="listitem" class="contents">
+        <li class="contents">
           <span class="text-muted-color flex min-w-0 items-center gap-2">
             <i
               class="pi {{ icon(row.asset.kind) }} {{ tone(row.asset.kind) }} shrink-0"
