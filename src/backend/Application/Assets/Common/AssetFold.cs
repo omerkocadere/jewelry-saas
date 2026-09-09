@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -12,6 +13,13 @@ namespace KuyumSmart.Application.Assets.Common;
 /// </remarks>
 internal sealed record ShelfGroup(MetalType Metal, Karat Purity, int ProductCount, decimal NetWeightGrams);
 
+/// <summary>Fixed-cost shelf stock in one currency, as SQL hands it over.</summary>
+/// <remarks>
+/// Grouped by currency because the costs of two currencies do not add. A shop that has only ever
+/// bought in lira yields exactly one of these.
+/// </remarks>
+internal sealed record FixedCostGroup(DisplayCurrency Currency, int ProductCount, decimal Cost);
+
 /// <summary>
 /// Adding up what the shop physically holds — the drawers, the envelope between them, and the shelves.
 /// </summary>
@@ -20,8 +28,10 @@ internal sealed record ShelfGroup(MetalType Metal, Karat Purity, int ProductCoun
 /// <c>TenderBreakdown</c> are: this is the arithmetic behind the one figure a jeweler opens the screen
 /// to read, and it should be provable in milliseconds.</para>
 ///
-/// <para><b>No cost enters here.</b> See <see cref="AssetsDto"/> for the list of sums this refuses to
-/// make and why each one would be wrong.</para>
+/// <para><b>No cost is ever folded into a metal figure here.</b> Fixed-cost stock carries its own
+/// money through untouched — it holds no metal to be confused with, which is exactly why it may. See
+/// <see cref="AssetsDto"/> for the list of sums this refuses to make and why each one would be
+/// wrong.</para>
 ///
 /// <para><b>Every total rounds once, from unrounded parts.</b> Rounding each hallmark and adding the
 /// results drifts by up to half a milligram a row, so a shop with nine hallmarks would find its
@@ -44,8 +54,8 @@ internal static class AssetFold
         IReadOnlyCollection<(ValuableRef Asset, decimal Quantity)> inTransit,
         IReadOnlyDictionary<int, GoldCoin> coins,
         IReadOnlyCollection<ShelfGroup> shelf,
-        int uncountedProducts,
-        int totalProducts
+        IReadOnlyCollection<FixedCostGroup> fixedStock,
+        int incompleteProducts
     )
     {
         // Cash contributes exactly nothing to either metal figure here, which is what makes the drawer
@@ -64,9 +74,27 @@ internal static class AssetFold
             Round(drawers.PureGoldGrams + carried.PureGoldGrams + shelfGold),
             Round(drawers.PureSilverGrams + carried.PureSilverGrams + shelfSilver),
             Vault(drawers, carried, balances, inTransit, coins),
-            new ShelfAssetsDto(Round(shelfGold), Round(shelfSilver), ShelfRows(shelved), uncountedProducts, totalProducts)
+            new ShelfAssetsDto(
+                Round(shelfGold),
+                Round(shelfSilver),
+                ShelfRows(shelved),
+                Fixed(fixedStock),
+                incompleteProducts
+            )
         );
     }
+
+    /// <summary>Stock priced by the piece: how many, and what it cost in each currency.</summary>
+    /// <remarks>
+    /// Money is carried at the precision it was typed at — no rounding, because these are lira and
+    /// kuruş rather than folded grams, and a jeweler checking the figure against their own book wants
+    /// the number they entered.
+    /// </remarks>
+    private static FixedCostStockDto Fixed(IReadOnlyCollection<FixedCostGroup> stock) =>
+        new(
+            stock.Sum(g => g.ProductCount),
+            [.. stock.Select(g => new StockCostDto(g.Currency, g.Cost)).OrderBy(c => c.Currency)]
+        );
 
     /// <summary>The drawers and the envelope, as metal and money kept apart.</summary>
     /// <remarks>

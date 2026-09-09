@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
@@ -7,12 +7,12 @@ import type { GetAssetsParams } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { SessionStore } from '@core/state';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
 import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog } from '@shared/valuables/valuable';
+import { Card } from 'primeng/card';
 import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { ShelfAssets } from './shelf-assets/shelf-assets';
@@ -26,12 +26,18 @@ import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
  * margin — thirty grams in the çekmece against two kilos on the racks — so a jeweler reading either
  * one was reading a fraction and had no way to know it.</p>
  *
- * <p><b>No cost here, and that is the design rather than an omission.</b> A piece's cost in has
- * carries its işçilik and the metal inside it does not: the ring in the fixture cost 5,131 has and
+ * <p><b>No cost against metal, and that is the design rather than an omission.</b> A piece's cost in
+ * has carries its işçilik and the metal inside it does not: the ring in the fixture cost 5,131 has and
  * holds 4,626. Printing both invites the subtraction, and the subtraction is a permanent fake loss
- * equal to the shop's own labour on every piece it has ever made. Cost lives on Kasa Pozisyonu, where
- * both sides of every subtraction are metal — and splitting them is also what lets this screen be
- * readable by a seller while that one stays admin-only.</p>
+ * equal to the shop's own labour on every piece it has ever made. That cost lives on Kasa Pozisyonu,
+ * where both sides of every subtraction are metal. Stock priced by the piece carries its own cost here
+ * and may: it holds no metal, so nothing on this screen could be subtracted from it.</p>
+ *
+ * <p><b>An owner's screen, enforced at the endpoint.</b> "How much does the shop hold, across its
+ * branches" is not a counter question — a seller reads the drawers they work under Kasalarım and their
+ * shelves under Ürünler. It was open once, on the argument that it carried no money; the has total
+ * times the gram rate the counter already reads is one multiplication, so that argument was thin even
+ * before fixed-cost stock brought its cost onto the screen.</p>
  *
  * <p><b>The drawer half is metal-only, never the position's "bugünkü değer".</b> That total converts
  * cash at today's gold price, so adding shelf metal to it would print a figure that is part gold and
@@ -57,9 +63,9 @@ import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
     SIGNAL_FORM,
     Skeleton,
     VaultAssets,
+    Card,
   ],
   templateUrl: './assets.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Assets {
   private readonly api = inject(AssetsService);
@@ -69,9 +75,6 @@ export class Assets {
   // Injected but not read here: the rows name their coins through `ValuableNamer`, and the catalog
   // has to be in flight before the first row paints or every coin reads "unknown" and then flips.
   private readonly catalog = inject(GoldCoinCatalog);
-
-  /** Only an admin can open the cost screen, so only an admin is offered the way there. */
-  protected readonly isAdmin = inject(SessionStore).isTenantAdmin;
 
   // A factory, not a constant: `clear` would hand its result straight to the model, and a shared
   // object would let one visit's selection alias the next one's.
@@ -93,7 +96,10 @@ export class Assets {
   private readonly resource = rxResource({
     params: () => ({ storeId: this.criteria().storeId }),
     stream: ({ params }) =>
-      this.api.getAssets({ StoreId: params.storeId ?? undefined } satisfies GetAssetsParams, suppressErrors()),
+      this.api.getAssets(
+        { StoreId: params.storeId ?? undefined } satisfies GetAssetsParams,
+        suppressErrors(),
+      ),
   });
 
   // `valueOr`, never `value() ?? null`: `value()` THROWS while the resource is in an error state, so
@@ -101,7 +107,9 @@ export class Assets {
   // computed.
   protected readonly assets = valueOr(this.resource, null);
 
-  protected readonly isLoading = computed(() => this.resource.isLoading() || this.catalog.isLoading());
+  protected readonly isLoading = computed(
+    () => this.resource.isLoading() || this.catalog.isLoading(),
+  );
   protected readonly isError = computed(() => this.resource.status() === 'error');
 
   /**
@@ -112,8 +120,14 @@ export class Assets {
    */
   protected readonly isEmpty = computed(() => {
     const assets = this.assets();
+    if (assets === null) return false;
 
-    return assets !== null && vaultIsEmpty(assets.vault) && assets.shelf.rows.length === 0;
+    // Fixed-cost stock counts. A shop selling only watches has an empty drawer and no hallmark row,
+    // and collapsing to "elinde bir şey görünmüyor" over a shelf full of them is the same erasure the
+    // shelf card was rewritten to undo — just one floor up.
+    const shelf = assets.shelf;
+
+    return vaultIsEmpty(assets.vault) && shelf.rows.length === 0 && shelf.fixed.productCount === 0;
   });
 
   protected reload(): void {

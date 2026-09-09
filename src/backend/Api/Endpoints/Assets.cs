@@ -11,10 +11,16 @@ namespace KuyumSmart.Api.Endpoints;
 /// is the one question that spans both, and hanging it off either would leave that group's handler
 /// querying the other's table.</para>
 ///
-/// <para><b>Every tenant role, no admin policy.</b> A seller already sees the drawers they work and
-/// the products on their shelves; this only adds them up. The figures that <i>are</i> withheld — what
-/// the stock cost, what it is worth today — live on the position endpoint, behind the admin policy, and
-/// deliberately never appear here.</para>
+/// <para><b>Admin policy, and it belongs here rather than on the route.</b> The question is "how much
+/// does the shop hold" — an owner's, not a counter's: a seller reads the drawers they work under
+/// Kasalarım and the products on their shelves under Ürünler, and needs no total across branches. The
+/// route guard and the hidden menu row are honest UI and neither is a boundary; this line is.</para>
+///
+/// <para>It used to be open, on the argument that the screen carried no money. That was half true at
+/// best — the has total times the gram rate the counter already reads is one multiplication — and it
+/// stopped being true at all when stock priced by the piece began carrying its cost. What stays true is
+/// the other half: <i>metal</i> cost is still absent, still on the position endpoint, and still the
+/// figure that must never sit beside a metal weight.</para>
 /// </remarks>
 public class Assets : IEndpointGroup
 {
@@ -25,12 +31,12 @@ public class Assets : IEndpointGroup
             .WithSummary("Everything the shop physically holds")
             .WithDescription(
                 "Returns the fine gold and fine silver in the drawers and on the shelves, plus the "
-                    + "cash in each currency, and the per-valuable and per-hallmark rows behind them. "
-                    + "Physical stock only: no cost and no market value. Optionally filter by StoreId; "
-                    + "a seller sees only the drawers they are assigned to."
+                    + "cash in each currency, and the per-valuable and per-hallmark rows behind them, "
+                    + "plus stock priced by the piece with what it cost. No metal cost and no market "
+                    + "value. TenantAdmin only. Optionally filter by StoreId."
             )
             .Produces<AssetsDto>(StatusCodes.Status200OK)
-            .RequireAuthorization();
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 
     private static async Task<IResult> GetAssets([AsParameters] GetAssetsQuery query, ISender sender)

@@ -116,12 +116,14 @@ export const routes: Routes = [
         // rather than a child of `my-vault`, because it is no longer only about the drawers: the
         // shelf is the larger half of the answer in every real shop.
         //
-        // No guard, deliberately. It carries no cost and no market value — a seller already sees the
-        // drawers they work and the products on their shelves, and this only adds them up. The
-        // figures that ARE withheld live on `/my-vault/position` behind `adminGuard`. If a cost
-        // column is ever wanted here, it belongs on that screen, not behind a loosened guard on this
-        // one.
+        // `adminGuard`, and the real boundary is the endpoint's own policy — this only keeps a seller
+        // from being bounced by it. "How much does the shop hold, across its branches" is an owner's
+        // question: a seller reads the drawers they work under `/my-vault` and their shelves under
+        // `/products`, and needs no total over both. It was open once, on the argument that the screen
+        // carried no money; the has total times the gram rate a seller already reads is one
+        // multiplication, and stock priced by the piece now carries its cost outright.
         path: 'assets',
+        canMatch: [adminGuard],
         loadComponent: () => import('./features/assets/assets').then((m) => m.Assets),
         title: 'myAssets',
       },

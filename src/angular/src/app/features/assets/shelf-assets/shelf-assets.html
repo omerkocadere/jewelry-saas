@@ -1,53 +1,86 @@
-<section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
-  <div class="flex items-baseline justify-between gap-3">
-    <h2 class="text-lg font-semibold">{{ t('assets.onShelf') }}</h2>
-    <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
-      {{ shelf().pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
-    </span>
-  </div>
+<p-card>
+  <div class="flex flex-col gap-3">
+    <div class="flex items-baseline justify-between gap-3">
+      <h2 class="text-lg font-semibold">{{ t('assets.onShelf') }}</h2>
+      <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
+        {{ shelf().pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+      </span>
+    </div>
 
-  @if (isEmpty()) {
-    <p class="text-muted-color text-sm">{{ t('assets.noShelf') }}</p>
-  } @else {
-    <ul class="flex flex-col gap-2">
-      @for (row of shelf().rows; track row.metal + row.purity) {
-        <li class="flex items-start justify-between gap-3">
-          <span class="flex min-w-0 items-center gap-2">
-            <i
-              class="pi pi-tag shrink-0 {{ row.metal === 'Gold' ? 'text-tender-gold' : 'text-tender-silver' }}"
-              aria-hidden="true"
-            ></i>
-            <span class="min-w-0">
-              <span class="block truncate text-sm">{{ karat(row.purity) }}</span>
-              <span class="text-muted-color block text-sm tabular-nums">
-                {{ t('assets.pieces', { count: row.productCount }) }} ·
-                {{ row.netWeightGrams | gram }} {{ t('common.gramUnit') }}
+    @if (isEmpty()) {
+      <p class="text-muted-color text-sm">{{ t('assets.noShelf') }}</p>
+    } @else if (shelf().rows.length > 0) {
+      <ul class="flex flex-col gap-2">
+        @for (row of shelf().rows; track row.metal + row.purity) {
+          <li class="flex items-start justify-between gap-3">
+            <span class="flex min-w-0 items-center gap-2">
+              <i
+                class="pi pi-tag shrink-0 {{
+                  row.metal === 'Gold' ? 'text-tender-gold' : 'text-tender-silver'
+                }}"
+                aria-hidden="true"
+              ></i>
+              <span class="min-w-0">
+                <span class="block truncate text-sm">{{ karat(row.purity) }}</span>
+                <span class="text-muted-color block text-sm tabular-nums">
+                  {{ t('assets.pieces', { count: row.productCount }) }} ·
+                  {{ row.netWeightGrams | gram }} {{ t('common.gramUnit') }}
+                </span>
               </span>
             </span>
-          </span>
 
-          <!-- One figure per row, the metal that hallmark actually holds. A cost column would sit
-               here and must not: it carries işçilik, the metal does not, and side by side they read
-               as a loss the shop is not making. -->
-          <span class="shrink-0 text-sm font-medium tabular-nums">
-            @if (row.metal === 'Gold') {
-              {{ row.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
-            } @else {
-              {{ row.pureSilverGrams | fineGram }} {{ t('common.gramUnit') }}
-            }
-          </span>
-        </li>
-      }
-    </ul>
-  }
+            <!-- One figure per row, the metal that hallmark actually holds. A cost column would sit
+                 here and must not: it carries işçilik, the metal does not, and side by side they read
+                 as a loss the shop is not making. -->
+            <span class="shrink-0 text-sm font-medium tabular-nums">
+              @if (row.metal === 'Gold') {
+                {{ row.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+              } @else {
+                {{ row.pureSilverGrams | fineGram }} {{ t('common.gramUnit') }}
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    }
 
-  <!-- Said out loud rather than silently thinning the totals. These pieces hold real metal and
-       contribute none of it. -->
-  @if (shelf().uncountedProductCount > 0) {
-    <p class="text-muted-color border-surface border-t pt-3 text-sm">
-      <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>
-      {{ t('assets.uncounted', { count: shelf().uncountedProductCount })
-      }}<app-explain key="assets.help.uncounted" />
-    </p>
-  }
-</section>
+    <!-- Stock priced by the piece — a watch, a strap. Stated as a holding rather than counted as an
+         omission: it is on the shelf and it is the shop's, it simply has no gram to contribute.
+
+         Its money may be printed here for the reason no hallmark row may print one: there is no metal
+         figure beside it for anybody to subtract it from. One line per currency, because two
+         currencies do not add here any more than they do in the drawer. -->
+    @if (fixed().productCount > 0) {
+      <div class="border-surface flex items-start justify-between gap-3 border-t pt-3">
+        <span class="flex min-w-0 items-center gap-2">
+          <i class="pi pi-box text-muted-color shrink-0" aria-hidden="true"></i>
+          <span class="min-w-0">
+            <span class="block truncate text-sm">
+              {{ t('assets.fixedCost') }}<app-explain key="assets.help.fixedCost" />
+            </span>
+            <span class="text-muted-color block text-sm tabular-nums">
+              {{ t('assets.pieces', { count: fixed().productCount }) }}
+            </span>
+          </span>
+        </span>
+
+        <span class="shrink-0 text-right text-sm font-medium tabular-nums">
+          @for (line of fixed().cost; track line.currency) {
+            <span class="block">{{ line.amount | settlement: line.currency }}</span>
+          }
+        </span>
+      </div>
+    }
+
+    <!-- A fault, not a category: these pieces are gram-based and hold real metal the totals above are
+         short by. Kept apart from the block over it precisely because that one needs no fixing and
+         this one does. -->
+    @if (shelf().incompleteProductCount > 0) {
+      <p class="text-muted-color border-surface border-t pt-3 text-sm">
+        <i class="pi pi-exclamation-triangle mr-1" aria-hidden="true"></i>
+        {{ t('assets.incomplete', { count: shelf().incompleteProductCount })
+        }}<app-explain key="assets.help.incomplete" />
+      </p>
+    }
+  </div>
+</p-card>

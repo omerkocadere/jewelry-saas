@@ -1,11 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { DisplayCurrency, GoodsFlowDto, GoodsKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { SessionStore } from '@core/state';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
 import { EmptyState, Explain } from '@shared/ui';
 import { kindIcon, kindTone } from '@shared/valuables/valuable';
 import { effectiveHasRate } from './goods-rate';
+import { Card } from 'primeng/card';
 
 /**
  * What a barcoded piece shows instead of a metal's own glyph — it is stock, not a substance.
@@ -60,12 +62,20 @@ function goodsLabelKey(kind: GoodsKind): string {
  */
 @Component({
   selector: 'app-goods-flow',
-  imports: [EmptyState, Explain, FineGramPipe, RouterLink, SettlementPipe],
+  imports: [EmptyState, Explain, FineGramPipe, RouterLink, SettlementPipe, Card],
   templateUrl: './goods-flow.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoodsFlow {
   protected readonly t = injectT();
+
+  /**
+   * Whether this account can open the screen the heading's link points at.
+   *
+   * <p>Gün Sonu is drawn for every role and `/assets` is admin-only, so an ungated link would bounce a
+   * seller to `/home`. Read from the session rather than passed in: it is this component's own link,
+   * and a parent forwarding it would be a second place to forget.</p>
+   */
+  protected readonly isAdmin = inject(SessionStore).isTenantAdmin;
 
   protected readonly icon = goodsIcon;
   protected readonly tone = goodsTone;

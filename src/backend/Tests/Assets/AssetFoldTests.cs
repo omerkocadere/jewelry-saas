@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Assets.Common;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -41,6 +42,10 @@ public class AssetFoldTests
     private static ShelfGroup Shelf(Karat purity, int pieces, decimal grams) =>
         new(purity >= Karat.Silver800 ? MetalType.Silver : MetalType.Gold, purity, pieces, grams);
 
+    /// <summary>Stock priced by the piece — watches, straps, gift items.</summary>
+    private static FixedCostGroup Watches(int pieces, decimal cost, DisplayCurrency currency = DisplayCurrency.TRY) =>
+        new(currency, pieces, cost);
+
     // ── The question ──────────────────────────────────────────────────────────
 
     [Fact]
@@ -49,7 +54,7 @@ public class AssetFoldTests
         // 20 gr of 22 ayar hurda in the çekmece, 100 gr of 14 ayar on the shelf. Neither screen that
         // existed before this one could state the pair, and the shelf is the larger half in every real
         // shop — the fixture the design was checked against runs 30 grams against two kilos.
-        var assets = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], NoCoins, [Shelf(Karat.Karat14, 40, 100m)], 0, 40);
+        var assets = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], NoCoins, [Shelf(Karat.Karat14, 40, 100m)], [], 0);
 
         Assert.Equal(18.320m, assets.Vault.PureGoldGrams);
         Assert.Equal(58.500m, assets.Shelf.PureGoldGrams);
@@ -64,7 +69,7 @@ public class AssetFoldTests
         // would make a screen answering "kaç gram altınım var" short by the whole envelope.
         var carried = new[] { (ValuableRef.ScrapGold(Karat.Karat22), 5m) };
 
-        var assets = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], carried, NoCoins, [], 0, 0);
+        var assets = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], carried, NoCoins, [], [], 0);
 
         // 20 gr in the çekmece and 5 gr in the envelope, both at 916 milyem.
         Assert.Equal(22.900m, assets.PureGoldGrams);
@@ -86,8 +91,8 @@ public class AssetFoldTests
         // adding shelf metal to THAT total prints a figure that is part gold and part money under a
         // heading reading "elimdeki altın". This fold's drawer half cannot make that mistake: cash
         // moves no metal figure at all.
-        var withCash = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m), Cash(SettlementUnit.TRY, 120_000m)], [], NoCoins, [], 0, 0);
-        var without = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], NoCoins, [], 0, 0);
+        var withCash = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m), Cash(SettlementUnit.TRY, 120_000m)], [], NoCoins, [], [], 0);
+        var without = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], NoCoins, [], [], 0);
 
         Assert.Equal(without.PureGoldGrams, withCash.PureGoldGrams);
         Assert.Equal(without.PureSilverGrams, withCash.PureSilverGrams);
@@ -101,7 +106,7 @@ public class AssetFoldTests
     {
         // Two hallmarks, two metals, two totals. A shop's gümüş counter weighs more than its altın one
         // and is worth a fraction of it; one figure over both would be a number in no unit.
-        var assets = AssetFold.Of(null, [], [], NoCoins, [Shelf(Karat.Karat14, 10, 100m), Shelf(Karat.Silver925, 5, 200m)], 0, 15);
+        var assets = AssetFold.Of(null, [], [], NoCoins, [Shelf(Karat.Karat14, 10, 100m), Shelf(Karat.Silver925, 5, 200m)], [], 0);
 
         Assert.Equal(58.500m, assets.PureGoldGrams);
         Assert.Equal(185.000m, assets.PureSilverGrams);
@@ -112,16 +117,63 @@ public class AssetFoldTests
     }
 
     [Fact]
-    public void UncountedPieces_AreCountedAndNeverAddedToATotal()
+    public void WhatAWatchCost_MovesNoMetalFigure()
     {
-        // A fixed-cost watch and a chain with no ayar on file. Both hold real metal and contribute
-        // none of it; the count is the honest remainder rather than an addend, and the screen says so
-        // instead of printing a total that is quietly short.
-        var assets = AssetFold.Of(null, [], [], NoCoins, [Shelf(Karat.Karat14, 40, 100m)], uncountedProducts: 3, totalProducts: 43);
+        // ⭐ The one cost this screen prints, and the reason it may. The labour trap needs a metal
+        // figure to subtract a cost from — a piece's cost carries its işçilik and its metal does not —
+        // and stock priced by the piece holds no metal at all. So the money passes through beside the
+        // grams without ever entering them.
+        var withWatches = AssetFold.Of(null, [], [], NoCoins, [Shelf(Karat.Karat14, 40, 100m)], [Watches(3, 45_000m)], 0);
+        var without = AssetFold.Of(null, [], [], NoCoins, [Shelf(Karat.Karat14, 40, 100m)], [], 0);
+
+        Assert.Equal(without.PureGoldGrams, withWatches.PureGoldGrams);
+        Assert.Equal(without.PureSilverGrams, withWatches.PureSilverGrams);
+
+        Assert.Equal(3, withWatches.Shelf.Fixed.ProductCount);
+        Assert.Equal(45_000m, Assert.Single(withWatches.Shelf.Fixed.Cost).Amount);
+    }
+
+    [Fact]
+    public void TwoCurrenciesOfFixedCostStock_StayOnTwoLines()
+    {
+        // Lira and dollars do not add, here or anywhere else on this screen. Two lines rather than one
+        // figure in no currency — the same rule the drawer's cash half already obeys.
+        var assets = AssetFold.Of(
+            null,
+            [],
+            [],
+            NoCoins,
+            [],
+            [Watches(2, 30_000m), Watches(1, 900m, DisplayCurrency.USD)],
+            0
+        );
+
+        Assert.Equal(3, assets.Shelf.Fixed.ProductCount);
+        Assert.Equal(2, assets.Shelf.Fixed.Cost.Count);
+        Assert.Equal(30_000m, assets.Shelf.Fixed.Cost.Single(c => c.Currency == DisplayCurrency.TRY).Amount);
+        Assert.Equal(900m, assets.Shelf.Fixed.Cost.Single(c => c.Currency == DisplayCurrency.USD).Amount);
+    }
+
+    [Fact]
+    public void APieceMissingItsAyar_IsCountedAsAFaultAndNeverAddedToATotal()
+    {
+        // The other half of what used to be one apologetic number. This one IS missing from the
+        // figures: a gram-based chain with no ayar on file holds real metal the totals are short by,
+        // and the only cure is opening the product and filling the field in. A watch needs no cure,
+        // which is why the two no longer share a line.
+        var assets = AssetFold.Of(
+            null,
+            [],
+            [],
+            NoCoins,
+            [Shelf(Karat.Karat14, 40, 100m)],
+            [Watches(3, 45_000m)],
+            incompleteProducts: 2
+        );
 
         Assert.Equal(58.500m, assets.PureGoldGrams);
-        Assert.Equal(3, assets.Shelf.UncountedProductCount);
-        Assert.Equal(43, assets.Shelf.TotalProductCount);
+        Assert.Equal(2, assets.Shelf.IncompleteProductCount);
+        Assert.Equal(3, assets.Shelf.Fixed.ProductCount);
     }
 
     // ── Precision ─────────────────────────────────────────────────────────────
@@ -134,12 +186,22 @@ public class AssetFoldTests
         // disagreeing with no way to tell which was wrong.
         var groups = Enumerable.Range(0, 9).Select(_ => Shelf(Karat.Karat14, 1, 1.111m)).ToList();
 
-        var assets = AssetFold.Of(null, [], [], NoCoins, groups, 0, 9);
+        var assets = AssetFold.Of(null, [], [], NoCoins, groups, [], 0);
 
         // 9 × 1,111 × 0,585 = 5,849415 → 5,849. Row-by-row it would be 9 × 0,650 = 5,850.
         Assert.Equal(5.849m, assets.Shelf.PureGoldGrams);
         Assert.Equal(5.849m, assets.PureGoldGrams);
         Assert.NotEqual(assets.Shelf.Rows.Sum(r => r.PureGoldGrams), assets.Shelf.PureGoldGrams);
+    }
+
+    [Fact]
+    public void AWatchCost_IsCarriedAtThePrecisionItWasTyped()
+    {
+        // Kuruş, not folded grams. A jeweler checking this against their own book wants the number
+        // they entered, and money has no three-decimal rounding rule to obey here.
+        var assets = AssetFold.Of(null, [], [], NoCoins, [], [Watches(1, 12_345.67m)], 0);
+
+        Assert.Equal(12_345.67m, Assert.Single(assets.Shelf.Fixed.Cost).Amount);
     }
 
     // ── Empty and edge ────────────────────────────────────────────────────────
@@ -154,21 +216,33 @@ public class AssetFoldTests
             VaultMovement.Create(1, ValuableRef.ScrapGold(Karat.Karat14), 5m, VaultMovementType.Withdrawal, Context)
         );
 
-        var assets = AssetFold.Of(null, [emptied], [], NoCoins, [], 0, 0);
+        var assets = AssetFold.Of(null, [emptied], [], NoCoins, [], [], 0);
 
         Assert.Empty(assets.Vault.Rows);
         Assert.Equal(0m, assets.PureGoldGrams);
     }
 
     [Fact]
-    public void AShopWithNothingWeighed_ReturnsZeroTotalsAndSaysHowManyPiecesItSkipped()
+    public void AShopSellingOnlyWatches_ReportsThemRatherThanReadingAsEmpty()
     {
-        // A shop selling only fixed-cost pieces. Zero totals with a count beside them, never an empty
-        // answer that reads as "no stock".
-        var assets = AssetFold.Of(null, [], [], NoCoins, [], uncountedProducts: 12, totalProducts: 12);
+        // Zero metal is the honest answer for a shop that stocks no gold, and it must not read as "no
+        // stock": the watches are its whole inventory. They are stated, not counted as missing.
+        var assets = AssetFold.Of(null, [], [], NoCoins, [], [Watches(12, 180_000m)], 0);
 
         Assert.Equal(0m, assets.PureGoldGrams);
         Assert.Empty(assets.Shelf.Rows);
-        Assert.Equal(12, assets.Shelf.UncountedProductCount);
+        Assert.Equal(12, assets.Shelf.Fixed.ProductCount);
+        Assert.Equal(0, assets.Shelf.IncompleteProductCount);
+    }
+
+    [Fact]
+    public void AShopWithNoFixedCostStock_ReportsNoCostLinesAtAll()
+    {
+        // Nothing to say rather than a zero under a heading — the same rule that keeps a silver line
+        // off a shop that carries no silver.
+        var assets = AssetFold.Of(null, [], [], NoCoins, [Shelf(Karat.Karat14, 40, 100m)], [], 0);
+
+        Assert.Equal(0, assets.Shelf.Fixed.ProductCount);
+        Assert.Empty(assets.Shelf.Fixed.Cost);
     }
 }

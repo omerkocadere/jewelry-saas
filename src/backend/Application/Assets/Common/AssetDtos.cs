@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Assets.Common;
@@ -52,18 +53,51 @@ public sealed record VaultAssetsDto(
     IReadOnlyList<VaultAssetRowDto> InTransit
 );
 
+/// <summary>What fixed-cost stock cost, in one currency.</summary>
+/// <remarks>
+/// Its own record rather than <see cref="CashBalanceDto"/>: that one is money sitting in a drawer and
+/// this one is what shelf stock was bought for. Sharing a shape would invite adding them.
+/// </remarks>
+public sealed record StockCostDto(DisplayCurrency Currency, decimal Amount);
+
+/// <summary>
+/// Shelf stock priced by the piece rather than by weight — a watch, a strap, a gift item.
+/// </summary>
+/// <param name="Cost">
+/// What it was bought for, <b>one line per currency and never summed across them</b>. Both halves are
+/// non-null by validation: <c>PricingMode.FixedCost</c> requires a cost and a currency, so this figure
+/// is complete rather than whatever happened to be filled in.
+/// </param>
+/// <remarks>
+/// <para><b>An asset, not an omission.</b> It used to be half of a count that apologised for itself —
+/// "bu ürün rakamlara dahil değil" — under a screen headed "Varlıklarım". A watch on the shelf is
+/// stock the shop owns; nothing was missing except a place to say so.</para>
+///
+/// <para><b>The one place a cost appears on this screen, and it is safe here for the reason it is
+/// unsafe everywhere else.</b> The labour trap needs a metal figure to subtract a cost from; these
+/// pieces hold no metal at all — <see cref="Domain.Products.Product.MetalType"/>,
+/// <c>Purity</c> and <c>NetWeight</c> are null for the whole mode — so there is nothing on the screen
+/// this could be subtracted from.</para>
+/// </remarks>
+public sealed record FixedCostStockDto(int ProductCount, IReadOnlyList<StockCostDto> Cost);
+
 /// <summary>What the shelves hold, by hallmark.</summary>
-/// <param name="UncountedProductCount">
-/// Active pieces that reach no row: a fixed-cost watch, or a gram-based piece with no purity, no
-/// metal or no weight on file. <b>Counted rather than dropped</b> — every total here is short by
-/// whatever they hold, and nothing else on the screen would say so.
+/// <param name="Fixed">
+/// Stock priced by the piece. Outside the metal figures because it holds no metal, and stated in full
+/// rather than counted as missing.
+/// </param>
+/// <param name="IncompleteProductCount">
+/// Gram-based pieces with no metal, no purity or no weight on file. <b>A data fault, not a category</b>
+/// — each one holds real metal the totals above are short by, and the only cure is opening the product
+/// and filling the field in. Kept separate from <paramref name="Fixed"/> precisely because that one
+/// needs no cure.
 /// </param>
 public sealed record ShelfAssetsDto(
     decimal PureGoldGrams,
     decimal PureSilverGrams,
     IReadOnlyList<ShelfAssetRowDto> Rows,
-    int UncountedProductCount,
-    int TotalProductCount
+    FixedCostStockDto Fixed,
+    int IncompleteProductCount
 );
 
 /// <summary>
@@ -93,8 +127,11 @@ public sealed record ShelfAssetsDto(
 /// it tempting; printing it invites <c>toplam değer − toplam maliyet</c>, which is the labour trap at
 /// shop scale.</item>
 /// <item>Gold grams and silver grams. Lira and grams. Lira and dollars.</item>
-/// <item>Any total and <see cref="ShelfAssetsDto.UncountedProductCount"/>. Those pieces hold real
+/// <item>Any total and <see cref="ShelfAssetsDto.IncompleteProductCount"/>. Those pieces hold real
 /// metal and contribute none of it; the count is the honest remainder, not an addend.</item>
+/// <item><see cref="FixedCostStockDto.Cost"/> and anything at all. It is money the shop spent, beside
+/// metal it holds and cash it has — three substances, and the only sum they permit is the wrong one.
+/// Its currencies do not sum with each other either.</item>
 /// </list>
 /// </remarks>
 public sealed record AssetsDto(

@@ -114,7 +114,7 @@ function filterParams(
 export class AssetsService {
   private readonly http = inject(HttpClient);
   /**
-   * Returns the fine gold and fine silver in the drawers and on the shelves, plus the cash in each currency, and the per-valuable and per-hallmark rows behind them. Physical stock only: no cost and no market value. Optionally filter by StoreId; a seller sees only the drawers they are assigned to.
+   * Returns the fine gold and fine silver in the drawers and on the shelves, plus the cash in each currency, and the per-valuable and per-hallmark rows behind them, plus stock priced by the piece with what it cost. No metal cost and no market value. TenantAdmin only. Optionally filter by StoreId.
    * @summary Everything the shop physically holds
    */
   getAssets<TData = AssetsDto>(

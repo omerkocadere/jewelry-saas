@@ -20,11 +20,19 @@ namespace KuyumSmart.Application.Assets.GetAssets;
 /// only the shelves; nothing added them, and in a real shop the shelf is the larger half by a wide
 /// margin — thirty grams in the çekmece against two kilos on the racks.</para>
 ///
-/// <para><b>Physical only, and never cost.</b> A piece's cost in has carries its işçilik and the metal
-/// inside it does not, so a screen printing both invites a subtraction that reads as a permanent loss
-/// equal to the shop's own labour. Cost lives on the position screen, where both sides of every
-/// subtraction are metal — and that split is also what lets this one be readable by every tenant role
-/// while that one stays admin-only.</para>
+/// <para><b>Never the cost of metal.</b> A piece's cost in has carries its işçilik and the metal inside
+/// it does not, so a screen printing both invites a subtraction that reads as a permanent loss equal to
+/// the shop's own labour. That cost lives on the position screen, where both sides of every subtraction
+/// are metal. Stock priced by the piece is the exception that proves it: a watch holds no metal, so its
+/// cost has nothing here to be subtracted from — see <c>FixedCostStockDto</c>.</para>
+///
+/// <para><b>Admin-only, at the endpoint.</b> The screen answers "how much does the shop hold, across its
+/// branches", which is an owner's question — a seller already reads the drawers they work and the
+/// products on their shelves. The old argument for leaving it open was that it carried no money; that
+/// was half true even then, since gram times the posted has rate is one multiplication a seller can do,
+/// and it stopped being true at all when fixed-cost stock brought its cost with it. The role narrowing
+/// below stays regardless: a policy on an endpoint is one edit away from being loosened, and this
+/// handler should not widen when it is.</para>
 ///
 /// <para><b>Not cacheable.</b> <c>GetMyVaultsQuery</c>'s reasoning applies word for word: a drawer
 /// figure that is thirty seconds stale is one a seller will act on. It also needs no new
@@ -44,9 +52,10 @@ internal sealed class GetAssetsQueryHandler(
         // ── Whose stock this caller may see ──────────────────────────────────
         // The drawers narrow themselves through `Accessible`. The shelves have no such table, so the
         // same rule has to be spelled here: `StoreStaff` and `StockOfficer` are store-scoped and the
-        // tenant filter does not narrow to a store, so without this a seller reads every branch's
-        // stock through a screen every role opens. Their own store overrides the request — a filter
-        // may narrow what they see, never widen it.
+        // tenant filter does not narrow to a store. The endpoint's admin policy already keeps them
+        // out; this stays because the boundary belongs to the API rather than to one attribute, and a
+        // loosened policy should not silently widen what this returns. Their own store overrides the
+        // request — a filter may narrow what they see, never widen it.
         var scope = currentUser.IsAnyAdmin ? request.StoreId : currentUser.StoreId;
 
         // Fail closed rather than open: a non-admin who belongs to no branch has no branch's stock to
@@ -79,49 +88,69 @@ internal sealed class GetAssetsQueryHandler(
             .WhereIf(!shelfVisible, _ => false)
             .WhereIf(scope, p => p.StoreId == scope!.Value);
 
-        // One pass over the shelves, not two. The hallmark rows and the "how many pieces could not be
-        // weighed" line are the same GROUP BY with different aggregates over it, and this screen is
-        // deliberately uncached (see AssetsDto) — so a second scan of every active product was paid on
-        // every open, by every role.
+        // One pass over the shelves, not three. Every figure the shelf half prints is an aggregate over
+        // the same rows, and this screen is deliberately uncached (see AssetsDto), so each extra scan of
+        // every active product would be paid on every open.
         //
         // Grouped in SQL and multiplied in memory: the fineness table is a dictionary EF cannot
         // translate. Same split, same reason, as GetTenantReportQuery.
         //
-        // Grouped over ALL stock rather than the weighable subset, so the pieces no row can hold — a
-        // fixed-cost watch, a chain with no ayar on file — are counted here too. They hold real metal
-        // and contribute none of it, so they are counted rather than dropped: every total on the screen
-        // is short by whatever they carry and nothing else would say so.
+        // `FixedCostCurrency` joins the key because two currencies' costs do not add. It is null for
+        // every gram-based piece, so it cannot split a hallmark — and the hallmark groups are folded
+        // again in memory anyway, so a stray value could not put one hallmark on two rows.
         var groups = await stock
-            .GroupBy(p => new { p.MetalType, p.Purity })
+            .GroupBy(p => new
+            {
+                p.MetalType,
+                p.Purity,
+                p.FixedCostCurrency,
+            })
             .Select(g => new
             {
                 g.Key.MetalType,
                 g.Key.Purity,
+                g.Key.FixedCostCurrency,
                 Total = g.Count(),
-                // A conditional aggregate rather than a filtered query: SUM/COUNT over CASE, which is
-                // one scan for both answers.
-                Weighable = g.Count(p =>
-                    p.PricingMode == PricingMode.GramBased
-                    && p.MetalType != null
-                    && p.Purity != null
-                    && p.NetWeight != null
-                ),
-                NetWeightGrams = g.Sum(p =>
-                    p.PricingMode == PricingMode.GramBased
-                        && p.MetalType != null
-                        && p.Purity != null
-                        && p.NetWeight != null
-                        ? p.NetWeight!.Value
-                        : 0m
+                // MetalType and Purity are the grouping key, so inside a group only the weight varies —
+                // which is what keeps these predicates to one term each rather than repeating the whole
+                // "is this weighable" test in four separate aggregates.
+                Weighed = g.Count(p => p.NetWeight != null),
+                NetWeightGrams = g.Sum(p => p.NetWeight ?? 0m),
+                FixedCount = g.Count(p => p.PricingMode == PricingMode.FixedCost && p.NetWeight == null),
+                FixedCost = g.Sum(p =>
+                    p.PricingMode == PricingMode.FixedCost && p.NetWeight == null ? (p.FixedCost ?? 0m) : 0m
                 ),
             })
             .ToListAsync(cancellationToken);
 
-        // `Weighable > 0` is what makes the two `!.Value` reads safe: a group with a weighable row in
-        // it has a hallmark and a metal by definition of the count above.
-        var shelf = groups.Where(g => g.Weighable > 0).ToList();
-        var total = groups.Sum(g => g.Total);
-        var uncounted = total - groups.Sum(g => g.Weighable);
+        // ── Three buckets, disjoint and exhaustive ───────────────────────────
+        // Weighable:  a metal, a hallmark and a weight, so it becomes has and joins the totals.
+        // Fixed:      priced by the piece — a watch. Holds no metal by definition of the mode, and is
+        //             stock the shop owns rather than something missing from a figure.
+        // Incomplete: the remainder. A gram-based piece with no ayar or no gram on file: real metal the
+        //             totals are short by, and the only one of the three that is a fault to go and fix.
+        var hallmarked = groups.Where(g => g.MetalType is not null && g.Purity is not null && g.Weighed > 0);
+
+        var shelf = hallmarked
+            .GroupBy(g => new { Metal = g.MetalType!.Value, Purity = g.Purity!.Value })
+            .Select(g => new ShelfGroup(
+                g.Key.Metal,
+                g.Key.Purity,
+                g.Sum(x => x.Weighed),
+                g.Sum(x => x.NetWeightGrams)
+            ))
+            .ToList();
+
+        List<FixedCostGroup> fixedStock =
+        [
+            .. groups
+                .Where(g => g.FixedCostCurrency is not null && g.FixedCount > 0)
+                .GroupBy(g => g.FixedCostCurrency!.Value)
+                .Select(g => new FixedCostGroup(g.Key, g.Sum(x => x.FixedCount), g.Sum(x => x.FixedCost))),
+        ];
+
+        var incomplete =
+            groups.Sum(g => g.Total) - shelf.Sum(g => g.ProductCount) - fixedStock.Sum(g => g.ProductCount);
 
         return Result.Success(
             AssetFold.Of(
@@ -131,16 +160,9 @@ internal sealed class GetAssetsQueryHandler(
                 balances,
                 [.. carried.Select(c => (c.Asset, c.Quantity))],
                 coins,
-                [
-                    .. shelf.Select(g => new ShelfGroup(
-                        g.MetalType!.Value,
-                        g.Purity!.Value,
-                        g.Weighable,
-                        g.NetWeightGrams
-                    )),
-                ],
-                uncounted,
-                total
+                shelf,
+                fixedStock,
+                incomplete
             )
         );
     }

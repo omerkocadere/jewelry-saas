@@ -5,12 +5,13 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { FixedCostStockDto } from './fixedCostStockDto';
 import type { ShelfAssetRowDto } from './shelfAssetRowDto';
 
 export interface ShelfAssetsDto {
   pureGoldGrams: number;
   pureSilverGrams: number;
   rows: ShelfAssetRowDto[];
-  uncountedProductCount: number;
-  totalProductCount: number;
+  fixed: FixedCostStockDto;
+  incompleteProductCount: number;
 }
