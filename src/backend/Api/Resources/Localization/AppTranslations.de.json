@@ -528,6 +528,7 @@
   "Sale.Product.NotSellable": "Produkt {0} steht nicht zum Verkauf.",
   "Sale.Product.NotInStore": "Produkt {0} gehört zu einer anderen Filiale.",
   "Sale.Product.ListedTwice": "Produkt {0} steht mehrfach auf diesem Beleg.",
+  "Sale.ValuableGivenAndTaken": "Ein Wertgegenstand kann auf demselben Beleg nicht zugleich gegeben und genommen werden. Erfassen Sie die Differenz als eine Zeile.",
   "Sale.AlreadyCancelled": "Dieser Beleg wurde bereits storniert.",
   "Sale.Conflict.DocumentChanged": "Der Beleg wurde von einem anderen Vorgang geändert. Bitte neu laden und erneut versuchen.",
   "Sale.ResidualCurrencyMismatch": "Ein Restbetrag kann nur in der Belegwährung oder in Feingramm geführt werden.",

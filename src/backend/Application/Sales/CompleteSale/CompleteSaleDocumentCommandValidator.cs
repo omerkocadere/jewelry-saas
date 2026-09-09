@@ -24,6 +24,15 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
         RuleForEach(x => x.Items).SetValidator(new SaleItemInputValidator(localizer));
         RuleForEach(x => x.Tenders).SetValidator(new SaleTenderInputValidator(localizer));
 
+        // A document that gives and takes the same valuable describes no exchange, and the drawer
+        // books a gain on it anyway — see SaleLines.GivenAndTaken for what that costs. Refused here
+        // rather than repaired downstream: the arithmetic is right, and it is the document that is
+        // describing something that did not happen.
+        RuleFor(x => x)
+            .Must(x => SaleLines.GivenAndTaken(x.Items, x.Tenders).Count == 0)
+            .WithName(localizer["PropertyName.Items"])
+            .WithMessage(localizer["Sale.ValuableGivenAndTaken"]);
+
         // A zero rate is not a rate: it is used as a divisor, and a fiş sealed at zero loses every
         // figure on it. Absence is valid — while the feed can speak this field is never filled in.
         RuleForEach(x => x.EnteredPureGoldRates)

@@ -938,6 +938,20 @@ export class PosScreen {
   );
 
   /**
+   * The valuables the basket both gives and takes, named — or null while there are none.
+   *
+   * <p>Named rather than counted, because "one valuable is on both sides" leaves the seller hunting
+   * a basket they have to re-read. `SaleDraft.givenAndTaken` says why the pair is refused at all.</p>
+   */
+  protected readonly givenAndTaken = computed(() => {
+    const clashing = this.draft.givenAndTaken();
+
+    return clashing.length === 0
+      ? null
+      : clashing.map((asset) => this.namer.label(asset)).join(', ');
+  });
+
+  /**
    * Sends the fiş, and asks once if the shop would be trading at a loss.
    *
    * <p><b>Asked after the refusal, not before it.</b> Whether a line is under cost is a question only

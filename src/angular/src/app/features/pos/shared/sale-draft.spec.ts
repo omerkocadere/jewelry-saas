@@ -678,3 +678,102 @@ describe('what a card tender settles', () => {
     expect(customer.netToStore).toBe(1_000);
   });
 });
+
+/**
+ * What a fiş may not be: a document that gives and takes the same thing.
+ *
+ * <p>₺1.000 out and ₺1.000 back leaves the drawer exactly where it started and books 0,012 Has of
+ * earnings — the leg going out relieved at the average, the leg coming back lifting that same
+ * average. It reaches the profit report through `SaleDocument.DrawerProfitPureGold`, so a shop could
+ * read a better day out of a transaction that never happened. The server holds the same rule; this
+ * one only spares the seller a refusal after the basket is built.</p>
+ */
+describe('SaleDraft givenAndTaken', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+
+  const gives = (kind: ValuableKind, currency: DisplayCurrency | null = null): DraftItem => ({
+    productId: null,
+    kind,
+    currency,
+    purity: kind === 'ScrapGold' || kind === 'GoldBar' ? '22K' : null,
+    goldCoinId: null,
+    quantity: 1,
+    basis: 'Lot',
+    price: 1_000,
+    labelPrice: 1_000,
+    description: null,
+    label: kind,
+  });
+
+  const takes = (
+    tenderKind: TenderKind,
+    currency: DisplayCurrency | null = null,
+  ): DraftTender => ({
+    tenderKind,
+    currency,
+    purity: tenderKind === 'ScrapGold' || tenderKind === 'GoldBar' ? '22K' : null,
+    goldCoinId: null,
+    quantity: 1,
+    basis: 'Lot',
+    price: 1_000,
+    instalments: null,
+    commissionRate: null,
+    commissionBearer: null,
+    bankAccountId: null,
+    bankAccountLabel: null,
+    description: null,
+    label: tenderKind,
+  });
+
+  /** ⭐ The wash: the same lira leaves and comes back, and the drawer never moved. */
+  it('finds cash that is both given and taken, and refuses to complete', () => {
+    const basket = draft();
+    basket.vaultId.set(1);
+    basket.addItem(gives('Cash', 'TRY'));
+    basket.addTender(takes('Cash', 'TRY'));
+
+    expect(basket.givenAndTaken()).toEqual([
+      { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null },
+    ]);
+    expect(basket.canComplete()).toBe(false);
+  });
+
+  it('leaves an ordinary exchange alone — one thing given, another taken', () => {
+    const basket = draft();
+    basket.addItem(gives('Cash', 'TRY'));
+    basket.addTender(takes('ScrapGold'));
+
+    expect(basket.givenAndTaken()).toEqual([]);
+  });
+
+  it('reads two currencies as two valuables', () => {
+    const basket = draft();
+    basket.addItem(gives('Cash', 'TRY'));
+    basket.addTender(takes('Cash', 'USD'));
+
+    expect(basket.givenAndTaken()).toEqual([]);
+  });
+
+  /** A card settles at a bank and never reaches a drawer, so it cannot pair with cash leaving one. */
+  it.each(['CreditCard', 'BankTransfer'] as const)('ignores a %s tender', (rail) => {
+    const basket = draft();
+    basket.addItem(gives('Cash', 'TRY'));
+    basket.addTender(takes(rail, 'TRY'));
+
+    expect(basket.givenAndTaken()).toEqual([]);
+  });
+
+  it('names each colliding valuable once, however many rows carry it', () => {
+    const basket = draft();
+    basket.addItem(gives('Cash', 'TRY'));
+    basket.addItem(gives('Cash', 'USD'));
+    basket.addTender(takes('Cash', 'TRY'));
+    basket.addTender(takes('Cash', 'USD'));
+
+    expect(basket.givenAndTaken()).toHaveLength(2);
+  });
+
+  it('has nothing to find in an empty basket', () => {
+    expect(draft().givenAndTaken()).toEqual([]);
+  });
+});

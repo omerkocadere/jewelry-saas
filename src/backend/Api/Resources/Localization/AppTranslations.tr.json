@@ -528,6 +528,7 @@
   "Sale.Product.NotSellable": "{0} kodlu ürün satışa uygun değil.",
   "Sale.Product.NotInStore": "{0} kodlu ürün başka bir mağazaya ait.",
   "Sale.Product.ListedTwice": "{0} kodlu ürün fişte birden fazla kez var.",
+  "Sale.ValuableGivenAndTaken": "Aynı kıymet aynı fişte hem verilip hem alınamaz. Aradaki farkı tek satır olarak yaz.",
   "Sale.AlreadyCancelled": "Bu fiş zaten iptal edilmiş.",
   "Sale.Conflict.DocumentChanged": "Fiş başka bir işlem tarafından değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",
   "Sale.ResidualCurrencyMismatch": "Kalan yalnızca fişin kendi para biriminde ya da has gram olarak bırakılabilir.",

@@ -101,3 +101,54 @@ public sealed record SaleTenderInput(
             ? new SaleTenderCardTerms(Instalments ?? 1, CommissionRate, CommissionBearer)
             : null;
 }
+
+/// <summary>
+/// What a document does to the drawer, read from its own lines and nothing else.
+/// </summary>
+internal static class SaleLines
+{
+    /// <summary>
+    /// The valuables a document both gives and takes — empty for every trade there is.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>A trade gives one thing and takes another.</b> A counter that owes the customer
+    /// ₺5.000 hands over ₺5.000; it never counts out ₺70.000 and takes ₺65.000 back. The gross form
+    /// is not a record of anything — it is the arithmetic the seller did in their head, written onto
+    /// the fiş.</para>
+    ///
+    /// <para><b>What it costs to let one through.</b> The drawer reads the two legs as two trades,
+    /// because that is what a fiş with both of them says. The leg going out is relieved at the
+    /// average the drawer already held; the leg coming back is sealed at today's rate and lifts that
+    /// average by exactly what the first leg booked. The drawer ends where it started, the position's
+    /// unrealised gain falls by what was booked, and the document reports the difference as earnings
+    /// — which <c>SaleProfit</c> sums into <c>SaleDocument.DrawerProfitPureGold</c> and the profit
+    /// report totals. Nothing was exchanged and the day reads richer.</para>
+    ///
+    /// <para><b>Refused rather than netted.</b> Netting would accept the gross form and quietly post
+    /// the difference, leaving a fiş whose lines no reader can trace to the drawer's — and being
+    /// traceable is the whole promise of the movement ledger. It would also hide the mis-entry
+    /// instead of correcting it. The net is what happened, so the net is what belongs on the fiş.</para>
+    ///
+    /// <para>Card and transfer tenders are not counted: they never reach a drawer, so they cannot
+    /// pair with anything leaving one.</para>
+    /// </remarks>
+    internal static IReadOnlyList<ValuableRef> GivenAndTaken(
+        IEnumerable<SaleItemInput>? items,
+        IEnumerable<SaleTenderInput>? tenders
+    )
+    {
+        var given = items?.Select(item => item.Asset).OfType<ValuableRef>().ToHashSet();
+
+        if (given is not { Count: > 0 } || tenders is null)
+            return [];
+
+        return
+        [
+            .. tenders
+                .Where(tender => tender.TenderKind.MovesTheDrawer())
+                .Select(tender => tender.Asset)
+                .Where(given.Contains)
+                .Distinct(),
+        ];
+    }
+}

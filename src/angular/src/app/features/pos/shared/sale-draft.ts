@@ -18,7 +18,13 @@ import type {
   ValuableKind,
   VaultSummaryDto,
 } from '@core/api/models';
-import { isPricedAtPar, kindIcon, kindTone, type ValuableRef } from '@shared/valuables/valuable';
+import {
+  isPricedAtPar,
+  isSameValuable,
+  kindIcon,
+  kindTone,
+  type ValuableRef,
+} from '@shared/valuables/valuable';
 
 /**
  * One line in the basket, plus the label the screen prints for it.
@@ -164,8 +170,51 @@ export class SaleDraft {
    */
   readonly canComplete = computed(
     () =>
-      this.vaultId() !== null && !this.isEmpty() && (this.isSettled() || this.customer() !== null),
+      this.vaultId() !== null &&
+      !this.isEmpty() &&
+      (this.isSettled() || this.customer() !== null) &&
+      this.givenAndTaken().length === 0,
   );
+
+  /**
+   * The valuables this basket both gives and takes — empty for every fiş there is.
+   *
+   * <p><b>A trade gives one thing and takes another.</b> A counter that owes the customer 5.000
+   * hands over 5.000; it never counts out 70.000 and takes 65.000 back. Written both ways the fiş
+   * describes two trades rather than one, and the drawer prices them as such: the leg going out is
+   * relieved at the average it already held, the leg coming back is sealed at today's rate and lifts
+   * that average by exactly what the first leg booked. The drawer ends where it started and the fiş
+   * reports the difference as earnings, which reaches the profit report.</p>
+   *
+   * <p><b>Refused rather than folded, and this is the one place that decision shows.</b>
+   * {@link coalesce} already folds a repeated row into one figure, and folding across the two sides
+   * is the same thought — but only for money, where a lira is a lira. Ten grams given at 4.000 and
+   * five taken at 4.100 have no fold that does not invent a unit price the seller never typed, which
+   * is the rule that function states about itself. One answer for every substance beats a fold that
+   * works for cash and refuses metal.</p>
+   *
+   * <p>Card and transfer rows are left out: they settle at a bank and never reach a drawer, so they
+   * cannot pair with anything leaving one. The server holds the same rule — see
+   * `SaleLines.GivenAndTaken` — and this one only spares the seller a refusal at the very end.</p>
+   */
+  readonly givenAndTaken = computed<ValuableRef[]>(() => {
+    const given = this.items().map(itemAsset).filter((asset) => asset !== null);
+
+    if (given.length === 0) return [];
+
+    const clashing: ValuableRef[] = [];
+
+    for (const tender of this.tenders()) {
+      if (isPaymentRail(tender.tenderKind)) continue;
+
+      const taken = tenderAsset(tender);
+      const isClash = given.some((asset) => isSameValuable(asset, taken));
+
+      if (isClash && !clashing.some((seen) => isSameValuable(seen, taken))) clashing.push(taken);
+    }
+
+    return clashing;
+  });
 
   addItem(item: DraftItem): void {
     this.items.update((lines) => coalesce([...lines, item]));

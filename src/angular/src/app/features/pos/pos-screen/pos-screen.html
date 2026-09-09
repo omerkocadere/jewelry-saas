@@ -363,6 +363,12 @@
         <p class="text-accent-error text-xs">{{ t('sale.residualUnpriceable') }}</p>
       }
 
+      <!-- A fiş gives one thing and takes another; the same valuable on both sides prices a trade
+           that never happened. See `SaleDraft.givenAndTaken`. -->
+      @if (givenAndTaken(); as assets) {
+        <p class="text-accent-error text-xs">{{ t('sale.givenAndTaken', { assets }) }}</p>
+      }
+
       <button
         pButton
         type="button"

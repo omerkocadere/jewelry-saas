@@ -528,6 +528,7 @@
   "Sale.Product.NotSellable": "Product {0} is not available for sale.",
   "Sale.Product.NotInStore": "Product {0} belongs to another store.",
   "Sale.Product.ListedTwice": "Product {0} is on this document more than once.",
+  "Sale.ValuableGivenAndTaken": "One valuable cannot be both given and taken on the same document. Enter the difference as a single line.",
   "Sale.AlreadyCancelled": "This document has already been cancelled.",
   "Sale.Conflict.DocumentChanged": "The document was changed by another operation. Please reload and try again.",
   "Sale.ResidualCurrencyMismatch": "A residual can only be carried in the document's own currency or in fine grams.",
