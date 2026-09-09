@@ -79,6 +79,30 @@ public static class VaultErrors
     );
 
     /// <summary>
+    /// Something is leaving priced in money, and no has rate could be found or typed to seal it.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The other half of <see cref="ArrivalNotCosted"/>, and it was open for a year.</b> A
+    /// departure relieves at an average already in has, so the drawer knows what it <i>gave up</i>
+    /// without any rate — that is true, and it is silent about what the movement <i>fetched</i>.
+    /// Written in the feed's silence the row keeps its cost and loses its value, so its own gain goes
+    /// unanswered; and the rate it happened at is the one figure on the row nothing can recover
+    /// later, which is why <c>VaultMovement.PureGoldRate</c> is stored at all.</para>
+    ///
+    /// <para><b>Not a new rule, a rule said where it cannot be skipped.</b> Every counter dialog
+    /// already gates its own submit on the rate — cash prices itself in either direction — so nothing
+    /// a jeweler does reaches this. What reaches it is a caller that went round the screen.</para>
+    ///
+    /// <para>A transfer and a carried seal are exempt for the same reasons they are exempt from
+    /// <see cref="ArrivalNotCosted"/>: one changes no cost, and refusing the other would leave a
+    /// legacy fiş that went unstamped impossible to cancel.</para>
+    /// </remarks>
+    public static readonly Error DepartureNotPriced = Error.Conflict(
+        "Vault.DepartureNotPriced",
+        "What this movement fetched cannot be established, so it cannot leave the vault."
+    );
+
+    /// <summary>
     /// Something is arriving priced in a currency the pricing engine carries no has pair for — in
     /// practice sterling.
     /// </summary>

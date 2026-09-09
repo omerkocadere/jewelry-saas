@@ -154,19 +154,36 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
         // into a bad minute, instead of a cost basis that can never answer again. How tolerant that is
         // belongs to MaxRateAgeMinutes, not to a figure invented here.
         //
-        // Departures are untouched and must stay so: they relieve at an average already in has and need
-        // no rate, which this module settled once already. A transfer is exempt because
-        // VaultPositionMath skips both its legs - it moves metal between the shop's own drawers and
-        // changes no cost. A carried seal is exempt because reversing an unstamped movement leaves the
-        // reversal unstamped, and refusing that would make a legacy fis impossible to cancel.
+        // And nothing leaves it unpriced either. Departures used to be exempt on the reasoning that
+        // they relieve at an average already in has and so need no rate - true of what the drawer GAVE
+        // UP, and silent about what the movement FETCHED. Written in the feed's silence such a row
+        // keeps its cost and loses its value, so its own gain goes unanswered forever: the rate it
+        // happened at is the one figure here that nothing can work out again afterwards. Every counter
+        // dialog already refuses to send one (cash prices itself in either direction); this is that
+        // same rule said where a caller cannot go round it.
+        //
+        // A transfer is exempt because VaultPositionMath skips it - it moves metal between the shop's
+        // own drawers and changes no cost. A carried seal is exempt because reversing an unstamped
+        // movement leaves the reversal unstamped, and refusing that would make a legacy fis impossible
+        // to cancel. A valuable that carries no ValuationCurrency at all - a non-cash departure - asks
+        // no rate question in the first place, and a count adjustment answers it with a zero rather
+        // than a silence.
         if (
-            movement.Quantity > 0m
-            && movement.CostBasisPureGold is null
-            && basis.Carried is null
+            basis.Carried is null
             && movement.MovementType
                 is not (VaultMovementType.TransferIn or VaultMovementType.TransferOut)
         )
-            return Result.Failure(VaultErrors.ArrivalNotCosted);
+        {
+            if (movement.Quantity > 0m && movement.CostBasisPureGold is null)
+                return Result.Failure(VaultErrors.ArrivalNotCosted);
+
+            if (
+                movement.Quantity < 0m
+                && movement.ValuationCurrency is not null
+                && movement.PureGoldValue is null
+            )
+                return Result.Failure(VaultErrors.DepartureNotPriced);
+        }
 
         var balance =
             context.VaultBalances.Local.FirstOrDefault(b => b.VaultId == movement.VaultId && b.Asset == asset)
