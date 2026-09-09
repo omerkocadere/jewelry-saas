@@ -339,11 +339,11 @@ export class TenantDashboard {
   // all-gold jeweler keeps 4-column tables instead of staring at two empty columns.
   hasSilver = computed(() => (this.report()?.silverPurityDistribution.length ?? 0) > 0);
 
-  weightlessProducts = computed(() => this.report()?.totalWeightlessProducts ?? 0);
+  incompleteProducts = computed(() => this.report()?.totalIncompleteProducts ?? 0);
 
   // Transloco interpolates raw values, so the count is formatted here rather than in the template.
-  weightlessProductsLabel = computed(() =>
-    formatNumber(this.weightlessProducts(), this.locale, '1.0-0'),
+  incompleteProductsLabel = computed(() =>
+    formatNumber(this.incompleteProducts(), this.locale, '1.0-0'),
   );
 
   /**

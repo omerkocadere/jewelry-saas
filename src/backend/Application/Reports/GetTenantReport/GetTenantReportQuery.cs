@@ -146,22 +146,24 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // `Count` inside a group into `COUNT(CASE WHEN … THEN 1 END)` — so asking for them together
         // costs one pass over the active set instead of three.
         //
-        // Weightless is the products counted in TotalProducts that contribute nothing to either
-        // weight total. Its definition matches the UI note verbatim: a GramBased product with a gross
-        // weight but no purity lands in no purity bucket, so counting only NULL gross weight would
-        // miss it.
+        // Incomplete is the products priced by gram whose record cannot put them in a weight total:
+        // a gross weight with no purity lands in no purity bucket, so counting only NULL weights
+        // would miss it. FixedCost is deliberately NOT in here — a watch has no metal by its nature
+        // and is stock, not a gap, and it is already counted beside this.
         var counts = await baseQuery
             .GroupBy(_ => 1)
             .Select(g => new
             {
                 Total = g.Count(),
                 FixedCost = g.Count(p => p.PricingMode == PricingMode.FixedCost),
-                Weightless = g.Count(p =>
-                    p.PricingMode != PricingMode.GramBased
-                    || p.Purity == null
-                    || p.MetalType == null
-                    || p.GrossWeight == null
-                    || p.NetWeight == null
+                Incomplete = g.Count(p =>
+                    p.PricingMode == PricingMode.GramBased
+                    && (
+                        p.Purity == null
+                        || p.MetalType == null
+                        || p.GrossWeight == null
+                        || p.NetWeight == null
+                    )
                 ),
             })
             // A tenant with no active products produces no group at all, not a row of zeroes.
@@ -169,7 +171,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
 
         var totalProducts = counts?.Total ?? 0;
         var totalFixedCostProducts = counts?.FixedCost ?? 0;
-        var totalWeightlessProducts = counts?.Weightless ?? 0;
+        var totalIncompleteProducts = counts?.Incomplete ?? 0;
 
         // GramBased sub-queries by metal type
         var goldGramBasedQuery = baseQuery.Where(p =>
@@ -568,7 +570,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 TotalFixedCostProducts = totalFixedCostProducts,
                 TotalGrossGoldGrams = totalGrossGoldGrams,
                 TotalGrossSilverGrams = totalGrossSilverGrams,
-                TotalWeightlessProducts = totalWeightlessProducts,
+                TotalIncompleteProducts = totalIncompleteProducts,
                 GoldPurityDistribution = goldPurityDistribution,
                 SilverPurityDistribution = silverPurityDistribution,
                 CategoryDistribution = categoryDistribution,

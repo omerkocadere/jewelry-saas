@@ -18,7 +18,7 @@ export interface TenantReportDto {
   totalPureSilverGrams: number;
   totalGrossGoldGrams: number;
   totalGrossSilverGrams: number;
-  totalWeightlessProducts: number;
+  totalIncompleteProducts: number;
   totalFixedCostProducts: number;
   goldPurityDistribution: PurityDistributionDto[];
   silverPurityDistribution: PurityDistributionDto[];

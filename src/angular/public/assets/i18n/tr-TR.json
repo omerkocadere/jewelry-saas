@@ -1650,7 +1650,7 @@
   "reports.trendTitle": "Satış trendi ({{metric}})",
   "reports.unknownSeller": "Bilinmeyen",
   "reports.vsPreviousYear": "önceki 12 aya göre",
-  "reports.weightlessNote": "{{count}} ürün ağırlık toplamına dahil değil",
+  "reports.incompleteProductsNote": "{{count}} ürünün ayarı ya da gramı girilmemiş — toplamlara girmiyor",
   "reports.yearSection": "Son 12 ay",
   "reports.profit.byTender": "Hurda alım kârı",
   "reports.profit.drawerProfit": "Kasa kârı",

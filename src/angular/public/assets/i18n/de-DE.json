@@ -1650,7 +1650,7 @@
   "reports.trendTitle": "Verkaufstrend ({{metric}})",
   "reports.unknownSeller": "Unbekannt",
   "reports.vsPreviousYear": "ggü. den letzten 12 Monaten",
-  "reports.weightlessNote": "{{count}} Produkte nicht im Gesamtgewicht enthalten",
+  "reports.incompleteProductsNote": "Bei {{count}} Produkten fehlt Feingehalt oder Gewicht — sie bleiben aus den Summen heraus",
   "reports.yearSection": "Letzte 12 Monate",
   "reports.profit.byTender": "Gewinn aus Ankäufen",
   "reports.profit.drawerProfit": "Kassengewinn",

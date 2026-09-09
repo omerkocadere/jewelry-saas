@@ -130,11 +130,12 @@
         }
       </div>
 
-      <!-- Weightless products note — only when the gap actually exists -->
-      @if (weightlessProducts() > 0) {
+      <!-- A record somebody has to finish, and only that: a FixedCost piece has no metal by its
+           nature and is counted as stock on its own card, not apologised for here. -->
+      @if (incompleteProducts() > 0) {
         <p class="text-sm text-muted-color flex items-center gap-1.5">
           <i class="pi pi-info-circle text-xs"></i>
-          {{ t('reports.weightlessNote', { count: weightlessProductsLabel() }) }}
+          {{ t('reports.incompleteProductsNote', { count: incompleteProductsLabel() }) }}
         </p>
       }
     </div>

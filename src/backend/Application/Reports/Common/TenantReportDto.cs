@@ -32,11 +32,18 @@ public record TenantReportDto
     public decimal TotalGrossSilverGrams { get; init; }
 
     /// <summary>
-    /// Number of active products that contribute nothing to the weight totals — FixedCost
-    /// products, or GramBased products missing purity, metal type, or gross weight.
-    /// Surfaced as a note so the gap between product count and weight totals is never silent.
+    /// Number of active products whose own record is incomplete — priced by gram, and missing the
+    /// purity, metal or weight that would put them in a total.
     /// </summary>
-    public int TotalWeightlessProducts { get; init; }
+    /// <remarks>
+    /// <b>A fault, and only a fault.</b> This used to count FixedCost products too, which put a watch
+    /// and a half-filled product record behind one apologetic sentence: the note read the same
+    /// whether the shop owned something that legitimately has no gold in it or had forgotten an ayar,
+    /// and only one of those is worth walking to the shelf for. A watch is stock and says so through
+    /// <see cref="TotalFixedCostProducts"/> and its own card; what is left here is a record somebody
+    /// has to finish.
+    /// </remarks>
+    public int TotalIncompleteProducts { get; init; }
 
     /// <summary>Number of active FixedCost products (no metal weight/purity).</summary>
     public int TotalFixedCostProducts { get; init; }

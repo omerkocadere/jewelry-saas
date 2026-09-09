@@ -1650,7 +1650,7 @@
   "reports.trendTitle": "Sales trend ({{metric}})",
   "reports.unknownSeller": "Unknown",
   "reports.vsPreviousYear": "vs. previous 12 months",
-  "reports.weightlessNote": "{{count}} products excluded from weight totals",
+  "reports.incompleteProductsNote": "{{count}} products are missing a purity or a weight — they are left out of the totals",
   "reports.yearSection": "Last 12 months",
   "reports.profit.byTender": "Profit on metal taken in",
   "reports.profit.drawerProfit": "Drawer profit",
