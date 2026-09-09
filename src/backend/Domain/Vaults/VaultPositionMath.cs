@@ -82,8 +82,20 @@ public static class VaultPositionMath
     /// </remarks>
     public static PositionStep Apply(VaultPosition position, PositionEntry entry)
     {
-        if (entry.MovementType is VaultMovementType.TransferIn or VaultMovementType.TransferOut)
+        // Asked of where the movement came from rather than of two of the ten type values, because a
+        // transfer has three legs and only two of them are spelled TransferIn/TransferOut. A refused
+        // one returns to the source as a Reversal — deliberately, so the day's incoming total does
+        // not credit a drawer with receiving what it sent — and that spelling made the return leg the
+        // one leg this skip missed: it added the whole transfer's quantity and cost to a position the
+        // outgoing leg had left untouched, out of nothing. What makes a transfer neutral is that it
+        // is a transfer.
+        if (entry.SourceKind is VaultSourceKind.VaultTransfer)
             return new PositionStep(position, null);
+
+        // An undo has no direction of its own — only the mirror of the movement it undoes — so it
+        // cannot be read off the sign the way everything else here is.
+        if (entry.MovementType is VaultMovementType.Reversal)
+            return Undo(position, entry);
 
         if (entry.Quantity >= 0m)
         {
@@ -119,6 +131,45 @@ public static class VaultPositionMath
             // that climbs while metal leaves is worse than one that is merely understated. What
             // is withheld here is the report, not the arithmetic.
             position.UnsealedMovementCount > 0 ? null : relieved
+        );
+    }
+
+    /// <summary>
+    /// Applies a reversal: the exact negative of the movement it undoes.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>One branch for both directions.</b> An undo is not a movement in its own right, and
+    /// its seal already carries what the original moved the cost by — what an arrival was priced at,
+    /// or what a departure was relieved of; see <c>MovementBasis.CarriedFrom</c>. Putting that figure
+    /// back is the whole rule.</para>
+    ///
+    /// <para><b>Why the ordinary departure rule is wrong here.</b> Relieving an undo at today's
+    /// average puts back a different number than was taken: the quantity lands exactly and the cost
+    /// does not, so a shop's average drifts once per voided fiş with nothing on any screen to show
+    /// it. Measured on a cancelled ₺1.000 tender: 0,010 has, about ₺70, in whichever direction the
+    /// rate had moved since the money came in.</para>
+    ///
+    /// <para><b>An absent seal is possible on one side only, and it is the side that has to clear a
+    /// mark.</b> Undoing an arrival that was never priced removes the reason the position could not
+    /// answer for itself; left counted, the drawer stays incomplete forever and
+    /// <see cref="CarryingUnitCost"/> refuses every later sale of that valuable over a movement that
+    /// no longer exists. A reversal never adds a mark of its own — what it undoes is what set one.</para>
+    /// </remarks>
+    private static PositionStep Undo(VaultPosition position, PositionEntry entry)
+    {
+        var carried = entry.CostBasisPureGold ?? 0m;
+        var putsBack = entry.Quantity >= 0m;
+
+        return new PositionStep(
+            position with
+            {
+                Quantity = position.Quantity + entry.Quantity,
+                PureGoldCost = putsBack ? position.PureGoldCost + carried : position.PureGoldCost - carried,
+                UnsealedMovementCount = !putsBack && entry.CostBasisPureGold is null
+                    ? Math.Max(0, position.UnsealedMovementCount - 1)
+                    : position.UnsealedMovementCount,
+            },
+            putsBack ? null : entry.CostBasisPureGold
         );
     }
 

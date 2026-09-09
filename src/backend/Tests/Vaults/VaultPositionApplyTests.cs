@@ -19,13 +19,14 @@ public class VaultPositionApplyTests
         decimal quantity,
         decimal? costBasis,
         decimal? value,
-        VaultMovementType type
+        VaultMovementType type,
+        VaultSourceKind source = VaultSourceKind.Manual
     ) =>
         new(
             ++_nextId,
             DateTimeOffset.UnixEpoch.AddMinutes(_nextId),
             type,
-            VaultSourceKind.Manual,
+            source,
             null,
             quantity,
             costBasis,
@@ -90,10 +91,13 @@ public class VaultPositionApplyTests
     {
         var held = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m)]);
 
-        var moved = VaultPositionMath.Apply(held, Entry(-20m, null, 18m, VaultMovementType.TransferOut));
+        var moved = VaultPositionMath.Apply(
+            held,
+            Entry(-20m, null, 18m, VaultMovementType.TransferOut, VaultSourceKind.VaultTransfer)
+        );
         var arrived = VaultPositionMath.Apply(
             moved.Position,
-            Entry(20m, 18m, 18m, VaultMovementType.TransferIn)
+            Entry(20m, 18m, 18m, VaultMovementType.TransferIn, VaultSourceKind.VaultTransfer)
         );
 
         // Carrying gold from the depo to the counter is not trade, either way.
@@ -172,5 +176,92 @@ public class VaultPositionApplyTests
 
         // And it stays incomplete: a departure answers nothing about the arrival that broke it.
         Assert.Equal(1, step.Position.UnsealedMovementCount);
+    }
+
+    /// <summary>
+    /// ⭐ The other half of <see cref="AReversalPutsBackExactlyWhatWasRelieved"/>, and the one that was
+    /// missing: undoing something that <b>arrived</b>.
+    /// </summary>
+    /// <remarks>
+    /// A cancelled cash sale is exactly this. The reversal carries the seal the tender came in under,
+    /// and has to take back that figure — not what the drawer happens to average today. Relieved at
+    /// the average instead, the quantity lands exactly and the cost does not, so a shop's cost basis
+    /// drifts once per voided fiş with nothing on any screen to show it. Measured at ₺1.000: 0,010
+    /// has, about ₺70, in whichever direction the rate had moved.
+    /// </remarks>
+    [Fact]
+    public void ReversingAnArrival_TakesBackExactlyWhatItBrought()
+    {
+        var held = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m)]);
+
+        // Taken in at 0,950 a gram, into a drawer averaging 0,890.
+        var arrived = VaultPositionMath.Apply(held, In(10m, 9.500m));
+
+        var undone = VaultPositionMath.Apply(
+            arrived.Position,
+            Entry(-10m, 9.500m, 9.500m, VaultMovementType.Reversal)
+        );
+
+        Assert.Equal(held, undone.Position);
+    }
+
+    /// <summary>
+    /// Undoing an arrival that never had a seal makes the position whole again.
+    /// </summary>
+    /// <remarks>
+    /// A fiş rung up during a feed outage and then cancelled. The arrival left the position unable to
+    /// answer what the drawer holds anything at; taking it back removes the reason. Left counted, the
+    /// drawer stays incomplete forever and <see cref="VaultPositionMath.CarryingUnitCost"/> refuses
+    /// every later sale of that valuable — a permanent consequence of a movement that no longer
+    /// exists.
+    /// </remarks>
+    [Fact]
+    public void ReversingAnUnsealedArrival_MakesThePositionWholeAgain()
+    {
+        var held = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m)]);
+
+        var blind = VaultPositionMath.Apply(held, In(10m, cost: null));
+        Assert.Equal(1, blind.Position.UnsealedMovementCount);
+
+        var undone = VaultPositionMath.Apply(
+            blind.Position,
+            Entry(-10m, null, null, VaultMovementType.Reversal)
+        );
+
+        Assert.Equal(held, undone.Position);
+        Assert.Equal(0.89m, VaultPositionMath.CarryingUnitCost(undone.Position, ledgerQuantity: 20m));
+    }
+
+    /// <summary>
+    /// ⭐ A transfer that was refused leaves the position exactly where it stood.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>All three legs, not two.</b> The value goes out of the source, and either lands in the
+    /// target or comes back — and none of the three is trade, because the shop owns the same things
+    /// throughout. The return leg is written as a <see cref="VaultMovementType.Reversal"/> rather than
+    /// a <see cref="VaultMovementType.TransferIn"/> on purpose, so the day's incoming total does not
+    /// credit a drawer with receiving what it sent; that spelling is right for the ledger and used to
+    /// make this the one leg the position did not skip.</para>
+    ///
+    /// <para>Skipped on where it came from rather than on two of the ten type values: what makes a
+    /// transfer position-neutral is that it is a transfer.</para>
+    /// </remarks>
+    [Fact]
+    public void ARefusedTransfer_LeavesThePositionWhereItWas()
+    {
+        var held = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m)]);
+
+        var sent = VaultPositionMath.Apply(
+            held,
+            Entry(-20m, null, 18m, VaultMovementType.TransferOut, VaultSourceKind.VaultTransfer)
+        );
+
+        var refused = VaultPositionMath.Apply(
+            sent.Position,
+            Entry(20m, 18m, 18m, VaultMovementType.Reversal, VaultSourceKind.VaultTransfer)
+        );
+
+        Assert.Equal(held, sent.Position);
+        Assert.Equal(held, refused.Position);
     }
 }

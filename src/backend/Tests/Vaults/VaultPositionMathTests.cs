@@ -17,11 +17,21 @@ public class VaultPositionMathTests
 
     /// <summary>Metal arriving, at what the drawer gave up for it.</summary>
     private static PositionEntry In(decimal quantity, decimal? cost, VaultMovementType type = VaultMovementType.SaleTender) =>
-        new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, VaultSourceKind.Manual, null, quantity, cost, cost);
+        new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, SourceOf(type), null, quantity, cost, cost);
 
     /// <summary>Metal leaving, and what it fetched.</summary>
     private static PositionEntry Out(decimal quantity, decimal? fetched, VaultMovementType type = VaultMovementType.SaleItemOut) =>
-        new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, VaultSourceKind.Manual, null, -quantity, null, fetched);
+        new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, SourceOf(type), null, -quantity, null, fetched);
+
+    /// <summary>
+    /// Where a leg of this kind comes from. <c>VaultTransferPosting</c> is the only writer of the two
+    /// transfer types and always stamps the transfer as their source, so a fixture that said
+    /// otherwise would be testing a shape the app cannot produce.
+    /// </summary>
+    private static VaultSourceKind SourceOf(VaultMovementType type) =>
+        type is VaultMovementType.TransferIn or VaultMovementType.TransferOut
+            ? VaultSourceKind.VaultTransfer
+            : VaultSourceKind.Manual;
 
     [Fact]
     public void TwoPurchasesAtDifferentRates_AverageIsWeightedByQuantity()
