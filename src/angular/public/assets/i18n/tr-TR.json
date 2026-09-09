@@ -2503,6 +2503,7 @@
   "vaultMovements.typeFilterHidesBalance": "Hareket tipi seçiliyken kalan bakiye gizlenir, çünkü aradan atlanan hareketler de kasayı oynatmıştır.",
   "vaultMovements.cost": "Maliyet",
   "vaultMovements.profit": "Kâr",
+  "vaultMovements.rowDetails": "Satır ayrıntısı",
   "vaultMovements.value": "Değeri",
   "vaultPosition.cost": "Kasaya giriş değeri",
   "vaultPosition.costUpdated": "Giriş değeri güncellendi.",

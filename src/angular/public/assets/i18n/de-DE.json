@@ -2503,6 +2503,7 @@
   "vaultMovements.typeFilterHidesBalance": "Bei ausgewählter Bewegungsart wird der laufende Saldo ausgeblendet, denn die übersprungenen Bewegungen haben die Kasse ebenfalls verändert.",
   "vaultMovements.cost": "Einstand",
   "vaultMovements.profit": "Gewinn",
+  "vaultMovements.rowDetails": "Zeilendetails",
   "vaultMovements.value": "Wert",
   "vaultPosition.cost": "Einstandswert",
   "vaultPosition.costUpdated": "Einstandswert aktualisiert.",

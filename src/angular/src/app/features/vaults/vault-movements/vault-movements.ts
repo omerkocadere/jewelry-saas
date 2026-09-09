@@ -35,6 +35,7 @@ import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { Tag } from 'primeng/tag';
 import { groupByDay, toDrawerRows } from './drawer-rows';
 
 /**
@@ -115,6 +116,7 @@ const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source', 'profit'];
     SIGNAL_FORM,
     TableModule,
     TableStateDirective,
+    Tag,
   ],
   providers: [TableState],
   templateUrl: './vault-movements.html',
@@ -250,6 +252,26 @@ export class VaultMovements {
   /** The same rows the table shows, cut into days — the phone's own structure. See `groupByDay`. */
   protected readonly days = computed(() => groupByDay(this.rows()));
 
+  // ── What a phone row hides until it is asked ─────────────────────────
+
+  /**
+   * The one row a phone has opened, if any.
+   *
+   * <p>Everything the desk puts in a column is on the row here too, but folded: at 375 px a movement
+   * carrying cost, value, gain, an actor and a note is six lines, and twenty-six of those is the wall
+   * this screen was rewritten to remove. One at a time, because a reader opens a row to answer a
+   * question about that row.</p>
+   */
+  private readonly openRowId = signal<number | null>(null);
+
+  protected isRowOpen(id: number): boolean {
+    return this.openRowId() === id;
+  }
+
+  protected toggleRow(id: number): void {
+    this.openRowId.update((open) => (open === id ? null : id));
+  }
+
   // ── Which columns the desk sees ──────────────────────────────────────
   // The four the table cannot lose — time, valuable, quantity, balance — are the ledger itself and
   // are not offered here. Everything else is the reader's call, remembered between visits.
@@ -332,7 +354,13 @@ export class VaultMovements {
     // Accumulating on a phone, paged on a desk — the same split every other list in the app makes.
     // A paginator on a phone pages the history rather than the page, and infinite scroll on a desk
     // gives a reader auditing a month no way to say where they are.
-    this.movements.withInfiniteScroll(() => this.nav.isMobile()).connectSource({
+    this.movements
+      // Twenty-five, not the app-wide ten. A drawer's history is read as a run — "where did this
+      // balance come from" is answered by walking rows, and ten of them is two movements of a
+      // multi-line fiş and a page break.
+      .withPageSize(25)
+      .withInfiniteScroll(() => this.nav.isMobile())
+      .connectSource({
       criteria: this.criteria,
       clear: () => this.criteria.set(VaultMovements.defaults()),
       params: (filters, page): GetMovementsParams | undefined => {

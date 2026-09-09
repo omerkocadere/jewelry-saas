@@ -112,7 +112,7 @@
       @for (day of days(); track day.key) {
         <section class="flex flex-col">
           <h2
-            class="bg-page text-muted-color sticky top-0 z-10 py-1.5 text-sm font-semibold tracking-wide"
+            class="bg-page border-surface text-muted-color sticky top-0 z-10 border-b px-1 pt-3 pb-2 text-sm font-semibold"
           >
             {{ day.occurredAt | date: 'd MMMM y, EEEE' }}
           </h2>
@@ -140,7 +140,16 @@
                 <!-- Indented to the time column above, so the eye reads one movement as one block. -->
                 <div class="flex items-baseline justify-between gap-2 pl-11">
                   <span class="text-muted-color flex min-w-0 items-baseline gap-2 text-xs">
-                    <span class="truncate">{{ row.cause }}</span>
+                    <!-- Colour only where the type means something unusual happened — a cancellation
+                         or a count that disagreed with the book. See `causeSeverity`. -->
+                    <span
+                      class="truncate"
+                      [class.text-accent-error]="row.causeSeverity === 'danger'"
+                      [class.text-accent-warn]="row.causeSeverity === 'warn'"
+                      [class.font-medium]="row.causeSeverity !== 'secondary'"
+                    >
+                      {{ row.cause }}
+                    </span>
 
                     <!-- A real anchor rather than a button: it is a destination, so it keeps
                          middle-click and its own context menu. Hand-typed and count rows carry
@@ -150,27 +159,82 @@
                     }
                   </span>
 
-                  @if (row.balanceAfter; as left) {
-                    <span class="text-muted-color shrink-0 text-xs tabular-nums">
-                      {{ t('vaultMovements.balanceAfter') }} {{ left }}
-                    </span>
-                  }
+                  <span class="flex shrink-0 items-baseline gap-1">
+                    @if (row.balanceAfter; as left) {
+                      <span class="text-muted-color text-xs tabular-nums">
+                        {{ t('vaultMovements.balanceAfter') }} {{ left }}
+                      </span>
+                    }
+
+                    <!-- Outside the anchor above rather than wrapping the row: a row that was one
+                         big button with a link inside it is nested interactive content, which a
+                         keyboard cannot reach and a screen reader reads twice. -->
+                    <button
+                      type="button"
+                      class="text-muted-color -my-1 -mr-1 flex h-8 w-8 items-center justify-center"
+                      [attr.aria-expanded]="isRowOpen(row.id)"
+                      [attr.aria-label]="t('vaultMovements.rowDetails')"
+                      (click)="toggleRow(row.id)"
+                    >
+                      <i
+                        class="pi text-xs"
+                        [class.pi-chevron-down]="!isRowOpen(row.id)"
+                        [class.pi-chevron-up]="isRowOpen(row.id)"
+                        aria-hidden="true"
+                      ></i>
+                    </button>
+                  </span>
                 </div>
 
-                <!-- Only the gain here. Its two working figures are a desk question and live in the
-                     table's own columns; on a phone they would cost a line on every sealed row to
-                     restate a subtraction nobody is checking at the counter. -->
-                @if (row.ledger; as ledger) {
+                <!-- The gain, while the row is shut and the gap is worth a line. A cash tender at the
+                     market rate earns exactly nothing, and printing "0,000 Has" under every one of
+                     them is what a reader has to look past to find the row that earned something —
+                     open the row and it is there with its working. -->
+                @if (!isRowOpen(row.id) && row.ledger?.isMaterial) {
                   <p class="text-muted-color pl-11 text-xs tabular-nums">
                     {{ t('vaultMovements.profit') }}
-                    <span class="font-medium" [class]="ledger.profitTone">
-                      {{ ledger.profit | fineGram: true }} {{ t('sale.hasShort') }}
+                    <span class="font-medium" [class]="row.ledger!.profitTone">
+                      {{ row.ledger!.profit | fineGram: true }} {{ t('sale.hasShort') }}
                     </span>
                   </p>
                 }
 
                 @if (row.description; as description) {
                   <p class="text-muted-color pl-11 text-xs">{{ description }}</p>
+                }
+
+                <!-- Everything the desk keeps in a column. Folded rather than dropped: a movement
+                     carrying all of it is six lines, and twenty-six of those was the wall. -->
+                @if (isRowOpen(row.id)) {
+                  <dl
+                    class="bg-emphasis rounded-border text-color mt-1 ml-11 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-3 py-2 text-xs"
+                  >
+                    @if (row.ledger?.cost !== null && row.ledger?.cost !== undefined) {
+                      <dt class="text-muted-color">{{ t('vaultMovements.cost') }}</dt>
+                      <dd class="text-color text-right tabular-nums">
+                        {{ row.ledger!.cost | fineGram }} {{ t('sale.hasShort') }}
+                      </dd>
+                    }
+
+                    @if (row.ledger?.value !== null && row.ledger?.value !== undefined) {
+                      <dt class="text-muted-color">{{ t('vaultMovements.value') }}</dt>
+                      <dd class="text-color text-right tabular-nums">
+                        {{ row.ledger!.value | fineGram }} {{ t('sale.hasShort') }}
+                      </dd>
+                    }
+
+                    @if (row.ledger?.profit !== null && row.ledger?.profit !== undefined) {
+                      <dt class="text-muted-color">{{ t('vaultMovements.profit') }}</dt>
+                      <dd class="text-right font-medium tabular-nums" [class]="row.ledger!.profitTone">
+                        {{ row.ledger!.profit | fineGram: true }} {{ t('sale.hasShort') }}
+                      </dd>
+                    }
+
+                    @if (row.actor; as actor) {
+                      <dt class="text-muted-color">{{ t('vaultMovements.columnActor') }}</dt>
+                      <dd class="text-color text-right">{{ actor }}</dd>
+                    }
+                  </dl>
                 }
               </li>
             }
@@ -239,7 +303,7 @@
         [paginator]="true"
         [(first)]="movements.first"
         [(rows)]="movements.pageSize"
-        [rowsPerPageOptions]="[10, 25, 50, 100]"
+        [rowsPerPageOptions]="[25, 50, 100]"
         [showCurrentPageReport]="true"
         [currentPageReportTemplate]="t('common.pageReport')"
         [totalRecords]="movements.totalCount()"
@@ -307,7 +371,11 @@
             </td>
 
             @if (isColVisible('cause')) {
-              <td class="whitespace-nowrap">{{ row.cause }}</td>
+              <td class="whitespace-nowrap">
+                <!-- Colour is spent on the two types that mean something unusual happened; the other
+                     eight wear the neutral pill. See `causeSeverity`. -->
+                <p-tag [severity]="row.causeSeverity" [value]="row.cause" />
+              </td>
             }
 
             @if (isColVisible('source')) {
@@ -340,8 +408,9 @@
 
             @if (isColVisible('cost')) {
               <td class="text-right whitespace-nowrap tabular-nums">
-                @if (row.ledger; as ledger) {
-                  {{ ledger.cost | fineGram }} {{ t('sale.hasShort') }}
+                @let cost = row.ledger?.cost;
+                @if (cost !== null && cost !== undefined) {
+                  {{ cost | fineGram }} {{ t('sale.hasShort') }}
                 } @else {
                   <span class="text-muted-color">—</span>
                 }
@@ -350,8 +419,9 @@
 
             @if (isColVisible('value')) {
               <td class="text-right whitespace-nowrap tabular-nums">
-                @if (row.ledger; as ledger) {
-                  {{ ledger.value | fineGram }} {{ t('sale.hasShort') }}
+                @let value = row.ledger?.value;
+                @if (value !== null && value !== undefined) {
+                  {{ value | fineGram }} {{ t('sale.hasShort') }}
                 } @else {
                   <span class="text-muted-color">—</span>
                 }
@@ -360,9 +430,12 @@
 
             @if (isColVisible('profit')) {
               <td class="text-right font-medium whitespace-nowrap tabular-nums">
-                @if (row.ledger; as ledger) {
-                  <span [class]="ledger.profitTone">
-                    {{ ledger.profit | fineGram: true }} {{ t('sale.hasShort') }}
+                <!-- A real zero is printed. "0,000" says the row broke even; the dash says nothing
+                     could price it, and the two used to look identical here. -->
+                @let profit = row.ledger?.profit;
+                @if (profit !== null && profit !== undefined) {
+                  <span [class]="row.ledger.profitTone">
+                    {{ profit | fineGram: true }} {{ t('sale.hasShort') }}
                   </span>
                 } @else {
                   <span class="text-muted-color">—</span>

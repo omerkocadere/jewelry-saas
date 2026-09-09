@@ -68,13 +68,22 @@ describe('toDrawerRows', () => {
    * same, and printing "0,286 / 0,286 / 0,000" under every such row was the noise that made the
    * screen unreadable.
    */
-  it('drops the has figures when the gap between the two sides is nothing', () => {
+  /**
+   * ⭐ A break-even row is not an unpriceable one, and the mapper must let a layout tell them apart.
+   * A cash tender at the market rate really did cost what it was worth; the figures are the answer,
+   * not their absence.
+   */
+  it('carries a gap of exactly nothing rather than hiding it', () => {
     const [row] = toDrawerRows(
       [movement({ costBasisPureGold: 0.286, pureGoldValue: 0.286, realizedProfitPureGold: 0 })],
       context,
     );
 
-    expect(row.ledger).toBeNull();
+    expect(row.ledger?.cost).toBe(0.286);
+    expect(row.ledger?.profit).toBe(0);
+
+    // ...and says it is not worth a line where lines are scarce.
+    expect(row.ledger?.isMaterial).toBe(false);
   });
 
   it('keeps them when the movement earned something', () => {
@@ -88,35 +97,60 @@ describe('toDrawerRows', () => {
       value: 1.429,
       profit: -0.053,
       profitTone: expect.any(String),
+      isMaterial: true,
     });
   });
 
-  /** Half of the last displayed digit: nothing that would render as non-zero is ever suppressed. */
-  it('keeps a gap that still prints at three decimals', () => {
-    const [kept] = toDrawerRows(
+  /** Half of the last displayed digit: nothing that would render as non-zero reads as immaterial. */
+  it('calls a gap material exactly while it still prints at three decimals', () => {
+    const [prints] = toDrawerRows(
       [movement({ costBasisPureGold: 1, pureGoldValue: 1.001, realizedProfitPureGold: 0.001 })],
       context,
     );
-    const [dropped] = toDrawerRows(
+    const [roundsAway] = toDrawerRows(
       [movement({ costBasisPureGold: 1, pureGoldValue: 1, realizedProfitPureGold: 0.0004 })],
       context,
     );
 
-    expect(kept.ledger).not.toBeNull();
-    expect(dropped.ledger).toBeNull();
+    expect(prints.ledger?.isMaterial).toBe(true);
+    expect(roundsAway.ledger?.isMaterial).toBe(false);
   });
 
   /**
-   * Withheld by role, not by the screen: the server sends nulls to a reader who may not see cost.
-   * A row missing one of the three cannot show any of them — two figures and a hole is a question.
+   * Withheld by role, not by the screen: the server sends nulls for cost and the gain on it to a
+   * reader who may not see them. What it did send still shows — the redaction is the pair, and the
+   * amount's own value was never part of it.
    */
-  it('shows nothing when the server withheld the figures', () => {
+  it('shows what survived the redaction and nothing more', () => {
     const [row] = toDrawerRows(
       [movement({ costBasisPureGold: null, pureGoldValue: 0.286, realizedProfitPureGold: null })],
       context,
     );
 
+    expect(row.ledger?.value).toBe(0.286);
+    expect(row.ledger?.cost).toBeNull();
+    expect(row.ledger?.profit).toBeNull();
+    expect(row.ledger?.isMaterial).toBe(false);
+  });
+
+  it('has no ledger at all when the server sent none of the three', () => {
+    const [row] = toDrawerRows([movement()], context);
+
     expect(row.ledger).toBeNull();
+  });
+
+  /**
+   * Colour is spent on the two types that mean something unusual happened. Eight ordinary ones stay
+   * neutral, or the tag would put a second colour vocabulary against the amount's own green and red.
+   */
+  it('colours a cancellation and a count difference, and nothing else', () => {
+    const severity = (movementType: string) =>
+      toDrawerRows([movement({ movementType } as never)], context)[0].causeSeverity;
+
+    expect(severity('Reversal')).toBe('danger');
+    expect(severity('CountAdjustment')).toBe('warn');
+    expect(severity('SaleTender')).toBe('secondary');
+    expect(severity('OpeningBalance')).toBe('secondary');
   });
 
   /**

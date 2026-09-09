@@ -6,21 +6,31 @@ import { kindIcon, ValuableNamer } from '@shared/valuables/valuable';
 /**
  * The three has figures a movement can carry — what the drawer gave up, what it got, and the gap.
  *
- * <p><b>Present only when the gap is not zero.</b> A cash tender settled at the market rate produces
- * "0,286 / 0,286 / 0,000" — three figures whose whole content is that nothing happened, printed under
- * every cash row on the screen. On a drawer whose history is mostly cash that is the noise the reader
- * has to look past to find the one row that earned something.</p>
+ * <p><b>Each one nullable on its own, and that is the point.</b> "0,000" and "could not be valued"
+ * are different answers: an expense carries a cost and no value at all, a cash tender at the market
+ * rate carries all three and a gap of exactly nothing, and a payout from an unsealed position carries
+ * a value and no cost. Collapsing them into one present-or-absent block gave a table the same dash
+ * for a break-even row and a row nothing could price.</p>
  *
- * <p>The quantity above already says what moved; this block exists to say what it was <i>worth</i>,
- * and a row where the two sides agree has no such answer to give. Cost alone belongs to the position
- * screen, which is where a jeweler goes to ask "kaça mal oldu".</p>
+ * <p>Null as a whole only when the server sent none of the three — there is then nothing to say.</p>
  */
 export interface DrawerLedger {
-  readonly cost: number;
-  readonly value: number;
-  readonly profit: number;
+  readonly cost: number | null;
+  readonly value: number | null;
+  readonly profit: number | null;
   readonly profitTone: string;
+  /**
+   * Whether the gap is worth spending a line on.
+   *
+   * <p>A phone has no column to leave empty: printing "Kâr 0,000 Has" under every cash row is the
+   * noise a reader has to look past to find the one row that earned something. A table prints it in a
+   * cell that costs nothing and says something a dash does not.</p>
+   */
+  readonly isMaterial: boolean;
 }
+
+/** How loudly a movement type reads. See {@link causeSeverity}. */
+export type CauseSeverity = 'danger' | 'warn' | 'secondary';
 
 /** Where a row leads, already spelled as this app's route. */
 export interface DrawerLink {
@@ -45,6 +55,7 @@ export interface DrawerRow {
   readonly quantityTone: string;
   /** Why the row exists, in the shop's words. Never the direction — the sign carries that. */
   readonly cause: string;
+  readonly causeSeverity: CauseSeverity;
   readonly occurredAt: string;
   readonly link: DrawerLink | null;
   readonly actor: string | null;
@@ -130,6 +141,7 @@ function toDrawerRow(movement: VaultMovementDto, context: DrawerRowContext): Dra
     // and therefore the thing to chase, and it paints an incoming ₺2.000 red.
     quantityTone: signToneClass(movement.quantity),
     cause: t(`vault.movementType.${movement.movementType}`),
+    causeSeverity: causeSeverity(movement.movementType),
     occurredAt: movement.occurredAt,
     link: toLink(movement.link),
     actor: movement.actorFullName || null,
@@ -140,6 +152,26 @@ function toDrawerRow(movement: VaultMovementDto, context: DrawerRowContext): Dra
         : namer.quantity(movement.asset, movement.balanceAfter),
     ledger: toLedger(movement),
   };
+}
+
+/**
+ * How loudly a movement type reads, and only two read loudly.
+ *
+ * <p>A cancellation undid something and a count adjustment means the shelf disagreed with the book:
+ * those are the two rows somebody scanning a drawer's history is hunting for. The other eight are
+ * ordinary trade and hand-posting, and colouring them would put a second colour vocabulary next to
+ * the amount's own green and red — where green already means "the drawer holds more" and would then
+ * also mean "this was a sale".</p>
+ */
+function causeSeverity(type: VaultMovementDto['movementType']): CauseSeverity {
+  switch (type) {
+    case 'Reversal':
+      return 'danger';
+    case 'CountAdjustment':
+      return 'warn';
+    default:
+      return 'secondary';
+  }
 }
 
 /**
@@ -158,19 +190,25 @@ function signedQuantity(movement: VaultMovementDto, { namer }: DrawerRowContext)
 }
 
 /**
- * The three has figures, or null where they would say nothing.
+ * Whatever of the three the server sent, or null when it sent none of them.
  *
- * <p>Null for a reader who may not see cost — the server withholds the pair rather than the screen,
- * so a seller reading the endpoint directly gets the same answer — null while the movement could not
- * be valued, and null when the gap rounds away. See {@link DrawerLedger}.</p>
+ * <p>A seller gets null for cost and gain whatever the movement did — the server withholds them
+ * rather than the screen, so reading the endpoint directly gives the same answer. Everything else is
+ * carried through as it arrived; deciding a figure is not worth showing is the reader's layout's
+ * job, not this mapper's. See {@link DrawerLedger}.</p>
  */
 function toLedger(movement: VaultMovementDto): DrawerLedger | null {
   const { costBasisPureGold: cost, pureGoldValue: value, realizedProfitPureGold: profit } = movement;
 
-  if (cost == null || value == null || profit == null) return null;
-  if (Math.abs(profit) < NEGLIGIBLE_HAS) return null;
+  if (cost == null && value == null && profit == null) return null;
 
-  return { cost, value, profit, profitTone: signToneClass(profit) };
+  return {
+    cost: cost ?? null,
+    value: value ?? null,
+    profit: profit ?? null,
+    profitTone: signToneClass(profit ?? 0),
+    isMaterial: profit != null && Math.abs(profit) >= NEGLIGIBLE_HAS,
+  };
 }
 
 /**

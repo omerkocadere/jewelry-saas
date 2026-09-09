@@ -2503,6 +2503,7 @@
   "vaultMovements.typeFilterHidesBalance": "The running balance is hidden while a movement type is selected, because the movements it skips moved the drawer too.",
   "vaultMovements.cost": "Cost",
   "vaultMovements.profit": "Profit",
+  "vaultMovements.rowDetails": "Row details",
   "vaultMovements.value": "Value",
   "vaultPosition.cost": "Value on entry",
   "vaultPosition.costUpdated": "Entry value updated.",
