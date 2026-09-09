@@ -35,10 +35,23 @@
   <!-- ── Coins, scrap and bullion ──
        Each row prints its own unit: pieces for a coin, grams for anything weighed. The fine weight
        rides alongside so the headline above can be checked without arithmetic. -->
+  <!-- ── One grid over the whole list, not one per row ──
+       `tabular-nums` aligns the digits inside a figure; only a shared grid aligns the figures under
+       each other. Fixed column widths would do it too and did, at the cost of dead space inside every
+       column that its widest row did not fill — the ≈ sat marooned to the left of its own number.
+       Sized `auto`, each column is exactly as wide as its longest row and no wider.
+
+       `contents` on the row is what puts the four spans into the list's grid rather than the row's
+       own box; `role` is restored beside it because a browser that drops the box drops the list
+       semantics with it. The four spans are always rendered, empty where a row has no fine weight —
+       a missing cell would slide every column of every row below it one place to the left. -->
   @if (balances().length) {
-    <ul class="border-surface flex flex-col gap-1 border-t pt-2">
+    <ul
+      role="list"
+      class="border-surface grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-2 gap-y-1 border-t pt-2 text-sm"
+    >
       @for (row of balances(); track row.asset.assetKey) {
-        <li class="flex items-center justify-between gap-2 text-sm">
+        <li role="listitem" class="contents">
           <span class="text-muted-color flex min-w-0 items-center gap-2">
             <i
               class="pi {{ icon(row.asset.kind) }} {{ tone(row.asset.kind) }} shrink-0"
@@ -47,17 +60,19 @@
             <span class="truncate">{{ namer.label(row.asset) }}</span>
           </span>
 
-          <!-- Two fixed columns rather than two spans finding their own width: `tabular-nums`
-               already makes the digits align within a figure, and the widths are what make the
-               figures align down the card. A jeweler checks these by running an eye down them. -->
-          <span class="grid shrink-0 grid-cols-[5rem_5.5rem] items-baseline gap-x-2">
-            <span class="text-right font-medium tabular-nums">{{
-              namer.quantity(row.asset, row.quantity)
-            }}</span>
+          <span class="text-right font-medium tabular-nums">{{
+            namer.quantity(row.asset, row.quantity)
+          }}</span>
+
+          <span class="text-muted-color text-xs">
             @if (row.pureGoldGrams > 0) {
-              <span class="text-muted-color text-right text-xs tabular-nums">
-                ≈ {{ row.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
-              </span>
+              ≈
+            }
+          </span>
+
+          <span class="text-muted-color text-right text-xs tabular-nums">
+            @if (row.pureGoldGrams > 0) {
+              {{ row.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
             }
           </span>
         </li>
