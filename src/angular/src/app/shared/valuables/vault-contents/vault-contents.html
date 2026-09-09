@@ -5,7 +5,7 @@
     <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
       <span class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</span>
       <span class="text-xl font-semibold tabular-nums">
-        {{ drawer.totalPureGoldGrams | gram }} {{ t('valuable.grams') }}
+        {{ drawer.totalPureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
       </span>
     </div>
   }
@@ -47,13 +47,16 @@
             <span class="truncate">{{ namer.label(row.asset) }}</span>
           </span>
 
-          <span class="flex shrink-0 items-baseline gap-2">
-            <span class="font-medium tabular-nums">{{
+          <!-- Two fixed columns rather than two spans finding their own width: `tabular-nums`
+               already makes the digits align within a figure, and the widths are what make the
+               figures align down the card. A jeweler checks these by running an eye down them. -->
+          <span class="grid shrink-0 grid-cols-[5rem_5.5rem] items-baseline gap-x-2">
+            <span class="text-right font-medium tabular-nums">{{
               namer.quantity(row.asset, row.quantity)
             }}</span>
             @if (row.pureGoldGrams > 0) {
-              <span class="text-muted-color text-xs tabular-nums">
-                ≈ {{ row.pureGoldGrams | gram }} {{ t('valuable.grams') }}
+              <span class="text-muted-color text-right text-xs tabular-nums">
+                ≈ {{ row.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
               </span>
             }
           </span>
@@ -66,7 +69,7 @@
     <div class="border-surface flex items-baseline justify-between gap-2 border-t pt-2 text-sm">
       <span class="text-muted-color">{{ t('vault.totalPureSilver') }}</span>
       <span class="font-medium tabular-nums">
-        {{ drawer.totalPureSilverGrams | gram }} {{ t('valuable.grams') }}
+        {{ drawer.totalPureSilverGrams | fineGram }} {{ t('common.gramUnit') }}
       </span>
     </div>
   }

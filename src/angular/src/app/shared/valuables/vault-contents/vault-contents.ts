@@ -1,7 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import type { VaultSummaryDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { GramPipe, SettlementPipe } from '@shared/money';
+import { FineGramPipe, SettlementPipe } from '@shared/money';
 import { kindIcon, kindTone, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
@@ -21,7 +21,7 @@ import { kindIcon, kindTone, ValuableNamer } from '@shared/valuables/valuable';
  */
 @Component({
   selector: 'app-vault-contents',
-  imports: [GramPipe, SettlementPipe],
+  imports: [FineGramPipe, SettlementPipe],
   templateUrl: './vault-contents.html',
   // `display: contents`, so the blocks below are laid out by whatever flex column wraps this tag
   // rather than by the tag itself. Without it the host becomes one anonymous block and the caller's

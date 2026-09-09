@@ -38,9 +38,9 @@
         @if (hasSilver()) {
           <td class="text-right tabular-nums">{{ item.grossSilverGrams | gram }}</td>
         }
-        <td class="text-right tabular-nums">{{ item.pureGoldGrams | gram }}</td>
+        <td class="text-right tabular-nums">{{ item.pureGoldGrams | fineGram }}</td>
         @if (hasSilver()) {
-          <td class="text-right tabular-nums">{{ item.pureSilverGrams | gram }}</td>
+          <td class="text-right tabular-nums">{{ item.pureSilverGrams | fineGram }}</td>
         }
       </tr>
     </ng-template>
@@ -52,9 +52,9 @@
         @if (hasSilver()) {
           <td class="text-right tabular-nums">{{ totalGrossSilver() | gram }}</td>
         }
-        <td class="text-right tabular-nums">{{ totalPureGold() | gram }}</td>
+        <td class="text-right tabular-nums">{{ totalPureGold() | fineGram }}</td>
         @if (hasSilver()) {
-          <td class="text-right tabular-nums">{{ totalPureSilver() | gram }}</td>
+          <td class="text-right tabular-nums">{{ totalPureSilver() | fineGram }}</td>
         }
       </tr>
     </ng-template>

@@ -25,7 +25,7 @@
         <td>{{ item.label }}</td>
         <td class="text-right tabular-nums">{{ item.productCount | number }}</td>
         <td class="text-right tabular-nums">{{ item.grossWeightGrams | gram }}</td>
-        <td class="text-right tabular-nums">{{ item.pureMetalGrams | gram }}</td>
+        <td class="text-right tabular-nums">{{ item.pureMetalGrams | fineGram }}</td>
       </tr>
     </ng-template>
     <ng-template #footer>
@@ -33,7 +33,7 @@
         <td>{{ t('common.total') }}</td>
         <td class="text-right tabular-nums">{{ totalProducts() | number }}</td>
         <td class="text-right tabular-nums">{{ totalGrossGrams() | gram }}</td>
-        <td class="text-right tabular-nums">{{ totalPureGrams() | gram }}</td>
+        <td class="text-right tabular-nums">{{ totalPureGrams() | fineGram }}</td>
       </tr>
     </ng-template>
     <ng-template #emptymessage>
