@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import type { GetMovementsParams, VaultMovementDto } from '@core/api/models';
@@ -10,7 +11,9 @@ import { VaultMovementType } from '@core/api/models';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { InfiniteScroll, TableState } from '@core/ui';
+import { NavigationStore, SessionStore } from '@core/state';
+import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { injectLocalStorage } from '@core/utils/local-storage';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { FineGramPipe } from '@shared/money';
@@ -27,10 +30,12 @@ import { formatDay } from '@shared/utils/date-range';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
-import { toDrawerRows } from './drawer-rows';
+import { TableModule } from 'primeng/table';
+import { groupByDay, toDrawerRows } from './drawer-rows';
 
 /**
  * Every movement type, in the order the contract declares them.
@@ -41,6 +46,17 @@ import { toDrawerRows } from './drawer-rows';
  * scrap first; nothing reorders these.</p>
  */
 const MOVEMENT_TYPES: readonly VaultMovementType[] = Object.values(VaultMovementType);
+
+const COLUMN_STORAGE_KEY = 'ks-vault-movement-cols';
+
+/**
+ * What a first visit shows, beyond the four the table cannot lose.
+ *
+ * <p>Why the row exists, where it came from, and what it earned — the three a jeweler reading a
+ * drawer's history asks for without being asked. Cost and value are the working behind the gain, the
+ * actor is an audit question, and a note is on a handful of rows: all off until wanted.</p>
+ */
+const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source', 'profit'];
 
 /**
  * ⭐ One drawer's history — and, for a single valuable, why it holds what it holds.
@@ -61,14 +77,26 @@ const MOVEMENT_TYPES: readonly VaultMovementType[] = Object.values(VaultMovement
  * the tone, the route and whether the has figures are worth printing; the template binds fields.
  * The same shape `movement-rows.ts` uses for a fiş, and testable without rendering anything.</p>
  *
+ * <p><b>Two layouts, because the two readings are different jobs.</b> At the counter the question is
+ * "why is my drawer at this number" — scan down, find the row, tap through to the fiş. At a desk it is
+ * an audit across a month. One card list served neither: on a desk it spent the full width on four
+ * facts a row, aligned nothing into a column anyone could scan, and printed the date once per row
+ * inside a run-on line. The phone keeps a list — rows cut into days so the date is a heading rather
+ * than twenty-six repetitions — and the desk gets the house table.</p>
+ *
+ * <p><b>Nothing here sorts.</b> The server's order is a correctness constraint rather than a default:
+ * {@link DrawerRow.balanceAfter} is computed down it, so a column header that re-ordered the rows
+ * would leave every running balance describing a sequence no longer on screen. That is why no column
+ * is `pSortableColumn` and why {@link groupByDay} cuts rather than groups.</p>
+ *
  * <p>375 px: filters collapse into `app-filter-panel` — four controls in a bare row is the filter row
- * nobody reaches — then the balance strip, then one card per movement with the running balance
- * stacked under the quantity.</p>
+ * nobody reaches — then the balance strip, then the days.</p>
  */
 @Component({
   selector: 'app-vault-movements',
   imports: [
     ButtonDirective,
+    Card,
     DatePicker,
     DatePipe,
     EmptyState,
@@ -76,6 +104,7 @@ const MOVEMENT_TYPES: readonly VaultMovementType[] = Object.values(VaultMovement
     FilterPanel,
     FineGramPipe,
     FloatLabel,
+    FormsModule,
     GuideDrawer,
     InfiniteScroll,
     InfiniteScrollFooter,
@@ -84,6 +113,8 @@ const MOVEMENT_TYPES: readonly VaultMovementType[] = Object.values(VaultMovement
     RouterLink,
     Select,
     SIGNAL_FORM,
+    TableModule,
+    TableStateDirective,
   ],
   providers: [TableState],
   templateUrl: './vault-movements.html',
@@ -92,6 +123,9 @@ export class VaultMovements {
   private readonly api = inject(VaultsService);
   private readonly catalog = inject(GoldCoinCatalog);
   private readonly namer = inject(ValuableNamer);
+  private readonly session = inject(SessionStore);
+  private readonly storage = injectLocalStorage();
+  protected readonly nav = inject(NavigationStore);
   protected readonly movements = inject(TableState<VaultMovementDto>);
   protected readonly t = injectT();
 
@@ -210,13 +244,95 @@ export class VaultMovements {
    * rendering the screen.</p>
    */
   protected readonly rows = computed(() =>
-    toDrawerRows(this.movements.accumulatedItems(), { namer: this.namer, t: this.t }),
+    toDrawerRows(this.movements.visibleItems(), { namer: this.namer, t: this.t }),
   );
 
+  /** The same rows the table shows, cut into days — the phone's own structure. See `groupByDay`. */
+  protected readonly days = computed(() => groupByDay(this.rows()));
+
+  // ── Which columns the desk sees ──────────────────────────────────────
+  // The four the table cannot lose — time, valuable, quantity, balance — are the ledger itself and
+  // are not offered here. Everything else is the reader's call, remembered between visits.
+
+  protected readonly selectedColumnKeys = signal<string[]>(this.loadColumnKeys());
+
+  /**
+   * Columns the server withholds from anyone but an admin.
+   *
+   * <p>`GetVaultMovementsQuery` nulls cost and the gain on it for a seller, and `toDrawerRows` drops
+   * the whole trio when any of them is missing — so these three would tick on and stay blank. Not
+   * offered at all, the way `product-list` does not offer a cost column: a column that can never fill
+   * is a statement that something is being kept back, which is a leak of a different kind.</p>
+   */
+  private static readonly EarningsColumns: ReadonlySet<string> = new Set(['cost', 'value', 'profit']);
+
+  private readonly allColumnOptions = computed(() => [
+    { key: 'cause', label: this.t('vault.movementTypeLabel') },
+    { key: 'source', label: this.t('vaultMovements.columnSource') },
+    { key: 'actor', label: this.t('vaultMovements.columnActor') },
+    { key: 'description', label: this.t('vault.description') },
+    { key: 'cost', label: this.t('vaultMovements.cost') },
+    { key: 'value', label: this.t('vaultMovements.value') },
+    { key: 'profit', label: this.t('vaultMovements.profit') },
+  ]);
+
+  protected readonly columnOptions = computed(() =>
+    this.allColumnOptions().filter(
+      (c) => this.session.canSeeEarnings() || !VaultMovements.EarningsColumns.has(c.key),
+    ),
+  );
+
+  /**
+   * What is ticked, narrowed to what is offered.
+   *
+   * <p>Filtered rather than trusted: the selection comes back from storage, so a shared browser or a
+   * demotion would otherwise keep drawing a column this reader is no longer offered.</p>
+   */
+  private readonly visibleColumnSet = computed(() => {
+    const offered = new Set(this.columnOptions().map((c) => c.key));
+
+    return new Set(this.selectedColumnKeys().filter((key) => offered.has(key)));
+  });
+
+  protected isColVisible(key: string): boolean {
+    return this.visibleColumnSet().has(key);
+  }
+
+  /** Four fixed columns plus whatever is ticked — what `colspan` an empty row has to span. */
+  protected readonly tableColspan = computed(() => 4 + this.visibleColumnSet().size);
+
+  /** Replaces MultiSelect's `showToggleAll`, which Select does not provide. */
+  protected selectAllColumns(): void {
+    this.onColumnSelectionChange(this.columnOptions().map((c) => c.key));
+  }
+
+  protected onColumnSelectionChange(keys: string[]): void {
+    this.selectedColumnKeys.set(keys);
+    this.storage.set(COLUMN_STORAGE_KEY, JSON.stringify(keys));
+  }
+
+  private loadColumnKeys(): string[] {
+    const saved = this.storage.get(COLUMN_STORAGE_KEY);
+    if (!saved) return [...DEFAULT_COLUMN_KEYS];
+
+    // The stored value is user-editable and can outlive a column-set change, so a bad parse falls
+    // back rather than throwing. `storage` already absorbs storage-level failures; JSON is ours.
+    try {
+      const parsed: unknown = JSON.parse(saved);
+
+      return Array.isArray(parsed) && parsed.every((k) => typeof k === 'string')
+        ? (parsed as string[])
+        : [...DEFAULT_COLUMN_KEYS];
+    } catch {
+      return [...DEFAULT_COLUMN_KEYS];
+    }
+  }
+
   constructor() {
-    // Always accumulating: a drawer's history reads as one list on every screen size, and a
-    // paginator would page the history rather than the page, which nobody expects here.
-    this.movements.withInfiniteScroll().connectSource({
+    // Accumulating on a phone, paged on a desk — the same split every other list in the app makes.
+    // A paginator on a phone pages the history rather than the page, and infinite scroll on a desk
+    // gives a reader auditing a month no way to say where they are.
+    this.movements.withInfiniteScroll(() => this.nav.isMobile()).connectSource({
       criteria: this.criteria,
       clear: () => this.criteria.set(VaultMovements.defaults()),
       params: (filters, page): GetMovementsParams | undefined => {

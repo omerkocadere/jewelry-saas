@@ -1,6 +1,6 @@
 import type { VaultMovementDto } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
-import { toDrawerRows, type DrawerRowContext } from './drawer-rows';
+import { groupByDay, toDrawerRows, type DrawerRowContext } from './drawer-rows';
 
 /**
  * The namer and the translator are the screen's, so they are stubbed to something legible rather
@@ -157,5 +157,52 @@ describe('toDrawerRows', () => {
 
     expect(row.actor).toBeNull();
     expect(row.description).toBeNull();
+  });
+});
+
+describe('groupByDay', () => {
+  const rowsOn = (...stamps: string[]) =>
+    toDrawerRows(
+      stamps.map((occurredAt, i) => movement({ id: i + 1, occurredAt })),
+      context,
+    );
+
+  it('cuts a day where the date changes', () => {
+    const days = groupByDay(
+      rowsOn('2026-09-08T22:15:00Z', '2026-09-07T17:18:00Z', '2026-09-07T10:49:00Z'),
+    );
+
+    expect(days.map((d) => d.key)).toEqual(['2026-09-08', '2026-09-07']);
+    expect(days.map((d) => d.rows.length)).toEqual([1, 2]);
+  });
+
+  it('keeps the order it was handed', () => {
+    // The running balance is computed down the server's order, so a group that sorted would leave
+    // every "Kalan" describing a sequence no longer on screen.
+    const days = groupByDay(rowsOn('2026-09-07T10:49:00Z', '2026-09-07T17:18:00Z'));
+
+    expect(days).toHaveLength(1);
+    expect(days[0].rows.map((r) => r.occurredAt)).toEqual([
+      '2026-09-07T10:49:00Z',
+      '2026-09-07T17:18:00Z',
+    ]);
+  });
+
+  it('reads the day off the timestamp rather than a local Date', () => {
+    // 23:30 UTC is already the next day in Istanbul. Parsing would move this row under tomorrow's
+    // heading; the server sent the day it meant.
+    const days = groupByDay(rowsOn('2026-09-07T23:30:00Z'));
+
+    expect(days[0].key).toBe('2026-09-07');
+  });
+
+  it('starts a new day for the same date a month later', () => {
+    const days = groupByDay(rowsOn('2026-10-07T09:00:00Z', '2026-09-07T09:00:00Z'));
+
+    expect(days.map((d) => d.key)).toEqual(['2026-10-07', '2026-09-07']);
+  });
+
+  it('returns nothing for an empty list', () => {
+    expect(groupByDay([])).toEqual([]);
   });
 });

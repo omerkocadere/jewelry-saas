@@ -54,6 +54,21 @@ export interface DrawerRow {
   readonly ledger: DrawerLedger | null;
 }
 
+/**
+ * One calendar day of a drawer's history.
+ *
+ * <p>The phone reads this instead of a date on every row: twenty-six movements printed the date
+ * twenty-six times, mid-sentence, and a reader looking for "what happened on the 7th" had to read
+ * every line to find where the 7th began.</p>
+ */
+export interface DrawerDay {
+  /** The day itself, as `yyyy-MM-dd` — the grouping key and nothing a reader sees. */
+  readonly key: string;
+  /** A timestamp from that day, for the heading's own date formatting. */
+  readonly occurredAt: string;
+  readonly rows: readonly DrawerRow[];
+}
+
 /** What the mapper needs from the screen: how to name a valuable, and how to say a word. */
 export interface DrawerRowContext {
   readonly namer: ValuableNamer;
@@ -66,6 +81,34 @@ export interface DrawerRowContext {
  * is ever suppressed.
  */
 const NEGLIGIBLE_HAS = 0.0005;
+
+/**
+ * Cuts an already-ordered list where the day changes.
+ *
+ * <p>One pass, no sorting. The server orders these newest-first and that order is a correctness
+ * constraint rather than a preference — {@link DrawerRow.balanceAfter} is only true read down it — so
+ * re-ordering here would quietly break the one column the screen exists for.</p>
+ *
+ * <p>The key is cut off the ISO timestamp rather than built from a `Date`: the string is already the
+ * calendar day the server meant, and parsing it into local time can move a late-evening movement into
+ * the next day's heading.</p>
+ */
+export function groupByDay(rows: readonly DrawerRow[]): DrawerDay[] {
+  const days: DrawerDay[] = [];
+
+  for (const row of rows) {
+    const key = row.occurredAt.slice(0, 10);
+    const open = days.at(-1);
+
+    if (open?.key === key) {
+      (open.rows as DrawerRow[]).push(row);
+    } else {
+      days.push({ key, occurredAt: row.occurredAt, rows: [row] });
+    }
+  }
+
+  return days;
+}
 
 export function toDrawerRows(
   movements: readonly VaultMovementDto[],
