@@ -153,4 +153,67 @@ public class VaultPositionMathTests
         Assert.Equal(0m, position.PureGoldCost);
         Assert.Equal(0m, position.UnitCostPureGold);
     }
+
+    /// <summary>
+    /// Cycling the drawer's own money through the drawer cannot manufacture profit: every round trip
+    /// that will ever be made, added together, comes to exactly the gain that was already standing
+    /// there before anyone touched it.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The question a jeweler asks the first time a cash row books a gain.</b> ₺1.000 leaves
+    /// the drawer, ₺1.000 comes straight back, and the outgoing leg earns. If that were earning, the
+    /// counter could run the pair all afternoon and print money — so either the model is wrong or the
+    /// gain was not created by the pair.</para>
+    ///
+    /// <para><b>It was not.</b> The leg going out is relieved at the average; the leg coming back is
+    /// sealed at <i>today's</i> rate, which lifts the average by precisely what the pair just booked.
+    /// Realised and unrealised are one pot with a line through it, and a round trip only moves the
+    /// line. The second pair therefore earns less than the first, and the hundredth earns almost
+    /// nothing.</para>
+    ///
+    /// <para>Guarding it here rather than at the fiş, because the bound is a property of
+    /// <see cref="VaultPositionMath.Apply"/> alone: no validation rule, no screen and no document type
+    /// is holding this door shut, and any of them could be relaxed without opening it.</para>
+    /// </remarks>
+    [Fact]
+    public void CyclingTheDrawersOwnMoney_OnlyEverRealisesTheGainThatAlreadyStood()
+    {
+        // ₺5.000 taken in when has was 8.000 ₺, so the drawer holds them at 0,625 has. Gold has since
+        // fallen to 6.250 ₺, which is the whole reason the same money is worth 0,800 has today.
+        const decimal held = 5_000m;
+        const decimal worthToday = 0.800m;
+        var drawer = VaultPositionMath.Replay(VaultPosition.Empty, [In(held, 0.625m)]);
+
+        // Everything this money could ever realise, standing there before a single movement.
+        var standing = worthToday - drawer.PureGoldCost;
+        Assert.Equal(0.175m, standing);
+
+        // ₺1.000 out and ₺1.000 straight back in, fifteen times over.
+        const decimal leg = 1_000m;
+        var fetches = worthToday * leg / held; // 0,160 has a leg, at today's rate
+        var earned = new List<decimal>();
+
+        for (var trip = 0; trip < 15; trip++)
+        {
+            var payout = VaultPositionMath.Apply(drawer, Out(leg, fetches));
+            earned.Add(fetches - payout.RelievedPureGold!.Value);
+            drawer = VaultPositionMath.Apply(payout.Position, In(leg, fetches)).Position;
+        }
+
+        // The first pair books what the screen shows, and every pair after it books strictly less.
+        Assert.Equal(0.035m, earned[0]);
+        Assert.Equal(0.028m, earned[1]);
+        Assert.True(earned.Zip(earned.Skip(1)).All(pair => pair.Second < pair.First));
+
+        // Fifteen round trips and not a milligram more than was there to begin with — nor would
+        // fifteen thousand, because each one can only take a share of what the last one left.
+        Assert.True(earned.Sum() < standing);
+
+        // Where the rest went: nowhere. What was realised plus what is still unrealised is what
+        // stood at the start, exactly — no rounding on the way through, so this is an equality.
+        Assert.Equal(standing, earned.Sum() + (worthToday - drawer.PureGoldCost));
+
+        // And the money itself never moved: the drawer holds what it always held.
+        Assert.Equal(held, drawer.Quantity);
+    }
 }
