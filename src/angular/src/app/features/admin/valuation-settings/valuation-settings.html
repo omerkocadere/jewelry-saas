@@ -49,178 +49,184 @@
     </div>
   } @else {
     <!-- ── Scrap ─────────────────────────────────────────────────────────── -->
-    <section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
-      <header>
-        <h2 class="text-lg font-semibold">{{ t('valuationSettings.goldScrap') }}</h2>
-        <p class="text-muted-color text-sm">{{ t('valuationSettings.scrapHint') }}</p>
-      </header>
+    <p-card>
+      <div class="flex flex-col gap-3">
+        <header>
+          <h2 class="text-lg font-semibold">{{ t('valuationSettings.goldScrap') }}</h2>
+          <p class="text-muted-color text-sm">{{ t('valuationSettings.scrapHint') }}</p>
+        </header>
 
-      @for (rate of goldRates(); track rate.purity) {
-        <div class="border-surface flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
-          <div class="flex items-baseline justify-between gap-2">
-            <span class="font-medium">{{ karatLabel(rate.purity) }}</span>
-            <span class="text-muted-color text-sm tabular-nums">
-              {{ t('valuationSettings.hallmark') }} {{ hallmark(rate.purity) }}‰
-            </span>
-          </div>
-
-          <!-- Two fields per row even at 375px: they are a pair and reading one without the other
-               is what makes a spread hard to check. -->
-          <div class="grid grid-cols-2 gap-2">
-            <div class="flex flex-col gap-1">
-              <label [for]="'buy-' + rate.purity" class="text-muted-color text-xs">
-                {{ t('valuationSettings.buyFineness') }}
-              </label>
-              <p-inputnumber
-                [inputId]="'buy-' + rate.purity"
-                [ngModel]="rate.buyFineness"
-                (ngModelChange)="setScrapFineness(rate.purity, 'buy', $event)"
-                [minFractionDigits]="3"
-                [maxFractionDigits]="4"
-                [min]="0"
-                [max]="1"
-                [locale]="locale"
-                fluid
-              />
+        @for (rate of goldRates(); track rate.purity) {
+          <div class="border-surface flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-medium">{{ karatLabel(rate.purity) }}</span>
+              <span class="text-muted-color text-sm tabular-nums">
+                {{ t('valuationSettings.hallmark') }} {{ hallmark(rate.purity) }}‰
+              </span>
             </div>
-            <div class="flex flex-col gap-1">
-              <label [for]="'sell-' + rate.purity" class="text-muted-color text-xs">
-                {{ t('valuationSettings.sellFineness') }}
-              </label>
-              <p-inputnumber
-                [inputId]="'sell-' + rate.purity"
-                [ngModel]="rate.sellFineness"
-                (ngModelChange)="setScrapFineness(rate.purity, 'sell', $event)"
-                [minFractionDigits]="3"
-                [maxFractionDigits]="4"
-                [min]="0"
-                [max]="1"
-                [locale]="locale"
-                fluid
-              />
-            </div>
-          </div>
-        </div>
-      }
-    </section>
 
-    <section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
-      <h2 class="text-lg font-semibold">{{ t('valuationSettings.silverScrap') }}</h2>
-
-      @for (rate of silverRates(); track rate.purity) {
-        <div class="border-surface flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
-          <div class="flex items-baseline justify-between gap-2">
-            <span class="font-medium">{{ karatLabel(rate.purity) }}</span>
-            <span class="text-muted-color text-sm tabular-nums">
-              {{ t('valuationSettings.hallmark') }} {{ hallmark(rate.purity) }}‰
-            </span>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <div class="flex flex-col gap-1">
-              <label [for]="'buy-' + rate.purity" class="text-muted-color text-xs">
-                {{ t('valuationSettings.buyFineness') }}
-              </label>
-              <p-inputnumber
-                [inputId]="'buy-' + rate.purity"
-                [ngModel]="rate.buyFineness"
-                (ngModelChange)="setScrapFineness(rate.purity, 'buy', $event)"
-                [minFractionDigits]="3"
-                [maxFractionDigits]="4"
-                [min]="0"
-                [max]="1"
-                [locale]="locale"
-                fluid
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label [for]="'sell-' + rate.purity" class="text-muted-color text-xs">
-                {{ t('valuationSettings.sellFineness') }}
-              </label>
-              <p-inputnumber
-                [inputId]="'sell-' + rate.purity"
-                [ngModel]="rate.sellFineness"
-                (ngModelChange)="setScrapFineness(rate.purity, 'sell', $event)"
-                [minFractionDigits]="3"
-                [maxFractionDigits]="4"
-                [min]="0"
-                [max]="1"
-                [locale]="locale"
-                fluid
-              />
+            <!-- Two fields per row even at 375px: they are a pair and reading one without the other
+                 is what makes a spread hard to check. -->
+            <div class="grid grid-cols-2 gap-2">
+              <div class="flex flex-col gap-1">
+                <label [for]="'buy-' + rate.purity" class="text-muted-color text-xs">
+                  {{ t('valuationSettings.buyFineness') }}
+                </label>
+                <p-inputnumber
+                  [inputId]="'buy-' + rate.purity"
+                  [ngModel]="rate.buyFineness"
+                  (ngModelChange)="setScrapFineness(rate.purity, 'buy', $event)"
+                  [minFractionDigits]="3"
+                  [maxFractionDigits]="4"
+                  [min]="0"
+                  [max]="1"
+                  [locale]="locale"
+                  fluid
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label [for]="'sell-' + rate.purity" class="text-muted-color text-xs">
+                  {{ t('valuationSettings.sellFineness') }}
+                </label>
+                <p-inputnumber
+                  [inputId]="'sell-' + rate.purity"
+                  [ngModel]="rate.sellFineness"
+                  (ngModelChange)="setScrapFineness(rate.purity, 'sell', $event)"
+                  [minFractionDigits]="3"
+                  [maxFractionDigits]="4"
+                  [min]="0"
+                  [max]="1"
+                  [locale]="locale"
+                  fluid
+                />
+              </div>
             </div>
           </div>
-        </div>
-      }
-    </section>
+        }
+      </div>
+    </p-card>
+
+    <p-card>
+      <div class="flex flex-col gap-3">
+        <h2 class="text-lg font-semibold">{{ t('valuationSettings.silverScrap') }}</h2>
+
+        @for (rate of silverRates(); track rate.purity) {
+          <div class="border-surface flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-medium">{{ karatLabel(rate.purity) }}</span>
+              <span class="text-muted-color text-sm tabular-nums">
+                {{ t('valuationSettings.hallmark') }} {{ hallmark(rate.purity) }}‰
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div class="flex flex-col gap-1">
+                <label [for]="'buy-' + rate.purity" class="text-muted-color text-xs">
+                  {{ t('valuationSettings.buyFineness') }}
+                </label>
+                <p-inputnumber
+                  [inputId]="'buy-' + rate.purity"
+                  [ngModel]="rate.buyFineness"
+                  (ngModelChange)="setScrapFineness(rate.purity, 'buy', $event)"
+                  [minFractionDigits]="3"
+                  [maxFractionDigits]="4"
+                  [min]="0"
+                  [max]="1"
+                  [locale]="locale"
+                  fluid
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label [for]="'sell-' + rate.purity" class="text-muted-color text-xs">
+                  {{ t('valuationSettings.sellFineness') }}
+                </label>
+                <p-inputnumber
+                  [inputId]="'sell-' + rate.purity"
+                  [ngModel]="rate.sellFineness"
+                  (ngModelChange)="setScrapFineness(rate.purity, 'sell', $event)"
+                  [minFractionDigits]="3"
+                  [maxFractionDigits]="4"
+                  [min]="0"
+                  [max]="1"
+                  [locale]="locale"
+                  fluid
+                />
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    </p-card>
 
     <!-- ── Coins ─────────────────────────────────────────────────────────── -->
-    <section class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4">
-      <header>
-        <h2 class="text-lg font-semibold">{{ t('valuationSettings.coinMargins') }}</h2>
-        <p class="text-muted-color text-sm">{{ t('valuationSettings.coinHint') }}</p>
-      </header>
+    <p-card>
+      <div class="flex flex-col gap-3">
+        <header>
+          <h2 class="text-lg font-semibold">{{ t('valuationSettings.coinMargins') }}</h2>
+          <p class="text-muted-color text-sm">{{ t('valuationSettings.coinHint') }}</p>
+        </header>
 
-      @for (coin of quotedCoins(); track coin.goldCoinId) {
-        <div class="border-surface flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
-          <div class="flex items-baseline justify-between gap-2">
-            <span class="font-medium">{{ coinName(coin.code) }}</span>
-            <span class="text-muted-color text-sm tabular-nums">
-              {{ coin.gramWeight }} {{ t('valuable.grams') }}
-            </span>
-          </div>
-
-          <!-- Both non-negative and both widen the spread: which column it is carries the
-               direction, so a minus sign here would be a second and contradictory answer. -->
-          <div class="grid grid-cols-2 gap-2">
-            <div class="flex flex-col gap-1">
-              <label [for]="'coin-buy-' + coin.goldCoinId" class="text-muted-color text-xs">
-                {{ t('valuationSettings.buyMargin') }}
-              </label>
-              <p-inputnumber
-                [inputId]="'coin-buy-' + coin.goldCoinId"
-                [(ngModel)]="coin.buyMarginPercent"
-                suffix="%"
-                [minFractionDigits]="2"
-                [maxFractionDigits]="2"
-                [min]="0"
-                [max]="100"
-                [locale]="locale"
-                fluid
-              />
+        @for (coin of quotedCoins(); track coin.goldCoinId) {
+          <div class="border-surface flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-medium">{{ coinName(coin.code) }}</span>
+              <span class="text-muted-color text-sm tabular-nums">
+                {{ coin.gramWeight }} {{ t('valuable.grams') }}
+              </span>
             </div>
-            <div class="flex flex-col gap-1">
-              <label [for]="'coin-sell-' + coin.goldCoinId" class="text-muted-color text-xs">
-                {{ t('valuationSettings.sellMargin') }}
-              </label>
-              <p-inputnumber
-                [inputId]="'coin-sell-' + coin.goldCoinId"
-                [(ngModel)]="coin.sellMarginPercent"
-                suffix="%"
-                [minFractionDigits]="2"
-                [maxFractionDigits]="2"
-                [min]="0"
-                [max]="100"
-                [locale]="locale"
-                fluid
-              />
+
+            <!-- Both non-negative and both widen the spread: which column it is carries the
+                 direction, so a minus sign here would be a second and contradictory answer. -->
+            <div class="grid grid-cols-2 gap-2">
+              <div class="flex flex-col gap-1">
+                <label [for]="'coin-buy-' + coin.goldCoinId" class="text-muted-color text-xs">
+                  {{ t('valuationSettings.buyMargin') }}
+                </label>
+                <p-inputnumber
+                  [inputId]="'coin-buy-' + coin.goldCoinId"
+                  [(ngModel)]="coin.buyMarginPercent"
+                  suffix="%"
+                  [minFractionDigits]="2"
+                  [maxFractionDigits]="2"
+                  [min]="0"
+                  [max]="100"
+                  [locale]="locale"
+                  fluid
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label [for]="'coin-sell-' + coin.goldCoinId" class="text-muted-color text-xs">
+                  {{ t('valuationSettings.sellMargin') }}
+                </label>
+                <p-inputnumber
+                  [inputId]="'coin-sell-' + coin.goldCoinId"
+                  [(ngModel)]="coin.sellMarginPercent"
+                  suffix="%"
+                  [minFractionDigits]="2"
+                  [maxFractionDigits]="2"
+                  [min]="0"
+                  [max]="100"
+                  [locale]="locale"
+                  fluid
+                />
+              </div>
             </div>
           </div>
-        </div>
-      }
+        }
 
-      <!-- No inputs for these, on purpose: a percentage needs a quote to widen, and nobody quotes
-           them. Two live-looking fields would take a number the counter can never use. -->
-      @if (unquotedCoins().length) {
-        <div class="border-surface flex flex-col gap-2 border-t pt-3">
-          <p class="text-muted-color text-sm">{{ t('valuationSettings.unquotedHint') }}</p>
-          <ul class="flex flex-wrap gap-x-4 gap-y-1">
-            @for (coin of unquotedCoins(); track coin.goldCoinId) {
-              <li class="text-sm font-medium">{{ coinName(coin.code) }}</li>
-            }
-          </ul>
-        </div>
-      }
-    </section>
+        <!-- No inputs for these, on purpose: a percentage needs a quote to widen, and nobody quotes
+             them. Two live-looking fields would take a number the counter can never use. -->
+        @if (unquotedCoins().length) {
+          <div class="border-surface flex flex-col gap-2 border-t pt-3">
+            <p class="text-muted-color text-sm">{{ t('valuationSettings.unquotedHint') }}</p>
+            <ul class="flex flex-wrap gap-x-4 gap-y-1">
+              @for (coin of unquotedCoins(); track coin.goldCoinId) {
+                <li class="text-sm font-medium">{{ coinName(coin.code) }}</li>
+              }
+            </ul>
+          </div>
+        }
+      </div>
+    </p-card>
   }
 </div>

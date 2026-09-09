@@ -75,8 +75,16 @@
 
   /* Cards and sections must not be split across a page break mid-figure. */
   [data-print='page'] section,
+  [data-print='page'] p-card,
   [data-print='page'] li {
     break-inside: avoid;
+  }
+
+  /* `p-card` carries its edge on the box-shadow, which the rule above strips on paper — so a card
+     prints as an unbounded block unless it is handed a real border here. Sections never needed this
+     because their edge was always a `border`, which survives with its colour rewritten. */
+  [data-print='page'] p-card {
+    border: 1px solid #999;
   }
 
   @page {

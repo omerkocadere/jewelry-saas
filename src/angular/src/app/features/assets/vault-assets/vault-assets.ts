@@ -3,6 +3,7 @@ import type { VaultAssetsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
 import { ValuableNamer, kindIcon, kindTone } from '@shared/valuables/valuable';
+import { Card } from 'primeng/card';
 
 /**
  * What the drawers hold — the metal, the money, and whatever is walking between two counters.
@@ -18,7 +19,7 @@ import { ValuableNamer, kindIcon, kindTone } from '@shared/valuables/valuable';
  */
 @Component({
   selector: 'app-vault-assets',
-  imports: [FineGramPipe, SettlementPipe],
+  imports: [FineGramPipe, SettlementPipe, Card],
   templateUrl: './vault-assets.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

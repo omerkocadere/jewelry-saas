@@ -12,6 +12,7 @@ import { FineGramPipe, formatFineGrams, formatMoney, SettlementPipe } from '@sha
 import { GuideDrawer, LoadError, PageHeader, whatsappUrl } from '@shared/ui';
 import { SaleMovements } from '../shared/sale-movements/sale-movements';
 import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
@@ -51,6 +52,7 @@ import { Tag } from 'primeng/tag';
     SettlementPipe,
     Skeleton,
     Tag,
+    Card,
   ],
   templateUrl: './sale-detail.html',
 })

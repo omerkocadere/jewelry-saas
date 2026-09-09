@@ -13,6 +13,7 @@ import { GramPipe } from '@shared/money';
 import { LoadError, PageHeader } from '@shared/ui';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
 import { lastValueFrom, type Observable } from 'rxjs';
@@ -28,7 +29,7 @@ import { transferSeverity } from '../transfer-status';
  */
 @Component({
   selector: 'app-transfer-detail',
-  imports: [ButtonDirective, DatePipe, GramPipe, LoadError, PageHeader, Skeleton, Tag],
+  imports: [ButtonDirective, DatePipe, GramPipe, LoadError, PageHeader, Skeleton, Tag, Card],
   templateUrl: './transfer-detail.html',
 })
 export class TransferDetail {

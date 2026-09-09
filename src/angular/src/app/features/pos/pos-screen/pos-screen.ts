@@ -61,6 +61,7 @@ import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { FormsModule } from '@angular/forms';
 import { SessionStore } from '@core/state/session.store';
 import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
@@ -152,6 +153,7 @@ interface TenderEdit {
     Skeleton,
     TenderDialog,
     VaultContentsDrawer,
+    Card,
   ],
   templateUrl: './pos-screen.html',
 })

@@ -12,6 +12,7 @@ import { EmptyState, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog } from '@shared/valuables/valuable';
 import { VaultContents } from '@shared/valuables/vault-contents/vault-contents';
 import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { Skeleton } from 'primeng/skeleton';
 import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dialog';
 
@@ -49,6 +50,7 @@ import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dia
     RailTakings,
     VaultContents,
     VaultMovementDialog,
+    Card,
   ],
   templateUrl: './my-vault.html',
 })

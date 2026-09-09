@@ -10,6 +10,7 @@ import { valueOr } from '@core/utils/resource-value';
 import { GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { getKaratFinenessMark, getKaratLabel } from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
@@ -43,6 +44,7 @@ import { lastValueFrom } from 'rxjs';
     Message,
     PageHeader,
     Skeleton,
+    Card,
   ],
   templateUrl: './valuation-settings.html',
 })
@@ -143,7 +145,10 @@ export class ValuationSettings {
     this.scrapRates.update((rows) =>
       rows.map((row) =>
         row.purity === purity
-          ? { ...row, ...(side === 'buy' ? { buyFineness: value ?? 0 } : { sellFineness: value ?? 0 }) }
+          ? {
+              ...row,
+              ...(side === 'buy' ? { buyFineness: value ?? 0 } : { sellFineness: value ?? 0 }),
+            }
           : row,
       ),
     );

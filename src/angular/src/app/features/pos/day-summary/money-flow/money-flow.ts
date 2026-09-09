@@ -5,6 +5,7 @@ import { injectT } from '@core/i18n';
 import { SettlementPipe } from '@shared/money';
 import { EmptyState, Explain } from '@shared/ui';
 import { tenderIcon, tenderTone } from '../../shared/sale-draft';
+import { Card } from 'primeng/card';
 
 /**
  * ⭐ The lira half of a day: what the shop was paid, what it handed over, and how.
@@ -32,7 +33,7 @@ import { tenderIcon, tenderTone } from '../../shared/sale-draft';
  */
 @Component({
   selector: 'app-money-flow',
-  imports: [EmptyState, Explain, RouterLink, SettlementPipe],
+  imports: [EmptyState, Explain, RouterLink, SettlementPipe, Card],
   templateUrl: './money-flow.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

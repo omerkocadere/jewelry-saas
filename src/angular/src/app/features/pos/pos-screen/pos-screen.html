@@ -116,153 +116,147 @@
 
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <!-- ══ What the customer is taking away ══ -->
-        <section
-          class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4"
-          [class.hidden]="basket() !== 'items'"
-          [class.lg:flex]="true"
-          [attr.aria-label]="t('sale.itemsBasket')"
-        >
-          <header class="flex items-baseline justify-between gap-2">
-            <h2 class="text-lg font-semibold">{{ t('sale.itemsBasket') }}</h2>
-            <span class="text-lg font-semibold tabular-nums">{{
-              draft.itemsTotal() | settlement: draft.currency()
-            }}</span>
-          </header>
+        <p-card [class.hidden]="basket() !== 'items'" [class.lg:flex]="true">
+          <div class="flex flex-col gap-3">
+            <header class="flex items-baseline justify-between gap-2">
+              <h2 class="text-lg font-semibold">{{ t('sale.itemsBasket') }}</h2>
+              <span class="text-lg font-semibold tabular-nums">{{
+                draft.itemsTotal() | settlement: draft.currency()
+              }}</span>
+            </header>
 
-          <!-- The same grid the tender basket uses. Both baskets ask the same question about the
-               same substances, so they ask it the same way — see `KindButtons`. A kind the drawer
-               holds none of arrives greyed, so the refusal lands before the dialog rather than after
-               the fiş. -->
-          <app-kind-buttons [options]="itemButtons()" (picked)="openItem($event)" />
-          <!-- The scanner's row, under the kinds so both baskets read the same top-down: what you
-               are adding, then how, then the lines. It is still the control nine lines out of ten
-               come through — the buttons above it are for the metal that has no barcode. -->
-          <div class="flex gap-2">
-            <div class="relative min-w-0 flex-1">
-              <input
-                pInputText
-                type="text"
-                inputmode="text"
-                class="w-full pr-8"
-                autocomplete="off"
-                [(ngModel)]="typedCode"
-                (keyup.enter)="submitTypedCode()"
-                [disabled]="scanner.busy()"
-                [placeholder]="t('sale.scanPlaceholder')"
-                [attr.aria-label]="t('sale.scanPlaceholder')"
-              />
-              @if (scanner.busy()) {
-                <i
-                  class="pi pi-spin pi-spinner text-muted-color absolute top-1/2 right-2.5 -translate-y-1/2 text-sm"
-                  aria-hidden="true"
-                ></i>
-              }
+            <!-- The same grid the tender basket uses. Both baskets ask the same question about the
+                 same substances, so they ask it the same way — see `KindButtons`. A kind the drawer
+                 holds none of arrives greyed, so the refusal lands before the dialog rather than after
+                 the fiş. -->
+            <app-kind-buttons [options]="itemButtons()" (picked)="openItem($event)" />
+            <!-- The scanner's row, under the kinds so both baskets read the same top-down: what you
+                 are adding, then how, then the lines. It is still the control nine lines out of ten
+                 come through — the buttons above it are for the metal that has no barcode. -->
+            <div class="flex gap-2">
+              <div class="relative min-w-0 flex-1">
+                <input
+                  pInputText
+                  type="text"
+                  inputmode="text"
+                  class="w-full pr-8"
+                  autocomplete="off"
+                  [(ngModel)]="typedCode"
+                  (keyup.enter)="submitTypedCode()"
+                  [disabled]="scanner.busy()"
+                  [placeholder]="t('sale.scanPlaceholder')"
+                  [attr.aria-label]="t('sale.scanPlaceholder')"
+                />
+                @if (scanner.busy()) {
+                  <i
+                    class="pi pi-spin pi-spinner text-muted-color absolute top-1/2 right-2.5 -translate-y-1/2 text-sm"
+                    aria-hidden="true"
+                  ></i>
+                }
+              </div>
+              <button
+                pButton
+                type="button"
+                class="shrink-0"
+                [disabled]="scanner.busy() || !typedCode().trim()"
+                [attr.aria-label]="t('sale.addProduct')"
+                (click)="submitTypedCode()"
+              >
+                <i class="pi pi-barcode" aria-hidden="true"></i>
+              </button>
+              <!-- Icon-only, so `aria-label` is the whole accessible name. The reader needs no button
+                   at all — it is live whenever no dialog is up — so this one is the camera's alone. -->
+              <button
+                pButton
+                type="button"
+                iconOnly
+                class="shrink-0"
+                [severity]="scanner.camera.active() ? 'success' : 'secondary'"
+                [outlined]="!scanner.camera.active()"
+                [attr.aria-label]="t(scanner.camera.active() ? 'camera.stop' : 'camera.start')"
+                (click)="scanner.camera.toggle()"
+              >
+                <i [class]="scanner.camera.active() ? 'pi pi-video' : 'pi pi-camera'"></i>
+              </button>
             </div>
-            <button
-              pButton
-              type="button"
-              class="shrink-0"
-              [disabled]="scanner.busy() || !typedCode().trim()"
-              [attr.aria-label]="t('sale.addProduct')"
-              (click)="submitTypedCode()"
-            >
-              <i class="pi pi-barcode" aria-hidden="true"></i>
-            </button>
-            <!-- Icon-only, so `aria-label` is the whole accessible name. The reader needs no button
-                 at all — it is live whenever no dialog is up — so this one is the camera's alone. -->
-            <button
-              pButton
-              type="button"
-              iconOnly
-              class="shrink-0"
-              [severity]="scanner.camera.active() ? 'success' : 'secondary'"
-              [outlined]="!scanner.camera.active()"
-              [attr.aria-label]="t(scanner.camera.active() ? 'camera.stop' : 'camera.start')"
-              (click)="scanner.camera.toggle()"
-            >
-              <i [class]="scanner.camera.active() ? 'pi pi-video' : 'pi pi-camera'"></i>
-            </button>
+
+            <!-- Under the row it belongs to rather than in a modal: the basket and the running total
+                 stay on screen while the seller sweeps a tray, which is the whole point of doing this
+                 at the counter. Collapses to nothing when the camera is off. -->
+            @if (scanner.camera.active()) {
+              <!-- A viewfinder, not a picture: it exists to aim with, so it takes a fixed modest
+                   height and lets the width follow the frame. `h-40 w-auto` on the video is the whole
+                   rule — a video element keeps its own intrinsic ratio, so nothing is cropped and
+                   nothing is letterboxed whichever way round the device sends its frame, and the box
+                   shrink-wraps it. The numbered surface stays dark in both schemes rather than
+                   following the theme. -->
+              <div class="bg-surface-950 relative mx-auto w-fit overflow-hidden rounded-lg">
+                @if (scanner.camera.stream(); as stream) {
+                  <video
+                    #cameraVideo
+                    autoplay
+                    playsinline
+                    muted
+                    [srcObject]="stream"
+                    (loadedmetadata)="scanner.camera.attach(cameraVideo)"
+                    (canplay)="scanner.camera.attach(cameraVideo)"
+                    class="h-40 w-auto max-w-full object-contain"
+                  ></video>
+                }
+                <div
+                  class="border-accent-primary absolute top-2 left-2 h-6 w-6 rounded-tl-sm border-t-2 border-l-2"
+                ></div>
+                <div
+                  class="border-accent-primary absolute top-2 right-2 h-6 w-6 rounded-tr-sm border-t-2 border-r-2"
+                ></div>
+                <div
+                  class="border-accent-primary absolute bottom-2 left-2 h-6 w-6 rounded-bl-sm border-b-2 border-l-2"
+                ></div>
+                <div
+                  class="border-accent-primary absolute right-2 bottom-2 h-6 w-6 rounded-br-sm border-r-2 border-b-2"
+                ></div>
+              </div>
+            }
+
+            @if (scanner.camera.error(); as cameraError) {
+              <p-message severity="error">{{ t(cameraError) }}</p-message>
+            }
+
+            @if (draft.items().length === 0) {
+              <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.itemsEmpty') }}</p>
+            }
+
+            <app-basket-lines
+              [rows]="itemRows()"
+              (edited)="editItem($event)"
+              (removed)="removeItem($event)"
+            />
           </div>
-
-          <!-- Under the row it belongs to rather than in a modal: the basket and the running total
-               stay on screen while the seller sweeps a tray, which is the whole point of doing this
-               at the counter. Collapses to nothing when the camera is off. -->
-          @if (scanner.camera.active()) {
-            <!-- A viewfinder, not a picture: it exists to aim with, so it takes a fixed modest
-                 height and lets the width follow the frame. `h-40 w-auto` on the video is the whole
-                 rule — a video element keeps its own intrinsic ratio, so nothing is cropped and
-                 nothing is letterboxed whichever way round the device sends its frame, and the box
-                 shrink-wraps it. The numbered surface stays dark in both schemes rather than
-                 following the theme. -->
-            <div class="bg-surface-950 relative mx-auto w-fit overflow-hidden rounded-lg">
-              @if (scanner.camera.stream(); as stream) {
-                <video
-                  #cameraVideo
-                  autoplay
-                  playsinline
-                  muted
-                  [srcObject]="stream"
-                  (loadedmetadata)="scanner.camera.attach(cameraVideo)"
-                  (canplay)="scanner.camera.attach(cameraVideo)"
-                  class="h-40 w-auto max-w-full object-contain"
-                ></video>
-              }
-              <div
-                class="border-accent-primary absolute top-2 left-2 h-6 w-6 rounded-tl-sm border-t-2 border-l-2"
-              ></div>
-              <div
-                class="border-accent-primary absolute top-2 right-2 h-6 w-6 rounded-tr-sm border-t-2 border-r-2"
-              ></div>
-              <div
-                class="border-accent-primary absolute bottom-2 left-2 h-6 w-6 rounded-bl-sm border-b-2 border-l-2"
-              ></div>
-              <div
-                class="border-accent-primary absolute right-2 bottom-2 h-6 w-6 rounded-br-sm border-r-2 border-b-2"
-              ></div>
-            </div>
-          }
-
-          @if (scanner.camera.error(); as cameraError) {
-            <p-message severity="error">{{ t(cameraError) }}</p-message>
-          }
-
-          @if (draft.items().length === 0) {
-            <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.itemsEmpty') }}</p>
-          }
-
-          <app-basket-lines
-            [rows]="itemRows()"
-            (edited)="editItem($event)"
-            (removed)="removeItem($event)"
-          />
-        </section>
+        </p-card>
 
         <!-- ══ What the customer is handing over ══ -->
-        <section
-          class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4"
-          [class.hidden]="basket() !== 'tenders'"
-          [class.lg:flex]="true"
-          [attr.aria-label]="t('sale.tendersBasket')"
-        >
-          <header class="flex items-baseline justify-between gap-2">
-            <h2 class="text-lg font-semibold">{{ t('sale.tendersBasket') }}</h2>
-            <span class="text-lg font-semibold tabular-nums">{{
-              draft.tendersTotal() | settlement: draft.currency()
-            }}</span>
-          </header>
+        <p-card [class.hidden]="basket() !== 'tenders'" [class.lg:flex]="true">
+          <div class="flex flex-col gap-3">
+            <header class="flex items-baseline justify-between gap-2">
+              <h2 class="text-lg font-semibold">{{ t('sale.tendersBasket') }}</h2>
+              <span class="text-lg font-semibold tabular-nums">{{
+                draft.tendersTotal() | settlement: draft.currency()
+              }}</span>
+            </header>
 
-          <app-kind-buttons [options]="tenderButtons()" (picked)="openTender($event)" />
+            <app-kind-buttons [options]="tenderButtons()" (picked)="openTender($event)" />
 
-          @if (draft.tenders().length === 0) {
-            <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.tendersEmpty') }}</p>
-          }
+            @if (draft.tenders().length === 0) {
+              <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.tendersEmpty') }}</p>
+            }
 
-          <app-basket-lines
-            [rows]="tenderRows()"
-            (edited)="editTender($event)"
-            (removed)="removeTender($event)"
-          />
-        </section>
+            <app-basket-lines
+              [rows]="tenderRows()"
+              (edited)="editTender($event)"
+              (removed)="removeTender($event)"
+            />
+          </div>
+        </p-card>
       </div>
     }
   }

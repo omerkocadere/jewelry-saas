@@ -14,6 +14,7 @@ import { FineGramPipe, SettlementPipe, signToneClass } from '@shared/money';
 import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog, quantitySuffixKey, ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { VaultCostResetDialog } from '../vault-cost-reset-dialog/vault-cost-reset-dialog';
@@ -73,6 +74,7 @@ interface UnitCostView {
     LoadError,
     PageHeader,
     VaultCostResetDialog,
+    Card,
   ],
   templateUrl: './vault-position.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

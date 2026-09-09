@@ -11,6 +11,7 @@ import { runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
@@ -54,6 +55,7 @@ interface SheetDraft {
     RouterLink,
     Select,
     Skeleton,
+    Card,
   ],
   templateUrl: './card-commissions.html',
 })

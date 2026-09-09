@@ -3,6 +3,7 @@ import type { ProfitRankRowDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { FineGramPipe, signToneClass } from '@shared/money';
 import { EmptyState } from '@shared/ui';
+import { Card } from 'primeng/card';
 
 /**
  * One ranking block — products, sellers or stores — biggest earner first.
@@ -14,7 +15,7 @@ import { EmptyState } from '@shared/ui';
  */
 @Component({
   selector: 'app-profit-rank-list',
-  imports: [EmptyState, FineGramPipe],
+  imports: [EmptyState, FineGramPipe, Card],
   templateUrl: './profit-rank-list.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

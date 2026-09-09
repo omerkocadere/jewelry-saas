@@ -5,6 +5,7 @@ import { injectT } from '@core/i18n';
 import { FineGramPipe } from '@shared/money';
 import { Explain, LoadError, StatCard, type StatAccent } from '@shared/ui';
 import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
+import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
 import { ProfitRankList } from '../profit-rank-list/profit-rank-list';
 
@@ -35,7 +36,7 @@ import { ProfitRankList } from '../profit-rank-list/profit-rank-list';
   // that: an unstyled host is `display: inline`, so the heading, the tiles and the panels below
   // them ended up stacked with nothing between them.
   host: { class: 'flex flex-col gap-4' },
-  imports: [DatePipe, Explain, FineGramPipe, LoadError, Message, ProfitRankList, StatCard],
+  imports: [DatePipe, Explain, FineGramPipe, LoadError, Message, ProfitRankList, StatCard, Card],
   templateUrl: './earnings-panel.html',
 })
 export class EarningsPanel {
@@ -90,7 +91,8 @@ export class EarningsPanel {
     const documents = totals.unsealedDocumentCount;
     const lines = totals.uncostedLineCount;
 
-    if (documents > 0 && lines > 0) return this.t('reports.profit.incomplete', { documents, lines });
+    if (documents > 0 && lines > 0)
+      return this.t('reports.profit.incomplete', { documents, lines });
     if (documents > 0) return this.t('reports.profit.incompleteDocuments', { count: documents });
     if (lines > 0) return this.t('reports.profit.incompleteLines', { count: lines });
 
