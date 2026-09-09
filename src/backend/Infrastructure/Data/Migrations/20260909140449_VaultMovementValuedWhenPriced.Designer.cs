@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260909135411_VaultMovementValuedWhenPriced")]
+    [Migration("20260909140449_VaultMovementValuedWhenPriced")]
     partial class VaultMovementValuedWhenPriced
     {
         /// <inheritdoc />
@@ -3458,7 +3458,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.ToTable("VaultMovements", t =>
                         {
-                            t.HasCheckConstraint("CK_VaultMovements_ValuedWhenPriced", "[ValuationCurrency] IS NULL OR [PureGoldValue] IS NOT NULL OR [MovementType] IN (4, 5, 6, 10)");
+                            t.HasCheckConstraint("CK_VaultMovements_ValuedWhenPriced", "[ValuationCurrency] IS NULL OR [PureGoldValue] IS NOT NULL OR [MovementType] IN (4, 5, 10)");
                         });
                 });
 

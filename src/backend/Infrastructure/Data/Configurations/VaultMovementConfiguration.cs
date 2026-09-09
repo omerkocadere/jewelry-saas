@@ -72,46 +72,21 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
             .IncludeProperties(m => m.Quantity);
 
         // A movement priced in money must carry what that money was worth in has. The rate it happened
-        // at is the one figure on the row nothing can work out again afterwards, so a row that lost it
-        // has lost it for good — which is why VaultPosting refuses one and why the table refuses it
-        // too: the application is not the only thing that can write here.
-        //
-        // Three exemptions, each the same one the application makes. A transfer moves metal between the
-        // shop's own drawers and changes no cost; a reversal undoes a movement that may itself have
-        // gone unstamped, and refusing it would leave a legacy fiş impossible to cancel; a count
-        // adjustment is settled in has on both sides and answers with a zero rather than a silence.
-        //
-        // Added WITH NOCHECK in the migration: rows written before the seal existed carry no rate and
-        // no history can supply one, so they stay as they are. `null` there is the honest record of a
-        // shop that had no feed, and inventing a figure to satisfy a constraint is the one thing this
-        // column exists to prevent.
-        builder.ToTable(t =>
-            t.HasCheckConstraint(
-                "CK_VaultMovements_ValuedWhenPriced",
-                "[ValuationCurrency] IS NULL OR [PureGoldValue] IS NOT NULL OR [MovementType] IN (4, 5, 6, 10)"
-            )
-        );
-
-        // A movement priced in money must carry what that money was worth in has. The rate it happened
         // at is the one figure on the row that nothing can work out again afterwards, so a row written
         // without it has lost it for good — which is why VaultPosting refuses one, and why the table
         // refuses it too: an application is not the only thing that ever writes to a database.
         //
-        // Silence is not the same as absence, and the first clause is what says so. A movement with no
-        // ValuationCurrency was never priced in money at all — an opening balance is a declaration of
-        // what is in the drawer, not a purchase — and demanding a figure there would mean inventing
+        // Silence is not the same as absence, and the first clause is what keeps them apart. A movement
+        // with no ValuationCurrency was never priced in money at all — an opening balance declares what
+        // is in the drawer, it does not buy it — and demanding a figure there would mean inventing
         // money for a movement that involved none. What this forbids is a movement that HAD a price and
         // lost what it was worth.
         //
-        // Three types are exempt, each the exemption the application already makes. A transfer moves
-        // metal between the shop's own drawers and changes no cost; a reversal undoes a movement that
-        // may itself have gone unstamped, and refusing it would leave a legacy fiş impossible to
-        // cancel; a count is settled in has on both sides and answers with a zero rather than a rate.
+        // Nothing in the expression is typed out: the column names come from the properties and the
+        // exempt values from the enum, so renaming or renumbering either moves this with it. A
+        // hand-written "IN (4, 5, 10)" is a second copy of the enum that no build ever checks.
         builder.ToTable(t =>
-            t.HasCheckConstraint(
-                "CK_VaultMovements_ValuedWhenPriced",
-                "[ValuationCurrency] IS NULL OR [PureGoldValue] IS NOT NULL OR [MovementType] IN (4, 5, 6, 10)"
-            )
+            t.HasCheckConstraint("CK_VaultMovements_ValuedWhenPriced", ValuedWhenPriced)
         );
 
         builder
@@ -122,4 +97,28 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
             // under the movements that explain where its contents went.
             .OnDelete(DeleteBehavior.Restrict);
     }
+
+    /// <summary>
+    /// The movement types this seal cannot be demanded of, and why each one is here.
+    /// </summary>
+    /// <remarks>
+    /// A transfer moves metal between the shop's own drawers and changes no cost, so
+    /// <c>VaultPositionMath</c> skips it and nothing values it. A reversal undoes a movement that may
+    /// itself have gone unstamped, and refusing it would leave a legacy fiş impossible to cancel.
+    ///
+    /// <para><b>A count is deliberately absent.</b> <c>VaultMovement.Adjust</c> writes a zero rather
+    /// than a silence, so a count cannot violate this — and an exemption it does not need is only a
+    /// wider hole.</para>
+    /// </remarks>
+    private static readonly VaultMovementType[] SealExempt =
+    [
+        VaultMovementType.TransferIn,
+        VaultMovementType.TransferOut,
+        VaultMovementType.Reversal,
+    ];
+
+    private static string ValuedWhenPriced =>
+        $"[{nameof(VaultMovement.ValuationCurrency)}] IS NULL "
+        + $"OR [{nameof(VaultMovement.PureGoldValue)}] IS NOT NULL "
+        + $"OR [{nameof(VaultMovement.MovementType)}] IN ({string.Join(", ", SealExempt.Select(type => (int)type))})";
 }
