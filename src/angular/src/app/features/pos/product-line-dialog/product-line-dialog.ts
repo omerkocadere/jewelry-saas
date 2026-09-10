@@ -71,6 +71,36 @@ export class ProductLineDialog {
    */
   protected readonly floor = computed(() => this.limits.floorUnder(this.editing()?.labelPrice));
 
+  /**
+   * The price the piece was scanned at, offered back — and only while the box disagrees with it.
+   *
+   * <p><b>The buying side has had this since it shipped and selling never did.</b> Under a hurda box
+   * the shop's own figure prints and tapping it writes it in; over here a seller who typed a number
+   * to see how it looked had no way home, and the piece had to be taken off the fiş and scanned
+   * again. The figure was never missing — every scanned line carries `labelPrice`, which is what
+   * {@link floor} is already measured against — it just had nowhere to be tapped.</p>
+   *
+   * <p>Null once the two agree, so the control is never a button that does nothing, and null for a
+   * line that carries no label at all rather than offering a way back to nowhere.</p>
+   */
+  protected readonly labelPrice = computed(() => {
+    const label = this.editing()?.labelPrice ?? null;
+
+    return label === null || label === this.draft().price ? null : label;
+  });
+
+  /**
+   * Writes the label back into the box.
+   *
+   * <p>Dirtied as well as set: the field has to count as touched or the form treats the restored
+   * figure as one the seller never entered — the same pairing `ValuableLineFields.useStandard` makes
+   * for the figure on the other side of the counter.</p>
+   */
+  protected useLabelPrice(price: number): void {
+    this.priceForm.price().value.set(price);
+    this.priceForm.price().markAsDirty();
+  }
+
   private readonly draft = linkedSignal({
     source: () => ({ visible: this.visible(), editing: this.editing() }),
     computation: ({ editing }) => ({ price: (editing?.price ?? null) as number | null }),
