@@ -2,7 +2,7 @@
 
 **Last Updated**: August 24, 2026
 
-The drawers — kasa, depo, çekmece — that hold the unbarcoded valuables a jeweler's counter trades in,
+The places a shop keeps value — the drawers a person opens, and the accounts a card settles into —
 and the immutable history that explains what is in them.
 
 > For `ValuableRef`, the coin catalog and the fineness arithmetic, see
@@ -37,6 +37,20 @@ weighed or tallied, and that have no barcode.
 **Barcoded stock is not in a drawer.** A `Product` belongs to its `Store` and moves by
 `TransferRequest`. That split is what lets vaults exist at all without disturbing the transfer and
 inventory flows.
+
+**A bank account is a `Vault` of kind `Bank`, and that is not a stretch of the abstraction.**
+`VaultAssetPosition` is keyed by tenant and valuable with **no vault in its key** — quantity lives in
+a place, cost belongs to the shop — so a lira at Garanti and a lira in the çekmece were always the
+same `CASH:TRY` sharing one carrying cost. What was missing was the movement: card and havale money
+reached no ledger at all, so a shop taking half its turnover on card priced every payout against the
+average of the till alone. Bringing it in needed no new arithmetic; the seal, the never-negative
+balance, transfers and counts all applied unchanged.
+
+Two things differ and `Vault` enforces both itself: a drawer stands in a store and an account stands
+in none (`StoreId` is nullable, and the null is what keeps an account out of the same-store transfer
+rule — a havale is not a journey somebody makes), and an account is denominated and holds only that
+money (`Vault.Holds`). Both are set through `Vault.OpenDrawer` / `Vault.OpenBankAccount`; the fields
+have no public setters, because three writers set them and the fourth would be the one that forgot.
 
 **A drawer and a current account are both "accounts", and forcing them into one abstraction leaks.**
 A `VaultBalance` is a physical count — you can open the drawer and check it. A
@@ -161,8 +175,17 @@ validator (`VaultErrors.CurrencyNotPriceable`) against the field the counter pic
 by the drawer as a 409 with nothing on screen to fix. **Nothing enters a drawer uncosted:** an arrival
 that cannot be sealed fails the command (`VaultErrors.ArrivalNotCosted`) rather than being written,
 because one such row makes `CarryingUnitCost` refuse for that valuable for good and nothing rewrites a
-sealed movement afterwards. A transfer is exempt because the replay skips both its legs, and a carried
-seal is exempt because otherwise a fiş written before this rule could never be cancelled.
+sealed movement afterwards. A transfer is exempt because the replay skips it, and a carried seal is
+exempt because otherwise a fiş written before this rule could never be cancelled.
+
+**Both the exemption and the skip are keyed on `SourceKind`, and they have to be the same spelling.**
+A transfer has three legs and only two are called `TransferIn`/`TransferOut`: a refused or cancelled
+one returns to the source as a `Reversal` — crediting the source with *receiving* value it had itself
+sent would double the day's incoming metal — and that leg carries no `Amount`. Exempting by movement
+type therefore missed it, and a transfer containing a coin or scrap could not be cancelled at all:
+`ArrivalNotCosted`, on the cancel button, with nothing on screen to fix. Cash escaped only by accident,
+through the self-pricing in `VaultMovement.Create`. What makes a transfer neutral is that it is a
+transfer.
 
 **One reader decides what rate a write is sealed at** — `PureGoldRates`, scoped to the request, so a
 fiş and the drawer movements it writes cannot carry different figures. The feed outranks everything
@@ -317,9 +340,13 @@ it is what every screen, handler and status label has to keep saying.
 makes. Two of the three modes land the value at once and differ only in who may start one; only
 `RequireApproval` leaves it in transit, and only its transfers can be refused.
 
-**Both drawers must be in the same store.** Value crossing between branches is a physical journey
-somebody makes, and settling it as a drawer transfer would move metal between towns with one tap and
-no record of the trip.
+**Both drawers must be in the same store — and only when both are drawers.** Value crossing between
+branches is a physical journey somebody makes, and settling it as a drawer transfer would move metal
+between towns with one tap and no record of the trip. Neither half of that applies to a bank account:
+it stands in no branch and money reaches it by wire, so drawer↔bank and bank↔bank are allowed. The
+check is written as a kind test rather than left to the null comparison, or two accounts would pass
+by accident and read as a rule somebody had thought about. Neither end may be handed something it
+cannot hold.
 
 The reviewer is whoever works the **target** drawer, and never the person who started it — that is
 what the strict mode is for. Admins are exempt; they are who the rule is enforced on behalf of.

@@ -134,10 +134,24 @@ public sealed record ShelfAssetsDto(
 /// Its currencies do not sum with each other either.</item>
 /// </list>
 /// </remarks>
+/// <param name="Bank">
+/// Money at the shop's bank accounts, kept apart from the drawers' cash.
+/// </param>
+/// <remarks>
+/// <para><b>Apart on the screen, together in the cost.</b> The two share one carrying cost in fine
+/// gold — money costs the shop the same wherever it is kept, which is the whole reason an account is
+/// a vault — and that shared figure lives on Kasa Pozisyonu. This screen answers a different question:
+/// what is where. One of these you can open and count; the other you read off a statement, and folding
+/// them would print a "kasadaki para" a morning count can never agree with.</para>
+///
+/// <para>Empty for anyone with a store: an account stands in no branch, so the narrowing that gives a
+/// seller their own drawers drops accounts entirely — which is the visibility the shop asked for.</para>
+/// </remarks>
 public sealed record AssetsDto(
     int? StoreId,
     decimal PureGoldGrams,
     decimal PureSilverGrams,
     VaultAssetsDto Vault,
+    IReadOnlyList<CashBalanceDto> Bank,
     ShelfAssetsDto Shelf
 );

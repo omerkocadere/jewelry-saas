@@ -65,12 +65,28 @@ internal sealed class GetAssetsQueryHandler(
         var reachableVaults = context
             .Vaults.AsNoTracking()
             .Accessible(currentUser)
+            .Where(v => v.Kind == VaultKind.Drawer)
             .WhereIf(scope, v => v.StoreId == scope!.Value)
             .Select(v => v.Id);
 
         var balances = await context
             .VaultBalances.AsNoTracking()
             .Where(b => reachableVaults.Contains(b.VaultId))
+            .ToListAsync(cancellationToken);
+
+        // The bank accounts, read apart and narrowed by nothing but reach. An account stands in no
+        // branch, so the store filter above would drop it and a seller's assignments never name one —
+        // which together are exactly the rule the shop asked for: only somebody with no store, meaning
+        // an admin, sees what is at the bank.
+        var bankVaults = context
+            .Vaults.AsNoTracking()
+            .Accessible(currentUser)
+            .Where(v => v.Kind == VaultKind.Bank)
+            .Select(v => v.Id);
+
+        var bankBalances = await context
+            .VaultBalances.AsNoTracking()
+            .Where(b => bankVaults.Contains(b.VaultId))
             .ToListAsync(cancellationToken);
 
         // Metal that left a drawer and has not been accepted into the next. It is in neither drawer's
@@ -133,12 +149,7 @@ internal sealed class GetAssetsQueryHandler(
 
         var shelf = hallmarked
             .GroupBy(g => new { Metal = g.MetalType!.Value, Purity = g.Purity!.Value })
-            .Select(g => new ShelfGroup(
-                g.Key.Metal,
-                g.Key.Purity,
-                g.Sum(x => x.Weighed),
-                g.Sum(x => x.NetWeightGrams)
-            ))
+            .Select(g => new ShelfGroup(g.Key.Metal, g.Key.Purity, g.Sum(x => x.Weighed), g.Sum(x => x.NetWeightGrams)))
             .ToList();
 
         List<FixedCostGroup> fixedStock =
@@ -158,6 +169,7 @@ internal sealed class GetAssetsQueryHandler(
                 // which branch it is showing, and it is theirs whatever the request said.
                 scope,
                 balances,
+                bankBalances,
                 [.. carried.Select(c => (c.Asset, c.Quantity))],
                 coins,
                 shelf,

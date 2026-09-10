@@ -38,10 +38,7 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
         // stands -- so every later payout out of it books no profit. The screen used to send null
         // here for everything, and twenty grams of hand-posted hurda cost a shop every profit figure
         // it would ever have quoted on 22 ayar.
-        RuleFor(x => x.Amount)
-            .NotNull()
-            .When(MustDeclareValue)
-            .WithName(localizer["PropertyName.Amount"]);
+        RuleFor(x => x.Amount).NotNull().When(MustDeclareValue).WithName(localizer["PropertyName.Amount"]);
 
         // Free is a real answer -- inherited stock, a gift settled at nothing. Negative is not: metal
         // cannot have cost less than nothing to acquire, and the position would carry the difference
@@ -80,6 +77,17 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
             .When(x => x.Kind != ValuableKind.Cash && x.ValuationCurrency is not null && IsArrival(x))
             .WithName(localizer["PropertyName.Currency"])
             .WithMessage(localizer[VaultErrors.CurrencyNotPriceable.Code]);
+
+        // Money is valued in its own money, and nothing else was checking it. A hundred dollars posted
+        // with ValuationCurrency = TRY reaches VaultMovement.Create, which prices cash at its own
+        // quantity, and the drawer seals a hundred *dollars* at the lira rate: a CASH:USD row costing
+        // what a hundred lira costs, wrong by the exchange rate and unrecoverable, because nothing
+        // rewrites a sealed movement. The fiş path never produced it — it always sends an Amount — so
+        // this closes the hand-posted door, and a bank account makes hand-posted money commoner.
+        RuleFor(x => x.ValuationCurrency)
+            .Must((command, unit) => unit == command.Currency)
+            .When(x => x.Kind == ValuableKind.Cash && x.ValuationCurrency is not null)
+            .WithName(localizer["PropertyName.Currency"]);
 
         // Zero is not a rate, and below zero is not a number anybody typed on purpose.
         RuleFor(x => x.EnteredPureGoldRate)

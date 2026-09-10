@@ -48,9 +48,15 @@ internal static class AssetFold
     /// Pending transfer items — metal that left a drawer and has not been accepted into the next. In
     /// the totals because the shop owns it, on rows of its own because it is in no drawer.
     /// </param>
+    /// <param name="bankBalances">
+    /// What the shop's bank accounts hold. Money only, by the accounts' own rule, so it contributes
+    /// nothing to either metal figure — and it is never folded into <paramref name="balances"/>, which
+    /// is what a person can open and count.
+    /// </param>
     public static AssetsDto Of(
         int? storeId,
         IReadOnlyCollection<VaultBalance> balances,
+        IReadOnlyCollection<VaultBalance> bankBalances,
         IReadOnlyCollection<(ValuableRef Asset, decimal Quantity)> inTransit,
         IReadOnlyDictionary<int, GoldCoin> coins,
         IReadOnlyCollection<ShelfGroup> shelf,
@@ -74,6 +80,7 @@ internal static class AssetFold
             Round(drawers.PureGoldGrams + carried.PureGoldGrams + shelfGold),
             Round(drawers.PureSilverGrams + carried.PureSilverGrams + shelfSilver),
             Vault(drawers, carried, balances, inTransit, coins),
+            Cash(VaultHoldings.Of(bankBalances, coins)),
             new ShelfAssetsDto(
                 Round(shelfGold),
                 Round(shelfSilver),
@@ -113,13 +120,7 @@ internal static class AssetFold
         // worth a line on a screen listing what the shop holds.
         var held = balances.Where(b => b.Quantity != 0m).Select(b => (b.Asset, b.Quantity));
 
-        List<CashBalanceDto> cash =
-        [
-            .. drawers
-                .Cash.Where(c => c.Value != 0m)
-                .Select(c => new CashBalanceDto(c.Key, c.Value))
-                .OrderBy(c => c.Currency),
-        ];
+        var cash = Cash(drawers);
 
         return new VaultAssetsDto(
             // The drawers and the envelope together: both are the shop's, and the headline above adds
@@ -131,6 +132,20 @@ internal static class AssetFold
             MetalRows(inTransit, coins)
         );
     }
+
+    /// <summary>Money, one line per currency and never summed across them.</summary>
+    /// <remarks>
+    /// Lira and dollars share no scale, so a total over both is a number in no unit at all — and it
+    /// would look entirely plausible on a phone. Zero rows are dropped: a balance keeps its row in the
+    /// table so the history stays addressable, and that is not a line worth spending on a screen.
+    /// </remarks>
+    private static List<CashBalanceDto> Cash(VaultHoldings holdings) =>
+        [
+            .. holdings
+                .Cash.Where(c => c.Value != 0m)
+                .Select(c => new CashBalanceDto(c.Key, c.Value))
+                .OrderBy(c => c.Currency),
+        ];
 
     /// <summary>Metal rows, in the order a drawer card lists them.</summary>
     /// <remarks>

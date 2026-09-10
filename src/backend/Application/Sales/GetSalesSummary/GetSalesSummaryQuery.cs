@@ -27,10 +27,12 @@ namespace KuyumSmart.Application.Sales.GetSalesSummary;
 /// cost by itself — per instrument, per account, and rolled up as <c>CommissionBorne</c>, folded from
 /// the same rows the screen draws rather than counted a second way.</para>
 ///
-/// <para><b>This is the only place card and transfer totals exist.</b> Neither reaches a
-/// <c>VaultMovement</c> — the money is at the bank, not in the çekmece, and booking it as drawer cash
-/// would inflate every morning count by exactly the card total. So the split comes off the documents,
-/// which is why <c>SaleDocuments</c> carries an index on <c>(VaultId, OccurredAt)</c>.</para>
+/// <para><b>The split comes off the documents, and still should.</b> Card and transfer money does now
+/// reach a <c>VaultMovement</c> — into the bank account it settles in, which is a vault like any other
+/// — so this is no longer the only place those totals exist. It remains the right place for <i>this</i>
+/// question: what came in today, per instrument, per fiş. A balance answers what is held, which is a
+/// different question and a different screen. Off the documents is also why <c>SaleDocuments</c>
+/// carries an index on <c>(VaultId, OccurredAt)</c>.</para>
 ///
 /// <para>Selects through <see cref="ISaleFilter"/> like the list and the export, so the three cannot
 /// disagree about which fişler a period holds — narrowed once, to the tenant's preferred currency,

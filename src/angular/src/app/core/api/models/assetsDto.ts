@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { CashBalanceDto } from './cashBalanceDto';
 import type { ShelfAssetsDto } from './shelfAssetsDto';
 import type { VaultAssetsDto } from './vaultAssetsDto';
 
@@ -14,5 +15,6 @@ export interface AssetsDto {
   pureGoldGrams: number;
   pureSilverGrams: number;
   vault: VaultAssetsDto;
+  bank: CashBalanceDto[];
   shelf: ShelfAssetsDto;
 }

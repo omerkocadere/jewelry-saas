@@ -93,6 +93,29 @@
           </div>
         }
 
+        <!-- Money at the bank, on its own line and never added to the drawers' above it. The two share
+             one has cost — that is why an account is a vault at all — and that shared figure is on Kasa
+             Pozisyonu. Here the question is what is where: one of these you open and count, the other
+             you read off a statement, and one figure over both is one no morning count can agree with.
+             Absent for anyone with a store, since an account stands in no branch. -->
+        @if (assets.bank.length > 0) {
+          <div class="border-surface flex flex-col gap-1 border-t pt-3">
+            <span class="text-muted-color text-sm">
+              {{ t('assets.bank') }}<app-explain key="assets.help.bank" />
+            </span>
+            @for (row of assets.bank; track row.currency) {
+              <div class="flex items-baseline justify-between gap-3">
+                <span class="text-muted-color text-sm">{{
+                  t('settlementUnit.' + row.currency)
+                }}</span>
+                <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
+                  {{ row.amount | settlement: row.currency }}
+                </span>
+              </div>
+            }
+          </div>
+        }
+
         <!-- The way to what the metal cost. Named rather than an arrow, and drawn unconditionally:
              this screen and its target now answer to the same role, so a reader who got here can
              follow it. -->

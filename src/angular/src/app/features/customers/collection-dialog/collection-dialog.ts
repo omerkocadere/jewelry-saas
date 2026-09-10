@@ -175,16 +175,30 @@ export class CollectionDialog {
   });
 
   /**
-   * Only drawers this user works — the same line the backend draws before it moves one.
-   *
    * Read through `valueOr`: an errored resource throws from `value()`, so `?? []` never runs and the
    * throw lands inside change detection, taking the dialog down instead of leaving the select empty.
    */
   private readonly vaultList = valueOr(this.vaultOptions, []);
 
+  /**
+   * Where the money went: a drawer this user works, or any of the shop's bank accounts.
+   *
+   * <p><b>The bank half closes a hole rather than adding a convenience.</b> A customer paying a debt
+   * by havale used to be recorded with no drawer named — which was the honest answer while an account
+   * was a name with no balance, and meant ₺200.000 credited to a cari and landing in no tracked place
+   * at all. Worse than a card tender, which at least said which bank. Naming the account now posts it
+   * where it went, and it joins the shop's own carrying cost by arriving.</p>
+   *
+   * <p><b>Assignment gates drawers only.</b> Nobody is "assigned to" Garanti; an account is reached by
+   * being named, the way a card tender names one. The endpoint narrows the list to the caller's own
+   * store, and an account stands in no store — so a seller with a store never sees one here, which is
+   * the visibility the shop asked for.</p>
+   *
+   * <p>Leaving it empty stays valid: a correction that genuinely went nowhere is still a real entry.</p>
+   */
   protected readonly vaultChoices = computed(() =>
     this.vaultList()
-      .filter((v) => v.isAssigned)
+      .filter((v) => v.isAssigned || v.kind === 'Bank')
       .map((v) => ({ value: v.id, label: vaultOptionLabel(v) })),
   );
 
