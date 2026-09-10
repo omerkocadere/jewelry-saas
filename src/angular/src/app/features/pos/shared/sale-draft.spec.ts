@@ -522,13 +522,28 @@ describe('cardSettlement', () => {
   it('leaves the charge alone and thins the takings when the shop bears it', () => {
     // The customer is charged the face amount by definition — "mağaza öder" means the shop absorbs
     // the bank's cut, not that it re-collects it.
-    expect(cardSettlement(1000, RATE, 'Store')).toEqual({ charged: 1000, netToStore: 975 });
+    expect(cardSettlement(1000, RATE, 'Store')).toEqual({
+      charged: 1000,
+      netToStore: 975,
+      commission: 25,
+    });
+  });
+
+  it('names the bank cut itself, on either side of the bearer', () => {
+    // The two figures above it imply the gap, and nobody subtracts under a customer's gaze — "why is
+    // 12.242 not 12.467" is the question the box exists to answer, so it answers it.
+    expect(cardSettlement(1000, RATE, 'Store')?.commission).toBe(25);
+
+    // Larger when the customer bears it, and that is not a rounding artefact: the bank takes its cut
+    // of the grossed-up charge, so the fee is a percentage of a bigger number.
+    expect(cardSettlement(1000, RATE, 'Customer')?.commission).toBe(25.64);
   });
 
   it('grosses the charge up and keeps the takings whole when the customer bears it', () => {
     expect(cardSettlement(1000, RATE, 'Customer')).toEqual({
       charged: 1025.64,
       netToStore: 1000,
+      commission: 25.64,
     });
   });
 
@@ -573,7 +588,11 @@ describe('cardSettlement', () => {
   });
 
   it('still answers for a shop-borne 100%, which merely means nothing is left', () => {
-    expect(cardSettlement(1000, 100, 'Store')).toEqual({ charged: 1000, netToStore: 0 });
+    expect(cardSettlement(1000, 100, 'Store')).toEqual({
+      charged: 1000,
+      netToStore: 0,
+      commission: 1000,
+    });
   });
 
   it('rounds both figures the way the backend does', () => {

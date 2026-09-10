@@ -188,6 +188,16 @@
             {{ settlement.netToStore | settlement: currency() }}
           </span>
         </div>
+
+        <!-- The gap the two rows above imply, said out loud and in the quiet weight. "Why is the
+             second figure smaller than the first" is the question the bearer answers, and asking it
+             should not require a subtraction done under a customer's gaze. -->
+        <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
+          <span class="text-muted-color text-sm">{{ t('sale.cardCommissionTaken') }}</span>
+          <span class="text-muted-color text-sm tabular-nums">
+            {{ settlement.commission | settlement: currency() }}
+          </span>
+        </div>
       </div>
     }
 

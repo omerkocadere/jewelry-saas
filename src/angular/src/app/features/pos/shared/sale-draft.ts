@@ -592,12 +592,16 @@ export function cardSettlement(
   if (commissionRate === null || commissionRate <= 0 || bearer === null) return null;
 
   if (bearer === 'Store') {
-    return { charged: lineAmount, netToStore: round(lineAmount * (1 - commissionRate / 100)) };
+    const netToStore = round(lineAmount * (1 - commissionRate / 100));
+
+    return { charged: lineAmount, netToStore, commission: round(lineAmount - netToStore) };
   }
 
   const charged = grossUp(lineAmount, commissionRate);
 
-  return charged === null ? null : { charged, netToStore: lineAmount };
+  return charged === null
+    ? null
+    : { charged, netToStore: lineAmount, commission: round(charged - lineAmount) };
 }
 
 /**
@@ -626,6 +630,19 @@ export interface CardSettlement {
   readonly charged: number;
   /** What the shop ends up with. Mirrors `SaleDocumentTender.NetAmount` exactly. */
   readonly netToStore: number;
+  /**
+   * What the bank keeps — `charged − netToStore`.
+   *
+   * <p><b>Named rather than left to be subtracted.</b> The two figures above are what the counter
+   * reads out; the one the shop argues about is the gap between them, and a seller looking at
+   * ₺12.467 charged against ₺12.242,59 banked asked why they were not the same. That is exactly the
+   * question the bearer answers, and answering it took an arithmetic nobody performs with a customer
+   * waiting.</p>
+   *
+   * <p>Larger on a customer-borne card, and not by a rounding error: the bank takes its percentage
+   * of the grossed-up charge, so its cut is a slice of a bigger number.</p>
+   */
+  readonly commission: number;
 }
 
 /** The buttons the tender basket offers, in the order the jeweler listed them on the call. */
