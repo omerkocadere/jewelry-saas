@@ -27,12 +27,13 @@ means the wrong name.
 
 - **`accent-{primary|error|warn|info|success|help}`** — a state that calls for action.
 - **`category-{teal|cyan|indigo|pink|fuchsia|lime}`** — one of many, no severity meaning.
-- **A row's actions cell: `secondary` for every action, `danger` for the destructive one, and nothing
-  else.** An edit pencil is not a state, so it takes no `accent-*` severity — leaving the red as the
-  only colour in the cell, which is the one the eye should catch. `info` had drifted onto seven of the
-  fifteen pencils in the app and meant nothing on any of them. **A row that opens something needs no
-  "view" button** — the row is that (`cursor-pointer` + `tabindex="0"` + Enter, `customer-list` is the
-  reference), and each action then wants `$event.stopPropagation()` or editing also navigates.
+- **A row's actions cell: `info` for the edit pencil, `danger` for the destructive one.** Both are
+  `text` icon-only buttons; the pair reads as "change this" and "remove this", and a third colour in
+  the cell means a third kind of thing. The pencil had drifted across `info` and `secondary` about
+  evenly — eight one way, seven the other — which is the only reason it is written down. **A row that
+  opens something needs no "view" button** — the row is that (`cursor-pointer` + `tabindex="0"` +
+  Enter, `customer-list` is the reference), and each action then wants `$event.stopPropagation()` or
+  editing also navigates.
 - **`tender-{gold|silver|cash|card|transfer}`** — what a POS line is made of, never how it is going.
   Its green and blue are deliberately not `accent-success` / `accent-info`; a banknote is not a success.
   It is the only thing separating "Gram Altın" from "Gram Gümüş", which share a glyph on purpose.
