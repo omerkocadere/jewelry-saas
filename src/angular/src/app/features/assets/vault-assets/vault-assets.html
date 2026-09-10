@@ -8,68 +8,32 @@
     </div>
 
     @if (isEmpty()) {
-      <p class="text-muted-color text-sm">{{ t('assets.noVault') }}</p>
+      <app-empty-state [message]="t('assets.noVault')" />
     } @else {
       <!-- The metal, in each valuable's own unit with its fine content beside it. -->
-      @if (vault().rows.length > 0) {
+      @if (held().length > 0) {
         <ul class="flex flex-col gap-2">
-          @for (row of vault().rows; track row.asset.assetKey) {
-            <li class="flex items-start justify-between gap-3">
-              <span class="flex min-w-0 items-center gap-2">
-                <i
-                  class="pi {{ icon(row.asset.kind) }} {{ tone(row.asset.kind) }} shrink-0"
-                  aria-hidden="true"
-                ></i>
-                <span class="min-w-0">
-                  <span class="block truncate text-sm">{{ namer.label(row.asset) }}</span>
-                  <span class="text-muted-color block text-sm tabular-nums">
-                    {{ namer.quantity(row.asset, row.quantity) }}
-                  </span>
-                </span>
-              </span>
-
-              <!-- Silver holds no fine gold and gold no fine silver, so each row prints the one figure
-                   it has. A nought under the other heading would read as worthless rather than as
-                   metal this column does not measure. -->
-              <span class="shrink-0 text-sm font-medium tabular-nums">
-                @if (row.pureGoldGrams !== 0) {
-                  {{ row.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
-                } @else if (row.pureSilverGrams !== 0) {
-                  {{ row.pureSilverGrams | fineGram }} {{ t('common.gramUnit') }}
-                }
-              </span>
-            </li>
+          @for (row of held(); track row.key) {
+            <ng-container
+              [ngTemplateOutlet]="assetRow"
+              [ngTemplateOutletContext]="{ $implicit: row }"
+            />
           }
         </ul>
       }
 
       <!-- Metal that left one drawer and has not been accepted into the next. Absent entirely on the
            ordinary day, which is most of them. -->
-      @if (hasInTransit()) {
+      @if (inTransit().length > 0) {
         <div class="border-surface flex flex-col gap-2 border-t pt-3">
           <h3 class="text-muted-color text-sm font-medium">{{ t('assets.inTransit') }}</h3>
 
           <ul class="flex flex-col gap-2">
-            @for (row of vault().inTransit; track row.asset.assetKey) {
-              <li class="flex items-start justify-between gap-3">
-                <span class="flex min-w-0 items-center gap-2">
-                  <i class="pi pi-arrows-h text-muted-color shrink-0" aria-hidden="true"></i>
-                  <span class="min-w-0">
-                    <span class="block truncate text-sm">{{ namer.label(row.asset) }}</span>
-                    <span class="text-muted-color block text-sm tabular-nums">
-                      {{ namer.quantity(row.asset, row.quantity) }}
-                    </span>
-                  </span>
-                </span>
-
-                <span class="shrink-0 text-sm font-medium tabular-nums">
-                  @if (row.pureGoldGrams !== 0) {
-                    {{ row.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
-                  } @else if (row.pureSilverGrams !== 0) {
-                    {{ row.pureSilverGrams | fineGram }} {{ t('common.gramUnit') }}
-                  }
-                </span>
-              </li>
+            @for (row of inTransit(); track row.key) {
+              <ng-container
+                [ngTemplateOutlet]="assetRow"
+                [ngTemplateOutletContext]="{ $implicit: row }"
+              />
             }
           </ul>
         </div>
@@ -95,3 +59,23 @@
     }
   </div>
 </p-card>
+
+<!-- One line, drawn for a drawer row and for an envelope alike: they differ by a glyph, and a second
+     copy is how one of them quietly stops printing its fine figure. -->
+<ng-template #assetRow let-row>
+  <li class="flex items-start justify-between gap-3">
+    <span class="flex min-w-0 items-center gap-2">
+      <i class="pi {{ row.icon }} {{ row.tone }} shrink-0" aria-hidden="true"></i>
+      <span class="min-w-0">
+        <span class="block truncate text-sm">{{ row.label }}</span>
+        <span class="text-muted-color block text-sm tabular-nums">{{ row.quantity }}</span>
+      </span>
+    </span>
+
+    <span class="shrink-0 text-sm font-medium tabular-nums">
+      @if (row.fine) {
+        {{ row.fine.value | fineGram }} {{ t(row.fine.unitKey) }}
+      }
+    </span>
+  </li>
+</ng-template>

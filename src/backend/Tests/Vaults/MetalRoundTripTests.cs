@@ -60,9 +60,7 @@ public class MetalRoundTripTests
             DateTimeOffset.UnixEpoch,
             VaultMovementType.SaleTender,
             VaultSourceKind.Manual,
-            null,
             Grams,
-            costBasisPureGold,
             costBasisPureGold
         );
 
@@ -71,10 +69,8 @@ public class MetalRoundTripTests
             DateTimeOffset.UnixEpoch.AddDays(90),
             VaultMovementType.SaleItemOut,
             VaultSourceKind.Manual,
-            null,
             -Grams,
-            null,
-            fetchedPureGold
+            null
         );
 
         // The gain belongs to the movement that earned it, so it is asked of the step rather than

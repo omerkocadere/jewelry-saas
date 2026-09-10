@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { CLOSE_BUTTON_PROPS, DrawerScrollBlocker, injectModalHistory } from '@core/ui';
 import { ButtonDirective } from 'primeng/button';
@@ -37,7 +37,6 @@ import { DrawerModule } from 'primeng/drawer';
   selector: 'app-guide-drawer',
   imports: [ButtonDirective, DrawerModule, DrawerScrollBlocker],
   templateUrl: './guide-drawer.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GuideDrawer {
   protected readonly t = injectT();

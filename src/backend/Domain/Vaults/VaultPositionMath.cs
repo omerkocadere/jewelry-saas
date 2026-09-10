@@ -242,11 +242,13 @@ public static class VaultPositionMath
             if (asset.Currency?.ToDisplayCurrency() is not { } cash)
                 return null;
 
-            return conversions.GetValueOrDefault(cash) is { } factor ? Round(quantity * factor / goldRate) : null;
+            return conversions.GetValueOrDefault(cash) is { } factor
+                ? ValuationMath.RoundFineGrams(quantity * factor / goldRate)
+                : null;
         }
 
         if (PureMetal.GoldOf(asset, quantity, coins) is var gold and > 0m)
-            return Round(gold);
+            return ValuationMath.RoundFineGrams(gold);
 
         // Silver is real metal on a different scale, and only its own gram rate brings it onto this
         // one. Without that rate the row keeps its quantity and loses its valuation.
@@ -255,34 +257,28 @@ public static class VaultPositionMath
         if (silver <= 0m)
             return 0m;
 
-        return silverGramRate is { } silverRate and > 0m ? Round(silver * silverRate / goldRate) : null;
+        return silverGramRate is { } silverRate and > 0m
+            ? ValuationMath.RoundFineGrams(silver * silverRate / goldRate)
+            : null;
     }
-
-    /// <summary>
-    /// The module's fine-gram precision, applied once at the edge.
-    /// </summary>
-    /// <remarks>
-    /// Public because a position's cost and realised figures are rounded by the handler that reports
-    /// them, and a second spelling of "three decimals, away from zero" beside this one is how the two
-    /// halves of a row come to disagree about the same gram.
-    /// </remarks>
-    public static decimal Round(decimal value) => Math.Round(value, 3, MidpointRounding.AwayFromZero);
 
 }
 
 /// <summary>One movement, reduced to what a replay needs of it.</summary>
 /// <param name="Quantity">Signed, as the drawer records it: positive means the drawer holds more.</param>
 /// <param name="CostBasisPureGold">What it cost coming in. Ignored on the way out.</param>
-/// <param name="PureGoldValue">What it fetched going out. Ignored on the way in.</param>
+/// <remarks>
+/// Exactly what the replay reads, and nothing else. What a movement fetched going out is not on it:
+/// the gain is asked of the step, which knows what the drawer was relieved of, so carrying the figure
+/// here would be a second answer to a question <see cref="VaultPositionMath.Apply"/> already answers.
+/// </remarks>
 public readonly record struct PositionEntry(
     int Id,
     DateTimeOffset OccurredAt,
     VaultMovementType MovementType,
     VaultSourceKind SourceKind,
-    int? SourceId,
     decimal Quantity,
-    decimal? CostBasisPureGold,
-    decimal? PureGoldValue
+    decimal? CostBasisPureGold
 );
 
 /// <summary>A position after one movement, and what that movement took out of it.</summary>

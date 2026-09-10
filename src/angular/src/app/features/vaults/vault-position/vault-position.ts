@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import type {
   DisplayCurrency,
@@ -25,12 +25,6 @@ import { VaultCostResetDialog } from '../vault-cost-reset-dialog/vault-cost-rese
  * <p>The currency travels with the figure because it is not always the shop's: a cash row is quoted
  * in the money that is in the drawer.</p>
  */
-/** A row label and the `?` behind it, chosen by what the row holds. */
-interface LabelledHelp {
-  readonly label: string;
-  readonly help: string;
-}
-
 interface UnitCostView {
   readonly label: string;
   readonly help: string;
@@ -77,7 +71,6 @@ interface UnitCostView {
     Card,
   ],
   templateUrl: './vault-position.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VaultPosition {
   /** Positive is better — the ordinary rule, and the inverse of a balance's colouring. */
@@ -138,12 +131,9 @@ export class VaultPosition {
       row,
       label: this.label(row),
       quantity: this.quantity(row),
-      costHelp: this.costHelp(row),
-      market: this.market(row),
-      pending: this.pending(row),
       unitCost: this.unitCost(row),
-      updateLabel: this.updateLabel(row),
       warnings: this.warnings(row),
+      ...this.wordingFor(row),
     })),
   );
 
@@ -169,53 +159,53 @@ export class VaultPosition {
   }
 
   /**
-   * The help behind a row's cost line.
+   * Every word that differs between a drawer of money and a drawer of metal, in one place.
    *
-   * <p>Money is the one kind whose cost needs explaining before it can be read: a drawer of lira has
-   * no purchase price, it has a rate it came in at, and a jeweler reading "Maliyet 6,000 HAS" over
-   * 92.000 ₺ is owed the sentence that says why money is on this screen at all.</p>
-   */
-  private costHelp(row: VaultPositionRowDto): string {
-    return row.kind === 'Cash' ? 'vaultPosition.help.cashCost' : 'vaultPosition.help.cost';
-  }
-
-  /**
-   * What the row's second figure is called.
+   * <p><b>Four methods each asked `kind === 'Cash'` and answered a different half.</b> A row is all
+   * cash or all metal — it cannot be half — so the question is asked once per row and the answers
+   * travel together. A fifth cash-specific wording is now an entry in this table rather than a fifth
+   * ternary nothing holds in step with the other four.</p>
    *
-   * <p><b>"Bugünkü değeri" was wrong on metal and it was the label that misled hardest.</b> Ten grams
-   * of 24K hold 9,950 has and no jeweler is paid 9,950 for them — a toptancı takes their cut. The
-   * figure is the metal <i>inside</i>, which is a fact about the alloy and does not move when gold
-   * does. Money is the opposite: ₺32.000 really is worth whatever it buys today, and that changes
-   * every hour. One label could not be true of both, so there are two.</p>
+   * <p>Why each pair differs is worth reading:</p>
+   * <ul>
+   * <li><b>cost</b> — money is the one kind whose cost needs explaining before it can be read: a
+   * drawer of lira has no purchase price, it has a rate it came in at, and a jeweler reading
+   * "Maliyet 6,000 HAS" over 92.000 ₺ is owed the sentence that says why money is on this screen at
+   * all.</li>
+   * <li><b>market</b> — "Bugünkü değeri" was wrong on metal and it was the label that misled
+   * hardest. Ten grams of 24K hold 9,950 has and no jeweler is paid 9,950 for them; a toptancı takes
+   * their cut. The figure is the metal <i>inside</i>, a fact about the alloy that does not move when
+   * gold does. Money is the opposite: ₺32.000 really is worth whatever it buys today.</li>
+   * <li><b>pending</b> — "Gerçekleşmemiş" is an accountant's word and nobody at a counter says it.
+   * On metal the plain question is "bugün satsam ne kazanırım"; on money there is no selling, only a
+   * rate that moved under it, which the trade already calls kur farkı.</li>
+   * <li><b>update</b> — cash is not held at a cost, it is held at a rate. A button reading "maliyeti
+   * güncelle" over a drawer of money asks a question the trade has no answer to.</li>
+   * </ul>
    */
-  private market(row: VaultPositionRowDto): LabelledHelp {
+  private wordingFor(row: VaultPositionRowDto) {
     return row.kind === 'Cash'
-      ? { label: this.t('vaultPosition.marketCash'), help: 'vaultPosition.help.marketCash' }
-      : { label: this.t('vaultPosition.market'), help: 'vaultPosition.help.market' };
-  }
-
-  /**
-   * What the row's bottom line is called — the part not yet earned.
-   *
-   * <p>"Gerçekleşmemiş" is an accountant's word and nobody at a counter says it. On metal the plain
-   * question is "bugün satsam ne kazanırım"; on money there is no selling, only a rate that moved
-   * under it, which the trade already calls kur farkı.</p>
-   */
-  private pending(row: VaultPositionRowDto): LabelledHelp {
-    return row.kind === 'Cash'
-      ? { label: this.t('vaultPosition.unrealizedCash'), help: 'vaultPosition.help.unrealizedCash' }
-      : { label: this.t('vaultPosition.unrealized'), help: 'vaultPosition.help.unrealized' };
-  }
-
-  /**
-   * What the button on the card offers to change.
-   *
-   * <p>Cash is not held at a cost, it is held at a rate: "the lira in this drawer came in at 7.000 a
-   * gram". A button reading "maliyeti güncelle" over a drawer of money asks a question the trade has
-   * no answer to, and the dialog it opens already asks the right one.</p>
-   */
-  private updateLabel(row: VaultPositionRowDto): string {
-    return this.t(row.kind === 'Cash' ? 'vaultPosition.updateRate' : 'vaultPosition.updateCost');
+      ? {
+          costHelp: 'vaultPosition.help.cashCost',
+          market: {
+            label: this.t('vaultPosition.marketCash'),
+            help: 'vaultPosition.help.marketCash',
+          },
+          pending: {
+            label: this.t('vaultPosition.unrealizedCash'),
+            help: 'vaultPosition.help.unrealizedCash',
+          },
+          updateLabel: this.t('vaultPosition.updateRate'),
+        }
+      : {
+          costHelp: 'vaultPosition.help.cost',
+          market: { label: this.t('vaultPosition.market'), help: 'vaultPosition.help.market' },
+          pending: {
+            label: this.t('vaultPosition.unrealized'),
+            help: 'vaultPosition.help.unrealized',
+          },
+          updateLabel: this.t('vaultPosition.updateCost'),
+        };
   }
 
   /**

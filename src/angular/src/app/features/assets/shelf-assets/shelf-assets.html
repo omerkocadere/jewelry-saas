@@ -8,7 +8,7 @@
     </div>
 
     @if (isEmpty()) {
-      <p class="text-muted-color text-sm">{{ t('assets.noShelf') }}</p>
+      <app-empty-state [message]="t('assets.noShelf')" />
     } @else if (shelf().rows.length > 0) {
       <ul class="flex flex-col gap-2">
         @for (row of shelf().rows; track row.metal + row.purity) {

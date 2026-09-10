@@ -1,7 +1,6 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import {
   booleanAttribute,
-  ChangeDetectionStrategy,
   Component,
   computed,
   contentChild,
@@ -32,7 +31,6 @@ const ACTIONS_BASE = 'flex flex-wrap items-center gap-2 w-full mt-2';
   selector: 'app-page-header',
   imports: [NgTemplateOutlet, ButtonDirective, RouterLink],
   templateUrl: './page-header.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PageHeader {
   private readonly router = inject(Router);

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import type { GetProfitReportParams, GetSummaryParams } from '@core/api/models';
@@ -21,7 +21,7 @@ import { Skeleton } from 'primeng/skeleton';
 import { EarningsPanel } from './earnings-panel/earnings-panel';
 import { GoodsFlow } from './goods-flow/goods-flow';
 import { MoneyFlow } from './money-flow/money-flow';
-import { rangeOf, type DatePreset } from '../shared/date-presets';
+import { datePresetOptions, rangeOf, type DatePreset } from '../shared/date-presets';
 
 /**
  * ⭐ "Bugün ne aldık, ne verdik, ne kazandık" — closing time, on one screen.
@@ -65,7 +65,6 @@ import { rangeOf, type DatePreset } from '../shared/date-presets';
     Skeleton,
   ],
   templateUrl: './day-summary.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DaySummary {
   private readonly sales = inject(SalesService);
@@ -117,10 +116,7 @@ export class DaySummary {
   protected readonly filterForm = form(this.criteria);
 
   protected readonly periods = computed(() =>
-    (['today', 'week', 'month', 'custom'] as const).map((value) => ({
-      value,
-      label: this.t(`datePreset.${value}`),
-    })),
+    datePresetOptions(['today', 'week', 'month', 'custom'] as const, this.t),
   );
 
   /**

@@ -73,6 +73,12 @@ internal static class VaultTransferPosting
         // every item below. Left out, each distinct valuable on the transfer costs its own round trip
         // while the transaction holds locks the other leg is waiting on.
         await context.VaultBalances.Where(b => b.VaultId == vaultId).LoadAsync(cancellationToken);
+        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
+        // reads Local first, so without this each distinct valuable costs a second seek of its own —
+        // the one table the preloads had been leaving out. One row per valuable per tenant, so the
+        // whole set is a few dozen rows.
+        await context.VaultAssetPositions.LoadAsync(cancellationToken);
+
 
         foreach (var item in transfer.Items)
         {

@@ -52,17 +52,14 @@ internal static class VaultSummaryMapper
         var holdings = VaultHoldings.Of(held, coins);
 
         var rows = held.Where(b => b.Kind != ValuableKind.Cash)
-            .Select(b =>
-            {
-                var fine = VaultHoldings.Of([b], coins);
-
-                return new VaultBalanceDto(
-                    ValuableRefDto.From(b.Asset),
-                    b.Quantity,
-                    fine.PureGoldGrams,
-                    fine.PureSilverGrams
-                );
-            })
+            .Select(b => new VaultBalanceDto(
+                ValuableRefDto.From(b.Asset),
+                b.Quantity,
+                // One row's own metal, asked of PureMetal directly — see GetVaultAssetsQuery. A fold
+                // over a single balance allocates a dictionary per row to add one number to zero.
+                PureMetal.GoldOf(b.Asset, b.Quantity, coins),
+                PureMetal.SilverOf(b.Asset, b.Quantity)
+            ))
             .OrderBy(b => b.Asset.Kind)
             .ThenBy(b => b.Asset.AssetKey)
             .ToList();

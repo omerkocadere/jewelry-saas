@@ -70,10 +70,10 @@ internal sealed class GetAssetsQueryHandler(
             .WhereIf(scope, v => v.StoreId == scope!.Value)
             .Select(v => v.Id);
 
-        var balances = await context
-            .VaultBalances.AsNoTracking()
-            .Where(b => reachableVaults.Contains(b.VaultId))
-            .ToListAsync(cancellationToken);
+        var balances = await VaultLedgerReads.RowsAsync(
+            context.VaultBalances.AsNoTracking().Where(b => reachableVaults.Contains(b.VaultId)),
+            cancellationToken
+        );
 
         // The bank accounts, read apart and narrowed by nothing but reach. An account stands in no
         // branch, so the store filter above would drop it and a seller's assignments never name one —
@@ -88,15 +88,15 @@ internal sealed class GetAssetsQueryHandler(
             .Vaults.AsNoTracking()
             .Accessible(currentUser)
             .BankAccounts()
-            .Select(v => new BankAccountRow(v.Id, v.Name, v.Currency))
+            .Select(v => new BankAccountRow(v.Id, v.Name, v.Currency!.Value))
             .ToListAsync(cancellationToken);
 
         var bankVaultIds = bankAccounts.Select(a => a.VaultId).ToList();
 
-        var bankBalances = await context
-            .VaultBalances.AsNoTracking()
-            .Where(b => bankVaultIds.Contains(b.VaultId))
-            .ToListAsync(cancellationToken);
+        var bankBalances = await VaultLedgerReads.RowsAsync(
+            context.VaultBalances.AsNoTracking().Where(b => bankVaultIds.Contains(b.VaultId)),
+            cancellationToken
+        );
 
         // Metal that left a drawer and has not been accepted into the next. It is in neither drawer's
         // balances and it is still the shop's — a transfer is an envelope somebody is carrying across
@@ -107,70 +107,78 @@ internal sealed class GetAssetsQueryHandler(
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe.
         var coins = await coinCatalog.AllAsync(cancellationToken);
 
-        var stock = context
-            .Products.AsNoTracking()
-            .Where(p => p.State == ProductState.Active)
-            .WhereIf(!shelfVisible, _ => false)
-            .WhereIf(scope, p => p.StoreId == scope!.Value);
+        // Nothing to show and nothing to ask for. A predicate that can never hold would still cost the
+        // round trip; `shelfVisible` is a branch, so it reads as the condition it is.
+        List<ShelfGroup> shelf = [];
+        List<FixedCostGroup> fixedStock = [];
+        var incomplete = 0;
 
-        // One pass over the shelves, not three. Every figure the shelf half prints is an aggregate over
-        // the same rows, and this screen is deliberately uncached (see AssetsDto), so each extra scan of
-        // every active product would be paid on every open.
-        //
-        // Grouped in SQL and multiplied in memory: the fineness table is a dictionary EF cannot
-        // translate. Same split, same reason, as GetTenantReportQuery.
-        //
-        // `FixedCostCurrency` joins the key because two currencies' costs do not add. It is null for
-        // every gram-based piece, so it cannot split a hallmark — and the hallmark groups are folded
-        // again in memory anyway, so a stray value could not put one hallmark on two rows.
-        var groups = await stock
-            .GroupBy(p => new
-            {
-                p.MetalType,
-                p.Purity,
-                p.FixedCostCurrency,
-            })
-            .Select(g => new
-            {
-                g.Key.MetalType,
-                g.Key.Purity,
-                g.Key.FixedCostCurrency,
-                Total = g.Count(),
-                // MetalType and Purity are the grouping key, so inside a group only the weight varies —
-                // which is what keeps these predicates to one term each rather than repeating the whole
-                // "is this weighable" test in four separate aggregates.
-                Weighed = g.Count(p => p.NetWeight != null),
-                NetWeightGrams = g.Sum(p => p.NetWeight ?? 0m),
-                FixedCount = g.Count(p => p.PricingMode == PricingMode.FixedCost && p.NetWeight == null),
-                FixedCost = g.Sum(p =>
-                    p.PricingMode == PricingMode.FixedCost && p.NetWeight == null ? (p.FixedCost ?? 0m) : 0m
-                ),
-            })
-            .ToListAsync(cancellationToken);
+        if (shelfVisible)
+        {
+            var stock = context
+                .Products.AsNoTracking()
+                .Where(p => p.State == ProductState.Active)
+                .WhereIf(scope, p => p.StoreId == scope!.Value);
 
-        // ── Three buckets, disjoint and exhaustive ───────────────────────────
-        // Weighable:  a metal, a hallmark and a weight, so it becomes has and joins the totals.
-        // Fixed:      priced by the piece — a watch. Holds no metal by definition of the mode, and is
-        //             stock the shop owns rather than something missing from a figure.
-        // Incomplete: the remainder. A gram-based piece with no ayar or no gram on file: real metal the
-        //             totals are short by, and the only one of the three that is a fault to go and fix.
-        var hallmarked = groups.Where(g => g.MetalType is not null && g.Purity is not null && g.Weighed > 0);
+            // One pass over the shelves, not three. Every figure the shelf half prints is an aggregate over
+            // the same rows, and this screen is deliberately uncached (see AssetsDto), so each extra scan of
+            // every active product would be paid on every open.
+            //
+            // Grouped in SQL and multiplied in memory: the fineness table is a dictionary EF cannot
+            // translate. Same split, same reason, as GetTenantReportQuery.
+            //
+            // `FixedCostCurrency` joins the key because two currencies' costs do not add. It is null for
+            // every gram-based piece, so it cannot split a hallmark — and the hallmark groups are folded
+            // again in memory anyway, so a stray value could not put one hallmark on two rows.
+            var groups = await stock
+                .GroupBy(p => new
+                {
+                    p.MetalType,
+                    p.Purity,
+                    p.FixedCostCurrency,
+                })
+                .Select(g => new
+                {
+                    g.Key.MetalType,
+                    g.Key.Purity,
+                    g.Key.FixedCostCurrency,
+                    Total = g.Count(),
+                    // MetalType and Purity are the grouping key, so inside a group only the weight varies —
+                    // which is what keeps these predicates to one term each rather than repeating the whole
+                    // "is this weighable" test in four separate aggregates.
+                    Weighed = g.Count(p => p.NetWeight != null),
+                    NetWeightGrams = g.Sum(p => p.NetWeight ?? 0m),
+                    FixedCount = g.Count(p => p.PricingMode == PricingMode.FixedCost && p.NetWeight == null),
+                    FixedCost = g.Sum(p =>
+                        p.PricingMode == PricingMode.FixedCost && p.NetWeight == null ? (p.FixedCost ?? 0m) : 0m
+                    ),
+                })
+                .ToListAsync(cancellationToken);
 
-        var shelf = hallmarked
-            .GroupBy(g => new { Metal = g.MetalType!.Value, Purity = g.Purity!.Value })
-            .Select(g => new ShelfGroup(g.Key.Metal, g.Key.Purity, g.Sum(x => x.Weighed), g.Sum(x => x.NetWeightGrams)))
-            .ToList();
+            // ── Three buckets, disjoint and exhaustive ───────────────────────────
+            // Weighable:  a metal, a hallmark and a weight, so it becomes has and joins the totals.
+            // Fixed:      priced by the piece — a watch. Holds no metal by definition of the mode, and is
+            //             stock the shop owns rather than something missing from a figure.
+            // Incomplete: the remainder. A gram-based piece with no ayar or no gram on file: real metal the
+            //             totals are short by, and the only one of the three that is a fault to go and fix.
+            var hallmarked = groups.Where(g => g.MetalType is not null && g.Purity is not null && g.Weighed > 0);
 
-        List<FixedCostGroup> fixedStock =
-        [
-            .. groups
-                .Where(g => g.FixedCostCurrency is not null && g.FixedCount > 0)
-                .GroupBy(g => g.FixedCostCurrency!.Value)
-                .Select(g => new FixedCostGroup(g.Key, g.Sum(x => x.FixedCount), g.Sum(x => x.FixedCost))),
-        ];
+            shelf = hallmarked
+                .GroupBy(g => new { Metal = g.MetalType!.Value, Purity = g.Purity!.Value })
+                .Select(g => new ShelfGroup(g.Key.Metal, g.Key.Purity, g.Sum(x => x.Weighed), g.Sum(x => x.NetWeightGrams)))
+                .ToList();
 
-        var incomplete =
-            groups.Sum(g => g.Total) - shelf.Sum(g => g.ProductCount) - fixedStock.Sum(g => g.ProductCount);
+            fixedStock =
+            [
+                .. groups
+                    .Where(g => g.FixedCostCurrency is not null && g.FixedCount > 0)
+                    .GroupBy(g => g.FixedCostCurrency!.Value)
+                    .Select(g => new FixedCostGroup(g.Key, g.Sum(x => x.FixedCount), g.Sum(x => x.FixedCost))),
+            ];
+
+            incomplete =
+                groups.Sum(g => g.Total) - shelf.Sum(g => g.ProductCount) - fixedStock.Sum(g => g.ProductCount);
+        }
 
         return Result.Success(
             AssetFold.Of(

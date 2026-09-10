@@ -278,10 +278,6 @@ internal sealed class GetProfitReportQueryHandler(
     }
 
     /// <remarks>
-    /// The label is left empty and the id travels alone: the client already holds the store list, and
-    /// a name resolved here would be a second copy that goes stale the day a branch is renamed.
-    /// </remarks>
-    /// <remarks>
     /// <para>Grouped on the four ledger columns rather than on <c>AssetKey</c>, so the client gets the
     /// same shape it names every other valuable by.</para>
     ///

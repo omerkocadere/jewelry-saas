@@ -165,6 +165,11 @@ export interface MovementRowContext {
  * <p>Not sorted by time — lines carry none of their own; the document's order is the only order
  * there is.</p>
  */
+/** Whether this line is a piece off the shelf rather than something weighed at the counter. */
+function isBarcoded(item: SaleItemDto): boolean {
+  return item.productId != null;
+}
+
 export function toMovementRows(
   sale: SaleDocumentDto,
   side: MovementDirection,
@@ -180,7 +185,7 @@ function itemRow(
   currency: DisplayCurrency,
   context: MovementRowContext,
 ): MovementRow {
-  const isProduct = item.productId !== null && item.productId !== undefined;
+  const isProduct = isBarcoded(item);
 
   return {
     id: `i${item.id}`,
@@ -260,7 +265,7 @@ function itemBasis(item: SaleItemDto, context: MovementRowContext): MovementBasi
   // *selling* board — a plan, not a cost. A drawer line is measured against what the drawer paid for
   // it now, so both rungs are costs and both may say so. The two still explain themselves
   // differently, which is what the `?` behind each is for.
-  const isProduct = item.productId !== null && item.productId !== undefined;
+  const isProduct = isBarcoded(item);
 
   return [
     {
@@ -410,7 +415,13 @@ function tenderBasis(
   // Pozisyonu, beside the cost it is measured against.
   return [
     ...(standard !== null
-      ? [{ label: context.t('sale.basis.book'), value: has(standard, context), help: 'sale.help.basisBook' }]
+      ? [
+          {
+            label: context.t('sale.basis.book'),
+            value: has(standard, context),
+            help: 'sale.help.basisBook',
+          },
+        ]
       : []),
     { label: context.t('sale.basis.paid'), value: has(paid, context), help: 'sale.help.basisPaid' },
   ];

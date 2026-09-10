@@ -47,22 +47,18 @@ public class MoneyConservationTests
             DateTimeOffset.UnixEpoch.AddMinutes(id),
             VaultMovementType.SaleTender,
             VaultSourceKind.Manual,
-            null,
             quantity,
-            cost,
             cost
         );
 
-    private static PositionEntry Out(int id, decimal quantity, decimal fetched) =>
+    private static PositionEntry Out(int id, decimal quantity) =>
         new(
             id,
             DateTimeOffset.UnixEpoch.AddMinutes(id),
             VaultMovementType.SaleItemOut,
             VaultSourceKind.Manual,
-            null,
             -quantity,
-            null,
-            fetched
+            null
         );
 
     private static PositionEntry TransferOut(int id, decimal quantity) =>
@@ -71,9 +67,7 @@ public class MoneyConservationTests
             DateTimeOffset.UnixEpoch.AddMinutes(id),
             VaultMovementType.TransferOut,
             VaultSourceKind.VaultTransfer,
-            null,
             -quantity,
-            null,
             null
         );
 
@@ -83,9 +77,7 @@ public class MoneyConservationTests
             DateTimeOffset.UnixEpoch.AddMinutes(id),
             VaultMovementType.TransferIn,
             VaultSourceKind.VaultTransfer,
-            null,
             quantity,
-            null,
             null
         );
 
@@ -140,7 +132,7 @@ public class MoneyConservationTests
             // Never more than is there: a drawer that cannot go negative is the shape being modelled.
             var leaving = Math.Min(rng.Next(1, 50_000), position.Quantity);
             var fetched = leaving * WorthPerLira;
-            var payout = VaultPositionMath.Apply(position, Out(++id, leaving, fetched));
+            var payout = VaultPositionMath.Apply(position, Out(++id, leaving));
 
             earned += fetched - payout.RelievedPureGold!.Value;
             position = payout.Position;
@@ -200,14 +192,14 @@ public class MoneyConservationTests
             var entry =
                 held <= 0m || rng.Next(2) == 0
                     ? In(++id, rng.Next(1, 50_000), 0m)
-                    : Out(++id, Math.Min(rng.Next(1, 50_000), held), 0m);
+                    : Out(++id, Math.Min(rng.Next(1, 50_000), held));
 
             // The arriving legs are priced at today's rate; the figure matters only in that both
             // replays see the same one.
             if (entry.Quantity > 0m)
                 entry = In(entry.Id, entry.Quantity, entry.Quantity * WorthPerLira);
             else
-                entry = Out(entry.Id, -entry.Quantity, -entry.Quantity * WorthPerLira);
+                entry = Out(entry.Id, -entry.Quantity);
 
             held += entry.Quantity;
             trade.Add(entry);
@@ -263,7 +255,7 @@ public class MoneyConservationTests
             }
 
             var leaving = Math.Min(rng.Next(1, 50_000), held);
-            entries.Add(Out(++id, leaving, leaving * WorthPerLira));
+            entries.Add(Out(++id, leaving));
             held -= leaving;
         }
 

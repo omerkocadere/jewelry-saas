@@ -1,6 +1,6 @@
 import { inject, LOCALE_ID, Pipe, type PipeTransform } from '@angular/core';
 import type { DisplayCurrency, SettlementUnit } from '@core/api/models';
-import { formatFineGrams, formatGrams, formatMoney, isFiniteAmount, isMetalUnit } from './money';
+import { formatFineGrams, formatGrams, formatSettlement, isFiniteAmount } from './money';
 
 /**
  * The template bindings over `money.ts`. Three, because they answer three different questions:
@@ -47,12 +47,7 @@ export class SettlementPipe implements PipeTransform {
   ): string {
     if (!isFiniteAmount(value)) return '';
 
-    const amount = absolute ? Math.abs(value) : value;
-    const denomination = unit ?? 'TRY';
-
-    return isMetalUnit(denomination)
-      ? `${formatGrams(amount, this.locale)} gr`
-      : formatMoney(amount, this.locale, denomination);
+    return formatSettlement(absolute ? Math.abs(value) : value, this.locale, unit);
   }
 }
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import type { DisplayCurrency } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { FineGramPipe, SettlementPipe } from '@shared/money';
@@ -24,7 +24,6 @@ import { Explain } from '@shared/ui';
   selector: 'app-product-has-figures',
   imports: [Explain, FineGramPipe, SettlementPipe],
   templateUrl: './product-has-figures.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductHasFigures {
   protected readonly t = injectT();

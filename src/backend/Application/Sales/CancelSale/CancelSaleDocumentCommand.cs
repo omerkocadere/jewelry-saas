@@ -122,6 +122,12 @@ internal sealed class CancelSaleDocumentCommandHandler(
         // wherever it actually went, which is what these rows record.
         var vaultIds = originals.Select(m => m.VaultId).Distinct().ToList();
         await context.VaultBalances.Where(b => vaultIds.Contains(b.VaultId)).LoadAsync(ct);
+        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
+        // reads Local first, so without this each distinct valuable costs a second seek of its own —
+        // the one table the preloads had been leaving out. One row per valuable per tenant, so the
+        // whole set is a few dozen rows.
+        await context.VaultAssetPositions.LoadAsync(ct);
+
 
         foreach (var original in originals)
         {

@@ -60,17 +60,46 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
     /// </remarks>
     private readonly Dictionary<ValuableRef, decimal?> _carrying = [];
 
-    /// <returns>
-    /// <see cref="VaultErrors.InsufficientQuantity"/> when the drawer does not hold enough to take
-    /// the movement out. A state conflict, not a validation failure: the request was well formed and
-    /// would have worked a minute ago.
-    /// </returns>
-    /// <param name="basis">
-    /// How to value this movement — see <see cref="MovementBasis"/>. Required rather than defaulted:
-    /// the seal cannot be recovered afterwards, and a caller that has a book value or an original to
-    /// carry has to say so at the moment it knows. <c>MovementBasis.Market</c> is the ordinary answer
-    /// and says out loud that today's rate is meant.
-    /// </param>
+    /// <summary>
+    /// What the shop holds of every valuable, read once for this unit of work.
+    /// </summary>
+    /// <remarks>
+    /// Decimals rather than rows, for the reason <see cref="_carrying"/> gives: a replay clears the
+    /// change tracker, and a number cannot detach.
+    /// </remarks>
+    private Dictionary<ValuableRef, decimal>? _held;
+
+    /// <summary>The vaults this unit of work has posted into, so the kind rule costs no extra read.</summary>
+    /// <remarks>
+    /// Entities rather than decimals, unlike the two caches above — and safe where those are not,
+    /// because this one is only ever <i>read</i>. A replay's <c>ChangeTracker.Clear</c> would leave a
+    /// detached vault here, and a detached entity answers reads normally; what it cannot do is
+    /// persist, which nothing asks of it. Cleared alongside, so the next attempt re-reads anyway.
+    /// </remarks>
+    private readonly Dictionary<int, Vault?> _vaults = [];
+
+    /// <summary>
+    /// The vault a movement is going into, or <c>null</c> when the tenant has no such vault.
+    /// </summary>
+    /// <remarks>
+    /// <c>Local</c> first, like every other lookup here: every caller has already loaded the vault it
+    /// is writing to — through <c>VaultAccess.FindWritableAsync</c>, a settlement-account dictionary,
+    /// or a transfer's two ends — so in practice this issues no query at all.
+    /// </remarks>
+    private async Task<Vault?> VaultOfAsync(int vaultId, CancellationToken cancellationToken)
+    {
+        if (_vaults.TryGetValue(vaultId, out var cached))
+            return cached;
+
+        var vault =
+            context.Vaults.Local.FirstOrDefault(v => v.Id == vaultId)
+            ?? await context.Vaults.FirstOrDefaultAsync(v => v.Id == vaultId, cancellationToken);
+
+        _vaults[vaultId] = vault;
+
+        return vault;
+    }
+
     /// <summary>
     /// What one unit of <paramref name="asset"/> is held at, in grams of fine gold.
     /// </summary>
@@ -100,24 +129,37 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
     }
 
     /// <summary>
-    /// What the drawers actually hold of one valuable, summed across every one of them.
+    /// What the shop actually holds of one valuable — <see cref="VaultLedgerReads.HeldAsync"/>.
     /// </summary>
     /// <remarks>
-    /// The position is checked against this rather than trusted over it — <c>VaultBalance</c> is the
-    /// authority on what is in a çekmece, and a cost that covers less than the metal present is not a
-    /// rough average but a figure about nothing.
+    /// <para>The position is checked against this rather than trusted over it — <c>VaultBalance</c> is
+    /// the authority on what is in a çekmece, and a cost that covers less than the metal present is
+    /// not a rough average but a figure about nothing.</para>
+    ///
+    /// <para><b>Every valuable in one read, on the first ask.</b> Per-asset it was a tenant-wide
+    /// aggregate each time — a three-line fiş, three scans of every drawer's row. Reading the set once
+    /// also states the invariant this class already keeps for <see cref="_carrying"/>: a fiş is one
+    /// moment, so its lines are measured against one picture of the shop rather than several.</para>
     /// </remarks>
-    private async Task<decimal> LedgerQuantityAsync(ValuableRef asset, CancellationToken cancellationToken) =>
-        await context
-            .VaultBalances.AsNoTracking()
-            .Where(b =>
-                b.Kind == asset.Kind
-                && b.Currency == asset.Currency
-                && b.Purity == asset.Purity
-                && b.GoldCoinId == asset.GoldCoinId
-            )
-            .SumAsync(b => b.Quantity, cancellationToken);
+    private async Task<decimal> LedgerQuantityAsync(ValuableRef asset, CancellationToken cancellationToken)
+    {
+        _held ??= await VaultLedgerReads.HeldAsync(context, cancellationToken);
 
+        return _held.GetValueOrDefault(asset);
+    }
+
+    /// <summary>Puts one movement into its drawer, sealing and costing it on the way in.</summary>
+    /// <returns>
+    /// <see cref="VaultErrors.InsufficientQuantity"/> when the drawer does not hold enough to take
+    /// the movement out. A state conflict, not a validation failure: the request was well formed and
+    /// would have worked a minute ago.
+    /// </returns>
+    /// <param name="basis">
+    /// How to value this movement — see <see cref="MovementBasis"/>. Required rather than defaulted:
+    /// the seal cannot be recovered afterwards, and a caller that has a book value or an original to
+    /// carry has to say so at the moment it knows. <c>MovementBasis.Market</c> is the ordinary answer
+    /// and says out loud that today's rate is meant.
+    /// </param>
     public async Task<Result> ApplyAsync(
         VaultMovement movement,
         MovementBasis basis,
@@ -125,6 +167,17 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
     )
     {
         var asset = movement.Asset;
+
+        // A bank account holds only its own money, and that is asked here rather than at each caller
+        // for the reason "nothing enters uncosted" is, below: it was written at two of the six posting
+        // paths, and the four that forgot it accepted 22-ayar hurda into a Garanti account. VaultBalance
+        // keeps a row for every valuable a vault has ever held, so the mistake outlives its correction.
+        //
+        // Both directions: a departure the account could never have held describes a balance that never
+        // existed. CreateVaultTransferCommand still asks the same question up front, because it can see
+        // the far end of the transfer and this cannot.
+        if (await VaultOfAsync(movement.VaultId, cancellationToken) is { } vault && !vault.Holds(asset))
+            return Result.Failure(VaultErrors.BankHoldsOnlyItsOwnMoney);
 
         // A count neither bought nor sold: both its halves are already in has, so it needs no rate and
         // asks for none. See VaultMovement.Adjust for why a surplus enters at the average rather than

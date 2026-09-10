@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { Popover } from 'primeng/popover';
 
@@ -27,7 +27,6 @@ import { Popover } from 'primeng/popover';
   selector: 'app-explain',
   imports: [Popover],
   templateUrl: './explain.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Explain {
   protected readonly t = injectT();

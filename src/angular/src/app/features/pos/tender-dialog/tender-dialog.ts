@@ -49,7 +49,7 @@ import {
   kindLabelKey,
   lineTotalOf,
   monthlyInstalmentOf,
-  requiresBankAccount,
+  settlesAtABank,
   seededQuantity,
   tenderValuableKind,
   type DraftTender,
@@ -206,7 +206,7 @@ export class TenderDialog {
     ),
   );
 
-  protected readonly needsBank = computed(() => requiresBankAccount(this.tenderKind()));
+  protected readonly needsBank = computed(() => settlesAtABank(this.tenderKind()));
 
   /** Drives the dialog's own wording: a row being corrected is not a row being added. */
   protected readonly isEditing = computed(() => this.editing() !== null);
@@ -547,7 +547,9 @@ export class TenderDialog {
     if (chosen !== null || this.isEditing() || !this.needsBank() || options.length !== 1) return;
 
     // Converges after one extra run: the write makes `chosen` non-null and the guard above returns.
-    untracked(() => this.draft.update((draft) => ({ ...draft, settlementVaultId: options[0].value })));
+    untracked(() =>
+      this.draft.update((draft) => ({ ...draft, settlementVaultId: options[0].value })),
+    );
   });
 
   /**

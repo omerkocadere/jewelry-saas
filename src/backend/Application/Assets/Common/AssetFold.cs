@@ -42,9 +42,6 @@ internal sealed record FixedCostGroup(DisplayCurrency Currency, int ProductCount
 /// </remarks>
 internal static class AssetFold
 {
-    /// <summary>Three decimals, matching every other fine-gram figure in the app.</summary>
-    private static decimal Round(decimal grams) => Math.Round(grams, 3, MidpointRounding.AwayFromZero);
-
     /// <param name="inTransit">
     /// Pending transfer items — metal that left a drawer and has not been accepted into the next. In
     /// the totals because the shop owns it, on rows of its own because it is in no drawer.
@@ -60,9 +57,9 @@ internal static class AssetFold
     /// </param>
     public static AssetsDto Of(
         int? storeId,
-        IReadOnlyCollection<VaultBalance> balances,
+        IReadOnlyCollection<VaultBalanceRow> balances,
         IReadOnlyCollection<BankAccountRow> bankAccounts,
-        IReadOnlyCollection<VaultBalance> bankBalances,
+        IReadOnlyCollection<VaultBalanceRow> bankBalances,
         IReadOnlyCollection<(ValuableRef Asset, decimal Quantity)> inTransit,
         IReadOnlyDictionary<int, GoldCoin> coins,
         IReadOnlyCollection<ShelfGroup> shelf,
@@ -73,23 +70,23 @@ internal static class AssetFold
         // Cash contributes exactly nothing to either metal figure here, which is what makes the drawer
         // half the only one the shelf may be added to. The position screen's market total converts cash
         // at today's gold price and must never reach this addition.
-        var drawers = VaultHoldings.Of(balances, coins);
+        var drawers = VaultHoldings.OfAssets([.. balances.Select(b => (b.Asset, b.Quantity))], coins);
         var carried = VaultHoldings.OfAssets(inTransit, coins);
 
-        var shelved = shelf.Select(g => (Group: g, Fine: g.NetWeightGrams * g.Purity.GetFineness())).ToList();
+        var shelved = shelf.Select(g => (Group: g, Fine: PureMetal.Grams(g.Purity, g.NetWeightGrams))).ToList();
 
         var shelfGold = shelved.Where(x => x.Group.Metal == MetalType.Gold).Sum(x => x.Fine);
         var shelfSilver = shelved.Where(x => x.Group.Metal == MetalType.Silver).Sum(x => x.Fine);
 
         return new AssetsDto(
             storeId,
-            Round(drawers.PureGoldGrams + carried.PureGoldGrams + shelfGold),
-            Round(drawers.PureSilverGrams + carried.PureSilverGrams + shelfSilver),
+            ValuationMath.RoundFineGrams(drawers.PureGoldGrams + carried.PureGoldGrams + shelfGold),
+            ValuationMath.RoundFineGrams(drawers.PureSilverGrams + carried.PureSilverGrams + shelfSilver),
             Vault(drawers, carried, balances, inTransit, coins),
             Bank(bankAccounts, bankBalances),
             new ShelfAssetsDto(
-                Round(shelfGold),
-                Round(shelfSilver),
+                ValuationMath.RoundFineGrams(shelfGold),
+                ValuationMath.RoundFineGrams(shelfSilver),
                 ShelfRows(shelved),
                 Fixed(fixedStock),
                 incompleteProducts
@@ -117,7 +114,7 @@ internal static class AssetFold
     private static VaultAssetsDto Vault(
         VaultHoldings drawers,
         VaultHoldings carried,
-        IReadOnlyCollection<VaultBalance> balances,
+        IReadOnlyCollection<VaultBalanceRow> balances,
         IReadOnlyCollection<(ValuableRef Asset, decimal Quantity)> inTransit,
         IReadOnlyDictionary<int, GoldCoin> coins
     )
@@ -131,8 +128,8 @@ internal static class AssetFold
         return new VaultAssetsDto(
             // The drawers and the envelope together: both are the shop's, and the headline above adds
             // the shelf to exactly this figure.
-            Round(drawers.PureGoldGrams + carried.PureGoldGrams),
-            Round(drawers.PureSilverGrams + carried.PureSilverGrams),
+            ValuationMath.RoundFineGrams(drawers.PureGoldGrams + carried.PureGoldGrams),
+            ValuationMath.RoundFineGrams(drawers.PureSilverGrams + carried.PureSilverGrams),
             cash,
             MetalRows(held, coins),
             MetalRows(inTransit, coins)
@@ -162,7 +159,7 @@ internal static class AssetFold
     /// </remarks>
     private static List<BankBalanceDto> Bank(
         IReadOnlyCollection<BankAccountRow> accounts,
-        IReadOnlyCollection<VaultBalance> balances
+        IReadOnlyCollection<VaultBalanceRow> balances
     ) =>
         [
             .. BankAccountHoldings
@@ -190,8 +187,8 @@ internal static class AssetFold
                 .Select(h => new VaultAssetRowDto(
                     ValuableRefDto.From(h.Asset),
                     h.Quantity,
-                    Round(PureMetal.GoldOf(h.Asset, h.Quantity, coins)),
-                    Round(PureMetal.SilverOf(h.Asset, h.Quantity))
+                    ValuationMath.RoundFineGrams(PureMetal.GoldOf(h.Asset, h.Quantity, coins)),
+                    ValuationMath.RoundFineGrams(PureMetal.SilverOf(h.Asset, h.Quantity))
                 ))
                 .OrderBy(r => r.Asset.Kind)
                 .ThenBy(r => r.Asset.AssetKey, StringComparer.Ordinal),
@@ -210,8 +207,8 @@ internal static class AssetFold
                     x.Group.Purity,
                     x.Group.ProductCount,
                     x.Group.NetWeightGrams,
-                    Round(x.Group.Metal == MetalType.Gold ? x.Fine : 0m),
-                    Round(x.Group.Metal == MetalType.Silver ? x.Fine : 0m)
+                    ValuationMath.RoundFineGrams(x.Group.Metal == MetalType.Gold ? x.Fine : 0m),
+                    ValuationMath.RoundFineGrams(x.Group.Metal == MetalType.Silver ? x.Fine : 0m)
                 ))
                 .OrderBy(r => r.Metal)
                 .ThenBy(r => r.Purity),

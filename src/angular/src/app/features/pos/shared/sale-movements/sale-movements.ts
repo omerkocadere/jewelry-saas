@@ -1,12 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  LOCALE_ID,
-} from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import type { SaleDocumentDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { Explain } from '@shared/ui';
@@ -38,7 +31,6 @@ import { toMovementRows, type MovementDirection } from '../movement-rows';
   selector: 'app-sale-movements',
   imports: [Explain, DecimalPipe, FineGramPipe, SettlementPipe, Tag],
   templateUrl: './sale-movements.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SaleMovements {
   /** Positive is better — the ordinary rule, and the inverse of a balance's colouring. */

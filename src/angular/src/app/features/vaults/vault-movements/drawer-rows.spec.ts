@@ -13,6 +13,7 @@ const context = {
     quantity: (_asset: unknown, quantity: number) => `${quantity}`,
   },
   t: (key: string) => key,
+  locale: 'en-US',
 } as unknown as DrawerRowContext;
 
 function movement(over: Partial<VaultMovementDto> = {}): VaultMovementDto {
@@ -79,8 +80,10 @@ describe('toDrawerRows', () => {
       context,
     );
 
-    expect(row.ledger?.cost).toBe(0.286);
+    expect(row.ledger?.costText).toBe('0.286 sale.hasShort');
     expect(row.ledger?.profit).toBe(0);
+    // A real zero is printed rather than dashed — that is the whole point of this row.
+    expect(row.ledger?.profitText).toBe('0.000 sale.hasShort');
 
     // ...and says it is not worth a line where lines are scarce.
     expect(row.ledger?.isMaterial).toBe(false);
@@ -88,13 +91,22 @@ describe('toDrawerRows', () => {
 
   it('keeps them when the movement earned something', () => {
     const [row] = toDrawerRows(
-      [movement({ costBasisPureGold: 1.482, pureGoldValue: 1.429, realizedProfitPureGold: -0.053 })],
+      [
+        movement({
+          costBasisPureGold: 1.482,
+          pureGoldValue: 1.429,
+          realizedProfitPureGold: -0.053,
+        }),
+      ],
       context,
     );
 
     expect(row.ledger).toEqual({
-      cost: 1.482,
-      value: 1.429,
+      costText: '1.482 sale.hasShort',
+      valueText: '1.429 sale.hasShort',
+      // The sign is dropped: the row is a loss and its tone says so, and "−0,053" beside a red
+      // "Kâr" heading reads as a double negative.
+      profitText: '0.053 sale.hasShort',
       profit: -0.053,
       profitTone: expect.any(String),
       isMaterial: true,
@@ -127,8 +139,9 @@ describe('toDrawerRows', () => {
       context,
     );
 
-    expect(row.ledger?.value).toBe(0.286);
-    expect(row.ledger?.cost).toBeNull();
+    expect(row.ledger?.valueText).toBe('0.286 sale.hasShort');
+    expect(row.ledger?.costText).toBeNull();
+    expect(row.ledger?.profitText).toBeNull();
     expect(row.ledger?.profit).toBeNull();
     expect(row.ledger?.isMaterial).toBe(false);
   });

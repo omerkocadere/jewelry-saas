@@ -8,7 +8,13 @@ import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { FineGramPipe, formatFineGrams, formatMoney, SettlementPipe } from '@shared/money';
+import {
+  FineGramPipe,
+  formatFineGrams,
+  formatMoney,
+  isMaterialFineGrams,
+  SettlementPipe,
+} from '@shared/money';
 import { Explain, GuideDrawer, LoadError, PageHeader, whatsappUrl } from '@shared/ui';
 import { SaleMovements } from '../shared/sale-movements/sale-movements';
 import { ButtonDirective } from 'primeng/button';
@@ -102,8 +108,7 @@ export class SaleDetail {
 
     const gap = this.sale()?.finenessSurplusPureGold ?? null;
 
-    // Half of the last displayed digit: nothing that would print as 0,000 is shown.
-    return gap === null || Math.abs(gap) < 0.0005 ? null : gap;
+    return isMaterialFineGrams(gap) ? gap : null;
   });
 
   protected readonly shopName = computed(() => this.session.user()?.tenantName ?? '');

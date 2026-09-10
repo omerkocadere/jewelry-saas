@@ -452,7 +452,7 @@ function coalesce<T extends { quantity: number }>(
  * one payment of 773 — which is what folding was added for and still does.</p>
  */
 function foldableTender(line: DraftTender): boolean {
-  return !isPaymentRail(line.tenderKind);
+  return !settlesAtABank(line.tenderKind);
 }
 
 /**
@@ -808,27 +808,26 @@ export const TENDER_ORDER: readonly TenderKind[] = [
 ] as const;
 
 /**
- * The two tenders that are not a substance: money arriving down a wire rather than over the counter.
+ * The glyph for a tender that is not a substance: money arriving down a wire rather than over the
+ * counter. Everything else falls through to the icon its own metal already has, so the same drawer
+ * of gold cannot show one icon on one basket and another on the other.
  *
- * They are the whole difference between the two baskets — a till sells gold, silver and notes, but
- * it does not sell a card payment. Everything else falls through to the icon its own metal already
- * has, so the same drawer of gold cannot show one icon on one basket and another on the other.
+ * <p><b>Icons only, never the rule.</b> "Does this settle at a bank" is {@link settlesAtABank}.
+ * Asking it a second time as `kind in` this map is how the two came to be derived separately — and
+ * a third rail tender added to the rule but given no icon would silently change what
+ * {@link foldableTender} folds, merging two card slips the statement has to be checked against.</p>
  */
-const PAYMENT_RAILS: Partial<Record<TenderKind, string>> = {
+const RAIL_ICONS: Partial<Record<TenderKind, string>> = {
   CreditCard: 'pi-credit-card',
   BankTransfer: 'pi-building-columns',
 };
 
-export function isPaymentRail(kind: TenderKind): boolean {
-  return kind in PAYMENT_RAILS;
-}
-
 export function tenderIcon(kind: TenderKind): string {
-  return PAYMENT_RAILS[kind] ?? kindIcon(tenderValuableKind(kind));
+  return RAIL_ICONS[kind] ?? kindIcon(tenderValuableKind(kind));
 }
 
 /**
- * The tones the payment rails get, on the same reasoning as {@link PAYMENT_RAILS} above.
+ * The tones the payment rails get, on the same reasoning as {@link RAIL_ICONS} above.
  *
  * <p>Falling through to `Cash`'s green — which is what {@link tenderValuableKind} would have made
  * them do — would have painted the three money buttons one colour, and they sit next to each other.
@@ -895,7 +894,7 @@ export function allowsInstalments(kind: TenderKind): boolean {
 /**
  * True for a tender whose money reaches one of the shop's accounts rather than the drawer.
  *
- * <p>Card as well as havale, mirroring `TenderKindExtensions.RequiresBankAccount`. A card slip is
+ * <p>Card as well as havale, mirroring `TenderKindExtensions.SettlesAtABank`. A card slip is
  * settled by the acquirer into an account, and without naming it the shop cannot tie a day's POS
  * takings to the statement that pays for them — nor can the counter know which terminal's
  * commission sheet to read.</p>
@@ -903,7 +902,7 @@ export function allowsInstalments(kind: TenderKind): boolean {
  * <p>The exact complement of "moves the drawer" today, and not by accident: money either arrives
  * over the counter or it arrives at a bank.</p>
  */
-export function requiresBankAccount(kind: TenderKind): boolean {
+export function settlesAtABank(kind: TenderKind): boolean {
   return kind === 'CreditCard' || kind === 'BankTransfer';
 }
 

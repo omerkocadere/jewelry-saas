@@ -74,6 +74,12 @@ internal sealed class CloseVaultCountCommandHandler(
             .VaultBalances.Where(b => b.VaultId == count.VaultId)
             .ToDictionaryAsync(b => b.Asset, cancellationToken);
 
+        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
+        // reads Local first, so without this each distinct valuable on the sheet costs a seek of its
+        // own — a twenty-five line count, twenty-five of them. One row per valuable per tenant, so
+        // the whole set is a few dozen rows.
+        await context.VaultAssetPositions.LoadAsync(cancellationToken);
+
         var movementContext = new VaultMovementContext(
             now,
             currentUser.UserId,

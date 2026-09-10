@@ -28,11 +28,10 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
 {
     public async Task<IReadOnlyList<AssetPosition>> ReadAsync(CancellationToken cancellationToken)
     {
-        var ledger = await LedgerAsync(cancellationToken);
-        await AddInTransitAsync(ledger, cancellationToken);
+        var ledger = await VaultLedgerReads.HeldAsync(context, cancellationToken);
 
         var positions = await context.VaultAssetPositions.AsNoTracking().ToListAsync(cancellationToken);
-        var anchors = await LatestAnchorsAsync(cancellationToken);
+        var anchors = await VaultLedgerReads.LatestAnchorsAsync(context.VaultCostBases.AsNoTracking(), cancellationToken);
 
         var byAsset = positions.ToDictionary(p => p.Asset, p => p.Snapshot);
 
@@ -51,82 +50,6 @@ internal sealed class VaultPositionReader(IApplicationDbContext context)
         ];
     }
 
-    /// <summary>What the drawers actually hold, summed across them — the ledger's own answer.</summary>
-    /// <remarks>
-    /// Closed drawers included: a drawer is closed rather than emptied, and what it still holds is
-    /// still the shop's.
-    /// </remarks>
-    private async Task<Dictionary<ValuableRef, decimal>> LedgerAsync(CancellationToken cancellationToken)
-    {
-        var rows = await context
-            .VaultBalances.AsNoTracking()
-            .Where(b => b.Quantity != 0m)
-            .GroupBy(b => new
-            {
-                b.Kind,
-                b.Currency,
-                b.Purity,
-                b.GoldCoinId,
-            })
-            .Select(g => new
-            {
-                g.Key.Kind,
-                g.Key.Currency,
-                g.Key.Purity,
-                g.Key.GoldCoinId,
-                Quantity = g.Sum(b => b.Quantity),
-            })
-            .ToListAsync(cancellationToken);
-
-        return rows.ToDictionary(
-            row => ValuableRef.From(row.Kind, row.Currency, row.Purity, row.GoldCoinId),
-            row => row.Quantity
-        );
-    }
-
-    /// <summary>
-    /// Adds what is between drawers to what is in them.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>A pending transfer is an envelope somebody is carrying</b> — it left the source the
-    /// moment it was created and reaches the target only on acceptance, so it is in neither drawer's
-    /// contents (see <see cref="VaultTransferStatus"/>). The shop still owns it.</para>
-    ///
-    /// <para>Leaving it out would contradict the rule this whole type is built on: cost is held per
-    /// tenant precisely because moving metal between the shop's own drawers is not trade. It would also
-    /// raise a false alarm — the position skips both transfer legs, so a transfer in flight makes it
-    /// disagree with the drawers' own totals, and every row would report itself untrustworthy for as
-    /// long as somebody was walking between two counters.</para>
-    /// </remarks>
-    private async Task AddInTransitAsync(Dictionary<ValuableRef, decimal> ledger, CancellationToken cancellationToken)
-    {
-        // Every drawer: cost belongs to the shop, so a transfer between two of its own counters is not
-        // trade and neither end may be left out.
-        var rows = await InTransitTransfers.ReadAsync(context, sourceVaults: null, cancellationToken);
-
-        foreach (var row in rows)
-            ledger[row.Asset] = ledger.GetValueOrDefault(row.Asset) + row.Quantity;
-    }
-
-    /// <summary>
-    /// The newest anchor per valuable.
-    /// </summary>
-    /// <remarks>
-    /// Read for what it says about the shop's own housekeeping — when a cost was last re-based by
-    /// hand — and no longer as a starting point for anything: the position carries the running figure
-    /// now. Picked in memory: the table holds a handful of rows per tenant, one per period close.
-    /// </remarks>
-    private async Task<Dictionary<ValuableRef, VaultCostBasis>> LatestAnchorsAsync(CancellationToken cancellationToken)
-    {
-        var anchors = await context.VaultCostBases.AsNoTracking().ToListAsync(cancellationToken);
-
-        return anchors
-            .GroupBy(a => a.Asset)
-            .ToDictionary(
-                g => g.Key,
-                g => g.OrderByDescending(a => a.EffectiveAt).ThenByDescending(a => a.Id).First()
-            );
-    }
 }
 
 /// <summary>One valuable, as the drawers and the position each see it.</summary>

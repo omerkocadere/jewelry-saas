@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Vaults.GetVaultAssets;
@@ -54,17 +55,15 @@ internal sealed class GetVaultAssetsQueryHandler(
         IReadOnlyList<VaultAssetOptionDto> options =
         [
             .. balances
-                .Select(b =>
-                {
-                    var holdings = VaultHoldings.OfAssets([(b.Asset, b.Quantity)], coins);
-
-                    return new VaultAssetOptionDto(
-                        ValuableRefDto.From(b.Asset),
-                        b.Quantity,
-                        holdings.PureGoldGrams,
-                        holdings.PureSilverGrams
-                    );
-                })
+                .Select(b => new VaultAssetOptionDto(
+                    ValuableRefDto.From(b.Asset),
+                    b.Quantity,
+                    // One row's own metal, asked of PureMetal directly. VaultHoldings is a fold; handing
+                    // it a one-element list pays for the aggregation machinery — a dictionary and an
+                    // array per row — to aggregate nothing.
+                    PureMetal.GoldOf(b.Asset, b.Quantity, coins),
+                    PureMetal.SilverOf(b.Asset, b.Quantity)
+                ))
                 .OrderBy(o => o.Asset.Kind)
                 .ThenBy(o => o.Asset.AssetKey, StringComparer.Ordinal),
         ];

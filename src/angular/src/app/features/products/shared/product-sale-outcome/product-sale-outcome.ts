@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ProductDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
@@ -28,7 +28,6 @@ import { ButtonDirective } from 'primeng/button';
   selector: 'app-product-sale-outcome',
   imports: [ButtonDirective, DatePipe, Explain, FineGramPipe, RouterLink, SettlementPipe, UserName],
   templateUrl: './product-sale-outcome.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductSaleOutcome {
   /** Positive is better — the ordinary rule, and the inverse of a balance's colouring. */

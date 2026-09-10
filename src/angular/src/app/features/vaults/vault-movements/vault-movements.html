@@ -213,27 +213,23 @@
                   <dl
                     class="bg-emphasis rounded-border text-color mt-1 ml-11 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-3 py-2 text-xs"
                   >
-                    @if (row.ledger?.cost !== null && row.ledger?.cost !== undefined) {
+                    @if (row.ledger?.costText; as costText) {
                       <dt class="text-muted-color">{{ t('vaultMovements.cost') }}</dt>
-                      <dd class="text-color text-right tabular-nums">
-                        {{ row.ledger!.cost | fineGram }} {{ t('sale.hasShort') }}
-                      </dd>
+                      <dd class="text-color text-right tabular-nums">{{ costText }}</dd>
                     }
 
-                    @if (row.ledger?.value !== null && row.ledger?.value !== undefined) {
+                    @if (row.ledger?.valueText; as valueText) {
                       <dt class="text-muted-color">{{ t('vaultMovements.value') }}</dt>
-                      <dd class="text-color text-right tabular-nums">
-                        {{ row.ledger!.value | fineGram }} {{ t('sale.hasShort') }}
-                      </dd>
+                      <dd class="text-color text-right tabular-nums">{{ valueText }}</dd>
                     }
 
-                    @if (row.ledger?.profit !== null && row.ledger?.profit !== undefined) {
+                    @if (row.ledger?.profitText; as profitText) {
                       <dt class="text-muted-color">{{ t('vaultMovements.profit') }}</dt>
                       <dd
                         class="text-right font-medium tabular-nums"
                         [class]="row.ledger!.profitTone"
                       >
-                        {{ row.ledger!.profit | fineGram: true }} {{ t('sale.hasShort') }}
+                        {{ profitText }}
                       </dd>
                     }
 
@@ -276,31 +272,23 @@
          that is no longer on screen. -->
     <p-card>
       <div class="mb-3 flex justify-end">
-        <p-select
-          [multiple]="true"
+        <!-- MultiSelect, not Select: the toggle-all checkbox and the fixed label are its own, and
+             hand-drawing them on a Select is what put a header template and a selectAllColumns() on
+             two screens. maxSelectedLabels=0 is what keeps this reading as a column picker rather
+             than as a joined list of the columns already on. -->
+        @let columnToggle = t('vaultMovements.columnToggle');
+        <p-multiselect
           [ngModel]="selectedColumnKeys()"
           (ngModelChange)="onColumnSelectionChange($event)"
           [options]="columnOptions()"
           optionLabel="label"
           optionValue="key"
-          [placeholder]="t('vaultMovements.columnToggle')"
-          [ariaLabel]="t('vaultMovements.columnToggle')"
+          [maxSelectedLabels]="0"
+          [selectedItemsLabel]="columnToggle"
+          [placeholder]="columnToggle"
+          [ariaLabel]="columnToggle"
           [style]="{ 'min-width': '180px' }"
-        >
-          <!-- Select joins the selected labels; this control is a column picker, so it always shows
-               its own name instead. -->
-          <ng-template #selectedItem>{{ t('vaultMovements.columnToggle') }}</ng-template>
-          <ng-template #header>
-            <div class="flex justify-between gap-2 px-3 pt-2">
-              <button pButton size="small" [text]="true" (click)="selectAllColumns()">
-                {{ t('common.selectAll') }}
-              </button>
-              <button pButton size="small" [text]="true" (click)="onColumnSelectionChange([])">
-                {{ t('common.clearAll') }}
-              </button>
-            </div>
-          </ng-template>
-        </p-select>
+        />
       </div>
 
       <p-table
@@ -415,9 +403,8 @@
 
             @if (isColVisible('cost')) {
               <td class="text-right whitespace-nowrap tabular-nums">
-                @let cost = row.ledger?.cost;
-                @if (cost !== null && cost !== undefined) {
-                  {{ cost | fineGram }} {{ t('sale.hasShort') }}
+                @if (row.ledger?.costText; as costText) {
+                  {{ costText }}
                 } @else {
                   <span class="text-muted-color">—</span>
                 }
@@ -426,9 +413,8 @@
 
             @if (isColVisible('value')) {
               <td class="text-right whitespace-nowrap tabular-nums">
-                @let value = row.ledger?.value;
-                @if (value !== null && value !== undefined) {
-                  {{ value | fineGram }} {{ t('sale.hasShort') }}
+                @if (row.ledger?.valueText; as valueText) {
+                  {{ valueText }}
                 } @else {
                   <span class="text-muted-color">—</span>
                 }
@@ -439,11 +425,8 @@
               <td class="text-right font-medium whitespace-nowrap tabular-nums">
                 <!-- A real zero is printed. "0,000" says the row broke even; the dash says nothing
                      could price it, and the two used to look identical here. -->
-                @let profit = row.ledger?.profit;
-                @if (profit !== null && profit !== undefined) {
-                  <span [class]="row.ledger.profitTone">
-                    {{ profit | fineGram: true }} {{ t('sale.hasShort') }}
-                  </span>
+                @if (row.ledger?.profitText; as profitText) {
+                  <span [class]="row.ledger!.profitTone">{{ profitText }}</span>
                 } @else {
                   <span class="text-muted-color">—</span>
                 }

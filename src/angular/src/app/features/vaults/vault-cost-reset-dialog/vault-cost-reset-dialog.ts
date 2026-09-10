@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -55,7 +54,6 @@ const RECENT_RESET_DAYS = 30;
     SIGNAL_FORM,
   ],
   templateUrl: './vault-cost-reset-dialog.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VaultCostResetDialog {
   protected readonly locale = inject(LOCALE_ID);
@@ -110,7 +108,9 @@ export class VaultCostResetDialog {
     // Cash is asked the other way round — how much of THIS row's money bought a gram of has — so it
     // is the holding over its own has value, never the tenant-currency rate. Handing a dollar drawer
     // the lira rate declared a basis wrong by the cross rate, and the anchor it writes is permanent.
-    return this.isCash() ? row.quantity / row.marketPureGold : (row.marketPureGold / row.quantity) * rate;
+    return this.isCash()
+      ? row.quantity / row.marketPureGold
+      : (row.marketPureGold / row.quantity) * rate;
   });
 
   private readonly draft = linkedSignal({

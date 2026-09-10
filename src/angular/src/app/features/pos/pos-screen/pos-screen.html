@@ -116,7 +116,7 @@
 
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <!-- ══ What the customer is taking away ══ -->
-        <p-card [class.hidden]="basket() !== 'items'" [class.lg:flex]="true">
+        <p-card class="lg:flex" [class.hidden]="basket() !== 'items'">
           <div class="flex flex-col gap-3">
             <header class="flex items-baseline justify-between gap-2">
               <h2 class="text-lg font-semibold">{{ t('sale.itemsBasket') }}</h2>
@@ -235,7 +235,7 @@
         </p-card>
 
         <!-- ══ What the customer is handing over ══ -->
-        <p-card [class.hidden]="basket() !== 'tenders'" [class.lg:flex]="true">
+        <p-card class="lg:flex" [class.hidden]="basket() !== 'tenders'">
           <div class="flex flex-col gap-3">
             <header class="flex items-baseline justify-between gap-2">
               <h2 class="text-lg font-semibold">{{ t('sale.tendersBasket') }}</h2>

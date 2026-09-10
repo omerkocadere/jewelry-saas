@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Valuables;
+
 namespace KuyumSmart.Domain.Products;
 
 /// <summary>
@@ -53,7 +55,7 @@ public static class ProductCost
         (mode, metal, purity, netWeight, workmanship) switch
         {
             (PricingMode.GramBased, Products.MetalType.Gold, { } p, { } weight, { } labour) =>
-                Round(FinenessWithLabour(p, labour) * weight),
+                ValuationMath.RoundFineGrams(FinenessWithLabour(p, labour) * weight),
             _ => null,
         };
 
@@ -93,7 +95,7 @@ public static class ProductCost
     /// right.
     /// </remarks>
     public static decimal? TargetPureGoldOf(decimal? pureGoldCost, decimal profitMargin) =>
-        pureGoldCost is { } value ? Round(value * (1 + profitMargin / 100m)) : null;
+        pureGoldCost is { } value ? ValuationMath.RoundFineGrams(value * (1 + profitMargin / 100m)) : null;
 
     /// <summary>
     /// The coefficient a gram of this piece is priced by — its hallmark plus the labour the shop put in.
@@ -104,9 +106,4 @@ public static class ProductCost
     /// </remarks>
     private static decimal FinenessWithLabour(Karat purity, decimal workmanship) =>
         workmanship + purity.GetFineness();
-
-    /// <summary>
-    /// Three decimals, matching every other fine-gram figure in the app (<c>ValuationMath.FineGramsOf</c>).
-    /// </summary>
-    private static decimal Round(decimal value) => Math.Round(value, 3, MidpointRounding.AwayFromZero);
 }

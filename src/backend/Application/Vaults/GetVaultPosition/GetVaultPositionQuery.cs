@@ -67,7 +67,7 @@ internal sealed class GetVaultPositionQueryHandler(
                     position.Asset.Purity,
                     position.Asset.GoldCoinId,
                     position.LedgerQuantity,
-                    VaultPositionMath.Round(position.Held.PureGoldCost),
+                    ValuationMath.RoundFineGrams(position.Held.PureGoldCost),
                     VaultPositionMath.MarketValueInPureGold(
                         position.Asset,
                         position.LedgerQuantity,

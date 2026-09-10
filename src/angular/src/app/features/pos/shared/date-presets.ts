@@ -1,3 +1,4 @@
+import type { TranslateFn } from '@core/i18n';
 import { endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns';
 
 /**
@@ -43,4 +44,22 @@ export function rangeOf(preset: DatePreset, today: Date, custom: DayRange): DayR
     default:
       return custom;
   }
+}
+
+/**
+ * The presets a screen offers, labelled — the picker's options.
+ *
+ * <p><b>The `datePreset.` prefix lives here and nowhere else.</b> Two screens built this list by
+ * hand, which put the key prefix in two files with nothing to catch a missed rename — the same
+ * failure `settlementUnitOptions` was written to stop.</p>
+ *
+ * <p>Generic over the member type so the fiş list can pass its own wider set: it offers an "all
+ * time" that is not a window, so it cannot be a {@link DatePreset}, but it is labelled from the same
+ * keys. {@link rangeOf}'s narrower contract is untouched.</p>
+ */
+export function datePresetOptions<T extends string>(
+  presets: readonly T[],
+  t: TranslateFn,
+): { value: T; label: string }[] {
+  return presets.map((value) => ({ value, label: t(`datePreset.${value}`) }));
 }

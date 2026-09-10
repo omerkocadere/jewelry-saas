@@ -175,11 +175,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (coinsResult.IsFailure)
             return Result.Failure<SaleWriteResult>(coinsResult.Error);
 
-        var accountsResult = await SettlementAccountsAsync(request, cancellationToken);
-        if (accountsResult.IsFailure)
-            return Result.Failure<SaleWriteResult>(accountsResult.Error);
-
-        var settlementAccounts = accountsResult.Value;
+        var accountsChecked = await CheckSettlementAccountsAsync(request, cancellationToken);
+        if (accountsChecked.IsFailure)
+            return Result.Failure<SaleWriteResult>(accountsChecked.Error);
 
         var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
         var coins = coinsResult.Value;
@@ -302,6 +300,12 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             .ToList();
 
         await context.VaultBalances.Where(b => touched.Contains(b.VaultId)).LoadAsync(cancellationToken);
+        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
+        // reads Local first, so without this each distinct valuable costs a second seek of its own —
+        // the one table the preloads had been leaving out. One row per valuable per tenant, so the
+        // whole set is a few dozen rows.
+        await context.VaultAssetPositions.LoadAsync(cancellationToken);
+
 
         // ── What left the drawer ──────────────────────────────────────────────
         foreach (var item in items)
@@ -346,12 +350,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         foreach (var tender in tenders)
         {
             var landsIn = tender.SettlementVaultId ?? request.VaultId;
-
-            // A bank account holds only its own money. Checked before the write: discovered after, it
-            // is a balance no statement will ever agree with, and VaultBalance keeps a row for every
-            // valuable a vault has ever held — so the mistake would outlive its own correction.
-            if (settlementAccounts.TryGetValue(landsIn, out var settlesIn) && !settlesIn.Holds(tender.Asset))
-                return Result.Failure<SaleWriteResult>(VaultErrors.BankHoldsOnlyItsOwnMoney);
 
             var movement = VaultMovement.Create(
                 landsIn,
@@ -609,7 +607,18 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// <para>Untracked: nothing writes to these, and a fiş should not drag whole vaults through the
     /// change tracker on the way to a yes or no.</para>
     /// </remarks>
-    private async Task<Result<IReadOnlyDictionary<int, Vault>>> SettlementAccountsAsync(
+    /// <summary>
+    /// Every account a tender names exists, is one of this tenant's, and is open for business.
+    /// </summary>
+    /// <remarks>
+    /// <para>Returns nothing but a verdict. Whether an account may hold what is being sent to it is
+    /// <see cref="Vault.Holds"/>, and that is asked by <c>VaultPosting</c> — the single writer — rather
+    /// than here: it was written at two of the six posting paths and forgotten at four.</para>
+    ///
+    /// <para><b>Tracked, deliberately.</b> These are the rows <c>VaultPosting.VaultOfAsync</c> then
+    /// finds in <c>Local</c>, so the kind rule costs no second read. Nothing writes to them.</para>
+    /// </remarks>
+    private async Task<Result> CheckSettlementAccountsAsync(
         CompleteSaleDocumentCommand request,
         CancellationToken cancellationToken
     )
@@ -617,10 +626,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var ids = request.Tenders.Select(t => t.SettlementVaultId).OfType<int>().Distinct().ToList();
 
         if (ids.Count == 0)
-            return Result.Success<IReadOnlyDictionary<int, Vault>>(new Dictionary<int, Vault>());
+            return Result.Success();
 
         var accounts = await context
-            .Vaults.AsNoTracking()
+            .Vaults
             // Accounts only: a tender names where its money lands, and a drawer is never named — it is
             // the fiş's own, carried on the document. An id naming one falls out of this and is
             // refused below, which is the answer that read is for.
@@ -631,13 +640,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         foreach (var id in ids)
         {
             if (!accounts.TryGetValue(id, out var account))
-                return Result.Failure<IReadOnlyDictionary<int, Vault>>(SaleErrors.BankAccountNotFound(id));
+                return Result.Failure(SaleErrors.BankAccountNotFound(id));
 
             if (!account.IsActive)
-                return Result.Failure<IReadOnlyDictionary<int, Vault>>(SaleErrors.BankAccountInactive(account.Name));
+                return Result.Failure(SaleErrors.BankAccountInactive(account.Name));
         }
 
-        return Result.Success<IReadOnlyDictionary<int, Vault>>(accounts);
+        return Result.Success();
     }
 
     // ── Building ──────────────────────────────────────────────────────────────

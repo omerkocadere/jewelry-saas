@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import type { ProfitRankRowDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { FineGramPipe, signToneClass } from '@shared/money';
@@ -17,7 +17,6 @@ import { Card } from 'primeng/card';
   selector: 'app-profit-rank-list',
   imports: [EmptyState, FineGramPipe, Card],
   templateUrl: './profit-rank-list.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfitRankList {
   /** Positive is better — the ordinary rule, and the inverse of a balance's colouring. */

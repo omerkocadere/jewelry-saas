@@ -37,7 +37,7 @@ internal sealed class GetBankAccountBalancesQueryHandler(IApplicationDbContext c
             .BankAccounts()
             .Select(v => new
             {
-                Row = new BankAccountRow(v.Id, v.Name, v.Currency),
+                Row = new BankAccountRow(v.Id, v.Name, v.Currency!.Value),
                 v.Iban,
                 v.IsActive,
             })
@@ -45,10 +45,10 @@ internal sealed class GetBankAccountBalancesQueryHandler(IApplicationDbContext c
 
         var ids = accounts.Select(a => a.Row.VaultId).ToList();
 
-        var balances = await context
-            .VaultBalances.AsNoTracking()
-            .Where(b => ids.Contains(b.VaultId))
-            .ToListAsync(cancellationToken);
+        var balances = await VaultLedgerReads.RowsAsync(
+            context.VaultBalances.AsNoTracking().Where(b => ids.Contains(b.VaultId)),
+            cancellationToken
+        );
 
         // The shared fold, so this screen and Varlıklarım cannot print different figures for the same
         // account. The IBAN and the open flag are this screen's alone, joined back by id.

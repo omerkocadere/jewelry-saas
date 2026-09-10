@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import type {
@@ -30,7 +30,7 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
-import { rangeOf, type DatePreset } from '../shared/date-presets';
+import { datePresetOptions, rangeOf, type DatePreset } from '../shared/date-presets';
 import { readSale, type SaleDirection, type SaleReading } from './sale-reading';
 
 /** The list's own extra window: not a period, and so not a member of {@link DatePreset}. */
@@ -124,7 +124,6 @@ interface SaleRow {
   ],
   providers: [TableState],
   templateUrl: './sale-list.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SaleList {
   private readonly api = inject(SalesService);
@@ -160,10 +159,7 @@ export class SaleList {
   );
 
   protected readonly presetOptions = computed(() =>
-    (['all', 'today', 'week', 'month', 'custom'] as const).map((value) => ({
-      value,
-      label: this.t(`datePreset.${value}`),
-    })),
+    datePresetOptions(['all', 'today', 'week', 'month', 'custom'] as const, this.t),
   );
 
   protected readonly isCustom = computed(() => this.criteria().preset === 'custom');

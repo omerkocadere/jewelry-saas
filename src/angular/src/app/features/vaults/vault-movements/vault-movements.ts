@@ -1,5 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  numberAttribute,
+  signal,
+  LOCALE_ID,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
@@ -29,10 +37,10 @@ import {
 import { formatDay } from '@shared/utils/date-range';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
-import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
+import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
@@ -96,7 +104,6 @@ const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source', 'profit'];
 @Component({
   selector: 'app-vault-movements',
   imports: [
-    ButtonDirective,
     Card,
     DatePicker,
     DatePipe,
@@ -112,6 +119,7 @@ const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source', 'profit'];
     LoadError,
     PageHeader,
     RouterLink,
+    MultiSelect,
     Select,
     SIGNAL_FORM,
     TableModule,
@@ -130,6 +138,7 @@ export class VaultMovements {
   protected readonly nav = inject(NavigationStore);
   protected readonly movements = inject(TableState<VaultMovementDto>);
   protected readonly t = injectT();
+  private readonly locale = inject(LOCALE_ID);
 
   /** From the route. `numberAttribute` because a route param arrives as a string. */
   readonly id = input.required({ transform: numberAttribute });
@@ -274,7 +283,11 @@ export class VaultMovements {
    * rendering the screen.</p>
    */
   protected readonly rows = computed(() =>
-    toDrawerRows(this.movements.visibleItems(), { namer: this.namer, t: this.t }),
+    toDrawerRows(this.movements.visibleItems(), {
+      namer: this.namer,
+      t: this.t,
+      locale: this.locale,
+    }),
   );
 
   /** The same rows the table shows, cut into days — the phone's own structure. See `groupByDay`. */
@@ -354,11 +367,6 @@ export class VaultMovements {
 
   /** Four fixed columns plus whatever is ticked — what `colspan` an empty row has to span. */
   protected readonly tableColspan = computed(() => 4 + this.visibleColumnSet().size);
-
-  /** Replaces MultiSelect's `showToggleAll`, which Select does not provide. */
-  protected selectAllColumns(): void {
-    this.onColumnSelectionChange(this.columnOptions().map((c) => c.key));
-  }
 
   protected onColumnSelectionChange(keys: string[]): void {
     this.selectedColumnKeys.set(keys);

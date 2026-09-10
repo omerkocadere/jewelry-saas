@@ -66,6 +66,7 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
+import { MultiSelect } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
@@ -145,6 +146,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     ButtonGroup,
     TagModule,
     DatePickerModule,
+    MultiSelect,
     SelectModule,
     InputTextModule,
     InputNumberModule,
@@ -395,7 +397,10 @@ export class ProductList {
    * workmanship and the margin in when they add the piece, so hiding what they entered is not a
    * boundary.</p>
    */
-  private static readonly ConfidentialColumns: ReadonlySet<string> = new Set(['cost', 'profitMargin']);
+  private static readonly ConfidentialColumns: ReadonlySet<string> = new Set([
+    'cost',
+    'profitMargin',
+  ]);
 
   /**
    * What is ticked, narrowed to what is offered.
@@ -409,9 +414,11 @@ export class ProductList {
     return new Set(this.selectedColumnKeys().filter((key) => offered.has(key)));
   });
 
-  readonly columnOptions = computed(() => this.allColumnOptions().filter(
-    (c) => this.sessionStore.canSeeProductCost() || !ProductList.ConfidentialColumns.has(c.key),
-  ));
+  readonly columnOptions = computed(() =>
+    this.allColumnOptions().filter(
+      (c) => this.sessionStore.canSeeProductCost() || !ProductList.ConfidentialColumns.has(c.key),
+    ),
+  );
 
   private readonly allColumnOptions = computed(() => [
     { key: 'productName', label: this.t('productList.columnProductName') },
@@ -449,11 +456,6 @@ export class ProductList {
 
   isColVisible(key: string): boolean {
     return this.visibleColumnSet().has(key);
-  }
-
-  /** Replaces MultiSelect's `showToggleAll`, which Select does not provide. */
-  selectAllColumns(): void {
-    this.onColumnSelectionChange(this.columnOptions().map((c) => c.key));
   }
 
   onColumnSelectionChange(keys: string[]): void {

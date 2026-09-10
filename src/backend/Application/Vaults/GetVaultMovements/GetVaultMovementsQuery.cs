@@ -80,7 +80,7 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
         // seller the way ProfitMargin is. PureGoldValue stays: it is the line’s own amount at the
         // rate it moved, and the amount is already on the row. Hiding one of the pair is what makes
         // the redaction real — value minus cost is the gain, so leaving both would state it.
-        var mayReadCost = currentUser.IsAnyAdmin;
+        var mayReadCost = currentUser.CanSeeEarnings;
 
         // The sort is hard-coded and is now a correctness constraint rather than a default: the
         // running balance walks this exact order, and `Id` is what breaks the tie between two
@@ -120,9 +120,7 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
         var withKeys = page.Map(m =>
             m with
             {
-                Asset = ValuableRefDto.From(
-                    ValuableRef.From(m.Asset.Kind, m.Asset.Currency, m.Asset.Purity, m.Asset.GoldCoinId)
-                ),
+                Asset = ValuableRefDto.From(KeyOf(m.Asset)),
             }
         );
 

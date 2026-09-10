@@ -5,14 +5,14 @@ import {
   type VaultSummaryDto,
 } from '@core/api/models';
 import { signal } from '@angular/core';
+import { kindIcon } from '@shared/valuables/valuable';
 import { describe, expect, it } from 'vitest';
 import {
   cardSettlement,
   tenderSettles,
   fineGramsOf,
   monthlyInstalmentOf,
-  requiresBankAccount,
-  isPaymentRail,
+  settlesAtABank,
   kindLabelKey,
   round,
   tenderIcon,
@@ -46,7 +46,7 @@ describe('tenderValuableKind', () => {
   it('never leaves a metal tender to fall through to cash', () => {
     // The regression this file exists for. `SilverBar` was added to the enum and a switch's
     // `default` quietly answered "cash" — the dialog asked which currency an ingot was in.
-    const metals = Object.values(TenderKind).filter((k) => !isPaymentRail(k) && k !== 'Cash');
+    const metals = Object.values(TenderKind).filter((k) => !settlesAtABank(k) && k !== 'Cash');
 
     for (const tender of metals) {
       expect(tenderValuableKind(tender)).not.toBe('Cash');
@@ -608,19 +608,23 @@ describe('cardSettlement', () => {
   });
 });
 
-describe('requiresBankAccount', () => {
+describe('settlesAtABank', () => {
   it('asks a card where it lands, not only a transfer', () => {
-    // Mirrors `TenderKindExtensions.RequiresBankAccount`. A card slip settles into an account, and
+    // Mirrors `TenderKindExtensions.SettlesAtABank`. A card slip settles into an account, and
     // without naming it the counter cannot read that terminal's commission sheet.
-    expect(requiresBankAccount('CreditCard')).toBe(true);
-    expect(requiresBankAccount('BankTransfer')).toBe(true);
+    expect(settlesAtABank('CreditCard')).toBe(true);
+    expect(settlesAtABank('BankTransfer')).toBe(true);
   });
 
-  it('is exactly the complement of moving the drawer', () => {
-    // Money either arrives over the counter or it arrives at a bank. If a tender is ever added that
-    // does neither, this is where it says so.
+  it('gives every bank-settled tender a glyph of its own', () => {
+    // The rule and the glyph are deliberately separate — they used to be one map, which made
+    // `kind in RAIL_ICONS` a second derivation of the rule. This is what keeps them in step now: a
+    // third rail tender added to the rule but given no icon falls through to its substance's and
+    // reads as cash on the basket, next to the two that do not.
     for (const tender of Object.values(TenderKind)) {
-      expect(requiresBankAccount(tender)).toBe(isPaymentRail(tender));
+      if (!settlesAtABank(tender)) continue;
+
+      expect(tenderIcon(tender)).not.toBe(kindIcon(tenderValuableKind(tender)));
     }
   });
 });

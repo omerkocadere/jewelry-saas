@@ -54,33 +54,21 @@
     <app-exchange-rate-bar />
     <div class="flex items-center gap-2 ml-auto">
       @if (mode === 'table') {
-        <p-select
-          [multiple]="true"
+        <!-- MultiSelect, not Select: the toggle-all checkbox and the fixed label are its own. -->
+        @let columnToggle = t('productList.columnToggle');
+        <p-multiselect
           [ngModel]="selectedColumnKeys()"
           (ngModelChange)="onColumnSelectionChange($event)"
           [options]="columnOptions()"
           optionLabel="label"
           optionValue="key"
-          [placeholder]="t('productList.columnToggle')"
-          [ariaLabel]="t('productList.columnToggle')"
+          [maxSelectedLabels]="0"
+          [selectedItemsLabel]="columnToggle"
+          [placeholder]="columnToggle"
+          [ariaLabel]="columnToggle"
           [filter]="true"
           [style]="{ 'min-width': '160px' }"
-        >
-          <!-- Select joins the selected labels; this control is a column picker, so it always shows
-               its own name instead (what maxSelectedLabels=0 did on the old MultiSelect). -->
-          <ng-template #selectedItem>{{ t('productList.columnToggle') }}</ng-template>
-          <!-- Select has no toggle-all, so the panel header carries it. -->
-          <ng-template #header>
-            <div class="flex justify-between gap-2 px-3 pt-2">
-              <button pButton size="small" [text]="true" (click)="selectAllColumns()">
-                {{ t('common.selectAll') }}
-              </button>
-              <button pButton size="small" [text]="true" (click)="onColumnSelectionChange([])">
-                {{ t('common.clearAll') }}
-              </button>
-            </div>
-          </ng-template>
-        </p-select>
+        />
       }
       @let trashLabel = t('productList.trash');
       <button
@@ -695,7 +683,9 @@
                  alone and stood empty on every gram-based row — which is all but one of them. -->
             @if (isColVisible('cost')) {
               <td class="text-right">
-                @if (product.costPureGoldGrams !== null && product.costPureGoldGrams !== undefined) {
+                @if (
+                  product.costPureGoldGrams !== null && product.costPureGoldGrams !== undefined
+                ) {
                   <span class="whitespace-nowrap tabular-nums">
                     {{ product.costPureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
                   </span>

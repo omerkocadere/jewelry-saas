@@ -48,10 +48,8 @@ public class CountAdjustmentTests
             movement.OccurredAt,
             movement.MovementType,
             VaultSourceKind.VaultCount,
-            null,
             movement.Quantity,
-            movement.CostBasisPureGold,
-            movement.PureGoldValue
+            movement.CostBasisPureGold
         );
 
     [Fact]

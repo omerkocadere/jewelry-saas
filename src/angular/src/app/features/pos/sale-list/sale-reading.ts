@@ -1,3 +1,5 @@
+import { NEGLIGIBLE_FINE_GRAMS } from '@shared/money';
+
 /**
  * Which way a fiş went, and by how much metal.
  *
@@ -24,29 +26,20 @@ export interface SaleReading {
 }
 
 /**
- * Half a milligram — under the third decimal the ledger stores, so anything smaller is float noise.
- *
- * <p>Both figures arrive rounded to three places, so a true swap subtracts to exactly zero in
- * decimal and to something like 1e-16 in a double. Without this floor that residue reads as a
- * direction, and the card prints "+0,000 Has" — a gain of none, where the honest answer is a swap.</p>
- */
-const HALF_A_MILLIGRAM = 0.0005;
-
-/**
  * <b>Direction is not a verdict.</b> Metal leaving is what a selling day looks like, and the shop
  * that ran `out` every day is the one that made money. The caller draws an icon and a signed number
  * from this and never a colour that says good or bad — the same rule `GoodsFlowDto.NetPureGold`
  * carries on the backend, for the same reason.
  */
 export function readSale(pureGoldIn: number, pureGoldOut: number): SaleReading {
-  if (pureGoldIn < HALF_A_MILLIGRAM && pureGoldOut < HALF_A_MILLIGRAM) {
+  if (pureGoldIn < NEGLIGIBLE_FINE_GRAMS && pureGoldOut < NEGLIGIBLE_FINE_GRAMS) {
     return { direction: 'cash', net: 0 };
   }
 
   const net = pureGoldIn - pureGoldOut;
 
-  if (net >= HALF_A_MILLIGRAM) return { direction: 'in', net };
-  if (net <= -HALF_A_MILLIGRAM) return { direction: 'out', net };
+  if (net >= NEGLIGIBLE_FINE_GRAMS) return { direction: 'in', net };
+  if (net <= -NEGLIGIBLE_FINE_GRAMS) return { direction: 'out', net };
 
   return { direction: 'even', net: 0 };
 }

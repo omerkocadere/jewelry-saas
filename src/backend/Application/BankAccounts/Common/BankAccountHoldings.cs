@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
@@ -9,10 +10,12 @@ namespace KuyumSmart.Application.BankAccounts.Common;
 /// has a line to print, and that line's currency can only come from here.
 /// </remarks>
 /// <param name="Currency">
-/// The one money this account holds — <see cref="Vault.Holds"/> refuses any other. Nullable only
-/// because the column is: a drawer has none, and the type is shared.
+/// The one money this account holds — <see cref="Vault.Holds"/> refuses any other. Non-null: the
+/// column is nullable because a drawer has none, but <see cref="Vault.OpenBankAccount"/> is the only
+/// way to make a bank account and it always sets one. The narrowing is asserted once, in the
+/// projection that has already filtered to bank accounts, rather than defended on every read.
 /// </param>
-public sealed record BankAccountRow(int VaultId, string Name, SettlementUnit? Currency);
+public sealed record BankAccountRow(int VaultId, string Name, SettlementUnit Currency);
 
 /// <summary>What each of the shop's accounts holds.</summary>
 /// <remarks>
@@ -35,34 +38,31 @@ public static class BankAccountHoldings
     /// which drops its zeroes — a çekmece is on screen either way.</para>
     ///
     /// <para><b>The currency comes from the account, not from its rows.</b> An account with no rows has
-    /// no other source for one, and by <see cref="Vault.Holds"/> it is the account's own money anyway.
-    /// The fall-through to a row's currency covers only an account whose column was never filled: it
-    /// keeps real money on screen rather than dropping the line, and an account with neither has
-    /// nothing to print because it has nothing at all.</para>
+    /// no other source for one, and by <see cref="Vault.Holds"/> it is the account's own money anyway.</para>
     ///
     /// <para>Ordered currency first, so a shop with lira and dollar accounts reads them in blocks
     /// rather than interleaved by name.</para>
     /// </remarks>
     public static List<(BankAccountRow Account, SettlementUnit Currency, decimal Amount)> Of(
         IReadOnlyCollection<BankAccountRow> accounts,
-        IReadOnlyCollection<VaultBalance> balances
-    )
-    {
-        List<(BankAccountRow Account, SettlementUnit Currency, decimal Amount)> rows = [];
-
-        foreach (var account in accounts)
-        {
-            var held = balances.Where(b => b.VaultId == account.VaultId && b.Asset.Kind == ValuableKind.Cash);
-            var currency = account.Currency ?? held.FirstOrDefault()?.Asset.Currency;
-
-            if (currency is null)
-            {
-                continue;
-            }
-
-            rows.Add((account, currency.Value, held.Where(b => b.Asset.Currency == currency).Sum(b => b.Quantity)));
-        }
-
-        return [.. rows.OrderBy(r => r.Currency).ThenBy(r => r.Account.Name, StringComparer.CurrentCulture)];
-    }
+        IReadOnlyCollection<VaultBalanceRow> balances
+    ) =>
+        [
+            .. accounts
+                .Select(account =>
+                    (
+                        Account: account,
+                        Currency: account.Currency,
+                        Amount: balances
+                            .Where(b =>
+                                b.VaultId == account.VaultId
+                                && b.Asset.Kind == ValuableKind.Cash
+                                && b.Asset.Currency == account.Currency
+                            )
+                            .Sum(b => b.Quantity)
+                    )
+                )
+                .OrderBy(r => r.Currency)
+                .ThenBy(r => r.Account.Name, StringComparer.CurrentCulture),
+        ];
 }

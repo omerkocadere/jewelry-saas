@@ -44,19 +44,19 @@ internal sealed partial class VaultPositionSeeder(IApplicationDbContext context,
             .Distinct()
             .ToListAsync(cancellationToken);
 
+        // Which tenants are already keeping their own rows, in one read rather than one per tenant:
+        // this runs on every boot, and all it usually learns is that there is nothing to do.
+        var alreadyKeeping = await context
+            .VaultAssetPositions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Select(p => p.TenantId)
+            .Distinct()
+            .ToHashSetAsync(cancellationToken);
+
         var seeded = 0;
 
-        foreach (var tenantId in tenantIds)
-        {
-            var alreadyKeeping = await context
-                .VaultAssetPositions.IgnoreQueryFilters()
-                .AnyAsync(p => p.TenantId == tenantId, cancellationToken);
-
-            if (alreadyKeeping)
-                continue;
-
+        foreach (var tenantId in tenantIds.Where(id => !alreadyKeeping.Contains(id)))
             seeded += await SeedTenantAsync(tenantId, cancellationToken);
-        }
 
         if (seeded > 0)
             LogSeeded(seeded, tenantIds.Count);
@@ -65,15 +65,24 @@ internal sealed partial class VaultPositionSeeder(IApplicationDbContext context,
     /// <returns>How many positions were written.</returns>
     private async Task<int> SeedTenantAsync(int tenantId, CancellationToken cancellationToken)
     {
-        var ledger = await LedgerAsync(tenantId, cancellationToken);
-        var anchors = await AnchorsAsync(tenantId, cancellationToken);
+        var ledger = await VaultLedgerReads.LedgerAsync(
+            context.VaultBalances.IgnoreQueryFilters().AsNoTracking().Where(b => b.TenantId == tenantId),
+            cancellationToken
+        );
+
+        var anchors = await VaultLedgerReads.LatestAnchorsAsync(
+            context.VaultCostBases.IgnoreQueryFilters().AsNoTracking().Where(a => a.TenantId == tenantId),
+            cancellationToken
+        );
         var movements = await MovementsAsync(tenantId, cancellationToken);
 
         var byAsset = movements.ToLookup(m => m.Asset, m => m.Entry);
 
         // Anchored valuables the drawers no longer hold still get a row: a cost the shop declared is
         // part of its history, and a missing row would read as "never held" rather than "emptied".
-        foreach (var asset in ledger.Keys.Union(anchors.Keys))
+        var assets = ledger.Keys.Union(anchors.Keys).ToList();
+
+        foreach (var asset in assets)
         {
             var anchor = anchors.GetValueOrDefault(asset);
 
@@ -97,52 +106,7 @@ internal sealed partial class VaultPositionSeeder(IApplicationDbContext context,
 
         await context.SaveChangesAsync(cancellationToken);
 
-        return ledger.Keys.Union(anchors.Keys).Count();
-    }
-
-    private async Task<Dictionary<ValuableRef, decimal>> LedgerAsync(int tenantId, CancellationToken cancellationToken)
-    {
-        var rows = await context
-            .VaultBalances.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(b => b.TenantId == tenantId && b.Quantity != 0m)
-            .GroupBy(b => new
-            {
-                b.Kind,
-                b.Currency,
-                b.Purity,
-                b.GoldCoinId,
-            })
-            .Select(g => new
-            {
-                g.Key.Kind,
-                g.Key.Currency,
-                g.Key.Purity,
-                g.Key.GoldCoinId,
-                Quantity = g.Sum(b => b.Quantity),
-            })
-            .ToListAsync(cancellationToken);
-
-        return rows.ToDictionary(r => ValuableRef.From(r.Kind, r.Currency, r.Purity, r.GoldCoinId), r => r.Quantity);
-    }
-
-    private async Task<Dictionary<ValuableRef, VaultCostBasis>> AnchorsAsync(
-        int tenantId,
-        CancellationToken cancellationToken
-    )
-    {
-        var anchors = await context
-            .VaultCostBases.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(a => a.TenantId == tenantId)
-            .ToListAsync(cancellationToken);
-
-        return anchors
-            .GroupBy(a => a.Asset)
-            .ToDictionary(
-                g => g.Key,
-                g => g.OrderByDescending(a => a.EffectiveAt).ThenByDescending(a => a.Id).First()
-            );
+        return assets.Count;
     }
 
     private async Task<List<(ValuableRef Asset, PositionEntry Entry)>> MovementsAsync(
@@ -160,10 +124,8 @@ internal sealed partial class VaultPositionSeeder(IApplicationDbContext context,
                 m.OccurredAt,
                 m.MovementType,
                 m.SourceKind,
-                m.SourceId,
                 m.Quantity,
                 m.CostBasisPureGold,
-                m.PureGoldValue,
                 m.Kind,
                 m.Currency,
                 m.Purity,
@@ -176,16 +138,7 @@ internal sealed partial class VaultPositionSeeder(IApplicationDbContext context,
             .. rows.Select(m =>
                 (
                     ValuableRef.From(m.Kind, m.Currency, m.Purity, m.GoldCoinId),
-                    new PositionEntry(
-                        m.Id,
-                        m.OccurredAt,
-                        m.MovementType,
-                        m.SourceKind,
-                        m.SourceId,
-                        m.Quantity,
-                        m.CostBasisPureGold,
-                        m.PureGoldValue
-                    )
+                    new PositionEntry(m.Id, m.OccurredAt, m.MovementType, m.SourceKind, m.Quantity, m.CostBasisPureGold)
                 )
             ),
         ];

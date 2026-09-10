@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Assets.Common;
 using KuyumSmart.Application.BankAccounts.Common;
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -22,9 +23,9 @@ public class AssetFoldTests
 {
     private static readonly Dictionary<int, GoldCoin> NoCoins = [];
 
-    private static VaultBalance Scrap(Karat purity, decimal grams) => Balance(ValuableRef.ScrapGold(purity), grams);
+    private static VaultBalanceRow Scrap(Karat purity, decimal grams) => Balance(ValuableRef.ScrapGold(purity), grams);
 
-    private static VaultBalance Cash(SettlementUnit currency, decimal amount) =>
+    private static VaultBalanceRow Cash(SettlementUnit currency, decimal amount) =>
         Balance(ValuableRef.Cash(currency), amount);
 
     private static readonly VaultMovementContext Context = new(
@@ -33,13 +34,13 @@ public class AssetFoldTests
         ActorFullName: "seed"
     );
 
-    /// <summary>A drawer row as the table holds it — built through the domain's own opener.</summary>
-    private static VaultBalance Balance(ValuableRef asset, decimal quantity)
+    /// <summary>A drawer row as the fold reads it — built through the domain's own opener.</summary>
+    private static VaultBalanceRow Balance(ValuableRef asset, decimal quantity, int vaultId = 1)
     {
-        var balance = VaultBalance.Open(vaultId: 1, asset);
-        balance.TryApply(VaultMovement.Create(1, asset, quantity, VaultMovementType.OpeningBalance, Context));
+        var balance = VaultBalance.Open(vaultId, asset);
+        balance.TryApply(VaultMovement.Create(vaultId, asset, quantity, VaultMovementType.OpeningBalance, Context));
 
-        return balance;
+        return new VaultBalanceRow(vaultId, balance.Asset, balance.Quantity);
     }
 
     /// <summary>A bank account, and the money standing in it — the pair the fold is handed.</summary>
@@ -47,7 +48,7 @@ public class AssetFoldTests
     /// Returned together because they are read apart and only make sense joined: an account with no
     /// row still has a line to print, and a row with no account has nowhere to print it.
     /// </remarks>
-    private static (BankAccountRow Account, VaultBalance[] Balances) Account(
+    private static (BankAccountRow Account, VaultBalanceRow[] Balances) Account(
         int vaultId,
         string name,
         SettlementUnit currency,
@@ -61,11 +62,7 @@ public class AssetFoldTests
             return (account, []);
         }
 
-        var asset = ValuableRef.Cash(currency);
-        var balance = VaultBalance.Open(vaultId, asset);
-        balance.TryApply(VaultMovement.Create(vaultId, asset, amount.Value, VaultMovementType.OpeningBalance, Context));
-
-        return (account, [balance]);
+        return (account, [Balance(ValuableRef.Cash(currency), amount.Value, vaultId)]);
     }
 
     private static ShelfGroup Shelf(Karat purity, int pieces, decimal grams) =>
@@ -352,12 +349,14 @@ public class AssetFoldTests
     {
         // The balance table keeps a row that reached zero — that is what lets the movements screen
         // still answer "nereye gitti". It is not worth a line on a screen listing what the shop holds.
-        var emptied = Balance(ValuableRef.ScrapGold(Karat.Karat14), 5m);
-        emptied.TryApply(
-            VaultMovement.Create(1, ValuableRef.ScrapGold(Karat.Karat14), 5m, VaultMovementType.Withdrawal, Context)
-        );
+        var asset = ValuableRef.ScrapGold(Karat.Karat14);
+        var emptied = VaultBalance.Open(vaultId: 1, asset);
+        emptied.TryApply(VaultMovement.Create(1, asset, 5m, VaultMovementType.OpeningBalance, Context));
+        emptied.TryApply(VaultMovement.Create(1, asset, 5m, VaultMovementType.Withdrawal, Context));
 
-        var assets = AssetFold.Of(null, [emptied], [], [], [], NoCoins, [], [], 0);
+        var row = new VaultBalanceRow(1, emptied.Asset, emptied.Quantity);
+
+        var assets = AssetFold.Of(null, [row], [], [], [], NoCoins, [], [], 0);
 
         Assert.Empty(assets.Vault.Rows);
         Assert.Equal(0m, assets.PureGoldGrams);

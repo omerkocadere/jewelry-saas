@@ -56,6 +56,44 @@ public class VaultKindSeamTests
     }
 
     /// <summary>
+    /// "May this vault hold this?" is asked by the single writer, and by the transfer that can see
+    /// both ends — nowhere else.
+    /// </summary>
+    /// <remarks>
+    /// <para>It used to be asked at each posting path, and it was written at two of the six. The four
+    /// that forgot accepted 22-ayar hurda into a Garanti account, and <c>VaultBalance</c> keeps a row
+    /// for every valuable a vault has ever held, so the mistake outlived its own correction.</para>
+    ///
+    /// <para><c>CreateVaultTransferCommand</c> is the one exemption and is not a copy: it asks about
+    /// the <i>far</i> end of a transfer, which the writer never sees, and it asks before the transfer
+    /// is created rather than when it is accepted — so the seller is refused at the screen they are
+    /// standing at.</para>
+    /// </remarks>
+    [Fact]
+    public void TheVaultKindRule_IsAskedByTheWriterAndNotCopiedToCallers()
+    {
+        string[] permitted = ["VaultPosting.cs", "CreateVaultTransferCommand.cs"];
+
+        var offenders = ApplicationSources()
+            .Where(file => file.Text.Contains(".Holds("))
+            .Select(file => Path.GetFileName(file.Path))
+            .Where(name => !permitted.Contains(name))
+            .ToList();
+
+        Assert.True(
+            offenders.Count == 0,
+            "Vault.Holds is asked by VaultPosting, the single writer, so a new posting path inherits "
+                + "it without anyone deciding to. These ask it themselves instead:"
+                + Environment.NewLine
+                + string.Join(Environment.NewLine, offenders)
+        );
+
+        var writer = ApplicationSources().Single(file => Path.GetFileName(file.Path) == "VaultPosting.cs");
+
+        Assert.Contains(".Holds(asset)", writer.Text);
+    }
+
+    /// <summary>
     /// <c>OfAnyKind</c> earns its place only by being a no-op — a filter there would make every caller
     /// that meant "both" quietly wrong, which is the failure this whole seam exists to prevent.
     /// </summary>

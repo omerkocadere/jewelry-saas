@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { injectT } from '@core/i18n';
 import { GuideDrawer } from '@shared/ui';
@@ -36,7 +36,6 @@ import { GuideDrawer } from '@shared/ui';
   selector: 'app-ai-studio-guide',
   imports: [GuideDrawer, RouterLink],
   templateUrl: './ai-studio-guide.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AiStudioGuide {
   protected readonly t = injectT();

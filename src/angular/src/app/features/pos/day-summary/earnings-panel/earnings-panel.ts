@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, output } from '@angular/core';
 import type { ProfitRankRowDto, ProfitReportDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FineGramPipe } from '@shared/money';
+import { FineGramPipe, isMaterialFineGrams } from '@shared/money';
 import { Explain, LoadError, StatCard, type StatAccent } from '@shared/ui';
 import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
 import { Card } from 'primeng/card';
@@ -111,7 +111,7 @@ export class EarningsPanel {
   protected readonly finenessSurplus = computed(() => {
     const gap = this.totals()?.finenessSurplus ?? null;
 
-    return gap === null || Math.abs(gap) < 0.0005 ? null : gap;
+    return isMaterialFineGrams(gap) ? gap : null;
   });
 
   protected readonly byProduct = computed(() => this.report()?.byProduct ?? []);

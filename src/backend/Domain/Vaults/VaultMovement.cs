@@ -340,7 +340,7 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// guarantee that a rebuild reproduces the live row rests on them reading the same movement.
     /// </remarks>
     public PositionEntry ToPositionEntry() =>
-        new(Id, OccurredAt, MovementType, SourceKind, SourceId, Quantity, CostBasisPureGold, PureGoldValue);
+        new(Id, OccurredAt, MovementType, SourceKind, Quantity, CostBasisPureGold);
 
     /// <summary>
     /// The type's own direction, falling back to <paramref name="direction"/> for the one type that

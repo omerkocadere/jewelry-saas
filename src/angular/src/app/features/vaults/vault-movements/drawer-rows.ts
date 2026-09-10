@@ -1,6 +1,6 @@
 import type { VaultMovementDto, VaultMovementLinkDto } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
-import { signToneClass } from '@shared/money';
+import { formatFineGrams, isMaterialFineGrams, signToneClass } from '@shared/money';
 import { kindIcon, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
@@ -15,8 +15,18 @@ import { kindIcon, ValuableNamer } from '@shared/valuables/valuable';
  * <p>Null as a whole only when the server sent none of the three — there is then nothing to say.</p>
  */
 export interface DrawerLedger {
-  readonly cost: number | null;
-  readonly value: number | null;
+  /**
+   * The three has figures, already printed with their unit — or `null` where the drawer could not
+   * price the movement, which the reader prints as a dash.
+   *
+   * <p>Text rather than numbers for the reason {@link DrawerRow.balanceAfter} is: the template had
+   * six copies of the same null-check, `| fineGram` and `sale.hasShort` — three on the phone and
+   * three on the desk — while every other figure on the row arrived with its decisions already
+   * made.</p>
+   */
+  readonly costText: string | null;
+  readonly valueText: string | null;
+  readonly profitText: string | null;
   readonly profit: number | null;
   readonly profitTone: string;
   /**
@@ -84,14 +94,9 @@ export interface DrawerDay {
 export interface DrawerRowContext {
   readonly namer: ValuableNamer;
   readonly t: TranslateFn;
+  /** For the has figures, which are printed here rather than piped six times in the template. */
+  readonly locale: string;
 }
-
-/**
- * Below this a gap is zero as far as anyone reading three decimals is concerned — and the row prints
- * three decimals. Half of the last displayed digit, so nothing that would render as a non-zero figure
- * is ever suppressed.
- */
-const NEGLIGIBLE_HAS = 0.0005;
 
 /**
  * Cuts an already-ordered list where the day changes.
@@ -150,7 +155,7 @@ function toDrawerRow(movement: VaultMovementDto, context: DrawerRowContext): Dra
       movement.balanceAfter === null || movement.balanceAfter === undefined
         ? null
         : namer.quantity(movement.asset, movement.balanceAfter),
-    ledger: toLedger(movement),
+    ledger: toLedger(movement, context),
   };
 }
 
@@ -197,17 +202,33 @@ function signedQuantity(movement: VaultMovementDto, { namer }: DrawerRowContext)
  * carried through as it arrived; deciding a figure is not worth showing is the reader's layout's
  * job, not this mapper's. See {@link DrawerLedger}.</p>
  */
-function toLedger(movement: VaultMovementDto): DrawerLedger | null {
-  const { costBasisPureGold: cost, pureGoldValue: value, realizedProfitPureGold: profit } = movement;
+function toLedger(
+  movement: VaultMovementDto,
+  { t, locale }: DrawerRowContext,
+): DrawerLedger | null {
+  const {
+    costBasisPureGold: cost,
+    pureGoldValue: value,
+    realizedProfitPureGold: profit,
+  } = movement;
 
   if (cost == null && value == null && profit == null) return null;
 
+  const has = t('sale.hasShort');
+  const printed = (figure: number | null | undefined, absolute = false) =>
+    figure == null
+      ? null
+      : `${formatFineGrams(absolute ? Math.abs(figure) : figure, locale)} ${has}`;
+
   return {
-    cost: cost ?? null,
-    value: value ?? null,
+    costText: printed(cost),
+    valueText: printed(value),
+    // A real zero is printed. "0,000" says the row broke even; the dash says nothing could price it,
+    // and the two used to look identical here.
+    profitText: printed(profit, true),
     profit: profit ?? null,
     profitTone: signToneClass(profit ?? 0),
-    isMaterial: profit != null && Math.abs(profit) >= NEGLIGIBLE_HAS,
+    isMaterial: isMaterialFineGrams(profit),
   };
 }
 

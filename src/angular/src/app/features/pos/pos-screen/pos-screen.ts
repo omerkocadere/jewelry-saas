@@ -40,8 +40,7 @@ import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared
 import {
   balanceToneClass,
   exceedsCreditLimit,
-  formatGrams,
-  formatMoney,
+  formatSettlement,
   isMetalUnit,
   SettlementPipe,
 } from '@shared/money';
@@ -82,7 +81,7 @@ import {
 } from '@features/pos/shared/basket-lines/basket-rows';
 import {
   fineGramsOf,
-  isPaymentRail,
+  settlesAtABank,
   kindLabelKey,
   SaleDraft,
   TENDER_ORDER,
@@ -273,8 +272,8 @@ export class PosScreen {
     );
 
     return [
-      ...this.sortByLabel(buttons.filter((b) => !isPaymentRail(b.value))),
-      ...this.sortByLabel(buttons.filter((b) => isPaymentRail(b.value))),
+      ...this.sortByLabel(buttons.filter((b) => !settlesAtABank(b.value))),
+      ...this.sortByLabel(buttons.filter((b) => settlesAtABank(b.value))),
     ];
   });
 
@@ -587,8 +586,8 @@ export class PosScreen {
     if (!exceedsCreditLimit(creditLimit, creditLimitUnit, unit, prospective)) return null;
 
     return {
-      prospective: this.settlementLabel(prospective, unit),
-      limit: this.settlementLabel(creditLimit, unit),
+      prospective: formatSettlement(prospective, this.locale, unit),
+      limit: formatSettlement(creditLimit, this.locale, unit),
     };
   });
 
@@ -603,13 +602,6 @@ export class PosScreen {
   protected readonly openBalances = computed(() =>
     this.creditStanding.hasValue() ? this.creditStanding.value().balances : null,
   );
-
-  /** The same spelling `SettlementPipe` prints — the warning must read like the figures around it. */
-  private settlementLabel(value: number, unit: SettlementUnit): string {
-    return isMetalUnit(unit)
-      ? `${formatGrams(value, this.locale)} gr`
-      : formatMoney(value, this.locale, unit);
-  }
 
   /**
    * The fine-gram rate, fetched only while the seller is carrying the residual in metal.

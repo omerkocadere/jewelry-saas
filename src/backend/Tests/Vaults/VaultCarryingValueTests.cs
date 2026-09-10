@@ -25,22 +25,18 @@ public class VaultCarryingValueTests
             DateTimeOffset.UnixEpoch.AddMinutes(_nextId),
             VaultMovementType.SaleTender,
             VaultSourceKind.Manual,
-            null,
             quantity,
-            cost,
             cost
         );
 
-    private static PositionEntry Out(decimal quantity, decimal? fetched) =>
+    private static PositionEntry Out(decimal quantity) =>
         new(
             ++_nextId,
             DateTimeOffset.UnixEpoch.AddMinutes(_nextId),
             VaultMovementType.SaleItemOut,
             VaultSourceKind.Manual,
-            null,
             -quantity,
-            null,
-            fetched
+            null
         );
 
     [Fact]
@@ -59,7 +55,7 @@ public class VaultCarryingValueTests
         // anything at all, and the rest is still held at 0,910.
         var position = VaultPositionMath.Replay(
             VaultPosition.Empty,
-            [In(20m, 17.800m), In(10m, 9.500m), Out(15m, 99m)]
+            [In(20m, 17.800m), In(10m, 9.500m), Out(15m)]
         );
 
         Assert.Equal(0.91m, VaultPositionMath.CarryingUnitCost(position, ledgerQuantity: 15m));
@@ -89,7 +85,7 @@ public class VaultCarryingValueTests
     [Fact]
     public void AnEmptyDrawer_HasNothingToAverage()
     {
-        var position = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m), Out(20m, 18m)]);
+        var position = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m), Out(20m)]);
 
         Assert.Null(VaultPositionMath.CarryingUnitCost(position, ledgerQuantity: 0m));
     }

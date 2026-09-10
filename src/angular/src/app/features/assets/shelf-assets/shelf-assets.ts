@@ -2,7 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import type { ShelfAssetsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { FineGramPipe, GramPipe, SettlementPipe } from '@shared/money';
-import { Explain } from '@shared/ui';
+import { EmptyState, Explain } from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { Card } from 'primeng/card';
 
@@ -27,7 +27,7 @@ import { Card } from 'primeng/card';
  */
 @Component({
   selector: 'app-shelf-assets',
-  imports: [Explain, FineGramPipe, GramPipe, SettlementPipe, Card],
+  imports: [EmptyState, Explain, FineGramPipe, GramPipe, SettlementPipe, Card],
   templateUrl: './shelf-assets.html',
 })
 export class ShelfAssets {

@@ -5,14 +5,12 @@ import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.servi
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { SEALABLE_SETTLEMENT_UNITS } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-
-/** Money only — nobody's Garanti account is denominated in fine grams, and the validator refuses it. */
-const ACCOUNT_CURRENCIES: readonly SettlementUnit[] = ['TRY', 'USD', 'EUR', 'GBP'] as const;
 
 /**
  * Adds or edits one of the shop's bank accounts — what a havale tender lands in.
@@ -41,7 +39,7 @@ export class BankAccountFormDialog {
   );
 
   protected readonly currencyOptions = computed(() =>
-    ACCOUNT_CURRENCIES.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
+    SEALABLE_SETTLEMENT_UNITS.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
   );
 
   private readonly draft = linkedSignal({

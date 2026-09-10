@@ -123,6 +123,48 @@ export function formatGrams(value: number, locale: string): string {
  * did not line up and the figure the jeweler had worked out by hand was not the figure on screen.
  * The trailing zero is not padding here — it is the precision the ledger holds.</p>
  */
+/**
+ * Half a milligram — half of the last digit {@link FINE_GRAM_DIGITS_INFO} prints, so nothing that
+ * would render as a non-zero figure is ever suppressed.
+ *
+ * <p>Bound to that precision rather than chosen: move the pipe to four decimals and this moves with
+ * it. It had been spelled four times — twice as a bare literal — which is three places that would
+ * have quietly kept the old floor.</p>
+ *
+ * <p>What it is for: two has figures that both arrived rounded to three places subtract to exactly
+ * zero in decimal and to something like 1e-16 in a double. Without a floor that residue reads as a
+ * direction, and a card prints "+0,000 Has" — a gain of none, where the honest answer is none.</p>
+ */
+/**
+ * An amount in whatever it is denominated in: grams with a `gr` after them, money with its symbol.
+ *
+ * <p><b>Which of the two is one decision, made here.</b> Reaching {@link formatGrams} or
+ * {@link formatMoney} directly is fine — deciding *between* them a second time is not, and the
+ * `' gr'` suffix and the `'TRY'` default had ended up in two files. {@link SettlementPipe} is this
+ * function with a guard and a sign flag around it.</p>
+ */
+export function formatSettlement(
+  value: number,
+  locale: string,
+  unit: SettlementUnit | DisplayCurrency | null | undefined,
+): string {
+  const denomination = unit ?? 'TRY';
+
+  return isMetalUnit(denomination)
+    ? `${formatGrams(value, locale)} gr`
+    : formatMoney(value, locale, denomination);
+}
+
+export const NEGLIGIBLE_FINE_GRAMS = 0.0005;
+
+/**
+ * Whether a fine-gram figure is big enough to be worth printing — see
+ * {@link NEGLIGIBLE_FINE_GRAMS}. Narrows, so a caller can use it as a guard.
+ */
+export function isMaterialFineGrams(value: number | null | undefined): value is number {
+  return isFiniteAmount(value) && Math.abs(value) >= NEGLIGIBLE_FINE_GRAMS;
+}
+
 export function formatFineGrams(value: number, locale: string): string {
   return formatNumber(value, locale, FINE_GRAM_DIGITS_INFO);
 }
@@ -213,6 +255,21 @@ export const CURRENCY_OPTIONS: FlagOption<DisplayCurrency>[] = (
     ['EUR', 'eu'],
   ] as const
 ).map(([value, flagCode]) => ({ label: `${currencySymbol(value)} ${value}`, value, flagCode }));
+
+/**
+ * The settlement units a drawer can accept — what a bank account may be denominated in.
+ *
+ * <p><b>Derived from {@link CURRENCY_OPTIONS}, not listed again.</b> The server's rule is
+ * `SettlementUnitExtensions.CanBeSealedInHas`, defined as "this unit has a `DisplayCurrency`" — so
+ * the sealable units are exactly the display currencies, and restating them by hand is how sterling
+ * ended up on a picker whose every submission the validator refused.</p>
+ *
+ * <p>Sterling is absent deliberately: a balance may be <i>carried</i> in it, but `IExchangeRateService`
+ * has no pair for it, so nothing can say what it cost in has and it cannot enter a drawer at all.</p>
+ */
+export const SEALABLE_SETTLEMENT_UNITS: readonly SettlementUnit[] = CURRENCY_OPTIONS.map(
+  (option) => option.value,
+);
 
 /**
  * The settlement units as a picker's options, labelled in the caller's language.

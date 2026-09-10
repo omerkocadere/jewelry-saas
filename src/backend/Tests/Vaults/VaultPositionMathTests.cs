@@ -17,11 +17,11 @@ public class VaultPositionMathTests
 
     /// <summary>Metal arriving, at what the drawer gave up for it.</summary>
     private static PositionEntry In(decimal quantity, decimal? cost, VaultMovementType type = VaultMovementType.SaleTender) =>
-        new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, SourceOf(type), null, quantity, cost, cost);
+        new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, SourceOf(type), quantity, cost);
 
     /// <summary>Metal leaving, and what it fetched.</summary>
-    private static PositionEntry Out(decimal quantity, decimal? fetched, VaultMovementType type = VaultMovementType.SaleItemOut) =>
-        new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, SourceOf(type), null, -quantity, null, fetched);
+    private static PositionEntry Out(decimal quantity, VaultMovementType type = VaultMovementType.SaleItemOut) =>
+        new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, SourceOf(type), -quantity, null);
 
     /// <summary>
     /// Where a leg of this kind comes from. <c>VaultTransferPosting</c> is the only writer of the two
@@ -54,7 +54,7 @@ public class VaultPositionMathTests
         // 30 g held at 1,000 has a gram. Half of it leaves and fetches 1,100 a gram.
         var held = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 20m), In(10m, 10m)]);
 
-        var step = VaultPositionMath.Apply(held, Out(15m, 16.5m));
+        var step = VaultPositionMath.Apply(held, Out(15m));
 
         Assert.Equal(15m, step.Position.Quantity);
         Assert.Equal(15m, step.Position.PureGoldCost);
@@ -76,7 +76,7 @@ public class VaultPositionMathTests
         var entries = new[]
         {
             In(10m, 10m),
-            Out(4m, 9_999m, VaultMovementType.TransferOut),
+            Out(4m, VaultMovementType.TransferOut),
             In(4m, 9_999m, VaultMovementType.TransferIn),
         };
 
@@ -84,6 +84,27 @@ public class VaultPositionMathTests
 
         Assert.Equal(10m, position.Quantity);
         Assert.Equal(10m, position.PureGoldCost);
+    }
+
+    [Fact]
+    public void MetalWalkingBetweenTwoCounters_IsStillTheShopsAndStillCosted()
+    {
+        // The replay skips both transfer legs, so the position still counts metal that has left its
+        // drawer. The drawers do not — it is in nobody's balances until the far end accepts it. Ask
+        // CarryingUnitCost with the drawers alone and the two disagree, so it refuses: while any
+        // transfer was pending, every fiş line of that valuable booked no profit and a count sheet
+        // with a surplus could not be closed. VaultLedgerReads.HeldAsync is what adds the envelope
+        // back, and it is now the one read both the reader and the writer go through.
+        var position = VaultPositionMath.Replay(
+            VaultPosition.Empty,
+            [In(10m, 10m), Out(4m, VaultMovementType.TransferOut)]
+        );
+
+        Assert.Equal(10m, position.Quantity);
+
+        // Six in the drawers, four in the envelope.
+        Assert.Null(VaultPositionMath.CarryingUnitCost(position, ledgerQuantity: 6m));
+        Assert.Equal(1m, VaultPositionMath.CarryingUnitCost(position, ledgerQuantity: 10m));
     }
 
     [Fact]
@@ -100,7 +121,7 @@ public class VaultPositionMathTests
 
         // The metal leaves at its full fine content once refined, and what it earned is what it
         // fetched less what the drawer was relieved of.
-        var refined = VaultPositionMath.Apply(position, Out(1.521m, 1.521m));
+        var refined = VaultPositionMath.Apply(position, Out(1.521m));
         var earned = 1.521m - refined.RelievedPureGold!.Value;
 
         // Rounded at three decimals, which is where every has figure in the module is read and
@@ -143,7 +164,7 @@ public class VaultPositionMathTests
         // the purchase that supplied it would relieve metal at an average that did not exist yet.
         var purchase = In(20m, 20m);
         var second = In(10m, 15m);
-        var sale = Out(6m, 9m);
+        var sale = Out(6m);
 
         var ordered = VaultPositionMath.Replay(VaultPosition.Empty, [purchase, second, sale]);
         var shuffled = VaultPositionMath.Replay(VaultPosition.Empty, [sale, second, purchase]);
@@ -157,7 +178,7 @@ public class VaultPositionMathTests
     {
         // Everything bought at 1,000 leaves at 1,200: the whole cost goes with it, and the 2,000
         // it earned is stamped on the movement rather than left behind here.
-        var position = VaultPositionMath.Replay(VaultPosition.Empty, [In(10m, 10m), Out(10m, 12m)]);
+        var position = VaultPositionMath.Replay(VaultPosition.Empty, [In(10m, 10m), Out(10m)]);
 
         Assert.Equal(0m, position.Quantity);
         Assert.Equal(0m, position.PureGoldCost);
@@ -205,7 +226,7 @@ public class VaultPositionMathTests
 
         for (var trip = 0; trip < 15; trip++)
         {
-            var payout = VaultPositionMath.Apply(drawer, Out(leg, fetches));
+            var payout = VaultPositionMath.Apply(drawer, Out(leg));
             earned.Add(fetches - payout.RelievedPureGold!.Value);
             drawer = VaultPositionMath.Apply(payout.Position, In(leg, fetches)).Position;
         }

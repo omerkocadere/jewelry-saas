@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { DisplayCurrency, MoneyFlowDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
@@ -35,7 +35,6 @@ import { Card } from 'primeng/card';
   selector: 'app-money-flow',
   imports: [EmptyState, Explain, RouterLink, SettlementPipe, Card],
   templateUrl: './money-flow.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MoneyFlow {
   protected readonly t = injectT();

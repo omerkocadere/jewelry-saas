@@ -18,31 +18,19 @@ public class VaultPositionApplyTests
     private static PositionEntry Entry(
         decimal quantity,
         decimal? costBasis,
-        decimal? value,
         VaultMovementType type,
         VaultSourceKind source = VaultSourceKind.Manual
-    ) =>
-        new(
-            ++_nextId,
-            DateTimeOffset.UnixEpoch.AddMinutes(_nextId),
-            type,
-            source,
-            null,
-            quantity,
-            costBasis,
-            value
-        );
+    ) => new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, source, quantity, costBasis);
 
     private static PositionEntry In(decimal quantity, decimal? cost) =>
-        Entry(quantity, cost, cost, VaultMovementType.SaleTender);
+        Entry(quantity, cost, VaultMovementType.SaleTender);
 
-    private static PositionEntry Out(decimal quantity, decimal? fetched) =>
-        Entry(-quantity, null, fetched, VaultMovementType.SaleItemOut);
+    private static PositionEntry Out(decimal quantity) => Entry(-quantity, null, VaultMovementType.SaleItemOut);
 
     [Fact]
     public void ReplayIsTheFoldOfApply()
     {
-        PositionEntry[] entries = [In(20m, 17.800m), In(10m, 9.500m), Out(15m, 16m), In(5m, 4.600m)];
+        PositionEntry[] entries = [In(20m, 17.800m), In(10m, 9.500m), Out(15m), In(5m, 4.600m)];
 
         var folded = entries.Aggregate(
             VaultPosition.Empty,
@@ -59,7 +47,7 @@ public class VaultPositionApplyTests
         // told the figure, because the movement stamps it and a reversal puts it back.
         var held = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m), In(10m, 9.500m)]);
 
-        var step = VaultPositionMath.Apply(held, Out(15m, 16m));
+        var step = VaultPositionMath.Apply(held, Out(15m));
 
         Assert.Equal(13.650m, step.RelievedPureGold);
         Assert.Equal(15m, step.Position.Quantity);
@@ -76,11 +64,11 @@ public class VaultPositionApplyTests
         // cost, so quantity and cost land exactly where they were and the average never drifts.
         var held = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m), In(10m, 9.500m)]);
 
-        var sold = VaultPositionMath.Apply(held, Out(15m, 16m));
+        var sold = VaultPositionMath.Apply(held, Out(15m));
 
         var undone = VaultPositionMath.Apply(
             sold.Position,
-            Entry(15m, sold.RelievedPureGold, 16m, VaultMovementType.Reversal)
+            Entry(15m, sold.RelievedPureGold, VaultMovementType.Reversal)
         );
 
         Assert.Equal(held, undone.Position);
@@ -93,11 +81,11 @@ public class VaultPositionApplyTests
 
         var moved = VaultPositionMath.Apply(
             held,
-            Entry(-20m, null, 18m, VaultMovementType.TransferOut, VaultSourceKind.VaultTransfer)
+            Entry(-20m, null, VaultMovementType.TransferOut, VaultSourceKind.VaultTransfer)
         );
         var arrived = VaultPositionMath.Apply(
             moved.Position,
-            Entry(20m, 18m, 18m, VaultMovementType.TransferIn, VaultSourceKind.VaultTransfer)
+            Entry(20m, 18m, VaultMovementType.TransferIn, VaultSourceKind.VaultTransfer)
         );
 
         // Carrying gold from the depo to the counter is not trade, either way.
@@ -114,7 +102,7 @@ public class VaultPositionApplyTests
         // alternative left every future sale of this valuable uncosted.
         var held = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m)]);
 
-        var step = VaultPositionMath.Apply(held, Out(5m, fetched: null));
+        var step = VaultPositionMath.Apply(held, Out(5m));
 
         Assert.Equal(4.450m, step.RelievedPureGold);
         Assert.Equal(0, step.Position.UnsealedMovementCount);
@@ -149,7 +137,7 @@ public class VaultPositionApplyTests
     {
         var poisoned = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m), In(10m, cost: null)]);
 
-        var step = VaultPositionMath.Apply(poisoned, Out(5m, fetched: 4.600m));
+        var step = VaultPositionMath.Apply(poisoned, Out(5m));
 
         Assert.Null(step.RelievedPureGold);
 
@@ -169,7 +157,7 @@ public class VaultPositionApplyTests
         var poisoned = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m), In(10m, cost: null)]);
         var before = poisoned.UnitCostPureGold;
 
-        var step = VaultPositionMath.Apply(poisoned, Out(6m, fetched: 5.400m));
+        var step = VaultPositionMath.Apply(poisoned, Out(6m));
 
         Assert.Equal(24m, step.Position.Quantity);
         Assert.Equal(before, step.Position.UnitCostPureGold);
@@ -199,7 +187,7 @@ public class VaultPositionApplyTests
 
         var undone = VaultPositionMath.Apply(
             arrived.Position,
-            Entry(-10m, 9.500m, 9.500m, VaultMovementType.Reversal)
+            Entry(-10m, 9.500m, VaultMovementType.Reversal)
         );
 
         Assert.Equal(held, undone.Position);
@@ -225,7 +213,7 @@ public class VaultPositionApplyTests
 
         var undone = VaultPositionMath.Apply(
             blind.Position,
-            Entry(-10m, null, null, VaultMovementType.Reversal)
+            Entry(-10m, null, VaultMovementType.Reversal)
         );
 
         Assert.Equal(held, undone.Position);
@@ -253,12 +241,12 @@ public class VaultPositionApplyTests
 
         var sent = VaultPositionMath.Apply(
             held,
-            Entry(-20m, null, 18m, VaultMovementType.TransferOut, VaultSourceKind.VaultTransfer)
+            Entry(-20m, null, VaultMovementType.TransferOut, VaultSourceKind.VaultTransfer)
         );
 
         var refused = VaultPositionMath.Apply(
             sent.Position,
-            Entry(20m, 18m, 18m, VaultMovementType.Reversal, VaultSourceKind.VaultTransfer)
+            Entry(20m, 18m, VaultMovementType.Reversal, VaultSourceKind.VaultTransfer)
         );
 
         Assert.Equal(held, sent.Position);
