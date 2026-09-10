@@ -69,7 +69,7 @@ public sealed record SaleTenderInput(
     int? Instalments,
     decimal? CommissionRate,
     CommissionBearer? CommissionBearer,
-    int? BankAccountId,
+    int? SettlementVaultId,
     string? Description
 )
 {

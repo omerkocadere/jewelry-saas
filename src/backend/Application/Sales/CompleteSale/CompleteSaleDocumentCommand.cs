@@ -576,21 +576,24 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        var ids = request.Tenders.Select(t => t.BankAccountId).OfType<int>().Distinct().ToList();
+        var ids = request.Tenders.Select(t => t.SettlementVaultId).OfType<int>().Distinct().ToList();
 
         if (ids.Count == 0)
             return Result.Success();
 
+        // Kind is checked here, not by the foreign key: a column cannot say "a vault, but only a bank
+        // one", and a card that settled into a çekmece would put the same money in the drawer twice —
+        // once as this tender and once as whatever the counter physically took.
         var accounts = await context
-            .BankAccounts.AsNoTracking()
-            .Where(a => ids.Contains(a.Id))
-            .Select(a => new
+            .Vaults.AsNoTracking()
+            .Where(v => v.Kind == VaultKind.Bank && ids.Contains(v.Id))
+            .Select(v => new
             {
-                a.Id,
-                a.Name,
-                a.IsActive,
+                v.Id,
+                v.Name,
+                v.IsActive,
             })
-            .ToDictionaryAsync(a => a.Id, cancellationToken);
+            .ToDictionaryAsync(v => v.Id, cancellationToken);
 
         foreach (var id in ids)
         {
@@ -897,7 +900,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                     new TenderCosting(pureGoldRate, standard.Amount),
                     standard.RateUsed,
                     input.CardTerms,
-                    input.BankAccountId,
+                    input.SettlementVaultId,
                     input.Description?.Trim()
                 )
             );

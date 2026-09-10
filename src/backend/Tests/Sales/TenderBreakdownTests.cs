@@ -115,7 +115,7 @@ public class TenderBreakdownTests
 
         // And per account, which is the grain the commission sheets are written at: two terminals on
         // different rates, and the shop can see which one is the expensive one.
-        var byBank = total.ByBank.ToDictionary(b => b.BankAccountId!.Value);
+        var byBank = total.ByBank.ToDictionary(b => b.SettlementVaultId!.Value);
 
         Assert.Equal(18m, byBank[Garanti].Amount - byBank[Garanti].Net);
         Assert.Equal(90m, byBank[Kuveyt].Amount - byBank[Kuveyt].Net);
@@ -130,7 +130,10 @@ public class TenderBreakdownTests
         var total = TenderBreakdown
             .Fold(
                 [
-                    StoreBorne(Garanti, goods: 1_000m, net: 982m) with { LineCount = 2 },
+                    StoreBorne(Garanti, goods: 1_000m, net: 982m) with
+                    {
+                        LineCount = 2,
+                    },
                     CustomerBorne(Kuveyt, goods: 400m, charged: 410.26m),
                 ],
                 Banks
@@ -158,7 +161,7 @@ public class TenderBreakdownTests
             .Fold([StoreBorne(Garanti, 600m, 589m), Card(null, 400m, 400m, 400m)], Banks)
             .Single();
 
-        var nameless = total.ByBank.Single(b => b.BankAccountId is null);
+        var nameless = total.ByBank.Single(b => b.SettlementVaultId is null);
 
         Assert.Null(nameless.BankAccountName);
         Assert.Equal(400m, nameless.Amount);
@@ -175,7 +178,7 @@ public class TenderBreakdownTests
             .Single()
             .ByBank.Single();
 
-        Assert.Equal(404, bank.BankAccountId);
+        Assert.Equal(404, bank.SettlementVaultId);
         Assert.Null(bank.BankAccountName);
         Assert.Equal(250m, bank.Amount);
     }
@@ -211,7 +214,7 @@ public class TenderBreakdownTests
 
         Assert.Equal(
             [Garanti, Kuveyt],
-            totals.Single(t => t.TenderKind == TenderKind.CreditCard).ByBank.Select(b => b.BankAccountId)
+            totals.Single(t => t.TenderKind == TenderKind.CreditCard).ByBank.Select(b => b.SettlementVaultId)
         );
     }
 

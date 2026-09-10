@@ -23,8 +23,7 @@ public class SaleFlowTests
     private static readonly Dictionary<int, string> NoBanks = [];
 
     /// <summary>The ring: a barcoded piece, ₺42.000, 4,626 has leaving the shop.</summary>
-    private static ItemLineGroup TheRing =>
-        new(Kind: null, LineCount: 1, Amount: 42_000m, PureGoldGrams: 4.626m);
+    private static ItemLineGroup TheRing => new(Kind: null, LineCount: 1, Amount: 42_000m, PureGoldGrams: 4.626m);
 
     /// <summary>The ₺60.000 counted out of the drawer to pay for the hurda. Money, and no has at all.</summary>
     private static ItemLineGroup TheCashPaidOut =>
@@ -32,11 +31,11 @@ public class SaleFlowTests
 
     /// <summary>The ₺42.000 the ring's buyer handed over.</summary>
     private static TenderLineGroup TheCashTakenIn =>
-        new(TenderKind.Cash, BankAccountId: null, 1, 42_000m, 42_000m, 42_000m, PureGoldGrams: 0m);
+        new(TenderKind.Cash, SettlementVaultId: null, 1, 42_000m, 42_000m, 42_000m, PureGoldGrams: 0m);
 
     /// <summary>The hurda that came in for it: ₺60.000, 9,990 has.</summary>
     private static TenderLineGroup TheHurda =>
-        new(TenderKind.ScrapGold, BankAccountId: null, 1, 60_000m, 60_000m, 60_000m, PureGoldGrams: 9.990m);
+        new(TenderKind.ScrapGold, SettlementVaultId: null, 1, 60_000m, 60_000m, 60_000m, PureGoldGrams: 9.990m);
 
     // ── The line that broke the screen ────────────────────────────────────────
 
@@ -60,9 +59,9 @@ public class SaleFlowTests
         // would repeat the figure above. The count is the part that is not a repeat: one hurda paid
         // ₺60.000 and three paid ₺20.000 each read identically without it.
         var (one, _) = SaleFlow.SplitItems([TheCashPaidOut]);
-        var (three, _) = SaleFlow.SplitItems(
-            [new ItemLineGroup(ValuableKind.Cash, LineCount: 3, Amount: 60_000m, PureGoldGrams: 0m)]
-        );
+        var (three, _) = SaleFlow.SplitItems([
+            new ItemLineGroup(ValuableKind.Cash, LineCount: 3, Amount: 60_000m, PureGoldGrams: 0m),
+        ]);
 
         Assert.Equal(one.Amount, three.Amount);
         Assert.Equal(1, one.LineCount);
@@ -155,12 +154,10 @@ public class SaleFlowTests
     {
         // A takas: the customer's hurda is settled with a çeyrek and the rest in cash. The coin left
         // the shop and is a sale; only the cash beside it is money.
-        var (paid, sold) = SaleFlow.SplitItems(
-            [
-                new ItemLineGroup(ValuableKind.GoldCoin, 1, 10_800m, 1.606m),
-                new ItemLineGroup(ValuableKind.Cash, 1, 4_200m, 0m),
-            ]
-        );
+        var (paid, sold) = SaleFlow.SplitItems([
+            new ItemLineGroup(ValuableKind.GoldCoin, 1, 10_800m, 1.606m),
+            new ItemLineGroup(ValuableKind.Cash, 1, 4_200m, 0m),
+        ]);
 
         Assert.Equal(4_200m, paid.Amount);
         Assert.Equal(10_800m, sold.Amount);

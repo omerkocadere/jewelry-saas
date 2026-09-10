@@ -203,7 +203,7 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// The account a transfer arrived in, or the one a card settles into. Null on everything the
     /// drawer takes physically.
     /// </summary>
-    public int? BankAccountId { get; private set; }
+    public int? SettlementVaultId { get; private set; }
 
     public string? Description { get; private set; }
 
@@ -275,7 +275,7 @@ public sealed class SaleDocumentTender : BaseEntity<int>
             CommissionBearer = card?.Bearer,
             ChargedAmount = settled.Charged,
             NetAmount = settled.Net,
-            BankAccountId = bankAccountId,
+            SettlementVaultId = bankAccountId,
             Description = description,
         };
 

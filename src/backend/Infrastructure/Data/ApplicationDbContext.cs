@@ -105,7 +105,6 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SaleDocumentItem> SaleDocumentItems => Set<SaleDocumentItem>();
     public DbSet<SaleDocumentTender> SaleDocumentTenders => Set<SaleDocumentTender>();
     public DbSet<SaleDocumentCounter> SaleDocumentCounters => Set<SaleDocumentCounter>();
-    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
 
     public DbSet<CardCommissionRate> CardCommissionRates => Set<CardCommissionRate>();
 
@@ -125,8 +124,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<CreativeDirection> CreativeDirections => Set<CreativeDirection>();
     public DbSet<AiStudioInspiration> AiStudioInspirations => Set<AiStudioInspiration>();
 
-    public DbSet<AiStudioInspirationFavorite> AiStudioInspirationFavorites =>
-        Set<AiStudioInspirationFavorite>();
+    public DbSet<AiStudioInspirationFavorite> AiStudioInspirationFavorites => Set<AiStudioInspirationFavorite>();
 
     /// <summary>
     /// Access to Identity Users as IQueryable<IUser>.

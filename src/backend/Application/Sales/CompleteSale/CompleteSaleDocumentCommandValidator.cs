@@ -138,7 +138,7 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
             // A havale or a card that does not say where it landed answers none of the questions it
             // exists for — chiefly "which terminal took today's takings", which the bank's statement
             // asks every morning.
-            RuleFor(x => x.BankAccountId)
+            RuleFor(x => x.SettlementVaultId)
                 .NotNull()
                 .When(x => x.TenderKind.RequiresBankAccount())
                 .WithName(localizer["PropertyName.BankAccount"]);
@@ -146,7 +146,7 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
             // And the negative half, which was missing: nothing stopped a cash line carrying an
             // account id, and unlike the card fields below it was not dropped on the way in — it was
             // persisted, so a banknote could name the account it never went near.
-            RuleFor(x => x.BankAccountId)
+            RuleFor(x => x.SettlementVaultId)
                 .Null()
                 .When(x => !x.TenderKind.RequiresBankAccount())
                 .WithName(localizer["PropertyName.BankAccount"]);

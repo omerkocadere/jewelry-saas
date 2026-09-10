@@ -10,7 +10,7 @@ internal sealed record ItemLineGroup(ValuableKind? Kind, int LineCount, decimal 
 /// <summary>One (instrument, account) group of tender lines over a period, as SQL hands it over.</summary>
 internal sealed record TenderLineGroup(
     TenderKind Kind,
-    int? BankAccountId,
+    int? SettlementVaultId,
     int LineCount,
     decimal Amount,
     decimal Charged,
@@ -73,7 +73,7 @@ internal static class SaleFlow
                 .Where(c => c.Goods is null)
                 .Select(c => new TenderBankRow(
                     c.Line.Kind,
-                    c.Line.BankAccountId,
+                    c.Line.SettlementVaultId,
                     c.Line.LineCount,
                     c.Line.Amount,
                     c.Line.Charged,
@@ -87,11 +87,7 @@ internal static class SaleFlow
             // disagree with the breakdown beneath it. A customer-borne card leaves Amount and Net
             // equal, so the subtraction picks out the store-borne lines on its own — the bearer
             // never has to survive the grouping.
-            Received: new MoneyReceivedDto(
-                received.Sum(t => t.Amount),
-                received.Sum(t => t.Amount - t.Net),
-                received
-            ),
+            Received: new MoneyReceivedDto(received.Sum(t => t.Amount), received.Sum(t => t.Amount - t.Net), received),
             Bought: Fold(
                 classified
                     .Where(c => c.Goods.HasValue)

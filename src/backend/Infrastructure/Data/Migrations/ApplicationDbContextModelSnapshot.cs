@@ -630,66 +630,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("AiStudioInspirationFavorites");
                 });
 
-            modelBuilder.Entity("KuyumSmart.Domain.Banking.BankAccount", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTimeOffset>("Created")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<int>("Currency")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("DeletedBy")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Iban")
-                        .HasMaxLength(34)
-                        .HasColumnType("nvarchar(34)");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTimeOffset?>("LastModified")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("LastModifiedBy")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("IsDeleted");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("TenantId", "Name")
-                        .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
-
-                    b.ToTable("BankAccounts");
-                });
-
             modelBuilder.Entity("KuyumSmart.Domain.Banking.CardCommissionRate", b =>
                 {
                     b.Property<int>("Id")
@@ -697,9 +637,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("BankAccountId")
-                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
@@ -723,11 +660,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
+                    b.Property<int>("VaultId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("BankAccountId");
+                    b.HasIndex("VaultId");
 
-                    b.HasIndex("TenantId", "BankAccountId", "Instalments")
+                    b.HasIndex("TenantId", "VaultId", "Instalments")
                         .IsUnique();
 
                     b.ToTable("CardCommissionRates");
@@ -2259,9 +2199,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("BankAccountId")
-                        .HasColumnType("int");
-
                     b.Property<decimal>("ChargedAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -2327,6 +2264,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int?>("SettlementVaultId")
+                        .HasColumnType("int");
+
                     b.Property<decimal?>("StandardAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -2340,9 +2280,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BankAccountId");
-
                     b.HasIndex("GoldCoinId");
+
+                    b.HasIndex("SettlementVaultId");
 
                     b.HasIndex("SaleDocumentId", "TenderKind");
 
@@ -3924,9 +3864,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.Banking.CardCommissionRate", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.Banking.BankAccount", null)
+                    b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
                         .WithMany()
-                        .HasForeignKey("BankAccountId")
+                        .HasForeignKey("VaultId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -4160,11 +4100,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.Sales.SaleDocumentTender", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.Banking.BankAccount", null)
-                        .WithMany()
-                        .HasForeignKey("BankAccountId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("KuyumSmart.Domain.Valuables.GoldCoin", null)
                         .WithMany()
                         .HasForeignKey("GoldCoinId")
@@ -4175,6 +4110,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasForeignKey("SaleDocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
+                        .WithMany()
+                        .HasForeignKey("SettlementVaultId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Stores.Store", b =>

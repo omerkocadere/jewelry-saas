@@ -1,4 +1,5 @@
 using KuyumSmart.Application.CardCommissions.Common;
+using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.CardCommissions.GetCardCommissions;
 
@@ -39,10 +40,10 @@ internal sealed class GetCardCommissionsQueryHandler(IApplicationDbContext conte
         // list feeds a picker which must still name the account an old fiş points at; this one is a
         // sheet of rates for terminals the shop is going to charge cards on tomorrow.
         var accounts = await context
-            .BankAccounts.AsNoTracking()
-            .Where(a => a.IsActive)
-            .OrderBy(a => a.Name)
-            .Select(a => new { a.Id, a.Name })
+            .Vaults.AsNoTracking()
+            .Where(v => v.Kind == VaultKind.Bank && v.IsActive)
+            .OrderBy(v => v.Name)
+            .Select(v => new { v.Id, v.Name })
             .ToListAsync(cancellationToken);
 
         var rows = await context
@@ -50,22 +51,23 @@ internal sealed class GetCardCommissionsQueryHandler(IApplicationDbContext conte
             .OrderBy(r => r.Instalments)
             .Select(r => new
             {
-                r.BankAccountId,
+                r.VaultId,
                 r.Instalments,
                 r.Rate,
             })
             .ToListAsync(cancellationToken);
 
-        var byAccount = rows.GroupBy(r => r.BankAccountId)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<CardCommissionRowDto>)[.. g.Select(r => new CardCommissionRowDto(r.Instalments, r.Rate))]);
+        var byAccount = rows.GroupBy(r => r.VaultId)
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                    (IReadOnlyList<CardCommissionRowDto>)
+                        [.. g.Select(r => new CardCommissionRowDto(r.Instalments, r.Rate))]
+            );
 
         IReadOnlyList<BankCardCommissionsDto> sheets =
         [
-            .. accounts.Select(a => new BankCardCommissionsDto(
-                a.Id,
-                a.Name,
-                byAccount.GetValueOrDefault(a.Id, [])
-            )),
+            .. accounts.Select(a => new BankCardCommissionsDto(a.Id, a.Name, byAccount.GetValueOrDefault(a.Id, []))),
         ];
 
         return Result.Success(sheets);

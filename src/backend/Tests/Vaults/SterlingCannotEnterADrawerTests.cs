@@ -67,9 +67,7 @@ public class SterlingCannotEnterADrawerTests
             Movement(SettlementUnit.GBP)
         );
 
-        result
-            .ShouldHaveValidationErrorFor(x => x.Currency)
-            .WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
+        result.ShouldHaveValidationErrorFor(x => x.Currency).WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
     }
 
     [Fact]
@@ -201,7 +199,7 @@ public class SterlingCannotEnterADrawerTests
                     Instalments: kind == TenderKind.CreditCard ? 1 : null,
                     CommissionRate: kind == TenderKind.CreditCard ? 0m : null,
                     CommissionBearer: kind == TenderKind.CreditCard ? CommissionBearer.Store : null,
-                    BankAccountId: kind.RequiresBankAccount() ? 1 : null,
+                    SettlementVaultId: kind.RequiresBankAccount() ? 1 : null,
                     Description: null
                 ),
             ]

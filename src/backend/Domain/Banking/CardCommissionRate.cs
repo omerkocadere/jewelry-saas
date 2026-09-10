@@ -27,7 +27,7 @@ public class CardCommissionRate : BaseAuditableEntity<int>, ITenantEntity
     public int TenantId { get; set; }
 
     /// <summary>The POS this rate belongs to. Unique together with <see cref="Instalments"/>.</summary>
-    public int BankAccountId { get; set; }
+    public int VaultId { get; set; }
 
     /// <summary>Months the charge is split over. <c>1</c> is a single charge, not "no instalments".</summary>
     public int Instalments { get; set; }

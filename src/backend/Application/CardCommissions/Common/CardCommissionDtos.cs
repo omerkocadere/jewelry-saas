@@ -14,7 +14,7 @@ public sealed record CardCommissionRowDto(int Instalments, decimal Rate);
 /// in, and the counter can tell "no sheet" from "no such account".
 /// </param>
 public sealed record BankCardCommissionsDto(
-    int BankAccountId,
+    int VaultId,
     string BankAccountName,
     IReadOnlyList<CardCommissionRowDto> Rows
 );

@@ -143,7 +143,7 @@ public sealed record SaleTenderDto(
     int? Instalments,
     decimal? CommissionRate,
     CommissionBearer? CommissionBearer,
-    int? BankAccountId,
+    int? SettlementVaultId,
     string? BankAccountName,
     string? Description
 );
@@ -218,7 +218,7 @@ public sealed record SaleDocumentDto(
 /// <summary>
 /// Where one instrument's money landed — a single account's share of that instrument's takings.
 /// </summary>
-/// <param name="BankAccountId">
+/// <param name="SettlementVaultId">
 /// Null for lines booked before the card tender was made to name its terminal. Kept as a row rather
 /// than dropped: the accounts have to sum to the instrument's own total, or the reader is left
 /// subtracting to find out how much the breakdown failed to explain.
@@ -235,7 +235,7 @@ public sealed record SaleDocumentDto(
 /// is answered by the pair, without a third figure that would only ever repeat their difference.</para>
 /// </param>
 public sealed record TenderBankTotalDto(
-    int? BankAccountId,
+    int? SettlementVaultId,
     string? BankAccountName,
     int LineCount,
     decimal Amount,
@@ -302,11 +302,7 @@ public sealed record TenderTotalDto(
 /// figure below is read in, and a row that travelled without it could be printed under the wrong
 /// symbol by a caller that only kept the list.</para>
 /// </remarks>
-public sealed record VaultRailTakingsDto(
-    int VaultId,
-    DisplayCurrency Currency,
-    IReadOnlyList<TenderTotalDto> ByTender
-);
+public sealed record VaultRailTakingsDto(int VaultId, DisplayCurrency Currency, IReadOnlyList<TenderTotalDto> ByTender);
 
 /// <summary>One kind of goods over a period — the pieces, the hurda, the sarrafiye.</summary>
 /// <param name="Amount">What these lines came to in money, in the period's currency.</param>
@@ -336,12 +332,7 @@ public sealed record GoodsSideDto(decimal Amount, decimal PureGoldGrams, IReadOn
 /// <para>Never today's quote, which would judge August’s trades at September’s price the moment the
 /// reader picks a range wider than a day. <c>SealedHasRate</c> holds the rule.</para>
 /// </param>
-public sealed record GoodsFlowDto(
-    GoodsSideDto Sold,
-    GoodsSideDto Bought,
-    decimal NetPureGold,
-    decimal? PureGoldRate
-);
+public sealed record GoodsFlowDto(GoodsSideDto Sold, GoodsSideDto Bought, decimal NetPureGold, decimal? PureGoldRate);
 
 /// <summary>What the shop was paid over a period, and how it arrived.</summary>
 /// <param name="Amount">
@@ -387,12 +378,7 @@ public sealed record MoneyPaidDto(decimal Amount, int LineCount);
 /// <param name="OnAccount">
 /// What is still owed either way after the period's fişler: positive, the customers owe the shop.
 /// </param>
-public sealed record MoneyFlowDto(
-    MoneyReceivedDto Received,
-    MoneyPaidDto Paid,
-    decimal Net,
-    decimal OnAccount
-);
+public sealed record MoneyFlowDto(MoneyReceivedDto Received, MoneyPaidDto Paid, decimal Net, decimal OnAccount);
 
 /// <summary>What crossed a counter over a period — money on one side, goods on the other.</summary>
 /// <param name="Currency">

@@ -94,7 +94,7 @@ public class SaleConfidentialityTests
                     Instalments: null,
                     CommissionRate: null,
                     CommissionBearer: null,
-                    BankAccountId: null,
+                    SettlementVaultId: null,
                     BankAccountName: null,
                     Description: null
                 ),
@@ -276,20 +276,19 @@ public class SaleConfidentialityTests
         {
             _ when type == typeof(SaleItemDto) => redacted.Items.Single(),
             _ when type == typeof(SaleTenderDto) => redacted.Tenders.Single(),
-            _ when type == typeof(SaleDocumentListItemDto) => SaleConfidentiality.Redact(
-                ListRow(),
-                showsProfit: false
-            ),
+            _ when type == typeof(SaleDocumentListItemDto) => SaleConfidentiality.Redact(ListRow(), showsProfit: false),
             _ => redacted,
         };
 
         var unaccounted = type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p => p.Name.Contains("Profit", StringComparison.Ordinal)
+            .Where(p =>
+                p.Name.Contains("Profit", StringComparison.Ordinal)
                 || p.Name.Contains("Cost", StringComparison.Ordinal)
                 || p.Name.Contains("Target", StringComparison.Ordinal)
                 || p.Name.Contains("Realized", StringComparison.Ordinal)
                 || p.Name.Contains("PureGold", StringComparison.Ordinal)
-                || p.Name.Contains("Rate", StringComparison.Ordinal))
+                || p.Name.Contains("Rate", StringComparison.Ordinal)
+            )
             .Where(p => !deliberatelyVisible.Contains(p.Name))
             .Where(p => p.GetValue(instance) is not null and not 0m and not (short)0)
             .Select(p => p.Name)

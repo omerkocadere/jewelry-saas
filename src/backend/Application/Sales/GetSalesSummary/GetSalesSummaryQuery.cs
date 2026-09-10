@@ -140,11 +140,11 @@ internal sealed class GetSalesSummaryQueryHandler(
         // and gives up. The shapes are mapped after materialisation instead.
         var tenderGroups = await counted
             .SelectMany(d => d.Tenders)
-            .GroupBy(t => new { t.TenderKind, t.BankAccountId })
+            .GroupBy(t => new { t.TenderKind, t.SettlementVaultId })
             .Select(g => new
             {
                 g.Key.TenderKind,
-                g.Key.BankAccountId,
+                g.Key.SettlementVaultId,
                 LineCount = g.Count(),
                 Amount = g.Sum(t => t.LineAmount),
                 Charged = g.Sum(t => t.ChargedAmount),
@@ -163,7 +163,7 @@ internal sealed class GetSalesSummaryQueryHandler(
             .ToListAsync(cancellationToken);
 
         var bankNames = await context.BankAccountNamesAsync(
-            tenderGroups.Select(r => r.BankAccountId),
+            tenderGroups.Select(r => r.SettlementVaultId),
             cancellationToken
         );
 
@@ -174,7 +174,7 @@ internal sealed class GetSalesSummaryQueryHandler(
         var (received, bought) = SaleFlow.SplitTenders(
             tenderGroups.Select(r => new TenderLineGroup(
                 r.TenderKind,
-                r.BankAccountId,
+                r.SettlementVaultId,
                 r.LineCount,
                 r.Amount,
                 r.Charged,
@@ -191,12 +191,7 @@ internal sealed class GetSalesSummaryQueryHandler(
                 currency,
                 documentCounts?.DocumentCount ?? 0,
                 documentCounts?.OtherCurrencyDocumentCount ?? 0,
-                new MoneyFlowDto(
-                    received,
-                    paid,
-                    received.Amount - paid.Amount,
-                    documentCounts?.OnAccount ?? 0m
-                ),
+                new MoneyFlowDto(received, paid, received.Amount - paid.Amount, documentCounts?.OnAccount ?? 0m),
                 new GoodsFlowDto(
                     sold,
                     bought,

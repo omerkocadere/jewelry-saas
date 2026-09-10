@@ -1,6 +1,7 @@
 using KuyumSmart.Application.CardCommissions.Common;
 using KuyumSmart.Domain.Banking;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.CardCommissions.SaveCardCommissions;
 
@@ -38,37 +39,34 @@ public sealed record SaveCardCommissionsCommand(IReadOnlyList<CardCommissionShee
 /// <para>It also uncoupled the two directions: a field added to the read shape for the admin screen
 /// would otherwise have changed what the write endpoint accepts.</para>
 /// </remarks>
-public sealed record CardCommissionSheetInput(
-    int BankAccountId,
-    IReadOnlyList<CardCommissionRowDto> Rows
-);
+public sealed record CardCommissionSheetInput(int VaultId, IReadOnlyList<CardCommissionRowDto> Rows);
 
 internal sealed class SaveCardCommissionsCommandHandler(IApplicationDbContext context)
     : ICommandHandler<SaveCardCommissionsCommand>
 {
     public async Task<Result> Handle(SaveCardCommissionsCommand request, CancellationToken cancellationToken)
     {
-        var accountIds = request.Sheets.Select(s => s.BankAccountId).Distinct().ToList();
+        var accountIds = request.Sheets.Select(s => s.VaultId).Distinct().ToList();
 
         // The tenant filter is what makes this safe: an id belonging to another shop simply is not
         // found, and the request is refused rather than quietly writing a sheet nobody can see.
         var known = await context
-            .BankAccounts.Where(a => accountIds.Contains(a.Id))
-            .Select(a => a.Id)
+            .Vaults.Where(v => v.Kind == VaultKind.Bank && accountIds.Contains(v.Id))
+            .Select(v => v.Id)
             .ToListAsync(cancellationToken);
 
         if (known.Count != accountIds.Count)
             return Result.Failure(SaleErrors.BankAccountNotFound(accountIds.Except(known).First()));
 
         var existing = await context
-            .CardCommissionRates.Where(r => accountIds.Contains(r.BankAccountId))
+            .CardCommissionRates.Where(r => accountIds.Contains(r.VaultId))
             .ToListAsync(cancellationToken);
 
-        var byAccount = existing.ToLookup(r => r.BankAccountId);
+        var byAccount = existing.ToLookup(r => r.VaultId);
 
         foreach (var sheet in request.Sheets)
         {
-            var current = byAccount[sheet.BankAccountId].ToDictionary(r => r.Instalments);
+            var current = byAccount[sheet.VaultId].ToDictionary(r => r.Instalments);
 
             foreach (var row in sheet.Rows)
             {
@@ -81,7 +79,7 @@ internal sealed class SaveCardCommissionsCommandHandler(IApplicationDbContext co
                 context.CardCommissionRates.Add(
                     new CardCommissionRate
                     {
-                        BankAccountId = sheet.BankAccountId,
+                        VaultId = sheet.VaultId,
                         Instalments = row.Instalments,
                         Rate = row.Rate,
                     }

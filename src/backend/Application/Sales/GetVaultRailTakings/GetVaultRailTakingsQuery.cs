@@ -72,13 +72,13 @@ internal sealed class GetVaultRailTakingsQueryHandler(
             {
                 x.VaultId,
                 x.Tender.TenderKind,
-                x.Tender.BankAccountId,
+                x.Tender.SettlementVaultId,
             })
             .Select(g => new
             {
                 g.Key.VaultId,
                 g.Key.TenderKind,
-                g.Key.BankAccountId,
+                g.Key.SettlementVaultId,
                 LineCount = g.Count(),
                 Amount = g.Sum(x => x.Tender.LineAmount),
                 Charged = g.Sum(x => x.Tender.ChargedAmount),
@@ -94,10 +94,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
         // one per (drawer, instrument, account) for a single day, which is nothing to fetch.
         var rails = grouped.Where(r => r.TenderKind.RequiresBankAccount()).ToList();
 
-        var bankNames = await context.BankAccountNamesAsync(
-            rails.Select(r => r.BankAccountId),
-            cancellationToken
-        );
+        var bankNames = await context.BankAccountNamesAsync(rails.Select(r => r.SettlementVaultId), cancellationToken);
 
         var takings = rails
             .GroupBy(r => r.VaultId)
@@ -107,7 +104,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
                 TenderBreakdown.Fold(
                     g.Select(r => new TenderBankRow(
                         r.TenderKind,
-                        r.BankAccountId,
+                        r.SettlementVaultId,
                         r.LineCount,
                         r.Amount,
                         r.Charged,

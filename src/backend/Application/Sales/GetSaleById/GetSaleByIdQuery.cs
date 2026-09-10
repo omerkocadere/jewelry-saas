@@ -35,7 +35,8 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                 .Vaults.AsNoTracking()
                 .Where(v => v.Id == document.VaultId)
                 .Select(v => v.Name)
-                .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
+                .FirstOrDefaultAsync(cancellationToken)
+            ?? string.Empty;
 
         var customer = document.CustomerId is { } customerId
             ? await context
@@ -100,7 +101,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
 
     private async Task<Dictionary<int, string>> BankAccountNamesAsync(SaleDocument document, CancellationToken ct)
     {
-        var ids = document.Tenders.Select(t => t.BankAccountId).OfType<int>().Distinct().ToList();
+        var ids = document.Tenders.Select(t => t.SettlementVaultId).OfType<int>().Distinct().ToList();
 
         if (ids.Count == 0)
             return [];
@@ -108,10 +109,10 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
         // WithDeleted: an account closed and removed since the fiş was written must still name itself
         // on it, or a transfer line reads as landing nowhere.
         return await context
-            .BankAccounts.AsNoTracking()
+            .Vaults.AsNoTracking()
             .WithDeleted()
-            .Where(a => ids.Contains(a.Id))
-            .ToDictionaryAsync(a => a.Id, a => a.Name, ct);
+            .Where(v => ids.Contains(v.Id))
+            .ToDictionaryAsync(v => v.Id, v => v.Name, ct);
     }
 
     private static SaleItemDto ToDto(SaleDocumentItem item) =>
@@ -150,8 +151,8 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             tender.Instalments,
             tender.CommissionRate,
             tender.CommissionBearer,
-            tender.BankAccountId,
-            tender.BankAccountId is { } id ? bankAccountNames.GetValueOrDefault(id) : null,
+            tender.SettlementVaultId,
+            tender.SettlementVaultId is { } id ? bankAccountNames.GetValueOrDefault(id) : null,
             tender.Description
         );
 }

@@ -87,7 +87,6 @@ public interface IApplicationDbContext
     DbSet<SaleDocumentItem> SaleDocumentItems { get; }
     DbSet<SaleDocumentTender> SaleDocumentTenders { get; }
     DbSet<SaleDocumentCounter> SaleDocumentCounters { get; }
-    DbSet<BankAccount> BankAccounts { get; }
 
     DbSet<CardCommissionRate> CardCommissionRates { get; }
 
