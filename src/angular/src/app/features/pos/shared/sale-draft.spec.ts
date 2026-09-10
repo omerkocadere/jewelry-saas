@@ -782,11 +782,30 @@ describe('SaleDraft givenAndTaken', () => {
     expect(basket.givenAndTaken()).toEqual([]);
   });
 
-  /** A card settles at a bank and never reaches a drawer, so it cannot pair with cash leaving one. */
-  it.each(['CreditCard', 'BankTransfer'] as const)('ignores a %s tender', (rail) => {
+  /**
+   * A card settles at a bank rather than in the çekmece, but the shop's bank money and its till money
+   * are one position with one carrying cost — so cash out against a card in is the same wash as cash
+   * out against cash in, and is refused as one.
+   */
+  it.each(['CreditCard', 'BankTransfer'] as const)('catches a %s tender against cash paid out', (rail) => {
     const basket = draft();
     basket.addItem(gives('Cash', 'TRY'));
     basket.addTender(takes(rail, 'TRY'));
+
+    expect(basket.givenAndTaken()).toEqual([
+      { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null },
+    ]);
+  });
+
+  /**
+   * The guard against over-correcting. Two ways of taking the same money sit on the same side of the
+   * fiş and cannot pair with each other — a ring paid half in notes and half on a card is the
+   * commonest split at a counter, and dropping the rail exemption must not touch it.
+   */
+  it('leaves a ring paid part in cash and part on a card alone', () => {
+    const basket = draft();
+    basket.addTender(takes('Cash', 'TRY'));
+    basket.addTender(takes('CreditCard', 'TRY'));
 
     expect(basket.givenAndTaken()).toEqual([]);
   });

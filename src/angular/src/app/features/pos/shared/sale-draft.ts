@@ -193,9 +193,16 @@ export class SaleDraft {
    * is the rule that function states about itself. One answer for every substance beats a fold that
    * works for cash and refuses metal.</p>
    *
-   * <p>Card and transfer rows are left out: they settle at a bank and never reach a drawer, so they
-   * cannot pair with anything leaving one. The server holds the same rule — see
-   * `SaleLines.GivenAndTaken` — and this one only spares the seller a refusal at the very end.</p>
+   * <p><b>Every tender counts, wherever it settles.</b> Card and transfer rows were left out once, on
+   * the grounds that they never reach a drawer — true of the çekmece, and never the reason. What
+   * washes is a position, and a position is held per valuable with no drawer in its key, so money at
+   * the shop's bank is the same `CASH:TRY` as money in the till. 5.000 counted out against 5.000
+   * arriving on a card leaves the shop holding what it held and books earnings for it.</p>
+   *
+   * <p><b>Two tenders never collide with each other</b>, because the comparison runs between what the
+   * basket gives and what it takes — a ring paid half in notes and half on a card has nothing on the
+   * given side to pair with. The server holds the same rule — see `SaleLines.GivenAndTaken` — and this
+   * one only spares the seller a refusal at the very end.</p>
    */
   readonly givenAndTaken = computed<ValuableRef[]>(() => {
     const given = this.items()
@@ -207,8 +214,6 @@ export class SaleDraft {
     const clashing: ValuableRef[] = [];
 
     for (const tender of this.tenders()) {
-      if (isPaymentRail(tender.tenderKind)) continue;
-
       const taken = tenderAsset(tender);
       const isClash = given.some((asset) => isSameValuable(asset, taken));
 

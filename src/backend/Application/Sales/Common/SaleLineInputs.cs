@@ -73,8 +73,7 @@ public sealed record SaleTenderInput(
     string? Description
 )
 {
-    internal ValuableRef Asset =>
-        ValuableRef.From(TenderKind.ToValuableKind(), Currency, Purity, GoldCoinId);
+    internal ValuableRef Asset => ValuableRef.From(TenderKind.ToValuableKind(), Currency, Purity, GoldCoinId);
 
     /// <summary>The line's three money figures, resolved once from the one the seller entered.</summary>
     internal LinePricing Pricing => LinePricing.Of(Basis, Quantity, Price);
@@ -129,8 +128,17 @@ internal static class SaleLines
     /// traceable is the whole promise of the movement ledger. It would also hide the mis-entry
     /// instead of correcting it. The net is what happened, so the net is what belongs on the fiş.</para>
     ///
-    /// <para>Card and transfer tenders are not counted: they never reach a drawer, so they cannot
-    /// pair with anything leaving one.</para>
+    /// <para><b>Every tender counts, wherever it settles.</b> Card and transfer lines were exempt once,
+    /// on the grounds that they never reach a drawer — true of the çekmece, and never the reason the
+    /// rule exists. What washes is a <i>position</i>, and a position is held per tenant and per
+    /// valuable with no drawer in its key: money at the shop's bank is the same <c>CASH:TRY</c> as money
+    /// in the till and shares one carrying cost with it. So ₺5.000 counted out of the drawer against
+    /// ₺5.000 arriving on a card leaves the shop holding what it held, to the lira, and books earnings
+    /// for it — the banknote-for-banknote wash at a smaller scale, and refused as the same thing.</para>
+    ///
+    /// <para><b>What is not a collision:</b> two tenders. The intersection is taken between what the
+    /// document <i>gives</i> and what it <i>takes</i>, so a ring paid for half in notes and half on a
+    /// card — the commonest split at a counter — has nothing on the given side to pair with.</para>
     /// </remarks>
     internal static IReadOnlyList<ValuableRef> GivenAndTaken(
         IEnumerable<SaleItemInput>? items,
@@ -142,13 +150,6 @@ internal static class SaleLines
         if (given is not { Count: > 0 } || tenders is null)
             return [];
 
-        return
-        [
-            .. tenders
-                .Where(tender => tender.TenderKind.MovesTheDrawer())
-                .Select(tender => tender.Asset)
-                .Where(given.Contains)
-                .Distinct(),
-        ];
+        return [.. tenders.Select(tender => tender.Asset).Where(given.Contains).Distinct()];
     }
 }
