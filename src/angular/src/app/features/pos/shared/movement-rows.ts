@@ -386,6 +386,50 @@ function shortfallNote(
   };
 }
 
+/**
+ * What this fiş left in the drawer that is <b>not</b> profit yet, in grams of fine gold.
+ *
+ * <p>A shop buying 22K at 890 milyem receives metal at 916. The drawer books it at 890 — that is
+ * what it paid — and the 26 milyem it did not pay for sits in the metal until the metal leaves.
+ * Kasa Pozisyonu has always carried this, summed over everything the drawer holds; what it cannot
+ * answer is the question a jeweler asks about the deal in front of them, which is what this one left
+ * behind.</p>
+ *
+ * <p><b>Deliberately not a rung of the earnings ladder, and deliberately not green.</b> This figure
+ * was once printed inside that ladder and was removed for cause: standing beside the two numbers the
+ * profit is made of, it invited a third subtraction the fiş does not make. It belongs beside the
+ * profit, named apart from it, or not at all.</p>
+ *
+ * <p><b>Barcoded pieces are not in it.</b> A product's cost carries its workmanship and the metal
+ * inside it does not, so the same subtraction would print the labour as a loss on every piece sold.
+ * Only what moves through the drawer is counted: metal arriving brings a gap in, metal leaving
+ * releases the one it had been carrying, and money in the fiş's own currency has no gap at all.</p>
+ */
+export function unrealizedOf(sale: SaleDocumentDto): number | null {
+  const rate = sale.pureGoldRate;
+
+  if (rate === null || rate === undefined || rate <= 0) return null;
+
+  const taken = (sale.tenders ?? []).reduce((sum, tender) => {
+    if (isPricedAtPar(tender.asset.kind, tender.asset.currency, sale.currency)) return sum;
+
+    const standard = bookValueInHas(tender, rate);
+
+    return standard === null || tender.pureGoldGrams <= 0 ? sum : sum + (tender.pureGoldGrams - standard);
+  }, 0);
+
+  const released = (sale.items ?? []).reduce((sum, item) => {
+    const cost = item.costPureGoldGrams;
+    const isProduct = item.productId !== null && item.productId !== undefined;
+
+    return isProduct || cost === null || cost === undefined || item.pureGoldGrams <= 0
+      ? sum
+      : sum + (item.pureGoldGrams - cost);
+  }, 0);
+
+  return Math.round((taken - released) * 1000) / 1000;
+}
+
 function tenderBasis(
   tender: SaleTenderDto,
   currency: DisplayCurrency,

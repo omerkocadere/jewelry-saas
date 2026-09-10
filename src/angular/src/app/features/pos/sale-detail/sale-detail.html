@@ -132,6 +132,21 @@
             {{ s.totalProfitPureGold | fineGram: true }} {{ t('sale.hasShort') }}
           </span>
         </div>
+
+        <!-- What the deal left in the drawer, under the profit and deliberately not part of it.
+             Muted rather than green: green on this screen means the shop earned it, and this is the
+             one figure here it has not earned yet. The word is the one Kasa Pozisyonu already uses —
+             a second name for one thing is how a reader ends up believing they are two. -->
+        @if (unrealized(); as gap) {
+          <div
+            class="border-surface text-muted-color mt-3 flex items-baseline justify-between gap-3 border-t pt-3 text-sm"
+          >
+            <span>{{ t('sale.unrealized') }}<app-explain key="sale.help.unrealized" /></span>
+            <span class="shrink-0 font-medium tabular-nums">
+              {{ gap | fineGram: true }} {{ t('sale.hasShort') }}
+            </span>
+          </div>
+        }
       </p-card>
     } @else if (showsProfit()) {
       <p data-print="hide" class="text-muted-color text-sm">
