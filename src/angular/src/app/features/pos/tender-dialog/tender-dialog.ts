@@ -58,13 +58,31 @@ import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line
 import { injectValuableQuote } from '@shared/valuables/valuable-quote';
 
 /**
- * What to offer when the chosen terminal has no commission sheet yet.
+ * The run every terminal takes, whatever its sheet says.
+ *
+ * <p><b>Tek çekim is not an instalment plan — it is the absence of one.</b> Nobody filling in what a
+ * terminal charges *per instalment run* thinks to enter a row for it, and the sheets in the wild say
+ * so: of this shop's two terminals one carries a single-charge row and the other lists 3, 6 and 9.
+ * Read as the whole menu, that second sheet took the commonest card sale a jeweller makes off the
+ * screen altogether — the seller could not ring it up at any price.</p>
+ *
+ * <p>So it is offered unconditionally, and the sheet is left to answer only what it costs. A
+ * terminal with no row for it opens with the rate blank for the seller to type, exactly as an
+ * unconfigured terminal always has.</p>
+ */
+const SINGLE_CHARGE = 1;
+
+/**
+ * What else to offer when the chosen terminal has no commission sheet yet.
  *
  * <p>Not the list any bank sells — no list is, which is why the sheet exists. This is the smallest
  * set that keeps a shop selling on the day it starts using the app, before anyone has been to
  * `/admin/card-commissions`. The rate stays blank and the seller types it, exactly as before.</p>
+ *
+ * <p>{@link SINGLE_CHARGE} is deliberately not repeated here. It is offered against every sheet,
+ * configured or not, so a second listing would be a second place to change one rule.</p>
  */
-const UNCONFIGURED_RUNS = [1, 2, 3, 6, 9, 12] as const;
+const UNCONFIGURED_RUNS = [2, 3, 6, 9, 12] as const;
 
 /**
  * What the card section of the dialog is showing.
@@ -427,7 +445,9 @@ export class TenderDialog {
     const offered = configured.length > 0 ? configured : [...UNCONFIGURED_RUNS];
     const editing = this.editing()?.instalments;
 
-    const runs = new Set<number>(offered);
+    // The single charge first and unconditionally — see SINGLE_CHARGE. After it, what this terminal
+    // sells, and then the stored run so a corrected row never points at an option that is not there.
+    const runs = new Set<number>([SINGLE_CHARGE, ...offered]);
     if (editing != null) runs.add(editing);
 
     return [...runs].sort((a, b) => a - b).map((value) => ({ value, label: `${value}` }));
@@ -447,12 +467,18 @@ export class TenderDialog {
    * <p>The same rule {@link injectValuableQuote} applies to a price: a figure a person typed is an
    * answer, and a feed must not overwrite an answer. `dirty` separates the two, which is also why a
    * row opened for correction is left alone — its rate came from a person once already.</p>
+   *
+   * <p><b>An unquoted run clears the box rather than leaving the last one's rate sitting in it.</b>
+   * Now that {@link SINGLE_CHARGE} is offered against every sheet, a terminal can hold a run it has
+   * no row for; without the clear, a seller moving from "3" to "1" on this shop's own Kuveyt sheet
+   * would have carried 4,50% onto a single charge and billed somebody for it. A rate the seller
+   * typed is still an answer and is still left alone — that is what `dirty` is for.</p>
    */
   private readonly quotedRateFill = effect(() => {
     const quoted = this.quotedRate();
 
     untracked(() => {
-      if (quoted === null || this.isEditing() || this.tenderForm.commissionRate().dirty()) return;
+      if (this.isEditing() || this.tenderForm.commissionRate().dirty()) return;
       if (this.draft().commissionRate === quoted) return;
 
       this.draft.update((draft) => ({ ...draft, commissionRate: quoted }));
@@ -476,11 +502,15 @@ export class TenderDialog {
   /**
    * Keeps the selected run inside what this terminal actually sells.
    *
-   * <p>A new line opens on a single charge, which is right for most sheets and wrong for a bank that
-   * only sells 3, 6 and 9: `p-selectbutton` with `allowEmpty` false and no matching option renders
-   * nothing selected while the model still holds 1, so the seller saw an unanswered row and the fiş
-   * was written for a run the terminal does not offer. Snapping to the shortest run it does offer
-   * answers a one-run sheet outright and leaves the seller one tap from any other.</p>
+   * <p>`p-selectbutton` with `allowEmpty` false and no matching option renders nothing selected while
+   * the model still holds its value, so the seller sees an unanswered row and the fiş is written for
+   * a run nobody chose. Snapping to the shortest offered run answers it outright and leaves the
+   * seller one tap from any other.</p>
+   *
+   * <p>Rarely reached now that {@link SINGLE_CHARGE} is in every menu and every new line opens on
+   * it. What is left is a run of null, and a stored run that has somehow left the list — kept as the
+   * guard for those rather than deleted, because the failure it prevents is a fiş written for a
+   * figure the seller never saw.</p>
    *
    * <p>Not gated on `isEditing`, unlike {@link soleTerminal}: a stored run is always in
    * {@link instalmentOptions} by construction, so a row being corrected never matches this
