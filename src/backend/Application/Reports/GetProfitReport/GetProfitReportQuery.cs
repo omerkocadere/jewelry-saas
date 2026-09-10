@@ -1,8 +1,8 @@
 using KuyumSmart.Application.Reports.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
-using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Reports.GetProfitReport;
 
@@ -55,7 +55,6 @@ public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = 
     /// </summary>
     SaleDocumentStatus? ISaleFilter.Status => SaleDocumentStatus.Completed;
 
-
     /// <summary>Never narrowed to one customer: the question is what the shop made, from anyone.</summary>
     int? ISaleFilter.CustomerId => null;
 
@@ -69,10 +68,7 @@ internal sealed class GetProfitReportQueryHandler(
     TimeProvider timeProvider
 ) : IQueryHandler<GetProfitReportQuery, ProfitReportDto>
 {
-    public async Task<Result<ProfitReportDto>> Handle(
-        GetProfitReportQuery request,
-        CancellationToken cancellationToken
-    )
+    public async Task<Result<ProfitReportDto>> Handle(GetProfitReportQuery request, CancellationToken cancellationToken)
     {
         var today = timeProvider.GetUtcToday();
         var from = request.From ?? today;
@@ -80,9 +76,13 @@ internal sealed class GetProfitReportQueryHandler(
 
         // Defaulted rather than left open: an omitted bound reads as "today", and an unbounded
         // aggregate over every fiş the shop ever wrote is not what anyone asking meant.
-        var filter = request with { From = from, To = to };
+        var filter = request with
+        {
+            From = from,
+            To = to,
+        };
 
-        var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
+        var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
         var documents = context
             .SaleDocuments.AsNoTracking()
@@ -100,9 +100,7 @@ internal sealed class GetProfitReportQueryHandler(
         var byStore = await ByStoreAsync(documents, cancellationToken);
         var byTender = await ByTenderAsync(documents, cancellationToken);
 
-        return Result.Success(
-            new ProfitReportDto(from, to, totals, daily, byProduct, bySeller, byStore, byTender)
-        );
+        return Result.Success(new ProfitReportDto(from, to, totals, daily, byProduct, bySeller, byStore, byTender));
     }
 
     /// <remarks>
@@ -215,7 +213,12 @@ internal sealed class GetProfitReportQueryHandler(
         var rows = await documents
             .SelectMany(d => d.Items)
             .Where(i => i.ProductId != null && i.ProfitPureGoldGrams != null)
-            .GroupBy(i => new { i.ProductId, i.ProductCode, i.ProductName })
+            .GroupBy(i => new
+            {
+                i.ProductId,
+                i.ProductCode,
+                i.ProductName,
+            })
             .Select(g => new
             {
                 g.Key.ProductId,
@@ -233,7 +236,8 @@ internal sealed class GetProfitReportQueryHandler(
             .. rows.Select(r => new ProfitRankRowDto(
                 r.ProductId,
                 // Code first: it is what a jeweler reads a shelf by, and two pieces may share a name.
-                string.IsNullOrWhiteSpace(r.ProductName) ? r.ProductCode ?? string.Empty
+                string.IsNullOrWhiteSpace(r.ProductName)
+                    ? r.ProductCode ?? string.Empty
                     : $"{r.ProductCode} · {r.ProductName}",
                 r.SaleCount,
                 r.Profit
@@ -268,12 +272,7 @@ internal sealed class GetProfitReportQueryHandler(
 
         return
         [
-            .. rows.Select(r => new ProfitRankRowDto(
-                    r.SellerId,
-                    r.SellerFullName,
-                    r.SaleCount,
-                    r.Profit
-                ))
+            .. rows.Select(r => new ProfitRankRowDto(r.SellerId, r.SellerFullName, r.SaleCount, r.Profit))
                 .OrderByDescending(r => r.Profit),
         ];
     }
@@ -348,12 +347,7 @@ internal sealed class GetProfitReportQueryHandler(
 
         return
         [
-            .. rows.Select(r => new ProfitRankRowDto(
-                    r.StoreId,
-                    string.Empty,
-                    r.SaleCount,
-                    r.Profit
-                ))
+            .. rows.Select(r => new ProfitRankRowDto(r.StoreId, string.Empty, r.SaleCount, r.Profit))
                 .OrderByDescending(r => r.Profit),
         ];
     }

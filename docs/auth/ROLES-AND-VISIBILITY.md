@@ -33,7 +33,9 @@ a plain role test, because there the question really is whether the person is an
 no store, so every narrowing written as `StoreId == mine` drops it and `VaultUser` never names one —
 which leaves it visible to exactly the people who have no store, meaning admins. Naming an account as
 where a card settles is a different act and stays open to every tenant role: the seller picks the
-terminal, and picking one tells them nothing about what is in it.
+terminal, and picking one tells them nothing about what is in it. The two questions are two endpoints
+rather than one payload that varies by role — `GET /api/BankAccounts` is the picker and carries names
+only, `GET /api/BankAccounts/balances` is the owner's and carries the figures.
 
 **`CanSeeProductCost` is wider than the admins, and has to be.** A stock officer *types* the
 workmanship and the margin in when they add a piece. Gating it on `IsAnyAdmin` hid nothing from them

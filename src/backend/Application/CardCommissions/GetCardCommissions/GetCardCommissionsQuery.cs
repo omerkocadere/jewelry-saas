@@ -1,4 +1,5 @@
 using KuyumSmart.Application.CardCommissions.Common;
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.CardCommissions.GetCardCommissions;
@@ -41,7 +42,8 @@ internal sealed class GetCardCommissionsQueryHandler(IApplicationDbContext conte
         // sheet of rates for terminals the shop is going to charge cards on tomorrow.
         var accounts = await context
             .Vaults.AsNoTracking()
-            .Where(v => v.Kind == VaultKind.Bank && v.IsActive)
+            .BankAccounts()
+            .Where(v => v.IsActive)
             .OrderBy(v => v.Name)
             .Select(v => new { v.Id, v.Name })
             .ToListAsync(cancellationToken);

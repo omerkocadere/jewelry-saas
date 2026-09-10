@@ -1,4 +1,5 @@
 using KuyumSmart.Application.BankAccounts.Common;
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.BankAccounts.GetBankAccounts;
@@ -30,7 +31,7 @@ internal sealed class GetBankAccountsQueryHandler(IApplicationDbContext context)
     {
         var accounts = await context
             .Vaults.AsNoTracking()
-            .Where(v => v.Kind == VaultKind.Bank)
+            .BankAccounts()
             .OrderBy(v => v.Name)
             .Select(v => new BankAccountDto(v.Id, v.Name, v.Iban, v.Currency!.Value, v.IsActive))
             .ToListAsync(cancellationToken);

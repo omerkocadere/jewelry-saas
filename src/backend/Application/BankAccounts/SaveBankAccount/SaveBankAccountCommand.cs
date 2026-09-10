@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -34,10 +35,9 @@ internal sealed class SaveBankAccountCommandHandler(IApplicationDbContext contex
 
         // Against every vault, not only the bank ones: a drawer and an account are both things a
         // person picks out of the same transfer list, so one name has to mean one place.
-        var taken = await context.Vaults.AnyAsync(
-            v => v.Name == name && (request.Id == null || v.Id != request.Id),
-            cancellationToken
-        );
+        var taken = await context
+            .Vaults.OfAnyKind()
+            .AnyAsync(v => v.Name == name && (request.Id == null || v.Id != request.Id), cancellationToken);
 
         if (taken)
             return Result.Failure<int>(VaultErrors.NameAlreadyExists(name));

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.BankAccounts.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
@@ -19,17 +20,6 @@ internal sealed record ShelfGroup(MetalType Metal, Karat Purity, int ProductCoun
 /// bought in lira yields exactly one of these.
 /// </remarks>
 internal sealed record FixedCostGroup(DisplayCurrency Currency, int ProductCount, decimal Cost);
-
-/// <summary>One of the shop's bank accounts, as SQL hands it over.</summary>
-/// <remarks>
-/// Read apart from its balances rather than joined in the query: an account with no balance row still
-/// has a line to print, and that line's currency can only come from here.
-/// </remarks>
-/// <param name="Currency">
-/// The one money this account holds — <c>Vault.Holds</c> refuses any other. Nullable only because the
-/// column is: a drawer has none, and the type is shared.
-/// </param>
-internal sealed record BankAccountRow(int VaultId, string Name, SettlementUnit? Currency);
 
 /// <summary>
 /// Adding up what the shop physically holds — the drawers, the envelope between them, and the shelves.
@@ -165,50 +155,25 @@ internal static class AssetFold
 
     /// <summary>Money at the bank, one line per account.</summary>
     /// <remarks>
-    /// <para><b>Every account, balance or none.</b> A row missing from a list of the shop's accounts
-    /// reads as an account the shop does not have, and "nothing landed here" is exactly what somebody
-    /// holding a statement came to check. That is the one rule this does not share with
-    /// <see cref="Cash"/>, which drops its zeroes — a çekmece with no lira in it is not a line worth
-    /// spending, because the drawer itself is on screen either way.</para>
-    ///
-    /// <para><b>The currency comes from the account, not from its rows.</b> An account with no rows has
-    /// no other source for one, and it is the account's own money by <c>Vault.Holds</c> anyway. The
-    /// fall-through to a row's currency covers only an account whose column was never filled: it keeps
-    /// real money on screen rather than dropping the line, and an account with neither has nothing to
-    /// print because it has nothing at all.</para>
-    ///
-    /// <para>Currency first in the order, so a shop with lira and dollar accounts reads them in blocks
-    /// rather than interleaved by name.</para>
+    /// The rule — every account, nought included, priced in its own money — is
+    /// <see cref="BankAccountHoldings.Of"/>, because Banka Hesapları prints the same figures beside the
+    /// IBAN and the two screens must not answer differently. What is left here is the shape this one
+    /// prints them in.
     /// </remarks>
     private static List<BankBalanceDto> Bank(
         IReadOnlyCollection<BankAccountRow> accounts,
         IReadOnlyCollection<VaultBalance> balances
-    )
-    {
-        List<BankBalanceDto> rows = [];
-
-        foreach (var account in accounts)
-        {
-            var held = balances.Where(b => b.VaultId == account.VaultId && b.Asset.Kind == ValuableKind.Cash);
-            var currency = account.Currency ?? held.FirstOrDefault()?.Asset.Currency;
-
-            if (currency is null)
-            {
-                continue;
-            }
-
-            rows.Add(
-                new BankBalanceDto(
-                    account.VaultId,
-                    account.Name,
-                    currency.Value,
-                    held.Where(b => b.Asset.Currency == currency).Sum(b => b.Quantity)
-                )
-            );
-        }
-
-        return [.. rows.OrderBy(r => r.Currency).ThenBy(r => r.Name, StringComparer.CurrentCulture)];
-    }
+    ) =>
+        [
+            .. BankAccountHoldings
+                .Of(accounts, balances)
+                .Select(held => new BankBalanceDto(
+                    held.Account.VaultId,
+                    held.Account.Name,
+                    held.Currency,
+                    held.Amount
+                )),
+        ];
 
     /// <summary>Metal rows, in the order a drawer card lists them.</summary>
     /// <remarks>

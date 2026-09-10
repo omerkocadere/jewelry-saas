@@ -52,6 +52,17 @@ rule — a havale is not a journey somebody makes), and an account is denominate
 money (`Vault.Holds`). Both are set through `Vault.OpenDrawer` / `Vault.OpenBankAccount`; the fields
 have no public setters, because three writers set them and the fourth would be the one that forgot.
 
+**Every read that returns a _set_ of vaults says which kinds it serves.** `.Drawers()`,
+`.BankAccounts()` or `.OfAnyKind()` (`Application/Vaults/Common/VaultKinds.cs`); the third filters
+nothing and exists to be written, so "I meant both" is a sentence somebody typed rather than what
+happens when they type nothing. The split used to be remembered at each call site and was forgotten at
+three, none of which failed loudly — a drawer-management screen listing accounts, a picker whose own
+docblock said "every open drawer", a rule applied in the browser. `VaultKindSeamTests` holds the rule
+now; naming one vault by id is exempt, and so is adding one.
+
+The counter keeps the two words apart even though the model keeps one entity: **kasa** means çekmece
+everywhere in the UI, and the bank has its own menu group and its own `/bank` routes.
+
 **A drawer and a current account are both "accounts", and forcing them into one abstraction leaks.**
 A `VaultBalance` is a physical count — you can open the drawer and check it. A
 `CurrentAccountBalance` is a settlement figure that exists only by agreement. The rules below are the

@@ -38,20 +38,23 @@ internal sealed class UpdateVaultCommandHandler(
 
         var name = request.Name.Trim();
 
-        if (await context.Vaults.AnyAsync(v => v.Id != request.Id && v.Name == name, cancellationToken))
+        // Every vault, for the reason CreateVault gives: one name, one place.
+        if (await context.Vaults.OfAnyKind().AnyAsync(v => v.Id != request.Id && v.Name == name, cancellationToken))
             return Result.Failure(VaultErrors.NameAlreadyExists(name));
+
+        // Refused before anything is written, not after. Nothing persisted either way — the bail is
+        // ahead of SaveChanges — but a handler that mutates a tracked entity and then declines leaves
+        // the unit of work holding changes it never meant to make, and the next writer inherits them.
+        //
+        // Only a drawer stands in a store. This screen lists drawers only (`GetVaults`), so an account
+        // reaching here went round the form; Vault refuses rather than quietly filing one in a branch.
+        if (vault.Kind is not VaultKind.Drawer)
+            return Result.Failure(VaultErrors.NotADrawer);
 
         vault.Name = name;
         vault.Code = request.Code?.Trim();
         vault.Description = request.Description?.Trim();
         vault.IsActive = request.IsActive;
-
-        // Only a drawer stands in a store. This screen edits drawers; a bank account reaching it with a
-        // store id would be a caller that went round the form, and Vault refuses rather than quietly
-        // filing an account under a branch.
-        if (vault.Kind is not VaultKind.Drawer)
-            return Result.Failure(VaultErrors.NotADrawer);
-
         vault.MoveTo(request.StoreId);
 
         var assignment = await VaultAssignment.ApplyAsync(

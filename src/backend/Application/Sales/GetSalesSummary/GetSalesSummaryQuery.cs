@@ -86,7 +86,7 @@ internal sealed class GetSalesSummaryQueryHandler(
             To = to,
         };
 
-        var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
+        var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
         var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
 

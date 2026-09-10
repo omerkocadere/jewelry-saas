@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Assets.Common;
+using KuyumSmart.Application.BankAccounts.Common;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
@@ -65,7 +66,7 @@ internal sealed class GetAssetsQueryHandler(
         var reachableVaults = context
             .Vaults.AsNoTracking()
             .Accessible(currentUser)
-            .Where(v => v.Kind == VaultKind.Drawer)
+            .Drawers()
             .WhereIf(scope, v => v.StoreId == scope!.Value)
             .Select(v => v.Id);
 
@@ -86,7 +87,7 @@ internal sealed class GetAssetsQueryHandler(
         var bankAccounts = await context
             .Vaults.AsNoTracking()
             .Accessible(currentUser)
-            .Where(v => v.Kind == VaultKind.Bank)
+            .BankAccounts()
             .Select(v => new BankAccountRow(v.Id, v.Name, v.Currency))
             .ToListAsync(cancellationToken);
 

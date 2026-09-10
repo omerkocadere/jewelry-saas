@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Assets.Common;
+using KuyumSmart.Application.BankAccounts.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;

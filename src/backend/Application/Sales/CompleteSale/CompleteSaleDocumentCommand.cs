@@ -621,7 +621,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var accounts = await context
             .Vaults.AsNoTracking()
-            .Where(v => v.Kind == VaultKind.Bank && ids.Contains(v.Id))
+            // Accounts only: a tender names where its money lands, and a drawer is never named — it is
+            // the fiş's own, carried on the document. An id naming one falls out of this and is
+            // refused below, which is the answer that read is for.
+            .BankAccounts()
+            .Where(v => ids.Contains(v.Id))
             .ToDictionaryAsync(v => v.Id, cancellationToken);
 
         foreach (var id in ids)

@@ -515,7 +515,8 @@ a second line for the same product is the same ring sold twice and is refused.
 | What | Where |
 | --- | --- |
 | Entities, totals, errors | `Domain/Sales/` |
-| Bank accounts (a lookup, no balances) | `Domain/Banking/` |
+| Bank accounts (a `Vault` of kind `Bank`) | `Domain/Vaults/`, `Application/BankAccounts/` |
+| Card commission rates | `Domain/Banking/` |
 | Handlers | `Application/Sales/`, `Application/BankAccounts/` |
 | Drawer posting, shared with manual movements | `Application/Vaults/Common/VaultPosting.cs` |
 | Live price for a line | `Application/Valuables/ValueValuable/` |

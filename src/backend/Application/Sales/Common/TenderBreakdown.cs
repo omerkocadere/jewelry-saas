@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Vaults;
 
@@ -54,6 +55,7 @@ internal static class TenderBreakdown
         return await context
             .Vaults.AsNoTracking()
             .WithDeleted()
+            .OfAnyKind()
             .Where(v => ids.Contains(v.Id))
             .ToDictionaryAsync(v => v.Id, v => v.Name, cancellationToken);
     }

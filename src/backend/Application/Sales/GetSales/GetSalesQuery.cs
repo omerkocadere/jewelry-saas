@@ -9,7 +9,11 @@ namespace KuyumSmart.Application.Sales.GetSales;
 /// Not cacheable: a seller refreshes this while working, and a fiş completed thirty seconds ago that
 /// is not on it reads as a sale that did not save.
 /// </remarks>
-public sealed record GetSalesQuery : QueryParamsBase, IQuery<PaginatedList<SaleDocumentListItemDto>>, ITenantScoped, ISaleFilter
+public sealed record GetSalesQuery
+    : QueryParamsBase,
+        IQuery<PaginatedList<SaleDocumentListItemDto>>,
+        ITenantScoped,
+        ISaleFilter
 {
     /// <summary>
     /// Left null every drawer the caller can reach is included. Nullable because minimal-API binding
@@ -40,7 +44,7 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
     {
         // The tenant filter does not narrow to a drawer, so without this a seller sees every branch's
         // takings. Admins see the lot; everyone else sees the drawers they are assigned to.
-        var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
+        var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
         // What the shop makes is the owner's business, and the rule is SaleConfidentiality's — the same
         // one the fiş screen reads through, applied over the built row rather than written into the

@@ -26,6 +26,10 @@ internal sealed class GetVaultsQueryHandler(IApplicationDbContext context)
     {
         var page = await context
             .Vaults.AsNoTracking()
+            // Drawers only. A bank account stands in no branch and has no staff on it, so every column
+            // this screen sorts by is blank for one — and its edit form, which asks a vault which
+            // store it is in, could only ever be refused. Accounts are managed on their own screen.
+            .Drawers()
             .WhereIf(request.StoreId, v => v.StoreId == request.StoreId!.Value)
             .WhereIf(request.IsActive, v => v.IsActive == request.IsActive!.Value)
             .WhereIf(

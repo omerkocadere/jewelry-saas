@@ -3,7 +3,7 @@ using KuyumSmart.Application.Vaults.Common;
 namespace KuyumSmart.Application.Vaults.GetVaultOptions;
 
 /// <summary>
-/// Every open drawer this user could address, for a picker.
+/// Every open vault this user could address — drawers and bank accounts alike — for a picker.
 /// </summary>
 /// <remarks>
 /// <para>Separate from <c>GetVaults</c>, which is the admin screen behind <c>TenantAdminPolicy</c> and
@@ -15,6 +15,12 @@ namespace KuyumSmart.Application.Vaults.GetVaultOptions;
 /// refused anyway, so offering another branch's drawers would be a list of choices that only ever
 /// produce an error — and it would tell a counter seller the names of every drawer in the company.
 /// A tenant admin has no store and sees them all.</para>
+///
+/// <para><b>Both kinds, and the store narrowing is what keeps that honest.</b> An account stands in no
+/// branch, so a caller who has one drops every account by the same clause that drops another branch's
+/// drawers — which is exactly the visibility the shop asked for. Callers narrow further for their own
+/// reasons: a transfer offers drawers the caller is not assigned to, a collection offers only their
+/// own plus every account. Those are the pickers' rules, not this list's.</para>
 /// </remarks>
 public sealed record GetVaultOptionsQuery : IQuery<IReadOnlyList<VaultOptionDto>>, ITenantScoped;
 
@@ -35,6 +41,10 @@ internal sealed class GetVaultOptionsQueryHandler(IApplicationDbContext context,
 
         var options = await context
             .Vaults.AsNoTracking()
+            // Both kinds, and that is the point of this list: a transfer moves money between a drawer
+            // and an account as readily as between two drawers, and a debt settled by havale lands at
+            // a bank. Which of them a given picker offers is the picker's own rule.
+            .OfAnyKind()
             .Where(v => v.IsActive)
             // A bank account stands in no store, so this narrowing drops it for anyone who has one —
             // which is exactly the visibility the shop asked for, and is said here rather than left to

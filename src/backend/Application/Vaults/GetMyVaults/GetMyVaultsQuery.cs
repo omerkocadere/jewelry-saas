@@ -31,11 +31,11 @@ internal sealed class GetMyVaultsQueryHandler(
         var vaults = await context
             .Vaults.AsNoTracking()
             .Accessible(currentUser)
-            // Drawers only. "Kasamda ne var" is a question about what a person can open and count, and
-            // an admin — who reaches every vault in the tenant — would otherwise find the shop's bank
-            // balances on the counter screen, beside the çeyrek. What is at the bank is a question for
-            // Kasa Pozisyonu, which is where the shop asked for it to stay.
-            .Where(v => v.Kind == VaultKind.Drawer && v.IsActive)
+            // "Kasamda ne var" is a question about what a person can open and count, and an admin —
+            // who reaches every vault in the tenant — would otherwise find the shop's bank balances on
+            // the counter screen, beside the çeyrek. What is at the bank has its own screen.
+            .Drawers()
+            .Where(v => v.IsActive)
             .Include(v => v.Balances)
             .Include(v => v.Store)
             .OrderBy(v => v.Name)

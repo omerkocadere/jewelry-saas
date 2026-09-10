@@ -8,3 +8,22 @@ namespace KuyumSmart.Application.BankAccounts.Common;
 /// still has to name it, and the picker is what hides it.
 /// </param>
 public sealed record BankAccountDto(int Id, string Name, string? Iban, SettlementUnit Currency, bool IsActive);
+
+/// <summary>One account, with what stands in it — the Banka Hesapları screen's row.</summary>
+/// <remarks>
+/// A <see cref="BankAccountDto"/> plus the one figure that one deliberately withholds. Its own record
+/// rather than a nullable field on that one: which fields a payload carries is how a reader tells the
+/// picker apart from the report, and a nullable balance would make "may I see it" and "is there any"
+/// the same question.
+/// </remarks>
+/// <param name="Amount">
+/// Nought is a real answer and keeps its row — see <see cref="BankAccountHoldings.Of"/>.
+/// </param>
+public sealed record BankAccountBalanceDto(
+    int Id,
+    string Name,
+    string? Iban,
+    SettlementUnit Currency,
+    bool IsActive,
+    decimal Amount
+);

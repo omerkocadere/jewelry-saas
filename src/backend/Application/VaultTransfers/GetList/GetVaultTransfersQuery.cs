@@ -1,7 +1,7 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Common.UserNames;
-using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
@@ -30,8 +30,7 @@ internal sealed class GetVaultTransfersQueryHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     IGoldCoinCatalog coinCatalog
-)
-    : IQueryHandler<GetVaultTransfersQuery, PaginatedList<VaultTransferDto>>
+) : IQueryHandler<GetVaultTransfersQuery, PaginatedList<VaultTransferDto>>
 {
     public async Task<Result<PaginatedList<VaultTransferDto>>> Handle(
         GetVaultTransfersQuery request,
@@ -41,7 +40,7 @@ internal sealed class GetVaultTransfersQueryHandler(
         // The drawers this user reaches, resolved once and composed into the query rather than
         // materialised: the tenant filter does not narrow to a drawer, so without this every seller
         // reads every transfer in the tenant and nothing in the response says so.
-        var reachable = context.Vaults.Accessible(currentUser).Select(v => v.Id);
+        var reachable = context.Vaults.OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
         var toExclusive = request.To?.EndOfDayExclusive();
 

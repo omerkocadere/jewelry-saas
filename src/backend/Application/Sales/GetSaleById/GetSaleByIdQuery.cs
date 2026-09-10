@@ -111,6 +111,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
         return await context
             .Vaults.AsNoTracking()
             .WithDeleted()
+            .OfAnyKind()
             .Where(v => ids.Contains(v.Id))
             .ToDictionaryAsync(v => v.Id, v => v.Name, ct);
     }

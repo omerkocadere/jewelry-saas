@@ -1,4 +1,5 @@
 using KuyumSmart.Application.CardCommissions.Common;
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Banking;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Vaults;
@@ -51,7 +52,8 @@ internal sealed class SaveCardCommissionsCommandHandler(IApplicationDbContext co
         // The tenant filter is what makes this safe: an id belonging to another shop simply is not
         // found, and the request is refused rather than quietly writing a sheet nobody can see.
         var known = await context
-            .Vaults.Where(v => v.Kind == VaultKind.Bank && accountIds.Contains(v.Id))
+            .Vaults.BankAccounts()
+            .Where(v => accountIds.Contains(v.Id))
             .Select(v => v.Id)
             .ToListAsync(cancellationToken);
 
