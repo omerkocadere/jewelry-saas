@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { DisplayCurrency, MoneyFlowDto } from '@core/api/models';
+import type { DisplayCurrency, MoneyFlowDto, TenderTotalDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SettlementPipe } from '@shared/money';
 import { EmptyState, Explain } from '@shared/ui';
@@ -47,6 +47,47 @@ export class MoneyFlow {
 
   /** The money every figure is read in — the server's own answer, never re-derived. */
   readonly currency = input.required<DisplayCurrency>();
+
+  /**
+   * The two directions, as one list the template walks — the shape `goods-flow` uses, for its reason.
+   *
+   * <p><b>The paid side is a `TenderTotalDto` like any other.</b> Money leaves the drawer one way, so
+   * it is a list of exactly one row rather than a second block of markup: `charged` and `net` equal
+   * its amount and it names no bank, which is precisely how the row already says "nothing to add" for
+   * a cash line on the receiving side. Written as two copies, one of them quietly stops printing a
+   * figure the other gained.</p>
+   */
+  protected readonly sides = computed(() => {
+    const money = this.money();
+    const paid = money.paid;
+
+    return [
+      {
+        key: 'received',
+        label: this.t('daySummary.moneyReceived'),
+        total: money.received.amount,
+        rows: money.received.byInstrument,
+      },
+      {
+        key: 'paid',
+        label: this.t('daySummary.moneyPaid'),
+        total: paid.amount,
+        rows:
+          paid.lineCount > 0
+            ? [
+                {
+                  tenderKind: 'Cash',
+                  lineCount: paid.lineCount,
+                  amount: paid.amount,
+                  charged: paid.amount,
+                  net: paid.amount,
+                  byBank: [],
+                } satisfies TenderTotalDto,
+              ]
+            : [],
+      },
+    ];
+  });
 
   /**
    * Whether any money moved at all.
