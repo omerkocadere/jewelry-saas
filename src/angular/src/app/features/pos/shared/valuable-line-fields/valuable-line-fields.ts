@@ -135,6 +135,15 @@ export class ValuableLineFields {
   readonly isQuoting = input(false);
 
   /**
+   * A refresh running over a figure that is already on screen.
+   *
+   * <p>Separate from {@link isQuoting} because the two ask for opposite treatment: one replaces the
+   * rate with a sentence, the other must leave it exactly where it is. Folded together, the
+   * fifteen-second refresh blanked a rate the seller was reading.</p>
+   */
+  readonly isRefreshing = input(false);
+
+  /**
    * What one unit is worth at the shop's own rates, or null when nothing quotes it.
    *
    * <p>Lives here rather than in a note component of its own because both dialogs already share this

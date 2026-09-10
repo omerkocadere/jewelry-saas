@@ -1,5 +1,5 @@
 import { computed, effect, inject, untracked, type Signal } from '@angular/core';
-import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import type { DisplayCurrency, Karat, SettlementUnit, ValuableKind } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { valueOr } from '@core/utils/resource-value';
@@ -69,7 +69,10 @@ export interface UnitPriceField {
 export interface ValuableQuote {
   /** The market figure behind the price, or null when nothing quotes this valuable. */
   readonly rate: Signal<number | null>;
+  /** No answer on screen yet — the first fetch of a selection, before anything can be shown. */
   readonly isQuoting: Signal<boolean>;
+  /** An answer is on screen and is being re-asked. It stays put; this only says so. */
+  readonly isRefreshing: Signal<boolean>;
   /** Money already in the document's own currency — no rate, so no price to show. */
   readonly pricedAtPar: Signal<boolean>;
   /**
@@ -121,16 +124,6 @@ export function injectValuableQuote(
     { equal: isSameValuable },
   );
 
-  // Ticks while the dialog is open and stops entirely while it is closed — switchMap tears the
-  // interval down on `visible` flipping false rather than leaving it running for the lifetime of the
-  // POS screen, which keeps both dialogs mounted between opens.
-  const refreshTick = toSignal(
-    toObservable(params.visible).pipe(
-      switchMap((open) => (open ? interval(QUOTE_REFRESH_MS) : EMPTY)),
-    ),
-    { initialValue: 0 },
-  );
-
   const quote = rxResource({
     params: () => {
       if (!params.visible()) return undefined;
@@ -138,10 +131,6 @@ export function injectValuableQuote(
       // A lira against a lira is 1, every time. Asking the server was a round trip per open on the
       // commonest line there is, for an answer arithmetic already has.
       if (pricedAtPar()) return undefined;
-
-      // Read, not used below: a fresh object identity on every tick is what makes rxResource refetch
-      // when the selection itself has not changed — see QUOTE_REFRESH_MS.
-      refreshTick();
 
       const { kind, currency, purity, goldCoinId } = asset();
 
@@ -180,6 +169,33 @@ export function injectValuableQuote(
    */
   const quoted = valueOr(quote, null);
 
+  /*
+   * Keeps the quote fresh while a dialog sits open on one selection.
+   *
+   * `reload`, not a new request. The tick used to be read inside `params`, so every fifteenth second
+   * was a fresh request — status `loading`, which by contract carries no value. Everything derived
+   * from the quote blinked out and back on a form somebody was reading: the standard price under the
+   * box and the gain beside it, once a quarter-minute, over an answer that had not changed.
+   * `reloading` holds the previous value while the next one is fetched, so nothing on screen moves
+   * unless the number itself does.
+   *
+   * A subscription rather than an effect over a signal, because a timer is an event and not state.
+   * Routed through `toSignal` it needed three workarounds for that mismatch: a running count to
+   * survive signal equality (`interval` emits 0 first, which against an initial 0 is no change at
+   * all, so the first refresh landed on the thirtieth second), an `effect` reading a value only to
+   * discard it, and `untracked` around the reload so the effect did not subscribe to whatever the
+   * resource touches. The stream simply calls the method.
+   *
+   * `switchMap` tears the interval down when `visible` flips false rather than leaving it running
+   * for the lifetime of the POS screen, which keeps both dialogs mounted between opens.
+   */
+  toObservable(params.visible)
+    .pipe(
+      switchMap((open) => (open ? interval(QUOTE_REFRESH_MS) : EMPTY)),
+      takeUntilDestroyed(),
+    )
+    .subscribe(() => quote.reload());
+
   effect(() => {
     // Par money is pinned rather than merely hidden, and over a touched field at that: a rate typed
     // against a dollar note would otherwise survive the switch back to lira, on a field that is no
@@ -207,7 +223,15 @@ export function injectValuableQuote(
 
   return {
     rate: computed(() => quoted()?.rateUsed ?? null),
-    isQuoting: computed(() => quote.isLoading()),
+    // "Nothing to show yet" — deliberately not "the loader is running". `isLoading` covers
+    // `reloading` too, so binding it directly would put the fifteen-second refresh back on screen as
+    // "Kur alınıyor…" over a rate that is already there and about to be re-confirmed: the same
+    // blink, moved one line up.
+    isQuoting: computed(() => quote.isLoading() && !quote.hasValue()),
+    // A refresh in flight over an answer already on screen. The rate stays where it is and this
+    // rides beside it, so a seller can see the figure being re-asked without it going anywhere —
+    // and can tell a live number from one nobody has managed to refresh.
+    isRefreshing: computed(() => quote.isLoading() && quote.hasValue()),
     pricedAtPar,
     // Par money is worth its face: the request is skipped entirely for it, so `quoted` is null and
     // the standard is 1 per unit rather than "unknown".
