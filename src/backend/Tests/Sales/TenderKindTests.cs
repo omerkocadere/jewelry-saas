@@ -48,9 +48,11 @@ public class TenderKindTests
     [InlineData(TenderKind.GoldBar)]
     [InlineData(TenderKind.ScrapSilver)]
     [InlineData(TenderKind.SilverBar)]
-    public void WhatArrivesPhysically_MovesTheDrawer(TenderKind kind)
+    public void WhatArrivesPhysically_LandsInTheDrawerInHand(TenderKind kind)
     {
-        Assert.True(kind.MovesTheDrawer());
+        // No account to name: it is on the counter, and the drawer the fiş was rung on is where it
+        // goes. The posting loop reads exactly this as `SettlementVaultId ?? request.VaultId`.
+        Assert.False(kind.SettlesAtABank());
     }
 
     [Theory]
@@ -61,16 +63,7 @@ public class TenderKindTests
         // A card as well as a havale. Without it the shop cannot tie a day's POS takings to the
         // statement that pays for them, and the counter cannot tell which terminal's commission
         // sheet to read.
-        Assert.True(kind.RequiresBankAccount());
-    }
-
-    [Fact]
-    public void NamingAnAccount_IsExactlyTheComplementOfMovingTheDrawer()
-    {
-        // Not a coincidence worth relying on silently: money either arrives over the counter or it
-        // arrives at a bank. If a tender is ever added that does neither, this is where it says so.
-        foreach (var kind in Enum.GetValues<TenderKind>())
-            Assert.Equal(!kind.MovesTheDrawer(), kind.RequiresBankAccount());
+        Assert.True(kind.SettlesAtABank());
     }
 
     [Fact]
@@ -94,21 +87,23 @@ public class TenderKindTests
     [Theory]
     [InlineData(TenderKind.CreditCard)]
     [InlineData(TenderKind.BankTransfer)]
-    public void BankedTenders_DoNotMoveTheDrawer(TenderKind kind)
+    public void BankedTenders_NeverLandInTheDrawerInHand(TenderKind kind)
     {
-        // The money is real but it is at the bank, not in the çekmece. Booking it as drawer cash
-        // would inflate the expected count by exactly the card total, and every morning count would
-        // come up short with nothing to point at.
-        Assert.False(kind.MovesTheDrawer());
+        // The money is real and it is at the bank, not in the çekmece. Landing it in the drawer would
+        // inflate the expected count by exactly the card total, and every morning count from then on
+        // would come up short with nothing to point at. It lands in the account instead — a holding
+        // of the shop's, sharing one carrying cost with the till.
+        Assert.True(kind.SettlesAtABank());
     }
 
     [Fact]
-    public void EveryMetalTender_AlsoMovesTheDrawer()
+    public void NoMetalTender_EverSettlesAtABank()
     {
-        // Metal that pays for a purchase is metal now sitting in the drawer. Metal that did not move
-        // the drawer would be stock the shop owns and cannot count.
+        // Metal that pays for a purchase is metal now sitting in the drawer, and no branch takes
+        // çeyrek. A metal tender that named an account would be refused by the account itself —
+        // Vault.Holds — but it should never be askable in the first place.
         foreach (var kind in Enum.GetValues<TenderKind>().Where(k => k.ToValuableKind() != ValuableKind.Cash))
-            Assert.True(kind.MovesTheDrawer(), $"{kind} is metal that never reaches a drawer.");
+            Assert.False(kind.SettlesAtABank(), $"{kind} is metal, and metal does not go to a bank.");
     }
 
     [Fact]

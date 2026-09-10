@@ -175,9 +175,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (coinsResult.IsFailure)
             return Result.Failure<SaleWriteResult>(coinsResult.Error);
 
-        var bankAccounts = await ValidateBankAccountsAsync(request, cancellationToken);
-        if (bankAccounts.IsFailure)
-            return Result.Failure<SaleWriteResult>(bankAccounts.Error);
+        var accountsResult = await SettlementAccountsAsync(request, cancellationToken);
+        if (accountsResult.IsFailure)
+            return Result.Failure<SaleWriteResult>(accountsResult.Error);
+
+        var settlementAccounts = accountsResult.Value;
 
         var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
         var coins = coinsResult.Value;
@@ -287,10 +289,19 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             Currency: request.Currency.ToSettlementUnit()
         );
 
-        // The drawer's balances, tracked and in one query, so VaultPosting's Local lookup hits for
-        // every line below. Left out, each distinct valuable on the fiş costs its own round trip while
-        // the transaction holds locks the next seller is waiting on — a ten-line fiş, ten of them.
-        await context.VaultBalances.Where(b => b.VaultId == request.VaultId).LoadAsync(cancellationToken);
+        // Every holding this fiş touches, tracked and in one query, so VaultPosting's Local lookup hits
+        // for every line below. Left out, each distinct valuable costs its own round trip while the
+        // transaction holds locks the next seller is waiting on — a ten-line fiş, ten of them. The
+        // settlement accounts are in it because a card and a havale land in one of those rather than in
+        // the drawer the fiş was rung on.
+        var touched = tenders
+            .Select(t => t.SettlementVaultId)
+            .OfType<int>()
+            .Append(request.VaultId)
+            .Distinct()
+            .ToList();
+
+        await context.VaultBalances.Where(b => touched.Contains(b.VaultId)).LoadAsync(cancellationToken);
 
         // ── What left the drawer ──────────────────────────────────────────────
         foreach (var item in items)
@@ -323,12 +334,31 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         }
 
         // ── What arrived ──────────────────────────────────────────────────────
-        foreach (var tender in tenders.Where(t => t.TenderKind.MovesTheDrawer()))
+        //
+        // Every tender, wherever it lands. A card and a havale used to be skipped here on the grounds
+        // that they never reach the çekmece — true, and it left half a shop's lira outside the model
+        // that prices every payout: the money existed as a document row and nowhere else, so the
+        // average a hurda alımı was measured against was the till's alone.
+        //
+        // Nothing about the arithmetic changed to admit them. A position is keyed per tenant and per
+        // valuable with no vault in its key, so an account's lira join the till's average by arriving,
+        // and the seal, the balance and the history all apply as they always did.
+        foreach (var tender in tenders)
         {
+            var landsIn = tender.SettlementVaultId ?? request.VaultId;
+
+            // A bank account holds only its own money. Checked before the write: discovered after, it
+            // is a balance no statement will ever agree with, and VaultBalance keeps a row for every
+            // valuable a vault has ever held — so the mistake would outlive its own correction.
+            if (settlementAccounts.TryGetValue(landsIn, out var settlesIn) && !settlesIn.Holds(tender.Asset))
+                return Result.Failure<SaleWriteResult>(VaultErrors.BankHoldsOnlyItsOwnMoney);
+
             var movement = VaultMovement.Create(
-                request.VaultId,
+                landsIn,
                 tender.Asset,
-                tender.Quantity,
+                // What the bank actually deposits, which on a store-borne card is less than the figure
+                // the seller typed by the cut. See SaleDocumentTender.SettledQuantity.
+                tender.SettledQuantity,
                 VaultMovementType.SaleTender,
                 movementContext with
                 {
@@ -564,14 +594,22 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     }
 
     /// <summary>
-    /// Refuses the fiş when a card or transfer tender names an account that is gone or closed.
+    /// The settlement accounts this fiş names, refused if one is gone or closed.
     /// </summary>
     /// <remarks>
-    /// Validates rather than loads: nothing downstream needs the rows, only the verdict. Projected to
-    /// the two fields the verdict is made of, so a fiş does not drag whole account entities — IBAN and
-    /// all — through the change tracker to answer a yes/no.
+    /// <para>Returns the rows rather than a bare verdict, because the posting loop asks each account
+    /// whether it <see cref="Vault.Holds"/> the tender about to land in it — a question only the
+    /// entity can answer, and one worth answering before a balance exists that no statement will
+    /// agree with.</para>
+    ///
+    /// <para><b>Kind is checked here, not by the foreign key.</b> A column cannot say "a vault, but
+    /// only a bank one", and a card that settled into a çekmece would put the same money in the drawer
+    /// twice — once as this tender and once as whatever the counter physically took.</para>
+    ///
+    /// <para>Untracked: nothing writes to these, and a fiş should not drag whole vaults through the
+    /// change tracker on the way to a yes or no.</para>
     /// </remarks>
-    private async Task<Result> ValidateBankAccountsAsync(
+    private async Task<Result<IReadOnlyDictionary<int, Vault>>> SettlementAccountsAsync(
         CompleteSaleDocumentCommand request,
         CancellationToken cancellationToken
     )
@@ -579,32 +617,23 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var ids = request.Tenders.Select(t => t.SettlementVaultId).OfType<int>().Distinct().ToList();
 
         if (ids.Count == 0)
-            return Result.Success();
+            return Result.Success<IReadOnlyDictionary<int, Vault>>(new Dictionary<int, Vault>());
 
-        // Kind is checked here, not by the foreign key: a column cannot say "a vault, but only a bank
-        // one", and a card that settled into a çekmece would put the same money in the drawer twice —
-        // once as this tender and once as whatever the counter physically took.
         var accounts = await context
             .Vaults.AsNoTracking()
             .Where(v => v.Kind == VaultKind.Bank && ids.Contains(v.Id))
-            .Select(v => new
-            {
-                v.Id,
-                v.Name,
-                v.IsActive,
-            })
             .ToDictionaryAsync(v => v.Id, cancellationToken);
 
         foreach (var id in ids)
         {
             if (!accounts.TryGetValue(id, out var account))
-                return Result.Failure(SaleErrors.BankAccountNotFound(id));
+                return Result.Failure<IReadOnlyDictionary<int, Vault>>(SaleErrors.BankAccountNotFound(id));
 
             if (!account.IsActive)
-                return Result.Failure(SaleErrors.BankAccountInactive(account.Name));
+                return Result.Failure<IReadOnlyDictionary<int, Vault>>(SaleErrors.BankAccountInactive(account.Name));
         }
 
-        return Result.Success();
+        return Result.Success<IReadOnlyDictionary<int, Vault>>(accounts);
     }
 
     // ── Building ──────────────────────────────────────────────────────────────

@@ -199,7 +199,7 @@ public class SterlingCannotEnterADrawerTests
                     Instalments: kind == TenderKind.CreditCard ? 1 : null,
                     CommissionRate: kind == TenderKind.CreditCard ? 0m : null,
                     CommissionBearer: kind == TenderKind.CreditCard ? CommissionBearer.Store : null,
-                    SettlementVaultId: kind.RequiresBankAccount() ? 1 : null,
+                    SettlementVaultId: kind.SettlesAtABank() ? 1 : null,
                     Description: null
                 ),
             ]
@@ -218,16 +218,41 @@ public class SterlingCannotEnterADrawerTests
     }
 
     /// <summary>
-    /// A card or a havale in sterling is money that is at the bank, not in the çekmece — it writes no
-    /// drawer movement, so nothing has to be sealed and nothing is refused.
+    /// Sterling on a card is refused too, and this test replaced its own opposite.
     /// </summary>
+    /// <remarks>
+    /// <para>It used to pass, on the grounds that a card's money is at the bank rather than in the
+    /// çekmece and so writes no drawer movement — true while an account was a name with no balance.
+    /// An account is a vault now, and a card lands in it: the tender reaches <c>VaultPosting</c> as an
+    /// arrival exactly as a banknote does, fails to seal for want of a has rate, and brings the fiş
+    /// down with <c>ArrivalNotCosted</c>. The exemption would have moved the 409 rather than avoided
+    /// it.</para>
+    ///
+    /// <para>There is no sterling account to settle into in any case — <c>Vault.OpenBankAccount</c>
+    /// refuses the currency for the same reason this rule does.</para>
+    /// </remarks>
     [Theory]
     [InlineData(TenderKind.CreditCard)]
     [InlineData(TenderKind.BankTransfer)]
-    public void ASterlingTenderThatNeverReachesTheDrawer_Passes(TenderKind kind)
+    public void ASterlingTenderThatSettlesAtABank_IsRefusedJustTheSame(TenderKind kind)
     {
         var result = new CompleteSaleDocumentCommandValidator(new FakeLocalizer()).TestValidate(
             Fis(kind, SettlementUnit.GBP)
+        );
+
+        result
+            .ShouldHaveValidationErrorFor("Tenders[0].Currency")
+            .WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
+    }
+
+    /// <summary>A card in a money the shop can price is untouched — the rule is the currency, not the instrument.</summary>
+    [Theory]
+    [InlineData(TenderKind.CreditCard)]
+    [InlineData(TenderKind.BankTransfer)]
+    public void APriceableTenderThatSettlesAtABank_Passes(TenderKind kind)
+    {
+        var result = new CompleteSaleDocumentCommandValidator(new FakeLocalizer()).TestValidate(
+            Fis(kind, SettlementUnit.TRY)
         );
 
         result.ShouldNotHaveValidationErrorFor("Tenders[0].Currency");

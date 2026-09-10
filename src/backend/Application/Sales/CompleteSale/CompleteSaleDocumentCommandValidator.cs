@@ -119,19 +119,19 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .WithName(localizer["PropertyName.TenderKind"])
                 .WithMessage(localizer["Valuable.InvalidReference"]);
 
-            // Sterling cash cannot be taken over the counter, because nothing can put a has gram rate
-            // against it: the tender would reach VaultPosting as an arrival, fail to seal and bring
-            // the whole fiş down with ArrivalNotCosted, a 409 whose message names no line. Said here
-            // so the refusal arrives against the tender that caused it. A card or a havale in sterling
-            // is untouched — that money is at the bank and writes no drawer movement. See
-            // SettlementUnitExtensions.CanBeSealedInHas.
+            // Sterling money cannot be taken at all, because nothing can put a has gram rate against
+            // it: the tender would reach VaultPosting as an arrival, fail to seal and bring the whole
+            // fiş down with ArrivalNotCosted, a 409 whose message names no line. Said here so the
+            // refusal arrives against the tender that caused it.
+            //
+            // A sterling card used to be exempt, on the grounds that its money was at the bank and
+            // wrote no drawer movement. It writes one now — into the account it settles in, which is a
+            // holding like any other — so the exemption would only have moved the 409 rather than
+            // avoided it. There is no sterling account to settle into either: Vault.OpenBankAccount
+            // refuses the currency for the same reason this rule does.
             RuleFor(x => x.Currency)
                 .Must(unit => unit!.Value.CanBeSealedInHas())
-                .When(x =>
-                    x.Currency is not null
-                    && x.TenderKind.ToValuableKind() == ValuableKind.Cash
-                    && x.TenderKind.MovesTheDrawer()
-                )
+                .When(x => x.Currency is not null && x.TenderKind.ToValuableKind() == ValuableKind.Cash)
                 .WithName(localizer["PropertyName.Currency"])
                 .WithMessage(localizer[VaultErrors.CurrencyNotPriceable.Code]);
 
@@ -140,7 +140,7 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
             // asks every morning.
             RuleFor(x => x.SettlementVaultId)
                 .NotNull()
-                .When(x => x.TenderKind.RequiresBankAccount())
+                .When(x => x.TenderKind.SettlesAtABank())
                 .WithName(localizer["PropertyName.BankAccount"]);
 
             // And the negative half, which was missing: nothing stopped a cash line carrying an
@@ -148,7 +148,7 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
             // persisted, so a banknote could name the account it never went near.
             RuleFor(x => x.SettlementVaultId)
                 .Null()
-                .When(x => !x.TenderKind.RequiresBankAccount())
+                .When(x => !x.TenderKind.SettlesAtABank())
                 .WithName(localizer["PropertyName.BankAccount"]);
 
             RuleFor(x => x.Instalments)

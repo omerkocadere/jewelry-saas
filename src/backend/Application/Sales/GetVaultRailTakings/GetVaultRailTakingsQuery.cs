@@ -89,10 +89,10 @@ internal sealed class GetVaultRailTakingsQueryHandler(
             .ToListAsync(cancellationToken);
 
         // Which instruments are rails is decided here rather than in the WHERE clause, so the answer
-        // comes from `RequiresBankAccount` — the one definition of it — instead of a second list of
+        // comes from `SettlesAtABank` — the one definition of it — instead of a second list of
         // enum members in SQL that a new rail would have to be remembered into. The rows discarded are
         // one per (drawer, instrument, account) for a single day, which is nothing to fetch.
-        var rails = grouped.Where(r => r.TenderKind.RequiresBankAccount()).ToList();
+        var rails = grouped.Where(r => r.TenderKind.SettlesAtABank()).ToList();
 
         var bankNames = await context.BankAccountNamesAsync(rails.Select(r => r.SettlementVaultId), cancellationToken);
 

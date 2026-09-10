@@ -80,7 +80,7 @@ internal static class TenderBreakdown
                     g.Sum(r => r.Net),
                     // Only where the money lands at a bank. Cash would otherwise carry one nameless
                     // row repeating the total it already sits under.
-                    g.Key.RequiresBankAccount()
+                    g.Key.SettlesAtABank()
                         ?
                         [
                             .. g.OrderByDescending(r => r.Amount)

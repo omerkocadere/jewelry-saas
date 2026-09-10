@@ -163,25 +163,28 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
         // same rule said where a caller cannot go round it.
         //
         // A transfer is exempt because VaultPositionMath skips it - it moves metal between the shop's
-        // own drawers and changes no cost. A carried seal is exempt because reversing an unstamped
+        // own places and changes no cost. A carried seal is exempt because reversing an unstamped
         // movement leaves the reversal unstamped, and refusing that would make a legacy fis impossible
         // to cancel. A valuable that carries no ValuationCurrency at all - a non-cash departure - asks
         // no rate question in the first place, and a count adjustment answers it with a zero rather
         // than a silence.
-        if (
-            basis.Carried is null
-            && movement.MovementType
-                is not (VaultMovementType.TransferIn or VaultMovementType.TransferOut)
-        )
+        //
+        // THE EXEMPTION IS ON SourceKind, NOT ON THE TWO MOVEMENT TYPES, and the two spellings are not
+        // equivalent: a transfer has three legs and only two of them are called TransferIn/TransferOut.
+        // A refused or cancelled transfer returns to the source spelled Reversal - crediting the source
+        // with RECEIVING value it had itself sent would inflate the day's incoming metal by twice the
+        // transfer - and that leg carries no Amount, so Stamp writes nothing and it arrived here with a
+        // positive quantity and no cost. On a coin or a scrap line it was refused outright:
+        // ArrivalNotCosted, on the cancel button, with nothing on screen to fix. Cash escaped only by
+        // accident, through the self-pricing in VaultMovement.Create. VaultPositionMath.Apply already
+        // skipped on SourceKind for exactly this reason - "what makes a transfer neutral is that it is
+        // a transfer" - and this guard had been left one spelling behind it.
+        if (basis.Carried is null && movement.SourceKind is not VaultSourceKind.VaultTransfer)
         {
             if (movement.Quantity > 0m && movement.CostBasisPureGold is null)
                 return Result.Failure(VaultErrors.ArrivalNotCosted);
 
-            if (
-                movement.Quantity < 0m
-                && movement.ValuationCurrency is not null
-                && movement.PureGoldValue is null
-            )
+            if (movement.Quantity < 0m && movement.ValuationCurrency is not null && movement.PureGoldValue is null)
                 return Result.Failure(VaultErrors.DepartureNotPriced);
         }
 

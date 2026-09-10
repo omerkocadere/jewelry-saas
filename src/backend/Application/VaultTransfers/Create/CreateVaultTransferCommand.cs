@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
-using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -88,13 +88,27 @@ internal sealed class CreateVaultTransferCommandHandler(
 
         var source = sourceResult.Value;
 
-        if (source.StoreId != target.StoreId)
+        // Same store, and only between two drawers. The rule's own reason is that value crossing
+        // branches is a physical journey somebody makes, and settling it with one tap would move metal
+        // between towns with no record of the trip. A bank account stands in no branch and money
+        // reaches it by wire, so neither half of that reasoning applies — which is why the null
+        // StoreId is load-bearing rather than merely tidy. Written as a kind test rather than left to
+        // the null comparison, because two accounts both carrying null would otherwise pass by
+        // accident and read as a rule that had been thought about.
+        if (source.Kind is VaultKind.Drawer && target.Kind is VaultKind.Drawer && source.StoreId != target.StoreId)
             return Result.Failure<int>(VaultTransferErrors.CrossStore);
 
         var assets = request.Items.Select(i => i.Asset).ToList();
 
         if (assets.Distinct().Count() != assets.Count)
             return Result.Failure<int>(VaultTransferErrors.DuplicateAsset);
+
+        // Neither end may be handed something it cannot hold. A bank account takes its own money and
+        // nothing else — no branch will accept three çeyrek — and the source is asked as well as the
+        // target, because a transfer out of an account it could not have held would be describing a
+        // balance that never existed.
+        if (assets.Any(asset => !source.Holds(asset) || !target.Holds(asset)))
+            return Result.Failure<int>(VaultErrors.BankHoldsOnlyItsOwnMoney);
 
         // The validator has checked every line's shape; this catches the one thing it cannot — a coin
         // id that is well-formed and names nothing. Names the id that is actually missing, which the
@@ -149,7 +163,9 @@ internal sealed class CreateVaultTransferCommandHandler(
     /// drawer balances this touches are mutations, so they are loaded by <c>VaultPosting</c> from
     /// inside.
     /// </remarks>
-    private async Task<Result<(int TransferId, List<Notification> Rows, string Payload, NotificationType Type)>> WriteAsync(
+    private async Task<
+        Result<(int TransferId, List<Notification> Rows, string Payload, NotificationType Type)>
+    > WriteAsync(
         CreateVaultTransferCommand request,
         DateTimeOffset occurredAt,
         bool needsApproval,

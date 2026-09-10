@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Vaults.GetMyVaults;
 
@@ -20,8 +21,7 @@ internal sealed class GetMyVaultsQueryHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     IGoldCoinCatalog coinCatalog
-)
-    : IQueryHandler<GetMyVaultsQuery, IReadOnlyList<VaultSummaryDto>>
+) : IQueryHandler<GetMyVaultsQuery, IReadOnlyList<VaultSummaryDto>>
 {
     public async Task<Result<IReadOnlyList<VaultSummaryDto>>> Handle(
         GetMyVaultsQuery request,
@@ -31,7 +31,11 @@ internal sealed class GetMyVaultsQueryHandler(
         var vaults = await context
             .Vaults.AsNoTracking()
             .Accessible(currentUser)
-            .Where(v => v.IsActive)
+            // Drawers only. "Kasamda ne var" is a question about what a person can open and count, and
+            // an admin — who reaches every vault in the tenant — would otherwise find the shop's bank
+            // balances on the counter screen, beside the çeyrek. What is at the bank is a question for
+            // Kasa Pozisyonu, which is where the shop asked for it to stay.
+            .Where(v => v.Kind == VaultKind.Drawer && v.IsActive)
             .Include(v => v.Balances)
             .Include(v => v.Store)
             .OrderBy(v => v.Name)
