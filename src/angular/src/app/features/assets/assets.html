@@ -114,7 +114,7 @@
             </span>
             @for (row of assets.bank; track row.vaultId) {
               <a
-                [routerLink]="['/my-vault', row.vaultId]"
+                [routerLink]="['/bank/accounts', row.vaultId]"
                 class="group flex items-baseline gap-3 py-0.5"
               >
                 <span class="text-color min-w-0 flex-1 truncate text-sm group-hover:underline">

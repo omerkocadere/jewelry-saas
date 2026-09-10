@@ -33,6 +33,26 @@
             @if (account.iban) {
               <p class="text-muted-color truncate text-sm tabular-nums">{{ account.iban }}</p>
             }
+
+            <!-- What stands in it, and the way into its history — the two things this screen was
+                 missing while an account was a name with an IBAN. Nought is printed rather than
+                 hidden: "nothing landed here" is what somebody holding a statement came to check, and
+                 it is muted so the accounts holding something are the ones in full contrast. -->
+            <a
+              [routerLink]="['/bank/accounts', account.id]"
+              class="group mt-1 flex items-baseline gap-2"
+            >
+              <span
+                class="text-lg font-semibold tabular-nums"
+                [class]="account.amount === 0 ? 'text-muted-color' : 'text-color'"
+              >
+                {{ account.amount | settlement: account.currency }}
+              </span>
+              <span class="text-muted-color text-sm group-hover:underline">
+                {{ t('bankAccount.movements') }}
+              </span>
+              <i class="pi pi-angle-right text-muted-color text-xs" aria-hidden="true"></i>
+            </a>
           </div>
 
           <!-- Icon-only: two labels do not fit beside a name at 375px, and `aria-label` is the whole

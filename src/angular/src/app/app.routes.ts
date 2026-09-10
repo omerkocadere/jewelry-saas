@@ -135,6 +135,15 @@ export const routes: Routes = [
         loadChildren: () => import('./features/vaults/vaults.routes').then((m) => m.vaultsRoutes),
       },
       {
+        // The bank's own corner — accounts, their ledgers, and the commission sheet. Beside
+        // `/my-vault` rather than under it: the model has one Vault and the counter has two words,
+        // and this address is the second one. See `banking.routes.ts`.
+        path: 'bank',
+        canMatch: [adminGuard],
+        loadChildren: () =>
+          import('./features/banking/banking.routes').then((m) => m.bankingRoutes),
+      },
+      {
         // Same reasoning as the drawer screens: every tenant role rings up a sale, and which drawer
         // it may move is a server-side question.
         path: 'pos',

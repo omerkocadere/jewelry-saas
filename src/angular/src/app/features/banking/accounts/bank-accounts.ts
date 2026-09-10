@@ -1,27 +1,35 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
-import type { BankAccountDto } from '@core/api/models';
+import type { BankAccountBalanceDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
+import { RouterLink } from '@angular/router';
+import { SettlementPipe } from '@shared/money';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
 import { BankAccountFormDialog } from './bank-account-form-dialog/bank-account-form-dialog';
 
 /**
- * The shop's bank accounts — where a havale lands.
+ * The shop's bank accounts: what each one is, and what stands in it.
+ *
+ * <p><b>Balances, and that is why this reads its own endpoint.</b> `getBankAccounts` is the picker
+ * every tenant role fills a card tender from, and it carries names only on purpose — naming the
+ * account money lands in is a different question from knowing how much is in it, and the shop asked
+ * for the second to stay with the owner. `getBankAccountBalances` is behind the admin policy and is
+ * the one this screen asks.</p>
  *
  * <p>Not a `TableState`: a shop has a handful of accounts, not a paged list, and a table with a
  * paginator under four rows is furniture. Cards at every width for the same reason the drawer and
  * fiş screens use them — this is read on a phone.</p>
  *
- * <p>Its own resource rather than `LookupData`: the POS tender dialog is the only other reader and
- * it fetches on open, so a second cached owner would buy nothing and could go stale behind this
- * screen's own edits.</p>
+ * <p>Its own resource rather than `LookupData`: this figure moves on every card sale, so a cached
+ * owner would go stale behind the counter — the same reason `GetBankAccountBalances` is not cacheable
+ * on the server.</p>
  */
 @Component({
   selector: 'app-bank-accounts',
@@ -31,6 +39,8 @@ import { BankAccountFormDialog } from './bank-account-form-dialog/bank-account-f
     EmptyState,
     LoadError,
     PageHeader,
+    RouterLink,
+    SettlementPipe,
     Skeleton,
     Tag,
   ],
@@ -45,7 +55,7 @@ export class BankAccounts {
   // hit the user twice.
   private readonly resource = rxResource({
     params: () => ({}),
-    stream: () => this.api.getBankAccounts(suppressErrors()),
+    stream: () => this.api.getBankAccountBalances(suppressErrors()),
   });
 
   protected readonly accounts = valueOr(this.resource, []);
@@ -57,14 +67,14 @@ export class BankAccounts {
   }
 
   protected readonly dialogVisible = signal(false);
-  protected readonly selected = signal<BankAccountDto | null>(null);
+  protected readonly selected = signal<BankAccountBalanceDto | null>(null);
 
   protected openCreate(): void {
     this.selected.set(null);
     this.dialogVisible.set(true);
   }
 
-  protected openEdit(account: BankAccountDto): void {
+  protected openEdit(account: BankAccountBalanceDto): void {
     this.selected.set(account);
     this.dialogVisible.set(true);
   }
@@ -76,7 +86,7 @@ export class BankAccounts {
    * error interceptor says so. Not pre-checked here: the count could change between the check and
    * the delete, and the server has to hold the line regardless.</p>
    */
-  protected confirmDelete(account: BankAccountDto): void {
+  protected confirmDelete(account: BankAccountBalanceDto): void {
     this.confirm.confirmDelete(() => this.api.deleteBankAccount(account.id), {
       message: this.t('bankAccount.deleteConfirm', { name: account.name }),
       successMessage: this.t('bankAccount.deleted'),

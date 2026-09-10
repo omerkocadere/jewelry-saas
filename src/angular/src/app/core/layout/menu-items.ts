@@ -252,6 +252,34 @@ export function getMenuItems(
     },
   ];
 
+  // The bank, beside the drawers and not inside them. A bank account is a Vault in the model — one
+  // carrying cost wherever money is kept — and it is not a kasa at the counter, which is the word this
+  // group exists to keep separate. Admin-only by the same predicate as its route's `adminGuard`, or
+  // the group would show a seller links that bounce them to /home.
+  if (session.isTenantAdmin()) {
+    items.push({
+      id: 'banking',
+      label: t('nav.bankingGroup'),
+      icon: 'pi pi-building-columns',
+      children: [
+        {
+          id: 'bank-accounts',
+          label: t('nav.bankAccounts'),
+          icon: 'pi pi-building-columns',
+          description: t('nav.desc.bankAccounts'),
+          routerLink: '/bank/accounts',
+        },
+        {
+          id: 'bank-card-commissions',
+          label: t('nav.cardCommissions'),
+          icon: 'pi pi-credit-card',
+          description: t('nav.desc.cardCommissions'),
+          routerLink: '/bank/card-commissions',
+        },
+      ],
+    });
+  }
+
   if (session.isTenantAdmin()) {
     items.push({
       id: 'admin',
@@ -301,20 +329,6 @@ export function getMenuItems(
           icon: 'pi pi-users',
           description: t('nav.desc.userManagement'),
           routerLink: '/admin/users',
-        },
-        {
-          id: 'admin-bank-accounts',
-          label: t('nav.bankAccounts'),
-          icon: 'pi pi-building-columns',
-          description: t('nav.desc.bankAccounts'),
-          routerLink: '/admin/bank-accounts',
-        },
-        {
-          id: 'admin-card-commissions',
-          label: t('nav.cardCommissions'),
-          icon: 'pi pi-credit-card',
-          description: t('nav.desc.cardCommissions'),
-          routerLink: '/admin/card-commissions',
         },
         {
           id: 'admin-settings',

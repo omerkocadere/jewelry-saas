@@ -20,13 +20,28 @@
     <ul class="mt-1 flex flex-col gap-2">
       @for (row of takings.byTender; track row.tenderKind) {
         <li class="flex flex-col gap-0.5">
-          <div class="flex items-center justify-between gap-2 text-sm">
-            <span class="text-muted-color flex min-w-0 items-center gap-2">
-              <i
-                class="pi {{ icon(row.tenderKind) }} {{ tone(row.tenderKind) }} shrink-0"
-                aria-hidden="true"
-              ></i>
-              <span class="truncate">{{ t('sale.tenderKind.' + row.tenderKind) }}</span>
+          <!-- `items-baseline`, and the account name inside the left column rather than under the whole
+               row. On a store-borne card the right column is two lines deep, so a name placed after
+               the row landed a full line below the kind it belongs to, with nothing beside it — a hole
+               in the middle of the block. Its own note says "under the kind's own text"; this is where
+               that is. -->
+          <div class="flex items-baseline justify-between gap-2 text-sm">
+            <span class="text-muted-color flex min-w-0 flex-col gap-0.5">
+              <span class="flex items-center gap-2">
+                <i
+                  class="pi {{ icon(row.tenderKind) }} {{ tone(row.tenderKind) }} shrink-0"
+                  aria-hidden="true"
+                ></i>
+                <span class="truncate">{{ t('sale.tenderKind.' + row.tenderKind) }}</span>
+              </span>
+
+              @if (row.byBank.length === 1) {
+                <!-- One terminal: its name, not its figure — the figure is beside it, and printing it
+                     twice trains the eye to skip the line carrying the name. -->
+                <span class="ml-6 truncate">
+                  {{ row.byBank[0].bankAccountName ?? t('salesSummary.unknownBank') }}
+                </span>
+              }
             </span>
 
             <!-- Stacked rather than strung along one line: on a store-borne card both secondary
@@ -56,15 +71,10 @@
             </span>
           </div>
 
-          <!-- Which account it landed in. `ml-6` sets these under the kind's own text rather than
-               under its icon, so the indent reads as "belonging to the line above". -->
-          @if (row.byBank.length === 1) {
-            <!-- One terminal: its name, not its figure — the figure is the line above, and printing
-                 it twice trains the eye to skip the line carrying the name. -->
-            <p class="text-muted-color ml-6 truncate text-sm">
-              {{ row.byBank[0].bankAccountName ?? t('salesSummary.unknownBank') }}
-            </p>
-          } @else {
+          <!-- Two or more terminals carry figures of their own, so they need rows rather than a label
+               beside the kind. `ml-6` sets them under the kind's own text rather than under its icon,
+               so the indent reads as "belonging to the line above". -->
+          @if (row.byBank.length > 1) {
             <ul class="ml-6 flex flex-col gap-0.5">
               <!-- The nameless row is kept, not hidden: it holds card lines booked before the tender
                    named its terminal, and dropping it would leave these accounts adding up to less
