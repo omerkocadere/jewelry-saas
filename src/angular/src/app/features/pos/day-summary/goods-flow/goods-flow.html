@@ -17,6 +17,21 @@
     @if (isEmpty()) {
       <app-empty-state [message]="t('daySummary.noGoods')" />
     } @else {
+      <!-- The reference the two per-side rates are read against, stated once and above them. A price
+           printed with nothing to be a price relative to is not information: the help under those
+           rates told the reader to compare them with a market figure no screen ever showed, and the
+           one time that comparison was worked out by hand it returned the wrong verdict. -->
+      @if (goods().pureGoldRate; as rate) {
+        <div class="border-surface flex items-baseline justify-between gap-3 border-b pb-3">
+          <span class="text-sm font-medium">
+            {{ t('sale.sealedRate') }}<app-explain key="daySummary.help.sealedRate" />
+          </span>
+          <span class="text-color text-sm font-semibold tabular-nums">
+            {{ rate | settlement: currency() }}
+          </span>
+        </div>
+      }
+
       <!-- Sold and bought, one shape walked twice — see PosGoodsFlow.sides. -->
       @for (part of sides(); track part.key) {
         <div class="flex flex-col gap-2">

@@ -329,7 +329,19 @@ public sealed record GoodsSideDto(decimal Amount, decimal PureGoldGrams, IReadOn
 /// <c>Bought − Sold</c> in fine grams: how much heavier the shop is. <b>Not a profit and not a
 /// verdict</b> — a shop that sells gold runs this negative every good day.
 /// </param>
-public sealed record GoodsFlowDto(GoodsSideDto Sold, GoodsSideDto Bought, decimal NetPureGold);
+/// <param name="PureGoldRate">
+/// What a gram of has was rung up at over this period — the shop's own sealed rates, weighed by
+/// the metal each moved. <b>The reference the two sides are read against</b>: without it, a per-side
+/// rate is a price with nothing to be a price relative to. <c>null</c> when no priced metal moved.
+/// <para>Never today's quote, which would judge August’s trades at September’s price the moment the
+/// reader picks a range wider than a day. <c>SealedHasRate</c> holds the rule.</para>
+/// </param>
+public sealed record GoodsFlowDto(
+    GoodsSideDto Sold,
+    GoodsSideDto Bought,
+    decimal NetPureGold,
+    decimal? PureGoldRate
+);
 
 /// <summary>What the shop was paid over a period, and how it arrived.</summary>
 /// <param name="Amount">

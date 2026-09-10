@@ -48,6 +48,18 @@ function goodsLabelKey(kind: GoodsKind): string {
  * negotiated total, and nothing about a fiş is fixed in the morning: the rate is sealed at the
  * moment it is rung up.</p>
  *
+ * <p><b>The period's own sealed rate heads the card, because the two figures below it are prices and
+ * a price needs something to be a price relative to.</b> It is not today's quote: over a month that
+ * would price August's trading in September and open a gap that reads as good or bad buying which
+ * never happened. Each fiş already carries the rate it was rung up at — <c>SealedHasRate</c> weighs
+ * them by the metal each moved.</p>
+ *
+ * <p><b>The two sides are compared to that rate, never to each other.</b> The sold side sits above it
+ * on every product sale, loss-making ones included, because a piece's price contains labour; the
+ * bought side sits below it on every hurda, because the shop pays a buying milyem. Subtracting one
+ * from the other reads a margin off two figures that measure different things — the mistake the help
+ * text now names outright.</p>
+ *
  * <p><b>Each side also states what a gram of has changed hands for</b> — see {@link effectiveHasRate}.
  * Both halves of that division were already on the card and nobody was doing it, which left the
  * shop's central pair of numbers ("hası kaça aldım, kaça verdim") to be worked out by eye or, worse,

@@ -11,4 +11,6 @@ export interface GoodsFlowDto {
   sold: GoodsSideDto;
   bought: GoodsSideDto;
   netPureGold: number;
+  /** @nullable */
+  pureGoldRate: number | null;
 }

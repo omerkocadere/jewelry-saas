@@ -153,6 +153,15 @@ internal sealed class GetSalesSummaryQueryHandler(
             })
             .ToListAsync(cancellationToken);
 
+        // One row per distinct sealed rate rather than one per fiş: the rate only moves when the feed
+        // does, so a month of trading folds to a handful of rows and the weighting itself stays in
+        // SealedHasRate, where it is pinned without a database. Read off the currency-narrowed set like
+        // every other figure here — a has rate is quoted in one money or it is quoted in none.
+        var rateGroups = await counted
+            .GroupBy(d => d.PureGoldRate)
+            .Select(g => new { Rate = g.Key, PureGoldGrams = g.Sum(d => d.PureGoldOut + d.PureGoldIn) })
+            .ToListAsync(cancellationToken);
+
         var bankNames = await context.BankAccountNamesAsync(
             tenderGroups.Select(r => r.BankAccountId),
             cancellationToken
@@ -188,7 +197,12 @@ internal sealed class GetSalesSummaryQueryHandler(
                     received.Amount - paid.Amount,
                     documentCounts?.OnAccount ?? 0m
                 ),
-                new GoodsFlowDto(sold, bought, bought.PureGoldGrams - sold.PureGoldGrams)
+                new GoodsFlowDto(
+                    sold,
+                    bought,
+                    bought.PureGoldGrams - sold.PureGoldGrams,
+                    SealedHasRate.Average(rateGroups.Select(r => new SealedRateGroup(r.Rate, r.PureGoldGrams)))
+                )
             )
         );
     }
