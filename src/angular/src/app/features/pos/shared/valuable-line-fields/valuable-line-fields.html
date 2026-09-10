@@ -79,12 +79,21 @@
 
       <!-- The quote behind the pre-filled number, or the reason there is none. A jeweler about to
            argue the price down needs to see what they are arguing against — and in which money, so
-           it carries the unit rather than being a bare decimal under a box that now has one. -->
-      <p class="text-muted-color text-sm">
+           it carries the unit rather than being a bare decimal under a box that now has one.
+
+           Three states, and the refresh is deliberately not a fourth: a figure being re-asked stays
+           on screen and takes a spinner beside it. Replacing it with "Kur alınıyor…" every fifteen
+           seconds blanked a number somebody was reading, to say something they had not asked. What
+           the spinner does earn its place for is the opposite case — a refresh that never comes
+           back leaves it turning, which is how a stale figure looks stale. -->
+      <p class="text-muted-color flex items-center gap-1.5 text-sm">
         @if (isQuoting()) {
           {{ t('sale.quoting') }}
         } @else if (rate() !== null) {
-          {{ t('sale.marketRate') }}: {{ rate() | settlement: currency() }}
+          <span>{{ t('sale.marketRate') }}: {{ rate() | settlement: currency() }}</span>
+          @if (isRefreshing()) {
+            <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+          }
         } @else {
           {{ t('sale.noQuote') }}
         }
@@ -118,12 +127,14 @@
   <div class="mt-2 flex flex-col items-end gap-0.5 text-sm">
     <button
       type="button"
-      class="text-primary flex min-h-11 items-center gap-1.5 tabular-nums hover:underline"
+      class="text-primary flex min-h-11 items-center gap-1.5 tabular-nums"
       (click)="useStandard(standard.offer)"
       [attr.aria-label]="t('sale.useStandardPrice')"
     >
       <i class="pi pi-replay text-xs" aria-hidden="true"></i>
-      {{ standardLabel() }}: {{ standard.standard | settlement: currency() }}
+      <span class="underline-offset-4 hover:underline">
+        {{ standardLabel() }}: {{ standard.standard | settlement: currency() }}
+      </span>
     </button>
 
     @if (standard.gain !== null) {

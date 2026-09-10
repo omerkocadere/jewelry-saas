@@ -163,6 +163,25 @@
   body {
     font-size: 0.875rem;
   }
+
+  /*
+   * A pointer over anything that can be pressed.
+   *
+   * Tailwind v4's preflight gives <button> `cursor: default` to match the native platform. This app
+   * disagrees, and had been saying so forty-four separate times — `cursor-pointer` hand-written on
+   * button after button, which works right up until somebody writes the forty-fifth without it. That
+   * one was the standard-price offer in the POS line dialog: underlined on hover, so it looked like a
+   * link, and inert to the cursor, so it looked broken. A rule the whole app wants belongs here once.
+   *
+   * `:enabled` keeps the pointer off a control that cannot be pressed, which is the single case the
+   * default was right about. <summary> and `[role="button"]` are here because a disclosure or a div
+   * the app made pressable is a button to the person pressing it, whatever the tag says.
+   */
+  button:enabled,
+  summary,
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
 }
 
 /*
