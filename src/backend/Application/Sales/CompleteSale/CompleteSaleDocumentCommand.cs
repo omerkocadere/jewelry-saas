@@ -112,7 +112,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (vaultResult.IsFailure)
             return Result.Failure<int>(vaultResult.Error);
 
-        var storeId = vaultResult.Value.StoreId;
+        // A fiş happens at a counter: it hands metal over, takes banknotes, and prices its stock against
+        // the store the seller is standing in. A bank account has no store to check a product against
+        // and nobody standing at it — and the card tender on this same fiş names its account itself, on
+        // the tender line, so nothing here needs to be one. Refused rather than defaulted, because the
+        // store id below is what stops a seller selling another branch's stock.
+        if (vaultResult.Value is not { Kind: VaultKind.Drawer, StoreId: { } storeId })
+            return Result.Failure<int>(VaultErrors.NotADrawer);
 
         var written = await context.ExecuteInTransactionAsync(
             ct => WriteAsync(request, storeId, ct),

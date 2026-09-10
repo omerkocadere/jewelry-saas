@@ -87,9 +87,20 @@ public class SaleSearchTests(SqlServerFixture fixture)
         db.Stores.Add(store);
         await db.SaveChangesAsync();
 
-        var vault = new Vault { TenantId = Tenant, StoreId = store.Id, Name = "Smoke Test Kasa" };
-        var ahmet = new Customer { TenantId = Tenant, FullName = "Ahmet Yılmaz", Type = CustomerType.Individual };
-        var mehmet = new Customer { TenantId = Tenant, FullName = "Mehmet Demir", Type = CustomerType.Individual };
+        var vault = Vault.OpenDrawer("Smoke Test Kasa", store.Id);
+        vault.TenantId = Tenant;
+        var ahmet = new Customer
+        {
+            TenantId = Tenant,
+            FullName = "Ahmet Yılmaz",
+            Type = CustomerType.Individual,
+        };
+        var mehmet = new Customer
+        {
+            TenantId = Tenant,
+            FullName = "Mehmet Demir",
+            Type = CustomerType.Individual,
+        };
         db.Vaults.Add(vault);
         db.Customers.AddRange(ahmet, mehmet);
         await db.SaveChangesAsync();
@@ -115,20 +126,17 @@ public class SaleSearchTests(SqlServerFixture fixture)
     public async Task NoTerm_LeavesTheListAlone() => Assert.Equal(EveryFis, await SearchAsync(null));
 
     [RequiresDockerFact]
-    public async Task ATermFindsAFisByItsCustomersName() =>
-        Assert.Equal(["2026-00001"], await SearchAsync("Ahmet"));
+    public async Task ATermFindsAFisByItsCustomersName() => Assert.Equal(["2026-00001"], await SearchAsync("Ahmet"));
 
     [RequiresDockerFact]
     public async Task APartOfTheNameIsEnough_BecauseNobodyTypesTheWholeThing() =>
         Assert.Equal(["2026-00002"], await SearchAsync("Demir"));
 
     [RequiresDockerFact]
-    public async Task ATermFindsAFisByPartOfItsNumber() =>
-        Assert.Equal(["2026-00003"], await SearchAsync("00003"));
+    public async Task ATermFindsAFisByPartOfItsNumber() => Assert.Equal(["2026-00003"], await SearchAsync("00003"));
 
     [RequiresDockerFact]
-    public async Task ATermThatMatchesNothing_ReturnsNothing() =>
-        Assert.Empty(await SearchAsync("Hüseyin"));
+    public async Task ATermThatMatchesNothing_ReturnsNothing() => Assert.Empty(await SearchAsync("Hüseyin"));
 
     [RequiresDockerFact]
     public async Task SurroundingSpaceIsTrimmedAway() =>

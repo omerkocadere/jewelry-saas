@@ -502,6 +502,8 @@
   "Vault.NotAssigned": "Bu kasada yetkiniz yok.",
   "Vault.Inactive": "Bu kasa kapalı; yeni hareket kabul etmiyor.",
   "Vault.InsufficientQuantity": "Kasada bu kıymetten yeterli yok.",
+  "Vault.BankHoldsOnlyItsOwnMoney": "Banka hesabı yalnızca kendi para birimindeki nakdi tutar.",
+  "Vault.NotADrawer": "Burası bir banka hesabı; bu işlem için bir kasa seçmelisiniz.",
   "Vault.ArrivalNotCosted": "Bu kıymetin kasaya hangi değerden gireceği belirlenemedi. Ekranda has gram kuru alanı varsa o anki kuru yaz; sayım fazlasında kasanın ortalaması bilinmiyor demektir — Kasa Pozisyonu'ndan giriş değerini güncelle.",
   "Vault.DepartureNotPriced": "Bu hareketin has karşılığı belirlenemedi, o yüzden kasadan çıkamaz. Has gram kuru alanına o anki kuru yaz.",
   "Vault.CurrencyNotPriceable": "Bu para birimi için has gram kuru yok, bu yüzden kasaya giremez. Farklı bir para birimi seç.",

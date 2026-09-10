@@ -22,7 +22,15 @@ public sealed class VaultAssetPositionConfiguration : IEntityTypeConfiguration<V
         // balances it is reconciled against.
         builder.Property(p => p.Quantity).HasPrecision(18, 2);
 
-        // A computed fine-gold figure, not something anyone weighed — the module's three decimals.
-        builder.Property(p => p.PureGoldCost).HasPrecision(12, 3);
+        // Six decimals, matching VaultCostBasis.PureGoldCost — and it has to, because that anchor is
+        // written straight into this column by ResetVaultCostBasis. At three it truncated on the way
+        // in: the command rounds its figure to six and the column kept three, so a declared basis and
+        // the position it seeded disagreed from the moment it was declared, and VaultPositionDtos went
+        // on calling what it read here "the replay's own unrounded figure".
+        //
+        // Not a display width. Every screen still renders three; what stops being lost is the round
+        // trip, and it matters more as the pot grows — a lira is carried at 0,00014 has, so a shop's
+        // cash position is a sum of figures that only exist below the third decimal.
+        builder.Property(p => p.PureGoldCost).HasPrecision(18, 6);
     }
 }

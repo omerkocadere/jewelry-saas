@@ -146,14 +146,19 @@ public sealed record VaultMovementDto(
     VaultMovementLinkDto? Link
 );
 
-/// <summary>A drawer as the admin list and the picker show it.</summary>
+/// <summary>A vault as the admin list and the picker show it.</summary>
+/// <param name="StoreId">Null for a bank account, which stands in no branch.</param>
+/// <param name="Currency">The money a bank account is held in. Null for a drawer.</param>
 public sealed record VaultDto(
     int Id,
     string Name,
     string? Code,
     string? Description,
-    int StoreId,
-    string StoreName,
+    VaultKind Kind,
+    int? StoreId,
+    string? StoreName,
+    SettlementUnit? Currency,
+    string? Iban,
     bool IsActive,
     int AssignedUserCount
 );
@@ -164,7 +169,12 @@ public sealed record VaultDto(
 /// transfer ask opposite questions of the same list: the source must be one of theirs, the target must
 /// not have to be.
 /// </param>
-public sealed record VaultOptionDto(int Id, string Name, string? Code, int StoreId, bool IsAssigned);
+/// <param name="Kind">
+/// Which sort of place this is. Both are listed and the caller narrows: a count and a transfer reach a
+/// bank account, a fiş never does. Sent rather than split into two endpoints, so a screen that wants
+/// both does not have to merge two lists and re-sort them.
+/// </param>
+public sealed record VaultOptionDto(int Id, string Name, string? Code, VaultKind Kind, int? StoreId, bool IsAssigned);
 
 /// <summary>A drawer with what is in it — the ⭐ "kasamda ne var" answer.</summary>
 /// <param name="TotalPureGoldGrams">
@@ -179,8 +189,9 @@ public sealed record VaultSummaryDto(
     int Id,
     string Name,
     string? Code,
-    int StoreId,
-    string StoreName,
+    VaultKind Kind,
+    int? StoreId,
+    string? StoreName,
     bool IsActive,
     IReadOnlyList<VaultBalanceDto> Balances,
     IReadOnlyList<CashBalanceDto> CashByCurrency,

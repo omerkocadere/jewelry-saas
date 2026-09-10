@@ -44,8 +44,15 @@ internal sealed class UpdateVaultCommandHandler(
         vault.Name = name;
         vault.Code = request.Code?.Trim();
         vault.Description = request.Description?.Trim();
-        vault.StoreId = request.StoreId;
         vault.IsActive = request.IsActive;
+
+        // Only a drawer stands in a store. This screen edits drawers; a bank account reaching it with a
+        // store id would be a caller that went round the form, and Vault refuses rather than quietly
+        // filing an account under a branch.
+        if (vault.Kind is not VaultKind.Drawer)
+            return Result.Failure(VaultErrors.NotADrawer);
+
+        vault.MoveTo(request.StoreId);
 
         var assignment = await VaultAssignment.ApplyAsync(
             context,

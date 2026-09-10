@@ -35,13 +35,7 @@ internal sealed class CreateVaultCommandHandler(
         if (await context.Vaults.AnyAsync(v => v.Name == name, cancellationToken))
             return Result.Failure<int>(VaultErrors.NameAlreadyExists(name));
 
-        var vault = new Vault
-        {
-            Name = name,
-            Code = request.Code?.Trim(),
-            Description = request.Description?.Trim(),
-            StoreId = request.StoreId,
-        };
+        var vault = Vault.OpenDrawer(name, request.StoreId, request.Code?.Trim(), request.Description?.Trim());
 
         context.Vaults.Add(vault);
 

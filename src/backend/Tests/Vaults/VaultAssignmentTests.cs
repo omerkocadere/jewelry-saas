@@ -19,7 +19,7 @@ public class VaultAssignmentTests
 {
     private static Vault Drawer(params int[] userIds)
     {
-        var vault = new Vault { Name = "A" };
+        var vault = Vault.OpenDrawer("A", storeId: 1);
 
         foreach (var id in userIds)
             vault.AssignedUsers.Add(new VaultUser { UserId = id });

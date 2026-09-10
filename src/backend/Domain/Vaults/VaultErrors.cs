@@ -2,7 +2,8 @@ namespace KuyumSmart.Domain.Vaults;
 
 public static class VaultErrors
 {
-    public static Error NotFound(int vaultId) => Error.NotFound("Vault.Get.NotFound", "Vault {0} was not found.", vaultId);
+    public static Error NotFound(int vaultId) =>
+        Error.NotFound("Vault.Get.NotFound", "Vault {0} was not found.", vaultId);
 
     public static Error NameAlreadyExists(string name) =>
         Error.Conflict("Vault.Name.AlreadyExists", "A vault named '{0}' already exists.", name);
@@ -120,6 +121,38 @@ public static class VaultErrors
     public static readonly Error CurrencyNotPriceable = Error.Validation(
         "Vault.CurrencyNotPriceable",
         "There is no has gram rate for this currency, so it cannot enter a vault."
+    );
+
+    /// <summary>
+    /// Something that is not money, or is money in another currency, was sent to a bank account.
+    /// </summary>
+    /// <remarks>
+    /// <para>No branch will take three çeyrek, and lira credited to a dollar account is a balance the
+    /// statement will never agree with. A conflict rather than a validation failure: the request is
+    /// well formed and the same movement is perfectly good against a drawer, so what has to change is
+    /// where it was addressed.</para>
+    ///
+    /// <para>Raised before the movement is written. Discovered afterwards it would be a balance nobody
+    /// can reconcile, and <c>VaultBalance</c> keeps a row for every valuable it has ever held — so the
+    /// mistake would outlive its own correction in the asset picker.</para>
+    /// </remarks>
+    public static readonly Error BankHoldsOnlyItsOwnMoney = Error.Conflict(
+        "Vault.BankHoldsOnlyItsOwnMoney",
+        "A bank account holds only its own money."
+    );
+
+    /// <summary>
+    /// A bank account was named where the work needs somewhere a person stands.
+    /// </summary>
+    /// <remarks>
+    /// A fiş happens at a counter: it hands over metal, takes banknotes, and is rung up by a seller
+    /// assigned to the drawer they are standing at. A bank account has none of that, and the card
+    /// tender on that same fiş names it separately. Counting one is a different matter and is
+    /// allowed — a statement is what a bank account is counted against.
+    /// </remarks>
+    public static readonly Error NotADrawer = Error.Conflict(
+        "Vault.NotADrawer",
+        "This is a bank account, and this operation needs a drawer."
     );
 
     /// <summary>

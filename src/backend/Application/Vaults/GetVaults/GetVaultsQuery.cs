@@ -39,8 +39,11 @@ internal sealed class GetVaultsQueryHandler(IApplicationDbContext context)
                 v.Name,
                 v.Code,
                 v.Description,
+                v.Kind,
                 v.StoreId,
-                v.Store!.Name,
+                v.Store != null ? v.Store.Name : null,
+                v.Currency,
+                v.Iban,
                 v.IsActive,
                 v.AssignedUsers.Count
             ))

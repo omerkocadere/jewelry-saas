@@ -502,6 +502,8 @@
   "Vault.NotAssigned": "Sie sind dieser Kasse nicht zugewiesen.",
   "Vault.Inactive": "Diese Kasse ist geschlossen und nimmt keine neuen Bewegungen an.",
   "Vault.InsufficientQuantity": "Die Kasse enthält nicht genug von diesem Wert.",
+  "Vault.BankHoldsOnlyItsOwnMoney": "Ein Bankkonto hält nur Geld in seiner eigenen Währung.",
+  "Vault.NotADrawer": "Dies ist ein Bankkonto; für diesen Vorgang wird eine Kasse benötigt.",
   "Vault.ArrivalNotCosted": "Der Einstandswert dieses Postens konnte nicht ermittelt werden. Tragen Sie den aktuellen Kurs im Feld für den Has-Grammkurs ein, sofern die Maske eines anbietet; bei einem Zählüberschuss ist der Durchschnitt der Kasse unbekannt — aktualisieren Sie den Einstandswert in der Kassenposition.",
   "Vault.DepartureNotPriced": "Der Gegenwert dieser Bewegung konnte nicht ermittelt werden, daher kann sie die Kasse nicht verlassen. Tragen Sie den aktuellen Has-Grammkurs ein.",
   "Vault.CurrencyNotPriceable": "Für diese Währung gibt es keinen Has-Grammkurs, daher kann sie nicht in eine Kasse eingehen. Bitte eine andere Währung wählen.",

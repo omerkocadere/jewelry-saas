@@ -51,8 +51,7 @@ internal static class VaultSummaryMapper
         var held = vault.Balances.Where(b => b.Quantity != 0).ToList();
         var holdings = VaultHoldings.Of(held, coins);
 
-        var rows = held
-            .Where(b => b.Kind != ValuableKind.Cash)
+        var rows = held.Where(b => b.Kind != ValuableKind.Cash)
             .Select(b =>
             {
                 var fine = VaultHoldings.Of([b], coins);
@@ -68,17 +67,15 @@ internal static class VaultSummaryMapper
             .ThenBy(b => b.Asset.AssetKey)
             .ToList();
 
-        var cash = holdings
-            .Cash.Select(kv => new CashBalanceDto(kv.Key, kv.Value))
-            .OrderBy(c => c.Currency)
-            .ToList();
+        var cash = holdings.Cash.Select(kv => new CashBalanceDto(kv.Key, kv.Value)).OrderBy(c => c.Currency).ToList();
 
         return new VaultSummaryDto(
             vault.Id,
             vault.Name,
             vault.Code,
+            vault.Kind,
             vault.StoreId,
-            vault.Store?.Name ?? string.Empty,
+            vault.Store?.Name,
             vault.IsActive,
             rows,
             cash,

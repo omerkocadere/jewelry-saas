@@ -36,12 +36,16 @@ internal sealed class GetVaultOptionsQueryHandler(IApplicationDbContext context,
         var options = await context
             .Vaults.AsNoTracking()
             .Where(v => v.IsActive)
+            // A bank account stands in no store, so this narrowing drops it for anyone who has one —
+            // which is exactly the visibility the shop asked for, and is said here rather than left to
+            // fall out of a null comparison nobody would think to look at.
             .WhereIf(storeId, v => v.StoreId == storeId!.Value)
             .OrderBy(v => v.Name)
             .Select(v => new VaultOptionDto(
                 v.Id,
                 v.Name,
                 v.Code,
+                v.Kind,
                 v.StoreId,
                 reachesEverything || v.AssignedUsers.Any(u => u.UserId == currentUser.UserId)
             ))
