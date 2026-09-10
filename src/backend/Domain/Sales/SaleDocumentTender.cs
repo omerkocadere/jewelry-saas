@@ -163,14 +163,40 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// What the shop ends up with once the bank has taken its cut — <c>Charged × (1 − rate)</c>.
     /// </summary>
     /// <remarks>
-    /// Equal to <see cref="LineAmount"/> on everything but a store-borne card, where it is lower by
-    /// exactly the fee the shop agreed to absorb. That gap is the only place the shop's own cost
-    /// appears — <c>GetSalesSummaryQuery</c> sums it into <c>CommissionBorne</c> — because the fiş
-    /// itself is settled in full, the customer having paid in full. Closed documents are never
-    /// rewritten: their totals and their cari postings are what the shop and the customer agreed at
-    /// the time.
+    /// <b>The figure that settles the fiş</b>, and therefore always equal to <see cref="LineAmount"/>;
+    /// the pair is kept because one is the line's money and the other is the bank's statement, and a
+    /// reader following either back should not have to know they coincide. What the shop absorbed is
+    /// the gap between this and the goods price — <c>Charged − Net</c> on a store-borne card, which
+    /// <c>GetSalesSummaryQuery</c> sums into <c>CommissionBorne</c> — and the fiş stands open by it
+    /// until the counter collects it. Closed documents are never rewritten: their totals and their cari
+    /// postings are what the shop and the customer agreed at the time.
     /// </remarks>
     public decimal NetAmount { get; private set; }
+
+    /// <summary>
+    /// How much of the valuable actually reaches one of the shop's own holdings — the figure a drawer
+    /// or a bank balance moves by.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Not <see cref="Quantity"/>, and the difference is the bank's cut.</b> A money tender's
+    /// quantity is the goods figure the seller typed, because its unit price is one. On a store-borne
+    /// card the bank deposits less than that, so posting the quantity would grow the balance by money
+    /// that never arrived — and, worse, book those lira at the cost of the smaller sum, quietly
+    /// improving the average the shop measures every payout against. On cash, on metal and on a
+    /// customer-borne card the two are the same number.</para>
+    ///
+    /// <para><b>A ratio, not the net itself.</b> The tender's unit is not always the document's money:
+    /// a hundred dollars taken at 40 ₺ is a quantity of a hundred against a line of four thousand, and
+    /// fixing this to <see cref="NetAmount"/> would land four thousand dollars in a dollar drawer. The
+    /// same scaling <see cref="Take"/> applies to the standard value, applied to the substance.</para>
+    ///
+    /// <para><b>Stored rather than derived.</b> Recovering the goods figure afterwards means reading it
+    /// out of <see cref="ChargedAmount"/> or <see cref="NetAmount"/> depending on
+    /// <see cref="CommissionBearer"/> — an identity that belongs to <c>SettleCard</c> and would go
+    /// wrong silently the day that changes. The three money figures beside it are stored for the same
+    /// reason.</para>
+    /// </remarks>
+    public decimal SettledQuantity { get; private set; }
 
     // ── Where the money lands ─────────────────────────────────────────────
     /// <summary>
@@ -209,10 +235,7 @@ public sealed class SaleDocumentTender : BaseEntity<int>
 
         if (asset.Kind != tenderKind.ToValuableKind())
         {
-            throw new ArgumentException(
-                $"A {tenderKind} tender cannot be made of {asset.Kind}.",
-                nameof(asset)
-            );
+            throw new ArgumentException($"A {tenderKind} tender cannot be made of {asset.Kind}.", nameof(asset));
         }
 
         var settled = SettleCard(pricing.Amount, card);
@@ -236,6 +259,15 @@ public sealed class SaleDocumentTender : BaseEntity<int>
             // ring there is no margin for the difference to hide inside. The counter answers it the
             // way the trade does: the customer covers the cut on the card, or hands it over in cash.
             LineAmount = settled.Net,
+            // What of this line actually reaches a holding of the shop's. Scaled by the same ratio as
+            // the standard value below, and for the same reason: the bank's cut is not money the shop
+            // received, so it must not appear in a balance — nor set the cost of the money that did
+            // arrive. Short-circuited when nothing was cut, so cash and metal keep their exact figure
+            // rather than a quotient of two equal numbers.
+            SettledQuantity =
+                settled.Net == pricing.Amount || pricing.Amount == 0m
+                    ? pricing.Quantity
+                    : Round(pricing.Quantity * settled.Net / pricing.Amount),
             PureGoldGrams = pureGoldGrams,
             RateUsed = rateUsed,
             Instalments = card?.Instalments,
