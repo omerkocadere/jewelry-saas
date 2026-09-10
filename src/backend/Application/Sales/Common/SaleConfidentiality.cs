@@ -52,6 +52,9 @@ public static class SaleConfidentiality
                 ItemProfitPureGold = 0m,
                 TenderProfitPureGold = 0m,
                 TotalProfitPureGold = 0m,
+                // Withheld with the rest: it is the metal measured against what the shop paid for it,
+                // and a reader who may not see the cost may not see the gap over it either.
+                FinenessSurplusPureGold = 0m,
                 UncostedLineCount = 0,
                 Items = [.. dto.Items.Select(Redact)],
                 Tenders = [.. dto.Tenders.Select(Redact)],

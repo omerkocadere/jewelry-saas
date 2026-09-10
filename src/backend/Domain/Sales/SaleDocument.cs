@@ -164,6 +164,24 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     public decimal DrawerProfitPureGold { get; private set; }
 
     /// <summary>
+    /// The gold this fiş took in above what the shop booked it at — the milyem it keeps and has not
+    /// earned. Zero on a fiş that took in no metal.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Not part of any profit figure here, and never to be added to one.</b>
+    /// <see cref="TenderProfitPureGold"/> is what the counter negotiated below the shop's own
+    /// standard, and it is money the moment the fiş closes. This is the gap between that standard and
+    /// the hallmark, which earns nothing until the metal leaves and which meanwhile covers the
+    /// refinery and the assay — a shop that counted it as profit would be spending the same milyem on
+    /// its margin and on its losses.</para>
+    ///
+    /// <para><b>Stored rather than derived from the tenders</b>, for the reason
+    /// <see cref="UncostedLineCount"/> is: the profit report reads document columns and never joins to
+    /// the lines, which is what keeps a month's headline one grouped read.</para>
+    /// </remarks>
+    public decimal FinenessSurplusPureGold { get; private set; }
+
+    /// <summary>
     /// Lines this document could not cost, and which therefore appear in none of the figures above.
     /// </summary>
     /// <remarks>
@@ -267,6 +285,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             ItemProfitPureGold = profit.ItemProfit,
             DrawerProfitPureGold = profit.DrawerProfit,
             TenderProfitPureGold = profit.TenderProfit,
+            FinenessSurplusPureGold = profit.FinenessSurplus,
             UncostedLineCount = profit.UncostedLineCount,
             OccurredAt = context.OccurredAt,
             SellerId = context.SellerId,

@@ -2041,6 +2041,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(12, 3)
                         .HasColumnType("decimal(12,3)");
 
+                    b.Property<decimal>("FinenessSurplusPureGold")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
                     b.Property<decimal>("ItemProfitPureGold")
                         .HasPrecision(12, 3)
                         .HasColumnType("decimal(12,3)");

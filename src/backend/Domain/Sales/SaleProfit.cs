@@ -119,6 +119,7 @@ public readonly record struct SaleProfitTotals(
     decimal ItemProfit,
     decimal DrawerProfit,
     decimal TenderProfit,
+    decimal FinenessSurplus,
     short UncostedLineCount
 )
 {
@@ -170,6 +171,7 @@ public readonly record struct SaleProfitTotals(
             ItemProfit: items.Sum(i => i.ProfitPureGoldGrams ?? 0m),
             DrawerProfit: items.Where(i => i.ProductId is null).Sum(i => i.ProfitPureGoldGrams ?? 0m),
             TenderProfit: tenders.Sum(t => t.ProfitPureGoldGrams ?? 0m),
+            FinenessSurplus: tenders.Sum(t => t.FinenessSurplusPureGold(pureGoldRate)),
             // A fiş with more lines than a short can hold is not a fiş. Saturating rather than
             // wrapping: a count that rolled over to a small number would read as "almost everything is
             // costed", which is the opposite of what it would mean.

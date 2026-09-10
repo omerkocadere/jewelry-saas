@@ -10,7 +10,6 @@ import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { FineGramPipe, formatFineGrams, formatMoney, SettlementPipe } from '@shared/money';
 import { Explain, GuideDrawer, LoadError, PageHeader, whatsappUrl } from '@shared/ui';
-import { unrealizedOf } from '../shared/movement-rows';
 import { SaleMovements } from '../shared/sale-movements/sale-movements';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -86,18 +85,22 @@ export class SaleDetail {
 
   /** The shop's own name, off the session profile — the heading on the page the customer keeps. */
   /**
-   * What this fiş left in the drawer that is not profit yet — or null when there is nothing to say.
+   * The milyem this fiş kept and has not earned — or null when there is nothing to say.
    *
-   * <p>Null rather than zero at zero: a fiş that moved no metal past its own standard left nothing
-   * behind, and a row reading "0,000" would be a sentence about nothing under the one figure this
-   * card exists for. Withheld from a reader who may not see the profit either — it is measured
-   * against the same cost.</p>
+   * <p><b>Read off the document, not recomputed here.</b> It was briefly folded on the client from
+   * the tenders' own figures, which worked and was still wrong: the same rule in two languages
+   * eventually disagrees, and the disagreement would be a number the shop could not reconcile
+   * against its own reports. The server seals it at write time like every other figure on this card.</p>
+   *
+   * <p>Null rather than zero at zero: a fiş that took in no metal past its own standard kept nothing,
+   * and a row reading "0,000" would be a sentence about nothing under the one figure this card
+   * exists for. Withheld from a reader who may not see the profit — it is the metal measured against
+   * what the shop paid for it.</p>
    */
-  protected readonly unrealized = computed(() => {
+  protected readonly finenessSurplus = computed(() => {
     if (!this.showsProfit()) return null;
 
-    const sale = this.sale();
-    const gap = sale === null ? null : unrealizedOf(sale);
+    const gap = this.sale()?.finenessSurplusPureGold ?? null;
 
     // Half of the last displayed digit: nothing that would print as 0,000 is shown.
     return gap === null || Math.abs(gap) < 0.0005 ? null : gap;

@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
@@ -183,6 +184,124 @@ public class SaleProfitTests
         // And the hurda's gain rides beside it rather than inside it.
         Assert.Equal(0.053m, mixed.TenderProfit);
         Assert.Equal(0.397m, mixed.TotalProfit);
+    }
+
+    // ── The milyem kept but not earned ────────────────────────────────────────
+
+    /// <summary>
+    /// <b>A hurda holds more gold than the shop books it at, and that gap is not the fiş's profit.</b>
+    ///
+    /// <para>14 ayar comes in at 585 milyem and the shop's own buying rate is 570. Over 2,60 grams that
+    /// is 1,521 has of metal against 1,482 booked — 0,039 the drawer is carrying and the fiş has not
+    /// earned. It becomes profit the day the metal leaves; until then it covers the refinery and the
+    /// assay risk, which is exactly why it is not counted twice.</para>
+    /// </summary>
+    [Fact]
+    public void ScrapTakenIn_HoldsMoreGoldThanTheShopBookedItAt()
+    {
+        var scrap = SaleDocumentTender.Take(
+            TenderKind.ScrapGold,
+            ValuableRef.ScrapGold(Karat.Karat14),
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
+            pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
+            costing: new TenderCosting(HasRate, 10_374m)
+        );
+
+        // 2,60 × 0,585 içinde, 10.374 ÷ 7.000 kitapta.
+        Assert.Equal(1.521m, scrap.PureGoldGrams);
+        Assert.Equal(0.039m, scrap.FinenessSurplusPureGold(HasRate));
+    }
+
+    /// <summary>Money is not metal: it has no hallmark to exceed its book value by.</summary>
+    [Fact]
+    public void Money_CarriesNoSurplus()
+    {
+        Assert.Equal(0m, CashOf(12_000m).FinenessSurplusPureGold(HasRate));
+    }
+
+    /// <summary>
+    /// The fold carries it beside the profit and never inside it — the mixed fiş still earns 0,397.
+    /// </summary>
+    [Fact]
+    public void TheSurplus_RidesBesideTheProfitRatherThanInsideIt()
+    {
+        var mixed = SaleProfitTotals.Of(
+            HasRate,
+            [RingSoldFor(12_000m)],
+            [
+                CashOf(2_000m),
+                SaleDocumentTender.Take(
+                    TenderKind.ScrapGold,
+                    ValuableRef.ScrapGold(Karat.Karat14),
+                    LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
+                    pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
+                    costing: new TenderCosting(HasRate, 10_374m)
+                ),
+            ]
+        );
+
+        Assert.Equal(0.039m, mixed.FinenessSurplus);
+
+        // Untouched: the two figures answer different questions and neither may move the other.
+        Assert.Equal(0.397m, mixed.TotalProfit);
+    }
+
+    /// <summary>No rate, no surplus — the same silence every other figure keeps.</summary>
+    [Fact]
+    public void WithNoRate_TheSurplusIsNotInventedEither()
+    {
+        var totals = SaleProfitTotals.Of(
+            pureGoldRate: null,
+            [SaleDocumentItem.ForProduct(TheRing, 12_000m, PureMetal.GoldOf(TheRing), LineCosting.None)],
+            []
+        );
+
+        Assert.Equal(0m, totals.FinenessSurplus);
+    }
+
+    /// <summary>
+    /// <b>The document keeps it, like every other headline figure.</b>
+    ///
+    /// <para>The profit report reads document columns and never joins to the lines — that is what
+    /// makes a month's headline one grouped read. A surplus computable only from the tenders would
+    /// have forced the first join into that query, and the first join is how a report starts timing
+    /// out on the shop with the most sales.</para>
+    /// </summary>
+    [Fact]
+    public void TheDocument_KeepsTheSurplusRatherThanLeavingItInTheLines()
+    {
+        var document = SaleDocument.Complete(
+            documentNo: "FIS-2026-00001",
+            storeId: 1,
+            vaultId: 2,
+            customerId: null,
+            currency: DisplayCurrency.TRY,
+            totals: new SaleTotals(12_000m, 12_000m, 1.170m, 1.521m),
+            residual: LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
+            profit: SaleProfitTotals.Of(
+                HasRate,
+                [RingSoldFor(12_000m)],
+                [
+                    CashOf(2_000m),
+                    SaleDocumentTender.Take(
+                        TenderKind.ScrapGold,
+                        ValuableRef.ScrapGold(Karat.Karat14),
+                        LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
+                        pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
+                        costing: new TenderCosting(HasRate, 10_374m)
+                    ),
+                ]
+            ),
+            context: new SaleDocumentContext(
+                OccurredAt: DateTimeOffset.UnixEpoch,
+                SellerId: 1,
+                SellerFullName: "Ömer Koçadere"
+            ),
+            notes: null
+        );
+
+        Assert.Equal(0.039m, document.FinenessSurplusPureGold);
+        Assert.Equal(0.397m, document.TotalProfitPureGold);
     }
 
     // ── When the feed is down ─────────────────────────────────────────────────

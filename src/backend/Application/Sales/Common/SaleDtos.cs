@@ -200,6 +200,11 @@ public sealed record SaleDocumentDto(
     decimal ItemProfitPureGold,
     decimal TenderProfitPureGold,
     decimal TotalProfitPureGold,
+    /// <summary>
+    /// The gold this fiş took in above what the shop booked it at — kept, not earned. Never a term of
+    /// any figure above it; a screen printing the two together must say which is which.
+    /// </summary>
+    decimal FinenessSurplusPureGold,
     /// <summary>Lines that could not be costed and appear in none of the figures above.</summary>
     short UncostedLineCount,
     string SellerFullName,

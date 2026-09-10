@@ -84,6 +84,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                     document.ItemProfitPureGold,
                     document.TenderProfitPureGold,
                     document.TotalProfitPureGold,
+                    document.FinenessSurplusPureGold,
                     document.UncostedLineCount,
                     document.SellerFullName,
                     document.Notes,

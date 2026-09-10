@@ -98,6 +98,22 @@ export class EarningsPanel {
 
     return null;
   });
+  /**
+   * The milyem the period's buying kept and has not earned — or null when it kept none.
+   *
+   * <p>Its own figure rather than a sixth card, and the difference is not cosmetic: five cards in a
+   * row are five terms of one addition, and a jeweler reading a sixth beside them would add it. It
+   * is not a term. A period that bought well shows it under the row, apart, and says so.</p>
+   *
+   * <p>Null at zero for the reason the fiş's is: a period that took in no metal past its own standard
+   * kept nothing, and a line reading "0,000" is a sentence about nothing.</p>
+   */
+  protected readonly finenessSurplus = computed(() => {
+    const gap = this.totals()?.finenessSurplus ?? null;
+
+    return gap === null || Math.abs(gap) < 0.0005 ? null : gap;
+  });
+
   protected readonly byProduct = computed(() => this.report()?.byProduct ?? []);
   protected readonly bySeller = computed(() => this.report()?.bySeller ?? []);
   protected readonly byStore = computed(() => this.report()?.byStore ?? []);

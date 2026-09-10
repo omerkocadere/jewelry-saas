@@ -108,6 +108,31 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// </remarks>
     public decimal? ProfitPureGoldGrams { get; private set; }
 
+    /// <summary>
+    /// The gold this tender holds above what the shop booked it at, in grams of has — the milyem it
+    /// keeps and has <b>not</b> earned.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Not profit, and the distinction is the whole reason it has its own name.</b>
+    /// <see cref="ProfitPureGoldGrams"/> is what the counter negotiated below the shop's own standard,
+    /// which is money the moment the fiş closes. This is the gap between that standard and the
+    /// hallmark — 14 ayar booked at 570 milyem arrives at 585 — and it earns nothing until the metal
+    /// leaves. Until then it is what covers the refinery and the assay, so a shop that counted it
+    /// twice would be spending the same milyem on its margin and on its losses.</para>
+    ///
+    /// <para><b>Zero for money.</b> A banknote has no hallmark to exceed its book value by, and cash
+    /// in the document's own currency is worth its face on both sides of the subtraction.</para>
+    ///
+    /// <para>Computed rather than stored: the two figures it is made of are already on the row, and a
+    /// third column holding their difference is a place for the three to disagree. The rate comes from
+    /// the document because <see cref="RateUsed"/> is this asset's own quote — lira per gram of hurda,
+    /// not lira per gram of has.</para>
+    /// </remarks>
+    public decimal FinenessSurplusPureGold(decimal? pureGoldRate) =>
+        PureGoldGrams > 0m && SaleProfitMath.InPureGold(StandardAmount, pureGoldRate) is { } booked
+            ? PureGoldGrams - booked
+            : 0m;
+
     // ── Card ──────────────────────────────────────────────────────────────────
     /// <summary>Instalment count; <c>1</c> or null for a single charge.</summary>
     public int? Instalments { get; private set; }

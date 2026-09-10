@@ -19,4 +19,5 @@ export interface ProfitTotalsDto {
   totalProfit: number;
   targetProfit: number;
   targetVariance: number;
+  finenessSurplus: number;
 }

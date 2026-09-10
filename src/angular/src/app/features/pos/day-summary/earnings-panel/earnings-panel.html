@@ -13,7 +13,9 @@
     <!-- Coloured, because it is the question the panel is opened to answer: did the period make
          money. A loss in the same grey as a profit is the failure this guards against. -->
     <app-stat-card [color]="signTone(totals.totalProfit)">
-      <span class="text-sm">{{ t('reports.profit.total') }}</span>
+      <span class="text-sm">
+        {{ t('reports.profit.total') }}<app-explain key="daySummary.help.totalProfit" />
+      </span>
       <span class="text-color mt-1 text-lg font-semibold tabular-nums">
         {{ totals.totalProfit | fineGram: true }} {{ t('sale.hasShort') }}
       </span>
@@ -70,6 +72,26 @@
       </span>
     </app-stat-card>
   </div>
+
+  <!-- The milyem the period's buying kept, under the row and outside it.
+       Five cards in a row are five terms of one addition, and a sixth beside them would be added —
+       it is not a term. What it is, is what a good buying month leaves behind that the profit figure
+       above deliberately does not count: the gap between the shop's own buying milyem and the
+       hallmark, which earns nothing until the metal leaves. Muted rather than coloured, because
+       colour on this panel means the period earned it. -->
+  @if (finenessSurplus(); as gap) {
+    <div
+      class="border-surface text-muted-color flex items-baseline justify-between gap-3 border-t pt-3 text-sm"
+    >
+      <span>
+        {{ t('reports.profit.finenessSurplus')
+        }}<app-explain key="daySummary.help.finenessSurplus" />
+      </span>
+      <span class="shrink-0 font-medium tabular-nums">
+        {{ gap | fineGram: true }} {{ t('sale.hasShort') }}
+      </span>
+    </div>
+  }
 
   <!-- Said out loud rather than silently thinning the period. A fiş rung up during a rate outage is
        a real sale that simply could not be scored. Which sentence is true is `incomplete`'s job. -->

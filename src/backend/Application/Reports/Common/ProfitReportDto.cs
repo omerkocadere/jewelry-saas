@@ -41,6 +41,13 @@ public sealed record ProfitReportDto(
 /// or a coin sold at quote has no label and adds nothing here. Stated rather than left to the client,
 /// because the pair below it is the comparison the whole report exists for.
 /// </param>
+/// <param name="FinenessSurplus">
+/// The gold the period's buying took in above what the shop booked it at — the milyem it keeps and
+/// has <b>not</b> earned. Deliberately outside <paramref name="TotalProfit"/>: it becomes profit only
+/// when that metal leaves, and until then it is what covers the refinery and the assay. A screen
+/// printing it beside the profit has to say which is which, or a good buying month reads as twice
+/// the month it was.
+/// </param>
 /// <param name="TargetVariance">
 /// <paramref name="ItemProfit"/> − <paramref name="TargetProfit"/>. Negative means the counter sold
 /// under its labels, which is the same direction every other figure on the report runs in.
@@ -60,7 +67,8 @@ public sealed record ProfitTotalsDto(
     decimal TenderProfit,
     decimal TotalProfit,
     decimal TargetProfit,
-    decimal TargetVariance
+    decimal TargetVariance,
+    decimal FinenessSurplus
 );
 
 /// <summary>One day of the period. Days with no sales are absent rather than zero-filled.</summary>

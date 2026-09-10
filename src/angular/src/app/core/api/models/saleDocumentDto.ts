@@ -45,6 +45,7 @@ export interface SaleDocumentDto {
   itemProfitPureGold: number;
   tenderProfitPureGold: number;
   totalProfitPureGold: number;
+  finenessSurplusPureGold: number;
   uncostedLineCount: number;
   sellerFullName: string;
   /** @nullable */

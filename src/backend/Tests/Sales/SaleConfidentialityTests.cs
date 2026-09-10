@@ -50,6 +50,7 @@ public class SaleConfidentialityTests
             ItemProfitPureGold: 0.411m,
             TenderProfitPureGold: 0.053m,
             TotalProfitPureGold: 0.464m,
+            FinenessSurplusPureGold: 0.039m,
             UncostedLineCount: 2,
             SellerFullName: "Ayşe",
             Notes: null,
@@ -143,6 +144,8 @@ public class SaleConfidentialityTests
         Assert.Equal(0m, dto.ItemProfitPureGold);
         Assert.Equal(0m, dto.TenderProfitPureGold);
         Assert.Equal(0m, dto.TotalProfitPureGold);
+        // The metal measured against what the shop paid for it: withheld from whoever the cost is.
+        Assert.Equal(0m, dto.FinenessSurplusPureGold);
         Assert.Equal(0, dto.UncostedLineCount);
     }
 
