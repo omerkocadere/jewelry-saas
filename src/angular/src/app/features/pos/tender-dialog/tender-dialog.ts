@@ -17,7 +17,6 @@ import { CardCommissionsService } from '@core/api/card-commissions/card-commissi
 import type {
   BankAccountDto,
   BankCardCommissionsDto,
-  CommissionBearer,
   DisplayCurrency,
   PriceBasis,
   SettlementUnit,
@@ -28,7 +27,7 @@ import { injectT } from '@core/i18n';
 import { valueOr } from '@core/utils/resource-value';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
-import { AppDialog, Explain } from '@shared/ui';
+import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
   needsCoin,
@@ -46,7 +45,7 @@ import { Skeleton } from 'primeng/skeleton';
 import {
   allowsInstalments,
   cardSettlement,
-  lineForCharge,
+  chargeToDeposit,
   kindLabelKey,
   lineTotalOf,
   monthlyInstalmentOf,
@@ -109,7 +108,6 @@ type CardStage = 'loading' | 'noTerminal' | 'chooseTerminal' | 'terms';
   selector: 'app-tender-dialog',
   imports: [
     AppDialog,
-    Explain,
     FloatLabel,
     InputNumber,
     Message,
@@ -185,49 +183,40 @@ export class TenderDialog {
   );
 
   protected readonly settlement = computed(() =>
-    cardSettlement(
-      this.lineTotal(),
-      this.tenderForm.commissionRate().value(),
-      this.tenderForm.commissionBearer().value(),
-    ),
+    cardSettlement(this.lineTotal(), this.tenderForm.commissionRate().value()),
   );
 
   /**
-   * Setting the terminal's charge to what the fiş still owes, offered when it is not already that.
+   * The charge that would close the fiş, offered when the box is not already holding it.
    *
-   * <p><b>The counter knows the wrong number.</b> The box asks for the figure that settles the fiş;
-   * the seller knows the one that goes into the terminal — "karta on iki dört altmış yedi çek". On a
-   * customer-borne card those differ by a division nobody performs with a customer waiting, so the
-   * commonest thing a jeweller does with a card was expressible and unreachable: charge the sticker
-   * price and take the bank's cut separately.</p>
+   * <p><b>The box holds what goes into the terminal, and the bank keeps part of it.</b> Typed at the
+   * price of the goods, the slip leaves the fiş short by the cut — which is the truth, and is what
+   * the counter then settles in cash or on the cari. When the answer is instead "let the card cover
+   * everything", the figure to key is larger than anything on screen and arrived at by dividing, so
+   * it is one tap rather than a sum done under a customer's gaze.</p>
    *
-   * <p>Null the moment the terminal is already being charged what is owed, so the control is never
-   * one that does nothing — the same rule the label price follows on the selling side.</p>
+   * <p>Null once the box already holds it, so the control is never one that does nothing, and null
+   * at a rate that keeps the whole slip — no charge is large enough to leave the shop anything.</p>
    */
-  protected readonly chargeAsOwed = computed(() => {
+  protected readonly chargeThatCloses = computed(() => {
     const owed = this.suggestedQuantity();
-    const settlement = this.settlement();
+    const rate = this.tenderForm.commissionRate().value();
 
-    if (owed === null || owed <= 0 || settlement === null || settlement.charged === owed)
-      return null;
+    if (owed === null || owed <= 0 || rate === null || rate <= 0) return null;
 
-    const line = lineForCharge(
-      owed,
-      this.tenderForm.commissionRate().value(),
-      this.tenderForm.commissionBearer().value(),
-    );
+    const charge = chargeToDeposit(owed, rate);
 
-    return line === null || line === this.draft().quantity ? null : { owed, line };
+    return charge === null || charge === this.draft().quantity ? null : charge;
   });
 
   /**
-   * Writes the line that puts <paramref name="line"/>'s charge on the terminal.
+   * Writes the closing charge into the box.
    *
    * <p>Dirtied as well as set, so the form counts the figure as one the seller entered — the pairing
    * every one-tap figure in this feature makes.</p>
    */
-  protected useChargeAsOwed(line: number): void {
-    this.tenderForm.quantity().value.set(line);
+  protected useChargeThatCloses(charge: number): void {
+    this.tenderForm.quantity().value.set(charge);
     this.tenderForm.quantity().markAsDirty();
   }
 
@@ -267,7 +256,6 @@ export class TenderDialog {
           price: editing.price as number | null,
           instalments: (editing.instalments ?? 1) as number | null,
           commissionRate: (editing.commissionRate ?? null) as number | null,
-          commissionBearer: editing.commissionBearer as CommissionBearer | null,
           bankAccountId: (editing.bankAccountId ?? null) as number | null,
           description: editing.description ?? '',
         };
@@ -294,11 +282,6 @@ export class TenderDialog {
         price: null as number | null,
         instalments: 1 as number | null,
         commissionRate: null as number | null,
-        // Deliberately unset. It used to open on "Mağaza", so a seller who typed a rate and saved
-        // without touching the select silently signed the shop up for the fee — on the one field
-        // whose own docblock calls it "a real negotiation at the counter, not a setting". Asked
-        // rather than assumed; `requiredWhen` below makes it a question the moment a rate exists.
-        commissionBearer: null as CommissionBearer | null,
         bankAccountId: null as number | null,
         description: '',
       };
@@ -340,7 +323,6 @@ export class TenderDialog {
       // With a sheet neither costs the seller anything: the rate arrives filled and the bearer is
       // the one genuine question at the counter.
       requiredWhen(path.commissionRate, () => this.needsCard(), 'commissionRateRequired');
-      requiredWhen(path.commissionBearer, () => this.needsCard(), 'commissionBearerRequired');
       // The bounds themselves, and not only as `[min]`/`[max]` on the input: an attribute clamps
       // silently, so a pasted 150 became 100 with nothing said. These mirror
       // `SaleTenderCardTerms.CommissionRateCeiling`, the same ceiling the commission sheet enforces —
@@ -525,13 +507,6 @@ export class TenderDialog {
     });
   });
 
-  protected readonly bearerOptions = computed(() =>
-    (['Store', 'Customer'] as const).map((value) => ({
-      value,
-      label: this.t(`sale.commissionBearer.${value}`),
-    })),
-  );
-
   // With the counter, on {@link commissions}' reasoning: one request per POS screen either way, and
   // this way it is finished before anyone presses "Kart".
   private readonly accounts = rxResource({
@@ -630,7 +605,6 @@ export class TenderDialog {
       price: draft.price,
       instalments: card ? draft.instalments : null,
       commissionRate: card ? draft.commissionRate : null,
-      commissionBearer: card && draft.commissionRate !== null ? draft.commissionBearer : null,
       bankAccountId: this.needsBank() ? draft.bankAccountId : null,
       description: draft.description || null,
       label: this.namer.label(asset),

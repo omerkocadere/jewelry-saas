@@ -205,7 +205,6 @@
   "PropertyName.Rate": "Kurs",
   "PropertyName.Instalments": "Raten",
   "PropertyName.CommissionRate": "Provisionssatz",
-  "PropertyName.CommissionBearer": "Provision zahlt",
   "PropertyName.BankAccount": "Bankkonto",
   "PropertyName.Iban": "IBAN",
   "PropertyName.Password": "Passwort",

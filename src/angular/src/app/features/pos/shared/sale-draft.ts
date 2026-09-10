@@ -7,7 +7,6 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import type {
-  CommissionBearer,
   CustomerOptionDto,
   DisplayCurrency,
   PriceBasis,
@@ -146,7 +145,7 @@ export class SaleDraft {
   // A tender settles the fiş at the figure the seller typed, on a card as much as on cash — the
   // commission decides what the terminal is charged and what the bank deposits, never this. Mirrors
   // `SaleDocumentTender.LineAmount`, or the screen would argue with the document it produced.
-  readonly tendersTotal = computed(() => sum(this.tenders().map(lineTotal)));
+  readonly tendersTotal = computed(() => sum(this.tenders().map(tenderSettles)));
 
   /** Positive: the customer owes. Negative: the shop owes. Mirrors `SaleTotals`. */
   readonly currentAccountAmount = computed(() => round(this.itemsTotal() - this.tendersTotal()));
@@ -428,6 +427,23 @@ export function pricingOf(line: {
  * What the line comes to. Exported because the counter screen prints it per row and once had its own
  * copy — the same rounding written twice, both claiming to mirror the backend.
  */
+/**
+ * What a tender actually settles — for a card, the money the bank will deposit.
+ *
+ * <p><b>A fiş is closed by money the shop has, not by money it was promised.</b> Summed at the
+ * charge, ₺500 counted across the counter against a ₺500 card slip read as square while the drawer
+ * was nine lira short, and the gap lived only as a lira figure on a day summary. There is no ring in
+ * that transaction and so no margin for the fee to hide inside.</p>
+ *
+ * <p>Every other instrument settles what it says: a banknote, a wire and a gram of hurda all arrive
+ * whole, so the fall-through is the line itself.</p>
+ */
+export function tenderSettles(line: DraftTender): number {
+  const amount = lineTotal(line);
+
+  return cardSettlement(amount, line.commissionRate ?? null)?.netToStore ?? amount;
+}
+
 export function lineTotal(line: {
   productId?: number | null;
   quantity: number;
@@ -580,67 +596,18 @@ export function fineGramsOf(money: number, gramRate: number): number {
  *   <tr><td>Customer</td><td>line ÷ (1 − rate)</td><td>the line</td></tr>
  * </table>
  *
- * <p>The grossing-up is {@link grossUp}, which is where the reason it divides is written down.</p>
+ * <p>The grossing-up is {@link chargeToDeposit}, where the reason it divides is written down.</p>
  *
  * <p>Null when there is nothing to say: no rate, a zero rate, or no bearer named. Also null for a
  * customer-borne 100%, which has no answer — no charge large enough exists — rather than an
  * `Infinity` printed at a counter.</p>
  */
-export function cardSettlement(
-  lineAmount: number,
-  commissionRate: number | null,
-  bearer: CommissionBearer | null,
-): CardSettlement | null {
-  if (commissionRate === null || commissionRate <= 0 || bearer === null) return null;
+export function cardSettlement(charged: number, commissionRate: number | null): CardSettlement | null {
+  if (commissionRate === null || commissionRate <= 0) return null;
 
-  if (bearer === 'Store') {
-    const netToStore = round(lineAmount * (1 - commissionRate / 100));
+  const netToStore = round(charged * (1 - commissionRate / 100));
 
-    return { charged: lineAmount, netToStore, commission: round(lineAmount - netToStore) };
-  }
-
-  const charged = grossUp(lineAmount, commissionRate);
-
-  return charged === null
-    ? null
-    : { charged, netToStore: lineAmount, commission: round(charged - lineAmount) };
-}
-
-/**
- * The line behind a terminal charge — the inverse of {@link cardSettlement}'s `charged`.
- *
- * <p><b>The counter knows the wrong number.</b> A seller says "karta on iki dört altmış yedi çek",
- * and the box asks instead for the figure that settles the fiş. On a customer-borne card those are
- * two different numbers separated by a division nobody performs with a customer waiting, so the
- * commonest thing a jeweller does with a card — put the sticker price on the terminal and take the
- * bank's cut in cash — was expressible and unreachable.</p>
- *
- * <p>Store-borne, or with nothing being taken, the terminal is given the line itself and there is
- * nothing to work back from.</p>
- *
- * <p><b>Exact to the kuruş, not always to the lira asked for.</b> Both directions round, and at a
- * low rate a kuruş of line moves the charge by slightly more than a kuruş — at 0,5% the charge steps
- * ₺12.466,99 → ₺12.467,01, so ₺12.467,00 is a figure no line produces. Measured over rates from 0,5%
- * to 12,75%, nineteen charges in twenty come back exactly and the rest land one kuruş away; the
- * neighbouring kuruş was tried and recovered none of them, because the gap is the skip itself. The
- * box prints the charge this line will actually produce, so the seller keys a true figure either
- * way.</p>
- *
- * <p>Null where {@link cardSettlement} is null for the same reason: at 100% no line is small enough
- * to leave the shop anything, and inventing one would put a figure on a terminal that cannot be
- * settled.</p>
- */
-export function lineForCharge(
-  charged: number,
-  commissionRate: number | null,
-  bearer: CommissionBearer | null,
-): number | null {
-  if (commissionRate === null || commissionRate <= 0 || bearer !== 'Customer') return charged;
-
-  const remaining = 1 - commissionRate / 100;
-  if (remaining <= 0) return null;
-
-  return round(charged * remaining);
+  return { charged, netToStore, commission: round(charged - netToStore) };
 }
 
 /**
@@ -658,7 +625,7 @@ export function lineForCharge(
  *
  * <p>Null at 100% and above, where no charge is large enough; the callers decide what to say instead.</p>
  */
-function grossUp(amount: number, commissionRate: number): number | null {
+export function chargeToDeposit(amount: number, commissionRate: number): number | null {
   const remaining = 1 - commissionRate / 100;
 
   return remaining > 0 ? round(amount / remaining) : null;

@@ -93,7 +93,6 @@ public class SaleConfidentialityTests
                     RateUsed: 7_000m,
                     Instalments: null,
                     CommissionRate: null,
-                    CommissionBearer: null,
                     BankAccountId: null,
                     BankAccountName: null,
                     Description: null

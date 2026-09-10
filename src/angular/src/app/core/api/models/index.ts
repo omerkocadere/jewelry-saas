@@ -48,7 +48,6 @@ export * from './categoryMeasurementType';
 export * from './changeSeatCountCommand';
 export * from './closeVaultCountCommand';
 export * from './coinMarginDto';
-export * from './commissionBearer';
 export * from './completeSaleDocumentCommand';
 export * from './createAiStudioEditJobCommand';
 export * from './createAiStudioJobFromProductRequest';

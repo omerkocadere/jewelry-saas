@@ -317,8 +317,7 @@ function tenderRow(
       tender.tenderKind === 'CreditCard' && tender.chargedAmount !== tender.lineAmount
         ? tender.chargedAmount
         : null,
-    customerCommissionRate:
-      tender.commissionBearer === 'Customer' ? (tender.commissionRate ?? null) : null,
+    customerCommissionRate: tender.commissionRate ?? null,
     // Only when the counter agreed something other than the book value. Equal figures printed twice
     // say nothing, and cash in the shop's own money is always equal.
     standardAmount:

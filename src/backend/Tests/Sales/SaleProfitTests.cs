@@ -64,6 +64,86 @@ public class SaleProfitTests
             costing: new TenderCosting(HasRate, amount)
         );
 
+    /// <summary>A card slip charged <paramref name="charged"/>, at <paramref name="rate"/>.</summary>
+    private static SaleDocumentTender CardChargedWith(
+        decimal charged,
+        decimal rate
+    ) =>
+        SaleDocumentTender.Take(
+            TenderKind.CreditCard,
+            ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
+            LinePricing.Of(PriceBasis.PerUnit, quantity: charged, price: 1m),
+            pureGoldGrams: 0m,
+            costing: new TenderCosting(HasRate, charged),
+            card: new SaleTenderCardTerms(1, rate)
+        );
+
+    // ── What a card actually settles ─────────────────────────────────────────
+
+    /// <summary>
+    /// ₺500 counted across the counter against a card, and ₺491 arrives.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>A fiş is settled by money the shop has, not by money it was promised.</b> The card was
+    /// charged ₺500 and the bank will deposit ₺491, and the document used to close on the ₺500 — so a
+    /// drawer that had paid out ₺500 in cash read as square while it was nine lira short, with the gap
+    /// living only as a lira figure on a day summary. There is no ring in that transaction and so no
+    /// margin for the fee to hide inside.</para>
+    ///
+    /// <para>Settled at what arrives, the same fiş is nine lira open and says so. The counter charges
+    /// the difference, takes it in cash, or puts it on the customer's cari — all three are answers,
+    /// and silence was not one of them.</para>
+    /// </remarks>
+    [Fact]
+    public void ACardSettlesTheFisByWhatTheBankWillDeposit()
+    {
+        var card = CardChargedWith(500m, rate: 1.80m);
+
+        Assert.Equal(500m, card.ChargedAmount);
+        Assert.Equal(491m, card.NetAmount);
+
+        // The figure the fiş balances against.
+        Assert.Equal(491m, card.LineAmount);
+    }
+
+    /// <summary>
+    /// The gap is not a gain on taking money, and costing it as one is the trap this pins.
+    /// </summary>
+    /// <remarks>
+    /// A tender earns what it was taken below the shop's own standard for it. Money is worth its face,
+    /// so the standard has to follow the figure that settles — left at the charge while the line moved
+    /// to the deposit, the bank's ₺9 would arrive on the fiş as ₺9 of alım kârı.
+    /// </remarks>
+    [Fact]
+    public void TheBanksCut_IsNotBookedAsAGainOnTakingMoney()
+    {
+        var card = CardChargedWith(500m, rate: 1.80m);
+
+        Assert.Equal(491m, card.StandardAmount);
+        Assert.Equal(0m, card.ProfitPureGoldGrams);
+        Assert.Equal(0m, card.FinenessSurplusPureGold(HasRate));
+    }
+
+    [Fact]
+    public void ACardTheCustomerCoveredArrivesWhole()
+    {
+        // Charged the fee on top, the bank deposits the agreed price and the fiş closes on it.
+        var card = CardChargedWith(509.17m, rate: 1.80m);
+
+        Assert.Equal(509.17m, card.ChargedAmount);
+        Assert.Equal(500m, card.NetAmount);
+        Assert.Equal(500m, card.LineAmount);
+    }
+
+    [Fact]
+    public void ACardWithNoCommission_SettlesEveryLiraItWasCharged()
+    {
+        var card = CardChargedWith(500m, rate: 0m);
+
+        Assert.Equal(500m, card.ChargedAmount);
+        Assert.Equal(500m, card.LineAmount);
+    }
+
     // ── The piece ─────────────────────────────────────────────────────────────
 
     [Fact]

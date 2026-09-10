@@ -143,26 +143,24 @@ for it would let one document state the same debt twice and still balance.
 `SaleDocumentTender.SettleCard`:
 
 ```
-Net = Charged × (1 − rate)          — whoever bears it, no exceptions
-LineAmount = what the seller typed  — likewise; the goods price the customer agreed to
+Charged    = what the seller keyed into the terminal
+Net        = Charged × (1 − rate)
+LineAmount = Net     — a fiş is settled by money the shop has, not by money it was promised
 ```
 
-**What the bearer decides is which side of the goods price the fee falls on**, not what the fiş closes
-on. Shop bears: the terminal is given the goods price and the shop receives less — the fee is the
-shop's own cost. Customer bears: the terminal is given more, so the shop still receives the goods
-price and the fee rides on top of what the customer agreed to pay.
+**Nobody absorbs the cut, so nobody is asked who does.** A charge that does not cover the goods leaves
+the fiş open by the difference, and the counter answers: key a larger charge, take the rest in cash, or
+put it on the cari. `chargeToDeposit` in `sale-draft.ts` is the one-tap for the first — **grossing up
+divides**, because the bank takes its cut of what the terminal was given, and `goods × (1 + rate)`
+leaves the shop short by the commission on the commission (62 kuruş on 1.000 TL at 2,5%).
 
-> The store-borne arm briefly settled at the net instead, and it was wrong in both directions. The
-> customer had already handed over the full price, so booking the bank's cut as a shortfall put a debt
-> on their cari that they never incurred — and with no customer on the fiş, `CustomerRequiredForCredit`
-> refused the sale outright, which is most card sales at a counter. It also made the two bearers
-> indistinguishable: the counter had to gross the charge up to close the fiş, and charging the customer
-> more is precisely what "the customer bears it" means.
-
-**Grossing up divides.** The bank takes its cut of what the terminal was given, so `goods × (1 + rate)`
-leaves the shop short by the commission on the commission — 62 kuruş on 1.000 TL at 2,5%, in the one
-case whose whole point is that the customer is paying it. `cardSettlement` in `sale-draft.ts` is the
-Angular twin, and both sides are pinned to the same figures.
+> The fiş used to close on the charge, with a `CommissionBearer` saying whether the shop absorbed the
+> cut. Absorbing was the half that could not be true: ₺500 of cash counted across the counter against a
+> ₺500 card slip left the drawer nine lira short and every figure on the document read square — and on
+> a fiş that hands over cash rather than a ring there is no margin for the difference to hide inside.
+> The objection that retired the net once — that it puts a debt on a customer who owes nothing, and
+> refuses the sale when there is no customer to carry it — assumed the gap was a surprise. It is the
+> seller's own choice of charge, settled at the counter or not at all.
 
 **`ChargedAmount` is stored rather than re-derived**: `GetSalesSummaryQuery` sums it in SQL, and it is
 the only figure that reconciles against the bank's POS statement. The usual objection to a stored
@@ -171,14 +169,12 @@ derivation does not apply: the rate is frozen on the row, so the inputs cannot m
 
 **The takings carry all three figures, per instrument and per bank account.** `TenderTotalDto` and
 `TenderBankTotalDto` hold `Amount` (what the fişler settled), `Charged` (what the POS statement will
-say) and `Net` (what the bank deposited). No two of them imply the third: a customer-borne card
-separates the first two and leaves the last two equal, and a store-borne one does the reverse — so a
-row carrying only two answers one of those questions with silence, and which one depends on a bearer
-no total carries. What the shop bore is `Amount − Net`, because the customer-borne rows contribute
-zero to it; the subtraction picks out the store-borne ones without the bearer having to survive the
-grouping, per bank as readily as per period. `SalesSummaryDto.CommissionBorne` is that same
-subtraction folded over the rows the screen draws, stated by the server so the headline and the
-breakdown beneath it cannot drift apart.
+say) and `Net` (what the bank deposited). `Amount` equals `Net` on every card now and differs on
+nothing else, so the pair carrying the information is `Charged` and `Net` — the statement figure and
+the deposit. `SalesSummaryDto.CommissionBorne` is `Amount − Net` folded over the rows the screen draws
+and therefore reads nought on a card; kept because it is the shape a shop that starts absorbing fees
+would report through, and a column that silently changed meaning would be worse than one that reads
+zero.
 
 > `Net` was briefly dropped from these two DTOs on the reasoning that three near-identical money
 > fields per row make every future report author guess which was meant. The instinct was right and the
@@ -186,18 +182,20 @@ breakdown beneath it cannot drift apart.
 > borne" column that replaced it is exactly `Amount − Net` on every row that can exist. The
 > irreplaceable figure is back and the derivable one is not.
 
-**`NetAmount` is where a store-borne fee is visible at all**, since the fiş itself is settled in full.
-It equals `LineAmount` on everything else. A closed document is never rewritten — its totals and its
-cari postings are what the two sides agreed at the time.
+**`NetAmount` is what the fiş is settled by on a card**, and equals `LineAmount` on everything else. A
+closed document is never rewritten — its totals and its cari postings are what the two sides agreed at
+the time.
 
 **A card or havale line never folds into an identical one.** Each has a counterpart on the bank's own
 statement, and a customer paying 50.000 in two 25.000 swipes because the card will not take it at once
 is two of them; folding would make the per-bank breakdown report one transaction where the bank
 reports two. Cash and metal do fold — see `coalesce` in `sale-draft.ts`.
 
-**The rate is a setting; the bearer is not.** `CardCommissionRate` holds what each terminal charges per
-instalment run and pre-fills the line, and the sheet doubles as the list of runs the counter offers.
-Who absorbs the fee stays a per-sale negotiation — see `CommissionBearer`.
+**The rate is a setting; the charge is not.** `CardCommissionRate` holds what each terminal charges per
+instalment run and pre-fills the line, and the sheet doubles as the list of runs the counter offers —
+**plus the single charge, offered against every sheet whether or not it is listed.** Tek çekim is the
+absence of an instalment plan, so nobody filling in a table of instalment rates enters a row for it,
+and a sheet read as the whole menu took the commonest card sale off the screen.
 
 **The unit price is the negotiated number.** A live rate pre-fills it and nothing more: *"sana doları
 41'den alayım"* is the whole reason the column exists. `RateUsed` records the market rate beside it and

@@ -35,7 +35,7 @@ interface SheetDraft {
  * both offered runs the shop could not honour and hid the ones it could.</p>
  *
  * <p><b>Only the rate is a setting.</b> Who bears the commission stays a per-sale question, decided
- * at the counter — `CommissionBearer`'s own docblock is emphatic that it is a negotiation and not a
+ * at the counter — what the terminal is charged is the seller's own figure and not a
  * shop policy, and nothing here is allowed to answer it in advance.</p>
  *
  * <p>The whole sheet saves at once, on `ValuationSettings`' reasoning: a shop comparing 3 taksit
