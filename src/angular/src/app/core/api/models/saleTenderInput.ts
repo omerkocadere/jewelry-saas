@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { CommissionBearer } from './commissionBearer';
 import type { Karat } from './karat';
 import type { PriceBasis } from './priceBasis';
 import type { SettlementUnit } from './settlementUnit';
@@ -23,6 +24,7 @@ export interface SaleTenderInput {
   instalments: number | null;
   /** @nullable */
   commissionRate: number | null;
+  commissionBearer: null | CommissionBearer;
   /** @nullable */
   bankAccountId: number | null;
   /** @nullable */

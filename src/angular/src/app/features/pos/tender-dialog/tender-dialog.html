@@ -110,6 +110,29 @@
                 }
               </div>
 
+              <div class="flex flex-col gap-2">
+                <p-floatlabel variant="on">
+                  <p-select
+                    inputId="tenderCommissionBearer"
+                    [formField]="tenderForm.commissionBearer"
+                    [options]="bearerOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
+                  <label for="tenderCommissionBearer">{{ t('sale.commissionBearerLabel') }}</label>
+                </p-floatlabel>
+                <!-- Beside the control, because the choice changes what the shop is left with and the
+                     label alone cannot say which way. -->
+                <p class="text-muted-color text-sm">
+                  {{ t('sale.commissionBearerHint')
+                  }}<app-explain key="sale.help.commissionBearer" />
+                </p>
+                <app-field-error
+                  [field]="tenderForm.commissionBearer"
+                  [label]="t('sale.commissionBearerLabel')"
+                />
+              </div>
             </div>
           </div>
         }
@@ -178,21 +201,6 @@
       </div>
     }
 
-    <!-- The charge the counter actually names, one tap away. The box above asks for what settles the
-         fiş; the seller knows what goes into the terminal, and on a customer-borne card those are two
-         figures apart by a division. Gone the moment the terminal is already being charged it. -->
-    @if (chargeThatCloses(); as charge) {
-      <button
-        type="button"
-        class="text-primary flex min-h-11 items-center gap-1.5 self-end text-sm tabular-nums"
-        (click)="useChargeThatCloses(charge)"
-      >
-        <i class="pi pi-replay text-xs" aria-hidden="true"></i>
-        <span class="underline-offset-4 hover:underline">
-          {{ t('sale.chargeCardWith') }}: {{ charge | settlement: currency() }}
-        </span>
-      </button>
-    }
 
     <!-- What the customer actually asks at the counter. Outside the block above because it does not
          need a commission to exist: a 0% six-month run still has a monthly figure. -->

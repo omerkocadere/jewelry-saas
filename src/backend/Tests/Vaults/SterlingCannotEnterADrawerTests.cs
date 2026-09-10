@@ -200,6 +200,7 @@ public class SterlingCannotEnterADrawerTests
                     Price: 1m,
                     Instalments: kind == TenderKind.CreditCard ? 1 : null,
                     CommissionRate: kind == TenderKind.CreditCard ? 0m : null,
+                    CommissionBearer: kind == TenderKind.CreditCard ? CommissionBearer.Store : null,
                     BankAccountId: kind.RequiresBankAccount() ? 1 : null,
                     Description: null
                 ),

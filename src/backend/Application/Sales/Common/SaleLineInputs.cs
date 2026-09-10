@@ -68,6 +68,7 @@ public sealed record SaleTenderInput(
     decimal Price,
     int? Instalments,
     decimal? CommissionRate,
+    CommissionBearer? CommissionBearer,
     int? BankAccountId,
     string? Description
 )
@@ -97,7 +98,7 @@ public sealed record SaleTenderInput(
     /// </remarks>
     internal SaleTenderCardTerms? CardTerms =>
         TenderKind == Domain.Sales.TenderKind.CreditCard
-            ? new SaleTenderCardTerms(Instalments ?? 1, CommissionRate)
+            ? new SaleTenderCardTerms(Instalments ?? 1, CommissionRate, CommissionBearer)
             : null;
 }
 

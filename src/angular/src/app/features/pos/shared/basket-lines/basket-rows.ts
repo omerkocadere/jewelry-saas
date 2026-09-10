@@ -73,7 +73,7 @@ export function toTenderRows(lines: readonly DraftTender[], context: BasketRowCo
     // per figure was as many chances for the charge printed under a row to disagree with the run
     // printed above it.
     const pricing = pricingOf(line);
-    const settlement = cardSettlement(pricing.amount, line.commissionRate);
+    const settlement = cardSettlement(pricing.amount, line.commissionRate, line.commissionBearer);
 
     return {
       index,

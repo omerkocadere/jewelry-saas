@@ -27,7 +27,7 @@ public class SaleLinesTests
         new(productId, null, null, null, null, 1m, PriceBasis.Lot, 1_000m, null);
 
     private static SaleTenderInput Takes(TenderKind kind, SettlementUnit? currency = null, Karat? purity = null) =>
-        new(kind, currency, purity, null, 1m, PriceBasis.Lot, 1_000m, null, null, null, null);
+        new(kind, currency, purity, null, 1m, PriceBasis.Lot, 1_000m, null, null, null, null, null);
 
     /// <summary>⭐ The wash: the same lira leaves and comes back, and the drawer never moved.</summary>
     [Fact]

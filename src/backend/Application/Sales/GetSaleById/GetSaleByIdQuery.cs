@@ -149,6 +149,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             tender.RateUsed,
             tender.Instalments,
             tender.CommissionRate,
+            tender.CommissionBearer,
             tender.BankAccountId,
             tender.BankAccountId is { } id ? bankAccountNames.GetValueOrDefault(id) : null,
             tender.Description

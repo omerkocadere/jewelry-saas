@@ -205,6 +205,7 @@
   "PropertyName.Rate": "Kur",
   "PropertyName.Instalments": "Taksit Sayısı",
   "PropertyName.CommissionRate": "Komisyon Oranı",
+  "PropertyName.CommissionBearer": "Komisyonu Kim Öder",
   "PropertyName.BankAccount": "Banka Hesabı",
   "PropertyName.Iban": "IBAN",
   "PropertyName.Password": "Şifre",

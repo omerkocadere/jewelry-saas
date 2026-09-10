@@ -1109,6 +1109,7 @@ function toTenderInput(tender: DraftTender): SaleTenderInput {
     price: tender.price,
     instalments: tender.instalments,
     commissionRate: tender.commissionRate,
+    commissionBearer: tender.commissionBearer,
     bankAccountId: tender.bankAccountId,
     description: tender.description,
   };

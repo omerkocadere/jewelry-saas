@@ -173,6 +173,11 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .When(x => x.TenderKind.AllowsInstalments())
                 .WithName(localizer["PropertyName.CommissionRate"]);
 
+            RuleFor(x => x.CommissionBearer)
+                .NotNull()
+                .When(x => x.TenderKind.AllowsInstalments())
+                .WithName(localizer["PropertyName.CommissionBearer"]);
+
             // The same bound the commission sheet enforces, from the same constant — they were two
             // literals before, and they disagreed: the sheet refused 100 and the fiş took it, so a
             // rate the counter could never be offered was still storable by typing it into the line.
@@ -191,6 +196,15 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .Null()
                 .When(x => !x.TenderKind.AllowsInstalments())
                 .WithName(localizer["PropertyName.CommissionRate"]);
+
+            // The third negative rule, completing the trio. `Instalments` and `CommissionRate` each
+            // refuse to be sent on a non-card; the bearer did not, so a cash line could carry one and
+            // have it silently dropped by `CardTerms` — the same "on the floor" failure the rate's own
+            // note above says was fixed, left standing on its neighbour.
+            RuleFor(x => x.CommissionBearer)
+                .Null()
+                .When(x => !x.TenderKind.AllowsInstalments())
+                .WithName(localizer["PropertyName.CommissionBearer"]);
 
             RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
         }

@@ -7,6 +7,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import type {
+  CommissionBearer,
   CustomerOptionDto,
   DisplayCurrency,
   PriceBasis,
@@ -430,18 +431,25 @@ export function pricingOf(line: {
 /**
  * What a tender actually settles — for a card, the money the bank will deposit.
  *
- * <p><b>A fiş is closed by money the shop has, not by money it was promised.</b> Summed at the
- * charge, ₺500 counted across the counter against a ₺500 card slip read as square while the drawer
- * was nine lira short, and the gap lived only as a lira figure on a day summary. There is no ring in
- * that transaction and so no margin for the fee to hide inside.</p>
+ * <p><b>A fiş is closed by money the shop has, not by money it was promised.</b> Summed at the charge,
+ * ₺500 counted across the counter against a ₺500 card slip read as square while the drawer was nine
+ * lira short, and on a fiş that hands over cash rather than a ring there is no margin for the
+ * difference to hide inside.</p>
  *
- * <p>Every other instrument settles what it says: a banknote, a wire and a gram of hurda all arrive
- * whole, so the fall-through is the line itself.</p>
+ * <p>Customer-borne, the terminal was given more to cover the cut, so the deposit is the typed figure
+ * and nothing changes. Store-borne, the deposit is short by the cut and the fiş stands open by it —
+ * which the counter settles in cash, the way the trade does, because adding a commission to what the
+ * cardholder is charged is what 5464/17 forbids.</p>
+ *
+ * <p>Every other instrument arrives whole, so the fall-through is the line itself.</p>
  */
 export function tenderSettles(line: DraftTender): number {
   const amount = lineTotal(line);
 
-  return cardSettlement(amount, line.commissionRate ?? null)?.netToStore ?? amount;
+  return (
+    cardSettlement(amount, line.commissionRate ?? null, line.commissionBearer ?? null)?.netToStore ??
+    amount
+  );
 }
 
 export function lineTotal(line: {
@@ -596,18 +604,30 @@ export function fineGramsOf(money: number, gramRate: number): number {
  *   <tr><td>Customer</td><td>line ÷ (1 − rate)</td><td>the line</td></tr>
  * </table>
  *
- * <p>The grossing-up is {@link chargeToDeposit}, where the reason it divides is written down.</p>
+ * <p>The grossing-up is {@link grossUp}, which is where the reason it divides is written down.</p>
  *
  * <p>Null when there is nothing to say: no rate, a zero rate, or no bearer named. Also null for a
  * customer-borne 100%, which has no answer — no charge large enough exists — rather than an
  * `Infinity` printed at a counter.</p>
  */
-export function cardSettlement(charged: number, commissionRate: number | null): CardSettlement | null {
-  if (commissionRate === null || commissionRate <= 0) return null;
+export function cardSettlement(
+  lineAmount: number,
+  commissionRate: number | null,
+  bearer: CommissionBearer | null,
+): CardSettlement | null {
+  if (commissionRate === null || commissionRate <= 0 || bearer === null) return null;
 
-  const netToStore = round(charged * (1 - commissionRate / 100));
+  if (bearer === 'Store') {
+    const netToStore = round(lineAmount * (1 - commissionRate / 100));
 
-  return { charged, netToStore, commission: round(charged - netToStore) };
+    return { charged: lineAmount, netToStore, commission: round(lineAmount - netToStore) };
+  }
+
+  const charged = grossUp(lineAmount, commissionRate);
+
+  return charged === null
+    ? null
+    : { charged, netToStore: lineAmount, commission: round(charged - lineAmount) };
 }
 
 /**
@@ -625,7 +645,7 @@ export function cardSettlement(charged: number, commissionRate: number | null): 
  *
  * <p>Null at 100% and above, where no charge is large enough; the callers decide what to say instead.</p>
  */
-export function chargeToDeposit(amount: number, commissionRate: number): number | null {
+function grossUp(amount: number, commissionRate: number): number | null {
   const remaining = 1 - commissionRate / 100;
 
   return remaining > 0 ? round(amount / remaining) : null;

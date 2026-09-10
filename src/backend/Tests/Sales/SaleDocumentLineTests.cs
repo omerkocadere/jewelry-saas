@@ -108,25 +108,42 @@ public class SaleDocumentLineTests
     }
 
     [Fact]
-    public void ATaksitliCard_DepositsWhatTheSheetLeavesAndTheFisFollowsIt()
+    public void ACardCommissionTheShopBears_LeavesTheFisOpenByTheCut()
     {
-        // 25.000 over three instalments at 2,4% — the classic counter concession. The terminal is
-        // given the 25.000 the seller typed and the bank keeps 600 of it, so the fiş is settled by
-        // 24.400 and stands 600 open. Closed on the charge instead, the shop handed over 25.000 of
-        // goods against 24.400 in the bank and every figure on the document read square.
+        // 25.000 over three instalments at 2,4%, the shop's own POS. The terminal is given the 25.000
+        // the seller typed and the bank keeps 600 of it, so 24.400 arrives and the fiş stands 600
+        // open — which the counter then takes in cash. The slip may not carry it: adding a commission
+        // to what the cardholder is charged is what 5464/17 forbids.
         var tender = SaleDocumentTender.Take(
             TenderKind.CreditCard,
             ValuableRef.Cash(SettlementUnit.TRY),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 25_000m, price: 1m),
             pureGoldGrams: 0m,
             costing: TenderCosting.None,
-            card: new SaleTenderCardTerms(Instalments: 3, CommissionRate: 2.4m)
+            card: new SaleTenderCardTerms(Instalments: 3, CommissionRate: 2.4m, Bearer: CommissionBearer.Store)
         );
 
         Assert.Equal(25_000m, tender.ChargedAmount);
         Assert.Equal(24_400m, tender.NetAmount);
         Assert.Equal(24_400m, tender.LineAmount);
         Assert.Equal(3, tender.Instalments);
+    }
+
+    [Fact]
+    public void ACardCommissionTheCustomerBears_LeavesTheLineWhole()
+    {
+        // The trap. When the customer pays the commission the card was charged more to begin with, so
+        // deducting here would take the same 2.4% twice and understate the day's takings.
+        var tender = SaleDocumentTender.Take(
+            TenderKind.CreditCard,
+            ValuableRef.Cash(SettlementUnit.TRY),
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 25_000m, price: 1m),
+            pureGoldGrams: 0m,
+            costing: TenderCosting.None,
+            card: new SaleTenderCardTerms(3, 2.4m, CommissionBearer.Customer)
+        );
+
+        Assert.Equal(25_000m, tender.NetAmount);
     }
 
     [Fact]
@@ -150,35 +167,24 @@ public class SaleDocumentLineTests
 
     // ── Card settlement ──────────────────────────────────────────────────────
 
-    private static SaleDocumentTender Card(decimal charged, decimal? rate) =>
+    private static SaleDocumentTender Card(decimal amount, decimal? rate, CommissionBearer? bearer) =>
         SaleDocumentTender.Take(
             TenderKind.CreditCard,
             ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
-            LinePricing.Of(PriceBasis.PerUnit, quantity: charged, price: 1m),
+            LinePricing.Of(PriceBasis.PerUnit, quantity: amount, price: 1m),
             pureGoldGrams: 0m,
             costing: TenderCosting.None,
-            card: new SaleTenderCardTerms(1, rate),
+            card: new SaleTenderCardTerms(1, rate, bearer),
             bankAccountId: 7
         );
 
-    /// <summary>
-    /// A ₺1.000 piece, a ₺1.000 slip, and ₺975 in the bank.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>The customer is ₺25 short and the fiş says so now.</b> It used to close on the ₺1.000
-    /// the terminal was given, on the reasoning that the customer had paid in full and the cut was the
-    /// shop's own cost. But the shop handed over a thousand lira of goods and has 975 — and on the fiş
-    /// that started this, ₺500 of cash counted across the counter against a card, there is not even a
-    /// margin for the difference to hide inside. The drawer was simply nine lira down and every figure
-    /// on the document read square.</para>
-    ///
-    /// <para>Open by the difference, the counter has three answers: charge the terminal more, take the
-    /// rest in cash, or put it on the customer's cari. Silence was not one of them.</para>
-    /// </remarks>
     [Fact]
-    public void ACardSettlesTheFisAtWhatTheBankDeposits()
+    public void AStoreBorneCard_ChargesTheGoodsPriceAndLeavesTheFisShort()
     {
-        var tender = Card(1_000m, 2.5m);
+        // "Mağaza öder": the terminal is given the goods price, the bank keeps 25, and the shop banks
+        // 975. The fiş is 25 open and says so — the shop handed over a thousand lira of goods and has
+        // nine hundred and seventy-five, and there is no reading of that where it is square.
+        var tender = Card(1_000m, 2.5m, CommissionBearer.Store);
 
         Assert.Equal(1_000m, tender.ChargedAmount);
         Assert.Equal(975m, tender.NetAmount);
@@ -186,16 +192,55 @@ public class SaleDocumentLineTests
     }
 
     [Fact]
-    public void ChargingTheTerminalMore_ClosesTheFisWhole()
+    public void ACustomerBorneCard_ChargesMoreAndLeavesTheShopWhole()
     {
-        // "Kartla ödersen şu kadar" — the seller keys the grossed-up figure and the deposit lands on
-        // the goods price. Under `goods × (1 + rate)` it would land on 999,38, sixty-two kuruş short
-        // every time, which is why the counter's own figure divides.
-        var tender = Card(1_025.64m, 2.5m);
+        var tender = Card(1_000m, 2.5m, CommissionBearer.Customer);
 
         Assert.Equal(1_025.64m, tender.ChargedAmount);
-        Assert.Equal(1_000m, tender.NetAmount);
         Assert.Equal(1_000m, tender.LineAmount);
+        Assert.Equal(1_000m, tender.NetAmount);
+    }
+
+    [Theory]
+    [InlineData(1_000, 2.5)]
+    [InlineData(4_500, 9)]
+    [InlineData(99_999.99, 3.20)]
+    public void EveryCard_SettlesTheFisAtWhatTheBankDeposits(decimal amount, decimal rate)
+    {
+        // One rule for both bearers, and it is the deposit. The seller types the goods price either
+        // way; what the bearer decides is what the terminal is given. Customer-borne, it is given more
+        // and the deposit lands on the typed figure, so the fiş closes. Store-borne, it is given the
+        // typed figure and the deposit is short by the cut, so the fiş stays open by it.
+        foreach (var bearer in new[] { CommissionBearer.Store, CommissionBearer.Customer })
+        {
+            var tender = Card(amount, rate, bearer);
+
+            Assert.Equal(tender.NetAmount, tender.LineAmount);
+        }
+
+        Assert.Equal(amount, Card(amount, rate, CommissionBearer.Customer).LineAmount);
+    }
+
+    [Fact]
+    public void AStoreBorneCard_ShowsTheCutAsTheGapBetweenChargedAndNet()
+    {
+        // The cut has to be readable somewhere, and this is where: what the POS statement will say
+        // against what the bank deposited. The same subtraction is the shortfall the fiş now carries,
+        // so the counter and the statement name one figure rather than two.
+        var tender = Card(1_000m, 2.5m, CommissionBearer.Store);
+
+        Assert.Equal(25m, tender.ChargedAmount - tender.NetAmount);
+    }
+
+    [Fact]
+    public void ACustomerBorneCard_CostsTheShopNothing()
+    {
+        // The sentence "the customer is paying the commission" is only true if this holds. Under
+        // `goods × (1 + rate)` the shop would land on 999,38 — 62 kuruş short, every time.
+        var tender = Card(1_000m, 2.5m, CommissionBearer.Customer);
+
+        Assert.Equal(tender.LineAmount, tender.NetAmount);
+        Assert.NotEqual(1_025m, tender.ChargedAmount);
     }
 
     [Theory]
@@ -204,42 +249,44 @@ public class SaleDocumentLineTests
     [InlineData(4_500, 9)]
     [InlineData(137.40, 12.75)]
     [InlineData(99_999.99, 3.20)]
-    public void TheThreeAmounts_ObeyOneEquation(decimal charged, decimal rate)
+    public void TheThreeAmounts_ObeyOneEquation(decimal amount, decimal rate)
     {
-        // Net = Charged × (1 − rate), and the line is the net. One equation and no branch: the arm
-        // that divided existed only to keep a store-borne card settling at its charge.
-        var tender = Card(charged, rate);
-        var expected = Math.Round(charged * (1 - rate / 100m), 2, MidpointRounding.AwayFromZero);
+        // Net = Charged × (1 − rate), whoever bears it. This is the invariant the whole card path
+        // rests on, and the reason grossing up divides rather than multiplying: `line × (1 + rate)`
+        // satisfies it for neither bearer.
+        foreach (var bearer in new[] { CommissionBearer.Store, CommissionBearer.Customer })
+        {
+            var tender = Card(amount, rate, bearer);
+            var expected = Math.Round(tender.ChargedAmount * (1 - rate / 100m), 2, MidpointRounding.AwayFromZero);
 
-        Assert.Equal(charged, tender.ChargedAmount);
-        Assert.Equal(expected, tender.NetAmount);
-        Assert.Equal(expected, tender.LineAmount);
+            Assert.Equal(expected, tender.NetAmount);
+        }
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData(0d)]
-    public void WithNoRate_TheWholeChargeArrives(double? rate)
+    [InlineData(null, CommissionBearer.Store)]
+    [InlineData(0d, CommissionBearer.Store)]
+    [InlineData(2.5, null)]
+    public void WithoutBothHalvesOfTheTerms_NothingIsTaken(double? rate, CommissionBearer? bearer)
     {
-        var tender = Card(1_000m, rate is null ? null : (decimal)rate.Value);
+        // A rate with nobody bearing it says nothing about what the shop received, and a bearer with
+        // no rate is a decision about zero. Either way the line stands as it is.
+        var tender = Card(1_000m, rate is null ? null : (decimal)rate.Value, bearer);
 
         Assert.Equal(1_000m, tender.ChargedAmount);
         Assert.Equal(1_000m, tender.NetAmount);
-        Assert.Equal(1_000m, tender.LineAmount);
     }
 
     [Fact]
-    public void AHundredPercent_DepositsNothingRatherThanThrowing()
+    public void ACustomerBorneHundredPercent_FallsThroughRatherThanDividingByZero()
     {
-        // The validator refuses this long before it arrives; the arithmetic still has to stay total,
-        // and a rate that keeps everything leaves the fiş open by the whole slip.
-        var tender = Card(1_000m, 100m);
+        // No charge is large enough to leave the shop the line. The validator refuses this long
+        // before it arrives; the arithmetic still has to stay total.
+        var tender = Card(1_000m, 100m, CommissionBearer.Customer);
 
         Assert.Equal(1_000m, tender.ChargedAmount);
-        Assert.Equal(0m, tender.NetAmount);
-        Assert.Equal(0m, tender.LineAmount);
+        Assert.Equal(1_000m, tender.NetAmount);
     }
-
 
     [Fact]
     public void ANonCardTender_HasNothingBetweenTheThreeAmounts()

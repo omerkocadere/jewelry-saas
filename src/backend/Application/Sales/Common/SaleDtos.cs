@@ -142,6 +142,7 @@ public sealed record SaleTenderDto(
     decimal? RateUsed,
     int? Instalments,
     decimal? CommissionRate,
+    CommissionBearer? CommissionBearer,
     int? BankAccountId,
     string? BankAccountName,
     string? Description

@@ -205,6 +205,7 @@
   "PropertyName.Rate": "Rate",
   "PropertyName.Instalments": "Instalments",
   "PropertyName.CommissionRate": "Commission Rate",
+  "PropertyName.CommissionBearer": "Commission Paid By",
   "PropertyName.BankAccount": "Bank Account",
   "PropertyName.Iban": "IBAN",
   "PropertyName.Password": "Password",

@@ -140,14 +140,16 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// <summary>Bank commission as a percentage of <see cref="ChargedAmount"/>.</summary>
     public decimal? CommissionRate { get; private set; }
 
+    public CommissionBearer? CommissionBearer { get; private set; }
+
     /// <summary>
     /// What the terminal was actually charged — the figure on the customer's card statement.
     /// </summary>
     /// <remarks>
-    /// <para>Equal to <see cref="LineAmount"/> on everything but a card the bank takes a cut of, where
-    /// it is the figure the seller keyed into the terminal and the line is what came back. The cut is
-    /// always <c>Charged − <see cref="NetAmount"/></c>, and it is nobody's to absorb: a charge that
-    /// does not cover the goods leaves the fiş open by the difference.</para>
+    /// <para>Equal to <see cref="LineAmount"/> on every tender but a <i>customer</i>-borne card, where
+    /// the terminal is given the fee on top of the goods. The bank's cut is always
+    /// <c>Charged − <see cref="NetAmount"/></c>; <see cref="CommissionBearer"/> says whose money it
+    /// was.</para>
     ///
     /// <para><b>Stored rather than re-derived</b>, for the same reason <see cref="NetAmount"/> is:
     /// <c>GetSalesSummaryQuery</c> sums it in SQL, and a <c>CASE WHEN … LineAmount/(1-Rate/100)</c>
@@ -224,17 +226,21 @@ public sealed class SaleDocumentTender : BaseEntity<int>
             GoldCoinId = asset.GoldCoinId,
             Quantity = pricing.Quantity,
             UnitPrice = pricing.UnitPrice,
-            // What the bank will actually deposit, which on a card is not what the terminal was
-            // given. A fiş is settled by money the shop has and not by money it was promised: closed
-            // on the charge instead, ₺500 of cash counted out against a ₺500 card slip read as square
-            // while the drawer was nine lira short, and the gap lived only as a lira figure on a day
-            // summary. Settled on the deposit, the same fiş is nine lira open and says so — and the
-            // counter charges the difference, takes it in cash, or puts it on the cari.
+            // What the bank will actually deposit. On a customer-borne card that is the figure the
+            // seller typed, because the terminal was given more to cover the cut; on a store-borne one
+            // it is less, and the fiş stands open by the difference.
+            //
+            // <b>A fiş is settled by money the shop has, not by money it was promised.</b> Closed on
+            // the charge instead, ₺500 of cash counted out against a ₺500 card slip read as square
+            // while the drawer was nine lira short — and on a fiş that hands over cash rather than a
+            // ring there is no margin for the difference to hide inside. The counter answers it the
+            // way the trade does: the customer covers the cut on the card, or hands it over in cash.
             LineAmount = settled.Net,
             PureGoldGrams = pureGoldGrams,
             RateUsed = rateUsed,
             Instalments = card?.Instalments,
             CommissionRate = card?.CommissionRate,
+            CommissionBearer = card?.Bearer,
             ChargedAmount = settled.Charged,
             NetAmount = settled.Net,
             BankAccountId = bankAccountId,
@@ -312,29 +318,30 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// bounded by <see cref="SaleTenderCardTerms.CommissionRateCeiling"/>; this is the arithmetic
     /// staying total regardless.</para>
     /// </remarks>
-    private static (decimal Charged, decimal Net) SettleCard(decimal charged, SaleTenderCardTerms? card)
+    private static (decimal Charged, decimal Net) SettleCard(decimal amount, SaleTenderCardTerms? card)
     {
         if (card?.CommissionRate is not { } rate || rate <= 0)
-            return (charged, charged);
+            return (amount, amount);
 
-        return (charged, Round(charged * (1 - rate / 100m)));
+        var remaining = 1 - rate / 100m;
+
+        return card.Bearer switch
+        {
+            Sales.CommissionBearer.Customer when remaining > 0 => (Round(amount / remaining), amount),
+            Sales.CommissionBearer.Store => (amount, Round(amount * remaining)),
+            _ => (amount, amount),
+        };
     }
 
     private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }
 
-/// <summary>The card-specific part of a tender: how many months, at what rate.</summary>
+/// <summary>The card-specific part of a tender: how many months, whose commission, at what rate.</summary>
 /// <remarks>
-/// <para>Grouped because they are meaningless apart, and because it keeps two nullable parameters off
-/// every non-card call.</para>
-///
-/// <para><b>Nobody bears the cut, so nobody is asked.</b> A third member said who absorbed it, and
-/// absorbing was the half that could not be true: the shop hands over goods and the bank deposits
-/// less than they were priced at, so either the counter charges the terminal more or the fiş stays
-/// open by the difference. Both are the seller keying a figure, which is the only thing this record
-/// carries.</para>
+/// Grouped because they are meaningless apart — an instalment count with no bearer says nothing about
+/// what the shop received — and because it keeps three nullable parameters off every non-card call.
 /// </remarks>
-public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRate)
+public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRate, CommissionBearer? Bearer)
 {
     /// <summary>Longest run of instalments any Turkish bank offers on a jewellery POS.</summary>
     /// <remarks>

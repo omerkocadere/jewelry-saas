@@ -8,7 +8,6 @@ import { signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 import {
   cardSettlement,
-  chargeToDeposit,
   tenderSettles,
   fineGramsOf,
   monthlyInstalmentOf,
@@ -286,6 +285,7 @@ describe('SaleDraft editing', () => {
     price,
     instalments: null,
     commissionRate: null,
+    commissionBearer: null,
     bankAccountId: null,
     bankAccountLabel: null,
     description: null,
@@ -363,6 +363,7 @@ describe('SaleDraft coalescing', () => {
     price: 1,
     instalments: null,
     commissionRate: null,
+    commissionBearer: null,
     bankAccountId: null,
     bankAccountLabel: null,
     description: null,
@@ -520,90 +521,79 @@ describe('SaleDraft coalescing', () => {
  * The card commission, which is the one figure at this counter that is said out loud to a customer
  * before it is ever written down. Both numbers are money the shop either collects or does not.
  */
-describe('chargeToDeposit', () => {
-  // The counter's other sentence: "kartla ödersen şu kadar". The box holds what goes into the
-  // terminal, so closing the fiş on the card alone means keying more than the goods came to, and the
-  // figure divides rather than multiplying.
-
-  it('keys the figure that leaves the shop the amount asked for', () => {
-    expect(chargeToDeposit(1000, 2.5)).toBe(1025.64);
-  });
-
-  it('divides, because the bank takes its cut of what it was given', () => {
-    // `amount × (1 + rate)` lands on 1.025, and the shop is left 999,38 — sixty-two kuruş short on
-    // every thousand, every time.
-    expect(chargeToDeposit(1000, 2.5)).not.toBe(1025);
-    expect(cardSettlement(1025, 2.5)!.netToStore).toBe(999.38);
-  });
-
-  it('is the exact inverse of the settlement, to the kuruş', () => {
-    for (const amount of [1000, 12_467, 4500.5, 99_999.99]) {
-      for (const rate of [0.5, 1.8, 2.5, 9]) {
-        const charge = chargeToDeposit(amount, rate)!;
-        const back = cardSettlement(charge, rate)!.netToStore;
-
-        // Compared in kuruş, which is both the unit the claim is made in and the only way to state
-        // it: a binary difference of 0,010000000000218 is not larger than a kuruş.
-        expect(Math.round(Math.abs(back - amount) * 100)).toBeLessThanOrEqual(1);
-      }
-    }
-  });
-
-  it('refuses a rate that keeps the whole slip', () => {
-    // No charge is large enough to leave the shop anything.
-    expect(chargeToDeposit(1000, 100)).toBeNull();
-  });
-});
-
 describe('cardSettlement', () => {
   const RATE = 2.5;
 
   it('leaves the charge alone and thins the takings when the shop bears it', () => {
     // The customer is charged the face amount by definition — "mağaza öder" means the shop absorbs
     // the bank's cut, not that it re-collects it.
-    expect(cardSettlement(1000, RATE)).toEqual({
+    expect(cardSettlement(1000, RATE, 'Store')).toEqual({
       charged: 1000,
       netToStore: 975,
       commission: 25,
     });
   });
 
-  it('names the bank cut rather than leaving it to be subtracted', () => {
+  it('names the bank cut itself, on either side of the bearer', () => {
     // The two figures above it imply the gap, and nobody subtracts under a customer's gaze — "why is
-    // 900 not 1.000" is the question the box exists to answer, so it answers it.
-    expect(cardSettlement(1000, RATE)?.commission).toBe(25);
+    // 12.242 not 12.467" is the question the box exists to answer, so it answers it.
+    expect(cardSettlement(1000, RATE, 'Store')?.commission).toBe(25);
+
+    // Larger when the customer bears it, and that is not a rounding artefact: the bank takes its cut
+    // of the grossed-up charge, so the fee is a percentage of a bigger number.
+    expect(cardSettlement(1000, RATE, 'Customer')?.commission).toBe(25.64);
   });
 
-  it('never moves the charge — the seller keyed it', () => {
-    // The box holds what goes into the terminal, so this arithmetic only ever answers what comes
-    // back. Grossing up is the counter's own decision and lives in `chargeToDeposit`.
-    for (const rate of [0.5, 2.5, 9, 12.75]) {
-      expect(cardSettlement(1000, rate)!.charged).toBe(1000);
-    }
+  it('grosses the charge up and keeps the takings whole when the customer bears it', () => {
+    expect(cardSettlement(1000, RATE, 'Customer')).toEqual({
+      charged: 1025.64,
+      netToStore: 1000,
+      commission: 25.64,
+    });
   });
 
-  it('mirrors the backend to the kuruş', () => {
-    // `NetOf(amount, card)` — Math.Round(amount * (1 - rate/100), 2, AwayFromZero). The basket total
-    // is under the seller's thumb all the way through, and a screen that disagreed with the fiş it
-    // produced would be worse than one that showed nothing.
-    for (const charged of [1000, 4500, 137.4, 99_999.99]) {
+  /**
+   * The reason the gross-up divides. This is the property that makes "müşteri öder" true: run the
+   * charge back through the backend's own `NetOf` and the shop must land on the line exactly.
+   */
+  it('is the exact inverse of the arithmetic the fiş will be written with', () => {
+    for (const line of [1000, 4500, 137.4, 99_999.99]) {
       for (const rate of [0.5, 2.5, 9, 12.75]) {
-        expect(cardSettlement(charged, rate)!.netToStore).toBe(round(charged * (1 - rate / 100)));
+        const settlement = cardSettlement(line, rate, 'Customer');
+
+        // `NetOf(amount, card)` — Math.Round(amount * (1 - rate/100), 2, AwayFromZero).
+        expect(round(settlement!.charged * (1 - rate / 100))).toBe(line);
       }
     }
   });
 
-  it.each([
-    ['no rate', null],
-    ['a zero rate', 0],
-  ] as const)('says nothing when there is %s', (_, rate) => {
-    // Both figures would be the amount already on screen, and a row repeating it twice teaches the
-    // reader to stop looking.
-    expect(cardSettlement(1000, rate)).toBeNull();
+  it('does not add the rate, which would leave the shop short every time', () => {
+    // The rejected formula, pinned so nobody "simplifies" the division back into a multiplication:
+    // the bank takes its cut of the *charged* figure, so 1.000 × 1,025 nets 999,38.
+    const naive = round(1000 * (1 + RATE / 100));
+
+    expect(naive).toBe(1025);
+    expect(round(naive * (1 - RATE / 100))).toBe(999.38);
+    expect(cardSettlement(1000, RATE, 'Customer')!.charged).not.toBe(naive);
   });
 
-  it('answers for 100%, which merely means nothing is left', () => {
-    expect(cardSettlement(1000, 100)).toEqual({
+  it.each([
+    ['no rate', null, 'Store'],
+    ['a zero rate', 0, 'Store'],
+    ['nobody bearing it', RATE, null],
+  ] as const)('says nothing when there is %s', (_, rate, bearer) => {
+    // Both figures would be the amount already on screen, and a row repeating it twice teaches the
+    // reader to stop looking.
+    expect(cardSettlement(1000, rate, bearer)).toBeNull();
+  });
+
+  it('refuses a customer-borne 100% rather than printing Infinity', () => {
+    // No charge is large enough to leave the shop the line, so there is no answer to give.
+    expect(cardSettlement(1000, 100, 'Customer')).toBeNull();
+  });
+
+  it('still answers for a shop-borne 100%, which merely means nothing is left', () => {
+    expect(cardSettlement(1000, 100, 'Store')).toEqual({
       charged: 1000,
       netToStore: 0,
       commission: 1000,
@@ -611,9 +601,9 @@ describe('cardSettlement', () => {
   });
 
   it('rounds both figures the way the backend does', () => {
-    // 137,40 × 0,975 = 133,965 — a boundary that goes away from zero, as the backend rounds it.
-    expect(cardSettlement(137.4, RATE)!.charged).toBe(137.4);
-    expect(cardSettlement(137.4, RATE)!.netToStore).toBe(133.97);
+    // 137,40 ÷ 0,975 = 140,9230…, and 137,40 × 0,975 = 133,965 — a boundary that goes away from zero.
+    expect(cardSettlement(137.4, RATE, 'Customer')!.charged).toBe(140.92);
+    expect(cardSettlement(137.4, RATE, 'Store')!.netToStore).toBe(133.97);
   });
 });
 
@@ -656,11 +646,11 @@ describe('monthlyInstalmentOf', () => {
 /**
  * What a card line settles of the fiş.
  *
- * <p><b>A fiş is closed by money the shop has, not by money it was promised.</b> ₺1.000 of goods, a
- * ₺1.000 slip, ₺900 in the bank — the customer is a hundred lira short and the document has to say
- * so. Settled at the charge, the shop had handed over a thousand lira of goods against nine hundred
- * in the bank and every figure read square; the version of that with cash instead of a ring has not
- * even a margin for the difference to hide inside.</p>
+ * <p><b>One rule, both bearers: the deposit.</b> The seller types the goods price either way; what the
+ * bearer decides is what the terminal is given. Customer-borne it is given more, so the deposit lands
+ * on the typed figure and the fiş closes. Store-borne it is given the typed figure, so the deposit is
+ * short by the cut and the fiş stands open by it — which the counter takes in cash, because adding a
+ * commission to what the cardholder is charged is what 5464/17 forbids.</p>
  *
  * <p>Pinned here because the counter has to agree with `SaleDocumentTender.Take` to the kuruş: the
  * basket total is the number under the seller's thumb all the way through, and a screen that
@@ -677,6 +667,7 @@ describe('what a card tender settles', () => {
     price: 1,
     instalments: 1,
     commissionRate: null,
+    commissionBearer: null,
     bankAccountId: 7,
     bankAccountLabel: 'Garanti',
     description: null,
@@ -684,25 +675,38 @@ describe('what a card tender settles', () => {
     ...over,
   });
 
-  it('settles what the bank will deposit, not what the terminal was given', () => {
-    expect(tenderSettles(card({ commissionRate: 10 }))).toBe(900);
+  it('settles a store-borne card at the deposit, leaving the fiş short by the cut', () => {
+    // ₺1.000 of goods, a ₺1.000 slip, ₺900 in the bank — the customer is a hundred lira short and the
+    // document has to say so. Settled at the charge, the shop had handed over a thousand lira of
+    // goods against nine hundred in the bank and every figure read square.
+    expect(tenderSettles(card({ commissionRate: 10, commissionBearer: 'Store' }))).toBe(900);
+  });
+
+  it('settles a customer-borne card whole, because the terminal was given more', () => {
+    expect(tenderSettles(card({ commissionRate: 10, commissionBearer: 'Customer' }))).toBe(1_000);
   });
 
   it('leaves an uncommissioned tender alone', () => {
     expect(tenderSettles(card())).toBe(1_000);
-    expect(tenderSettles(card({ commissionRate: 0 }))).toBe(1_000);
+    expect(tenderSettles(card({ commissionRate: 0, commissionBearer: 'Store' }))).toBe(1_000);
   });
 
   it('leaves every other instrument alone — they arrive whole', () => {
     expect(tenderSettles(card({ tenderKind: 'Cash', commissionRate: null }))).toBe(1_000);
   });
 
-  it('closes the fiş once the terminal is charged enough to cover it', () => {
-    // "Kartla ödersen şu kadar": the seller keys the grossed-up figure and the deposit lands on the
-    // goods price.
-    const charge = chargeToDeposit(1_000, 10)!;
+  it('puts the fee where the bearer says, without touching the settled figure', () => {
+    const settled = 1_000;
 
-    expect(tenderSettles(card({ quantity: charge, commissionRate: 10 }))).toBe(1_000);
+    // The shop bears it: the terminal is given the goods price and the shop banks less.
+    const store = cardSettlement(settled, 10, 'Store')!;
+    expect(store.charged).toBe(1_000);
+    expect(store.netToStore).toBe(900);
+
+    // The customer bears it: the terminal is given more so the shop still banks the goods price.
+    const customer = cardSettlement(settled, 10, 'Customer')!;
+    expect(customer.charged).toBe(1_111.11);
+    expect(customer.netToStore).toBe(1_000);
   });
 });
 
@@ -742,6 +746,7 @@ describe('SaleDraft givenAndTaken', () => {
     price: 1_000,
     instalments: null,
     commissionRate: null,
+    commissionBearer: null,
     bankAccountId: null,
     bankAccountLabel: null,
     description: null,
