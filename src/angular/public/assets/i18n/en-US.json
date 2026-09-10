@@ -2396,6 +2396,7 @@
   "vault.assignedCount": "{{count}} staff",
   "vault.assignedUsers": "Assigned Staff",
   "vault.assignedUsersHint": "Only the staff listed here can see this vault or record movements against it.",
+  "vault.bankAccount": "Bank account",
   "vault.closed": "Closed",
   "vault.code": "Code",
   "vault.contents": "What is in the vault",

@@ -2396,6 +2396,7 @@
   "vault.assignedCount": "{{count}} personel",
   "vault.assignedUsers": "Yetkili Personel",
   "vault.assignedUsersHint": "Yalnızca buradaki personel bu kasayı görebilir ve hareket girebilir.",
+  "vault.bankAccount": "Banka hesabı",
   "vault.closed": "Kapalı",
   "vault.code": "Kod",
   "vault.contents": "Kasada ne var",

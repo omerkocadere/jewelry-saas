@@ -1,8 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header
-    [title]="vault()?.name ?? t('vault.movements')"
-    [subtitle]="vault() ? vault()!.storeName + ' · ' + t('vault.movements') : ''"
-  >
+  <app-page-header [title]="vault()?.name ?? t('vault.movements')" [subtitle]="subtitle()">
     <ng-template #actions>
       <app-guide-drawer
         key="vaultMovements.guide"
@@ -155,7 +152,9 @@
                          middle-click and its own context menu. Hand-typed and count rows carry
                          none — their cause already says where they came from. -->
                     @if (row.link; as link) {
-                      <a [routerLink]="link.route" class="text-primary truncate">{{ link.label }}</a>
+                      <a [routerLink]="link.route" class="text-primary truncate">{{
+                        link.label
+                      }}</a>
                     }
                   </span>
 
@@ -225,7 +224,10 @@
 
                     @if (row.ledger?.profit !== null && row.ledger?.profit !== undefined) {
                       <dt class="text-muted-color">{{ t('vaultMovements.profit') }}</dt>
-                      <dd class="text-right font-medium tabular-nums" [class]="row.ledger!.profitTone">
+                      <dd
+                        class="text-right font-medium tabular-nums"
+                        [class]="row.ledger!.profitTone"
+                      >
                         {{ row.ledger!.profit | fineGram: true }} {{ t('sale.hasShort') }}
                       </dd>
                     }

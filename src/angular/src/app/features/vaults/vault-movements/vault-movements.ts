@@ -145,6 +145,24 @@ export class VaultMovements {
 
   protected readonly vault = valueOr(this.vaultResource, null);
 
+  /**
+   * Where this vault stands, then what the page shows — "Avcılar · Hareketler".
+   *
+   * <p><b>A bank account stands in no branch</b>, so its `storeName` is null, and the header
+   * concatenated that straight into the string: every account's ledger was titled
+   * "null · Hareketler". Its kind is the answer the reader wanted there anyway — it says why there
+   * is no branch to name.</p>
+   */
+  protected readonly subtitle = computed(() => {
+    const vault = this.vault();
+
+    if (vault === null) return '';
+
+    const where = vault.kind === 'Bank' ? this.t('vault.bankAccount') : vault.storeName;
+
+    return where ? `${where} · ${this.t('vault.movements')}` : this.t('vault.movements');
+  });
+
   // ── Which valuables this drawer has ever held ────────────────────────
 
   private readonly assetsResource = rxResource({
@@ -229,9 +247,7 @@ export class VaultMovements {
    * visit that did not first narrow the list — which was all of them.</p>
    */
   protected readonly balanceNote = computed(() =>
-    this.criteria().movementType === null
-      ? null
-      : this.t('vaultMovements.typeFilterHidesBalance'),
+    this.criteria().movementType === null ? null : this.t('vaultMovements.typeFilterHidesBalance'),
   );
 
   protected readonly isLoading = computed(
@@ -286,7 +302,11 @@ export class VaultMovements {
    * offered at all, the way `product-list` does not offer a cost column: a column that can never fill
    * is a statement that something is being kept back, which is a leak of a different kind.</p>
    */
-  private static readonly EarningsColumns: ReadonlySet<string> = new Set(['cost', 'value', 'profit']);
+  private static readonly EarningsColumns: ReadonlySet<string> = new Set([
+    'cost',
+    'value',
+    'profit',
+  ]);
 
   private readonly allColumnOptions = computed(() => [
     { key: 'cause', label: this.t('vault.movementTypeLabel') },
@@ -361,32 +381,32 @@ export class VaultMovements {
       .withPageSize(25)
       .withInfiniteScroll(() => this.nav.isMobile())
       .connectSource({
-      criteria: this.criteria,
-      clear: () => this.criteria.set(VaultMovements.defaults()),
-      params: (filters, page): GetMovementsParams | undefined => {
-        const picked = filters.assetKey ? this.assetByKey().get(filters.assetKey) : undefined;
+        criteria: this.criteria,
+        clear: () => this.criteria.set(VaultMovements.defaults()),
+        params: (filters, page): GetMovementsParams | undefined => {
+          const picked = filters.assetKey ? this.assetByKey().get(filters.assetKey) : undefined;
 
-        // A valuable is chosen and the option list has not arrived. `undefined` — and only undefined
-        // — means "fetch nothing"; returning the params without the asset keys would list the whole
-        // drawer under a filter the user can see is set.
-        if (filters.assetKey && !picked) return undefined;
+          // A valuable is chosen and the option list has not arrived. `undefined` — and only undefined
+          // — means "fetch nothing"; returning the params without the asset keys would list the whole
+          // drawer under a filter the user can see is set.
+          if (filters.assetKey && !picked) return undefined;
 
-        return {
-          ...page,
-          MovementType: filters.movementType ?? undefined,
-          From: formatDay(filters.from),
-          To: formatDay(filters.to),
-          AssetKind: picked?.asset.kind,
-          AssetCurrency: picked?.asset.currency ?? undefined,
-          // `Karat` binds on the query string through `Enum.TryParse`, which never sees the JSON
-          // name "14K" — it wants the numeric value. Same helper the product list uses.
-          AssetPurity: toKaratQueryValue(picked?.asset.purity ?? null),
-          AssetGoldCoinId: picked?.asset.goldCoinId ?? undefined,
-        };
-      },
-      // Suppressed because the template renders the failure inline — otherwise one failed page
-      // reaches the user twice.
-      fetch: (params) => this.api.getMovements(this.id(), params, suppressErrors()),
-    });
+          return {
+            ...page,
+            MovementType: filters.movementType ?? undefined,
+            From: formatDay(filters.from),
+            To: formatDay(filters.to),
+            AssetKind: picked?.asset.kind,
+            AssetCurrency: picked?.asset.currency ?? undefined,
+            // `Karat` binds on the query string through `Enum.TryParse`, which never sees the JSON
+            // name "14K" — it wants the numeric value. Same helper the product list uses.
+            AssetPurity: toKaratQueryValue(picked?.asset.purity ?? null),
+            AssetGoldCoinId: picked?.asset.goldCoinId ?? undefined,
+          };
+        },
+        // Suppressed because the template renders the failure inline — otherwise one failed page
+        // reaches the user twice.
+        fetch: (params) => this.api.getMovements(this.id(), params, suppressErrors()),
+      });
   }
 }
