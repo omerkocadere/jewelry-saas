@@ -519,7 +519,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 return Result.Failure<Dictionary<int, Product>>(SaleErrors.ProductListedTwice(product.Code));
 
             if (product.State != ProductState.Active)
-                return Result.Failure<Dictionary<int, Product>>(SaleErrors.ProductNotSellable(product.Code));
+                return Result.Failure<Dictionary<int, Product>>(
+                    SaleErrors.ProductNotSellable(product.Code, product.State)
+                );
 
             // The tenant filter does not narrow to a store, so a seller could otherwise sell stock
             // from a branch they have never set foot in.

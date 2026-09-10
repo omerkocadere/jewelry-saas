@@ -26,6 +26,7 @@ import type {
   CompleteSaleDocumentCommand,
   SettlementUnit,
   ProductDto,
+  ProductState,
   SaleItemInput,
   SaleTenderInput,
   TenderKind,
@@ -90,6 +91,26 @@ import {
   type DraftItem,
   type DraftTender,
 } from '../shared/sale-draft';
+
+/**
+ * One sentence per state a piece can be refused in, keyed by the state itself.
+ *
+ * <p><b>A total `Record`, not a switch with a default.</b> The four refusals used to collapse into
+ * one message meaning "not Active", which told the seller nothing they could act on: a draft is
+ * published, an archived piece reactivated, a binned one restored, a sold one freed by cancelling
+ * its fiş — four different next steps behind one sentence that named none of them.</p>
+ *
+ * <p>Written as a record over {@link ProductState} so a member added to the enum fails this build
+ * rather than falling into a bucket that says nothing — the same reason `PRODUCT_STATE_KEY` in
+ * `product-helpers` is a record. `Active` is excluded by the type: it is the one state that sells,
+ * so a key for it could only ever be unreachable.</p>
+ */
+const UNSELLABLE_KEY: Record<Exclude<ProductState, 'Active'>, string> = {
+  Draft: 'sale.scanError.draft',
+  Archived: 'sale.scanError.archived',
+  Deleted: 'sale.scanError.binned',
+  Sold: 'sale.scanError.alreadySold',
+};
 
 /** Which basket the phone is showing. On a desk both are on screen and this only drives the chips. */
 type Basket = 'items' | 'tenders';
@@ -467,15 +488,13 @@ export class PosScreen {
         this.productsApi.scanProduct(code, undefined, suppressErrors()),
       );
 
-      const reason = this.rejectionReason(product);
-      if (reason !== null) {
+      const rejection = this.rejectionKey(product);
+      if (rejection !== null) {
         // Named, not a bare refusal: with a reader in hand you are looking at the tray, not the
         // screen, and a line rewritten in place says nothing about which piece bounced. The branch
         // is named too, because "not this store" leaves the seller with a question and "Avcılar"
         // leaves them with a phone call or a transfer request.
-        this.toast.warn(
-          this.t(`sale.scanError.${reason}`, { code: product.code, store: product.storeName }),
-        );
+        this.toast.warn(this.t(rejection, { code: product.code, store: product.storeName }));
         return;
       }
 
@@ -503,26 +522,26 @@ export class PosScreen {
   }
 
   /**
-   * Why this piece cannot go on the fiş, or null.
+   * Why this piece cannot go on the fiş, or null — as the message key that says so.
    *
-   * <p>The same three refusals `CompleteSaleDocumentCommand.LoadProductsAsync` gives, asked here so
-   * they land on the piece being scanned rather than on the whole basket ten lines later. The
-   * backend stays the authority — another seller can sell the ring between the scan and the
-   * tap — but the seller who never had a chance is stopped at the tray.</p>
+   * <p>The same refusals `CompleteSaleDocumentCommand.LoadProductsAsync` gives, asked here so they
+   * land on the piece being scanned rather than on the whole basket ten lines later. The backend
+   * stays the authority — another seller can sell the ring between the scan and the tap — but the
+   * seller who never had a chance is stopped at the tray.</p>
+   *
+   * <p><b>Every refusal names itself.</b> Draft, archived and binned used to share one bucket
+   * defined by what it was not — "neither Active nor Sold" — and a bucket defined by exclusion can
+   * never say what it is. The seller was told "satışa uygun değil" and left holding a piece with
+   * nothing to act on, while each of those states has a different one-step answer. The state was
+   * known right here and thrown away; {@link UNSELLABLE_KEY} is where it goes instead.</p>
    */
-  private rejectionReason(
-    product: ProductDto,
-  ): 'duplicate' | 'alreadySold' | 'notSellable' | 'wrongStore' | null {
+  private rejectionKey(product: ProductDto): string | null {
     // By product id, not by code: the same piece is reachable through three different codes.
-    if (this.draft.hasProduct(product.id)) return 'duplicate';
-    // Sold is called by its name. It is the one refusal with an obvious cause and an obvious next
-    // step — find the fiş and cancel it — and "not available for sale" sends the seller looking for
-    // a reason the piece has already told them.
-    if (product.state === 'Sold') return 'alreadySold';
-    if (product.state !== 'Active') return 'notSellable';
+    if (this.draft.hasProduct(product.id)) return 'sale.scanError.duplicate';
+    if (product.state !== 'Active') return UNSELLABLE_KEY[product.state];
     // The tenant filter does not narrow to a store, so a seller could otherwise basket stock from
     // a branch they have never set foot in.
-    if (product.storeId !== this.activeVault()?.storeId) return 'wrongStore';
+    if (product.storeId !== this.activeVault()?.storeId) return 'sale.scanError.wrongStore';
 
     return null;
   }

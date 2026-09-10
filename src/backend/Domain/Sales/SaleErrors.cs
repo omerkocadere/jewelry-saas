@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Products;
+
 namespace KuyumSmart.Domain.Sales;
 
 public static class SaleErrors
@@ -25,15 +27,28 @@ public static class SaleErrors
     );
 
     /// <summary>
-    /// A barcoded product is not in a state that can be sold.
+    /// A barcoded product is not in a state that can be sold, and the code says which state.
     /// </summary>
     /// <remarks>
-    /// Conflict, not not-found: the product exists and the seller is looking at it. It is already
-    /// sold, still a draft, or in the bin — all of which the seller fixes by picking a different
-    /// piece, not by correcting a field.
+    /// <para>Conflict, not not-found: the product exists and the seller is looking at it.</para>
+    ///
+    /// <para><b>One code per state, because the state is the answer.</b> A single
+    /// "not available for sale" covered draft, archived, binned and already-sold alike — four
+    /// different one-step fixes behind one sentence that named none of them, so the seller was left
+    /// holding the piece with nothing to do. The state was in hand at the refusal and dropped on the
+    /// floor; it goes in the code instead, which is what the resource files are keyed on.</para>
+    ///
+    /// <para>A state with no entry of its own falls back to the developer message below — which
+    /// names it too — so a member added to <c>ProductState</c> degrades to English rather than to
+    /// silence.</para>
     /// </remarks>
-    public static Error ProductNotSellable(string code) =>
-        Error.Conflict("Sale.Product.NotSellable", "Product {0} is not available for sale.", code);
+    public static Error ProductNotSellable(string code, ProductState state) =>
+        Error.Conflict(
+            $"Sale.Product.NotSellable.{state}",
+            "Product {0} is not available for sale — {1}.",
+            code,
+            state
+        );
 
     /// <summary>The product belongs to another store — a seller cannot sell stock they do not hold.</summary>
     public static Error ProductNotInStore(string code) =>
