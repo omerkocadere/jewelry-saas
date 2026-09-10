@@ -26,7 +26,7 @@ export interface SaleTenderInput {
   commissionRate: number | null;
   commissionBearer: null | CommissionBearer;
   /** @nullable */
-  bankAccountId: number | null;
+  settlementVaultId: number | null;
   /** @nullable */
   description: string | null;
 }

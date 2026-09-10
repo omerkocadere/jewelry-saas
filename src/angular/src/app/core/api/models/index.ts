@@ -367,6 +367,7 @@ export * from './vaultCountStatus';
 export * from './vaultCountSummaryDto';
 export * from './vaultDirection';
 export * from './vaultDto';
+export * from './vaultKind';
 export * from './vaultMovementDto';
 export * from './vaultMovementLinkDto';
 export * from './vaultMovementLinkTarget';

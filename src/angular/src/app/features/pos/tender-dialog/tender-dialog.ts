@@ -228,7 +228,7 @@ export class TenderDialog {
           instalments: (editing.instalments ?? 1) as number | null,
           commissionRate: (editing.commissionRate ?? null) as number | null,
           commissionBearer: editing.commissionBearer as CommissionBearer | null,
-          bankAccountId: (editing.bankAccountId ?? null) as number | null,
+          settlementVaultId: (editing.settlementVaultId ?? null) as number | null,
           description: editing.description ?? '',
         };
       }
@@ -259,7 +259,7 @@ export class TenderDialog {
         // whose own docblock calls it "a real negotiation at the counter, not a setting". Asked
         // rather than assumed; `requiredWhen` below makes it a question the moment a rate exists.
         commissionBearer: null as CommissionBearer | null,
-        bankAccountId: null as number | null,
+        settlementVaultId: null as number | null,
         description: '',
       };
     },
@@ -287,7 +287,7 @@ export class TenderDialog {
       // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
       // bare conditional validate turns the select red the moment the dialog opens on that shape.
       requiredWhen(path.goldCoinId, () => needsCoin(this.valuableKind()), 'coinRequired');
-      requiredWhen(path.bankAccountId, () => this.needsBank(), 'bankAccountRequired');
+      requiredWhen(path.settlementVaultId, () => this.needsBank(), 'bankAccountRequired');
       // ── A card states its commission, under every condition ──
       //
       // Both, unconditionally, for any card line. Every earlier attempt at this was conditional —
@@ -411,7 +411,7 @@ export class TenderDialog {
 
     const options = this.accountOptions();
     if (options.length === 0) return 'noTerminal';
-    if (this.draft().bankAccountId !== null) return 'terms';
+    if (this.draft().settlementVaultId !== null) return 'terms';
 
     return options.length === 1 ? 'loading' : 'chooseTerminal';
   });
@@ -423,10 +423,10 @@ export class TenderDialog {
 
   /** The chosen terminal's rows. Empty until a bank is picked, or when it has no sheet. */
   private readonly sheet = computed(() => {
-    const accountId = this.draft().bankAccountId;
+    const accountId = this.draft().settlementVaultId;
     if (accountId === null) return [];
 
-    return this.commissionSheets().find((s) => s.bankAccountId === accountId)?.rows ?? [];
+    return this.commissionSheets().find((s) => s.vaultId === accountId)?.rows ?? [];
   });
 
   /**
@@ -542,12 +542,12 @@ export class TenderDialog {
     // effect watching only it ran on the first open and never afterwards — while `draft` is a
     // linkedSignal that re-seeds this back to null every time the dialog opens. Reading the field
     // here is what brings the effect back for the second line, and the third.
-    const chosen = this.draft().bankAccountId;
+    const chosen = this.draft().settlementVaultId;
 
     if (chosen !== null || this.isEditing() || !this.needsBank() || options.length !== 1) return;
 
     // Converges after one extra run: the write makes `chosen` non-null and the guard above returns.
-    untracked(() => this.draft.update((draft) => ({ ...draft, bankAccountId: options[0].value })));
+    untracked(() => this.draft.update((draft) => ({ ...draft, settlementVaultId: options[0].value })));
   });
 
   /**
@@ -565,10 +565,10 @@ export class TenderDialog {
       .map((a) => ({ value: a.id, label: a.name })),
   );
 
-  private chosenAccountLabel(bankAccountId: number | null): string | null {
-    if (bankAccountId === null) return null;
+  private chosenAccountLabel(settlementVaultId: number | null): string | null {
+    if (settlementVaultId === null) return null;
 
-    return this.accountOptions().find((o) => o.value === bankAccountId)?.label ?? null;
+    return this.accountOptions().find((o) => o.value === settlementVaultId)?.label ?? null;
   }
 
   private saveLine(): undefined {
@@ -591,13 +591,13 @@ export class TenderDialog {
       instalments: card ? draft.instalments : null,
       commissionRate: card ? draft.commissionRate : null,
       commissionBearer: card && draft.commissionRate !== null ? draft.commissionBearer : null,
-      bankAccountId: this.needsBank() ? draft.bankAccountId : null,
+      settlementVaultId: this.needsBank() ? draft.settlementVaultId : null,
       description: draft.description || null,
       label: this.namer.label(asset),
       // Resolved here because here is where the list already is. The basket prints it without
       // owning a copy of the shop's banking, and a row keeps the name it was booked under even if
       // the account is closed later.
-      bankAccountLabel: this.needsBank() ? this.chosenAccountLabel(draft.bankAccountId) : null,
+      bankAccountLabel: this.needsBank() ? this.chosenAccountLabel(draft.settlementVaultId) : null,
     });
 
     this.visible.set(false);

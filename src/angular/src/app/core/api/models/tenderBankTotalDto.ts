@@ -8,7 +8,7 @@
 
 export interface TenderBankTotalDto {
   /** @nullable */
-  bankAccountId: number | null;
+  settlementVaultId: number | null;
   /** @nullable */
   bankAccountName: string | null;
   lineCount: number;

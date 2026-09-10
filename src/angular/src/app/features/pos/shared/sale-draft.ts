@@ -58,7 +58,7 @@ export interface DraftTender extends SaleTenderInput {
    *
    * <p>Carried for the same reason {@link DraftItem.label} is: the basket would otherwise have to
    * resolve an id against a list it does not own, on every render, and print nothing until that list
-   * arrived. Display only — the fiş is written from `bankAccountId`, and `toTenderInput` in
+   * arrived. Display only — the fiş is written from `settlementVaultId`, and `toTenderInput` in
    * `pos-screen` leaves this behind before the command is posted.</p>
    */
   readonly bankAccountLabel: string | null;

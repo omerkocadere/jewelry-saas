@@ -53,7 +53,7 @@
       </button>
     </app-empty-state>
   } @else {
-    @for (sheet of sheets(); track sheet.bankAccountId) {
+    @for (sheet of sheets(); track sheet.vaultId) {
       <p-card>
         <div class="flex flex-col gap-3">
           <header class="flex items-center gap-2">
@@ -68,14 +68,14 @@
               class="border-surface flex items-center gap-3 border-t pt-3 first-of-type:border-t-0"
             >
               <label
-                [for]="'rate-' + sheet.bankAccountId + '-' + row.instalments"
+                [for]="'rate-' + sheet.vaultId + '-' + row.instalments"
                 class="min-w-0 flex-1 truncate text-sm font-medium"
               >
                 {{ instalmentLabel(row.instalments) }}
               </label>
 
               <p-inputnumber
-                [inputId]="'rate-' + sheet.bankAccountId + '-' + row.instalments"
+                [inputId]="'rate-' + sheet.vaultId + '-' + row.instalments"
                 [(ngModel)]="row.rate"
                 [locale]="locale"
                 mode="decimal"
@@ -98,7 +98,7 @@
                 [text]="true"
                 class="shrink-0"
                 [attr.aria-label]="t('cardCommission.removeRow')"
-                (click)="removeRow(sheet.bankAccountId, row.instalments)"
+                (click)="removeRow(sheet.vaultId, row.instalments)"
               >
                 <i class="pi pi-times"></i>
               </button>
@@ -114,8 +114,8 @@
               [options]="sheet.availableRuns"
               optionLabel="label"
               optionValue="value"
-              [ngModel]="pendingFor(sheet.bankAccountId)"
-              (ngModelChange)="setPending(sheet.bankAccountId, $event)"
+              [ngModel]="pendingFor(sheet.vaultId)"
+              (ngModelChange)="setPending(sheet.vaultId, $event)"
               [placeholder]="t('cardCommission.addRowPlaceholder')"
               [ariaLabel]="t('cardCommission.addRowPlaceholder')"
               [disabled]="!sheet.availableRuns.length"
@@ -127,8 +127,8 @@
               type="button"
               severity="secondary"
               [outlined]="true"
-              [disabled]="pendingFor(sheet.bankAccountId) === null"
-              (click)="addRow(sheet.bankAccountId)"
+              [disabled]="pendingFor(sheet.vaultId) === null"
+              (click)="addRow(sheet.vaultId)"
             >
               <i class="pi pi-plus" aria-hidden="true"></i>
               <span>{{ t('cardCommission.addRow') }}</span>

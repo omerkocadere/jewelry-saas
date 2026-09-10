@@ -8,7 +8,7 @@
 import type { CardCommissionRowDto } from './cardCommissionRowDto';
 
 export interface BankCardCommissionsDto {
-  bankAccountId: number;
+  vaultId: number;
   bankAccountName: string;
   rows: CardCommissionRowDto[];
 }

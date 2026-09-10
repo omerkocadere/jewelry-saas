@@ -20,7 +20,7 @@ import { lastValueFrom } from 'rxjs';
 
 /** One terminal's sheet while it is being edited. */
 interface SheetDraft {
-  readonly bankAccountId: number;
+  readonly vaultId: number;
   readonly bankAccountName: string;
   rows: CardCommissionRowDto[];
 }
@@ -93,7 +93,7 @@ export class CardCommissions {
    */
   private readonly buffer = linkedSignal<SheetDraft[]>(() =>
     this.saved().map((sheet) => ({
-      bankAccountId: sheet.bankAccountId,
+      vaultId: sheet.vaultId,
       bankAccountName: sheet.bankAccountName,
       rows: sheet.rows.map((row) => ({ ...row })),
     })),
@@ -163,7 +163,7 @@ export class CardCommissions {
 
     this.buffer.update((sheets) =>
       sheets.map((sheet) =>
-        sheet.bankAccountId === accountId
+        sheet.vaultId === accountId
           ? {
               ...sheet,
               rows: [...sheet.rows, { instalments, rate: 0 }].sort(
@@ -185,7 +185,7 @@ export class CardCommissions {
   protected removeRow(accountId: number, instalments: number): void {
     this.buffer.update((sheets) =>
       sheets.map((sheet) =>
-        sheet.bankAccountId === accountId
+        sheet.vaultId === accountId
           ? { ...sheet, rows: sheet.rows.filter((row) => row.instalments !== instalments) }
           : sheet,
       ),
@@ -198,7 +198,7 @@ export class CardCommissions {
     // Mapped rather than sent whole: `SheetDraft` carries the bank's name for the heading, and the
     // command's own shape has no room for it. Spelled out because TypeScript would not have said so —
     // excess-property checking skips a variable, so the extra field would have ridden the wire.
-    const sheets = this.buffer().map(({ bankAccountId, rows }) => ({ bankAccountId, rows }));
+    const sheets = this.buffer().map(({ vaultId, rows }) => ({ vaultId, rows }));
 
     await runBusy(
       this.saving,

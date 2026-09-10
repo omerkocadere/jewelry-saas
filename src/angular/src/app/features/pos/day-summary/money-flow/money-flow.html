@@ -80,7 +80,7 @@
                   <!-- The nameless row is kept, not hidden: it holds card lines booked before the
                        tender named its terminal, and dropping it would leave these accounts adding up
                        to less than the total directly above them. -->
-                  @for (bank of row.byBank; track bank.bankAccountId) {
+                  @for (bank of row.byBank; track bank.settlementVaultId) {
                     <li class="text-muted-color flex items-baseline justify-between gap-3 text-sm">
                       <span class="truncate">
                         {{ bank.bankAccountName ?? t('salesSummary.unknownBank') }}

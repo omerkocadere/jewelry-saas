@@ -7,14 +7,18 @@
  */
 import type { CashBalanceDto } from './cashBalanceDto';
 import type { VaultBalanceDto } from './vaultBalanceDto';
+import type { VaultKind } from './vaultKind';
 
 export interface VaultSummaryDto {
   id: number;
   name: string;
   /** @nullable */
   code: string | null;
-  storeId: number;
-  storeName: string;
+  kind: VaultKind;
+  /** @nullable */
+  storeId: number | null;
+  /** @nullable */
+  storeName: string | null;
   isActive: boolean;
   balances: VaultBalanceDto[];
   cashByCurrency: CashBalanceDto[];

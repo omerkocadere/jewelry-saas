@@ -65,7 +65,7 @@ function scrapTender(overrides: Partial<SaleTenderDto> = {}): SaleTenderDto {
     instalments: null,
     commissionRate: null,
     commissionBearer: null,
-    bankAccountId: null,
+    settlementVaultId: null,
     bankAccountName: null,
     description: null,
     ...overrides,

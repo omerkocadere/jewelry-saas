@@ -5,6 +5,8 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { SettlementUnit } from './settlementUnit';
+import type { VaultKind } from './vaultKind';
 
 export interface VaultDto {
   id: number;
@@ -13,8 +15,14 @@ export interface VaultDto {
   code: string | null;
   /** @nullable */
   description: string | null;
-  storeId: number;
-  storeName: string;
+  kind: VaultKind;
+  /** @nullable */
+  storeId: number | null;
+  /** @nullable */
+  storeName: string | null;
+  currency: null | SettlementUnit;
+  /** @nullable */
+  iban: string | null;
   isActive: boolean;
   assignedUserCount: number;
 }

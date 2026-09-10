@@ -203,6 +203,7 @@ describe('SaleDraft vault selection', () => {
     id,
     name: `Vault ${id}`,
     code: null,
+    kind: 'Drawer',
     storeId: 1,
     storeName: 'Store',
     isActive: true,
@@ -286,7 +287,7 @@ describe('SaleDraft editing', () => {
     instalments: null,
     commissionRate: null,
     commissionBearer: null,
-    bankAccountId: null,
+    settlementVaultId: null,
     bankAccountLabel: null,
     description: null,
     label: 'Nakit',
@@ -364,7 +365,7 @@ describe('SaleDraft coalescing', () => {
     instalments: null,
     commissionRate: null,
     commissionBearer: null,
-    bankAccountId: null,
+    settlementVaultId: null,
     bankAccountLabel: null,
     description: null,
     label: 'Nakit',
@@ -413,7 +414,7 @@ describe('SaleDraft coalescing', () => {
   it('keeps the folded row where the first of them was', () => {
     const basket = draft();
     basket.addTender(tender({ quantity: 772 }));
-    basket.addTender(tender({ tenderKind: 'BankTransfer', quantity: 13, bankAccountId: 4 }));
+    basket.addTender(tender({ tenderKind: 'BankTransfer', quantity: 13, settlementVaultId: 4 }));
     basket.addTender(tender({ quantity: 1 }));
 
     expect(basket.tenders().map((line) => line.tenderKind)).toEqual(['Cash', 'BankTransfer']);
@@ -426,7 +427,7 @@ describe('SaleDraft coalescing', () => {
     // parties depending on which it was.
     const basket = draft();
     basket.addTender(tender({ tenderKind: 'Cash' }));
-    basket.addTender(tender({ tenderKind: 'BankTransfer', bankAccountId: 4 }));
+    basket.addTender(tender({ tenderKind: 'BankTransfer', settlementVaultId: 4 }));
     basket.addTender(tender({ tenderKind: 'CreditCard', instalments: 1 }));
 
     expect(basket.tenders()).toHaveLength(3);
@@ -442,8 +443,8 @@ describe('SaleDraft coalescing', () => {
 
   it('keeps two havales apart when they landed in different accounts', () => {
     const basket = draft();
-    basket.addTender(tender({ tenderKind: 'BankTransfer', bankAccountId: 4 }));
-    basket.addTender(tender({ tenderKind: 'BankTransfer', bankAccountId: 9 }));
+    basket.addTender(tender({ tenderKind: 'BankTransfer', settlementVaultId: 4 }));
+    basket.addTender(tender({ tenderKind: 'BankTransfer', settlementVaultId: 9 }));
 
     expect(basket.tenders()).toHaveLength(2);
   });
@@ -668,7 +669,7 @@ describe('what a card tender settles', () => {
     instalments: 1,
     commissionRate: null,
     commissionBearer: null,
-    bankAccountId: 7,
+    settlementVaultId: 7,
     bankAccountLabel: 'Garanti',
     description: null,
     label: 'Kart',
@@ -747,7 +748,7 @@ describe('SaleDraft givenAndTaken', () => {
     instalments: null,
     commissionRate: null,
     commissionBearer: null,
-    bankAccountId: null,
+    settlementVaultId: null,
     bankAccountLabel: null,
     description: null,
     label: tenderKind,

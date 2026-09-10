@@ -27,7 +27,7 @@
         <p-floatlabel variant="on">
           <p-select
             inputId="tenderBankAccount"
-            [formField]="tenderForm.bankAccountId"
+            [formField]="tenderForm.settlementVaultId"
             [options]="accountOptions()"
             optionLabel="label"
             optionValue="value"
@@ -35,7 +35,7 @@
           />
           <label for="tenderBankAccount">{{ t('sale.bankAccount') }}</label>
         </p-floatlabel>
-        <app-field-error [field]="tenderForm.bankAccountId" [label]="t('sale.bankAccount')" />
+        <app-field-error [field]="tenderForm.settlementVaultId" [label]="t('sale.bankAccount')" />
       </div>
     }
 

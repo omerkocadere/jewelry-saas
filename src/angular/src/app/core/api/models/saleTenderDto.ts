@@ -33,7 +33,7 @@ export interface SaleTenderDto {
   commissionRate: number | null;
   commissionBearer: null | CommissionBearer;
   /** @nullable */
-  bankAccountId: number | null;
+  settlementVaultId: number | null;
   /** @nullable */
   bankAccountName: string | null;
   /** @nullable */
