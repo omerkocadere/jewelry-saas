@@ -280,7 +280,7 @@
   "assets.guide.transitTitle": "What \"in transit\" means",
   "assets.help.cash.body": "The money in your drawers, one line per currency. Never folded into the metal and never across currencies — lira and dollars do not go in one figure either.",
   "assets.bank": "Money at the bank",
-  "assets.help.bank.body": "Where card and transfer money sits. It shares one fine-gold cost with the cash in the drawer — money costs the shop the same wherever it is kept — but it is shown on its own row, because one you can count and the other you read off a statement.",
+  "assets.help.bank.body": "Where card and transfer money sits. It shares one fine-gold cost with the cash in the drawer — money costs the shop the same wherever it is kept — but it is shown on its own row, because one you can count and the other you read off a statement. Each account keeps its own row, and tapping one opens that account's movements. An account nothing has reached stays on the list — “it did not land here” is an answer too.",
   "assets.help.bank.title": "Money at the bank",
   "assets.help.cash.title": "Cash in the drawers",
   "assets.help.gold.body": "The gold in the drawers plus the gold inside the pieces on the shelves, in fine grams. Money is not in it — money is not gold. Neither is silver; that has its own line.",

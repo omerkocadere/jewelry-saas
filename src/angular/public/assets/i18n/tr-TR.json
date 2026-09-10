@@ -280,7 +280,7 @@
   "assets.guide.transitTitle": "Yolda ne demek",
   "assets.help.cash.body": "Kasalarındaki nakit, her para birimi ayrı satırda. Ne altına katılır ne de birbirine, çünkü lira ile dolar da tek bir rakamda toplanmaz.",
   "assets.bank": "Bankadaki para",
-  "assets.help.bank.body": "Kart ve havale ile gelen paranın durduğu yer. Çekmecedeki nakitle aynı has maliyetini paylaşır — para nerede durursa dursun işletmeye aynı şeye mal olmuştur — ama ayrı satırda gösterilir, çünkü birini sayabilirsin, ötekini ekstreden okursun.",
+  "assets.help.bank.body": "Kart ve havale ile gelen paranın durduğu yer. Çekmecedeki nakitle aynı has maliyetini paylaşır — para nerede durursa dursun işletmeye aynı şeye mal olmuştur — ama ayrı satırda gösterilir, çünkü birini sayabilirsin, ötekini ekstreden okursun. Her hesap kendi satırında durur; satıra dokununca o hesabın hareketleri açılır. Hiç para girmemiş hesap da listede kalır — “buraya girmemiş” de bir cevaptır.",
   "assets.help.bank.title": "Bankadaki para",
   "assets.help.cash.title": "Kasadaki para",
   "assets.help.gold.body": "Kasadaki altın ile raftaki ürünlerin içindeki altının toplamı, saf altın cinsinden. Para bu rakama girmez, para altın değildir. Gümüş de girmez, o ayrı satırda.",

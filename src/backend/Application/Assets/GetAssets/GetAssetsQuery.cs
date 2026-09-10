@@ -78,15 +78,23 @@ internal sealed class GetAssetsQueryHandler(
         // branch, so the store filter above would drop it and a seller's assignments never name one —
         // which together are exactly the rule the shop asked for: only somebody with no store, meaning
         // an admin, sees what is at the bank.
-        var bankVaults = context
+        //
+        // Named and materialised rather than projected to ids: the screen prints one line per account
+        // and links it to that account's own ledger, and an account nothing has reached still needs its
+        // name and its currency to print a nought. Two or three rows on a table nobody writes to often
+        // — the round trip costs less than the join it replaces.
+        var bankAccounts = await context
             .Vaults.AsNoTracking()
             .Accessible(currentUser)
             .Where(v => v.Kind == VaultKind.Bank)
-            .Select(v => v.Id);
+            .Select(v => new BankAccountRow(v.Id, v.Name, v.Currency))
+            .ToListAsync(cancellationToken);
+
+        var bankVaultIds = bankAccounts.Select(a => a.VaultId).ToList();
 
         var bankBalances = await context
             .VaultBalances.AsNoTracking()
-            .Where(b => bankVaults.Contains(b.VaultId))
+            .Where(b => bankVaultIds.Contains(b.VaultId))
             .ToListAsync(cancellationToken);
 
         // Metal that left a drawer and has not been accepted into the next. It is in neither drawer's
@@ -169,6 +177,7 @@ internal sealed class GetAssetsQueryHandler(
                 // which branch it is showing, and it is theirs whatever the request said.
                 scope,
                 balances,
+                bankAccounts,
                 bankBalances,
                 [.. carried.Select(c => (c.Asset, c.Quantity))],
                 coins,

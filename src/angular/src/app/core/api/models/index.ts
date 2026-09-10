@@ -26,6 +26,7 @@ export * from './aiStudioLikeStatRow';
 export * from './aiStudioRenderCatalogDto';
 export * from './assetsDto';
 export * from './bankAccountDto';
+export * from './bankBalanceDto';
 export * from './bankCardCommissionsDto';
 export * from './billingCycle';
 export * from './bulkDeleteProductsCommand';

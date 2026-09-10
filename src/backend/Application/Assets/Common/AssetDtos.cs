@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Assets.Common;
 
@@ -52,6 +53,25 @@ public sealed record VaultAssetsDto(
     IReadOnlyList<VaultAssetRowDto> Rows,
     IReadOnlyList<VaultAssetRowDto> InTransit
 );
+
+/// <summary>One of the shop's bank accounts, and what stands in it.</summary>
+/// <remarks>
+/// <para><b>The account is the unit, not the currency.</b> Money at the bank is reconciled against a
+/// statement and a statement is per account, so "Türk Lirası ₺13.242,59" over two accounts answers a
+/// question nobody asked — the jeweler wants to know <i>which</i> bank. The drawers keep
+/// <see cref="CashBalanceDto"/> because their unit is the opposite: a person opens a çekmece and
+/// counts what is in it, and each çekmece already has a card of its own.</para>
+///
+/// <para><paramref name="VaultId"/> travels so the name can be a link. That is not a convenience: this
+/// screen is admin-only, and until it carried one an account's own ledger could be reached from
+/// nowhere in the app.</para>
+/// </remarks>
+/// <param name="Amount">
+/// Nought is a real answer and keeps its row. An account nothing has reached yet is not an account the
+/// shop does not have, and "the money did not land here" is what somebody holding a statement needs to
+/// read.
+/// </param>
+public sealed record BankBalanceDto(int VaultId, string Name, SettlementUnit Currency, decimal Amount);
 
 /// <summary>What fixed-cost stock cost, in one currency.</summary>
 /// <remarks>
@@ -135,7 +155,7 @@ public sealed record ShelfAssetsDto(
 /// </list>
 /// </remarks>
 /// <param name="Bank">
-/// Money at the shop's bank accounts, kept apart from the drawers' cash.
+/// Money at the shop's bank accounts, one line per account and kept apart from the drawers' cash.
 /// </param>
 /// <remarks>
 /// <para><b>Apart on the screen, together in the cost.</b> The two share one carrying cost in fine
@@ -152,6 +172,6 @@ public sealed record AssetsDto(
     decimal PureGoldGrams,
     decimal PureSilverGrams,
     VaultAssetsDto Vault,
-    IReadOnlyList<CashBalanceDto> Bank,
+    IReadOnlyList<BankBalanceDto> Bank,
     ShelfAssetsDto Shelf
 );

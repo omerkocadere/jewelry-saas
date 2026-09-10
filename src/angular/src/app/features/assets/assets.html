@@ -93,25 +93,47 @@
           </div>
         }
 
-        <!-- Money at the bank, on its own line and never added to the drawers' above it. The two share
-             one has cost — that is why an account is a vault at all — and that shared figure is on Kasa
-             Pozisyonu. Here the question is what is where: one of these you open and count, the other
-             you read off a statement, and one figure over both is one no morning count can agree with.
-             Absent for anyone with a store, since an account stands in no branch. -->
+        <!-- Money at the bank, never added to the drawers' above it. The two share one has cost — that
+             is why an account is a vault at all — and that shared figure is on Kasa Pozisyonu. Here the
+             question is what is where: one of these you open and count, the other you read off a
+             statement, and one figure over both is one no morning count can agree with.
+             Absent for anyone with a store, since an account stands in no branch.
+
+             One row per account, not per currency: a statement is per account, so "Türk Lirası
+             ₺13.242,59" over two of them answers a question nobody asked. The drawers keep their
+             currency rows because their unit is the opposite — each çekmece already has a card of its
+             own on Kasam, and an account had none anywhere.
+
+             The whole row is the link. A chevron rather than a coloured name: five accounts in link
+             colour shout over the muted rows above them, and on a phone there is no hover to discover
+             an affordance with. -->
         @if (assets.bank.length > 0) {
           <div class="border-surface flex flex-col gap-1 border-t pt-3">
             <span class="text-muted-color text-sm">
               {{ t('assets.bank') }}<app-explain key="assets.help.bank" />
             </span>
-            @for (row of assets.bank; track row.currency) {
-              <div class="flex items-baseline justify-between gap-3">
-                <span class="text-muted-color text-sm">{{
-                  t('settlementUnit.' + row.currency)
-                }}</span>
-                <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
+            @for (row of assets.bank; track row.vaultId) {
+              <a
+                [routerLink]="['/my-vault', row.vaultId]"
+                class="group flex items-baseline gap-3 py-0.5"
+              >
+                <span class="text-color min-w-0 flex-1 truncate text-sm group-hover:underline">
+                  {{ row.name }}
+                </span>
+                <!-- An account nothing has reached is muted rather than missing: "the money did not
+                     land here" is the answer somebody holding a statement came for, and at a glance
+                     the accounts that hold something are the ones in full contrast. -->
+                <span
+                  class="shrink-0 text-lg font-semibold tabular-nums"
+                  [class]="row.amount === 0 ? 'text-muted-color' : 'text-color'"
+                >
                   {{ row.amount | settlement: row.currency }}
                 </span>
-              </div>
+                <i
+                  class="pi pi-angle-right text-muted-color shrink-0 text-xs"
+                  aria-hidden="true"
+                ></i>
+              </a>
             }
           </div>
         }

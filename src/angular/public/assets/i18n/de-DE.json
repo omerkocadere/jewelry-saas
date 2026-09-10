@@ -280,7 +280,7 @@
   "assets.guide.transitTitle": "Was \"unterwegs\" bedeutet",
   "assets.help.cash.body": "Das Bargeld in Ihren Kassen, eine Zeile je Währung. Nie ins Metall gefaltet und nie über Währungen hinweg — auch Lira und Dollar ergeben keine gemeinsame Zahl.",
   "assets.bank": "Geld auf der Bank",
-  "assets.help.bank.body": "Wo Karten- und Überweisungsgeld liegt. Es teilt sich dieselben Feingold-Kosten mit dem Bargeld in der Kasse — Geld kostet das Geschäft überall dasselbe — steht aber in einer eigenen Zeile, denn das eine zählt man, das andere liest man vom Kontoauszug ab.",
+  "assets.help.bank.body": "Wo Karten- und Überweisungsgeld liegt. Es teilt sich dieselben Feingold-Kosten mit dem Bargeld in der Kasse — Geld kostet das Geschäft überall dasselbe — steht aber in einer eigenen Zeile, denn das eine zählt man, das andere liest man vom Kontoauszug ab. Jedes Konto hat seine eigene Zeile; ein Tippen darauf öffnet dessen Bewegungen. Ein Konto, das noch nichts erreicht hat, bleibt in der Liste — „hier ist nichts angekommen“ ist auch eine Antwort.",
   "assets.help.bank.title": "Geld auf der Bank",
   "assets.help.cash.title": "Bargeld in den Kassen",
   "assets.help.gold.body": "Das Gold in den Kassen plus das Gold in der Ware in den Regalen, in Feingramm. Geld ist nicht darin — Geld ist kein Gold. Silber auch nicht, das hat seine eigene Zeile.",
