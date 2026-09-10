@@ -1740,6 +1740,7 @@
   "sale.cardChargedShort": "Belastet",
   "sale.cardNetToStore": "Laden erhält",
   "sale.cardCommissionTaken": "Anteil der Bank",
+  "sale.chargeCardWith": "Diesen Betrag belasten",
   "sale.chooseTerminalFirst": "Wählen Sie zuerst das Terminal — Laufzeiten und Satz folgen daraus.",
   "sale.commissionBearer.Customer": "Kunde",
   "sale.commissionBearer.Store": "Filiale",

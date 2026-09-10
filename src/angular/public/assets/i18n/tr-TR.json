@@ -1740,6 +1740,7 @@
   "sale.cardChargedShort": "Çekilen",
   "sale.cardNetToStore": "Mağazaya geçecek",
   "sale.cardCommissionTaken": "Bankanın kestiği",
+  "sale.chargeCardWith": "Karta bunu çek",
   "sale.chooseTerminalFirst": "Önce hangi POS’tan geçeceğini seç — taksit ve oran ona göre gelir.",
   "sale.commissionBearer.Customer": "Müşteri",
   "sale.commissionBearer.Store": "Mağaza",

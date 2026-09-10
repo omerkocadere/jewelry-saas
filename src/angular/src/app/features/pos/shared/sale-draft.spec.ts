@@ -1,8 +1,14 @@
-import { TenderKind, ValuableKind, type DisplayCurrency, type VaultSummaryDto } from '@core/api/models';
+import {
+  TenderKind,
+  ValuableKind,
+  type DisplayCurrency,
+  type VaultSummaryDto,
+} from '@core/api/models';
 import { signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 import {
   cardSettlement,
+  lineForCharge,
   lineTotal,
   fineGramsOf,
   monthlyInstalmentOf,
@@ -516,6 +522,58 @@ describe('SaleDraft coalescing', () => {
  * The card commission, which is the one figure at this counter that is said out loud to a customer
  * before it is ever written down. Both numbers are money the shop either collects or does not.
  */
+describe('lineForCharge', () => {
+  // The counter knows what it wants keyed into the terminal — "karta on iki dört altmış yedi çek" —
+  // and the box asks for what settles the fiş instead. On a customer-borne card those are different
+  // numbers, and nobody divides by 0,982 with a customer waiting.
+
+  it('is the charge itself when the shop bears the cut', () => {
+    // Store-borne, the terminal is given the line. There is nothing to work back from.
+    expect(lineForCharge(1000, 2.5, 'Store')).toBe(1000);
+  });
+
+  it('is the charge itself when nothing is being taken', () => {
+    expect(lineForCharge(1000, null, 'Customer')).toBe(1000);
+    expect(lineForCharge(1000, 0, 'Customer')).toBe(1000);
+  });
+
+  it('works back to the line that makes the terminal read exactly this', () => {
+    // ₺12.467 into the terminal at 1,8% leaves the shop ₺12.242,59 — which is what the fiş is
+    // settled by, and the ₺224,41 the customer covers in cash.
+    expect(lineForCharge(12_467, 1.8, 'Customer')).toBe(12_242.59);
+  });
+
+  it('puts the asked-for figure back on the terminal, to the kuruş', () => {
+    // The property that makes the box honest: whatever it writes into the line, the box's own
+    // arithmetic must read back what the seller asked to charge — give or take the one kuruş that
+    // double rounding cannot avoid.
+    for (const charged of [1000, 12_467, 4500.5, 99_999.99]) {
+      for (const rate of [0.5, 1.8, 2.5, 9]) {
+        const line = lineForCharge(charged, rate, 'Customer');
+        const back = cardSettlement(line!, rate, 'Customer')!.charged;
+
+        // Compared in kuruş, which is both the unit the claim is made in and the only way to
+        // state it: a binary difference of 0,010000000000218 is not larger than a kuruş.
+        expect(Math.round(Math.abs(back - charged) * 100)).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('lands a kuruş out where no line reaches the charge at all', () => {
+    // Not a defect and not fixable by nudging: at 0,5% a kuruş of line moves the charge by 1,005
+    // kuruş, so ₺12.466,99 and ₺12.467,01 are consecutive and ₺12.467,00 belongs to no line. The
+    // settlement box prints ₺12.467,01, which is what the terminal will read, so nobody is told a
+    // figure the machine will not produce.
+    const line = lineForCharge(12_467, 0.5, 'Customer');
+
+    expect(cardSettlement(line!, 0.5, 'Customer')?.charged).toBe(12_467.01);
+  });
+
+  it('refuses a rate that leaves nothing to charge', () => {
+    expect(lineForCharge(1000, 100, 'Customer')).toBeNull();
+  });
+});
+
 describe('cardSettlement', () => {
   const RATE = 2.5;
 
@@ -724,10 +782,7 @@ describe('SaleDraft givenAndTaken', () => {
     label: kind,
   });
 
-  const takes = (
-    tenderKind: TenderKind,
-    currency: DisplayCurrency | null = null,
-  ): DraftTender => ({
+  const takes = (tenderKind: TenderKind, currency: DisplayCurrency | null = null): DraftTender => ({
     tenderKind,
     currency,
     purity: tenderKind === 'ScrapGold' || tenderKind === 'GoldBar' ? '22K' : null,

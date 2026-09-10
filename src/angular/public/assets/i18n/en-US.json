@@ -1740,6 +1740,7 @@
   "sale.cardChargedShort": "Charged",
   "sale.cardNetToStore": "Store receives",
   "sale.cardCommissionTaken": "Bank's cut",
+  "sale.chargeCardWith": "Charge the card this",
   "sale.chooseTerminalFirst": "Pick the terminal first — the runs and the rate follow from it.",
   "sale.commissionBearer.Customer": "Customer",
   "sale.commissionBearer.Store": "Store",

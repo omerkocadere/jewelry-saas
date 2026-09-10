@@ -46,6 +46,7 @@ import { Skeleton } from 'primeng/skeleton';
 import {
   allowsInstalments,
   cardSettlement,
+  lineForCharge,
   kindLabelKey,
   lineTotalOf,
   monthlyInstalmentOf,
@@ -190,6 +191,45 @@ export class TenderDialog {
       this.tenderForm.commissionBearer().value(),
     ),
   );
+
+  /**
+   * Setting the terminal's charge to what the fiş still owes, offered when it is not already that.
+   *
+   * <p><b>The counter knows the wrong number.</b> The box asks for the figure that settles the fiş;
+   * the seller knows the one that goes into the terminal — "karta on iki dört altmış yedi çek". On a
+   * customer-borne card those differ by a division nobody performs with a customer waiting, so the
+   * commonest thing a jeweller does with a card was expressible and unreachable: charge the sticker
+   * price and take the bank's cut separately.</p>
+   *
+   * <p>Null the moment the terminal is already being charged what is owed, so the control is never
+   * one that does nothing — the same rule the label price follows on the selling side.</p>
+   */
+  protected readonly chargeAsOwed = computed(() => {
+    const owed = this.suggestedQuantity();
+    const settlement = this.settlement();
+
+    if (owed === null || owed <= 0 || settlement === null || settlement.charged === owed)
+      return null;
+
+    const line = lineForCharge(
+      owed,
+      this.tenderForm.commissionRate().value(),
+      this.tenderForm.commissionBearer().value(),
+    );
+
+    return line === null || line === this.draft().quantity ? null : { owed, line };
+  });
+
+  /**
+   * Writes the line that puts <paramref name="line"/>'s charge on the terminal.
+   *
+   * <p>Dirtied as well as set, so the form counts the figure as one the seller entered — the pairing
+   * every one-tap figure in this feature makes.</p>
+   */
+  protected useChargeAsOwed(line: number): void {
+    this.tenderForm.quantity().value.set(line);
+    this.tenderForm.quantity().markAsDirty();
+  }
 
   /**
    * What each month costs, or null on a single charge.

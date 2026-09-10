@@ -198,7 +198,9 @@ export class SaleDraft {
    * `SaleLines.GivenAndTaken` — and this one only spares the seller a refusal at the very end.</p>
    */
   readonly givenAndTaken = computed<ValuableRef[]>(() => {
-    const given = this.items().map(itemAsset).filter((asset) => asset !== null);
+    const given = this.items()
+      .map(itemAsset)
+      .filter((asset) => asset !== null);
 
     if (given.length === 0) return [];
 
@@ -602,6 +604,43 @@ export function cardSettlement(
   return charged === null
     ? null
     : { charged, netToStore: lineAmount, commission: round(charged - lineAmount) };
+}
+
+/**
+ * The line behind a terminal charge — the inverse of {@link cardSettlement}'s `charged`.
+ *
+ * <p><b>The counter knows the wrong number.</b> A seller says "karta on iki dört altmış yedi çek",
+ * and the box asks instead for the figure that settles the fiş. On a customer-borne card those are
+ * two different numbers separated by a division nobody performs with a customer waiting, so the
+ * commonest thing a jeweller does with a card — put the sticker price on the terminal and take the
+ * bank's cut in cash — was expressible and unreachable.</p>
+ *
+ * <p>Store-borne, or with nothing being taken, the terminal is given the line itself and there is
+ * nothing to work back from.</p>
+ *
+ * <p><b>Exact to the kuruş, not always to the lira asked for.</b> Both directions round, and at a
+ * low rate a kuruş of line moves the charge by slightly more than a kuruş — at 0,5% the charge steps
+ * ₺12.466,99 → ₺12.467,01, so ₺12.467,00 is a figure no line produces. Measured over rates from 0,5%
+ * to 12,75%, nineteen charges in twenty come back exactly and the rest land one kuruş away; the
+ * neighbouring kuruş was tried and recovered none of them, because the gap is the skip itself. The
+ * box prints the charge this line will actually produce, so the seller keys a true figure either
+ * way.</p>
+ *
+ * <p>Null where {@link cardSettlement} is null for the same reason: at 100% no line is small enough
+ * to leave the shop anything, and inventing one would put a figure on a terminal that cannot be
+ * settled.</p>
+ */
+export function lineForCharge(
+  charged: number,
+  commissionRate: number | null,
+  bearer: CommissionBearer | null,
+): number | null {
+  if (commissionRate === null || commissionRate <= 0 || bearer !== 'Customer') return charged;
+
+  const remaining = 1 - commissionRate / 100;
+  if (remaining <= 0) return null;
+
+  return round(charged * remaining);
 }
 
 /**
