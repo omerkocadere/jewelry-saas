@@ -29,6 +29,12 @@ the screens drew, and nothing failed until somebody looked.
 The first two are named on `ICurrentUser` and mirrored on `SessionStore` name for name. The third stays
 a plain role test, because there the question really is whether the person is an admin.
 
+**What is at the bank is gated by the data, not by a fourth question.** A bank account is a vault with
+no store, so every narrowing written as `StoreId == mine` drops it and `VaultUser` never names one —
+which leaves it visible to exactly the people who have no store, meaning admins. Naming an account as
+where a card settles is a different act and stays open to every tenant role: the seller picks the
+terminal, and picking one tells them nothing about what is in it.
+
 **`CanSeeProductCost` is wider than the admins, and has to be.** A stock officer *types* the
 workmanship and the margin in when they add a piece. Gating it on `IsAnyAdmin` hid nothing from them
 and wiped both fields on their next save, because the edit form loads what it will save.

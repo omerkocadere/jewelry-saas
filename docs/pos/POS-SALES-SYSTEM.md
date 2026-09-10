@@ -102,11 +102,22 @@ register chosen on a fiş that settles to zero.
 `TenderKind` is the instrument the seller pressed; the `ValuableRef` columns are what it is made of.
 They are not the same question, and the difference is load-bearing.
 
-**A card or a transfer writes no `VaultMovement`.** The money is real and it is at the bank, not in the
-çekmece. Booking it as drawer cash would inflate the expected morning count by exactly the card total,
-and every count from then on comes up short with nothing to point at. `TenderKindExtensions.MovesTheDrawer`
-is the rule, and because those totals sit in no drawer they exist only as aggregates over the documents
-— which is why `SaleDocuments` carries an index on `(VaultId, OccurredAt)`.
+**A card or a transfer lands in the account it names, never in the çekmece.** Booking either as drawer
+cash would inflate the expected morning count by exactly the card total.
+`TenderKindExtensions.SettlesAtABank` is the rule, and the posting loop reads it as
+`SettlementVaultId ?? request.VaultId`.
+
+**The account is a `Vault`, so that money is a holding like any other** — same seal, same balance, same
+tenant-wide carrying cost as the till's lira. It reached no ledger at all until it was, which meant a
+shop taking half its turnover on card priced every payout against the average of the çekmece alone. The
+per-instrument totals still come off the documents rather than off those balances: a balance answers
+what is held, and the takings question is what came in today, per fiş — which is why `SaleDocuments`
+carries an index on `(VaultId, OccurredAt)`.
+
+**The quantity posted is `SettledQuantity`, not `Quantity`.** A money tender's quantity is the goods
+figure the seller typed; on a store-borne card the bank deposits less than that by its cut. Posting the
+typed figure grows the balance by money that never arrived *and* books those lira at the cost of the
+smaller sum, quietly improving the average every payout is measured against.
 
 **Two queries produce them, and both fold through `TenderBreakdown`.** `GetSalesSummaryQuery` answers
 for a period and one drawer; `GetVaultRailTakingsQuery` answers today for every drawer at once, so the
@@ -131,10 +142,11 @@ used to span every document while the money did not, so a row's two numbers coul
 different sets of fişler with nothing saying so. `OtherCurrencyDocumentCount` is the remainder the
 screen states instead.
 
-**Both of them name the account instead.** `RequiresBankAccount` covers card as well as havale — the
-exact complement of `MovesTheDrawer`, because money either arrives over the counter or it arrives at a
-bank. Without it a day's POS takings could not be tied to the statement that pays for them, and the
-counter had no way to know which terminal's commission sheet to read.
+**Both of them name the account instead.** `SettlesAtABank` covers card as well as havale. Without it
+a day's POS takings could not be tied to the statement that pays for them, and the counter had no way
+to know which terminal's commission sheet to read. Its twin `MovesTheDrawer` is gone: it asked whether
+the morning count finds the money, every caller was asking whether it touches a holding the shop
+measures, and the two agreed only while an account had no balance.
 
 **There is no `CurrentAccount` tender.** What the customer still owes is the residual, computed. A line
 for it would let one document state the same debt twice and still balance.
@@ -277,8 +289,8 @@ which is why `ValuablePicker`'s `stock` is optional and the tender dialog passes
 1. The document is saved first — its id is what every movement and ledger entry points back at.
 2. Each **valuable** item → `VaultMovement` (`SaleItemOut`). Each **product** item → `Product.State =
    Sold` plus the `Sold*` fields.
-3. Each tender that `MovesTheDrawer` → `VaultMovement` (`SaleTender`) and its balance row, stamped
-   with what it was worth in has — see `docs/pos/VAULT-CASH-SYSTEM.md`.
+3. **Every** tender → `VaultMovement` (`SaleTender`) into `SettlementVaultId ?? VaultId`, and its
+   balance row, stamped with what it was worth in has — see `docs/pos/VAULT-CASH-SYSTEM.md`.
 4. A non-zero residual → `CurrentAccountEntry` (`Sale` when positive, `Purchase` when negative) and its
    balance row, **in the register the seller chose** — see below.
 
@@ -461,8 +473,14 @@ a second line for the same product is the same ring sold twice and is refused.
 
 ## Things that will bite
 
-- **A card total that appears in a drawer.** If `MovesTheDrawer` ever returns true for `CreditCard` or
-  `BankTransfer`, every morning count from that day forward is short and nothing on screen says why.
+- **A card total that appears in a drawer.** If `SettlesAtABank` ever returns false for `CreditCard` or
+  `BankTransfer`, the money lands in the çekmece and every morning count from that day forward is short
+  with nothing on screen to say why.
+- **A fiş that gives money and takes it back.** `SaleLines.GivenAndTaken` refuses the same valuable on
+  both sides, and counts **every** tender — a card is the same `CASH:TRY` as a banknote and shares one
+  carrying cost with it, so cash out against a card in leaves the shop holding what it held and books
+  earnings for it. Two tenders never collide with each other: the intersection runs between what the
+  document gives and what it takes, so a ring paid half in notes and half on a card is untouched.
 - **Reversing by writing the opposite document type** instead of `Reversal`. It balances, and it
   doubles the day's outgoing metal.
 - **`VaultPosting` consulting the database before `Local`.** One fiş can carry two lira tenders; a
