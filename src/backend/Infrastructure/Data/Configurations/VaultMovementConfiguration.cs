@@ -71,23 +71,40 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
             })
             .IncludeProperties(m => m.Quantity);
 
-        // A movement priced in money must carry what that money was worth in has. The rate it happened
-        // at is the one figure on the row that nothing can work out again afterwards, so a row written
-        // without it has lost it for good — which is why VaultPosting refuses one, and why the table
-        // refuses it too: an application is not the only thing that ever writes to a database.
+        // Two rules with one subject: a movement answers for the metal it moved. Both are kept by the
+        // server already — the table keeps them too because an application is not the only thing that
+        // ever writes to a database.
         //
-        // Silence is not the same as absence, and the first clause is what keeps them apart. A movement
-        // with no ValuationCurrency was never priced in money at all — an opening balance declares what
-        // is in the drawer, it does not buy it — and demanding a figure there would mean inventing
-        // money for a movement that involved none. What this forbids is a movement that HAD a price and
-        // lost what it was worth.
+        // ValuedWhenPriced: a movement priced in money must carry what that money was worth in has. The
+        // rate it happened at is the one figure on the row that nothing can work out again afterwards,
+        // so a row written without it has lost it for good. Silence is not absence, and the first
+        // clause keeps them apart — a movement with no ValuationCurrency agreed no price at all, and
+        // demanding a figure there would invent money for a movement that involved none. What this
+        // forbids is a movement that HAD a price and lost what it was worth.
         //
-        // Nothing in the expression is typed out: the column names come from the properties and the
-        // exempt values from the enum, so renaming or renumbering either moves this with it. A
+        // CostedWhenArriving: anything the drawer takes in must say what it cost. This is the more
+        // expensive of the two to get wrong. An unpriced arrival does not merely lose its own figure —
+        // it makes that valuable's whole average unanswerable, so every later departure of it goes
+        // uncosted until somebody declares a new basis. Eight rows here were written that shape before
+        // the validator refused it, and fişes a week later still printed a blank where a profit
+        // belonged; see HandPostedArrivalTests.
+        //
+        // Direction is read off the sign rather than a second list of types, which is the convention
+        // VaultMovementType already states: positive means the drawer holds more.
+        //
+        // Neither can be a NOT NULL column. A transfer leg and a reversal genuinely carry no figure of
+        // their own, and a zero standing in for the silence would say the metal was acquired for
+        // nothing — which becomes invented profit the moment it leaves; see
+        // VaultPositionMath.CarryingUnitCost.
+        //
+        // Nothing in either expression is typed out: the column names come from the properties and the
+        // exempt values from the enum, so renaming or renumbering either moves both with it. A
         // hand-written "IN (4, 5, 10)" is a second copy of the enum that no build ever checks.
         builder.ToTable(t =>
-            t.HasCheckConstraint("CK_VaultMovements_ValuedWhenPriced", ValuedWhenPriced)
-        );
+        {
+            t.HasCheckConstraint("CK_VaultMovements_ValuedWhenPriced", ValuedWhenPriced);
+            t.HasCheckConstraint("CK_VaultMovements_CostedWhenArriving", CostedWhenArriving);
+        });
 
         builder
             .HasOne<Vault>()
@@ -99,7 +116,7 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
     }
 
     /// <summary>
-    /// The movement types this seal cannot be demanded of, and why each one is here.
+    /// The movement types neither seal can be demanded of, and why each one is here.
     /// </summary>
     /// <remarks>
     /// A transfer moves metal between the shop's own drawers and changes no cost, so
@@ -117,8 +134,22 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
         VaultMovementType.Reversal,
     ];
 
+    /// <summary>A movement that had a price must carry what that price was worth in has.</summary>
     private static string ValuedWhenPriced =>
         $"[{nameof(VaultMovement.ValuationCurrency)}] IS NULL "
         + $"OR [{nameof(VaultMovement.PureGoldValue)}] IS NOT NULL "
-        + $"OR [{nameof(VaultMovement.MovementType)}] IN ({string.Join(", ", SealExempt.Select(type => (int)type))})";
+        + $"OR {ExemptByType}";
+
+    /// <summary>Anything the drawer takes in must say what it cost.</summary>
+    private static string CostedWhenArriving =>
+        $"[{nameof(VaultMovement.Quantity)}] <= 0 "
+        + $"OR [{nameof(VaultMovement.CostBasisPureGold)}] IS NOT NULL "
+        + $"OR {ExemptByType}";
+
+    /// <summary>
+    /// The exemption, spelled once. Two copies would let one constraint keep exempting a type the
+    /// other had stopped.
+    /// </summary>
+    private static string ExemptByType =>
+        $"[{nameof(VaultMovement.MovementType)}] IN ({string.Join(", ", SealExempt.Select(type => (int)type))})";
 }
