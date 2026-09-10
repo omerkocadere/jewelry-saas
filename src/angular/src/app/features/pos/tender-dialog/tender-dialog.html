@@ -57,7 +57,15 @@
           <p-message severity="warn">{{ t('sale.noTerminalForCard') }}</p-message>
         }
         @case ('chooseTerminal') {
-          <p-message severity="secondary">{{ t('sale.chooseTerminalFirst') }}</p-message>
+          <!-- Plain text, not a `p-message`. This is an instruction that is simply true or false, and
+               `p-message` animates its own exit: the switch drops the arm the instant a terminal is
+               named, but the box stays on for its fade, so "pick the terminal first" sat for about a
+               fifth of a second beside the runs and the rate it had just said would follow. The
+               dialog already fought this once on the closing path — that is why `cardStage` is only
+               ever `loading` while shut. A notification component is the wrong shape for a standing
+               instruction; text has no exit to animate. The `noTerminal` arm keeps its box: that one
+               is a warning the seller has to notice, and it is never followed by anything. -->
+          <p class="text-muted-color text-sm">{{ t('sale.chooseTerminalFirst') }}</p>
         }
         @case ('terms') {
           <div class="flex flex-col gap-4">
