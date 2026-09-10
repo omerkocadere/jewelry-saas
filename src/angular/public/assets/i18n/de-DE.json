@@ -1830,6 +1830,7 @@
   "sale.movementCodeLabel.transferIn": "Banküberweisung",
   "sale.movements": "Bewegungen",
   "sale.netAfterCommission": "Nach Provision",
+  "sale.netGivenAndTaken": "Auf eine Zeile verrechnen",
   "sale.noCustomerMatch": "Kein Kunde gefunden",
   "sale.openBalance": "Offener Saldo",
   "sale.noMovementsOnSide": "Auf dieser Seite nichts",

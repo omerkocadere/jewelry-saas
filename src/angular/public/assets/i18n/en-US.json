@@ -1830,6 +1830,7 @@
   "sale.movementCodeLabel.transferIn": "Bank transfer",
   "sale.movements": "Movements",
   "sale.netAfterCommission": "After commission",
+  "sale.netGivenAndTaken": "Net down to one line",
   "sale.noCustomerMatch": "No customer found",
   "sale.openBalance": "Open balance",
   "sale.noMovementsOnSide": "Nothing on this side",

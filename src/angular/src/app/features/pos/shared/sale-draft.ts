@@ -223,6 +223,114 @@ export class SaleDraft {
     return clashing;
   });
 
+  /**
+   * Whether {@link netGivenAndTaken} can settle every collision exactly.
+   *
+   * <p>False wherever netting would have to invent a figure the seller never typed, which is the bar
+   * {@link coalesce} already holds itself to. Three things fail it, each for its own reason. A
+   * <b>payment rail</b> on the takings side: a slip has a counterpart the shop does not own — a line
+   * on the bank's own statement — and only the person at the counter knows whether one was run, so a
+   * button must never make it disappear. <b>The same valuable on two rows of one side</b>: nothing
+   * says which of them the netting comes off. A <b>lot price on the row that would survive</b>: a lot
+   * price is the line's total rather than a rate, so it does not shrink when its quantity does.</p>
+   *
+   * <p>The refusal stands in all three, and the seller writes the difference themselves.</p>
+   */
+  readonly canNet = computed(() => this.netPairs() !== null);
+
+  /**
+   * The one row on each side behind every collision, by index — or null while any of them cannot be
+   * netted exactly.
+   *
+   * <p>Computed rather than worked out inside {@link netGivenAndTaken}, so what enables the button and
+   * what the button does are one decision read twice. A screen that offers a fold and then declines to
+   * perform it is the shape this avoids.</p>
+   */
+  private readonly netPairs = computed<readonly NetPair[] | null>(() => {
+    const clashing = this.givenAndTaken();
+
+    if (clashing.length === 0) return null;
+
+    const items = this.items();
+    const tenders = this.tenders();
+    const pairs: NetPair[] = [];
+
+    for (const asset of clashing) {
+      const given = indicesOf(items, (line) => {
+        const carried = itemAsset(line);
+
+        return carried !== null && isSameValuable(carried, asset);
+      });
+      const taken = indicesOf(tenders, (line) => isSameValuable(tenderAsset(line), asset));
+
+      if (given.length !== 1 || taken.length !== 1) return null;
+
+      const item = items[given[0]];
+      const tender = tenders[taken[0]];
+
+      if (!foldableTender(tender)) return null;
+
+      // Only the row that survives has to price per unit. The one that goes away entirely takes its
+      // own basis with it, so a lot there costs nothing.
+      const survivor =
+        item.quantity > tender.quantity ? item : tender.quantity > item.quantity ? tender : null;
+
+      if (survivor !== null && survivor.basis !== 'PerUnit') return null;
+
+      pairs.push({ item: given[0], tender: taken[0] });
+    }
+
+    return pairs;
+  });
+
+  /**
+   * Rewrites each collision as the one line the counter actually handed over.
+   *
+   * <p>₺1.500 counted out against ₺1.000 taken back is a payment of ₺500: the smaller row goes, the
+   * larger keeps the difference, and an equal pair leaves nothing behind because nothing moved. Only
+   * the quantity changes, and it is the figure both rows are already denominated in — the money on a
+   * par line, the substance on any other — so nothing here is converted.</p>
+   *
+   * <p>Does nothing while {@link canNet} is false. Both baskets are rewritten in one pass rather than
+   * through {@link removeItem} and {@link updateTender}: every index in the plan is an index into the
+   * basket as it stands, and removing one row would move the rest out from under the others.</p>
+   */
+  netGivenAndTaken(): void {
+    const pairs = this.netPairs();
+
+    if (pairs === null) return;
+
+    const items = [...this.items()];
+    const tenders = [...this.tenders()];
+    const droppedItems = new Set<number>();
+    const droppedTenders = new Set<number>();
+
+    for (const pair of pairs) {
+      const item = items[pair.item];
+      const tender = tenders[pair.tender];
+      const net = round(item.quantity - tender.quantity);
+
+      if (net > 0) {
+        items[pair.item] = { ...item, quantity: net };
+        droppedTenders.add(pair.tender);
+      } else if (net < 0) {
+        tenders[pair.tender] = { ...tender, quantity: -net };
+        droppedItems.add(pair.item);
+      } else {
+        droppedItems.add(pair.item);
+        droppedTenders.add(pair.tender);
+      }
+    }
+
+    this.items.set(coalesce(items.filter((_, index) => !droppedItems.has(index))));
+    this.tenders.set(
+      coalesce(
+        tenders.filter((_, index) => !droppedTenders.has(index)),
+        foldableTender,
+      ),
+    );
+  }
+
   addItem(item: DraftItem): void {
     this.items.update((lines) => coalesce([...lines, item]));
   }
@@ -273,6 +381,17 @@ export class SaleDraft {
     this.items.set([]);
     this.tenders.set([]);
   }
+}
+
+/** One collision, as the single row on each side that carries it. */
+interface NetPair {
+  readonly item: number;
+  readonly tender: number;
+}
+
+/** Every index whose row answers the predicate. */
+function indicesOf<T>(lines: readonly T[], matches: (line: T) => boolean): number[] {
+  return lines.flatMap((line, index) => (matches(line) ? [index] : []));
 }
 
 /**
@@ -452,8 +571,8 @@ export function tenderSettles(line: DraftTender): number {
   const amount = lineTotal(line);
 
   return (
-    cardSettlement(amount, line.commissionRate ?? null, line.commissionBearer ?? null)?.netToStore ??
-    amount
+    cardSettlement(amount, line.commissionRate ?? null, line.commissionBearer ?? null)
+      ?.netToStore ?? amount
   );
 }
 

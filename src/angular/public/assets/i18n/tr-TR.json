@@ -1830,6 +1830,7 @@
   "sale.movementCodeLabel.transferIn": "Banka havalesi",
   "sale.movements": "İşlem hareketleri",
   "sale.netAfterCommission": "Komisyon sonrası",
+  "sale.netGivenAndTaken": "Farkı tek satıra indir",
   "sale.noCustomerMatch": "Müşteri bulunamadı",
   "sale.openBalance": "Açık bakiye",
   "sale.noMovementsOnSide": "Bu tarafta hareket yok",

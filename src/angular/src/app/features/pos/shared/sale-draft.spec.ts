@@ -788,15 +788,18 @@ describe('SaleDraft givenAndTaken', () => {
    * are one position with one carrying cost — so cash out against a card in is the same wash as cash
    * out against cash in, and is refused as one.
    */
-  it.each(['CreditCard', 'BankTransfer'] as const)('catches a %s tender against cash paid out', (rail) => {
-    const basket = draft();
-    basket.addItem(gives('Cash', 'TRY'));
-    basket.addTender(takes(rail, 'TRY'));
+  it.each(['CreditCard', 'BankTransfer'] as const)(
+    'catches a %s tender against cash paid out',
+    (rail) => {
+      const basket = draft();
+      basket.addItem(gives('Cash', 'TRY'));
+      basket.addTender(takes(rail, 'TRY'));
 
-    expect(basket.givenAndTaken()).toEqual([
-      { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null },
-    ]);
-  });
+      expect(basket.givenAndTaken()).toEqual([
+        { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null },
+      ]);
+    },
+  );
 
   /**
    * The guard against over-correcting. Two ways of taking the same money sit on the same side of the
@@ -823,5 +826,147 @@ describe('SaleDraft givenAndTaken', () => {
 
   it('has nothing to find in an empty basket', () => {
     expect(draft().givenAndTaken()).toEqual([]);
+  });
+});
+
+/**
+ * What the refusal above is asking for, done by the counter instead of typed by it.
+ *
+ * <p>The commonest collision is change: ₺1.500 counted out against ₺1.000 taken back is one payment
+ * of ₺500, and the seller was being told to work that out on paper. Netting is exact where the two
+ * rows are the same substance at the same rate — no figure is invented, only two rows become one.</p>
+ *
+ * <p>Where it would have to invent one, the button is not offered and the refusal stands: a card slip
+ * is a line on the bank's own statement, a lot price does not shrink with its quantity, and two rows
+ * of the same money on one side leave no answer to which of them the netting comes off.</p>
+ */
+describe('SaleDraft netGivenAndTaken', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+
+  /** Money in the fiş's own currency: the quantity *is* the money and the rate is 1. */
+  const paysOut = (amount: number, basis: 'PerUnit' | 'Lot' = 'PerUnit'): DraftItem => ({
+    productId: null,
+    kind: 'Cash',
+    currency: 'TRY',
+    purity: null,
+    goldCoinId: null,
+    quantity: amount,
+    basis,
+    price: basis === 'Lot' ? amount : 1,
+    labelPrice: null,
+    description: null,
+    label: 'Nakit',
+  });
+
+  const takesIn = (amount: number, tenderKind: TenderKind = 'Cash'): DraftTender => ({
+    tenderKind,
+    currency: 'TRY',
+    purity: null,
+    goldCoinId: null,
+    quantity: amount,
+    basis: 'PerUnit',
+    price: 1,
+    instalments: null,
+    commissionRate: null,
+    commissionBearer: null,
+    settlementVaultId: null,
+    bankAccountLabel: null,
+    description: null,
+    label: 'Nakit',
+  });
+
+  /** ⭐ Change: the counter handed over ₺500 and wrote it as ₺1.500 out and ₺1.000 back. */
+  it('leaves the one line the counter actually handed over', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_500));
+    basket.addTender(takesIn(1_000));
+
+    expect(basket.canNet()).toBe(true);
+    basket.netGivenAndTaken();
+
+    expect(basket.items()).toHaveLength(1);
+    expect(basket.items()[0].quantity).toBe(500);
+    expect(basket.tenders()).toEqual([]);
+    expect(basket.givenAndTaken()).toEqual([]);
+  });
+
+  /** The other direction: more came in than went out, so the takings row is what survives. */
+  it('leaves the takings row when the money came in', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_000));
+    basket.addTender(takesIn(1_500));
+
+    basket.netGivenAndTaken();
+
+    expect(basket.items()).toEqual([]);
+    expect(basket.tenders()).toHaveLength(1);
+    expect(basket.tenders()[0].quantity).toBe(500);
+  });
+
+  /** Nothing moved at all, so nothing is left to write. */
+  it('drops both rows when the two sides are equal', () => {
+    const basket = draft();
+    basket.addItem(paysOut(5_000));
+    basket.addTender(takesIn(5_000));
+
+    basket.netGivenAndTaken();
+
+    expect(basket.items()).toEqual([]);
+    expect(basket.tenders()).toEqual([]);
+  });
+
+  /**
+   * A card slip and a wire each have a counterpart the shop does not own — a line on the bank's own
+   * statement. `foldableTender` refuses to fold two of them into one for that reason, and a button
+   * that made one disappear against cash would be the same lie told louder. Only the seller knows
+   * whether a slip exists, so the refusal stands and they fix it themselves.
+   */
+  it.each<TenderKind>(['CreditCard', 'BankTransfer'])('leaves a %s slip alone', (rail) => {
+    const basket = draft();
+    basket.addItem(paysOut(1_500));
+    basket.addTender(takesIn(1_000, rail));
+
+    expect(basket.givenAndTaken()).toHaveLength(1);
+    expect(basket.canNet()).toBe(false);
+  });
+
+  /** Two rows of the same money on one side leave no answer to which one shrinks. */
+  it('refuses when one side carries the money twice', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_000));
+    basket.addItem({ ...paysOut(500), description: 'ayrı' });
+    basket.addTender(takesIn(1_200));
+
+    expect(basket.items()).toHaveLength(2);
+    expect(basket.canNet()).toBe(false);
+  });
+
+  /** A lot price is the line's total, not a rate — it does not shrink when the quantity does. */
+  it('refuses when the row that would survive is priced as a lot', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_500, 'Lot'));
+    basket.addTender(takesIn(1_000));
+
+    expect(basket.canNet()).toBe(false);
+  });
+
+  /** The row that goes away entirely may be priced however it likes — nothing of it survives. */
+  it('nets against a lot row that does not survive', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_000, 'Lot'));
+    basket.addTender(takesIn(1_500));
+
+    expect(basket.canNet()).toBe(true);
+    basket.netGivenAndTaken();
+
+    expect(basket.items()).toEqual([]);
+    expect(basket.tenders()[0].quantity).toBe(500);
+  });
+
+  it('has nothing to net while nothing collides', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_000));
+
+    expect(basket.canNet()).toBe(false);
   });
 });
