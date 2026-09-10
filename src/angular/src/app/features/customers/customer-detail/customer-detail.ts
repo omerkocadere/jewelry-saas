@@ -10,7 +10,7 @@ import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { balanceToneClass, FineGramPipe, SettlementPipe } from '@shared/money';
 import { PhonePipe } from '@shared/phone';
-import { LoadError, StatCard, StatIcon, whatsappUrl } from '@shared/ui';
+import { LoadError, PageHeader, StatCard, StatIcon, whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Skeleton } from 'primeng/skeleton';
@@ -38,6 +38,7 @@ type DetailTab = 'notes' | 'entries' | 'crm';
 @Component({
   selector: 'app-customer-detail',
   imports: [
+    PageHeader,
     ButtonDirective,
     Card,
     CollectionDialog,

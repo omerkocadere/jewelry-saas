@@ -1,5 +1,10 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header [title]="vault()?.name ?? t('vault.movements')" [subtitle]="subtitle()">
+  <app-page-header
+    [title]="vault()?.name ?? t('vault.movements')"
+    [subtitle]="subtitle()"
+    [backTo]="backTo()"
+    preferHistory
+  >
     <ng-template #actions>
       <app-guide-drawer
         key="vaultMovements.guide"

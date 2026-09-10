@@ -1,15 +1,11 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <!-- The arrow is the header's, not an action. The right-hand row answers "what can I do to this
+       thing", and leaving is not one of those — see `PageHeader.backTo`. -->
   <app-page-header
     [title]="t('inventory.report.title')"
     [subtitle]="t('inventory.report.subtitle')"
-  >
-    <ng-template #actions>
-      <button pButton severity="secondary" routerLink="/inventory">
-        <i class="pi pi-arrow-left"></i>
-        {{ t('inventory.report.back') }}
-      </button>
-    </ng-template>
-  </app-page-header>
+    backTo="/inventory"
+  />
 
   <!-- Loading -->
   @if (isLoading()) {

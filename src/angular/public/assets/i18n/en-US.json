@@ -549,6 +549,7 @@
   "customer.daysUntil": "{{count}} days to go",
   "customer.deleteConfirm": "{{name}} will be deleted. Their account must be settled.",
   "customer.deleteSuccess": "Customer deleted.",
+  "customer.detailTitle": "Customer Card",
   "customer.documentCount": "Documents",
   "customer.email": "Email",
   "customer.empty": "No customers yet.",

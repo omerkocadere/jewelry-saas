@@ -146,6 +146,18 @@ export class VaultMovements {
   protected readonly vault = valueOr(this.vaultResource, null);
 
   /**
+   * Where the back arrow lands when there is no history to step through.
+   *
+   * <p>Read off the kind rather than fixed, because this screen has two parents: a drawer is opened
+   * from Kasam, an account from Banka Hesapları, and a fixed link strands whoever came from the other
+   * one. `preferHistory` on the header means this is only ever the fallback — the deep link, the
+   * refresh, the tab opened from a message.</p>
+   */
+  protected readonly backTo = computed(() =>
+    this.vault()?.kind === 'Bank' ? '/bank/accounts' : '/my-vault',
+  );
+
+  /**
    * Where this vault stands, then what the page shows — "Avcılar · Hareketler".
    *
    * <p><b>A bank account stands in no branch</b>, so its `storeName` is null, and the header

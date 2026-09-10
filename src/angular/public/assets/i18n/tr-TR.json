@@ -549,6 +549,7 @@
   "customer.daysUntil": "{{count}} gün kaldı",
   "customer.deleteConfirm": "{{name}} silinecek. Cari hesabı kapalı olmalı.",
   "customer.deleteSuccess": "Müşteri silindi.",
+  "customer.detailTitle": "Müşteri Kartı",
   "customer.documentCount": "Fiş Adedi",
   "customer.email": "E-posta",
   "customer.empty": "Henüz müşteri yok.",

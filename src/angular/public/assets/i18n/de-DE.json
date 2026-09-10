@@ -549,6 +549,7 @@
   "customer.daysUntil": "noch {{count}} Tage",
   "customer.deleteConfirm": "{{name}} wird gelöscht. Das Konto muss ausgeglichen sein.",
   "customer.deleteSuccess": "Kunde gelöscht.",
+  "customer.detailTitle": "Kundenkarte",
   "customer.documentCount": "Belege",
   "customer.email": "E-Mail",
   "customer.empty": "Noch keine Kunden.",
