@@ -1,6 +1,6 @@
 # Valuables & Valuation
 
-**Last Updated**: August 24, 2026
+**Last Updated**: September 11, 2026
 
 The shared vocabulary for the unbarcoded valuables a jeweler's counter trades in — cash, minted coins
 (sarrafiye), scrap (hurda) and bullion — and the arithmetic that turns a quantity of one into money
@@ -599,10 +599,16 @@ second, narrower mirror with the same failure mode: `shared/valuables/valuable.t
 never gets offered, and one missing from the service throws `UnreachableException` only when a stale
 row or a direct API call reaches it.
 
-Both mirrors are now pinned. `Tests/TestSupport/FinenessChains.cs` walks the EF expression tree,
-lifts each `Purity == Karat.X ? …` chain out of it, compiles it to a `Karat? → decimal`, and
-evaluates it for every enum member. Evaluating the surrounding projection is not an option — it reads
-navigations and calls `EF.Functions.DateDiffDay`, neither of which runs client-side.
+Both mirrors are pinned, each side of the wire by its own test. `Tests/TestSupport/FinenessChains.cs`
+walks the EF expression tree, lifts each `Purity == Karat.X ? …` chain out of it, compiles it to a
+`Karat? → decimal`, and evaluates it for every enum member — sites 2 and 3. Evaluating the
+surrounding projection is not an option: it reads navigations and calls `EF.Functions.DateDiffDay`,
+neither of which runs client-side.
+
+`Tests/Products/HallmarkTableSeamTests.cs` holds the client's copies to the same table by reading its
+source — site 5's coefficients, and `valuable.ts`'s `GOLD_BAR_KARATS` and `SILVER_BAR_KARATS` against
+the domain sets they restate. The client's list is matched on the **wire** spelling
+(`JsonStringEnumMemberNameAttribute`), not the enum member name.
 
 `PriceSortExpression` was extracted from the handler body to make site 3 reachable at all. It is
 `internal static` for the same reason `GetSalesReportQueryHandler.Measure` is.
