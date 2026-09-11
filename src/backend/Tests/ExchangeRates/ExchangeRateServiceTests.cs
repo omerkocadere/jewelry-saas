@@ -59,7 +59,27 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         var store = new RateStore(db, new FixedTimeProvider(Now));
         var options = new FixedOptionsSnapshot<ExchangeRateOptions>(new ExchangeRateOptions());
 
-        return new ExchangeRateService(store, db, options, CreateHybridCache());
+        return new ExchangeRateService(new OneStoreScopeFactory(store), db, options, CreateHybridCache());
+    }
+
+    /// <summary>
+    /// Hands the seeded <see cref="RateStore"/> to the cache factory, which resolves one per load.
+    /// </summary>
+    /// <remarks>
+    /// The service takes a scope factory rather than a store because a HybridCache load outlives the
+    /// request that started it — see <c>ExchangeRateService.LoadAsync</c>. A test has one store and
+    /// one context, so every "scope" here is the same thing; hand-written rather than a container,
+    /// so it cannot quietly resolve anything the production factory does not ask for.
+    /// </remarks>
+    private sealed class OneStoreScopeFactory(RateStore store) : IServiceScopeFactory, IServiceScope, IServiceProvider
+    {
+        public IServiceScope CreateScope() => this;
+
+        public IServiceProvider ServiceProvider => this;
+
+        public object? GetService(Type serviceType) => serviceType == typeof(RateStore) ? store : null;
+
+        public void Dispose() { }
     }
 
     // A throwaway in-process HybridCache, unconnected to any other test's — CodeFor's tests never

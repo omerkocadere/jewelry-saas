@@ -4,6 +4,7 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 
@@ -20,7 +21,8 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// <para><b>This class decides nothing.</b> Which instrument answers a question is
 /// <see cref="RatePairs"/>; whether a reading can be trusted is <see cref="RateVerdict"/>; which
 /// provider to trade on is <see cref="PairSnapshot"/>; how to read a windowed, cached snapshot of the
-/// table is <see cref="RateStore"/>. Each of those is pure or single-purpose and tested on its own.
+/// table is <see cref="RateStore"/> — resolved per load from a scope of its own, for the reason
+/// <see cref="LoadAsync"/> gives. Each of those is pure or single-purpose and tested on its own.
 /// What is left here — and all that should be — is caching and composition.</para>
 ///
 /// <para>The one exception is <see cref="GetLastKnownMetalGramRateAsync"/>: a single row read
@@ -28,7 +30,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// is to ignore the freshness cutoff <see cref="RateStore"/> exists to apply.</para>
 /// </remarks>
 public sealed class ExchangeRateService(
-    RateStore store,
+    IServiceScopeFactory scopeFactory,
     IApplicationDbContext dbContext,
     IOptionsSnapshot<ExchangeRateOptions> options,
     HybridCache hybridCache
@@ -234,8 +236,16 @@ public sealed class ExchangeRateService(
     /// The snapshot, from the request memo, the process-wide cache, or the database, in that order.
     /// </summary>
     /// <remarks>
-    /// <c>HybridCache</c> also collapses a stampede: on a cold cache one request loads and the rest
-    /// wait on it rather than each opening its own query.
+    /// <para><c>HybridCache</c> also collapses a stampede: on a cold cache one request loads and the
+    /// rest wait on it rather than each opening its own query.</para>
+    ///
+    /// <para><b>The factory opens its own scope, and that is what stampede protection costs.</b> The
+    /// shared operation outlives whichever caller happened to start it — the token it receives is
+    /// cancelled only when <i>every</i> waiter has given up — so a <see cref="RateStore"/> captured
+    /// from this request's scope can be asked to read through a <c>DbContext</c> that request has
+    /// already disposed. One client disconnecting would then fail the load for everybody still
+    /// waiting on it, surfacing as every instrument reading Unavailable: a dead feed, from a healthy
+    /// one. A scope of its own lives exactly as long as the load and belongs to no request.</para>
     /// </remarks>
     private async Task<FrozenDictionary<string, StoredRate>> LoadAsync(CancellationToken cancellationToken)
     {
@@ -248,11 +258,15 @@ public sealed class ExchangeRateService(
 
         var loaded = await hybridCache.GetOrCreateAsync(
             SnapshotCacheKey,
-            (Store: store, settings.MaxRateAgeMinutes, settings.SnapshotRowsPerPair),
-            static (state, ct) =>
-                new ValueTask<Dictionary<string, StoredRate>>(
-                    state.Store.LoadAsync(state.MaxRateAgeMinutes, state.SnapshotRowsPerPair, ct)
-                ),
+            (Scopes: scopeFactory, settings.MaxRateAgeMinutes, settings.SnapshotRowsPerPair),
+            static async (state, ct) =>
+            {
+                await using var scope = state.Scopes.CreateAsyncScope();
+
+                return await scope
+                    .ServiceProvider.GetRequiredService<RateStore>()
+                    .LoadAsync(state.MaxRateAgeMinutes, state.SnapshotRowsPerPair, ct);
+            },
             new HybridCacheEntryOptions { Expiration = TimeSpan.FromSeconds(settings.SnapshotCacheTtlSeconds) },
             cancellationToken: cancellationToken
         );
