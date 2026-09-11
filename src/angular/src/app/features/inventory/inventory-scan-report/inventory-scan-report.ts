@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { InventoryStocksService } from '@core/api/inventory-stocks/inventory-stocks.service';
 import { InventoryScanProductType } from '@core/api/models';
 import type {
@@ -72,7 +72,6 @@ type ScanBucket = PurityBreakdownDto | CategoryBreakdownDto;
   imports: [
     DatePipe,
     GramPipe,
-    RouterLink,
     EmptyState,
     PageHeader,
     InventorySummaryCard,

@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { CustomersService } from '@core/api/customers/customers.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
@@ -50,7 +50,6 @@ type DetailTab = 'notes' | 'entries' | 'crm';
     FineGramPipe,
     LoadError,
     PhonePipe,
-    RouterLink,
     SettlementPipe,
     Skeleton,
     StatCard,
