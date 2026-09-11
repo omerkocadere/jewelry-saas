@@ -56,8 +56,10 @@ it up — and has never been the right test for money.
 **A partial redaction is no redaction.** A field is confidential if the cost can be rebuilt from it.
 `(Workmanship + Fineness) × NetWeight` *is* the cost, and the product screen prints that subtraction.
 Nulling the cost and leaving the workmanship redacts nothing.
-`ProductConfidentiality` holds the one list; a test enumerates it so a new money field fails rather
-than ships.
+`ProductConfidentiality` holds that list for a piece and `SaleConfidentiality` for a fiş; a test
+enumerates each, so a new money field fails rather than ships. A has figure is caught by the same
+rule as the money it came from: `StandardPureGoldGrams` divided into the surviving `StandardAmount`
+hands back the sealed rate, which rebuilds the profit the redaction hides.
 
 **A gate tighter than the write path destroys data.** Any form that loads what it will save must
 receive every field it can write. Before hiding a field, ask who fills it in.

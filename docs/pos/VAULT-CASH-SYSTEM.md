@@ -1,6 +1,6 @@
 # Vault & Cash System
 
-**Last Updated**: August 24, 2026
+**Last Updated**: September 11, 2026
 
 The places a shop keeps value — the drawers a person opens, and the accounts a card settles into —
 and the immutable history that explains what is in them.
@@ -172,10 +172,12 @@ money that changed hands, because scrap taken under its milyem has already booke
 tender profit on the fiş, and carrying the paid figure would earn it a second time when the metal
 leaves. It is meaningful only on the way in — nothing acquires a cost by leaving.
 
-**`VaultPosting` applies the seal**, which is why it is an injected service rather than a static
-helper: it is the drawer's single writer, so a new movement type inherits the seal without anyone
-deciding to. Callers name which of three seals they mean with `MovementBasis`; a bare nullable rate
-could not tell "look one up" from "the original had none", and the second silently became the first.
+**`VaultPosting` applies the seal, and asks whether the vault may hold the valuable at all**
+(`Vault.Holds`) — which is why it is an injected service rather than a static helper: it is the
+drawer's single writer, so a new posting path inherits both without anyone deciding to. Asked at the
+callers instead, the kind rule was written at two of the six. Callers name which of three seals they
+mean with `MovementBasis`; a bare nullable rate could not tell "look one up" from "the original had
+none", and the second silently became the first.
 
 **A reversal carries the original's seal, its absence included.** Today's rate would book an exchange
 gain on a transaction that, once cancelled, never took a position.
@@ -189,7 +191,9 @@ because one such row makes `CarryingUnitCost` refuse for that valuable for good 
 sealed movement afterwards. A transfer is exempt because the replay skips it, and a carried seal is
 exempt because otherwise a fiş written before this rule could never be cancelled.
 
-**Both the exemption and the skip are keyed on `SourceKind`, and they have to be the same spelling.**
+**All three copies of the exemption are keyed on `SourceKind`, and they have to be the same
+spelling** — the guard above, `VaultPositionMath.Apply`'s skip, and `VaultMovementConfiguration`'s
+check constraint.
 A transfer has three legs and only two are called `TransferIn`/`TransferOut`: a refused or cancelled
 one returns to the source as a `Reversal` — crediting the source with *receiving* value it had itself
 sent would double the day's incoming metal — and that leg carries no `Amount`. Exempting by movement
@@ -237,10 +241,12 @@ human declared, append-only. Six rules decide every figure:
   manufacture a good month by recording badly; a shortage fetches nothing, so it books the loss. Where
   the average is itself unknown the surplus is **refused** rather than entered uncosted, and the only
   cure is `ResetVaultCostBasis` — a jeweler telling the drawer what it holds.
-- **Metal in transit still counts as held.** A pending transfer is in no drawer's contents by design,
-  but the shop owns it; leaving it out would contradict the first rule and — because the replay skips
-  both transfer legs — would make every row report itself unreconciled for as long as somebody was
-  walking between two counters.
+- **Metal in transit still counts as held, and the writer asks it as well as the screen.** A pending
+  transfer is in no drawer's contents by design, but the shop owns it; leaving it out contradicts the
+  first rule, and because the replay skips both transfer legs the position disagrees with the drawers
+  for as long as somebody is walking between two counters. The screen reports that as unreconciled;
+  the writer refuses outright — no fiş line of that valuable books profit, and a count surplus cannot
+  be closed. `VaultLedgerReads.HeldAsync` is the one read both go through.
 
 An anchor is append-only — superseding one is how a period closes, and the history is the only thing
 that explains where a period's profit went. **Declaring one moves the live position to it**, unsealed
