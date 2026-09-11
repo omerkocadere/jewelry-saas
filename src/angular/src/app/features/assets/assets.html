@@ -9,7 +9,7 @@
   </app-page-header>
 
   <!-- One control, full width on a phone and a third of the row from `sm`. No float label: the empty
-       state means something here — "Tüm şubeler" — and a floating label would sit on the placeholder
+       state means something here — "Tüm mağazalar" — and a floating label would sit on the placeholder
        that says so. -->
   <form [formRoot]="filterForm" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
     <p-select
@@ -19,8 +19,8 @@
       optionLabel="label"
       optionValue="value"
       [showClear]="true"
-      [ariaLabel]="t('store.title')"
-      [placeholder]="t('assets.allStores')"
+      [ariaLabel]="t('vault.store')"
+      [placeholder]="t('vault.allStores')"
       fluid
     />
   </form>
