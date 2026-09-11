@@ -240,7 +240,17 @@ disagree about what "far" means.
 `VaultPosting` advances it as it writes each movement — the drawer's cost has a live row the way its
 quantity always did — and `VaultPositionMath.Replay` is the fold of the same `Apply` step, used to
 rebuild or verify a row rather than to answer a read. `VaultCostBasis` is the separate thing: what a
-human declared, append-only. Six rules decide every figure:
+human declared, append-only.
+
+It is a running total like the quantity beside it, so it carries a `RowVersion` for the same reason
+`VaultBalance` does — and needs it more. A drawer that loses a race reports a quantity a jeweler can
+walk over and count; a cost that loses one is wrong in grams nobody can weigh, and every payout
+measured against it books the wrong kâr until somebody replays the ledger. The cost reset is the
+writer that makes this concrete: it declares a basis from a snapshot it read a moment earlier, and a
+fiş completing in between would be overwritten by it. Like every other writer here it answers with
+409 `Vault.Conflict.BalanceChanged` rather than merging.
+
+Six rules decide every figure:
 
 - **Per tenant, never per drawer.** Carrying metal from the depo to the çekmece is not trade, so
   `TransferIn`/`TransferOut` leave the replay and the basis is held across every drawer. Per drawer,

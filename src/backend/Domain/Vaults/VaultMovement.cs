@@ -166,8 +166,11 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// A positive magnitude — "two çeyrek out", not "−2 çeyrek". Direction never travels in the sign.
     /// </param>
     /// <param name="direction">
-    /// Required for <see cref="VaultMovementType.CountAdjustment"/>, which goes both ways. Ignored —
-    /// and therefore best omitted — for every other type, whose direction is fixed by what it is.
+    /// Required for the two types that go both ways — <see cref="VaultMovementType.CountAdjustment"/>
+    /// and <see cref="VaultMovementType.Reversal"/>, which travels whichever way the movement it
+    /// undoes did not. Ignored — and therefore best omitted — for every other type, whose direction is
+    /// fixed by what it is. The pair is exactly <see cref="VaultMovementTypeExtensions.NaturalSign"/>'s
+    /// null branch, and omitting it for either throws rather than guessing a way for metal to go.
     /// </param>
     /// <exception cref="ArgumentException">
     /// <paramref name="asset"/> does not describe a valuable. A row claiming 22-karat dollars has no

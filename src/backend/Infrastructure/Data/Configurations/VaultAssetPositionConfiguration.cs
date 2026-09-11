@@ -32,5 +32,11 @@ public sealed class VaultAssetPositionConfiguration : IEntityTypeConfiguration<V
         // trip, and it matters more as the pot grows — a lira is carried at 0,00014 has, so a shop's
         // cash position is a sum of figures that only exist below the third decimal.
         builder.Property(p => p.PureGoldCost).HasPrecision(18, 6);
+
+        // A fiş completing between the cost reset's read and its write would otherwise be overwritten
+        // by it: the movement stays in the ledger, so the row stops agreeing with the movements that
+        // built it, and every later payout books the wrong kâr. The handlers catch
+        // DbUpdateConcurrencyException and return 409 — see VaultAssetPosition.RowVersion.
+        builder.Property(p => p.RowVersion).IsRowVersion();
     }
 }

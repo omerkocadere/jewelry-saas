@@ -66,6 +66,27 @@ public sealed class VaultAssetPosition : BaseAuditableEntity<int>, ITenantEntity
     /// </remarks>
     public int UnsealedMovementCount { get; private set; }
 
+    /// <summary>
+    /// SQL Server <c>rowversion</c> optimistic-concurrency token, for the same reason
+    /// <see cref="VaultBalance.RowVersion"/> carries one.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>A lost update here is silent, which is what makes it worth a column.</b> A drawer that
+    /// loses a race reports a quantity a jeweler can walk over and count; a cost that loses one is
+    /// wrong in grams nobody can weigh, and every payout measured against it books the wrong kâr
+    /// until somebody replays the ledger. The reset declares a basis from a snapshot it read a moment
+    /// earlier, and a fiş completing in between would be overwritten by it — the movement stays in the
+    /// ledger, so the row and the movements that built it disagree for good.</para>
+    ///
+    /// <para><b>Every writer already answers for it.</b> The handlers that post through
+    /// <c>VaultPosting</c> catch <see cref="Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException"/>
+    /// and return <c>VaultErrors.BalanceChanged</c>; without this token the database had nothing to
+    /// refuse them with, so the catch they were written with never fired for the cost half of the
+    /// write. Inserts are unaffected — EF raises no concurrency exception when adding a row, which is
+    /// why <c>VaultPositionSeeder</c> needs nothing.</para>
+    /// </remarks>
+    public byte[] RowVersion { get; private set; } = [];
+
     /// <summary>This row as the arithmetic sees it.</summary>
     public VaultPosition Snapshot => new(Quantity, PureGoldCost, UnsealedMovementCount);
 

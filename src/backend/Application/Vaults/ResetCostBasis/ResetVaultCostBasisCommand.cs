@@ -128,7 +128,18 @@ internal sealed class ResetVaultCostBasisCommandHandler(
         var position = await VaultPositions.ForAsync(context, request.Asset, cancellationToken);
         position.Set(anchor.Settles);
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A fiş advanced this valuable's position between the read above and this write. Retry,
+            // do not merge: the quantity the anchor settles was measured before that movement, so
+            // committing would anchor the shop's basis to a holding it no longer has -- and the
+            // anchor is append-only, so the disagreement would outlive the race that caused it.
+            return Result.Failure<VaultCostResetDto>(VaultErrors.BalanceChanged);
+        }
 
         return Result.Success(
             new VaultCostResetDto(quantity, previous, anchor.PureGoldCost, anchor.RealizedPureGold)
