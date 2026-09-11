@@ -80,7 +80,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             // The document's two totals are folds of the lines above, so they are restated from the
             // lines rather than nudged by a delta - the same shape as TargetPureGoldCoversDrawerLines.
-            // A document with no lines on a side folds to zero, which is what an empty sum means.
+            //
+            // Two things the JOIN does that the shape does not say by itself, both deliberate now that
+            // they are written down. It is an INNER join, so a document with no lines on a side is
+            // left exactly as it is rather than folded to zero: the only documents this migration is
+            // entitled to touch are ones whose lines it has just restated, and a side with no lines
+            // had none to restate. And the WHERE is the whole scope - any document whose stored total
+            // disagrees with its own lines is brought back into agreement, not only the 24K ones,
+            // because that total is defined as the sum of those lines and a disagreement is a defect
+            // wherever it came from.
             migrationBuilder.Sql(
                 """
                 UPDATE d

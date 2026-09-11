@@ -306,7 +306,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // whole set is a few dozen rows.
         await context.VaultAssetPositions.LoadAsync(cancellationToken);
 
-
         // ── What left the drawer ──────────────────────────────────────────────
         foreach (var item in items)
         {
@@ -542,14 +541,19 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             .Products.Where(p => ids.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, cancellationToken);
 
+        var seen = new HashSet<int>(ids.Count);
+
         foreach (var id in ids)
         {
             if (!products.TryGetValue(id, out var product))
                 return Result.Failure<Dictionary<int, Product>>(SaleErrors.ProductNotFound(id));
 
             // A Product row is one physical piece, so a second line is the same ring sold twice — it
-            // would take the price twice and mark the product sold once.
-            if (ids.Count(other => other == id) > 1)
+            // would take the price twice and mark the product sold once. Asked of a set rather than
+            // by counting the list again per line: this loop runs inside the write transaction, while
+            // the drawer's rows are locked, and a forty-piece basket was doing sixteen hundred
+            // comparisons there to answer what one Add answers.
+            if (!seen.Add(id))
                 return Result.Failure<Dictionary<int, Product>>(SaleErrors.ProductListedTwice(product.Code));
 
             if (product.State != ProductState.Active)

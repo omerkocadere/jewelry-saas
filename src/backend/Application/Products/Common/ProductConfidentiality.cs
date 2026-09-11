@@ -32,8 +32,14 @@ public static class ProductConfidentiality
     /// Strips everything that says what the piece cost, unless <paramref name="showsCost"/>.
     /// </summary>
     /// <param name="showsCost">
-    /// <c>currentUser.IsAnyAdmin</c> at every call site. Passed rather than read here so this stays
-    /// a pure function over a DTO and can be tested without a user.
+    /// <c>currentUser.CanSeeProductCost</c> at every call site — the boss <i>and</i> the stock
+    /// officer, who prices the stock and cannot do it blind. Passed rather than read here so this
+    /// stays a pure function over a DTO and can be tested without a user.
+    ///
+    /// <para>Named exactly, because this is a security gate and a docblock that understates one is
+    /// how the next read path gets written against a narrower test than the three that exist — the
+    /// inconsistent gate this class was written to remove. <c>SaleConfidentiality</c> names
+    /// <c>CanSeeEarnings</c> for the same reason.</para>
     /// </param>
     /// <remarks>
     /// Applied last, after enrichment has filled the figures. Enriching conditionally instead was
