@@ -284,16 +284,15 @@ public sealed class SaleDocumentTender : BaseEntity<int>
         // the deposit, the bank's ₺9 would arrive on the fiş as ₺9 of alım kârı — a gain on taking
         // money, which is the one thing this module promises a tender cannot report. Scaled rather
         // than re-quoted, so a card drawn in another money keeps its own conversion.
-        tender.Cost(
-            settled.Net == pricing.Amount || pricing.Amount == 0m
-                ? costing
-                : costing with
-                {
-                    StandardAmount = costing.StandardAmount is { } standard
-                        ? Round(standard * settled.Net / pricing.Amount)
-                        : null,
-                }
-        );
+        // Guarded rather than scaled and discarded: the divisor is the figure the outer condition
+        // just refused to divide by, so computing the ratio up front would be the one arrangement of
+        // these three lines that throws.
+        var settledCosting = costing;
+
+        if (settled.Net != pricing.Amount && pricing.Amount != 0m && costing.StandardAmount is { } standard)
+            settledCosting = costing with { StandardAmount = Round(standard * settled.Net / pricing.Amount) };
+
+        tender.Cost(settledCosting);
 
         return tender;
     }
