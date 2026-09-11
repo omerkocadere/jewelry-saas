@@ -51,11 +51,7 @@ import {
   kindTone,
   ValuableNamer,
 } from '@shared/valuables/valuable';
-import {
-  ARRIVAL_NOT_COSTED,
-  GOLD_RATE_UNAVAILABLE,
-  PureGoldRate,
-} from '@shared/valuables/pure-gold-rate/pure-gold-rate';
+import { isRateRefusal, PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { FormsModule } from '@angular/forms';
@@ -1012,7 +1008,7 @@ export class PosScreen {
       // the seller can fix one line rather than start over.
       this.isCompleting.set(false);
 
-      // The two refusals this screen can do something about, and they are mutually exclusive.
+      // The two kinds of refusal this screen can do something about, and they are mutually exclusive.
       //
       // A rate refusal means the feed went quiet after this screen was drawn, so the read-out is
       // still showing a figure the server will no longer seal at. Both halves are sent back to it:
@@ -1020,9 +1016,13 @@ export class PosScreen {
       // gram figure the seller reads out loud cannot outlive the rate it was worked out from. This
       // is the whole recovery — no clock re-asks either of them, because a refused fiş leaves the
       // basket exactly as it was and the tap is the only moment the answer matters.
+      //
+      // Asked of `isRateRefusal` rather than against codes named here, because which codes mean
+      // this belongs to the control that lifts them: a fiş selling out of a drawer refuses with
+      // `Vault.DepartureNotPriced`, which this screen did not name and so could not recover from.
       const code = codeOf(error);
 
-      if (code === ARRIVAL_NOT_COSTED || code === GOLD_RATE_UNAVAILABLE) {
+      if (isRateRefusal(code)) {
         this.rateControl()?.refresh();
         this.gramRate.reload();
       } else if (!acceptLoss && code === BELOW_COST) {

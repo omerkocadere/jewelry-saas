@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -7,6 +8,7 @@ import {
   LOCALE_ID,
   model,
   output,
+  viewChild,
 } from '@angular/core';
 import { form, maxLength, min } from '@angular/forms/signals';
 import type {
@@ -25,7 +27,7 @@ import { ToastHelper } from '@core/ui';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { isPriceableCurrency, SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
-import { PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
+import { isRateRefusal, PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
 import { injectQuantityInput, needsCoin, valuableRefOf } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import { injectValuableQuote } from '@shared/valuables/valuable-quote';
@@ -199,7 +201,10 @@ export class VaultMovementDialog {
    * <p>Reset on every open with the field itself — the control is destroyed with the dialog, so
    * nothing would push a fresh `false` into a stale `true`.</p>
    */
-  protected readonly rateReported = linkedSignal({ source: this.visible, computation: () => false });
+  protected readonly rateReported = linkedSignal({
+    source: this.visible,
+    computation: () => false,
+  });
 
   /**
    * Whether the rate question, if this movement even asks one, has been answered — true with nothing
@@ -208,6 +213,30 @@ export class VaultMovementDialog {
    * rather than a 409 whose message says to wait for the rate to come back.
    */
   protected readonly rateSatisfied = computed(() => !this.showsRate() || this.rateReported());
+
+  /**
+   * The rate control, so a refusal it can lift is sent straight back to the feed.
+   *
+   * <p>It sits behind an `@if (showsRate())`, so this is genuinely empty on a movement that asks no
+   * rate question — read through `?.` rather than asserted.</p>
+   */
+  private readonly rateControl = viewChild(PureGoldRate);
+
+  /**
+   * Re-asks the feed when the write was refused because nothing could price the line.
+   *
+   * <p>`rateSatisfied` above covers the dialog that opens into an outage. This covers the other
+   * order, which nothing did: the quote is fetched when the currency changes and at no other time,
+   * so a dialog opened while the feed was healthy keeps its quiet read-out through an outage that
+   * starts afterwards. The counter saves, the server refuses, and the retry meets the identical
+   * screen with no field on it. Driven by the refusal rather than by a clock, for the reason
+   * `PureGoldRate.refresh` gives — the save is the only moment the answer changes anything.</p>
+   */
+  private refreshRateOn(error: unknown): void {
+    if (isRateRefusal((error as HttpErrorResponse | undefined)?.error?.code)) {
+      this.rateControl()?.refresh();
+    }
+  }
 
   /**
    * Per gram for anything weighed, per piece for sarrafiye — the same unit the quantity box above it
@@ -300,8 +329,10 @@ export class VaultMovementDialog {
             enteredPureGoldRate: this.enteredPureGoldRate(),
           };
 
-          const failure = await submitToApi(field, (o) =>
-            this.api.recordMovement(vault.id, command, o),
+          const failure = await submitToApi(
+            field,
+            (o) => this.api.recordMovement(vault.id, command, o),
+            (error) => this.refreshRateOn(error),
           );
 
           if (failure) return failure;

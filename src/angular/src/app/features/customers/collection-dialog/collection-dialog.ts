@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -7,6 +8,7 @@ import {
   LOCALE_ID,
   model,
   output,
+  viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, maxLength, min, validate } from '@angular/forms/signals';
@@ -25,7 +27,7 @@ import { valueOr } from '@core/utils/resource-value';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { isMetalUnit, settlementUnitOptions } from '@shared/money';
 import { AppDialog } from '@shared/ui';
-import { PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
+import { isRateRefusal, PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
 import { vaultOptionLabel } from '@shared/valuables/vault-option';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -143,7 +145,10 @@ export class CollectionDialog {
    * derived here: only it can see whether the feed answered, and three dialogs re-deriving that from
    * a typed value alone is how a healthy screen came to send the feed's own number back.
    */
-  protected readonly rateReported = linkedSignal({ source: this.visible, computation: () => false });
+  protected readonly rateReported = linkedSignal({
+    source: this.visible,
+    computation: () => false,
+  });
 
   /**
    * Whether the rate question, if this write would actually read one, has been answered — true with
@@ -154,18 +159,40 @@ export class CollectionDialog {
    * Gating on `showsRate()` alone would demand a figure from a counter who typed none of it into the
    * write, for a case the field itself says needs no drawer at all.
    *
-   * <p>The two entry types this gate actually matters for behave differently with a vault named and
-   * the feed down. A <b>Collection</b> writes a `Deposit`, which the drawer refuses outright —
-   * `ArrivalNotCosted`, a 409 — so the counter already sees a red toast without this gate; nothing
-   * silent there. A <b>Payment</b> writes a `Withdrawal`, which the drawer accepts unpriced and
-   * succeeds, booking a null realized kâr forever with nothing downstream able to notice. Gating
-   * Kaydet the same way the vault dialog and POS do is what stops that one case before the toast says
-   * "success" — and only that case, since naming no drawer books nothing at all, so there is no kâr
-   * to lose either way.</p>
+   * <p>Both entry types this gate matters for are now refused outright with a vault named and the
+   * feed down — a <b>Collection</b> writes a `Deposit` and gets `ArrivalNotCosted`, a <b>Payment</b>
+   * writes a `Withdrawal` and gets `DepartureNotPriced`, both 409s. The Payment half used to be the
+   * silent one: the drawer took it unpriced and succeeded, booking a null realized kâr forever with
+   * nothing downstream able to notice, and this gate was what stopped it. It still earns its place
+   * by turning both into a disabled Kaydet rather than a red toast after the fact — and by saying
+   * "with a vault named", since naming no drawer books nothing either way.</p>
    */
   protected readonly rateSatisfied = computed(
     () => !this.showsRate() || this.draft().vaultId === null || this.rateReported(),
   );
+
+  /**
+   * The rate control, so a refusal it can lift is sent straight back to the feed.
+   *
+   * <p>It sits behind an `@if (showsRate())`, so this is genuinely empty on an entry that asks no
+   * rate question — read through `?.` rather than asserted.</p>
+   */
+  private readonly rateControl = viewChild(PureGoldRate);
+
+  /**
+   * Re-asks the feed when the write was refused because nothing could price the line.
+   *
+   * <p>`rateSatisfied` above covers the dialog that opens into an outage. This covers the other
+   * order, which nothing did: the quote is fetched when the currency changes and at no other time,
+   * so a dialog opened while the feed was healthy keeps its quiet read-out through an outage that
+   * starts afterwards. The counter saves, the server refuses, and the retry meets the identical
+   * screen with no field on it. See `PureGoldRate.refresh`.</p>
+   */
+  private refreshRateOn(error: unknown): void {
+    if (isRateRefusal((error as HttpErrorResponse | undefined)?.error?.code)) {
+      this.rateControl()?.refresh();
+    }
+  }
 
   private readonly vaultOptions = rxResource({
     // Only once the dialog opens: a drawer list fetched behind a closed dialog is a request per
@@ -257,8 +284,10 @@ export class CollectionDialog {
             enteredPureGoldRate: this.enteredPureGoldRate(),
           };
 
-          const failure = await submitToApi(field, (o) =>
-            this.api.postEntry(this.customerId(), command, o),
+          const failure = await submitToApi(
+            field,
+            (o) => this.api.postEntry(this.customerId(), command, o),
+            (error) => this.refreshRateOn(error),
           );
 
           if (failure) return failure;

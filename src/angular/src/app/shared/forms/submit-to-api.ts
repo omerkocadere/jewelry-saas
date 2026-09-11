@@ -34,6 +34,12 @@ import { lastValueFrom, Observable } from 'rxjs';
  *
  * It returns errors rather than throwing them, so callers never need a try/catch.
  *
+ * `onUnhandled` is the escape hatch for a caller that can act on a failure this function decides the
+ * *form* has nothing to say about — a 409 the screen can recover from rather than merely report. The
+ * has-gram rate controls are the case: a write refused because nothing could price the line is
+ * fixable on the spot, but only if the screen asks the feed again and opens the input. Swallowed
+ * here, every retry failed identically.
+ *
  * `call` is a factory rather than a ready-made Observable because the request has to carry
  * `SUPPRESS_ERRORS` set to `'fields'`, and an `HttpContext` can only be set while the request is
  * being built. Without it the global interceptor would toast the same messages this function is
@@ -43,6 +49,7 @@ import { lastValueFrom, Observable } from 'rxjs';
 export async function submitToApi<T>(
   form: FieldTree<T>,
   call: (options: { context: HttpContext }) => Observable<unknown>,
+  onUnhandled?: (error: unknown) => void,
 ): Promise<TreeValidationResult> {
   const options = suppressErrors('fields');
 
@@ -58,7 +65,12 @@ export async function submitToApi<T>(
     // purpose: an error on the form makes it invalid, and `submit()` skips the action while the form
     // is invalid, so the next press of Save would do nothing at all. Callers still see failure —
     // `[]` is truthy, so `if (failure) return failure` stops before the success toast.
-    if (!fieldErrors) return [];
+    // "The form has nothing to add" is not "nobody does": the screen may be able to put the refusal
+    // right where the form cannot.
+    if (!fieldErrors) {
+      onUnhandled?.(error);
+      return [];
+    }
 
     // One error per message. The backend already translated them, so `message` is shown as it
     // arrived. An error with no `fieldTree` goes to the form root, which is why every form here

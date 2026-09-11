@@ -53,24 +53,36 @@ export function deviationPercent(lastKnown: number | null, entered: number): num
 }
 
 /**
- * The two refusals a fresh look at this feed can lift.
+ * The refusals a fresh look at this feed can lift.
  *
- * <p>Both mean the same thing to a screen: the write reached the point where it had to say what one
- * has gram costs, and nothing could. The first is the drawer's own gate — an arrival it cannot value
- * is not written at all — and the second is the residual conversion's. Asking again turns the quiet
- * read-out into the input the counter types in, with the last-known figure and its age beside it,
- * and the same tap goes through. See {@link PureGoldRate.refresh}.</p>
+ * <p>All of them mean the same thing to a screen: the write reached the point where it had to say
+ * what one has gram costs, and nothing could. Two are the drawer's own gates — it will not take a
+ * valuable in without a cost, and will not let one out without recording what the movement fetched —
+ * and the third is the residual conversion's. Asking again turns the quiet read-out into the input
+ * the counter types in, with the last-known figure and its age beside it, and the same tap goes
+ * through. See {@link PureGoldRate.refresh}.</p>
  *
  * <p><b>`SilverRateUnavailable` is deliberately not here.</b> This control quotes has and only has,
  * so a gold-rate field against a silver residual would be a box that cannot lift the refusal — a
  * screen that looks broken rather than a shop with no silver rate.</p>
  *
- * <p>Named here rather than wrapped in a predicate: a screen that reacts to a refusal already reads
- * its code for its own reasons, and one more `===` beside the ones it has is less to carry than a
- * second way of asking.</p>
+ * <p><b>A predicate now, where two bare constants used to be enough.</b> The reasoning was that one
+ * more `===` costs a screen less than a second way of asking — true at two, and it stopped being
+ * true the moment `Vault.DepartureNotPriced` arrived: a drawer sale during an outage refuses with
+ * the one code the POS did not name, and the seller was left on a screen with no rate field and no
+ * retry that could ever succeed. The set is what a fourth refusal joins without anybody having to
+ * remember the screens that read it.</p>
  */
-export const ARRIVAL_NOT_COSTED = 'Vault.ArrivalNotCosted';
-export const GOLD_RATE_UNAVAILABLE = 'ExchangeRate.Query.GoldRateUnavailable';
+export const RATE_REFUSALS: ReadonlySet<string> = new Set([
+  'Vault.ArrivalNotCosted',
+  'Vault.DepartureNotPriced',
+  'ExchangeRate.Query.GoldRateUnavailable',
+]);
+
+/** Whether this failure is one a fresh rate could get past. */
+export function isRateRefusal(code: string | undefined): boolean {
+  return code !== undefined && RATE_REFUSALS.has(code);
+}
 
 /**
  * The transaction rate for a has-gram line: a quiet read-out while the gram-rate feed can answer, a
@@ -215,8 +227,8 @@ export class PureGoldRate {
    *
    * <p><b>Driven by the refusal, not by a clock.</b> An interval pays on every open tab all day to
    * notice something the tap notices for nothing — and the tap is the only moment the answer changes
-   * anything, since a refused write leaves the basket exactly as it was. {@link ARRIVAL_NOT_COSTED}
-   * and {@link GOLD_RATE_UNAVAILABLE} are the refusals that mean this.</p>
+   * anything, since a refused write leaves the basket exactly as it was. {@link isRateRefusal} is
+   * what a screen asks of the failure it caught.</p>
    *
    * <p>`reload()` rather than a fresh request: it keeps the previous answer on screen while the new
    * one is in flight, and is a documented no-op while the first load is still running.</p>
