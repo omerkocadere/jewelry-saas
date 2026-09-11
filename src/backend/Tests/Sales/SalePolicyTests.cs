@@ -194,4 +194,46 @@ public class SalePolicyTests
         Assert.Equal(PriceVerdict.Refused, ruling.Verdict);
         Assert.Null(ruling.Limit);
     }
+
+    // ── The line that IS the cost, and who may be told it ──────────────────
+
+    [Fact]
+    public void TheQuestionCarriesTheLineItCrossed_SoTheOwnerKnowsWhatTheyAreAgreeingTo()
+    {
+        // "Bu satır dükkânın zararına" is not a question anybody can answer. ₺9.589 against a ₺9.590
+        // cost is a lira; the same sentence covers five thousand. The figure is in hand at the verdict.
+        var ruling = SalePolicy.ForSale(Cost - 1m, Label, Cost, 0m, isOwner: true);
+
+        Assert.Equal(PriceVerdict.NeedsConfirmation, ruling.Verdict);
+        Assert.Equal(Cost, ruling.Crossed);
+    }
+
+    [Fact]
+    public void BuyingCarriesTheMeltTheSameWay()
+    {
+        var ruling = SalePolicy.ForPurchase(MetalValue + 1m, Standard, MetalValue, 0m, isOwner: true);
+
+        Assert.Equal(PriceVerdict.NeedsConfirmation, ruling.Verdict);
+        Assert.Equal(MetalValue, ruling.Crossed);
+    }
+
+    [Fact]
+    public void NoRefusalEverCarriesTheCrossedLine_BecauseOnlyAnOwnerReachesTheVerdictThatDoes()
+    {
+        // The whole safety of `Crossed` is that one factory writes it and both policies reach that
+        // factory under `isOwner` alone. A staff refusal that carried it would hand a seller the cost
+        // on a screen a customer can read — the disclosure `Limit` is nullable to avoid.
+        Assert.Null(SalePolicy.ForSale(Cost - 1m, Label, Cost, 90m, isOwner: false).Crossed);
+        Assert.Null(SalePolicy.ForSale(11_220.29m, Label, Cost, 10m, isOwner: false).Crossed);
+        Assert.Null(SalePolicy.ForPurchase(MetalValue + 1m, Standard, MetalValue, 50m, isOwner: false).Crossed);
+        Assert.Null(SalePolicy.ForPurchase(Standard + 0.01m, Standard, MetalValue, 0m, isOwner: false).Crossed);
+    }
+
+    [Fact]
+    public void AnAllowedLineCarriesNoCrossedLine_ForEitherSideAndEitherRole()
+    {
+        Assert.Null(SalePolicy.ForSale(Label, Label, Cost, 0m, isOwner: true).Crossed);
+        Assert.Null(SalePolicy.ForPurchase(Standard, Standard, MetalValue, 0m, isOwner: true).Crossed);
+        Assert.Null(PriceRuling.Allowed.Crossed);
+    }
 }

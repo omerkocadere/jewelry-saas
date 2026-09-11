@@ -12,6 +12,23 @@ public record Error(string Code, string DeveloperMessage, ErrorType Type)
     public object[]? MessageArgs { get; init; }
 
     /// <summary>
+    /// Machine-readable members the client needs alongside the sentence, emitted as RFC 9457
+    /// extension members beside <c>code</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Figures, not prose.</b> <see cref="MessageArgs"/> already folds numbers <i>into</i> a
+    /// localized sentence, and that is the right shape whenever one sentence is the whole answer. It
+    /// is the wrong shape when the client has to lay the numbers out itself — a per-line loss table
+    /// the POS draws from its own basket, formatted in the viewer's locale and labelled with the
+    /// viewer's own words. Formatting them into a sentence server-side and then asking the client to
+    /// parse it back out is how one fact ends up spelled two ways.</para>
+    ///
+    /// <para>Serialized by <c>System.Text.Json</c> exactly as handed over, so put DTOs here and never
+    /// entities: this rides on a wire the caller does not control the shape of.</para>
+    /// </remarks>
+    public IReadOnlyDictionary<string, object?>? Extensions { get; init; }
+
+    /// <summary>
     /// Per-field validation messages from FluentValidation.
     /// Non-null only on errors created via <see cref="FieldValidation"/>.
     /// When non-null, <c>CustomResults.Problem</c> emits <c>Results.ValidationProblem</c> instead of <c>Results.Problem</c>.

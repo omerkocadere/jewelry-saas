@@ -135,6 +135,13 @@
                  come through — the buttons above it are for the metal that has no barcode. -->
             <div class="flex gap-2">
               <div class="relative min-w-0 flex-1">
+                <!-- `readonly` while the queue works, never `disabled`, and that is the whole of
+                     the fix: disabling a focused element BLURS it, so a refused code left the seller
+                     with the caret gone and the keypad shut on a phone — and focus cannot simply be
+                     put back, because it has to wait for the render that re-enables the box. Readonly
+                     refuses the same keystrokes and keeps the cursor exactly where it was, so a
+                     mistyped digit is one backspace away. The spinner beside it is what says "busy";
+                     the greying `disabled` gave was never the point. -->
                 <input
                   pInputText
                   type="text"
@@ -143,7 +150,7 @@
                   autocomplete="off"
                   [(ngModel)]="typedCode"
                   (keyup.enter)="submitTypedCode()"
-                  [disabled]="scanner.busy()"
+                  [readOnly]="scanner.busy()"
                   [placeholder]="t('sale.scanPlaceholder')"
                   [attr.aria-label]="t('sale.scanPlaceholder')"
                 />
@@ -426,6 +433,21 @@
   [suggestedQuantity]="tenderSuggestion()"
   (saved)="onTenderSaved($event)"
 />
+
+<!-- Only ever opened for an owner: the server reaches this refusal under `isOwner` alone, and staff
+     are stopped by the latitude first with no way past. `busy` while the resend is in flight, so the
+     owner cannot agree twice. -->
+@if (belowCost(); as losing) {
+  <app-below-cost-dialog
+    [visible]="belowCostVisible()"
+    (visibleChange)="onBelowCostVisible($event)"
+    [question]="t('belowCost.question')"
+    [lines]="losing"
+    [currency]="draft.currency()"
+    [busy]="isCompleting()"
+    (accepted)="complete(true)"
+  />
+}
 
 <!-- A scanned piece has one negotiable number and no quantity worth showing, so it does not go back
      through the dialog above. -->

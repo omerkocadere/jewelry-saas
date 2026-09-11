@@ -159,15 +159,59 @@ public static class SaleErrors
             currency
         );
 
-    /// <summary>The shop would lose on this line, and nobody has said they mean it.</summary>
+    /// <summary>The shop would lose on these lines, and nobody has said they mean it.</summary>
     /// <remarks>
-    /// Distinct from <see cref="PriceOutsideSellerLatitude"/> because the client does something
+    /// <para>Distinct from <see cref="PriceOutsideSellerLatitude"/> because the client does something
     /// different with it: staff never see it — the latitude refuses them first — and an owner is asked
     /// a question and may resend with <c>AcceptLoss</c>. A single error code for both would make the
-    /// screen guess which of the two it was looking at.
+    /// screen guess which of the two it was looking at.</para>
+    ///
+    /// <para><b>Every losing line, and the figures behind each.</b> "Bir satır zararına" is a sentence
+    /// nobody can act on: an owner overruling it has to know which line and by how much, and a basket
+    /// refused one line at a time would ask the same question again on the next attempt. The lines ride
+    /// in <see cref="Error.Extensions"/> rather than in the sentence — see <see cref="LineLoss"/> for
+    /// why the numbers travel as numbers.</para>
     /// </remarks>
-    public static readonly Error PriceBelowCostNeedsConfirmation = Error.Conflict(
-        "Sale.Price.BelowCostNeedsConfirmation",
-        "This line trades below what the goods are worth to the shop. Confirm to continue."
-    );
+    public static Error PriceBelowCostNeedsConfirmation(IReadOnlyList<LineLoss> losses) =>
+        Error.Conflict(
+            "Sale.Price.BelowCostNeedsConfirmation",
+            "This fiş has {0} line(s) trading below what the goods are worth to the shop. Confirm to continue.",
+            losses.Count
+        ) with
+        {
+            Extensions = new Dictionary<string, object?> { ["losses"] = losses },
+        };
 }
+
+/// <summary>Which basket a losing line sits in — the client finds the row by its own index.</summary>
+/// <remarks>
+/// The two sides read in opposite directions and must be worded so: an <see cref="Item"/> went out
+/// under what it cost, a <see cref="Tender"/> came in over the metal inside it. One word for both —
+/// "below cost" — is wrong on the buying half, which is how a jeweler paying over melt for hurda came
+/// to be told the piece was under its cost.
+/// </remarks>
+public enum SaleLineSide
+{
+    /// <summary>Something the shop handed over.</summary>
+    Item = 0,
+
+    /// <summary>Something the shop took in.</summary>
+    Tender = 1,
+}
+
+/// <summary>One line the shop loses on: where it sits, what was agreed, and the line it crossed.</summary>
+/// <remarks>
+/// <para><b>An index, not a label.</b> The server knows this line as a karat and a quantity; the
+/// counter knows it as "YZK-00007 · HAS karlılık testi" or "0,44 gr 24K Hurda Altın", named by
+/// <c>ValuableNamer</c> and the i18n catalogue in the viewer's own language. Rebuilding that name
+/// server-side would be a second namer to keep in step with the first, and it would drift the first
+/// time a coin was renamed. The client sent these lines in order, so the index is all it needs to
+/// point back at the row already on its screen.</para>
+///
+/// <para><b>Only an owner ever receives one</b> — <c>SalePolicy</c> reaches
+/// <see cref="PriceVerdict.NeedsConfirmation"/> under <c>isOwner</c> alone — which is what makes
+/// <see cref="Crossed"/> safe to send. See <see cref="PriceRuling.Crossed"/>.</para>
+/// </remarks>
+/// <param name="Agreed">What the counter settled on, in the document's money.</param>
+/// <param name="Crossed">The cost of a piece going out, or the metal inside something coming in.</param>
+public sealed record LineLoss(SaleLineSide Side, int Index, decimal Agreed, decimal Crossed);

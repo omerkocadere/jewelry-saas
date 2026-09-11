@@ -3,7 +3,7 @@
   (visibleChange)="visible.set($event)"
   [title]="t('productDetail.markAsSoldDialog.title')"
   icon="pi-shopping-cart"
-  [busy]="saleForm().submitting()"
+  [busy]="busy()"
   submitFor="markAsSoldForm"
   [submitLabel]="t('productDetail.markAsSoldDialog.confirm')"
   submitIcon="pi-tag"
@@ -58,7 +58,7 @@
         [text]="true"
         size="small"
         (click)="fillDefaultPrice()"
-        [disabled]="saleForm().submitting()"
+        [disabled]="busy()"
         class="self-start"
       >
         <i class="pi pi-bolt"></i>
@@ -70,3 +70,18 @@
     <app-field-error [field]="saleForm" />
   </form>
 </app-dialog>
+
+<!-- The owner's half of the price policy. Only ever opened for one: the server reaches this refusal
+     under `isOwner` alone, and staff are stopped by the seller floor first with no way past. -->
+@if (belowCost(); as losing) {
+  <app-below-cost-dialog
+    [visible]="belowCostVisible()"
+    (visibleChange)="onBelowCostVisible($event)"
+    [question]="t('belowCost.questionProduct')"
+    [acceptLabel]="t('belowCost.acceptProduct')"
+    [lines]="losing"
+    [currency]="soldCurrency()"
+    [busy]="busy()"
+    (accepted)="acceptLoss()"
+  />
+}

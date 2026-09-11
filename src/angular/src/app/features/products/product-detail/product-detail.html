@@ -595,6 +595,7 @@
     [productId]="product()!.id"
     [defaultPrice]="product()!.price"
     [defaultCurrency]="product()!.currencyCode"
+    [productLabel]="product()!.productName || product()!.code"
     (saved)="onMarkAsSoldSaved()"
   />
 }

@@ -76,7 +76,23 @@ public static class CustomResults
             _ => StatusCodes.Status500InternalServerError,
         };
 
-    private static Dictionary<string, object?> BuildExtensions(Result result) => new() { ["code"] = result.Error.Code };
+    /// <summary>
+    /// The one extension every failure carries, plus whatever the error added — see
+    /// <see cref="Error.Extensions"/>.
+    /// </summary>
+    /// <remarks>
+    /// <c>code</c> is written last so an error can never shadow the member every client switches on.
+    /// </remarks>
+    private static Dictionary<string, object?> BuildExtensions(Result result)
+    {
+        var extensions = result.Error.Extensions is { Count: > 0 } extra
+            ? new Dictionary<string, object?>(extra)
+            : [];
+
+        extensions["code"] = result.Error.Code;
+
+        return extensions;
+    }
 
     /// <summary>
     /// A validator names properties in C# (<c>Images[0].File</c>); the client knows them by their JSON

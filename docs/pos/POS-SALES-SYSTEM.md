@@ -425,8 +425,10 @@ rebuilt from go through `ProductConfidentiality` (see PRICING-MODES.md).
 ## What a seller may agree to
 
 `TenantSettings.SellerLatitudePercent` is one number, symmetric, zero by default: selling, the floor is
-the label less it; buying, the ceiling is the shop's standard plus it. `SalePolicy` judges every line
-and `CompleteSaleDocumentCommand` refuses the fiş on the first violation.
+the label less it; buying, the ceiling is the shop's standard plus it. `SalePolicy` judges every line.
+A fiş stops at the **first refusal** — a seller fixing one price per attempt has a customer waiting —
+but every losing line is gathered, because an owner agreeing to a loss must see all of it or the same
+question returns on the next attempt.
 
 **One number because a seller memorises it.** Per-category would have to be looked up, looking up means
 printing it, and the screen it would print on is the one a customer can read.
@@ -436,6 +438,19 @@ above the fine content it carries — and there staff are refused while an owner
 with `AcceptLoss`. The software does not overrule the shop's own commercial decisions, the same stance
 `SaveValuationSettingsCommandValidator` and the transfer mode take; it only declines to make them
 silently.
+
+**A piece leaves the shelf by two doors and both must ask.** The till and the product screen's quick
+sale (`MarkAsSoldCommand`) go through `ProductPriceGuard`. The quick sale asked nothing at all for a
+long time, and its endpoint is `AnyTenantRole`: a seller refused a lira under their floor at the
+counter could sell the same piece there for a lira. A control one door enforces is not a control, so a
+third way of selling a piece asks the guard or the setting is decorative again.
+
+**The cost travels only on the question, never on a refusal.** `PriceRuling.Limit` carries the line
+that bound — quotable, because the counter could compute it — and is null whenever that line was the
+cost. `PriceRuling.Crossed` carries the cost itself and is written by one factory that both policies
+reach under `isOwner` alone, which is the whole of why it is safe to send. It rides to the client in
+`Error.Extensions` as a per-line list rather than inside the sentence, so the screen names each line
+from its own basket row and formats the figures in the reader's locale.
 
 **Coins and currency have no ceiling on what they may be bought for.** A çeyrek is worth its quote, not
 its melt, and capping it at melt refuses every coin the shop buys.

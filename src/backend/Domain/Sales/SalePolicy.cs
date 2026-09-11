@@ -33,6 +33,30 @@ public readonly record struct PriceRuling(PriceVerdict Verdict, decimal? Limit)
 {
     /// <summary>Inside every limit. Nothing to say and nothing to quote.</summary>
     public static PriceRuling Allowed => new(PriceVerdict.Allowed, null);
+
+    /// <summary>
+    /// The red line this price actually crossed — the cost of a piece, the metal inside a purchase.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The cost, and that is why it is not <see cref="Limit"/>.</b> The rule above holds: the
+    /// quoted limit never carries the cost, because a seller reads it off a screen a customer can read
+    /// too. This field carries it, and is safe for the one reason that field is not — it is written by
+    /// <see cref="NeedsConfirmation"/> alone, and both policies below reach that verdict only when
+    /// <c>isOwner</c>. Staff are refused first, with a different verdict and nothing on it.</para>
+    ///
+    /// <para><b>Why carry it at all.</b> "Bu satır dükkânın zararına" is not a question anybody can
+    /// answer — the owner overruling it needs to know whether they are giving up five lira or five
+    /// thousand. The two figures that answer it are in hand at the moment of the verdict and were
+    /// being thrown away; <c>Crossed</c> against what the counter agreed is the whole of the loss.</para>
+    /// </remarks>
+    public decimal? Crossed { get; private init; }
+
+    /// <summary>
+    /// The shop would lose on this line, and only an owner is ever told so.
+    /// </summary>
+    /// <param name="crossed">The line the price fell the wrong side of — the cost, or the metal.</param>
+    public static PriceRuling NeedsConfirmation(decimal crossed) =>
+        new(PriceVerdict.NeedsConfirmation, null) { Crossed = crossed };
 }
 
 /// <summary>
@@ -84,7 +108,7 @@ public static class SalePolicy
         if (cost is { } red && agreed < red)
         {
             if (isOwner)
-                return new(PriceVerdict.NeedsConfirmation, null);
+                return PriceRuling.NeedsConfirmation(red);
 
             // Below the cost, the higher of the two lines is what actually binds. Quote it only when
             // that is the latitude floor; when the cost is higher, the figure to quote would be the
@@ -121,7 +145,7 @@ public static class SalePolicy
         if (metalValue is { } red && agreed > red)
         {
             if (isOwner)
-                return new(PriceVerdict.NeedsConfirmation, null);
+                return PriceRuling.NeedsConfirmation(red);
 
             // Mirrored: buying, the binding line is the LOWER of the two.
             return new(PriceVerdict.Refused, ceiling <= red ? ceiling : null);

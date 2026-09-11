@@ -108,22 +108,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (request.Items.Count == 0 && request.Tenders.Count == 0)
             return Result.Failure<int>(SaleErrors.Empty);
 
-        var vaultResult = await VaultAccess.FindWritableAsync(context, currentUser, request.VaultId, cancellationToken);
-        if (vaultResult.IsFailure)
-            return Result.Failure<int>(vaultResult.Error);
-
-        // A fiş happens at a counter: it hands metal over, takes banknotes, and prices its stock against
-        // the store the seller is standing in. A bank account has no store to check a product against
-        // and nobody standing at it — and the card tender on this same fiş names its account itself, on
-        // the tender line, so nothing here needs to be one. Refused rather than defaulted, because the
-        // store id below is what stops a seller selling another branch's stock.
-        if (vaultResult.Value is not { Kind: VaultKind.Drawer, StoreId: { } storeId })
-            return Result.Failure<int>(VaultErrors.NotADrawer);
-
-        var written = await context.ExecuteInTransactionAsync(
-            ct => WriteAsync(request, storeId, ct),
-            cancellationToken
-        );
+        var written = await context.ExecuteInTransactionAsync(WriteDrawerAsync, cancellationToken);
         if (written.IsFailure)
             return Result.Failure<int>(written.Error);
 
@@ -134,6 +119,34 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             ProductSoldRecorder.Record(logger, product, currentUser.TenantId!.Value);
 
         return Result.Success(written.Value.DocumentId);
+
+        // Finds the drawer everything moves through, then writes the fiş through it.
+        //
+        // INSIDE THE TRANSACTION, AND THAT IS THE POINT. This read used to sit outside it, which cost
+        // the fiş a whole extra round trip to the database: ExecuteInTransactionAsync clears the change
+        // tracker before each attempt, so the drawer read out there was detached by the time
+        // VaultPosting.VaultOfAsync looked for it in Local — and that lookup, whose own docblock says it
+        // "issues no query at all" because every caller has already loaded its vault, quietly went to
+        // the server for a row this handler had just read. One read now, tracked, and the claim is true.
+        //
+        // The access check therefore runs inside the transaction. It is a read that writes nothing, and
+        // a refusal rolls back an empty transaction — the same cost as refusing outside it, minus the
+        // second read.
+        async Task<Result<SaleWriteResult>> WriteDrawerAsync(CancellationToken ct)
+        {
+            var vaultResult = await VaultAccess.FindWritableAsync(context, currentUser, request.VaultId, ct);
+            if (vaultResult.IsFailure)
+                return Result.Failure<SaleWriteResult>(vaultResult.Error);
+
+            // A fiş happens at a counter: it hands metal over, takes banknotes, and prices its stock
+            // against the store the seller is standing in. A bank account has no store to check a product
+            // against and nobody standing at it — and the card tender on this same fiş names its account
+            // itself, on the tender line, so nothing here needs to be one. Refused rather than defaulted,
+            // because the store id is what stops a seller selling another branch's stock.
+            return vaultResult.Value is { Kind: VaultKind.Drawer, StoreId: { } storeId }
+                ? await WriteAsync(request, storeId, ct)
+                : Result.Failure<SaleWriteResult>(VaultErrors.NotADrawer);
+        }
     }
 
     /// <summary>
@@ -202,6 +215,37 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var resolved = await rates.ForAsync(request.Currency, cancellationToken);
         var pureGoldRate = resolved?.Price;
 
+        // Every holding this fiş touches, tracked and in one query, so VaultPosting's Local lookup hits
+        // for every line below. Left out, each distinct valuable costs its own round trip while the
+        // transaction holds locks the next seller is waiting on — a ten-line fiş, ten of them. The
+        // settlement accounts are in it because a card and a havale land in one of those rather than in
+        // the drawer the fiş was rung on.
+        //
+        // BEFORE THE LINES ARE BUILT, NOT AFTER THEM. These two reads used to sit further down, beside
+        // the posting loop they were written for — but BuildItemsAsync asks
+        // VaultPosting.CarryingUnitCostAsync for every valuable leaving the drawer, and that reads the
+        // position table through the very Local-first lookup these preloads exist to satisfy. Arriving
+        // afterwards, they satisfied nothing on the way in: each distinct valuable in the basket seeked
+        // its own position row first, and the bulk read then fetched the same rows again. Measured on a
+        // remote database — the dev backend talks to <db-host> — where each of those seeks is
+        // a full round trip and a fiş is thirteen of them.
+        //
+        // Read off the request rather than the built tenders, which is what made moving them possible:
+        // where a card settles is something the client said, not something building a line works out.
+        var touched = request
+            .Tenders.Select(t => t.SettlementVaultId)
+            .OfType<int>()
+            .Append(request.VaultId)
+            .Distinct()
+            .ToList();
+
+        await context.VaultBalances.Where(b => touched.Contains(b.VaultId)).LoadAsync(cancellationToken);
+        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
+        // reads Local first, so without this each distinct valuable costs a second seek of its own —
+        // the one table the preloads had been leaving out. One row per valuable per tenant, so the
+        // whole set is a few dozen rows.
+        await context.VaultAssetPositions.LoadAsync(cancellationToken);
+
         var itemsResult = await BuildItemsAsync(request, products, coins, pureGoldRate, cancellationToken);
         if (itemsResult.IsFailure)
             return Result.Failure<SaleWriteResult>(itemsResult.Error);
@@ -221,7 +265,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             tenders,
             pureGoldRate,
             request.Currency,
-            await SellerLatitudeAsync(cancellationToken),
+            await ProductPriceGuard.SellerLatitudeAsync(context, currentUser, cancellationToken),
             request.AcceptLoss
         );
         if (policy.IsFailure)
@@ -286,25 +330,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             document.Id,
             Currency: request.Currency.ToSettlementUnit()
         );
-
-        // Every holding this fiş touches, tracked and in one query, so VaultPosting's Local lookup hits
-        // for every line below. Left out, each distinct valuable costs its own round trip while the
-        // transaction holds locks the next seller is waiting on — a ten-line fiş, ten of them. The
-        // settlement accounts are in it because a card and a havale land in one of those rather than in
-        // the drawer the fiş was rung on.
-        var touched = tenders
-            .Select(t => t.SettlementVaultId)
-            .OfType<int>()
-            .Append(request.VaultId)
-            .Distinct()
-            .ToList();
-
-        await context.VaultBalances.Where(b => touched.Contains(b.VaultId)).LoadAsync(cancellationToken);
-        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
-        // reads Local first, so without this each distinct valuable costs a second seek of its own —
-        // the one table the preloads had been leaving out. One row per valuable per tenant, so the
-        // whole set is a few dozen rows.
-        await context.VaultAssetPositions.LoadAsync(cancellationToken);
 
         // ── What left the drawer ──────────────────────────────────────────────
         foreach (var item in items)
@@ -683,7 +708,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                             PureMetal.GoldOf(product),
                             CostingFor(product, pureGoldRate, costCtx)
                         ),
-                        PriceLines.ForProduct(MoneyCostOf(product, pureGoldRate, costCtx), product.ProfitMargin)
+                        ProductPriceGuard.LinesFor(product, pureGoldRate, costCtx)
                     )
                 );
                 continue;
@@ -733,14 +758,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         return Result.Success(items);
     }
 
-    /// <summary>The shop's latitude for staff, or zero when it has never set one.</summary>
-    private async Task<decimal> SellerLatitudeAsync(CancellationToken cancellationToken) =>
-        currentUser.IsAnyAdmin
-            ? 0m // Never read for an owner; skipping the query is the point of asking here.
-            : await context
-                .TenantSettings.Select(s => (decimal?)s.SellerLatitudePercent)
-                .FirstOrDefaultAsync(cancellationToken)
-                ?? 0m;
 
     /// <summary>
     /// Holds every line to the shop's own figures before the document exists.
@@ -754,8 +771,12 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// has figures on the lines are converted at the document's own sealed rate, so the comparison is
     /// the one the fiş will report.</para>
     ///
-    /// <para>The first violation stops the fiş. A basket refused line by line would have the seller
-    /// fixing one price per attempt, with a customer waiting.</para>
+    /// <para><b>The first hard refusal stops the fiş, and every losing line is collected.</b> The two
+    /// are not the same question. A refusal is something the seller has to go back and retype, and a
+    /// basket refused line by line would have them fixing one price per attempt with a customer
+    /// waiting — so the first one is the answer. A loss is something an owner <i>agrees to</i>, and
+    /// answering "one of your lines" when three of them lose would ask the same question again on the
+    /// very next attempt. So the sweep runs to the end and reports all of them at once.</para>
     /// </remarks>
     private Result CheckPrices(
         List<PricedItem> items,
@@ -767,17 +788,24 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     )
     {
         var isOwner = currentUser.IsAnyAdmin;
+        var losses = new List<LineLoss>();
 
-        foreach (var (item, lines) in items)
+        for (var index = 0; index < items.Count; index++)
         {
+            var (item, lines) = items[index];
             var ruling = SalePolicy.ForSale(item.LineTotal, lines.Label, lines.Red, latitudePercent, isOwner);
 
-            if (Refuse(ruling, acceptLoss, currency, SaleErrors.PriceBelowSellerFloor) is { } error)
+            if (Refuse(ruling, currency, SaleErrors.PriceBelowSellerFloor) is { } error)
                 return Result.Failure(error);
+
+            if (ruling.Crossed is { } crossed)
+                losses.Add(new LineLoss(SaleLineSide.Item, index, item.LineTotal, crossed));
         }
 
-        foreach (var tender in tenders)
+        for (var index = 0; index < tenders.Count; index++)
         {
+            var tender = tenders[index];
+
             // The same two lines the drawer side of the basket is judged against, read the other way
             // round: the shop's standard is what it would have paid, and the metal is the ceiling.
             var lines = PriceLines.ForValuable(
@@ -788,69 +816,44 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
             var ruling = SalePolicy.ForPurchase(tender.LineAmount, lines.Label, lines.Red, latitudePercent, isOwner);
 
-            if (Refuse(ruling, acceptLoss, currency, SaleErrors.PriceAboveSellerCeiling) is { } error)
+            if (Refuse(ruling, currency, SaleErrors.PriceAboveSellerCeiling) is { } error)
                 return Result.Failure(error);
+
+            if (ruling.Crossed is { } crossed)
+                losses.Add(new LineLoss(SaleLineSide.Tender, index, tender.LineAmount, crossed));
         }
 
-        return Result.Success();
+        // Asked once, after both sweeps: the owner is agreeing to the fiş, not to a line of it.
+        return losses.Count > 0 && !acceptLoss
+            ? Result.Failure(SaleErrors.PriceBelowCostNeedsConfirmation(losses))
+            : Result.Success();
     }
 
     /// <summary>Fine grams at the document's sealed rate, or <c>null</c> when the feed had nothing.</summary>
     private static decimal? InMoney(decimal? pureGoldGrams, decimal? pureGoldRate) =>
         pureGoldRate is > 0m and { } rate && pureGoldGrams is { } grams ? grams * rate : null;
 
-    /// <summary>The error a ruling earns, or <c>null</c> when the line may stand.</summary>
+    /// <summary>The refusal a ruling earns, or <c>null</c> when the line may stand — or merely loses.</summary>
+    /// <remarks>
+    /// Refusals only. A <see cref="PriceVerdict.NeedsConfirmation"/> is not a refusal the seller can
+    /// do anything about line by line — it is a question about the whole fiş — so it is gathered by
+    /// the caller instead of answered here. Written as a switch that falls through it rather than one
+    /// that names it, so a verdict added to the enum shows up as a line that may stand rather than as
+    /// a silent refusal.
+    /// </remarks>
     /// <param name="named">
     /// Builds the refusal that quotes the limit — a floor for a sale, a ceiling for a purchase. Used
     /// only when <see cref="PriceRuling.Limit"/> is set; the policy withholds it whenever the binding
     /// line was the cost, so this never has a confidential figure to print.
     /// </param>
-    private static Error? Refuse(
-        PriceRuling ruling,
-        bool acceptLoss,
-        DisplayCurrency currency,
-        Func<decimal, string, Error> named
-    ) =>
+    private static Error? Refuse(PriceRuling ruling, DisplayCurrency currency, Func<decimal, string, Error> named) =>
         ruling switch
         {
             { Verdict: PriceVerdict.Refused, Limit: { } limit } => named(limit, currency.ToString()),
             { Verdict: PriceVerdict.Refused } => SaleErrors.PriceOutsideSellerLatitude,
-            { Verdict: PriceVerdict.NeedsConfirmation } when !acceptLoss => SaleErrors.PriceBelowCostNeedsConfirmation,
             _ => null,
         };
 
-    /// <summary>
-    /// What the piece cost the shop in the document's money — the figure its label is built from.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>Money, worked out from the product's own fields, and not from the has columns beside
-    /// it.</b> Those are rounded to three decimals before they are stored, and a label rebuilt by
-    /// multiplying them back by the rate lands a few lira above the one the product screen printed
-    /// from the same milyem and weight. At the default latitude of zero the floor <i>is</i> the label,
-    /// so that difference refused a seller who typed exactly what the screen said.</para>
-    ///
-    /// <para>A gram-based gold piece is costed at the fiş's own sealed has rate — the rate it is
-    /// priced off <i>is</i> the has rate (<c>GetMetalGramRateAsync</c> routes through the same call
-    /// product pricing uses), so asking the board again would only price one line off a second
-    /// instant. Everything else — silver, a fixed-cost piece — needs the rate board, which is fetched
-    /// for exactly those baskets and is <c>null</c> when none of them is present.</para>
-    /// </remarks>
-    private static decimal? MoneyCostOf(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx)
-    {
-        if (product is { PricingMode: PricingMode.GramBased, MetalType: MetalType.Gold })
-        {
-            return ProductCost.MoneyOf(
-                product.PricingMode,
-                product.Purity,
-                product.NetWeight,
-                product.Workmanship,
-                product.FixedCost,
-                pureGoldRate
-            );
-        }
-
-        return costCtx is null ? null : ProductEnrichment.CostOf(product, costCtx);
-    }
 
     /// <summary>
     /// What a barcoded piece cost the shop, and what it was meant to fetch — both in fine gold.

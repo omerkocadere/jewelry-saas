@@ -156,6 +156,36 @@ public static class OpenApiExtensions
             Type = JsonSchemaType.String,
             Description = "Correlates the failure with the server-side trace.",
         };
+        schema.Properties["losses"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Array,
+            Description =
+                "Present only on Sale.Price.BelowCostNeedsConfirmation: the lines the shop would lose "
+                + "on, so the screen can lay them out itself. `index` points back at the line the client "
+                + "sent, in the order it sent them. Only an owner ever receives this — see "
+                + "`SaleErrors.LineLoss`.",
+            Items = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["side"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Description = "Which basket the line sits in: `Item` went out, `Tender` came in.",
+                    },
+                    ["index"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" },
+                    ["agreed"] = new OpenApiSchema { Type = JsonSchemaType.Number, Format = "double" },
+                    ["crossed"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Number,
+                        Format = "double",
+                        Description = "The line it crossed: a piece's cost, or the metal inside a purchase.",
+                    },
+                },
+                Required = new HashSet<string>(StringComparer.Ordinal) { "side", "index", "agreed", "crossed" },
+            },
+        };
 
         return Task.CompletedTask;
     }

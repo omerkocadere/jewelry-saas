@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { from, lastValueFrom } from 'rxjs';
+import { lastValueFrom } from 'rxjs';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import { CustomersService } from '@core/api/customers/customers.service';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
@@ -20,7 +20,7 @@ import { ProductsService } from '@core/api/products/products.service';
 import { SalesService } from '@core/api/sales/sales.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { suppressErrors } from '@core/interceptors';
-import { injectScanner } from '@core/scanning';
+import { injectScanner, type ScanSource } from '@core/scanning';
 import { PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
 import type {
   CompleteSaleDocumentCommand,
@@ -35,7 +35,7 @@ import type {
 } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { ToastHelper } from '@core/ui';
 import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import {
   balanceToneClass,
@@ -52,6 +52,12 @@ import {
   ValuableNamer,
 } from '@shared/valuables/valuable';
 import { isRateRefusal, PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
+import {
+  BelowCostDialog,
+  belowCostLosses,
+  type BelowCostLine,
+  type BelowCostLoss,
+} from '@shared/pricing';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { FormsModule } from '@angular/forms';
@@ -146,6 +152,7 @@ interface TenderEdit {
   selector: 'app-pos-screen',
   imports: [
     BasketLines,
+    BelowCostDialog,
     ButtonDirective,
     CustomerPicker,
     DecimalPipe,
@@ -181,7 +188,6 @@ export class PosScreen {
   private readonly salesApi = inject(SalesService);
   private readonly exchangeRates = inject(ExchangeRatesService);
   private readonly toast = inject(ToastHelper);
-  private readonly confirmHelper = inject(ConfirmDialogHelper);
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
@@ -397,6 +403,7 @@ export class PosScreen {
         onCleanup(() => observer.disconnect());
       },
     });
+
   }
 
   // ── Scanning ─────────────────────────────────────────────────────────
@@ -430,10 +437,23 @@ export class PosScreen {
    */
   protected readonly scanner = injectScanner({
     enabled: computed(() => this.gate() === 'ready' && !this.anyDialogOpen()),
-    handle: (code) => this.addProduct(code),
+    handle: (code, source) => this.addProduct(code, source),
   });
 
-  /** Enter in the typed box goes through the same queue, so a scan mid-typing is not dropped. */
+  /**
+   * Enter in the typed box goes through the same queue, so a scan mid-typing is not dropped.
+   *
+   * <p><b>The box is no longer cleared here.</b> It used to be emptied the moment the queue accepted
+   * the code — before the lookup had said anything — so "bu barkod satılmış" left the seller with an
+   * empty field and a code to type again from the tray, when a single wrong digit was all that was
+   * between them and the right piece. Clearing is now the lookup's answer to give, and only when the
+   * piece actually lands in the basket: see {@link addProduct}.</p>
+   *
+   * <p>Nothing is cleared on a refusal either — the box simply keeps what is in it. The one thing
+   * that had to change alongside was the box itself: it is `readonly` while the queue works rather
+   * than `disabled`, because disabling a focused element blurs it, and a code kept in a box the
+   * seller has been thrown out of is only half the fix. See `pos-screen.html`.</p>
+   */
   protected submitTypedCode(): void {
     const code = this.typedCode().trim();
     if (!code) return;
@@ -445,11 +465,10 @@ export class PosScreen {
           minLength: PRODUCT_CODE_MIN_LENGTH,
         }),
       );
-      return;
     }
-
-    this.typedCode.set('');
   }
+
+
 
   /**
    * Looks a code up and drops the piece straight in the basket, or says why it cannot.
@@ -475,7 +494,7 @@ export class PosScreen {
    * dialog gives: there is no current value of X here — the result is folded into the basket or
    * turned into a toast and forgotten, and a resource cannot be awaited.</p>
    */
-  private async addProduct(code: string): Promise<void> {
+  private async addProduct(code: string, source: ScanSource): Promise<void> {
     try {
       // Suppressed: every failure below is reported here. Without it a 404 on an unknown code hits
       // the seller twice — the interceptor's toast, then this one.
@@ -507,6 +526,9 @@ export class PosScreen {
         description: null,
         label: product.productName ? `${product.code} · ${product.productName}` : product.code,
       });
+
+      // Cleared here and nowhere else: the piece is in the basket, so the code has been answered.
+      if (source === 'typed') this.typedCode.set('');
     } catch (error) {
       // "Bulunamadı" is only true of a 404. Saying it about a dropped tunnel or a 500 sends the
       // seller to the tray to hunt for a barcode that is fine, when the answer is to sweep again.
@@ -959,6 +981,42 @@ export class PosScreen {
   });
 
   /**
+   * The losing lines the server named, each paired with the basket row it points at — or null while
+   * there is nothing to ask.
+   *
+   * <p>The name comes off the row the seller is already looking at, which is why the server sends an
+   * index and no label: `toItemRows` and `toTenderRows` name a line through `ValuableNamer` and the
+   * i18n catalogue, in the seller's own language, and a second namer on the server would drift from
+   * this one the first time a coin was renamed.</p>
+   *
+   * <p>A row that cannot be found falls back to the fiş's own word for its side rather than being
+   * dropped: the figures are the point, and a line silently missing from the table would understate
+   * what the owner is agreeing to.</p>
+   */
+  protected readonly belowCost = signal<BelowCostLine[] | null>(null);
+
+  protected readonly belowCostVisible = computed(() => this.belowCost() !== null);
+
+  /** Closing the dialog any of its four ways is a refusal to sell at a loss. Nothing else to undo. */
+  protected onBelowCostVisible(visible: boolean): void {
+    if (!visible) this.belowCost.set(null);
+  }
+
+  private namedLosses(losses: readonly BelowCostLoss[]): BelowCostLine[] {
+    return losses.map((loss) => {
+      const rows = loss.side === 'Item' ? this.itemRows() : this.tenderRows();
+      const row = rows[loss.index];
+
+      return {
+        ...loss,
+        label: row
+          ? [row.label, row.sublabel].filter(Boolean).join(' · ')
+          : this.t(loss.side === 'Item' ? 'sale.itemsBasket' : 'sale.tendersBasket'),
+      };
+    });
+  }
+
+  /**
    * Sends the fiş, and asks once if the shop would be trading at a loss.
    *
    * <p><b>Asked after the refusal, not before it.</b> Whether a line is under cost is a question only
@@ -966,6 +1024,7 @@ export class PosScreen {
    * on the wire even for an owner's POS. So the first attempt goes out plainly, and the one error
    * code that means "the shop can still choose this" turns into a question rather than a dead end.
    * Staff never see it: the latitude refuses them first, with a different code and no way past.</p>
+   *
    */
   protected async complete(acceptLoss = false): Promise<void> {
     if (!this.canComplete() || this.isCompleting()) return;
@@ -999,6 +1058,7 @@ export class PosScreen {
 
       const id = await lastValueFrom(this.salesApi.completeSale(command));
 
+      this.belowCost.set(null);
       this.toast.success(this.t('sale.completed'));
       this.draft.reset();
       await this.router.navigate(['/sales', id]);
@@ -1021,12 +1081,13 @@ export class PosScreen {
       // this belongs to the control that lifts them: a fiş selling out of a drawer refuses with
       // `Vault.DepartureNotPriced`, which this screen did not name and so could not recover from.
       const code = codeOf(error);
+      const losses = belowCostLosses(error);
 
       if (isRateRefusal(code)) {
         this.rateControl()?.refresh();
         this.gramRate.reload();
-      } else if (!acceptLoss && code === BELOW_COST) {
-        this.confirmLoss();
+      } else if (losses !== null && !acceptLoss) {
+        this.belowCost.set(this.namedLosses(losses));
       }
 
       return;
@@ -1035,31 +1096,12 @@ export class PosScreen {
     this.isCompleting.set(false);
   }
 
-  /**
-   * The one refusal an owner may overrule, asked as a question.
-   *
-   * <p>Worded away from the toast the interceptor has already shown: that one says what happened,
-   * this one asks what to do. Repeating it would read as the same message twice and be dismissed as
-   * one.</p>
-   */
-  private confirmLoss(): void {
-    this.confirmHelper.confirmAction(() => from(this.complete(true)), {
-      header: this.t('sale.belowCost.title'),
-      message: this.t('sale.belowCost.body'),
-      successMessage: '',
-      severity: 'warn',
-      acceptLabel: this.t('sale.belowCost.accept'),
-    });
-  }
 }
 
 /** The document's own error code, when the failure carried one. */
 function codeOf(error: unknown): string | undefined {
   return (error as HttpErrorResponse | undefined)?.error?.code;
 }
-
-/** The shop would lose on a line and only an owner may say to go ahead. */
-const BELOW_COST = 'Sale.Price.BelowCostNeedsConfirmation';
 
 /**
  * The two drafts, reduced to exactly the shapes the command declares.
