@@ -507,6 +507,7 @@
   "Vault.ArrivalNotCosted": "What this valuable enters the vault at could not be established. Type the current rate into the has gram rate field if the screen offers one; on a count surplus it means the vault's own average is unknown — update the entry value on the Vault Position screen.",
   "Vault.DepartureNotPriced": "What this movement fetched could not be established, so it cannot leave the vault. Type the current rate into the has gram rate field.",
   "Vault.CurrencyNotPriceable": "There is no has gram rate for this currency, so it cannot enter a vault. Choose a different currency.",
+  "Vault.CurrencyIsSetWhenOpened": "An account's currency is set when it is opened and cannot be changed afterwards. Open a separate account for another currency.",
   "Vault.Conflict.BalanceChanged": "The vault balance was changed by another operation. Please reload and try again.",
   "Vault.MovementTypeNotRecordable": "A {0} movement comes from a document and cannot be recorded by hand.",
   "VaultTransfer.Get.NotFound": "Transfer {0} was not found.",

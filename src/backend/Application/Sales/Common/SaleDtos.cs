@@ -117,6 +117,17 @@ public sealed record SaleItemDto(
 /// What this tender is worth at the shop's own rates, in money — "bu hurdanın standart alış değeri
 /// 10.374,00 ₺". Face value for money in the document's own currency, which is why cash earns nothing.
 /// </param>
+/// <param name="StandardPureGoldGrams">
+/// <paramref name="StandardAmount"/> in grams of has at the fiş's sealed rate — the "book" rung of
+/// the earnings ladder, and what the shortfall warning is measured against.
+/// <para>Computed here rather than on the screen, where it had been <c>standardAmount / rate</c> in a
+/// double with its own <c>Math.round</c>: that spelling rounds negatives toward +∞ where every has
+/// figure in the module rounds away from zero, so a milligram-boundary comparison against a
+/// server-computed figure could fire a warning the fiş itself did not agree with.</para>
+/// <para>Withheld from a seller alongside <paramref name="PureGoldValue"/>, and it has to be: divided
+/// into the surviving <paramref name="StandardAmount"/> it gives back the sealed rate, which would
+/// rebuild the very figure that redaction hides.</para>
+/// </param>
 /// <param name="PureGoldValue">
 /// <paramref name="LineAmount"/> in grams of has at the fiş's sealed rate — what the money that came
 /// in was worth in metal at the moment it came in.
@@ -137,6 +148,7 @@ public sealed record SaleTenderDto(
     decimal NetAmount,
     decimal PureGoldGrams,
     decimal? StandardAmount,
+    decimal? StandardPureGoldGrams,
     decimal? PureGoldValue,
     decimal? ProfitPureGoldGrams,
     decimal? RateUsed,

@@ -284,9 +284,7 @@ describe('SaleDraft editing', () => {
     quantity: 1,
     basis: 'PerUnit',
     price,
-    instalments: null,
-    commissionRate: null,
-    commissionBearer: null,
+    card: null,
     settlementVaultId: null,
     bankAccountLabel: null,
     description: null,
@@ -362,9 +360,7 @@ describe('SaleDraft coalescing', () => {
     quantity: 100,
     basis: 'PerUnit',
     price: 1,
-    instalments: null,
-    commissionRate: null,
-    commissionBearer: null,
+    card: null,
     settlementVaultId: null,
     bankAccountLabel: null,
     description: null,
@@ -428,15 +424,30 @@ describe('SaleDraft coalescing', () => {
     const basket = draft();
     basket.addTender(tender({ tenderKind: 'Cash' }));
     basket.addTender(tender({ tenderKind: 'BankTransfer', settlementVaultId: 4 }));
-    basket.addTender(tender({ tenderKind: 'CreditCard', instalments: 1 }));
+    basket.addTender(
+      tender({
+        tenderKind: 'CreditCard',
+        card: { instalments: 1, commissionRate: 0, bearer: 'Store' },
+      }),
+    );
 
     expect(basket.tenders()).toHaveLength(3);
   });
 
   it('keeps two card runs apart when the instalments differ', () => {
     const basket = draft();
-    basket.addTender(tender({ tenderKind: 'CreditCard', instalments: 3 }));
-    basket.addTender(tender({ tenderKind: 'CreditCard', instalments: 6 }));
+    basket.addTender(
+      tender({
+        tenderKind: 'CreditCard',
+        card: { instalments: 3, commissionRate: 0, bearer: 'Store' },
+      }),
+    );
+    basket.addTender(
+      tender({
+        tenderKind: 'CreditCard',
+        card: { instalments: 6, commissionRate: 0, bearer: 'Store' },
+      }),
+    );
 
     expect(basket.tenders()).toHaveLength(2);
   });
@@ -670,9 +681,7 @@ describe('what a card tender settles', () => {
     quantity: 1_000,
     basis: 'PerUnit',
     price: 1,
-    instalments: 1,
-    commissionRate: null,
-    commissionBearer: null,
+    card: { instalments: 1, commissionRate: 0, bearer: 'Store' },
     settlementVaultId: 7,
     bankAccountLabel: 'Garanti',
     description: null,
@@ -684,20 +693,26 @@ describe('what a card tender settles', () => {
     // ₺1.000 of goods, a ₺1.000 slip, ₺900 in the bank — the customer is a hundred lira short and the
     // document has to say so. Settled at the charge, the shop had handed over a thousand lira of
     // goods against nine hundred in the bank and every figure read square.
-    expect(tenderSettles(card({ commissionRate: 10, commissionBearer: 'Store' }))).toBe(900);
+    expect(
+      tenderSettles(card({ card: { instalments: 1, commissionRate: 10, bearer: 'Store' } })),
+    ).toBe(900);
   });
 
   it('settles a customer-borne card whole, because the terminal was given more', () => {
-    expect(tenderSettles(card({ commissionRate: 10, commissionBearer: 'Customer' }))).toBe(1_000);
+    expect(
+      tenderSettles(card({ card: { instalments: 1, commissionRate: 10, bearer: 'Customer' } })),
+    ).toBe(1_000);
   });
 
   it('leaves an uncommissioned tender alone', () => {
     expect(tenderSettles(card())).toBe(1_000);
-    expect(tenderSettles(card({ commissionRate: 0, commissionBearer: 'Store' }))).toBe(1_000);
+    expect(
+      tenderSettles(card({ card: { instalments: 1, commissionRate: 0, bearer: 'Store' } })),
+    ).toBe(1_000);
   });
 
   it('leaves every other instrument alone — they arrive whole', () => {
-    expect(tenderSettles(card({ tenderKind: 'Cash', commissionRate: null }))).toBe(1_000);
+    expect(tenderSettles(card({ tenderKind: 'Cash', card: null }))).toBe(1_000);
   });
 
   it('puts the fee where the bearer says, without touching the settled figure', () => {
@@ -749,9 +764,7 @@ describe('SaleDraft givenAndTaken', () => {
     quantity: 1,
     basis: 'Lot',
     price: 1_000,
-    instalments: null,
-    commissionRate: null,
-    commissionBearer: null,
+    card: null,
     settlementVaultId: null,
     bankAccountLabel: null,
     description: null,
@@ -870,9 +883,7 @@ describe('SaleDraft netGivenAndTaken', () => {
     quantity: amount,
     basis: 'PerUnit',
     price: 1,
-    instalments: null,
-    commissionRate: null,
-    commissionBearer: null,
+    card: null,
     settlementVaultId: null,
     bankAccountLabel: null,
     description: null,

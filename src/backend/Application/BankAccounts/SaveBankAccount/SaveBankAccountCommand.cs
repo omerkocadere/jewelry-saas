@@ -9,6 +9,9 @@ namespace KuyumSmart.Application.BankAccounts.SaveBankAccount;
 /// Creates or edits one of the shop's bank accounts.
 /// </summary>
 /// <param name="Id">Null to create.</param>
+/// <param name="Currency">
+/// Required when opening, and <b>refused</b> when editing — see the remarks.
+/// </param>
 /// <remarks>
 /// <para>One command rather than a create and an update that would differ by a null check: the fields
 /// are the same four, and two handlers would be two places for the name-uniqueness rule to drift.</para>
@@ -17,8 +20,21 @@ namespace KuyumSmart.Application.BankAccounts.SaveBankAccount;
 /// leave lira booked as dollars with nothing to reconcile against, and a shop with a second currency
 /// has a second account at the bank anyway. Editing one therefore touches its name, its number and
 /// whether it is open — never what it is denominated in.</para>
+///
+/// <para><b>Which is why an edit may not carry one at all.</b> It used to: the field was accepted,
+/// the update branch never read it, and the screen left the box editable — so an admin switched TRY
+/// to USD, got a green "güncellendi", reopened the dialog and found TRY. Accepted-and-dropped is the
+/// failure the fiş's own card rules were rewritten to close, and the cure is the same one: make it
+/// unrepresentable rather than ignored. Nullable here, and the validator refuses a non-null on an
+/// edit and a null on an opening.</para>
 /// </remarks>
-public sealed record SaveBankAccountCommand(int? Id, string Name, string? Iban, SettlementUnit Currency, bool IsActive)
+public sealed record SaveBankAccountCommand(
+    int? Id,
+    string Name,
+    string? Iban,
+    SettlementUnit? Currency,
+    bool IsActive
+)
     : ICommand<int>,
         ITenantScoped,
         ICacheInvalidating
@@ -48,7 +64,7 @@ internal sealed class SaveBankAccountCommandHandler(IApplicationDbContext contex
         {
             // The validator refuses a metal and a money nothing prices, so this cannot throw from the
             // screen. It is the backstop for a caller that went round it.
-            var opened = Vault.OpenBankAccount(name, request.Currency, iban);
+            var opened = Vault.OpenBankAccount(name, request.Currency!.Value, iban);
             opened.IsActive = request.IsActive;
             context.Vaults.Add(opened);
 

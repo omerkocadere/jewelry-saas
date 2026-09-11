@@ -123,6 +123,10 @@ export function formatGrams(value: number, locale: string): string {
  * did not line up and the figure the jeweler had worked out by hand was not the figure on screen.
  * The trailing zero is not padding here — it is the precision the ledger holds.</p>
  */
+export function formatFineGrams(value: number, locale: string): string {
+  return formatNumber(value, locale, FINE_GRAM_DIGITS_INFO);
+}
+
 /**
  * Half a milligram — half of the last digit {@link FINE_GRAM_DIGITS_INFO} prints, so nothing that
  * would render as a non-zero figure is ever suppressed.
@@ -135,6 +139,16 @@ export function formatGrams(value: number, locale: string): string {
  * zero in decimal and to something like 1e-16 in a double. Without a floor that residue reads as a
  * direction, and a card prints "+0,000 Has" — a gain of none, where the honest answer is none.</p>
  */
+export const NEGLIGIBLE_FINE_GRAMS = 0.0005;
+
+/**
+ * Whether a fine-gram figure is big enough to be worth printing — see
+ * {@link NEGLIGIBLE_FINE_GRAMS}. Narrows, so a caller can use it as a guard.
+ */
+export function isMaterialFineGrams(value: number | null | undefined): value is number {
+  return isFiniteAmount(value) && Math.abs(value) >= NEGLIGIBLE_FINE_GRAMS;
+}
+
 /**
  * An amount in whatever it is denominated in: grams with a `gr` after them, money with its symbol.
  *
@@ -153,20 +167,6 @@ export function formatSettlement(
   return isMetalUnit(denomination)
     ? `${formatGrams(value, locale)} gr`
     : formatMoney(value, locale, denomination);
-}
-
-export const NEGLIGIBLE_FINE_GRAMS = 0.0005;
-
-/**
- * Whether a fine-gram figure is big enough to be worth printing — see
- * {@link NEGLIGIBLE_FINE_GRAMS}. Narrows, so a caller can use it as a guard.
- */
-export function isMaterialFineGrams(value: number | null | undefined): value is number {
-  return isFiniteAmount(value) && Math.abs(value) >= NEGLIGIBLE_FINE_GRAMS;
-}
-
-export function formatFineGrams(value: number, locale: string): string {
-  return formatNumber(value, locale, FINE_GRAM_DIGITS_INFO);
 }
 
 /**

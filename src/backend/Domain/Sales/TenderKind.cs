@@ -70,7 +70,21 @@ public static class TenderKindExtensions
         };
 
     /// <summary>True for the one tender that can be split over months.</summary>
+    /// <remarks>
+    /// Ask this when the subject really is instalments. "Is this a card" is
+    /// <see cref="SettledByCard"/> — the two happen to agree today, and a caller that means the
+    /// second while asking the first reads as though a commission rate had something to do with
+    /// months.
+    /// </remarks>
     public static bool AllowsInstalments(this TenderKind kind) => kind == TenderKind.CreditCard;
+
+    /// <summary>True for a tender a bank card settles — the one that carries terms of its own.</summary>
+    /// <remarks>
+    /// Named for the instrument because that is what the question is: whether the line has a
+    /// commission, a bearer and a run of months attached to it at all. Four of
+    /// <see cref="AllowsInstalments"/>'s call sites meant this and said that.
+    /// </remarks>
+    public static bool SettledByCard(this TenderKind kind) => kind == TenderKind.CreditCard;
 
     /// <summary>
     /// True for a tender whose money lands in one of the shop's bank accounts rather than in the

@@ -468,13 +468,6 @@ export class SalesPanel {
   // ============================================================
 
   /**
-   * A year of trading as seven weekday rows across fifty-two week columns — the shape that answers
-   * "when do we actually sell" at a glance, and where the best day of the year is a single dark cell.
-   *
-   * Rows are reversed because ApexCharts stacks the first series at the bottom: handing it Sunday
-   * first puts Monday on top, which is the order a week is read in.
-   */
-  /**
    * The calendar's geometry and every label on it — everything except the figure in each cell.
    *
    * Split from {@link calendarConfig} because none of it depends on the metric, and rebuilding it on
@@ -512,6 +505,13 @@ export class SalesPanel {
     };
   });
 
+  /**
+   * A year of trading as seven weekday rows across fifty-two week columns — the shape that answers
+   * "when do we actually sell" at a glance, and where the best day of the year is a single dark cell.
+   *
+   * Rows are reversed because ApexCharts stacks the first series at the bottom: handing it Sunday
+   * first puts Monday on top, which is the order a week is read in.
+   */
   protected readonly calendarConfig = computed<HeatmapConfig>(() => {
     const { rows, monthTicks } = this.calendarCells();
     const metric = this.metric();

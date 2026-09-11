@@ -92,7 +92,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                     document.CancelledAt,
                     document.CancelledByFullName,
                     [.. document.Items.Select(ToDto)],
-                    [.. document.Tenders.Select(t => ToDto(t, bankAccountNames))]
+                    [.. document.Tenders.Select(t => ToDto(t, bankAccountNames, document.PureGoldRate))]
                 ),
                 currentUser.CanSeeEarnings
             )
@@ -134,7 +134,11 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             item.Description
         );
 
-    private static SaleTenderDto ToDto(SaleDocumentTender tender, Dictionary<int, string> bankAccountNames) =>
+    private static SaleTenderDto ToDto(
+        SaleDocumentTender tender,
+        Dictionary<int, string> bankAccountNames,
+        decimal? pureGoldRate
+    ) =>
         new(
             tender.Id,
             tender.TenderKind,
@@ -146,6 +150,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             tender.NetAmount,
             tender.PureGoldGrams,
             tender.StandardAmount,
+            SaleProfitMath.InPureGold(tender.StandardAmount, pureGoldRate),
             tender.PureGoldValue,
             tender.ProfitPureGoldGrams,
             tender.RateUsed,

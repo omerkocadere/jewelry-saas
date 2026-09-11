@@ -67,13 +67,20 @@ export function toItemRows(lines: readonly DraftItem[], context: BasketRowContex
 }
 
 /** The takings basket, on the same terms as {@link toItemRows}. */
-export function toTenderRows(lines: readonly DraftTender[], context: BasketRowContext): BasketRow[] {
+export function toTenderRows(
+  lines: readonly DraftTender[],
+  context: BasketRowContext,
+): BasketRow[] {
   return lines.map((line, index) => {
     // Both resolved once for the whole row. Every figure below reads one of them, and computing them
     // per figure was as many chances for the charge printed under a row to disagree with the run
     // printed above it.
     const pricing = pricingOf(line);
-    const settlement = cardSettlement(pricing.amount, line.commissionRate, line.commissionBearer);
+    const settlement = cardSettlement(
+      pricing.amount,
+      line.card?.commissionRate ?? null,
+      line.card?.bearer ?? null,
+    );
 
     return {
       index,
@@ -132,11 +139,11 @@ function instalmentNote(
   charged: number,
   context: BasketRowContext,
 ): string | null {
-  const monthly = monthlyInstalmentOf(charged, line.instalments);
+  const monthly = monthlyInstalmentOf(charged, line.card?.instalments ?? null);
 
   return monthly === null
     ? null
-    : `${line.instalments} ${context.t('sale.instalmentsShort')} × ${money(monthly, context)}`;
+    : `${line.card?.instalments} ${context.t('sale.instalmentsShort')} × ${money(monthly, context)}`;
 }
 
 /**

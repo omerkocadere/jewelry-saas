@@ -165,15 +165,6 @@ export class TenderDialog {
 
   protected readonly needsCard = computed(() => allowsInstalments(this.tenderKind()));
 
-  /**
-   * The two figures the amount box does not state: what to key into the terminal, and what the shop
-   * is left with. Null until there is a commission to apply — see {@link cardSettlement}.
-   *
-   * <p>Live off the form rather than computed on save, because it is the number the seller reads out
-   * to the customer <i>while</i> agreeing the terms: switching the bearer from "Mağaza" to "Müşteri"
-   * is exactly the moment the charge changes, and a figure that only appeared on the fiş would arrive
-   * after the card had already been swiped.</p>
-   */
   /** What the line comes to, by whichever figure the seller chose to type. */
   protected readonly lineTotal = computed(() =>
     lineTotalOf(
@@ -183,6 +174,15 @@ export class TenderDialog {
     ),
   );
 
+  /**
+   * The two figures the amount box does not state: what to key into the terminal, and what the shop
+   * is left with. Null until there is a commission to apply — see {@link cardSettlement}.
+   *
+   * <p>Live off the form rather than computed on save, because it is the number the seller reads out
+   * to the customer <i>while</i> agreeing the terms: switching the bearer from "Mağaza" to "Müşteri"
+   * is exactly the moment the charge changes, and a figure that only appeared on the fiş would arrive
+   * after the card had already been swiped.</p>
+   */
   protected readonly settlement = computed(() =>
     cardSettlement(
       this.lineTotal(),
@@ -225,9 +225,9 @@ export class TenderDialog {
           quantity: editing.quantity as number | null,
           basis: editing.basis,
           price: editing.price as number | null,
-          instalments: (editing.instalments ?? 1) as number | null,
-          commissionRate: (editing.commissionRate ?? null) as number | null,
-          commissionBearer: editing.commissionBearer as CommissionBearer | null,
+          instalments: (editing.card?.instalments ?? 1) as number | null,
+          commissionRate: (editing.card?.commissionRate ?? null) as number | null,
+          commissionBearer: (editing.card?.bearer ?? null) as CommissionBearer | null,
           settlementVaultId: (editing.settlementVaultId ?? null) as number | null,
           description: editing.description ?? '',
         };
@@ -343,15 +343,16 @@ export class TenderDialog {
     {
       value: computed(() => this.draft().price),
       /**
-       * A line already in the basket counts as negotiated — see the twin note in `ItemDialog`.
+       * A line already in the basket counts as negotiated, and so does a lot price — see the twin
+       * note in `ItemDialog`.
        *
-       * Without the second clause, opening a tender to fix its instalments would silently replace
-       * the rate the two of them agreed with whatever the feed says now.
-       */
-      /**
-       * ...and a lot price is never the feed's to fill. The quote answers "what is one gram worth",
-       * which is a rate; writing it into a box the seller has switched to mean the whole line would
-       * replace the 10.000 they agreed with a per-gram figure and call it a market price.
+       * <p>Without the second clause, opening a tender to fix its instalments would silently replace
+       * the rate the two of them agreed with whatever the feed says now.</p>
+       *
+       * <p>A lot price is never the feed's to fill either. The quote answers "what is one gram
+       * worth", which is a rate; writing it into a box the seller has switched to mean the whole
+       * line would replace the 10.000 they agreed with a per-gram figure and call it a market
+       * price.</p>
        */
       dirty: computed(
         () => this.tenderForm.price().dirty() || this.isEditing() || this.draft().basis === 'Lot',
@@ -443,7 +444,7 @@ export class TenderDialog {
   protected readonly instalmentOptions = computed(() => {
     const configured = this.sheet().map((row) => row.instalments);
     const offered = configured.length > 0 ? configured : [...UNCONFIGURED_RUNS];
-    const editing = this.editing()?.instalments;
+    const editing = this.editing()?.card?.instalments;
 
     // The single charge first and unconditionally — see SINGLE_CHARGE. After it, what this terminal
     // sells, and then the stored run so a corrected row never points at an option that is not there.
@@ -590,9 +591,16 @@ export class TenderDialog {
       quantity: draft.quantity,
       basis: draft.basis,
       price: draft.price,
-      instalments: card ? draft.instalments : null,
-      commissionRate: card ? draft.commissionRate : null,
-      commissionBearer: card && draft.commissionRate !== null ? draft.commissionBearer : null,
+      // All three or none: a non-card has nowhere to put a commission, which is what stops one
+      // being accepted and then dropped. The rate decides the bearer travels, as it always did.
+      card:
+        card && draft.commissionRate !== null && draft.commissionBearer !== null
+          ? {
+              instalments: draft.instalments,
+              commissionRate: draft.commissionRate,
+              bearer: draft.commissionBearer,
+            }
+          : null,
       settlementVaultId: this.needsBank() ? draft.settlementVaultId : null,
       description: draft.description || null,
       label: this.namer.label(asset),

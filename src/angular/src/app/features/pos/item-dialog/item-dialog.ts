@@ -1,12 +1,4 @@
-import {
-  Component,
-  computed,
-  inject,
-  input,
-  linkedSignal,
-  model,
-  output,
-} from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
 import { form, max, maxLength, min, validate } from '@angular/forms/signals';
 import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
@@ -209,21 +201,19 @@ export class ItemDialog {
     {
       value: computed(() => this.draft().price),
       /**
-       * A line already in the basket counts as negotiated.
+       * A line already in the basket counts as negotiated, and so does a lot price.
        *
        * <p>The quote fills the price while this reads false, and re-seeding leaves the field clean —
        * so without the second clause a seller who opened a row to fix its quantity would watch the
        * price they agreed an hour ago be replaced by the current rate, silently, on a fiş they are
        * about to close. A number that is in the basket got there from a human.</p>
-       */
-      /**
-       * ...and a lot price is never the feed's to fill. The quote answers "what is one of these
+       *
+       * <p>A lot price is never the feed's to fill either. The quote answers "what is one of these
        * worth", which is a rate; writing it into a box the seller has switched to mean the whole
-       * line would replace 10.000 with 3.846,15 and call it a market price.
+       * line would replace 10.000 with 3.846,15 and call it a market price.</p>
        */
       dirty: computed(
-        () =>
-          this.itemForm.price().dirty() || this.isEditing() || this.draft().basis === 'Lot',
+        () => this.itemForm.price().dirty() || this.isEditing() || this.draft().basis === 'Lot',
       ),
       set: (price) => this.draft.update((draft) => ({ ...draft, price })),
     },

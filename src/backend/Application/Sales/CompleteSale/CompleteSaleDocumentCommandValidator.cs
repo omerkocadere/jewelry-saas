@@ -151,62 +151,57 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .When(x => !x.TenderKind.SettlesAtABank())
                 .WithName(localizer["PropertyName.BankAccount"]);
 
-            RuleFor(x => x.Instalments)
-                .InclusiveBetween(1, SaleTenderCardTerms.MaxInstalments)
-                .When(x => x.Instalments is not null)
-                .WithName(localizer["PropertyName.Instalments"]);
-
-            // Only a card is split over months. On anything else it is a number nobody would read
-            // again and that would quietly appear on the fiş.
-            RuleFor(x => x.Instalments)
-                .Null()
-                .When(x => !x.TenderKind.AllowsInstalments())
-                .WithName(localizer["PropertyName.Instalments"]);
-
-            // A card states its commission, under every condition. Zero is a statement — an
-            // interest-free single charge is a real product — and blank is the absence of one, which
-            // would put a card on the fiş that the shop knows nothing about. The frontend asks both
-            // questions and pre-fills the rate from the terminal's sheet; this is the rule itself,
-            // which is not a thing a client is allowed to hold.
-            RuleFor(x => x.CommissionRate)
+            // A card carries its terms; nothing else has anywhere to put them. One rule each way,
+            // where there were six: three demanding the trio on a card and three refusing it
+            // elsewhere, every one of them added after a field had been accepted and then dropped on
+            // the floor — a cash line naming a bearer, a card arriving with no rate. Grouped on the
+            // wire, "a non-card carrying card terms" is not a state a client can express, so there
+            // is nothing left to talk back out of it.
+            RuleFor(x => x.Card)
                 .NotNull()
-                .When(x => x.TenderKind.AllowsInstalments())
+                .When(x => x.TenderKind.SettledByCard())
                 .WithName(localizer["PropertyName.CommissionRate"]);
 
-            RuleFor(x => x.CommissionBearer)
-                .NotNull()
-                .When(x => x.TenderKind.AllowsInstalments())
-                .WithName(localizer["PropertyName.CommissionBearer"]);
-
-            // The same bound the commission sheet enforces, from the same constant — they were two
-            // literals before, and they disagreed: the sheet refused 100 and the fiş took it, so a
-            // rate the counter could never be offered was still storable by typing it into the line.
-            RuleFor(x => x.CommissionRate)
-                .GreaterThanOrEqualTo(0m)
-                .LessThan(SaleTenderCardTerms.CommissionRateCeiling)
-                .When(x => x.CommissionRate is not null)
-                .WithMessage(localizer["Validation.CommissionRate.Range"])
-                .WithName(localizer["PropertyName.CommissionRate"]);
-
-            // Only a card carries a bank's cut, and only a card has anywhere to record it —
-            // SaleTenderCardTerms is the one place CommissionRate and CommissionBearer live. Sent on
-            // a cash or havale line they used to be accepted and then dropped on the floor, so the
-            // fiş reported a net the shop never received. Refused, so nothing goes missing quietly.
-            RuleFor(x => x.CommissionRate)
+            RuleFor(x => x.Card)
                 .Null()
-                .When(x => !x.TenderKind.AllowsInstalments())
+                .When(x => !x.TenderKind.SettledByCard())
                 .WithName(localizer["PropertyName.CommissionRate"]);
 
-            // The third negative rule, completing the trio. `Instalments` and `CommissionRate` each
-            // refuse to be sent on a non-card; the bearer did not, so a cash line could carry one and
-            // have it silently dropped by `CardTerms` — the same "on the floor" failure the rate's own
-            // note above says was fixed, left standing on its neighbour.
-            RuleFor(x => x.CommissionBearer)
-                .Null()
-                .When(x => !x.TenderKind.AllowsInstalments())
-                .WithName(localizer["PropertyName.CommissionBearer"]);
+            RuleFor(x => x.Card!)
+                .SetValidator(new SaleTenderCardInputValidator(localizer))
+                .When(x => x.Card is not null);
 
             RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
         }
+    }
+}
+
+/// <summary>The bounds on a card's own three figures.</summary>
+/// <remarks>
+/// A child validator rather than three more rules on the tender, so the messages name the card's own
+/// fields and "is this a card" is asked exactly once, by its parent.
+/// </remarks>
+internal sealed class SaleTenderCardInputValidator : AbstractValidator<SaleTenderCardInput>
+{
+    public SaleTenderCardInputValidator(ILocalizer localizer)
+    {
+        RuleFor(x => x.Instalments)
+            .InclusiveBetween(1, SaleTenderCardTerms.MaxInstalments)
+            .When(x => x.Instalments is not null)
+            .WithName(localizer["PropertyName.Instalments"]);
+
+        // The same bound the commission sheet enforces, from the same constant — they were two
+        // literals before, and they disagreed: the sheet refused 100 and the fiş took it, so a rate
+        // the counter could never be offered was still storable by typing it into the line.
+        //
+        // Zero is a statement, not a blank: an interest-free single charge is a real product, which
+        // is why the rate is non-nullable here and its absence is the absence of the whole card.
+        RuleFor(x => x.CommissionRate)
+            .GreaterThanOrEqualTo(0m)
+            .LessThan(SaleTenderCardTerms.CommissionRateCeiling)
+            .WithMessage(localizer["Validation.CommissionRate.Range"])
+            .WithName(localizer["PropertyName.CommissionRate"]);
+
+        RuleFor(x => x.Bearer).IsInEnum().WithName(localizer["PropertyName.CommissionBearer"]);
     }
 }

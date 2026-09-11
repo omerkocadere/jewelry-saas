@@ -89,7 +89,6 @@ export class SaleDetail {
     this.resource.reload();
   }
 
-  /** The shop's own name, off the session profile — the heading on the page the customer keeps. */
   /**
    * The milyem this fiş kept and has not earned — or null when there is nothing to say.
    *
@@ -111,6 +110,7 @@ export class SaleDetail {
     return isMaterialFineGrams(gap) ? gap : null;
   });
 
+  /** The shop's own name, off the session profile — the heading on the page the customer keeps. */
   protected readonly shopName = computed(() => this.session.user()?.tenantName ?? '');
 
   /** Undefined until the fiş lands, so the header does not print a lone separator while loading. */

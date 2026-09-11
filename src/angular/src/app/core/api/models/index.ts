@@ -269,6 +269,7 @@ export * from './salesRecordSetDto';
 export * from './salesReportDto';
 export * from './salesSeriesDto';
 export * from './salesSummaryDto';
+export * from './saleTenderCardInput';
 export * from './saleTenderDto';
 export * from './saleTenderInput';
 export * from './saveBankAccountCommand';

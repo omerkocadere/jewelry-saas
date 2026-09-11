@@ -592,28 +592,16 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     }
 
     /// <summary>
-    /// The settlement accounts this fiş names, refused if one is gone or closed.
+    /// Every account a tender names exists, is one of this tenant's, and is open for business.
     /// </summary>
     /// <remarks>
-    /// <para>Returns the rows rather than a bare verdict, because the posting loop asks each account
-    /// whether it <see cref="Vault.Holds"/> the tender about to land in it — a question only the
-    /// entity can answer, and one worth answering before a balance exists that no statement will
-    /// agree with.</para>
+    /// <para>Returns nothing but a verdict. Whether an account may <i>hold</i> what is being sent to
+    /// it is <see cref="Vault.Holds"/>, and that is asked by <c>VaultPosting</c> — the single writer —
+    /// rather than here: it was written at two of the six posting paths and forgotten at four.</para>
     ///
     /// <para><b>Kind is checked here, not by the foreign key.</b> A column cannot say "a vault, but
     /// only a bank one", and a card that settled into a çekmece would put the same money in the drawer
     /// twice — once as this tender and once as whatever the counter physically took.</para>
-    ///
-    /// <para>Untracked: nothing writes to these, and a fiş should not drag whole vaults through the
-    /// change tracker on the way to a yes or no.</para>
-    /// </remarks>
-    /// <summary>
-    /// Every account a tender names exists, is one of this tenant's, and is open for business.
-    /// </summary>
-    /// <remarks>
-    /// <para>Returns nothing but a verdict. Whether an account may hold what is being sent to it is
-    /// <see cref="Vault.Holds"/>, and that is asked by <c>VaultPosting</c> — the single writer — rather
-    /// than here: it was written at two of the six posting paths and forgotten at four.</para>
     ///
     /// <para><b>Tracked, deliberately.</b> These are the rows <c>VaultPosting.VaultOfAsync</c> then
     /// finds in <c>Local</c>, so the kind rule costs no second read. Nothing writes to them.</para>
@@ -741,16 +729,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         return Result.Success(items);
     }
 
-    /// <summary>
-    /// What a barcoded piece cost the shop, and what it was meant to fetch — both in fine gold.
-    /// </summary>
-    /// <remarks>
-    /// <b>Two routes, and the short one carries no rate.</b> A gram-based gold piece is costed from its
-    /// own milyem: <c>(0,100 + 0,585) × 2,00 = 1,370</c>, exact, whatever gold is doing that morning. A
-    /// silver piece or a fixed-cost one has no has weight of its own, so its money cost crosses at the
-    /// fiş's sealed rate — and comes back null when the feed had nothing to say, which is what
-    /// <c>SaleDocument.UncostedLineCount</c> then reports rather than hiding.
-    /// </remarks>
     /// <summary>The shop's latitude for staff, or zero when it has never set one.</summary>
     private async Task<decimal> SellerLatitudeAsync(CancellationToken cancellationToken) =>
         currentUser.IsAnyAdmin
@@ -870,6 +848,16 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         return costCtx is null ? null : ProductEnrichment.CostOf(product, costCtx);
     }
 
+    /// <summary>
+    /// What a barcoded piece cost the shop, and what it was meant to fetch — both in fine gold.
+    /// </summary>
+    /// <remarks>
+    /// <b>Two routes, and the short one carries no rate.</b> A gram-based gold piece is costed from its
+    /// own milyem: <c>(0,100 + 0,585) × 2,00 = 1,370</c>, exact, whatever gold is doing that morning. A
+    /// silver piece or a fixed-cost one has no has weight of its own, so its money cost crosses at the
+    /// fiş's sealed rate — and comes back null when the feed had nothing to say, which is what
+    /// <c>SaleDocument.UncostedLineCount</c> then reports rather than hiding.
+    /// </remarks>
     private static LineCosting CostingFor(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx)
     {
         var cost =

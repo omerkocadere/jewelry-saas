@@ -65,14 +65,12 @@ describe('toDrawerRows', () => {
   });
 
   /**
-   * The reason this file exists. A cash tender settled at the market rate values both sides the
-   * same, and printing "0,286 / 0,286 / 0,000" under every such row was the noise that made the
-   * screen unreadable.
-   */
-  /**
    * ⭐ A break-even row is not an unpriceable one, and the mapper must let a layout tell them apart.
-   * A cash tender at the market rate really did cost what it was worth; the figures are the answer,
-   * not their absence.
+   *
+   * <p>The reason this file exists. A cash tender settled at the market rate values both sides the
+   * same, and printing "0,286 / 0,286 / 0,000" under every such row was the noise that made the
+   * screen unreadable — but it really did cost what it was worth, so the figures are the answer and
+   * not their absence.</p>
    */
   it('carries a gap of exactly nothing rather than hiding it', () => {
     const [row] = toDrawerRows(

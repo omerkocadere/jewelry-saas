@@ -40,6 +40,10 @@ const context: MovementRowContext = {
 /**
  * One 10 g line of 24K scrap. `standardAmount` is the shop's book value in money — what moves between
  * the cases — while `pureGoldGrams` is the metal, which does not.
+ *
+ * <p>`standardPureGoldGrams` is that book value in has, and the server computes it: the screen used
+ * to divide the money by the rate itself, in a double, with a rounding rule that disagreed with the
+ * ledger's on negatives. The two travel together here because they are the same fact twice.</p>
  */
 function scrapTender(overrides: Partial<SaleTenderDto> = {}): SaleTenderDto {
   return {
@@ -59,6 +63,8 @@ function scrapTender(overrides: Partial<SaleTenderDto> = {}): SaleTenderDto {
     netAmount: 60000,
     pureGoldGrams: 9.95,
     standardAmount: 68_950,
+    // 68.950 ÷ 7.000
+    standardPureGoldGrams: 9.85,
     pureGoldValue: 8.571,
     profitPureGoldGrams: 1.279,
     rateUsed: RATE,
@@ -95,8 +101,8 @@ describe('the earnings ladder', () => {
   });
 
   it('warns when the standard sits above the metal, because the gain then reads high', () => {
-    // 70.000 ÷ 7.000 = 10,000 booked against 9,950 actually weighed.
-    expect(noteFor(scrapTender({ standardAmount: 70_000 }))).toEqual({
+    // 10,000 booked against 9,950 actually weighed.
+    expect(noteFor(scrapTender({ standardAmount: 70_000, standardPureGoldGrams: 10 }))).toEqual({
       text: 'sale.basis.milyemShort|{"amount":"0.050"}',
       tone: 'warn',
     });
@@ -104,7 +110,7 @@ describe('the earnings ladder', () => {
 
   it('never renders a signed figure into a sentence that already carries the direction', () => {
     // The bug the warning was split out for: one key with a hard-coded "+" printed "+-0.050".
-    const short = noteFor(scrapTender({ standardAmount: 70_000 }));
+    const short = noteFor(scrapTender({ standardAmount: 70_000, standardPureGoldGrams: 10 }));
 
     expect(short?.text).not.toContain('-');
     expect(short?.text).not.toContain('+');
@@ -112,7 +118,9 @@ describe('the earnings ladder', () => {
 
   it('says nothing when the standard is exactly the metal', () => {
     // 9,950 × 7.000 = 69.650. Nothing is short, so there is nothing to warn about.
-    expect(noteFor(scrapTender({ standardAmount: 69_650 }))).toBeNull();
+    expect(
+      noteFor(scrapTender({ standardAmount: 69_650, standardPureGoldGrams: 9.95 })),
+    ).toBeNull();
   });
 
   it('draws no ladder for money in the document own currency', () => {

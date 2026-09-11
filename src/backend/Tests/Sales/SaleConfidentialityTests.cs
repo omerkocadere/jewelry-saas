@@ -88,6 +88,9 @@ public class SaleConfidentialityTests
                     NetAmount: 10_374m,
                     PureGoldGrams: 1.482m,
                     StandardAmount: 10_374m,
+                    // 10.374 ÷ 7.000, the book rung of the ladder. Divided into the surviving
+                    // StandardAmount it gives the sealed rate back, so it is redacted with its twin.
+                    StandardPureGoldGrams: 1.482m,
                     PureGoldValue: 1.482m,
                     ProfitPureGoldGrams: 0.053m,
                     RateUsed: 7_000m,

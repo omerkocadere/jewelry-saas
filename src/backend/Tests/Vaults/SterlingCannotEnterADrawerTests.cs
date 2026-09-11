@@ -196,9 +196,10 @@ public class SterlingCannotEnterADrawerTests
                     Quantity: 500m,
                     Basis: PriceBasis.PerUnit,
                     Price: 1m,
-                    Instalments: kind == TenderKind.CreditCard ? 1 : null,
-                    CommissionRate: kind == TenderKind.CreditCard ? 0m : null,
-                    CommissionBearer: kind == TenderKind.CreditCard ? CommissionBearer.Store : null,
+                    // The three travel together or not at all — a non-card has nowhere to put them.
+                    Card: kind == TenderKind.CreditCard
+                        ? new SaleTenderCardInput(Instalments: 1, CommissionRate: 0m, Bearer: CommissionBearer.Store)
+                        : null,
                     SettlementVaultId: kind.SettlesAtABank() ? 1 : null,
                     Description: null
                 ),

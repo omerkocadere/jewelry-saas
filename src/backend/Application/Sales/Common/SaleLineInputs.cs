@@ -66,9 +66,7 @@ public sealed record SaleTenderInput(
     decimal Quantity,
     PriceBasis Basis,
     decimal Price,
-    int? Instalments,
-    decimal? CommissionRate,
-    CommissionBearer? CommissionBearer,
+    SaleTenderCardInput? Card,
     int? SettlementVaultId,
     string? Description
 )
@@ -82,24 +80,35 @@ public sealed record SaleTenderInput(
     /// The card half of this tender, or <c>null</c> when it is not a card.
     /// </summary>
     /// <remarks>
-    /// <para><b>The instrument decides, not the instalment count.</b> This used to require
-    /// <c>Instalments</c> to be non-null, which <see cref="SaleDocumentTender.Instalments"/> itself
-    /// documents as the ordinary way to spell a single charge — so the commonest card line there is
-    /// arrived with terms and left without them. The rate and the bearer went with it: a 100.000 TL
-    /// sale on a store-borne card at 2,5% recorded <c>NetAmount = 100.000</c>, and
-    /// <c>TenderTotalDto.Net</c> — the figure that exists precisely to fall short of <c>Amount</c> by
-    /// what the shop absorbed — never did.</para>
+    /// <para><b>A straight lift now, not a reassembly.</b> The three fields used to arrive loose and
+    /// be grouped here, which meant "a non-card carrying card terms" was a state the wire could
+    /// express and six validator rules had to talk it back out of — three demanding the trio on a
+    /// card, three refusing it everywhere else, each one added after a field had been accepted and
+    /// dropped on the floor. Grouped on the wire it is not expressible, and one rule replaces the
+    /// six.</para>
     ///
     /// <para>A null count normalises to one rather than staying null: one charge is one instalment,
-    /// and a column that means "1" but reads NULL is a distinction every report has to re-learn.
-    /// <c>CommissionRate</c> on a non-card tender is refused by the validator, so nothing is dropped
-    /// here silently.</para>
+    /// and a column that means "1" but reads NULL is a distinction every report has to re-learn —
+    /// see <see cref="SaleDocumentTender.Instalments"/>.</para>
     /// </remarks>
     internal SaleTenderCardTerms? CardTerms =>
-        TenderKind == Domain.Sales.TenderKind.CreditCard
-            ? new SaleTenderCardTerms(Instalments ?? 1, CommissionRate, CommissionBearer)
-            : null;
+        Card is { } card ? new SaleTenderCardTerms(card.Instalments ?? 1, card.CommissionRate, card.Bearer) : null;
 }
+
+/// <summary>
+/// What a card line adds to a tender: how many months, at what rate, borne by whom.
+/// </summary>
+/// <remarks>
+/// The wire shape of <see cref="SaleTenderCardTerms"/>, and it exists so the grouping the domain
+/// makes survives the journey. Its presence <i>is</i> "this is a card": a tender that is not one
+/// carries <c>null</c> here and has nowhere to put a rate, so the fiş cannot be handed a commission
+/// it would silently drop.
+/// </remarks>
+/// <param name="Instalments">
+/// Null spells a single charge, the commonest card line there is — see
+/// <see cref="SaleDocumentTender.Instalments"/>.
+/// </param>
+public sealed record SaleTenderCardInput(int? Instalments, decimal CommissionRate, CommissionBearer Bearer);
 
 /// <summary>
 /// What a document does to the drawer, read from its own lines and nothing else.

@@ -100,5 +100,10 @@ public static class SaleConfidentiality
         };
 
     private static SaleTenderDto Redact(SaleTenderDto tender) =>
-        tender with { PureGoldValue = null, ProfitPureGoldGrams = null };
+        tender with
+        {
+            StandardPureGoldGrams = null,
+            PureGoldValue = null,
+            ProfitPureGoldGrams = null,
+        };
 }

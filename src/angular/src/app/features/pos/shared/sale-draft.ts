@@ -549,10 +549,6 @@ export function pricingOf(line: {
 }
 
 /**
- * What the line comes to. Exported because the counter screen prints it per row and once had its own
- * copy — the same rounding written twice, both claiming to mirror the backend.
- */
-/**
  * What a tender actually settles — for a card, the money the bank will deposit.
  *
  * <p><b>A fiş is closed by money the shop has, not by money it was promised.</b> Summed at the charge,
@@ -571,11 +567,15 @@ export function tenderSettles(line: DraftTender): number {
   const amount = lineTotal(line);
 
   return (
-    cardSettlement(amount, line.commissionRate ?? null, line.commissionBearer ?? null)
+    cardSettlement(amount, line.card?.commissionRate ?? null, line.card?.bearer ?? null)
       ?.netToStore ?? amount
   );
 }
 
+/**
+ * What the line comes to. Exported because the counter screen prints it per row and once had its own
+ * copy — the same rounding written twice, both claiming to mirror the backend.
+ */
 export function lineTotal(line: {
   productId?: number | null;
   quantity: number;

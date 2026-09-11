@@ -22,6 +22,8 @@ export interface SaleTenderDto {
   /** @nullable */
   standardAmount: number | null;
   /** @nullable */
+  standardPureGoldGrams: number | null;
+  /** @nullable */
   pureGoldValue: number | null;
   /** @nullable */
   profitPureGoldGrams: number | null;

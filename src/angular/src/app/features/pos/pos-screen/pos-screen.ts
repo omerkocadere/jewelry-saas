@@ -80,15 +80,15 @@ import {
   type BasketRowContext,
 } from '@features/pos/shared/basket-lines/basket-rows';
 import {
-  fineGramsOf,
-  settlesAtABank,
-  kindLabelKey,
-  SaleDraft,
-  TENDER_ORDER,
-  tenderIcon,
-  tenderTone,
   type DraftItem,
   type DraftTender,
+  fineGramsOf,
+  kindLabelKey,
+  tenderIcon,
+  tenderTone,
+  SaleDraft,
+  settlesAtABank,
+  TENDER_ORDER,
 } from '../shared/sale-draft';
 
 /**
@@ -1099,9 +1099,9 @@ function toTenderInput(tender: DraftTender): SaleTenderInput {
     quantity: tender.quantity,
     basis: tender.basis,
     price: tender.price,
-    instalments: tender.instalments,
-    commissionRate: tender.commissionRate,
-    commissionBearer: tender.commissionBearer,
+    // Straight through: DraftTender extends SaleTenderInput, so the basket already carries the
+    // card grouped exactly as the wire wants it. TenderDialog is where the three become one or none.
+    card: tender.card,
     settlementVaultId: tender.settlementVaultId,
     description: tender.description,
   };

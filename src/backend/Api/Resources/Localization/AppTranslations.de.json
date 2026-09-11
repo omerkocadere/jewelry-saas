@@ -507,6 +507,7 @@
   "Vault.ArrivalNotCosted": "Der Einstandswert dieses Postens konnte nicht ermittelt werden. Tragen Sie den aktuellen Kurs im Feld für den Has-Grammkurs ein, sofern die Maske eines anbietet; bei einem Zählüberschuss ist der Durchschnitt der Kasse unbekannt — aktualisieren Sie den Einstandswert in der Kassenposition.",
   "Vault.DepartureNotPriced": "Der Gegenwert dieser Bewegung konnte nicht ermittelt werden, daher kann sie die Kasse nicht verlassen. Tragen Sie den aktuellen Has-Grammkurs ein.",
   "Vault.CurrencyNotPriceable": "Für diese Währung gibt es keinen Has-Grammkurs, daher kann sie nicht in eine Kasse eingehen. Bitte eine andere Währung wählen.",
+  "Vault.CurrencyIsSetWhenOpened": "Die Währung eines Kontos wird bei der Eröffnung festgelegt und kann danach nicht mehr geändert werden. Für eine andere Währung bitte ein eigenes Konto anlegen.",
   "Vault.Conflict.BalanceChanged": "Der Kassenbestand wurde durch einen anderen Vorgang geändert. Bitte neu laden und erneut versuchen.",
   "Vault.MovementTypeNotRecordable": "Eine {0}-Bewegung stammt aus einem Beleg und kann nicht von Hand erfasst werden.",
   "VaultTransfer.Get.NotFound": "Transfer {0} wurde nicht gefunden.",

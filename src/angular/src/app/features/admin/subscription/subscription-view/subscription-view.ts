@@ -81,15 +81,6 @@ const sameSeed = (a: Record<string, unknown>, b: Record<string, unknown>): boole
   Object.keys(a).every((key) => a[key] === b[key]);
 
 /**
- * Unified subscription component - handles both display and management
- * Can be used standalone as page or wrapped in p-dialog for modal mode
- * Pattern: Similar to user-management (isModal input controls behavior)
- *
- * Features:
- * - Role-based tabs (TenantAdmin: read-only | SuperAdmin: full control)
- * - Create subscription, record payment, upgrade plan, cancel subscription
- */
-/**
  * Tab indices, named once so every consumer — the `tabs` list below, each `p-tabpanel [value]` in
  * the template, and the `?tab=` slug — reads off the same symbol instead of trusting that a matching
  * literal, typed separately in each of those places, still agrees with the rest.
@@ -108,6 +99,15 @@ const AI_PLUS_TAB = 6;
  *  moment the role-dependent tab list is reordered. */
 const AI_PLUS_SLUG = 'ai-plus';
 
+/**
+ * Unified subscription component - handles both display and management
+ * Can be used standalone as page or wrapped in p-dialog for modal mode
+ * Pattern: Similar to user-management (isModal input controls behavior)
+ *
+ * Features:
+ * - Role-based tabs (TenantAdmin: read-only | SuperAdmin: full control)
+ * - Create subscription, record payment, upgrade plan, cancel subscription
+ */
 @Component({
   selector: 'app-subscription-view',
   imports: [

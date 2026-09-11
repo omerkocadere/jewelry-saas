@@ -6,7 +6,7 @@ import type {
   ValuableRefDto,
 } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
-import { formatFineGrams } from '@shared/money';
+import { formatFineGrams, isMaterialFineGrams } from '@shared/money';
 import { isPricedAtPar, quantitySuffixKey, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
@@ -152,6 +152,11 @@ export interface MovementRowContext {
   readonly t: TranslateFn;
 }
 
+/** Whether this line is a piece off the shelf rather than something weighed at the counter. */
+function isBarcoded(item: SaleItemDto): boolean {
+  return item.productId != null;
+}
+
 /**
  * One side of the fiş, in the document's own order.
  *
@@ -165,11 +170,6 @@ export interface MovementRowContext {
  * <p>Not sorted by time — lines carry none of their own; the document's order is the only order
  * there is.</p>
  */
-/** Whether this line is a piece off the shelf rather than something weighed at the counter. */
-function isBarcoded(item: SaleItemDto): boolean {
-  return item.productId != null;
-}
-
 export function toMovementRows(
   sale: SaleDocumentDto,
   side: MovementDirection,
@@ -225,20 +225,6 @@ function itemRow(
  */
 function has(value: number, context: MovementRowContext): string {
   return `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
-}
-
-/**
- * The shop's standing value for a tender, in grams of fine gold — or null when it has none.
- *
- * <p>One place decides it because two figures depend on it and they must agree: the "book" rung of
- * the ladder, and the shortfall warning that fires when this sits above the metal actually taken in.
- * Rounded to the module's three decimals before either reads it, so the warning cannot disagree with
- * the rung it is warning about.</p>
- */
-function bookValueInHas(tender: SaleTenderDto, pureGoldRate: number): number | null {
-  if (tender.standardAmount === null || tender.standardAmount === undefined) return null;
-
-  return Math.round((tender.standardAmount / pureGoldRate) * 1000) / 1000;
 }
 
 /**
@@ -339,17 +325,6 @@ function tenderRow(
 }
 
 /**
- * How a receipt's earnings were arrived at: the two figures the subtraction is made of.
- *
- * <pre>
- *   1,482  the shop's standing value for the line  ─┬─ 1,482 − 1,429 = 0,053, the figure in green
- *   1,429  what the counter actually agreed        ─┘
- * </pre>
- *
- * <p>Empty for money in the document's own currency: its standard is its face, there is no ladder,
- * and printing one would invent a comparison nobody made.</p>
- */
-/**
  * Says so when a line's standard sits <b>above</b> the metal it was written against — and says
  * nothing at all otherwise.
  *
@@ -376,12 +351,19 @@ function shortfallNote(
   if (rate === null || rate <= 0 || tender.pureGoldGrams <= 0) return null;
   if (isPricedAtPar(tender.asset.kind, tender.asset.currency, currency)) return null;
 
-  const standard = bookValueInHas(tender, rate);
-  if (standard === null) return null;
+  // The server's own figure — `SaleTenderDto.standardPureGoldGrams`. It used to be divided out here,
+  // in a double with its own `Math.round`, which rounds negatives toward +∞ where every has figure in
+  // the module rounds away from zero: a milligram-boundary comparison between a client-rounded and a
+  // server-rounded number could fire this warning on a gap the fiş itself did not report.
+  const standard = tender.standardPureGoldGrams;
+  if (standard === null || standard === undefined) return null;
 
-  const shortfall = Math.round((standard - tender.pureGoldGrams) * 1000) / 1000;
+  // Both figures arrive rounded to three places, so their difference carries a float residue. The
+  // module's own floor is what decides whether it is a gap or noise — there is no second rounding
+  // rule here to disagree with the one the pipe prints at.
+  const shortfall = standard - tender.pureGoldGrams;
 
-  if (shortfall <= 0) return null;
+  if (!isMaterialFineGrams(shortfall) || shortfall < 0) return null;
 
   return {
     text: context.t('sale.basis.milyemShort', {
@@ -391,6 +373,17 @@ function shortfallNote(
   };
 }
 
+/**
+ * How a receipt's earnings were arrived at: the two figures the subtraction is made of.
+ *
+ * <pre>
+ *   1,482  the shop's standing value for the line  ─┬─ 1,482 − 1,429 = 0,053, the figure in green
+ *   1,429  what the counter actually agreed        ─┘
+ * </pre>
+ *
+ * <p>Empty for money in the document's own currency: its standard is its face, there is no ladder,
+ * and printing one would invent a comparison nobody made.</p>
+ */
 function tenderBasis(
   tender: SaleTenderDto,
   currency: DisplayCurrency,
@@ -402,7 +395,7 @@ function tenderBasis(
   if (rate === null || rate <= 0 || paid === null || paid === undefined) return [];
   if (isPricedAtPar(tender.asset.kind, tender.asset.currency, currency)) return [];
 
-  const standard = bookValueInHas(tender, rate);
+  const standard = tender.standardPureGoldGrams ?? null;
 
   // Two rungs, and they are the two the subtraction is made of: the shop's standing value for the
   // line, and what the counter actually agreed. Their difference is the figure in green beside it.

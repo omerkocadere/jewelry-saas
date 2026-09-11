@@ -74,7 +74,10 @@ export class BankAccountFormDialog {
             // An emptied field clears the column rather than storing "". The server strips the
             // spaces and upper-cases it, so this sends what was typed.
             iban: iban.trim() || null,
-            currency,
+            // An account's currency is decided when it is opened and the server refuses one on an
+            // edit — it used to accept the field and never read it, so a changed currency produced a
+            // green toast and a dialog that reopened showing the old value.
+            currency: existing ? null : currency,
             isActive,
           } satisfies SaveBankAccountCommand;
 

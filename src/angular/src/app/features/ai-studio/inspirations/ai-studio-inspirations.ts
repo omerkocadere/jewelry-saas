@@ -189,12 +189,6 @@ export class AiStudioInspirations {
   }
 
   /**
-   * This page is reached both from the create page and from the library, so the header action can't
-   * hardcode a destination — it has to return wherever the jeweler actually came from. SPA history
-   * back when there is any; otherwise (a bookmark, a refresh with no history) falls back to the
-   * create page.
-   */
-  /**
    * "Generate one like this": open the create page in reproduce mode against this inspiration. The id
    * rides in the URL so a refresh survives; the thumbnail rides in navigation state as a best-effort
    * banner image. The jeweler still uploads (or picks) their own product photo there — an inspiration
