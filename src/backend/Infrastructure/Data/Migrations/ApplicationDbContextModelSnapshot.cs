@@ -3415,9 +3415,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.ToTable("VaultMovements", t =>
                         {
-                            t.HasCheckConstraint("CK_VaultMovements_CostedWhenArriving", "[Quantity] <= 0 OR [CostBasisPureGold] IS NOT NULL OR [MovementType] IN (4, 5, 10)");
+                            t.HasCheckConstraint("CK_VaultMovements_CostedWhenArriving", "[Quantity] <= 0 OR [CostBasisPureGold] IS NOT NULL OR ([SourceKind] = 2 OR [MovementType] = 10)");
 
-                            t.HasCheckConstraint("CK_VaultMovements_ValuedWhenPriced", "[ValuationCurrency] IS NULL OR [PureGoldValue] IS NOT NULL OR [MovementType] IN (4, 5, 10)");
+                            t.HasCheckConstraint("CK_VaultMovements_ValuedWhenPriced", "[ValuationCurrency] IS NULL OR [PureGoldValue] IS NOT NULL OR ([SourceKind] = 2 OR [MovementType] = 10)");
                         });
                 });
 

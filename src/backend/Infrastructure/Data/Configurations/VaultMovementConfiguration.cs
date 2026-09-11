@@ -115,41 +115,42 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
             .OnDelete(DeleteBehavior.Restrict);
     }
 
-    /// <summary>
-    /// The movement types neither seal can be demanded of, and why each one is here.
-    /// </summary>
-    /// <remarks>
-    /// A transfer moves metal between the shop's own drawers and changes no cost, so
-    /// <c>VaultPositionMath</c> skips it and nothing values it. A reversal undoes a movement that may
-    /// itself have gone unstamped, and refusing it would leave a legacy fiş impossible to cancel.
-    ///
-    /// <para><b>A count is deliberately absent.</b> <c>VaultMovement.Adjust</c> writes a zero rather
-    /// than a silence, so a count cannot violate this — and an exemption it does not need is only a
-    /// wider hole.</para>
-    /// </remarks>
-    private static readonly VaultMovementType[] SealExempt =
-    [
-        VaultMovementType.TransferIn,
-        VaultMovementType.TransferOut,
-        VaultMovementType.Reversal,
-    ];
 
     /// <summary>A movement that had a price must carry what that price was worth in has.</summary>
     private static string ValuedWhenPriced =>
         $"[{nameof(VaultMovement.ValuationCurrency)}] IS NULL "
         + $"OR [{nameof(VaultMovement.PureGoldValue)}] IS NOT NULL "
-        + $"OR {ExemptByType}";
+        + $"OR ({ExemptByType})";
 
     /// <summary>Anything the drawer takes in must say what it cost.</summary>
     private static string CostedWhenArriving =>
         $"[{nameof(VaultMovement.Quantity)}] <= 0 "
         + $"OR [{nameof(VaultMovement.CostBasisPureGold)}] IS NOT NULL "
-        + $"OR {ExemptByType}";
+        + $"OR ({ExemptByType})";
 
     /// <summary>
-    /// The exemption, spelled once. Two copies would let one constraint keep exempting a type the
-    /// other had stopped.
+    /// What neither seal can be demanded of, spelled once and on the same axis the application uses.
     /// </summary>
+    /// <remarks>
+    /// <para><b>A transfer is exempt by its <see cref="VaultMovement.SourceKind"/>, not by its two
+    /// movement types</b>, and the two spellings are not equivalent — <c>VaultPosting.ApplyAsync</c>
+    /// says so in as many words. A transfer has three legs and only two of them are called
+    /// <c>TransferIn</c>/<c>TransferOut</c>: a refused or cancelled one returns to the source spelled
+    /// <c>Reversal</c>. Written on the types, this constraint was simultaneously wider than the
+    /// application's rule on one axis and narrower on another, and a fourth leg — or a
+    /// <c>Reversal</c> whose source is not a transfer — would have split them with nothing to catch
+    /// it but a 500 from a constraint violation with no domain error behind it.</para>
+    ///
+    /// <para><b>A reversal stays exempt by type</b>, because what exempts it in the application is
+    /// <c>MovementBasis.Carried</c> — a seal carried from the movement being undone — and that is a
+    /// decision at the call site with no column to check. Refusing it would leave a legacy fiş
+    /// impossible to cancel.</para>
+    ///
+    /// <para><b>A count is deliberately absent.</b> <c>VaultMovement.Adjust</c> writes a zero rather
+    /// than a silence, so a count cannot violate this — and an exemption it does not need is only a
+    /// wider hole.</para>
+    /// </remarks>
     private static string ExemptByType =>
-        $"[{nameof(VaultMovement.MovementType)}] IN ({string.Join(", ", SealExempt.Select(type => (int)type))})";
+        $"[{nameof(VaultMovement.SourceKind)}] = {(int)VaultSourceKind.VaultTransfer} "
+        + $"OR [{nameof(VaultMovement.MovementType)}] = {(int)VaultMovementType.Reversal}";
 }
