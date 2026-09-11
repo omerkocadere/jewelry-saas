@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Reports.Common;
 using KuyumSmart.Application.Reports.GetProfitReport;
 using KuyumSmart.Application.Reports.GetSalesReport;
@@ -77,9 +78,15 @@ public class Reports : IEndpointGroup
     /// <param name="query">Query parameters: From, To and an optional VaultId filter.</param>
     /// <param name="mediator">Mediator instance.</param>
     /// <returns>Period totals plus breakdowns by day, product, seller and store.</returns>
-    static async Task<IResult> GetProfitReport([AsParameters] GetProfitReportQuery query, IMediator mediator)
+    static async Task<IResult> GetProfitReport(
+        [AsParameters] GetProfitReportQuery query,
+        IMediator mediator,
+        TimeProvider timeProvider
+    )
     {
-        var result = await mediator.Send(query);
+        // Resolved here rather than in the handler: the caching behaviour builds its key from the
+        // request it is handed, and "no dates" is not a day. See GetProfitReportQuery.ForDay.
+        var result = await mediator.Send(query.ForDay(timeProvider.GetUtcToday()));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 }

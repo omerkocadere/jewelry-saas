@@ -39,6 +39,13 @@ public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = 
     /// which would serve one caller's March figures to the next caller asking about today — the
     /// single most expensive mistake available on a cached, filtered query.
     /// </summary>
+    /// <remarks>
+    /// <b>Only as honest as the period it is given, which is why <see cref="ForDay"/> runs before the
+    /// pipeline.</b> An omitted bound means "today", and "today" is not a constant: the default
+    /// question cached at 23:58 under an empty key was still being served at 00:05, yesterday's
+    /// totals and rankings under today's heading, with the payload's own From/To disagreeing with the
+    /// filter on screen.
+    /// </remarks>
     string ICacheableQuery.CacheKey => $"{nameof(GetProfitReportQuery)}:{From}:{To}:{VaultId}";
 
     /// <summary>
@@ -60,6 +67,19 @@ public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = 
 
     /// <summary>A period is not looked up by name — the fiş list is where a document is found.</summary>
     string? ISaleFilter.SearchTerm => null;
+
+    /// <summary>This query with an omitted bound read as <paramref name="today"/>.</summary>
+    /// <remarks>
+    /// <para><b>The default is resolved before the query is sent, not inside the handler</b>, because
+    /// <see cref="ICacheableQuery.CacheKey"/> is built from the request the pipeline receives. Left
+    /// to the handler, the open-ended question — the one the screen asks on every open — cached under
+    /// a key with two empty dates in it, and the entry outlived the day it described.</para>
+    ///
+    /// <para>Idempotent, and the one place the rule is spelled: the endpoint applies it so the key is
+    /// right, the handler applies it again so a second sender cannot get an unbounded aggregate over
+    /// every fiş the shop ever wrote.</para>
+    /// </remarks>
+    public GetProfitReportQuery ForDay(DateOnly today) => this with { From = From ?? today, To = To ?? today };
 }
 
 internal sealed class GetProfitReportQueryHandler(
@@ -70,17 +90,13 @@ internal sealed class GetProfitReportQueryHandler(
 {
     public async Task<Result<ProfitReportDto>> Handle(GetProfitReportQuery request, CancellationToken cancellationToken)
     {
-        var today = timeProvider.GetUtcToday();
-        var from = request.From ?? today;
-        var to = request.To ?? today;
-
         // Defaulted rather than left open: an omitted bound reads as "today", and an unbounded
-        // aggregate over every fiş the shop ever wrote is not what anyone asking meant.
-        var filter = request with
-        {
-            From = from,
-            To = to,
-        };
+        // aggregate over every fiş the shop ever wrote is not what anyone asking meant. Ordinarily a
+        // no-op — the endpoint has already resolved it, so that the cache key says which day this is
+        // — and kept here because the rule belongs to the query rather than to one sender.
+        var filter = request.ForDay(timeProvider.GetUtcToday());
+        var from = filter.From!.Value;
+        var to = filter.To!.Value;
 
         var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
