@@ -16,8 +16,11 @@ public class VaultPositionMathTests
     private static int _nextId;
 
     /// <summary>Metal arriving, at what the drawer gave up for it.</summary>
-    private static PositionEntry In(decimal quantity, decimal? cost, VaultMovementType type = VaultMovementType.SaleTender) =>
-        new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, SourceOf(type), quantity, cost);
+    private static PositionEntry In(
+        decimal quantity,
+        decimal? cost,
+        VaultMovementType type = VaultMovementType.SaleTender
+    ) => new(++_nextId, DateTimeOffset.UnixEpoch.AddMinutes(_nextId), type, SourceOf(type), quantity, cost);
 
     /// <summary>Metal leaving, and what it fetched.</summary>
     private static PositionEntry Out(decimal quantity, VaultMovementType type = VaultMovementType.SaleItemOut) =>
@@ -38,10 +41,7 @@ public class VaultPositionMathTests
     {
         // 20 g at 6.800 and 10 g at 7.400, both expressed in has at the rate of their own day:
         // 136.000 ₺ and 74.000 ₺ against a 7.000 ₺ gram is 19,429 and 10,571 has.
-        var position = VaultPositionMath.Replay(
-            VaultPosition.Empty,
-            [In(20m, 19.429m), In(10m, 10.571m)]
-        );
+        var position = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 19.429m), In(10m, 10.571m)]);
 
         Assert.Equal(30m, position.Quantity);
         Assert.Equal(30m, position.PureGoldCost);
@@ -64,7 +64,7 @@ public class VaultPositionMathTests
 
         // 15 g left at the average, so 15,000 has went with them and the movement earned the
         // 1,500 above it. The gain is the movement's — see VaultMovement.RealizedProfitPureGold.
-        Assert.Equal(15m, step.RelievedPureGold);
+        Assert.Equal(15m, step.Relieved?.PureGoldGrams);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class VaultPositionMathTests
         // The metal leaves at its full fine content once refined, and what it earned is what it
         // fetched less what the drawer was relieved of.
         var refined = VaultPositionMath.Apply(position, Out(1.521m));
-        var earned = 1.521m - refined.RelievedPureGold!.Value;
+        var earned = 1.521m - refined.Relieved!.Value.PureGoldGrams;
 
         // Rounded at three decimals, which is where every has figure in the module is read and
         // stored. The arithmetic itself rounds nothing — 1,482 ÷ 1,521 does not terminate, so
@@ -227,21 +227,27 @@ public class VaultPositionMathTests
         for (var trip = 0; trip < 15; trip++)
         {
             var payout = VaultPositionMath.Apply(drawer, Out(leg));
-            earned.Add(fetches - payout.RelievedPureGold!.Value);
+            earned.Add(fetches - payout.Relieved!.Value.PureGoldGrams);
             drawer = VaultPositionMath.Apply(payout.Position, In(leg, fetches)).Position;
         }
 
-        // The first pair books what the screen shows, and every pair after it books strictly less.
+        // The first pair books what the screen shows, and no pair after it books more. Not strictly
+        // less all the way down: what a departure relieves is rounded to the module's three decimals
+        // — it is stamped on the movement and a reversal reads it back — so once the trips are into
+        // the third decimal two neighbours can land on the same figure. The direction is the claim,
+        // and it never reverses.
         Assert.Equal(0.035m, earned[0]);
         Assert.Equal(0.028m, earned[1]);
-        Assert.True(earned.Zip(earned.Skip(1)).All(pair => pair.Second < pair.First));
+        Assert.True(earned.Zip(earned.Skip(1)).All(pair => pair.Second <= pair.First));
 
         // Fifteen round trips and not a milligram more than was there to begin with — nor would
         // fifteen thousand, because each one can only take a share of what the last one left.
         Assert.True(earned.Sum() < standing);
 
         // Where the rest went: nowhere. What was realised plus what is still unrealised is what
-        // stood at the start, exactly — no rounding on the way through, so this is an equality.
+        // stood at the start, exactly. Still an equality with the rounding above, and that is not a
+        // coincidence: the position is moved by the very figure the movement reports, so whatever
+        // rounding does to one it does to the other and the two sides cannot come apart.
         Assert.Equal(standing, earned.Sum() + (worthToday - drawer.PureGoldCost));
 
         // And the money itself never moved: the drawer holds what it always held.

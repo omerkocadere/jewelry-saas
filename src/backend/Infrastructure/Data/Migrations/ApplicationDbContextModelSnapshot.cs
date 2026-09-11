@@ -3176,7 +3176,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "Kind", "Currency", "Purity", "GoldCoinId", "EffectiveAt");
+                    b.HasIndex("TenantId", "Kind", "Currency", "Purity", "GoldCoinId", "SettledThroughMovementId");
 
                     b.ToTable("VaultCostBases");
                 });
@@ -3415,7 +3415,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.ToTable("VaultMovements", t =>
                         {
-                            t.HasCheckConstraint("CK_VaultMovements_CostedWhenArriving", "[Quantity] <= 0 OR [CostBasisPureGold] IS NOT NULL OR ([SourceKind] = 2 OR [MovementType] = 10)");
+                            t.HasCheckConstraint("CK_VaultMovements_CostedWhenArriving", "[Quantity] <= 0 OR [CostBasisPureGold] IS NOT NULL OR ([SourceKind] = 2 OR [MovementType] = 10) OR [MovementType] = 6");
 
                             t.HasCheckConstraint("CK_VaultMovements_ValuedWhenPriced", "[ValuationCurrency] IS NULL OR [PureGoldValue] IS NOT NULL OR ([SourceKind] = 2 OR [MovementType] = 10)");
                         });

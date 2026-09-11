@@ -103,7 +103,7 @@ public class CountAdjustmentTests
         missing.Adjust(null);
 
         var step = VaultPositionMath.Apply(Held, EntryFor(missing));
-        missing.Relieve(step.RelievedPureGold);
+        missing.Relieve(step.Relieved);
 
         // Gone, and it cost 1,780 has to have. Before `Adjust` said the movement fetched nothing, this
         // was null — the metal vanished and no figure anywhere moved.

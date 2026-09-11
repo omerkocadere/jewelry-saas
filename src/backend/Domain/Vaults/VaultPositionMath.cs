@@ -16,9 +16,11 @@ namespace KuyumSmart.Domain.Vaults;
 /// <para><b>Pure arithmetic, no database.</b> The mirror of <c>SaleProfit</c>: the rule lives here and
 /// is tested here, and the handler only feeds it rows.</para>
 ///
-/// <para><b>Nothing is rounded on the way through.</b> Rounding each step and then summing is how a
-/// ledger ends up short by a tenth of a gram — the same rule <c>PureMetal</c> states. Callers round
-/// at the storage or display edge.</para>
+/// <para><b>Nothing is rounded on the way through, with one deliberate exception.</b> Rounding each
+/// step and then summing is how a ledger ends up short by a tenth of a gram — the same rule
+/// <c>PureMetal</c> states. What a departure is relieved of is the exception, because that figure
+/// does not stay in memory: it is stamped onto the movement, at three decimals, and a reversal reads
+/// it back to put it where it was. See <see cref="Apply"/>.</para>
 /// </remarks>
 public static class VaultPositionMath
 {
@@ -77,8 +79,10 @@ public static class VaultPositionMath
     /// by carrying gold from the depo to the counter. This is why the position is held per tenant
     /// rather than per drawer; see <see cref="VaultCostBasis"/>.</para>
     ///
-    /// <para>Nothing is rounded here. Rounding each step and then summing is how a ledger ends up short
-    /// by a tenth of a gram; callers round at the storage or display edge.</para>
+    /// <para>Only one figure is rounded here — what a departure is relieved of, because that one is
+    /// stamped onto the movement and read back by a reversal. Everything else is carried at full
+    /// precision; rounding each step and then summing is how a ledger ends up short by a tenth of a
+    /// gram.</para>
     /// </remarks>
     public static PositionStep Apply(VaultPosition position, PositionEntry entry)
     {
@@ -103,14 +107,30 @@ public static class VaultPositionMath
 
             return new PositionStep(
                 entry.CostBasisPureGold is { } basis
-                    ? arrived with { PureGoldCost = position.PureGoldCost + basis }
-                    : arrived with { UnsealedMovementCount = position.UnsealedMovementCount + 1 },
+                    ? arrived with
+                    {
+                        PureGoldCost = position.PureGoldCost + basis,
+                    }
+                    : arrived with
+                    {
+                        UnsealedMovementCount = position.UnsealedMovementCount + 1,
+                    },
                 null
             );
         }
 
         var leaving = -entry.Quantity;
-        var relieved = position.UnitCostPureGold * leaving;
+
+        // Rounded here, once, and the position is moved by the very figure the movement will carry.
+        //
+        // This is the module's one rounding on the way through, and it is not optional: the result is
+        // stamped into VaultMovement.CostBasisPureGold, a decimal(12,3), and a reversal reads that
+        // column back to put the cost where it was. Left unrounded, SQL Server rounded it on the way
+        // in by its own rule while the position kept the full figure — so the shop's basis drifted
+        // from the sum of the fişler that moved it, and a voided fiş put back a different number than
+        // it took. The same product is rounded the same way on the fiş, by SaleProfitMath.HeldAt, so
+        // the two figures for one event agree to the digit.
+        var relieved = ValuationMath.RoundFineGrams(position.UnitCostPureGold * leaving);
 
         return new PositionStep(
             position with
@@ -118,19 +138,21 @@ public static class VaultPositionMath
                 Quantity = position.Quantity - leaving,
                 PureGoldCost = position.PureGoldCost - relieved,
             },
-            // Reported only while the average covers everything held. With an unpriced arrival in
-            // the position the average is a figure about nothing — which is exactly why
-            // CarryingUnitCost refuses it, and why a fiş asking that question books no drawer
-            // profit. This branch never asked, so the ledger row stamped one anyway: ₺30.000
-            // counted out of such a drawer read +0,405 Has on the movement and 0,000 on the fiş
-            // that produced it. Two answers to one question, and the second "kâr" a jeweler could
-            // never reconcile with the day's.
+            // What the drawer gave up is always known — the average is already in has — so it is
+            // always recorded, and that is what lets a reversal put back exactly what was taken.
             //
-            // The position above still relieves, because the average has to stay stable while it
-            // is wrong: relieving nothing would raise it as the drawer drained, and an average
-            // that climbs while metal leaves is worse than one that is merely understated. What
-            // is withheld here is the report, not the arithmetic.
-            position.UnsealedMovementCount > 0 ? null : relieved
+            // Whether it can be *reported* is the separate question this flag answers. With an
+            // unpriced arrival in the position the average covers less than the metal, so the profit
+            // measured against it is a figure about nothing: ₺30.000 counted out of such a drawer
+            // read +0,405 Has on the movement and 0,000 on the fiş that produced it. Two answers to
+            // one question, and the second "kâr" a jeweler could never reconcile with the day's.
+            // VaultMovement.Relieve withholds the profit on this flag and records the basis either
+            // way — the withholding belongs to the claim, never to the arithmetic.
+            //
+            // The position above relieves regardless, because the average has to stay stable while it
+            // is wrong: relieving nothing would raise it as the drawer drained, and an average that
+            // climbs while metal leaves is worse than one that is merely understated.
+            new RelievedCost(relieved, CoversEverythingHeld: position.UnsealedMovementCount == 0)
         );
     }
 
@@ -165,11 +187,16 @@ public static class VaultPositionMath
             {
                 Quantity = position.Quantity + entry.Quantity,
                 PureGoldCost = putsBack ? position.PureGoldCost + carried : position.PureGoldCost - carried,
-                UnsealedMovementCount = !putsBack && entry.CostBasisPureGold is null
-                    ? Math.Max(0, position.UnsealedMovementCount - 1)
-                    : position.UnsealedMovementCount,
+                UnsealedMovementCount =
+                    !putsBack && entry.CostBasisPureGold is null
+                        ? Math.Max(0, position.UnsealedMovementCount - 1)
+                        : position.UnsealedMovementCount,
             },
-            putsBack ? null : entry.CostBasisPureGold
+            // Undoing an arrival takes its cost back out, and the carried figure is exactly what
+            // went in. Nothing carried means nothing was ever added, so nothing is relieved.
+            putsBack || entry.CostBasisPureGold is not { } taken
+                ? null
+                : new RelievedCost(taken, CoversEverythingHeld: true)
         );
     }
 
@@ -261,12 +288,15 @@ public static class VaultPositionMath
             ? ValuationMath.RoundFineGrams(silver * silverRate / goldRate)
             : null;
     }
-
 }
 
 /// <summary>One movement, reduced to what a replay needs of it.</summary>
 /// <param name="Quantity">Signed, as the drawer records it: positive means the drawer holds more.</param>
-/// <param name="CostBasisPureGold">What it cost coming in. Ignored on the way out.</param>
+/// <param name="CostBasisPureGold">
+/// What it cost coming in, and — on a <see cref="VaultMovementType.Reversal"/> — the figure to put
+/// back. Ignored on an ordinary departure, which is relieved at the average the position already
+/// holds.
+/// </param>
 /// <remarks>
 /// Exactly what the replay reads, and nothing else. What a movement fetched going out is not on it:
 /// the gain is asked of the step, which knows what the drawer was relieved of, so carrying the figure
@@ -282,15 +312,30 @@ public readonly record struct PositionEntry(
 );
 
 /// <summary>A position after one movement, and what that movement took out of it.</summary>
-/// <param name="RelievedPureGold">
-/// What an outgoing movement was relieved at, in grams of fine gold — the figure the drawer gave up.
-/// <c>null</c> on anything coming in, and on a transfer, which relieves nothing.
+/// <param name="Relieved">
+/// What an outgoing movement was relieved at. <c>null</c> on anything coming in, and on a transfer,
+/// which relieves nothing.
 ///
 /// <para><b>Returned rather than left for the caller to re-derive.</b> The movement stamps it and a
 /// reversal puts it back verbatim; a caller multiplying the average out again would round separately,
 /// and the two would drift a milligram per voided fiş.</para>
 /// </param>
-public readonly record struct PositionStep(VaultPosition Position, decimal? RelievedPureGold);
+public readonly record struct PositionStep(VaultPosition Position, RelievedCost? Relieved);
+
+/// <summary>What a position gave up for one outgoing movement, and whether it can be quoted.</summary>
+/// <param name="PureGoldGrams">
+/// Grams of fine gold, already rounded to the module's three decimals by
+/// <see cref="VaultPositionMath.Apply"/> — the same figure the position was moved by, so a reversal
+/// reading it back off the movement restores the position exactly.
+/// </param>
+/// <param name="CoversEverythingHeld">
+/// Whether the average behind <paramref name="PureGoldGrams"/> accounts for every gram the drawer
+/// holds. False while an unpriced arrival stands: the figure is still the right one to relieve, and
+/// it is the wrong one to publish a profit from — see <c>VaultMovement.Relieve</c> and
+/// <see cref="VaultPositionMath.CarryingUnitCost"/>, which refuses the same position for the same
+/// reason.
+/// </param>
+public readonly record struct RelievedCost(decimal PureGoldGrams, bool CoversEverythingHeld);
 
 /// <summary>Where one valuable stands: how much the shop holds, and what it cost.</summary>
 /// <param name="UnsealedMovementCount">
@@ -311,11 +356,7 @@ public readonly record struct PositionStep(VaultPosition Position, decimal? Reli
 /// fiş, and read on the row a jeweler is looking at. An accumulator here would be a second answer to
 /// a question the ledger already answers.
 /// </remarks>
-public readonly record struct VaultPosition(
-    decimal Quantity,
-    decimal PureGoldCost,
-    int UnsealedMovementCount
-)
+public readonly record struct VaultPosition(decimal Quantity, decimal PureGoldCost, int UnsealedMovementCount)
 {
     /// <summary>Nothing held, nothing paid.</summary>
     public static VaultPosition Empty => default;

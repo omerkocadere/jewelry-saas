@@ -134,7 +134,7 @@ public class MoneyConservationTests
             var fetched = leaving * WorthPerLira;
             var payout = VaultPositionMath.Apply(position, Out(++id, leaving));
 
-            earned += fetched - payout.RelievedPureGold!.Value;
+            earned += fetched - payout.Relieved!.Value.PureGoldGrams;
             position = payout.Position;
         }
 

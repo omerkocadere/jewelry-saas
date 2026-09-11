@@ -78,9 +78,21 @@ internal sealed partial class VaultPositionSeeder(IApplicationDbContext context,
 
         var byAsset = movements.ToLookup(m => m.Asset, m => m.Entry);
 
-        // Anchored valuables the drawers no longer hold still get a row: a cost the shop declared is
-        // part of its history, and a missing row would read as "never held" rather than "emptied".
-        var assets = ledger.Keys.Union(anchors.Keys).ToList();
+        // Everything with a history, from all three sources, because each covers a gap the others
+        // leave.
+        //
+        // The drawers answer for what is sitting in one right now. An anchored valuable the drawers no
+        // longer hold still gets a row: a cost the shop declared is part of its history, and a missing
+        // row would read as "never held" rather than "emptied".
+        //
+        // And the movements answer for metal that is in neither — a transfer in flight has left its
+        // source and reached no target, so it is in nobody's balances and is still the shop's. Seeded
+        // from the drawers alone, a tenant whose whole 22-ayar hurda was walking between two counters
+        // at boot got no row for it at all, and never would: VaultPositionMath skips both transfer
+        // legs, so the position stayed at zero while the drawer filled up, and CarryingUnitCost
+        // refused that valuable for good. VaultLedgerReads.HeldAsync states the same rule for the
+        // live read; this is it on the seeding side.
+        var assets = ledger.Keys.Union(anchors.Keys).Union(byAsset.Select(g => g.Key)).ToList();
 
         foreach (var asset in assets)
         {

@@ -49,7 +49,14 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
             });
 
         // Cancelling a document has to find the movements it produced, to reverse them.
-        builder.HasIndex(m => new { m.TenantId, m.SourceKind, m.SourceId }).HasFilter("[SourceId] IS NOT NULL");
+        builder
+            .HasIndex(m => new
+            {
+                m.TenantId,
+                m.SourceKind,
+                m.SourceId,
+            })
+            .HasFilter("[SourceId] IS NOT NULL");
 
         // "This drawer, this valuable, newest first" — the history screen's asset filter and the
         // running balance's scalar. The (VaultId, OccurredAt) index above cannot serve it: it seeks
@@ -115,18 +122,27 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
             .OnDelete(DeleteBehavior.Restrict);
     }
 
-
     /// <summary>A movement that had a price must carry what that price was worth in has.</summary>
     private static string ValuedWhenPriced =>
         $"[{nameof(VaultMovement.ValuationCurrency)}] IS NULL "
         + $"OR [{nameof(VaultMovement.PureGoldValue)}] IS NOT NULL "
         + $"OR ({ExemptByType})";
 
-    /// <summary>Anything the drawer takes in must say what it cost.</summary>
+    /// <summary>Anything the drawer takes in must say what it cost, or say that it cannot.</summary>
+    /// <remarks>
+    /// <b>A count is exempt here and nowhere else.</b> A surplus enters at the average the drawer
+    /// already holds, and a shop that holds none of that valuable has no average — so
+    /// <c>VaultMovement.Adjust</c> records null and means it. Demanding a figure refused the whole
+    /// count sheet over a line nothing could cost, with no reachable cure:
+    /// <c>ResetVaultCostBasis</c> will not name a cost for something the drawers do not hold, which
+    /// is precisely the state the refused count was there to end. The position marks the valuable
+    /// unsealed instead, which is the honest answer and one the screen already states.
+    /// </remarks>
     private static string CostedWhenArriving =>
         $"[{nameof(VaultMovement.Quantity)}] <= 0 "
         + $"OR [{nameof(VaultMovement.CostBasisPureGold)}] IS NOT NULL "
-        + $"OR ({ExemptByType})";
+        + $"OR ({ExemptByType}) "
+        + $"OR [{nameof(VaultMovement.MovementType)}] = {(int)VaultMovementType.CountAdjustment}";
 
     /// <summary>
     /// What neither seal can be demanded of, spelled once and on the same axis the application uses.
@@ -146,9 +162,11 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
     /// decision at the call site with no column to check. Refusing it would leave a legacy fiş
     /// impossible to cancel.</para>
     ///
-    /// <para><b>A count is deliberately absent.</b> <c>VaultMovement.Adjust</c> writes a zero rather
-    /// than a silence, so a count cannot violate this — and an exemption it does not need is only a
-    /// wider hole.</para>
+    /// <para><b>A count is deliberately absent from this pair</b>, because the two constraints do not
+    /// need the same thing of it. <c>VaultMovement.Adjust</c> writes a zero <i>value</i> — a count
+    /// sold to nobody and bought from nobody — so it satisfies <see cref="ValuedWhenPriced"/> on its
+    /// own and an exemption there would only be a wider hole. Its <i>cost</i> is another matter, and
+    /// <see cref="CostedWhenArriving"/> names the count itself for that one reason.</para>
     /// </remarks>
     private static string ExemptByType =>
         $"[{nameof(VaultMovement.SourceKind)}] = {(int)VaultSourceKind.VaultTransfer} "

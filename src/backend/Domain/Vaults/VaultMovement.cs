@@ -232,8 +232,8 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// Seals what this movement was worth in fine gold at the moment it moved, and what it cost.
     /// </summary>
     /// <param name="seal">
-    /// The resolved figures — see <see cref="MovementBasis"/> for the three ways a caller says which
-    /// ones it wants. A seal with no rate leaves the movement unstamped rather than guessing one.
+    /// Today's figures — <see cref="MovementBasis.Market"/> or <see cref="MovementBasis.AtStandard"/>.
+    /// A seal with no rate leaves the movement unstamped rather than guessing one.
     /// </param>
     /// <remarks>
     /// <para>Applied by <c>VaultPosting</c>, the drawer's single writer, so no caller has to remember.
@@ -244,27 +244,70 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// and the whole of it for cash. Only a line the shop valued for itself — scrap under its milyem,
     /// a coin taken under the day's buying price — arrives with a figure of its own.</para>
     ///
+    /// <para><b>An earlier movement's seal never comes through here</b> — that is
+    /// <see cref="Restamp"/>, and the split is the point. The fallback above is right for a figure
+    /// being worked out now and wrong for one being copied: a departure that could report no basis
+    /// carries a null, and falling back turned that null into the line's market value, so cancelling
+    /// the fiş put back a different number than it took.</para>
+    ///
     /// <para><b>Only the incoming half is finished here.</b> What a movement gives up on the way out
     /// is not known until the drawer's position has been asked, so that half is <see cref="Relieve"/>
-    /// and runs a moment later. A carried seal is the exception: it already holds both figures,
-    /// because the movement it undoes did.</para>
+    /// and runs a moment later.</para>
     /// </remarks>
     public void Stamp(MovementSeal seal)
     {
-        if (Amount is not { } amount || ValuationCurrency is null || seal.PureGoldRate is not { } rate || rate <= 0m)
+        if (!TryStampRate(seal))
             return;
+
+        CostBasisPureGold = seal.CostBasisPureGold ?? PureGoldValue;
+
+        // What the drawer gave up, less what it got — read in the direction of travel.
+        RealizedProfitPureGold = CostBasisPureGold is { } basis && PureGoldValue is { } value ? basis - value : null;
+    }
+
+    /// <summary>
+    /// Seals a reversal under the seal of the movement it undoes — <see cref="MovementBasis.CarriedFrom"/>.
+    /// </summary>
+    /// <param name="carried">
+    /// The original's own figures, with its profit already negated. Applied verbatim, <c>null</c>s
+    /// included: reversing an unstamped movement leaves the reversal unstamped, which is the honest
+    /// outcome and the only one that lets a legacy fiş be cancelled at all.
+    /// </param>
+    /// <remarks>
+    /// <para><b>Verbatim is the whole rule, and it is why this is not <see cref="Stamp"/> with a
+    /// flag.</b> An undo must move the position by the exact negative of what the original moved it
+    /// by. Every re-derivation available here — today's rate, this row's own amount, the drawer's
+    /// current average — produces a number that is nearly right, and "nearly" is a cost basis that
+    /// drifts once per voided fiş with nothing on any screen to show it.</para>
+    ///
+    /// <para><see cref="PureGoldValue"/> is the one figure recomputed, from this row's own
+    /// <see cref="Amount"/> at the carried rate. Same inputs and same rounding as the original, so it
+    /// lands on the same number — and it keeps the row internally consistent rather than carrying a
+    /// value its own amount and rate do not produce.</para>
+    /// </remarks>
+    public void Restamp(MovementSeal carried)
+    {
+        if (!TryStampRate(carried))
+            return;
+
+        CostBasisPureGold = carried.CostBasisPureGold;
+        RealizedProfitPureGold = carried.RealizedProfitPureGold;
+    }
+
+    /// <summary>
+    /// The half both sealing paths share: the rate, where it came from, and what the line was worth.
+    /// </summary>
+    /// <returns><c>false</c> when there was nothing to value, leaving the movement untouched.</returns>
+    private bool TryStampRate(MovementSeal seal)
+    {
+        if (Amount is not { } amount || ValuationCurrency is null || seal.PureGoldRate is not { } rate || rate <= 0m)
+            return false;
 
         PureGoldRate = rate;
         PureGoldRateSource = seal.RateSource;
         PureGoldValue = InPureGold(amount, rate);
-        CostBasisPureGold = seal.CostBasisPureGold ?? PureGoldValue;
 
-        // What the drawer gave up, less what it got — read in the direction of travel. A carried seal
-        // wins outright: an undoing movement must book the exact negative of what it undoes, and
-        // re-deriving it here would round a second time and leave a milligram behind per voided fiş.
-        RealizedProfitPureGold =
-            seal.RealizedProfitPureGold
-            ?? (CostBasisPureGold is { } basis && PureGoldValue is { } value ? basis - value : null);
+        return true;
     }
 
     /// <summary>
@@ -272,7 +315,8 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     /// <param name="pureGoldCost">
     /// What the drawer already holds a unit of this at, times the surplus - <c>null</c> going out,
-    /// where <see cref="Relieve"/> takes the cost from the average a moment later.
+    /// where <see cref="Relieve"/> takes the cost from the average a moment later, and <c>null</c>
+    /// coming in where there is no average to enter at.
     /// </param>
     /// <remarks>
     /// <para><b>It fetched nothing, and that is a fact rather than a missing rate.</b> Two grams found
@@ -289,6 +333,14 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// does not move: a count changes how many there are, never what one cost. Entering it at nothing
     /// instead would book found metal as profit - and let a shop manufacture a good month by recording
     /// badly, which is the one door this whole model exists to close.</para>
+    ///
+    /// <para><b>A surplus of something the shop holds none of has no average, and says so.</b> Two
+    /// ceyrek found in a drawer the books call empty cost <i>something</i>, and nothing here knows
+    /// what - so the cost is null, the position counts the arrival as unsealed, and every figure for
+    /// that valuable is withheld until somebody declares one with <c>ResetVaultCostBasis</c>. The
+    /// count itself is never refused over it: a sheet that cannot be closed leaves the drawer holding
+    /// what nobody counted, which is worse than a drawer whose cost is openly unknown. This is why
+    /// <c>VaultPosting</c> exempts a count from <c>VaultErrors.ArrivalNotCosted</c>.</para>
     /// </remarks>
     public void Adjust(decimal? pureGoldCost)
     {
@@ -300,8 +352,8 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// Records what the drawer gave up for this movement on the way out, and what it therefore earned.
     /// </summary>
     /// <param name="relieved">
-    /// What <c>VaultPositionMath.Apply</c> took out of the position for it. <c>null</c> when the drawer
-    /// could not say, and the movement then reports no basis and no profit rather than a guess.
+    /// What <c>VaultPositionMath.Apply</c> took out of the position for it, and whether the average
+    /// behind it covers everything the drawer holds. <c>null</c> only where nothing was relieved.
     /// </param>
     /// <remarks>
     /// <para>Separate from <see cref="Stamp"/> because the two halves are known at different moments:
@@ -312,12 +364,22 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// lira that came in when gold was dearer earns what the rate did while the shop held it; one
     /// made after gold rose books the loss, and a drawer that only ever recorded the good direction
     /// would be reporting half a position.</para>
+    ///
+    /// <para><b>The basis is recorded even where the profit is withheld</b>, and the two used to be
+    /// one decision. An average that does not cover the whole holding still says what this movement
+    /// took out of the position — the position was moved by exactly that figure — so it belongs on
+    /// the row, or a reversal has nothing to put back and the shop's basis drifts once per voided
+    /// fiş. What such an average cannot support is a <i>claim</i>, so the kâr goes unanswered on
+    /// <c>RelievedCost.CoversEverythingHeld</c> — the same condition
+    /// <c>VaultPositionMath.CarryingUnitCost</c> refuses on, so the fiş and the ledger row agree.</para>
     /// </remarks>
-    public void Relieve(decimal? relieved)
+    public void Relieve(RelievedCost? relieved)
     {
-        CostBasisPureGold = relieved;
+        CostBasisPureGold = relieved?.PureGoldGrams;
         RealizedProfitPureGold =
-            PureGoldValue is { } value && relieved is { } cost ? value - cost : null;
+            relieved is { CoversEverythingHeld: true } cost && PureGoldValue is { } value
+                ? value - cost.PureGoldGrams
+                : null;
     }
 
     /// <summary>

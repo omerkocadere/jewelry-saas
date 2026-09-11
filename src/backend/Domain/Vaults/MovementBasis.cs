@@ -64,6 +64,13 @@ public readonly record struct MovementBasis
     public decimal? StandardAmount { get; private init; }
 
     /// <summary>An earlier movement's seal, to be applied verbatim. <c>null</c> for everything current.</summary>
+    /// <remarks>
+    /// Verbatim is enforced by going through <c>VaultMovement.Restamp</c> rather than
+    /// <c>VaultMovement.Stamp</c>, which falls back to what was paid whenever a basis is absent.
+    /// That fallback is right for a figure being worked out and wrong for one being copied: an
+    /// absent basis on the original means the original moved the position by nothing reportable, and
+    /// the undo has to move it back by the same nothing.
+    /// </remarks>
     public MovementSeal? Carried { get; private init; }
 }
 
@@ -81,9 +88,10 @@ public readonly record struct MovementBasis
 /// <c>VaultMovement.Relieve</c> rather than through this seal.
 /// </param>
 /// <param name="RealizedProfitPureGold">
-/// What the movement earned. <b>Carried only by <see cref="MovementBasis.CarriedFrom"/>, and negated
-/// there.</b> A current movement works its own out; an undoing one must book the exact negative of
-/// what it undoes, or a cancelled fiş leaves a profit behind it that no sale ever made.
+/// What the movement earned. <b>Carried only by <see cref="MovementBasis.CarriedFrom"/>, negated
+/// there, and read only by <c>VaultMovement.Restamp</c>.</b> A current movement works its own out;
+/// an undoing one must book the exact negative of what it undoes, or a cancelled fiş leaves a profit
+/// behind it that no sale ever made.
 /// </param>
 /// <param name="RateSource">
 /// Where <paramref name="PureGoldRate"/> came from. Meaningless without a rate — and with no rate

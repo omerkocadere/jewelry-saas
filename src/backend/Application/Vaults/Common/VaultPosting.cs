@@ -190,9 +190,16 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
                     : null
             );
         }
+        else if (basis.Carried is { } carried)
+        {
+            // Restamp, not Stamp: a copied seal is applied verbatim, nulls included. Stamp's fallback
+            // to what was paid is right for a figure being worked out now and wrong for one being
+            // copied — see VaultMovement.Restamp.
+            movement.Restamp(carried);
+        }
         else
         {
-            movement.Stamp(basis.Carried ?? await SealAsync(movement, basis.StandardAmount, cancellationToken));
+            movement.Stamp(await SealAsync(movement, basis.StandardAmount, cancellationToken));
         }
 
         // Nothing enters this drawer uncosted.
@@ -219,8 +226,19 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
         // own places and changes no cost. A carried seal is exempt because reversing an unstamped
         // movement leaves the reversal unstamped, and refusing that would make a legacy fis impossible
         // to cancel. A valuable that carries no ValuationCurrency at all - a non-cash departure - asks
-        // no rate question in the first place, and a count adjustment answers it with a zero rather
-        // than a silence.
+        // no rate question in the first place.
+        //
+        // AND A COUNT IS EXEMPT, which it was not, and the refusal had no cure behind it. A count
+        // neither bought nor sold: a surplus enters at the average the drawer already holds, and where
+        // the shop holds none of that valuable there IS no average - CarryingUnitCost answers null,
+        // Adjust records null, and a jeweler who found two ceyrek in a drawer the books say is empty
+        // could not close the sheet at all. The 409 named nothing on it, and the documented cure was
+        // unreachable in both directions: ResetVaultCostBasis refuses a cost while nothing is held,
+        // and declaring zero leaves the average null all the same. Entering it at zero instead is the
+        // one door this model exists to close - found metal would book as pure profit the moment it
+        // left - so the honest outcome is the position saying it does not know. The count writes, the
+        // valuable is marked unsealed, the screen says so, and ResetVaultCostBasis is now reachable
+        // because the drawer holds something to cost. See VaultMovement.Adjust.
         //
         // THE EXEMPTION IS ON SourceKind, NOT ON THE TWO MOVEMENT TYPES, and the two spellings are not
         // equivalent: a transfer has three legs and only two of them are called TransferIn/TransferOut.
@@ -232,7 +250,11 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
         // accident, through the self-pricing in VaultMovement.Create. VaultPositionMath.Apply already
         // skipped on SourceKind for exactly this reason - "what makes a transfer neutral is that it is
         // a transfer" - and this guard had been left one spelling behind it.
-        if (basis.Carried is null && movement.SourceKind is not VaultSourceKind.VaultTransfer)
+        if (
+            basis.Carried is null
+            && movement.SourceKind is not VaultSourceKind.VaultTransfer
+            && movement.MovementType is not VaultMovementType.CountAdjustment
+        )
         {
             if (movement.Quantity > 0m && movement.CostBasisPureGold is null)
                 return Result.Failure(VaultErrors.ArrivalNotCosted);
@@ -280,7 +302,7 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
         // A carried seal already holds both — it is undoing a movement that worked them out — and
         // recomputing would round a second time and leave a milligram behind per voided fiş.
         if (movement.Quantity < 0m && basis.Carried is null)
-            movement.Relieve(step.RelievedPureGold);
+            movement.Relieve(step.Relieved);
 
         context.VaultMovements.Add(movement);
         return Result.Success();

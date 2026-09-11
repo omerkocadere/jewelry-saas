@@ -78,7 +78,7 @@ public class MetalRoundTripTests
         var held = VaultPositionMath.Replay(VaultPosition.Empty, [bought]);
         var step = VaultPositionMath.Apply(held, sold);
 
-        return fetchedPureGold - step.RelievedPureGold!.Value;
+        return fetchedPureGold - step.Relieved!.Value.PureGoldGrams;
     }
 
     [Fact]

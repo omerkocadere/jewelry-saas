@@ -49,7 +49,7 @@ public class VaultPositionApplyTests
 
         var step = VaultPositionMath.Apply(held, Out(15m));
 
-        Assert.Equal(13.650m, step.RelievedPureGold);
+        Assert.Equal(13.650m, step.Relieved?.PureGoldGrams);
         Assert.Equal(15m, step.Position.Quantity);
         Assert.Equal(13.650m, step.Position.PureGoldCost);
 
@@ -68,7 +68,7 @@ public class VaultPositionApplyTests
 
         var undone = VaultPositionMath.Apply(
             sold.Position,
-            Entry(15m, sold.RelievedPureGold, VaultMovementType.Reversal)
+            Entry(15m, sold.Relieved?.PureGoldGrams, VaultMovementType.Reversal)
         );
 
         Assert.Equal(held, undone.Position);
@@ -91,7 +91,7 @@ public class VaultPositionApplyTests
         // Carrying gold from the depo to the counter is not trade, either way.
         Assert.Equal(held, moved.Position);
         Assert.Equal(held, arrived.Position);
-        Assert.Null(moved.RelievedPureGold);
+        Assert.Null(moved.Relieved?.PureGoldGrams);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public class VaultPositionApplyTests
 
         var step = VaultPositionMath.Apply(held, Out(5m));
 
-        Assert.Equal(4.450m, step.RelievedPureGold);
+        Assert.Equal(4.450m, step.Relieved?.PureGoldGrams);
         Assert.Equal(0, step.Position.UnsealedMovementCount);
         Assert.Equal(0.89m, VaultPositionMath.CarryingUnitCost(step.Position, ledgerQuantity: 15m));
     }
@@ -116,34 +116,70 @@ public class VaultPositionApplyTests
         var step = VaultPositionMath.Apply(VaultPosition.Empty, In(10m, cost: null));
 
         Assert.Equal(1, step.Position.UnsealedMovementCount);
-        Assert.Null(step.RelievedPureGold);
+        Assert.Null(step.Relieved?.PureGoldGrams);
         Assert.Null(VaultPositionMath.CarryingUnitCost(step.Position, ledgerQuantity: 10m));
     }
 
     /// <summary>
-    /// <b>Leaving an incomplete position relieves nothing it can report.</b> The average covers less
-    /// than the metal, so a share of it is a figure about nothing.
+    /// <b>Leaving an incomplete position records what it took and claims no profit on it.</b> The
+    /// average covers less than the metal, so a gain measured against it is a figure about nothing —
+    /// but the position was still moved by a real number, and that number has to be written down.
     /// </summary>
     /// <remarks>
-    /// This is the one that got out. <c>CarryingUnitCost</c> has always refused an incomplete
+    /// <para>This is the one that got out. <c>CarryingUnitCost</c> has always refused an incomplete
     /// position, so a fiş measuring a payout against it booked no drawer profit — but this branch
     /// never asked, and stamped the movement with a share of the same broken average anyway.
     /// ₺30.000 counted out of such a drawer read <c>+0,405 Has</c> on the ledger row and
     /// <c>0,000</c> on the fiş that produced it: two answers to one question, and the second kâr a
-    /// jeweler could not reconcile with the day's.
+    /// jeweler could not reconcile with the day's.</para>
+    ///
+    /// <para><b>The first fix withheld both figures, and that broke the other end.</b> With no basis
+    /// on the row a reversal had nothing to put back, so cancelling such a fiş left the shop's cost
+    /// permanently light by whatever the departure had taken. The withholding belongs to the claim
+    /// alone — see <see cref="ReversingADepartureFromAnIncompletePosition_PutsBackWhatItTook"/>.</para>
     /// </remarks>
     [Fact]
-    public void LeavingAnIncompletePosition_ReportsNoCostAndSoNoProfit()
+    public void LeavingAnIncompletePosition_ReportsItsCostButNoProfit()
     {
         var poisoned = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m), In(10m, cost: null)]);
 
         var step = VaultPositionMath.Apply(poisoned, Out(5m));
 
-        Assert.Null(step.RelievedPureGold);
+        // 17,800 over 30 held is 0,59333… a gram; five leave with 2,967 of it, and the position went
+        // down by exactly that.
+        Assert.Equal(2.967m, step.Relieved?.PureGoldGrams);
+        Assert.Equal(17.800m - 2.967m, step.Position.PureGoldCost);
 
-        // The same refusal the fiş already made, from the same position — that agreement is the
-        // whole point, and reading both here is what would fail if either side moved alone.
+        // What is refused is the claim, and it is refused the same way the fiş refuses it — that
+        // agreement is the whole point, and reading both here is what would fail if either side
+        // moved alone.
+        Assert.False(step.Relieved!.Value.CoversEverythingHeld);
         Assert.Null(VaultPositionMath.CarryingUnitCost(poisoned, ledgerQuantity: 30m));
+    }
+
+    /// <summary>
+    /// ⭐ Cancelling a fiş that sold out of an incomplete position puts back exactly what it took.
+    /// </summary>
+    /// <remarks>
+    /// The movement carries its relieved figure whether or not a profit could be claimed on it, so
+    /// <c>MovementBasis.CarriedFrom</c> has something to carry and the position lands where it stood.
+    /// Withheld, the reversal carried a null the seal then filled in with the line's market value —
+    /// so a voided fiş moved the shop's basis by the difference between what the metal fetched and
+    /// what it had cost, once per cancellation, with nothing on any screen to show it.
+    /// </remarks>
+    [Fact]
+    public void ReversingADepartureFromAnIncompletePosition_PutsBackWhatItTook()
+    {
+        var poisoned = VaultPositionMath.Replay(VaultPosition.Empty, [In(20m, 17.800m), In(10m, cost: null)]);
+
+        var sold = VaultPositionMath.Apply(poisoned, Out(5m));
+
+        var undone = VaultPositionMath.Apply(
+            sold.Position,
+            Entry(5m, sold.Relieved?.PureGoldGrams, VaultMovementType.Reversal)
+        );
+
+        Assert.Equal(poisoned, undone.Position);
     }
 
     /// <summary>
@@ -185,10 +221,7 @@ public class VaultPositionApplyTests
         // Taken in at 0,950 a gram, into a drawer averaging 0,890.
         var arrived = VaultPositionMath.Apply(held, In(10m, 9.500m));
 
-        var undone = VaultPositionMath.Apply(
-            arrived.Position,
-            Entry(-10m, 9.500m, VaultMovementType.Reversal)
-        );
+        var undone = VaultPositionMath.Apply(arrived.Position, Entry(-10m, 9.500m, VaultMovementType.Reversal));
 
         Assert.Equal(held, undone.Position);
     }
@@ -211,10 +244,7 @@ public class VaultPositionApplyTests
         var blind = VaultPositionMath.Apply(held, In(10m, cost: null));
         Assert.Equal(1, blind.Position.UnsealedMovementCount);
 
-        var undone = VaultPositionMath.Apply(
-            blind.Position,
-            Entry(-10m, null, VaultMovementType.Reversal)
-        );
+        var undone = VaultPositionMath.Apply(blind.Position, Entry(-10m, null, VaultMovementType.Reversal));
 
         Assert.Equal(held, undone.Position);
         Assert.Equal(0.89m, VaultPositionMath.CarryingUnitCost(undone.Position, ledgerQuantity: 20m));
