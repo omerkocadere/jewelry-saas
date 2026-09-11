@@ -191,9 +191,21 @@ because one such row makes `CarryingUnitCost` refuse for that valuable for good 
 sealed movement afterwards. A transfer is exempt because the replay skips it, and a carried seal is
 exempt because otherwise a fiş written before this rule could never be cancelled.
 
-**All three copies of the exemption are keyed on `SourceKind`, and they have to be the same
+**A count is exempt too, and it is the one exemption that admits an uncosted arrival.** A surplus
+enters at the average the drawer already holds, so a shop holding none of that valuable has no average
+to enter it at. Demanding a figure refused the whole sheet over a line nothing could cost — a 409
+naming nothing on it — and the documented cure was unreachable in both directions:
+`ResetVaultCostBasis` will not name a cost for something the drawers do not hold, which is precisely
+the state the refused count was there to end. Entering it at zero is the door this whole model exists
+to close, since found metal would then book as pure profit the moment it left. So the count is written,
+the valuable is marked unsealed, the position screen says so, and an anchor is now reachable because
+the drawer holds something to cost.
+
+**All three copies of the transfer exemption are keyed on `SourceKind`, and they have to be the same
 spelling** — the guard above, `VaultPositionMath.Apply`'s skip, and `VaultMovementConfiguration`'s
-check constraint.
+check constraint. (The count's exemption is a separate thing and narrower: it is written on the
+movement type, and only on `CostedWhenArriving`. A count still carries a value — `Adjust` writes a
+zero, because it sold to nobody — so `ValuedWhenPriced` asks nothing of it.)
 A transfer has three legs and only two are called `TransferIn`/`TransferOut`: a refused or cancelled
 one returns to the source as a `Reversal` — crediting the source with *receiving* value it had itself
 sent would double the day's incoming metal — and that leg carries no `Amount`. Exempting by movement
@@ -209,6 +221,16 @@ is stamped `PureGoldRateSource.Entered`, because a hand-entered figure that read
 profit column nobody can audit. **A rate outside the window may be shown and never priced:**
 `GetLastKnownMetalGramRateAsync` exists for the screen to offer a suggestion with its age, and no write
 path may read it.
+
+**A typed rate is bounded, because nothing downstream can check it.** `TypedPureGoldRateRule` applies
+one rule at all three doors that accept one — the fiş, a hand-posted movement, a cari entry — and
+`PureGoldRateBounds` is the band: above zero, under `ValidationLimits.MaxTypedAmount`, and within a
+factor of four of the last known rate for that currency. Deliberately absurd rather than tight: a real
+rate can move and the counter is who judges a surprising figure, so what is refused is only what no
+rate could be. `1` typed for `7.000` on a ₺60.000 fiş settled in has posted a sixty-thousand-gram debt
+to a cari, and every figure downstream added up. The validator measures against the same last-known
+number the counter is shown under the field, so the client's ±10% notice and this refusal cannot
+disagree about what "far" means.
 
 ---
 
@@ -391,6 +413,12 @@ also why `AppliedDifference` is recorded rather than recomputed from `ExpectedQu
 **Closing writes `CountAdjustment` movements and never sets a balance directly.** A count is the
 operation most tempted to, and a quantity that changed with no movement explaining it is exactly what
 the ledger promises cannot happen.
+
+**A surplus enters at the average, and says so when there is none.** A count changes how many there
+are, never what one cost, so the average does not move. Where the shop holds none of that valuable
+there is no average: the movement carries no cost, the position counts it as an unsealed arrival, and
+the figures for that valuable are withheld until somebody declares one. The sheet still closes — see
+*Nothing enters a drawer uncosted* above for why refusing it had no cure behind it.
 
 ---
 
