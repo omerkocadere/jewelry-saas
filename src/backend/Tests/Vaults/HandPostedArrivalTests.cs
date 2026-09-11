@@ -23,7 +23,8 @@ namespace KuyumSmart.Tests.Vaults;
 /// </remarks>
 public class HandPostedArrivalTests
 {
-    private static RecordVaultMovementCommandValidator Validator() => new(new FakeLocalizer());
+    private static RecordVaultMovementCommandValidator Validator() =>
+        new(new FakeLocalizer(), new StubExchangeRateService(null));
 
     private static RecordVaultMovementCommand Command(
         ValuableKind kind,
@@ -48,9 +49,9 @@ public class HandPostedArrivalTests
         );
 
     [Fact]
-    public void ScrapArrivingWithNoValue_IsRefused()
+    public async Task ScrapArrivingWithNoValue_IsRefused()
     {
-        var result = Validator().TestValidate(Command(ValuableKind.ScrapGold, VaultMovementType.Deposit));
+        var result = await Validator().TestValidateAsync(Command(ValuableKind.ScrapGold, VaultMovementType.Deposit));
 
         result.ShouldHaveValidationErrorFor(x => x.Amount);
     }
@@ -60,26 +61,27 @@ public class HandPostedArrivalTests
     /// and it settles the cost of everything the drawer held before the system did.
     /// </summary>
     [Fact]
-    public void AnOpeningBalanceWithNoValue_IsRefused()
+    public async Task AnOpeningBalanceWithNoValue_IsRefused()
     {
-        var result = Validator().TestValidate(Command(ValuableKind.ScrapGold, VaultMovementType.OpeningBalance));
+        var result = await Validator()
+            .TestValidateAsync(Command(ValuableKind.ScrapGold, VaultMovementType.OpeningBalance));
 
         result.ShouldHaveValidationErrorFor(x => x.Amount);
     }
 
     [Fact]
-    public void ACoinArrivingWithNoValue_IsRefused()
+    public async Task ACoinArrivingWithNoValue_IsRefused()
     {
-        var result = Validator().TestValidate(Command(ValuableKind.GoldCoin, VaultMovementType.Deposit));
+        var result = await Validator().TestValidateAsync(Command(ValuableKind.GoldCoin, VaultMovementType.Deposit));
 
         result.ShouldHaveValidationErrorFor(x => x.Amount);
     }
 
     [Fact]
-    public void ScrapArrivingWithItsValue_Passes()
+    public async Task ScrapArrivingWithItsValue_Passes()
     {
-        var result = Validator()
-            .TestValidate(
+        var result = await Validator()
+            .TestValidateAsync(
                 Command(
                     ValuableKind.ScrapGold,
                     VaultMovementType.Deposit,
@@ -98,9 +100,9 @@ public class HandPostedArrivalTests
     /// counter to retype a figure it has already given.
     /// </summary>
     [Fact]
-    public void CashNeedsNoValue_BecauseItsQuantityIsOne()
+    public async Task CashNeedsNoValue_BecauseItsQuantityIsOne()
     {
-        var result = Validator().TestValidate(Command(ValuableKind.Cash, VaultMovementType.Deposit));
+        var result = await Validator().TestValidateAsync(Command(ValuableKind.Cash, VaultMovementType.Deposit));
 
         result.ShouldNotHaveValidationErrorFor(x => x.Amount);
     }
@@ -113,9 +115,9 @@ public class HandPostedArrivalTests
     [Theory]
     [InlineData(VaultMovementType.Withdrawal)]
     [InlineData(VaultMovementType.Expense)]
-    public void MetalLeavingNeedsNoValue(VaultMovementType movementType)
+    public async Task MetalLeavingNeedsNoValue(VaultMovementType movementType)
     {
-        var result = Validator().TestValidate(Command(ValuableKind.ScrapGold, movementType));
+        var result = await Validator().TestValidateAsync(Command(ValuableKind.ScrapGold, movementType));
 
         result.ShouldNotHaveValidationErrorFor(x => x.Amount);
     }
@@ -126,10 +128,10 @@ public class HandPostedArrivalTests
     /// difference as invented profit the moment it left.
     /// </summary>
     [Fact]
-    public void AnArrivalDeclaredAtNothing_IsAllowed()
+    public async Task AnArrivalDeclaredAtNothing_IsAllowed()
     {
-        var result = Validator()
-            .TestValidate(
+        var result = await Validator()
+            .TestValidateAsync(
                 Command(
                     ValuableKind.ScrapGold,
                     VaultMovementType.Deposit,
@@ -142,10 +144,10 @@ public class HandPostedArrivalTests
     }
 
     [Fact]
-    public void AnArrivalDeclaredAtLessThanNothing_IsRefused()
+    public async Task AnArrivalDeclaredAtLessThanNothing_IsRefused()
     {
-        var result = Validator()
-            .TestValidate(
+        var result = await Validator()
+            .TestValidateAsync(
                 Command(
                     ValuableKind.ScrapGold,
                     VaultMovementType.Deposit,
@@ -162,10 +164,10 @@ public class HandPostedArrivalTests
     /// the new rule cannot be satisfied by half of one.
     /// </summary>
     [Fact]
-    public void AValueWithNoCurrency_IsRefused()
+    public async Task AValueWithNoCurrency_IsRefused()
     {
-        var result = Validator()
-            .TestValidate(Command(ValuableKind.ScrapGold, VaultMovementType.Deposit, amount: 124_600m));
+        var result = await Validator()
+            .TestValidateAsync(Command(ValuableKind.ScrapGold, VaultMovementType.Deposit, amount: 124_600m));
 
         result.ShouldHaveValidationErrorFor(x => x.ValuationCurrency);
     }

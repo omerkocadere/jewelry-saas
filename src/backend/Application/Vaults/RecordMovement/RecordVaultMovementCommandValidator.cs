@@ -5,7 +5,7 @@ namespace KuyumSmart.Application.Vaults.RecordMovement;
 
 public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVaultMovementCommand>
 {
-    public RecordVaultMovementCommandValidator(ILocalizer localizer)
+    public RecordVaultMovementCommandValidator(ILocalizer localizer, IExchangeRateService exchangeRates)
     {
         RuleFor(x => x.VaultId).GreaterThan(0).WithName(localizer["PropertyName.VaultId"]);
 
@@ -89,11 +89,9 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
             .When(x => x.Kind == ValuableKind.Cash && x.ValuationCurrency is not null)
             .WithName(localizer["PropertyName.Currency"]);
 
-        // Zero is not a rate, and below zero is not a number anybody typed on purpose.
-        RuleFor(x => x.EnteredPureGoldRate)
-            .GreaterThan(0)
-            .When(x => x.EnteredPureGoldRate is not null)
-            .WithName(localizer["PropertyName.Rate"]);
+        // What a typed has gram rate is allowed to be — see TypedPureGoldRateRule, which is the same
+        // rule the fiş and a cari entry apply.
+        this.MustCarryATypedPureGoldRate(x => x.EnteredPureGoldRate, x => x.SealCurrency, exchangeRates, localizer);
 
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
     }

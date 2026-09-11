@@ -291,6 +291,8 @@
   "Validation.SoldPrice.Required": "Sale price is required and must be greater than zero when the product is sold.",
   "Validation.SoldPrice.Max": "Sale price may not exceed {0}.",
   "Validation.Price.Max": "Unit price may not exceed {0}.",
+  "Validation.Rate.Positive": "The rate must be greater than zero.",
+  "Validation.Rate.Implausible": "The entered rate is far from the last known one. Please check the figure.",
   "Validation.FixedCost.Max": "Cost price may not exceed {0}.",
   "Validation.Product.Weight.Max": "Weight may not exceed {0} g.",
   "Validation.ProductName.MaxLength": "Product name may not exceed {0} characters.",

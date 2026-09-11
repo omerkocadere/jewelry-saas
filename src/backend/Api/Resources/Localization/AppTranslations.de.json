@@ -291,6 +291,8 @@
   "Validation.SoldPrice.Required": "Der Verkaufspreis ist erforderlich und muss größer als null sein, wenn das Produkt verkauft wurde.",
   "Validation.SoldPrice.Max": "Verkaufspreis darf {0} nicht überschreiten.",
   "Validation.Price.Max": "Der Einzelpreis darf {0} nicht überschreiten.",
+  "Validation.Rate.Positive": "Der Kurs muss größer als null sein.",
+  "Validation.Rate.Implausible": "Der eingegebene Kurs weicht stark vom zuletzt bekannten ab. Bitte prüfen Sie die Zahl.",
   "Validation.FixedCost.Max": "Einstandspreis darf {0} nicht überschreiten.",
   "Validation.Product.Weight.Max": "Gewicht darf {0} g nicht überschreiten.",
   "Validation.ProductName.MaxLength": "Produktname darf nicht mehr als {0} Zeichen enthalten.",

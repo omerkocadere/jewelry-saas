@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 
 public class PostCurrentAccountEntryCommandValidator : AbstractValidator<PostCurrentAccountEntryCommand>
 {
-    public PostCurrentAccountEntryCommandValidator(ILocalizer localizer)
+    public PostCurrentAccountEntryCommandValidator(ILocalizer localizer, IExchangeRateService exchangeRates)
     {
         RuleFor(x => x.CustomerId).GreaterThan(0).WithName(localizer["PropertyName.CustomerId"]);
 
@@ -33,17 +33,28 @@ public class PostCurrentAccountEntryCommandValidator : AbstractValidator<PostCur
         // with no rate field beside it because there is no rate to type. A payment out is untouched:
         // it relieves at an average the drawer already holds, in has. See
         // SettlementUnitExtensions.CanBeSealedInHas.
+        //
+        // Money only, and the exclusion is the point. CanBeSealedInHas is false for has gram and fine
+        // silver too -- they have no DisplayCurrency -- so unscoped this rule reached a gold debt
+        // settled in grams and refused it as an unpriceable *currency*, about the has gram itself.
+        // The handler's own refusal says the true thing ("a drawer has no row that means has gram",
+        // CurrentAccountErrors.VaultNotForMetalUnit) and never ran, so one mistake read two different
+        // ways depending only on which way the money was going.
         RuleFor(x => x.Unit)
             .Must(unit => unit.CanBeSealedInHas())
-            .When(x => x.VaultId is not null && x.EntryType == CurrentAccountEntryType.Collection)
+            .When(x => x.VaultId is not null && x.EntryType == CurrentAccountEntryType.Collection && !x.Unit.IsMetal())
             .WithName(localizer["PropertyName.Unit"])
             .WithMessage(localizer[VaultErrors.CurrencyNotPriceable.Code]);
 
-        // Zero is not a rate, and below zero is not a number anybody typed on purpose.
-        RuleFor(x => x.EnteredPureGoldRate)
-            .GreaterThan(0)
-            .When(x => x.EnteredPureGoldRate is not null)
-            .WithName(localizer["PropertyName.Rate"]);
+        // What a typed has gram rate is allowed to be — see TypedPureGoldRateRule, which is the same
+        // rule the fiş and a hand-posted movement apply. The currency is the entry's own unit, which
+        // is what the handler declares against; a metal unit names none and asks no rate question.
+        this.MustCarryATypedPureGoldRate(
+            x => x.EnteredPureGoldRate,
+            x => x.Unit.ToDisplayCurrency(),
+            exchangeRates,
+            localizer
+        );
 
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
     }

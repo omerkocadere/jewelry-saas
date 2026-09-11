@@ -61,21 +61,23 @@ public class SterlingCannotEnterADrawerTests
         );
 
     [Fact]
-    public void ASterlingDeposit_IsRefusedAtTheCurrencyField()
+    public async Task ASterlingDeposit_IsRefusedAtTheCurrencyField()
     {
-        var result = new RecordVaultMovementCommandValidator(new FakeLocalizer()).TestValidate(
-            Movement(SettlementUnit.GBP)
-        );
+        var result = await new RecordVaultMovementCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(Movement(SettlementUnit.GBP));
 
         result.ShouldHaveValidationErrorFor(x => x.Currency).WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
     }
 
     [Fact]
-    public void ALiraDeposit_Passes()
+    public async Task ALiraDeposit_Passes()
     {
-        var result = new RecordVaultMovementCommandValidator(new FakeLocalizer()).TestValidate(
-            Movement(SettlementUnit.TRY)
-        );
+        var result = await new RecordVaultMovementCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(Movement(SettlementUnit.TRY));
 
         result.ShouldNotHaveValidationErrorFor(x => x.Currency);
     }
@@ -88,18 +90,19 @@ public class SterlingCannotEnterADrawerTests
     [Theory]
     [InlineData(VaultMovementType.Withdrawal)]
     [InlineData(VaultMovementType.Expense)]
-    public void ASterlingDeparture_IsUntouched(VaultMovementType type)
+    public async Task ASterlingDeparture_IsUntouched(VaultMovementType type)
     {
-        var result = new RecordVaultMovementCommandValidator(new FakeLocalizer()).TestValidate(
-            Movement(SettlementUnit.GBP, type)
-        );
+        var result = await new RecordVaultMovementCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(Movement(SettlementUnit.GBP, type));
 
         result.ShouldNotHaveValidationErrorFor(x => x.Currency);
     }
 
     /// <summary>A non-cash arrival is valued in a currency of its own, and the same rule reaches it.</summary>
     [Fact]
-    public void AScrapArrival_ValuedInSterling_IsRefused()
+    public async Task AScrapArrival_ValuedInSterling_IsRefused()
     {
         var command = new RecordVaultMovementCommand(
             VaultId: 1,
@@ -117,7 +120,10 @@ public class SterlingCannotEnterADrawerTests
             Description: null
         );
 
-        var result = new RecordVaultMovementCommandValidator(new FakeLocalizer()).TestValidate(command);
+        var result = await new RecordVaultMovementCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(command);
 
         result
             .ShouldHaveValidationErrorFor(x => x.ValuationCurrency)
@@ -142,11 +148,12 @@ public class SterlingCannotEnterADrawerTests
         );
 
     [Fact]
-    public void ASterlingCollectionIntoADrawer_IsRefusedAtTheUnitField()
+    public async Task ASterlingCollectionIntoADrawer_IsRefusedAtTheUnitField()
     {
-        var result = new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidate(
-            Entry(SettlementUnit.GBP)
-        );
+        var result = await new PostCurrentAccountEntryCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(Entry(SettlementUnit.GBP));
 
         result.ShouldHaveValidationErrorFor(x => x.Unit).WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
     }
@@ -156,22 +163,24 @@ public class SterlingCannotEnterADrawerTests
     /// written and there is nothing to seal. The balance may still be carried in sterling.
     /// </summary>
     [Fact]
-    public void ASterlingCollectionNamingNoDrawer_Passes()
+    public async Task ASterlingCollectionNamingNoDrawer_Passes()
     {
-        var result = new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidate(
-            Entry(SettlementUnit.GBP, vaultId: null)
-        );
+        var result = await new PostCurrentAccountEntryCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(Entry(SettlementUnit.GBP, vaultId: null));
 
         result.ShouldNotHaveValidationErrorFor(x => x.Unit);
     }
 
     /// <summary>A payment out writes a withdrawal, which is a departure and asks no rate.</summary>
     [Fact]
-    public void ASterlingPaymentOutOfADrawer_Passes()
+    public async Task ASterlingPaymentOutOfADrawer_Passes()
     {
-        var result = new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidate(
-            Entry(SettlementUnit.GBP, CurrentAccountEntryType.Payment)
-        );
+        var result = await new PostCurrentAccountEntryCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(Entry(SettlementUnit.GBP, CurrentAccountEntryType.Payment));
 
         result.ShouldNotHaveValidationErrorFor(x => x.Unit);
     }
@@ -207,11 +216,12 @@ public class SterlingCannotEnterADrawerTests
         );
 
     [Fact]
-    public void ASterlingCashTender_IsRefusedOnItsOwnLine()
+    public async Task ASterlingCashTender_IsRefusedOnItsOwnLine()
     {
-        var result = new CompleteSaleDocumentCommandValidator(new FakeLocalizer()).TestValidate(
-            Fis(TenderKind.Cash, SettlementUnit.GBP)
-        );
+        var result = await new CompleteSaleDocumentCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(Fis(TenderKind.Cash, SettlementUnit.GBP));
 
         result
             .ShouldHaveValidationErrorFor("Tenders[0].Currency")
@@ -235,11 +245,12 @@ public class SterlingCannotEnterADrawerTests
     [Theory]
     [InlineData(TenderKind.CreditCard)]
     [InlineData(TenderKind.BankTransfer)]
-    public void ASterlingTenderThatSettlesAtABank_IsRefusedJustTheSame(TenderKind kind)
+    public async Task ASterlingTenderThatSettlesAtABank_IsRefusedJustTheSame(TenderKind kind)
     {
-        var result = new CompleteSaleDocumentCommandValidator(new FakeLocalizer()).TestValidate(
-            Fis(kind, SettlementUnit.GBP)
-        );
+        var result = await new CompleteSaleDocumentCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(Fis(kind, SettlementUnit.GBP));
 
         result
             .ShouldHaveValidationErrorFor("Tenders[0].Currency")
@@ -250,21 +261,23 @@ public class SterlingCannotEnterADrawerTests
     [Theory]
     [InlineData(TenderKind.CreditCard)]
     [InlineData(TenderKind.BankTransfer)]
-    public void APriceableTenderThatSettlesAtABank_Passes(TenderKind kind)
+    public async Task APriceableTenderThatSettlesAtABank_Passes(TenderKind kind)
     {
-        var result = new CompleteSaleDocumentCommandValidator(new FakeLocalizer()).TestValidate(
-            Fis(kind, SettlementUnit.TRY)
-        );
+        var result = await new CompleteSaleDocumentCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(Fis(kind, SettlementUnit.TRY));
 
         result.ShouldNotHaveValidationErrorFor("Tenders[0].Currency");
     }
 
     [Fact]
-    public void ALiraCashTender_Passes()
+    public async Task ALiraCashTender_Passes()
     {
-        var result = new CompleteSaleDocumentCommandValidator(new FakeLocalizer()).TestValidate(
-            Fis(TenderKind.Cash, SettlementUnit.TRY)
-        );
+        var result = await new CompleteSaleDocumentCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(Fis(TenderKind.Cash, SettlementUnit.TRY));
 
         result.ShouldNotHaveValidationErrorFor("Tenders[0].Currency");
     }

@@ -7,7 +7,7 @@ namespace KuyumSmart.Application.Sales.CompleteSale;
 
 public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSaleDocumentCommand>
 {
-    public CompleteSaleDocumentCommandValidator(ILocalizer localizer)
+    public CompleteSaleDocumentCommandValidator(ILocalizer localizer, IExchangeRateService exchangeRates)
     {
         RuleFor(x => x.VaultId).GreaterThan(0).WithName(localizer["PropertyName.VaultId"]);
 
@@ -33,12 +33,13 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
             .WithName(localizer["PropertyName.Items"])
             .WithMessage(localizer["Sale.ValuableGivenAndTaken"]);
 
-        // A zero rate is not a rate: it is used as a divisor, and a fiş sealed at zero loses every
-        // figure on it. Absence is valid — while the feed can speak this field is never filled in.
+        // What a typed has gram rate is allowed to be — see TypedPureGoldRateRule, which is the same
+        // rule a hand-posted movement and a cari entry apply. A child validator because each entry
+        // carries its own currency, and the bound is measured against that currency's last known
+        // rate. Absence is valid — while the feed can speak this list is never sent.
         RuleForEach(x => x.EnteredPureGoldRates)
-            .Must(entered => entered.Rate > 0m)
-            .When(x => x.EnteredPureGoldRates is not null)
-            .WithName(localizer["PropertyName.Rate"]);
+            .SetValidator(new EnteredPureGoldRateValidator(localizer, exchangeRates))
+            .When(x => x.EnteredPureGoldRates is not null);
     }
 
     private sealed class SaleItemInputValidator : AbstractValidator<SaleItemInput>
@@ -174,6 +175,13 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
             RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
         }
     }
+}
+
+/// <summary>The bounds on one typed has gram rate, for a fiş that carries a list of them.</summary>
+internal sealed class EnteredPureGoldRateValidator : AbstractValidator<EnteredPureGoldRate>
+{
+    public EnteredPureGoldRateValidator(ILocalizer localizer, IExchangeRateService exchangeRates) =>
+        this.MustCarryATypedPureGoldRate(x => (decimal?)x.Rate, x => x.Currency, exchangeRates, localizer);
 }
 
 /// <summary>The bounds on a card's own three figures.</summary>

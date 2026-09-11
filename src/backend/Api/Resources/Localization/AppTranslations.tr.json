@@ -291,6 +291,8 @@
   "Validation.SoldPrice.Required": "Ürün satıldığında satış fiyatı girilmesi zorunludur ve sıfırdan büyük olmalıdır.",
   "Validation.SoldPrice.Max": "Satış fiyatı {0} değerini aşamaz.",
   "Validation.Price.Max": "Birim fiyat {0} değerini aşamaz.",
+  "Validation.Rate.Positive": "Kur sıfırdan büyük olmalıdır.",
+  "Validation.Rate.Implausible": "Girilen kur, bilinen son kurdan çok uzak. Lütfen rakamı kontrol edin.",
   "Validation.FixedCost.Max": "Maliyet fiyatı {0} değerini aşamaz.",
   "Validation.Product.Weight.Max": "Ağırlık {0} g değerini aşamaz.",
   "Validation.ProductName.MaxLength": "Ürün adı en fazla {0} karakter olabilir.",

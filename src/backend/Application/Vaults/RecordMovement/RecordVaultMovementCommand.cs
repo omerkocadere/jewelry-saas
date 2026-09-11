@@ -60,6 +60,19 @@ public sealed record RecordVaultMovementCommand(
 {
     internal ValuableRef Asset => ValuableRef.From(Kind, Currency, Purity, GoldCoinId);
 
+    /// <summary>
+    /// What <see cref="EnteredPureGoldRate"/> is denominated in, or <c>null</c> when this movement
+    /// asks no rate question.
+    /// </summary>
+    /// <remarks>
+    /// Mirrors <see cref="VaultMovement.Create"/>'s self-pricing: money that names no valuation
+    /// currency is valued in its own. Spelled here rather than in the validator and again in the
+    /// handler, because the two answering differently would let a rate through unchecked and then
+    /// seal the movement with it.
+    /// </remarks>
+    internal DisplayCurrency? SealCurrency =>
+        (ValuationCurrency ?? (Kind == ValuableKind.Cash ? Currency : null))?.ToDisplayCurrency();
+
     // Writes vault movements, so the position replay behind them is now stale. It is the first
     // cached figure a drawer movement can invalidate — every other drawer figure is read live.
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
@@ -117,10 +130,9 @@ internal sealed class RecordVaultMovementCommandHandler(
         // would silently do nothing. The currency is the movement's own valuation currency, not the
         // tenant's display currency — a hand-posted entry can be typed in a currency the tenant does
         // not otherwise show, and there is nothing to declare against when it names none at all.
-        if (
-            request.EnteredPureGoldRate is { } entered
-            && movement.ValuationCurrency?.ToDisplayCurrency() is { } currency
-        )
+        // SealCurrency is that same answer, read off the request, so the validator that bounded the
+        // figure and this line that seals with it cannot pick different currencies.
+        if (request.EnteredPureGoldRate is { } entered && request.SealCurrency is { } currency)
             rates.Declare(currency, entered);
 
         var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
