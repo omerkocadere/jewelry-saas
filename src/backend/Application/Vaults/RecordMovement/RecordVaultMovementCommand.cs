@@ -42,16 +42,48 @@ public sealed record RecordVaultMovementCommand(
     decimal? Amount,
     SettlementUnit? ValuationCurrency,
     DateTimeOffset? OccurredAt,
-    string? Description
-) : ICommand<int>, ITenantScoped
+    string? Description,
+    /// <summary>
+    /// The has gram rate the counter typed, for a write happening while the feed cannot answer.
+    /// Ignored entirely whenever the feed can.
+    /// </summary>
+    /// <remarks>
+    /// <para>One figure rather than the fiş's list: these two operations each move exactly one
+    /// currency, so there is nothing to disambiguate.</para>
+    ///
+    /// <para><b>Entered, and the name says so.</b> The screen sends this only when it has shown
+    /// somebody a field and somebody has filled it in; the feed's own figure never reaches the
+    /// wire.</para>
+    /// </remarks>
+    decimal? EnteredPureGoldRate = null
+) : ICommand<int>, ITenantScoped, ICacheInvalidating
 {
     internal ValuableRef Asset => ValuableRef.From(Kind, Currency, Purity, GoldCoinId);
+
+    /// <summary>
+    /// What <see cref="EnteredPureGoldRate"/> is denominated in, or <c>null</c> when this movement
+    /// asks no rate question.
+    /// </summary>
+    /// <remarks>
+    /// Mirrors <see cref="VaultMovement.Create"/>'s self-pricing: money that names no valuation
+    /// currency is valued in its own. Spelled here rather than in the validator and again in the
+    /// handler, because the two answering differently would let a rate through unchecked and then
+    /// seal the movement with it.
+    /// </remarks>
+    internal DisplayCurrency? SealCurrency =>
+        (ValuationCurrency ?? (Kind == ValuableKind.Cash ? Currency : null))?.ToDisplayCurrency();
+
+    // Writes vault movements, so the position replay behind them is now stale. It is the first
+    // cached figure a drawer movement can invalidate — every other drawer figure is read live.
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
 }
 
 internal sealed class RecordVaultMovementCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     IGoldCoinCatalog coinCatalog,
+    VaultPosting vaultPosting,
+    PureGoldRates rates,
     TimeProvider timeProvider
 ) : ICommandHandler<RecordVaultMovementCommand, int>
 {
@@ -93,7 +125,17 @@ internal sealed class RecordVaultMovementCommandHandler(
             request.Direction
         );
 
-        var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+        // Before anything reaches the drawer: VaultPosting resolves through this same scoped
+        // instance, so a rate declared here reaches the movement it writes. Declared after, it
+        // would silently do nothing. The currency is the movement's own valuation currency, not the
+        // tenant's display currency — a hand-posted entry can be typed in a currency the tenant does
+        // not otherwise show, and there is nothing to declare against when it names none at all.
+        // SealCurrency is that same answer, read off the request, so the validator that bounded the
+        // figure and this line that seals with it cannot pick different currencies.
+        if (request.EnteredPureGoldRate is { } entered && request.SealCurrency is { } currency)
+            rates.Declare(currency, entered);
+
+        var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
         if (posted.IsFailure)
             return Result.Failure<int>(posted.Error);
 

@@ -12,13 +12,13 @@
         [locale]="locale"
         [inputId]="idPrefix() + 'Quantity'"
         [formField]="quantity()"
-        [mode]="quantityMode()"
-        [currency]="quantityCurrency() ?? currency()"
+        [mode]="quantityInput.mode()"
+        [currency]="quantityInput.currency() ?? currency()"
         currencyDisplay="narrowSymbol"
-        [minFractionDigits]="quantityFractionDigits()"
-        [maxFractionDigits]="quantityFractionDigits()"
+        [minFractionDigits]="quantityInput.fractionDigits()"
+        [maxFractionDigits]="quantityInput.fractionDigits()"
         [min]="0"
-        [suffix]="quantitySuffix()"
+        [suffix]="quantityInput.suffix()"
         fluid
       />
       <label [for]="idPrefix() + 'Quantity'">{{ t('vault.quantity') }}</label>
@@ -35,13 +35,30 @@
 
   @if (!pricedAtPar()) {
     <div class="flex flex-col gap-2">
+      <!-- Which figure the seller is about to type, said before they type it. Two full-width segments
+           at 375 px: `touch.css` already steps them to 44 px, so nothing here asks for a size.
+
+           `(onChange)` beside `[formField]`, not instead of it: the field write is the form's, and
+           the handler only converts the *other* box so the number in it keeps its meaning. -->
+      <p-selectbutton
+        [formField]="basis()"
+        (onChange)="convertPrice($event.value)"
+        [options]="basisOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [attr.aria-label]="t('sale.priceBasisLabel')"
+        styleClass="w-full"
+        [pt]="{ pcToggleButton: { root: 'flex-1' } }"
+      />
+
       <p-floatlabel variant="on">
-        <!-- The document's money, always — a unit price is quoted in what the fiş is written in,
-             whatever the thing being priced happens to be. -->
+        <!-- The document's money, always — a unit price is quoted in what the fiş is written in, and
+             so is a lot price, whatever the thing being priced happens to be. -->
         <p-inputnumber
           [locale]="locale"
-          [inputId]="idPrefix() + 'UnitPrice'"
-          [formField]="unitPrice()"
+          [inputId]="idPrefix() + 'Price'"
+          [formField]="price()"
           mode="currency"
           [currency]="currency()"
           currencyDisplay="narrowSymbol"
@@ -49,19 +66,34 @@
           [maxFractionDigits]="2"
           [min]="0"
           fluid
+          inputStyleClass="font-semibold tabular-nums"
         />
-        <label [for]="idPrefix() + 'UnitPrice'">{{ t('sale.unitPrice') }}</label>
+        <label [for]="idPrefix() + 'Price'">
+          {{ isLot() ? t('sale.lineTotal') : t('sale.unitPrice') }}
+        </label>
       </p-floatlabel>
-      <app-field-error [field]="unitPrice()" [label]="t('sale.unitPrice')" />
+      <app-field-error
+        [field]="price()"
+        [label]="isLot() ? t('sale.lineTotal') : t('sale.unitPrice')"
+      />
 
       <!-- The quote behind the pre-filled number, or the reason there is none. A jeweler about to
            argue the price down needs to see what they are arguing against — and in which money, so
-           it carries the unit rather than being a bare decimal under a box that now has one. -->
-      <p class="text-muted-color text-sm">
+           it carries the unit rather than being a bare decimal under a box that now has one.
+
+           Three states, and the refresh is deliberately not a fourth: a figure being re-asked stays
+           on screen and takes a spinner beside it. Replacing it with "Kur alınıyor…" every fifteen
+           seconds blanked a number somebody was reading, to say something they had not asked. What
+           the spinner does earn its place for is the opposite case — a refresh that never comes
+           back leaves it turning, which is how a stale figure looks stale. -->
+      <p class="text-muted-color flex items-center gap-1.5 text-sm">
         @if (isQuoting()) {
           {{ t('sale.quoting') }}
         } @else if (rate() !== null) {
-          {{ t('sale.marketRate') }}: {{ rate() | settlement: currency() }}
+          <span>{{ t('sale.marketRate') }}: {{ rate() | settlement: currency() }}</span>
+          @if (isRefreshing()) {
+            <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+          }
         } @else {
           {{ t('sale.noQuote') }}
         }
@@ -70,43 +102,65 @@
   }
 </div>
 
-<!-- The row's own money, under the two boxes it comes from and editable in its own right: a jeweler
-     settles a price per piece and a price for the whole lot with equal ease, and only the first was
-     typeable. Read-only for par money, where the amount box above already is the total. -->
-@if (showTotal()) {
+<!-- The figure the seller did not type. Under `PerUnit` that is what the line comes to; under `Lot`
+     it is the rate their lot price works out at — the only number on this form they cannot do in
+     their head across a counter. Read-only either way: there is one editable price now, and the box
+     above is it. -->
+@if (showTotal() && derived(); as derived) {
   <div class="bg-highlight rounded-border mt-4 flex items-center justify-between gap-3 px-3 py-2">
-    <label [for]="idPrefix() + 'LineTotal'" class="text-muted-color shrink-0 text-sm">
-      {{ t('sale.lineTotal') }}
-    </label>
+    <span class="text-muted-color shrink-0 text-sm">{{ derived.label }}</span>
+    <span class="text-lg font-semibold tabular-nums">
+      {{ derived.value | settlement: currency() }}
+    </span>
+  </div>
+}
 
-    @if (totalEditable()) {
-      <!-- Committed on blur, not on `ngModelChange`: the price is derived by dividing this figure, so
-         committing per keystroke would round and rewrite the box between digits.
+<!-- Only when the box holds something other than the shop's own figure. Right-aligned under the
+     number it explains, and gone entirely the moment the two agree.
 
-         `standalone` because this is a calculator, not a field of the surrounding form — and because
-         a bare `ngModel` inside a `<form>` throws NG01352 the moment a parent happens to import
-         `FormsModule`. Today none of them does, which is a fact about other files and no way to hold
-         a binding up. -->
-      <p-inputnumber
-        [locale]="locale"
-        [inputId]="idPrefix() + 'LineTotal'"
-        [(ngModel)]="totalDraft"
-        [ngModelOptions]="{ standalone: true }"
-        (onBlur)="commitTotal()"
-        mode="currency"
-        [currency]="currency()"
-        currencyDisplay="narrowSymbol"
-        [minFractionDigits]="2"
-        [maxFractionDigits]="2"
-        [min]="0"
-        class="w-44 shrink-0"
-        fluid
-        inputStyleClass="text-right font-semibold tabular-nums"
-      />
-    } @else {
-      <span class="text-lg font-semibold tabular-nums">{{
-        lineTotal() | settlement: currency()
-      }}</span>
+     The figure is the way back to itself: tapping it makes this printed number the line's, which is
+     why the box takes `offer` — the same money said the way the current basis reads it. A full-width
+     row at 375 px with `min-h-11` under it, because it sits directly under the total and a thin
+     text link there is a mis-tap onto the number above. The gain is absent while the box is empty:
+     there is nothing yet to be a gain over. -->
+@if (showTotal() && standardValue(); as standard) {
+  <div class="mt-2 flex flex-col items-end gap-0.5 text-sm">
+    <button
+      type="button"
+      class="text-primary flex min-h-11 items-center gap-1.5 tabular-nums"
+      (click)="useStandard(standard.offer)"
+      [attr.aria-label]="t('sale.useStandardPrice')"
+    >
+      <i class="pi pi-replay text-xs" aria-hidden="true"></i>
+      <span class="underline-offset-4 hover:underline">
+        {{ standardLabel() }}: {{ standard.standard | settlement: currency() }}
+      </span>
+    </button>
+
+    @if (standard.gain !== null) {
+      <span
+        class="font-medium tabular-nums"
+        [class.text-accent-success]="standard.gain > 0"
+        [class.text-accent-error]="standard.gain < 0"
+      >
+        {{ t('sale.lineGain') }}: {{ standard.gain | settlement: currency() }}
+      </span>
     }
   </div>
+}
+
+<!-- What the seller may not go past, next to the figure they are arguing against. Never drawn for an
+     owner: they set the prices and are not held to this. The customer cannot see this screen, which
+     is why the number may be stated here and not on the product page. -->
+@if (ceiling(); as bound) {
+  <p
+    class="mt-1 text-right text-sm tabular-nums"
+    [class.text-muted-color]="!bound.exceeded"
+    [class.text-accent-error]="bound.exceeded"
+  >
+    @if (bound.exceeded) {
+      <i class="pi pi-exclamation-triangle mr-1" aria-hidden="true"></i>
+    }
+    {{ t('sale.sellerCeiling') }}: {{ bound.limit | settlement: currency() }}
+  </p>
 }

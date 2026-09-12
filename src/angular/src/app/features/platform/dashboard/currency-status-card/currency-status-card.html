@@ -66,7 +66,12 @@
         <span class="ms-auto text-right">{{ data().rate!.queryDate | date: 'medium' }}</span>
       </div>
     } @else {
-      <p class="text-muted-color font-medium italic">{{ t('dashboard.dataWaiting') }}</p>
+      <!-- Why there is no rate, when the backend said. The reason used to live only in the branch
+           above, so it appeared beside a working price and never in its place — leaving the one case
+           it exists to explain showing a generic placeholder instead. -->
+      <p class="text-muted-color font-medium italic">
+        {{ data().rejectionReason ?? t('dashboard.dataWaiting') }}
+      </p>
     }
   </div>
 </div>

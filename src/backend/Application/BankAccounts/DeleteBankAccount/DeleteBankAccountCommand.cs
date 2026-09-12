@@ -1,4 +1,5 @@
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.BankAccounts.DeleteBankAccount;
 
@@ -19,17 +20,25 @@ internal sealed class DeleteBankAccountCommandHandler(IApplicationDbContext cont
 {
     public async Task<Result> Handle(DeleteBankAccountCommand request, CancellationToken cancellationToken)
     {
-        var account = await context.BankAccounts.FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
+        var account = await context.Vaults.FirstOrDefaultAsync(
+            v => v.Id == request.Id && v.Kind == VaultKind.Bank,
+            cancellationToken
+        );
 
         if (account is null)
             return Result.Failure(SaleErrors.BankAccountNotFound(request.Id));
 
-        var inUse = await context.SaleDocumentTenders.AnyAsync(t => t.BankAccountId == request.Id, cancellationToken);
+        // Two ways it can be spoken for, and both have to be asked now that an account is a holding.
+        // A document naming it must keep printing where its money went; a balance or a movement means
+        // the account has a history, and removing it would leave figures explaining nothing.
+        var inUse =
+            await context.SaleDocumentTenders.AnyAsync(t => t.SettlementVaultId == request.Id, cancellationToken)
+            || await context.VaultMovements.AnyAsync(m => m.VaultId == request.Id, cancellationToken);
 
         if (inUse)
             return Result.Failure(SaleErrors.BankAccountInUse);
 
-        context.BankAccounts.Remove(account);
+        context.Vaults.Remove(account);
         await context.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

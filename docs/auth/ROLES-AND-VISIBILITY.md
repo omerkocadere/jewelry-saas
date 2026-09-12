@@ -1,0 +1,85 @@
+# Roles, and what each may see
+
+Four roles, and three different questions the code asks about them. Getting the wrong question is the
+failure this file exists to prevent — it has happened three times, and each time the code compiled,
+the screens drew, and nothing failed until somebody looked.
+
+> Role constants: `Domain/Common/Roles.cs`, mirrored in `core/constants/app-roles.ts`.
+> Endpoint policies: the table in `.claude/rules/backend.md`.
+
+## The four roles
+
+| Role | Is | Scope |
+| --- | --- | --- |
+| `SuperAdmin` | the platform's own operator | every tenant; **`TenantId` is null** |
+| `TenantAdmin` | the shop's owner | the whole tenant |
+| `StockOfficer` | whoever puts stock on the shelf | one store |
+| `StoreStaff` | the seller at the counter | one store, and only drawers assigned to them |
+
+## The three questions
+
+**Never ask "is this an admin" and hope it lines up.** Pick the question the code is actually asking:
+
+| Question | Ask | Where it applies |
+| --- | --- | --- |
+| May they **see what a piece cost**? | `CanSeeProductCost` | workmanship, margin, fixed cost, and the has figures derived from them |
+| May they **see what the shop made**? | `CanSeeEarnings` | a fiş's profit columns, a drawer's cost basis, the profit report |
+| Do they **reach the whole tenant**, or overrule someone? | `IsAnyAdmin` | store scope, drawer access, cancelling another person's transfer |
+
+The first two are named on `ICurrentUser` and mirrored on `SessionStore` name for name. The third stays
+a plain role test, because there the question really is whether the person is an admin.
+
+**What is at the bank is gated by the data, not by a fourth question.** A bank account is a vault with
+no store, so every narrowing written as `StoreId == mine` drops it and `VaultUser` never names one —
+which leaves it visible to exactly the people who have no store, meaning admins. Naming an account as
+where a card settles is a different act and stays open to every tenant role: the seller picks the
+terminal, and picking one tells them nothing about what is in it. The two questions are two endpoints
+rather than one payload that varies by role — `GET /api/BankAccounts` is the picker and carries names
+only, `GET /api/BankAccounts/balances` is the owner's and carries the figures.
+
+**`CanSeeProductCost` is wider than the admins, and has to be.** A stock officer *types* the
+workmanship and the margin in when they add a piece. Gating it on `IsAnyAdmin` hid nothing from them
+and wiped both fields on their next save, because the edit form loads what it will save.
+
+**`CanSeeEarnings` is narrower.** Knowing what a piece cost is part of putting it on the shelf. Knowing
+what the shop earned on it is not part of any job but the owner's.
+
+> `canManageStore` / `CanManageStorePolicy` look like these and are neither: they mirror the *write*
+> policy and exclude `SuperAdmin`, who does see costs. Do not reach for them to hide a figure.
+
+## Traps
+
+**Ownership is not a role.** `isOwner` on the scan path means "from this tenant", which every seller
+passes. It answers what a *stranger* may see — the barcode, the sale block, the name of whoever rang
+it up — and has never been the right test for money.
+
+**A partial redaction is no redaction.** A field is confidential if the cost can be rebuilt from it.
+`(Workmanship + Fineness) × NetWeight` *is* the cost, and the product screen prints that subtraction.
+Nulling the cost and leaving the workmanship redacts nothing.
+`ProductConfidentiality` holds that list for a piece and `SaleConfidentiality` for a fiş; a test
+enumerates each, so a new money field fails rather than ships. A has figure is caught by the same
+rule as the money it came from: `StandardPureGoldGrams` divided into the surviving `StandardAmount`
+hands back the sealed rate, which rebuilds the profit the redaction hides.
+
+**A gate tighter than the write path destroys data.** Any form that loads what it will save must
+receive every field it can write. Before hiding a field, ask who fills it in.
+
+**The screen is not the boundary.** Hiding a column is an honest UI and nothing more — the payload is
+one fetch away in any browser. Verify by logging in as the role and reading the endpoint; the three
+test accounts in `.claude/CLAUDE.md` exist for exactly this.
+
+**An empty control is its own announcement.** A column whose cells are always blank tells the reader
+there is something here they are not shown. Withhold the control, not just the value.
+
+## Store scope is not a role check
+
+`StockOfficer` and `StoreStaff` are store-bound, and **the tenant filter does not narrow to a store**.
+A handler that forgets this returns every branch's data to a one-branch user — and it is a silent
+`Where` that is missing, not an exception. The rule and the reference fix live in
+`.claude/rules/backend.md`.
+
+## Deliberately not built
+
+**No permission strings, no per-user grants.** Four roles, and the frontend mirrors exactly what the
+backend enforces. A permission system would put the two out of step the first time one was added on
+only one side.

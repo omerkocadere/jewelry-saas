@@ -1,0 +1,50 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Common.Models;
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Valuables;
+
+namespace KuyumSmart.Tests.TestSupport;
+
+/// <summary>
+/// A double that answers the has gram rate and throws the moment anything else is touched.
+/// </summary>
+/// <remarks>
+/// There is no mocking library in this repo, and there should not be: a hand-written double cannot
+/// quietly hide which method was really called. The unused members throw
+/// <see cref="NotSupportedException"/> so that the day a test starts leaning on one, it says so by
+/// breaking.
+/// </remarks>
+internal class StubExchangeRateService(decimal? gramRate, decimal? lastKnown = null, DateTimeOffset? asOf = null)
+    : IExchangeRateService
+{
+    public virtual Task<MetalRate?> GetMetalGramRateAsync(
+        SettlementUnit metalUnit,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult(gramRate is { } price ? new MetalRate(price, Provider.Harem) : null);
+
+    public virtual Task<LastKnownMetalRate?> GetLastKnownMetalGramRateAsync(
+        SettlementUnit metalUnit,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult(asOf is { } when && lastKnown is { } price ? new LastKnownMetalRate(price, when) : null);
+
+    public Task<PairSnapshot> GetPairSnapshotAsync(
+        CurrencyCode symbol,
+        CancellationToken cancellationToken = default
+    ) => throw new NotSupportedException();
+
+    public Task<MetalRatesResult> GetMetalRatesAsync(
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    ) => throw new NotSupportedException();
+
+    public Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetConversionRatesAsync(
+        DisplayCurrency target,
+        CancellationToken cancellationToken = default
+    ) => throw new NotSupportedException();
+
+    public Task<Quote?> GetQuoteAsync(CurrencyCode symbol, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+}

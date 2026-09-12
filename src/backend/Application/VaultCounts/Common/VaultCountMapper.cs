@@ -29,6 +29,7 @@ internal static class VaultCountMapper
         var vaultIds = counts.Select(c => c.VaultId).Distinct().ToList();
         var vaultNames = await context
             .Vaults.AsNoTracking()
+            .OfAnyKind()
             .Where(v => vaultIds.Contains(v.Id))
             .ToDictionaryAsync(v => v.Id, v => v.Name, cancellationToken);
 

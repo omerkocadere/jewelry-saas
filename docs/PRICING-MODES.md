@@ -16,6 +16,33 @@ Every product has a **PricingMode** that determines how its selling price is cal
 
 Both modes share `ProfitMargin` as the markup percentage. The key difference is what forms the **cost basis**: live metal rates vs. a user-entered fixed amount.
 
+**Price is cost plus the margin.** `ProductCost` owns that arithmetic and
+`ProductEnrichment.CalculatePrice` is `cost × (1 + margin/100)` over it.
+
+### Cost and target in fine gold
+
+`ProductCost.PureGoldOf` answers a piece's cost in has with **no rate in the expression**:
+`(İşçilik + Milyem) × NetGram`. Only gram-based **gold** answers rate-free; silver and fixed-cost
+pieces cross from their money cost at the day's has rate, and come back `null` while the feed is down —
+never zero, which would report a piece that cost nothing.
+
+> **Confidential, and the set is one list in `ProductConfidentiality`** — cost, target, `Workmanship`,
+> `ProfitMargin`, `FixedCost`, `FixedCostCurrency` — applied by every read path on the way out, gated on
+> `ICurrentUser.CanSeeProductCost` — wider than the admins, because a stock officer types these in.
+> Which question to ask, and the traps under it, are in auth/ROLES-AND-VISIBILITY.md.
+>
+> **A field is confidential if the cost can be rebuilt from it**, not only if it is named cost.
+> `(Workmanship + Fineness) × NetWeight` *is* the cost, and the product screen prints that subtraction
+> under it; cost in has times the visible gram rate is the cost in lira. Nulling one of them and
+> leaving the others redacts nothing, which is what the three read paths each did differently until
+> they were given one gate.
+>
+> **Ownership is not the test.** A seller belongs to the tenant and still may not see it. Ownership
+> answers a different question on the scan path — what a *stranger* sees of the barcode, the sale block
+> and the name of whoever rang it up — and `ScanProductQuery.NullConfidentialFields` keeps only that.
+>
+> What a seller uses instead of the cost is the shop's latitude; see POS-SALES-SYSTEM.md.
+
 ---
 
 ## Domain Model
@@ -85,7 +112,7 @@ Cross-field validation enforces that gold karats are only used with `MetalType.G
 | `Purity`      | `Karat?`    | Metal purity. Null for FixedCost products.                                          |
 | `GrossWeight` | `decimal?`  | Scale weight (tarti agirligi). Informational — printed on labels.                    |
 | `NetWeight`   | `decimal?`  | Calculation weight. Defaults to GrossWeight; can differ for stone-subtracted pieces. |
-| `Workmanship` | `decimal?`  | Dimensionless coefficient added to fineness. Range: [0, 100).                        |
+| `Workmanship` | `decimal?`  | **Milyem** coefficient added to fineness — 100 milyem of labour is `0.100`. Range: **[0, 0.999]**, `decimal(8,3)`. |
 
 **FixedCost-only fields:**
 

@@ -158,10 +158,19 @@ internal sealed class GetProductsQueryHandler(
         // the sale-time snapshot on the product.
         userNames.Enrich(paginatedProducts.Items);
 
+        // ProfitMargin used to stay visible to store staff, on the reasoning that they negotiate with
+        // it. That was a considered decision and it is deliberately reversed: the margin, the
+        // workmanship and the cost are one fact wearing three faces, and leaving any of them redacts
+        // none of them. What a seller negotiates with now is the shop's own latitude, which says how
+        // far they may go without saying what the shop makes.
+        var showsCost = currentUser.CanSeeProductCost;
+
         foreach (var dto in paginatedProducts.Items)
         {
-            (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin, priceCtx);
+            (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin ?? 0, priceCtx);
+            ProductEnrichment.EnrichPureGoldCost(dto, dto.ProfitMargin ?? 0, priceCtx);
             ProductEnrichment.EnrichCategoryName(dto, localizer);
+            ProductConfidentiality.Redact(dto, showsCost);
 
             if (dto.MainImageKey is { Length: > 0 })
             {

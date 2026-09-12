@@ -1,14 +1,18 @@
 import { Component, inject, input, model, output } from '@angular/core';
 import type { FormValueControl } from '@angular/forms/signals';
+import type { TenantSearchDto } from '@core/api/models';
 import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
-import { Observable } from 'rxjs';
-import { EntityAutocomplete, EntitySearchResult } from '../entity-autocomplete/entity-autocomplete';
+import type { Observable } from 'rxjs';
+// Relative, not '@shared/ui' — inside the barrel, the alias is a self-import.
+import { EntityAutocomplete, idBackedSelection } from '../entity-autocomplete/entity-autocomplete';
 
 /**
- * Tenant picker. `EntityAutocomplete` owns the widget and the id↔DTO bridge; this adds the search
- * and the label field. The three control members are forwarded rather than inherited because
- * Angular has no way to re-export another component's `model()` — one line each is the floor.
+ * Tenant picker for a form field that stores a tenant id.
+ *
+ * <p>`EntityAutocomplete` owns the widget and the search; this adds the endpoint, the label field
+ * and the id narrowing. The narrowing is here rather than in the widget because "my field stores an
+ * id" is this control's fact — the widget displays tenants and hands tenants back.</p>
  */
 @Component({
   selector: 'app-tenant-autocomplete',
@@ -23,6 +27,8 @@ export class TenantAutocomplete implements FormValueControl<number | null> {
   readonly disabled = input(false);
   readonly touch = output<void>();
 
-  protected readonly searchFn = (query?: string): Observable<EntitySearchResult[]> =>
-    this.tenantsClient.searchTenants({ TenantName: query }) as Observable<EntitySearchResult[]>;
+  protected readonly picker = idBackedSelection<TenantSearchDto>(this.value);
+
+  protected readonly searchFn = (query?: string): Observable<TenantSearchDto[]> =>
+    this.tenantsClient.searchTenants({ TenantName: query });
 }

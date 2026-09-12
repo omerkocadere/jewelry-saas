@@ -19,7 +19,7 @@ means the wrong name.
 | Card / panel / sidebar       | `bg-content`                           |
 | Hover or active surface      | `bg-emphasis`                          |
 | Selected surface             | `bg-highlight`                         |
-| Borders, dividers            | `border-surface`                       |
+| Borders, dividers            | `border-surface` · `divide-surface`    |
 | Body text                    | `text-color`                           |
 | Secondary text, placeholders | `text-muted-color`                     |
 | Brand action                 | `bg-primary` + `text-primary-contrast` |
@@ -27,6 +27,13 @@ means the wrong name.
 
 - **`accent-{primary|error|warn|info|success|help}`** — a state that calls for action.
 - **`category-{teal|cyan|indigo|pink|fuchsia|lime}`** — one of many, no severity meaning.
+- **A row's actions cell: `info` for the edit pencil, `danger` for the destructive one.** Both are
+  `text` icon-only buttons; the pair reads as "change this" and "remove this", and a third colour in
+  the cell means a third kind of thing. The pencil had drifted across `info` and `secondary` about
+  evenly — eight one way, seven the other — which is the only reason it is written down. **A row that
+  opens something needs no "view" button** — the row is that (`cursor-pointer` + `tabindex="0"` +
+  Enter, `customer-list` is the reference), and each action then wants `$event.stopPropagation()` or
+  editing also navigates.
 - **`tender-{gold|silver|cash|card|transfer}`** — what a POS line is made of, never how it is going.
   Its green and blue are deliberately not `accent-success` / `accent-info`; a banknote is not a success.
   It is the only thing separating "Gram Altın" from "Gram Gümüş", which share a glyph on purpose.
@@ -34,8 +41,21 @@ means the wrong name.
 - **Tinted panel** = `bg-accent-{name}-surface` + `border-accent-{name}-surface-edge`. Never
   `bg-accent-warn/10` — light and dark don't use the same opacity, so a call-site fraction is wrong in one
   scheme.
+- **A `p-card` brings its own edge — never hand-roll a `border` onto one.** Aura gives `.p-card` no
+  border property at all and separates it from the page with a black drop shadow, which is nothing on
+  our near-black dark ground (page #09090b vs card #18181b is 1.13:1). `kuyum-preset.ts` →
+  `components.card` rides a 1px `{content.border.color}` ring on the shadow instead: an edge in both
+  schemes, the same tone as every `border-surface` divider, at no layout cost. A card that wants a
+  heavier border of its own (`credit-packages`) opts out with `shadow-none` rather than stack two edges.
 - **Never a numbered stop** (`amber-800`, `surface-500`) for a themed colour — a fixed tone can't pass
   contrast in both schemes. Stops are picked once in `kuyum-preset.ts` and `alert-severity.constants.ts`.
+- **A class name is always whole, never a fragment to assemble.** Tailwind's scanner extracts literal
+  strings from source, so `'text-' + tone + '-500'` generates nothing — and fails in the production
+  stylesheet, not the dev server. Map state to complete names.
+- **A colour utility that doesn't exist yet is bridged in `styles.css` → `@theme inline`, never reached
+  with a raw `var()` at the call site.** PrimeNG's own utilities (`border-surface`, `text-muted-color`)
+  are hardcoded declarations, not theme colours; their `bg-*`/`divide-*`/`ring-*` siblings exist only
+  once bridged, and asking for an unbridged one silently paints `currentColor`.
 - **Gallery is the one PrimeNG component Aura does not theme per scheme** — its tokens carry no
   colour-scheme split and point straight at `{surface.950}` / `{surface.800}`, which are near-black in
   *both* schemes (the surface ramp isn't inverted; scheme-following components reach it through
@@ -131,6 +151,16 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
 - **`busy` means in flight and nothing else.** Validity and quota guards go in `submitDisabled`, which
   reaches only the submit; sharing one flag disables Cancel and traps the user.
 - Anything not that shape uses `<ng-template #dialogFooter>` — not `#footer`, which a `p-table` claims.
+- **Help is `<app-guide-drawer>` for a screen and `<app-explain>` for a figure — never `pTooltip`.**
+  A tooltip opens on hover, and the jeweler this app is built for is holding a phone, so the
+  explanation never appears on the screen that needs it most. The drawer answers "what is this screen
+  for" from the page header; the popover answers "what is this number" beside the number. Both take
+  their text from i18n keys, never from the call site, so a screen cannot ship a sentence one language
+  will never see.
+- **Help text names what is on screen, never where it sits.** “The top basket”, “the left side”,
+  “the figures under it” each pick one breakpoint and are wrong at the others — the two baskets are
+  side by side from `lg` and one at a time behind a toggle below it. Quote the label the reader sees
+  (“Kasanın Verdiği”, “Eşleşme %”); it reads the same at every width.
 - **Every `p-drawer` takes `[blockScroll]="true"` and `appScrollBlocker`.** PrimeNG defaults
   `blockScroll` to **false**, so a drawer that omits it lets the page scroll under the open panel and
   nothing errors. The directive is not optional either: Dialog decides whether it may release the body

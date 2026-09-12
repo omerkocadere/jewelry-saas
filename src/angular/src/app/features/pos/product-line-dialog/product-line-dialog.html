@@ -25,15 +25,42 @@
           fluid
           size="large"
           [locale]="locale"
-          [formField]="priceForm.unitPrice"
+          [formField]="priceForm.price"
         />
         <label for="productLinePrice">{{ t('sale.unitPrice') }}</label>
       </p-floatlabel>
-      <app-field-error [field]="priceForm.unitPrice" [label]="t('sale.unitPrice')" />
+      <app-field-error [field]="priceForm.price" [label]="t('sale.unitPrice')" />
+
+      <!-- The way back to the price on the label, named with the word the fiş and the buying side
+           already use for the shop's own figure. Gone the moment the box holds it again: a control
+           that does nothing is worse than no control. `min-h-11` because at 375 px a thin text link
+           directly under a number box is a mis-tap onto the box. -->
+      @if (labelPrice(); as label) {
+        <button
+          type="button"
+          class="text-primary flex min-h-11 items-center gap-1.5 self-end text-sm tabular-nums"
+          (click)="useLabelPrice(label)"
+          [attr.aria-label]="t('sale.useStandardPrice')"
+        >
+          <i class="pi pi-replay text-xs" aria-hidden="true"></i>
+          <span class="underline-offset-4 hover:underline">
+            {{ t('sale.basis.standardSale') }}: {{ label | settlement: currency() }}
+          </span>
+        </button>
+      }
+
+      <!-- Stated before the seller types, not after they have agreed a figure with a customer. Only
+           where there is a floor: an owner sets the prices and is not held to one. Safe to print
+           here — the customer sees the product page, never the POS. -->
+      @if (floor(); as least) {
+        <p class="text-muted-color text-sm tabular-nums">
+          {{ t('sale.sellerFloor') }}: {{ least | settlement: currency() }}
+        </p>
+      }
     </div>
 
     <!-- The same field a second time, not a second field. One piece has no quantity to multiply by,
-         so the price and the total are one number; binding both boxes to `unitPrice` is what makes
+         so the price and the total are one number; binding both boxes to `price` is what makes
          "edit either, the other follows" true by construction rather than by a handler that has to
          keep them in step.
 
@@ -53,7 +80,7 @@
         [maxFractionDigits]="2"
         [min]="0"
         [locale]="locale"
-        [formField]="priceForm.unitPrice"
+        [formField]="priceForm.price"
         class="w-44 shrink-0"
         fluid
         inputStyleClass="text-right font-semibold tabular-nums"

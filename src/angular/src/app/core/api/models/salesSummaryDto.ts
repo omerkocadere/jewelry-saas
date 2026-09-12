@@ -6,7 +6,8 @@
  * OpenAPI spec version: v1
  */
 import type { DisplayCurrency } from './displayCurrency';
-import type { TenderTotalDto } from './tenderTotalDto';
+import type { GoodsFlowDto } from './goodsFlowDto';
+import type { MoneyFlowDto } from './moneyFlowDto';
 
 export interface SalesSummaryDto {
   from: string;
@@ -14,11 +15,6 @@ export interface SalesSummaryDto {
   currency: DisplayCurrency;
   documentCount: number;
   otherCurrencyDocumentCount: number;
-  itemsTotal: number;
-  tendersTotal: number;
-  currentAccountAmount: number;
-  pureGoldIn: number;
-  pureGoldOut: number;
-  commissionBorne: number;
-  byTender: TenderTotalDto[];
+  money: MoneyFlowDto;
+  goods: GoodsFlowDto;
 }

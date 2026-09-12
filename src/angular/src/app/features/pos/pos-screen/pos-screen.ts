@@ -20,13 +20,13 @@ import { ProductsService } from '@core/api/products/products.service';
 import { SalesService } from '@core/api/sales/sales.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { suppressErrors } from '@core/interceptors';
-import { injectScanner } from '@core/scanning';
+import { injectScanner, type ScanSource } from '@core/scanning';
 import { PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
 import type {
   CompleteSaleDocumentCommand,
   SettlementUnit,
-  CustomerOptionDto,
   ProductDto,
+  ProductState,
   SaleItemInput,
   SaleTenderInput,
   TenderKind,
@@ -36,13 +36,11 @@ import type {
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { PhonePipe } from '@shared/phone';
-import { EmptyState, LoadError, PageHeader } from '@shared/ui';
+import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import {
   balanceToneClass,
   exceedsCreditLimit,
-  formatGrams,
-  formatMoney,
+  formatSettlement,
   isMetalUnit,
   SettlementPipe,
 } from '@shared/money';
@@ -53,11 +51,19 @@ import {
   kindTone,
   ValuableNamer,
 } from '@shared/valuables/valuable';
+import { isRateRefusal, PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
+import {
+  BelowCostDialog,
+  belowCostLosses,
+  type BelowCostLine,
+  type BelowCostLoss,
+} from '@shared/pricing';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { FormsModule } from '@angular/forms';
 import { SessionStore } from '@core/state/session.store';
 import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
@@ -69,22 +75,43 @@ import { ProductLineDialog } from '../product-line-dialog/product-line-dialog';
 import { KindButtons, type KindButton } from '../shared/kind-buttons/kind-buttons';
 import { TenderDialog } from '../tender-dialog/tender-dialog';
 import { BasketLines } from '@features/pos/shared/basket-lines/basket-lines';
+import { CustomerPicker } from '@features/pos/shared/customer-picker/customer-picker';
 import {
   toItemRows,
   toTenderRows,
   type BasketRowContext,
 } from '@features/pos/shared/basket-lines/basket-rows';
 import {
-  fineGramsOf,
-  isPaymentRail,
-  kindLabelKey,
-  SaleDraft,
-  TENDER_ORDER,
-  tenderIcon,
-  tenderTone,
   type DraftItem,
   type DraftTender,
+  fineGramsOf,
+  kindLabelKey,
+  tenderIcon,
+  tenderTone,
+  SaleDraft,
+  settlesAtABank,
+  TENDER_ORDER,
 } from '../shared/sale-draft';
+
+/**
+ * One sentence per state a piece can be refused in, keyed by the state itself.
+ *
+ * <p><b>A total `Record`, not a switch with a default.</b> The four refusals used to collapse into
+ * one message meaning "not Active", which told the seller nothing they could act on: a draft is
+ * published, an archived piece reactivated, a binned one restored, a sold one freed by cancelling
+ * its fiş — four different next steps behind one sentence that named none of them.</p>
+ *
+ * <p>Written as a record over {@link ProductState} so a member added to the enum fails this build
+ * rather than falling into a bucket that says nothing — the same reason `PRODUCT_STATE_KEY` in
+ * `product-helpers` is a record. `Active` is excluded by the type: it is the one state that sells,
+ * so a key for it could only ever be unreachable.</p>
+ */
+const UNSELLABLE_KEY: Record<Exclude<ProductState, 'Active'>, string> = {
+  Draft: 'sale.scanError.draft',
+  Archived: 'sale.scanError.archived',
+  Deleted: 'sale.scanError.binned',
+  Sold: 'sale.scanError.alreadySold',
+};
 
 /** Which basket the phone is showing. On a desk both are on screen and this only drives the chips. */
 type Basket = 'items' | 'tenders';
@@ -125,19 +152,23 @@ interface TenderEdit {
   selector: 'app-pos-screen',
   imports: [
     BasketLines,
+    BelowCostDialog,
     ButtonDirective,
+    CustomerPicker,
     DecimalPipe,
     EmptyState,
+    Explain,
     FloatLabel,
     FormsModule,
+    GuideDrawer,
     InputText,
     ItemDialog,
     KindButtons,
-    Message,
-    ProductLineDialog,
     LoadError,
+    Message,
     PageHeader,
-    PhonePipe,
+    ProductLineDialog,
+    PureGoldRate,
     RouterLink,
     Select,
     SelectButton,
@@ -145,6 +176,7 @@ interface TenderEdit {
     Skeleton,
     TenderDialog,
     VaultContentsDrawer,
+    Card,
   ],
   templateUrl: './pos-screen.html',
 })
@@ -181,7 +213,9 @@ export class PosScreen {
    * run — would capture `undefined`. The closure defers that read until {@link SaleDraft.vaultId}'s
    * `linkedSignal` actually evaluates it, by which point every field is set.</p>
    */
-  protected readonly draft = new SaleDraft(inject(LookupData).preferredCurrency, () => this.vaults());
+  protected readonly draft = new SaleDraft(inject(LookupData).preferredCurrency, () =>
+    this.vaults(),
+  );
 
   protected readonly basket = signal<Basket>('items');
   /**
@@ -240,8 +274,8 @@ export class PosScreen {
     );
 
     return [
-      ...this.sortByLabel(buttons.filter((b) => !isPaymentRail(b.value))),
-      ...this.sortByLabel(buttons.filter((b) => isPaymentRail(b.value))),
+      ...this.sortByLabel(buttons.filter((b) => !settlesAtABank(b.value))),
+      ...this.sortByLabel(buttons.filter((b) => settlesAtABank(b.value))),
     ];
   });
 
@@ -369,6 +403,7 @@ export class PosScreen {
         onCleanup(() => observer.disconnect());
       },
     });
+
   }
 
   // ── Scanning ─────────────────────────────────────────────────────────
@@ -402,10 +437,23 @@ export class PosScreen {
    */
   protected readonly scanner = injectScanner({
     enabled: computed(() => this.gate() === 'ready' && !this.anyDialogOpen()),
-    handle: (code) => this.addProduct(code),
+    handle: (code, source) => this.addProduct(code, source),
   });
 
-  /** Enter in the typed box goes through the same queue, so a scan mid-typing is not dropped. */
+  /**
+   * Enter in the typed box goes through the same queue, so a scan mid-typing is not dropped.
+   *
+   * <p><b>The box is no longer cleared here.</b> It used to be emptied the moment the queue accepted
+   * the code — before the lookup had said anything — so "bu barkod satılmış" left the seller with an
+   * empty field and a code to type again from the tray, when a single wrong digit was all that was
+   * between them and the right piece. Clearing is now the lookup's answer to give, and only when the
+   * piece actually lands in the basket: see {@link addProduct}.</p>
+   *
+   * <p>Nothing is cleared on a refusal either — the box simply keeps what is in it. The one thing
+   * that had to change alongside was the box itself: it is `readonly` while the queue works rather
+   * than `disabled`, because disabling a focused element blurs it, and a code kept in a box the
+   * seller has been thrown out of is only half the fix. See `pos-screen.html`.</p>
+   */
   protected submitTypedCode(): void {
     const code = this.typedCode().trim();
     if (!code) return;
@@ -417,11 +465,10 @@ export class PosScreen {
           minLength: PRODUCT_CODE_MIN_LENGTH,
         }),
       );
-      return;
     }
-
-    this.typedCode.set('');
   }
+
+
 
   /**
    * Looks a code up and drops the piece straight in the basket, or says why it cannot.
@@ -447,7 +494,7 @@ export class PosScreen {
    * dialog gives: there is no current value of X here — the result is folded into the basket or
    * turned into a toast and forgotten, and a resource cannot be awaited.</p>
    */
-  private async addProduct(code: string): Promise<void> {
+  private async addProduct(code: string, source: ScanSource): Promise<void> {
     try {
       // Suppressed: every failure below is reported here. Without it a 404 on an unknown code hits
       // the seller twice — the interceptor's toast, then this one.
@@ -455,15 +502,13 @@ export class PosScreen {
         this.productsApi.scanProduct(code, undefined, suppressErrors()),
       );
 
-      const reason = this.rejectionReason(product);
-      if (reason !== null) {
+      const rejection = this.rejectionKey(product);
+      if (rejection !== null) {
         // Named, not a bare refusal: with a reader in hand you are looking at the tray, not the
         // screen, and a line rewritten in place says nothing about which piece bounced. The branch
         // is named too, because "not this store" leaves the seller with a question and "Avcılar"
         // leaves them with a phone call or a transfer request.
-        this.toast.warn(
-          this.t(`sale.scanError.${reason}`, { code: product.code, store: product.storeName }),
-        );
+        this.toast.warn(this.t(rejection, { code: product.code, store: product.storeName }));
         return;
       }
 
@@ -474,10 +519,16 @@ export class PosScreen {
         purity: null,
         goldCoinId: null,
         quantity: 1,
-        unitPrice: product.price,
+        // A barcoded piece is one piece: its own price is the line, so there is no lot to price.
+        basis: 'PerUnit',
+        price: product.price,
+        labelPrice: product.price,
         description: null,
         label: product.productName ? `${product.code} · ${product.productName}` : product.code,
       });
+
+      // Cleared here and nowhere else: the piece is in the basket, so the code has been answered.
+      if (source === 'typed') this.typedCode.set('');
     } catch (error) {
       // "Bulunamadı" is only true of a 404. Saying it about a dropped tunnel or a 500 sends the
       // seller to the tray to hunt for a barcode that is fine, when the answer is to sweep again.
@@ -488,59 +539,31 @@ export class PosScreen {
   }
 
   /**
-   * Why this piece cannot go on the fiş, or null.
+   * Why this piece cannot go on the fiş, or null — as the message key that says so.
    *
-   * <p>The same three refusals `CompleteSaleDocumentCommand.LoadProductsAsync` gives, asked here so
-   * they land on the piece being scanned rather than on the whole basket ten lines later. The
-   * backend stays the authority — another seller can sell the ring between the scan and the
-   * tap — but the seller who never had a chance is stopped at the tray.</p>
+   * <p>The same refusals `CompleteSaleDocumentCommand.LoadProductsAsync` gives, asked here so they
+   * land on the piece being scanned rather than on the whole basket ten lines later. The backend
+   * stays the authority — another seller can sell the ring between the scan and the tap — but the
+   * seller who never had a chance is stopped at the tray.</p>
+   *
+   * <p><b>Every refusal names itself.</b> Draft, archived and binned used to share one bucket
+   * defined by what it was not — "neither Active nor Sold" — and a bucket defined by exclusion can
+   * never say what it is. The seller was told "satışa uygun değil" and left holding a piece with
+   * nothing to act on, while each of those states has a different one-step answer. The state was
+   * known right here and thrown away; {@link UNSELLABLE_KEY} is where it goes instead.</p>
    */
-  private rejectionReason(
-    product: ProductDto,
-  ): 'duplicate' | 'alreadySold' | 'notSellable' | 'wrongStore' | null {
+  private rejectionKey(product: ProductDto): string | null {
     // By product id, not by code: the same piece is reachable through three different codes.
-    if (this.draft.hasProduct(product.id)) return 'duplicate';
-    // Sold is called by its name. It is the one refusal with an obvious cause and an obvious next
-    // step — find the fiş and cancel it — and "not available for sale" sends the seller looking for
-    // a reason the piece has already told them.
-    if (product.state === 'Sold') return 'alreadySold';
-    if (product.state !== 'Active') return 'notSellable';
+    if (this.draft.hasProduct(product.id)) return 'sale.scanError.duplicate';
+    if (product.state !== 'Active') return UNSELLABLE_KEY[product.state];
     // The tenant filter does not narrow to a store, so a seller could otherwise basket stock from
     // a branch they have never set foot in.
-    if (product.storeId !== this.activeVault()?.storeId) return 'wrongStore';
+    if (product.storeId !== this.activeVault()?.storeId) return 'sale.scanError.wrongStore';
 
     return null;
   }
 
   // ── Customer ─────────────────────────────────────────────────────────
-  protected readonly customerTerm = signal('');
-
-  private readonly customerResource = rxResource({
-    // Two characters before the first request: a single letter matches most of the book and is a
-    // query nobody wanted.
-    params: () =>
-      this.customerTerm().trim().length >= 2
-        ? { Term: this.customerTerm().trim(), Limit: 8 }
-        : undefined,
-    stream: ({ params }) => this.customersApi.searchCustomers(params),
-  });
-
-  // hasValue() for the same reason as `vaults` — a failed search must leave the seller with an empty
-  // suggestion list, not a frozen counter.
-  protected readonly customerMatches = computed<CustomerOptionDto[]>(() =>
-    this.customerResource.hasValue() ? this.customerResource.value() : [],
-  );
-
-  protected pickCustomer(customer: CustomerOptionDto): void {
-    this.draft.customerId.set(customer.id);
-    this.draft.customerName.set(customer.fullName);
-    this.customerTerm.set('');
-  }
-
-  protected clearCustomer(): void {
-    this.draft.customerId.set(null);
-    this.draft.customerName.set(null);
-  }
 
   /**
    * The picked customer's limit and open balances — asked the moment a name goes on the fiş, so the
@@ -550,9 +573,9 @@ export class PosScreen {
    */
   private readonly creditStanding = rxResource({
     params: () => {
-      const id = this.draft.customerId();
+      const id = this.draft.customer()?.id;
 
-      return id === null ? undefined : { id };
+      return id === undefined ? undefined : { id };
     },
     stream: ({ params }) => this.currentAccountsApi.getCreditStanding(params.id),
   });
@@ -581,17 +604,22 @@ export class PosScreen {
     if (!exceedsCreditLimit(creditLimit, creditLimitUnit, unit, prospective)) return null;
 
     return {
-      prospective: this.settlementLabel(prospective, unit),
-      limit: this.settlementLabel(creditLimit, unit),
+      prospective: formatSettlement(prospective, this.locale, unit),
+      limit: formatSettlement(creditLimit, this.locale, unit),
     };
   });
 
-  /** The same spelling `SettlementPipe` prints — the warning must read like the figures around it. */
-  private settlementLabel(value: number, unit: SettlementUnit): string {
-    return isMetalUnit(unit)
-      ? `${formatGrams(value, this.locale)} gr`
-      : formatMoney(value, this.locale, unit);
-  }
+  /**
+   * The picked customer's open balances, handed to the picker so they stay on screen for the rest
+   * of the fiş. Same read as {@link creditWarning} uses, so the strip and the warning cannot
+   * disagree about what somebody owes.
+   *
+   * <p><c>null</c>, not an empty array, while the read is in flight: the picker prints what the pick
+   * already knew until this answers, and an empty array would tell it the customer owes nothing.</p>
+   */
+  protected readonly openBalances = computed(() =>
+    this.creditStanding.hasValue() ? this.creditStanding.value().balances : null,
+  );
 
   /**
    * The fine-gram rate, fetched only while the seller is carrying the residual in metal.
@@ -616,17 +644,65 @@ export class PosScreen {
   });
 
   /**
+   * The rate the residual will actually be converted at, resolved in the same order the server
+   * resolves it: the feed while it can speak, and only in its silence the figure the counter typed.
+   *
+   * <p><b>Has, and only has.</b> `PureGoldRate` quotes the has gram and nothing else, so a residual
+   * carried in silver has nothing to fall back to — see {@link residualUnpriceable} for what the
+   * screen does about that. Growing that control to two rates is a different job: silver is a
+   * separate instrument with its own pair, and the counter has nowhere to type one.</p>
+   *
+   * <p>`null` when the residual is not carried in metal at all, which needs no rate — and `null`
+   * rather than a typed zero, which `fineGramsOf` would divide by. `[min]="0.01"` on the input is a
+   * courtesy, not a guarantee: the same guard the feed half carries belongs on both halves.</p>
+   */
+  private readonly residualRate = computed(() => {
+    const unit = this.draft.currentAccountUnit();
+    if (unit === null) return null;
+
+    const fed = this.gramRate.hasValue() ? this.gramRate.value().gramRate : null;
+    if (fed !== null && fed > 0) return fed;
+
+    if (unit !== 'PureGoldGram') return null;
+
+    const entered = this.enteredPureGoldRate();
+    return entered !== null && entered > 0 ? entered : null;
+  });
+
+  /**
    * What the residual comes to in grams, or null while there is no rate or no metal chosen.
    *
    * The number the seller is actually agreeing out loud — "kalan 4,58 gram" — so it has to be on the
    * screen before they tap, not on the fiş afterwards.
    */
   protected readonly residualInGrams = computed(() => {
-    if (this.draft.currentAccountUnit() === null) return null;
+    const rate = this.residualRate();
 
-    const rate = this.gramRate.hasValue() ? this.gramRate.value().gramRate : null;
+    return rate === null ? null : fineGramsOf(this.draft.currentAccountAmount(), rate);
+  });
 
-    return rate && rate > 0 ? fineGramsOf(this.draft.currentAccountAmount(), rate) : null;
+  /**
+   * Whether this fiş asks for a residual in silver while nothing can price silver.
+   *
+   * <p>`CompleteSaleDocumentCommand.ResolveResidualAsync` refuses that outright, because a debt has
+   * to be sized in something and guessing would invent one. The screen has to know it before the
+   * tap: "Fişi tamamla" enabled onto a refusal is a red toast after the seller has already told the
+   * customer the sale is done, which is the shape `sale-draft.canComplete` exists to avoid.</p>
+   *
+   * <p><b>Silver only, and gold deliberately absent.</b> Gold is covered by {@link rateSatisfied} —
+   * the rate control asks this same feed and offers the counter a field the moment it goes silent,
+   * so a has residual is priceable exactly when the fiş is sealable at all, and that is the whole
+   * point of the branch. Silver is a separate instrument with its own pair and no field to type it
+   * in, so the honest answer is to say so here rather than to enable a button for a write the server
+   * will refuse. Asking the has feed twice — once here, once inside the control — and refusing when
+   * the two disagree would stall a sale over a dropped request, which is the failure this branch
+   * exists to remove.</p>
+   */
+  protected readonly residualUnpriceable = computed(() => {
+    if (this.draft.isSettled() || this.draft.currentAccountUnit() !== 'PureSilverGram')
+      return false;
+
+    return this.residualRate() === null;
   });
 
   /**
@@ -647,7 +723,7 @@ export class PosScreen {
    * toast after the tap — veresiye with nobody's name on it is a debt the shop cannot collect.
    */
   protected readonly needsCustomer = computed(
-    () => !this.draft.isSettled() && this.draft.customerId() === null,
+    () => !this.draft.isSettled() && this.draft.customer() === null,
   );
 
   // ── Line dialogs ─────────────────────────────────────────────────────
@@ -667,7 +743,9 @@ export class PosScreen {
   private readonly tenderEdit = signal<TenderEdit | null>(null);
 
   protected readonly itemDialogVisible = computed(() => this.itemEdit()?.dialog === 'valuable');
-  protected readonly productLineDialogVisible = computed(() => this.itemEdit()?.dialog === 'product');
+  protected readonly productLineDialogVisible = computed(
+    () => this.itemEdit()?.dialog === 'product',
+  );
   protected readonly tenderDialogVisible = computed(() => this.tenderEdit() !== null);
 
   /**
@@ -679,7 +757,9 @@ export class PosScreen {
 
     return edit?.dialog === 'valuable' ? edit.kind : 'GoldCoin';
   });
-  protected readonly activeTenderKind = computed<TenderKind>(() => this.tenderEdit()?.kind ?? 'Cash');
+  protected readonly activeTenderKind = computed<TenderKind>(
+    () => this.tenderEdit()?.kind ?? 'Cash',
+  );
 
   /** True while any of the three is up " — what takes the reader off this screen. */
   protected readonly anyDialogOpen = computed(
@@ -850,8 +930,104 @@ export class PosScreen {
   // ── Completing ───────────────────────────────────────────────────────
   protected readonly isCompleting = signal(false);
 
-  protected async complete(): Promise<void> {
-    if (!this.draft.canComplete() || this.isCompleting()) return;
+  /**
+   * The has-gram rate somebody at this counter typed, and nothing else — `null` for every fiş rung up
+   * while the feed could speak, which is nearly all of them.
+   *
+   * <p>Written by `PureGoldRate`, which never puts the feed's own figure in here. That is what keeps
+   * the fiş from declaring a rate nobody chose: the server reads this only in the feed's silence and
+   * stamps whatever it finds `Entered`.</p>
+   */
+  protected readonly enteredPureGoldRate = signal<number | null>(null);
+
+  /**
+   * Whether the rate control has the figure this fiş will be sealed at — the feed's, or one somebody
+   * typed. Reported by `PureGoldRate` rather than derived here: the feed's answer is deliberately
+   * invisible to this screen, so it is not a question this screen can answer.
+   */
+  protected readonly rateSatisfied = signal(false);
+
+  /**
+   * The rate control itself, so a refusal can send it back to the feed.
+   *
+   * <p>Unconditional in the template, so this is never empty in practice — read through `?.` anyway
+   * rather than asserted, because a `viewChild` that a future edit puts behind an `@if` would
+   * otherwise throw inside a `catch`, turning a refusal the seller can fix into a screen that
+   * stops.</p>
+   */
+  private readonly rateControl = viewChild(PureGoldRate);
+
+  /**
+   * A fiş cannot be sealed without a rate, and a residual cannot be carried in metal nothing can
+   * price — disabling the button here is not closing the sale, it is asking for the one figure still
+   * missing before the drawer can be trusted.
+   */
+  protected readonly canComplete = computed(
+    () => this.rateSatisfied() && !this.residualUnpriceable() && this.draft.canComplete(),
+  );
+
+  /**
+   * The valuables the basket both gives and takes, named — or null while there are none.
+   *
+   * <p>Named rather than counted, because "one valuable is on both sides" leaves the seller hunting
+   * a basket they have to re-read. `SaleDraft.givenAndTaken` says why the pair is refused at all.</p>
+   */
+  protected readonly givenAndTaken = computed(() => {
+    const clashing = this.draft.givenAndTaken();
+
+    return clashing.length === 0
+      ? null
+      : clashing.map((asset) => this.namer.label(asset)).join(', ');
+  });
+
+  /**
+   * The losing lines the server named, each paired with the basket row it points at — or null while
+   * there is nothing to ask.
+   *
+   * <p>The name comes off the row the seller is already looking at, which is why the server sends an
+   * index and no label: `toItemRows` and `toTenderRows` name a line through `ValuableNamer` and the
+   * i18n catalogue, in the seller's own language, and a second namer on the server would drift from
+   * this one the first time a coin was renamed.</p>
+   *
+   * <p>A row that cannot be found falls back to the fiş's own word for its side rather than being
+   * dropped: the figures are the point, and a line silently missing from the table would understate
+   * what the owner is agreeing to.</p>
+   */
+  protected readonly belowCost = signal<BelowCostLine[] | null>(null);
+
+  protected readonly belowCostVisible = computed(() => this.belowCost() !== null);
+
+  /** Closing the dialog any of its four ways is a refusal to sell at a loss. Nothing else to undo. */
+  protected onBelowCostVisible(visible: boolean): void {
+    if (!visible) this.belowCost.set(null);
+  }
+
+  private namedLosses(losses: readonly BelowCostLoss[]): BelowCostLine[] {
+    return losses.map((loss) => {
+      const rows = loss.side === 'Item' ? this.itemRows() : this.tenderRows();
+      const row = rows[loss.index];
+
+      return {
+        ...loss,
+        label: row
+          ? [row.label, row.sublabel].filter(Boolean).join(' · ')
+          : this.t(loss.side === 'Item' ? 'sale.itemsBasket' : 'sale.tendersBasket'),
+      };
+    });
+  }
+
+  /**
+   * Sends the fiş, and asks once if the shop would be trading at a loss.
+   *
+   * <p><b>Asked after the refusal, not before it.</b> Whether a line is under cost is a question only
+   * the server can answer — the basket holds prices and quantities, and the cost is deliberately not
+   * on the wire even for an owner's POS. So the first attempt goes out plainly, and the one error
+   * code that means "the shop can still choose this" turns into a question rather than a dead end.
+   * Staff never see it: the latitude refuses them first, with a different code and no way past.</p>
+   *
+   */
+  protected async complete(acceptLoss = false): Promise<void> {
+    if (!this.canComplete() || this.isCompleting()) return;
 
     this.isCompleting.set(true);
 
@@ -860,7 +1036,7 @@ export class PosScreen {
     try {
       const command: CompleteSaleDocumentCommand = {
         vaultId: this.draft.vaultId()!,
-        customerId: this.draft.customerId(),
+        customerId: this.draft.customer()?.id ?? null,
         currency: this.draft.currency(),
         // Null keeps the debt in money. Sent as chosen, never inferred from the basket: a fiş full of
         // gold may still be settled in lira, and guessing would decide the price risk for the shop.
@@ -870,23 +1046,61 @@ export class PosScreen {
         // The labels are ours, for the basket rows; the wire carries only what the backend asked for.
         items: this.draft.items().map(toItemInput),
         tenders: this.draft.tenders().map(toTenderInput),
+        acceptLoss,
+        // One currency, one entry — the document has exactly one, so the list the backend accepts
+        // (built to disambiguate across several) never holds more than the document's own rate. Null
+        // whenever nobody typed one, which is what tells the server the feed was speaking.
+        enteredPureGoldRates:
+          this.enteredPureGoldRate() === null
+            ? null
+            : [{ currency: this.draft.currency(), rate: this.enteredPureGoldRate()! }],
       };
 
       const id = await lastValueFrom(this.salesApi.completeSale(command));
 
+      this.belowCost.set(null);
       this.toast.success(this.t('sale.completed'));
       this.draft.reset();
       await this.router.navigate(['/sales', id]);
-    } catch {
+    } catch (error) {
       // The interceptor has already shown what went wrong — not enough in the drawer, a piece
       // already sold, another seller ahead of us. All three leave the basket exactly as it was, so
       // the seller can fix one line rather than start over.
       this.isCompleting.set(false);
+
+      // The two kinds of refusal this screen can do something about, and they are mutually exclusive.
+      //
+      // A rate refusal means the feed went quiet after this screen was drawn, so the read-out is
+      // still showing a figure the server will no longer seal at. Both halves are sent back to it:
+      // the control, which opens the input the counter types in, and the residual preview, so the
+      // gram figure the seller reads out loud cannot outlive the rate it was worked out from. This
+      // is the whole recovery — no clock re-asks either of them, because a refused fiş leaves the
+      // basket exactly as it was and the tap is the only moment the answer matters.
+      //
+      // Asked of `isRateRefusal` rather than against codes named here, because which codes mean
+      // this belongs to the control that lifts them: a fiş selling out of a drawer refuses with
+      // `Vault.DepartureNotPriced`, which this screen did not name and so could not recover from.
+      const code = codeOf(error);
+      const losses = belowCostLosses(error);
+
+      if (isRateRefusal(code)) {
+        this.rateControl()?.refresh();
+        this.gramRate.reload();
+      } else if (losses !== null && !acceptLoss) {
+        this.belowCost.set(this.namedLosses(losses));
+      }
+
       return;
     }
 
     this.isCompleting.set(false);
   }
+
+}
+
+/** The document's own error code, when the failure carried one. */
+function codeOf(error: unknown): string | undefined {
+  return (error as HttpErrorResponse | undefined)?.error?.code;
 }
 
 /**
@@ -912,7 +1126,8 @@ function toItemInput(item: DraftItem): SaleItemInput {
     purity: item.purity,
     goldCoinId: item.goldCoinId,
     quantity: item.quantity,
-    unitPrice: item.unitPrice,
+    basis: item.basis,
+    price: item.price,
     description: item.description,
   };
 }
@@ -924,11 +1139,12 @@ function toTenderInput(tender: DraftTender): SaleTenderInput {
     purity: tender.purity,
     goldCoinId: tender.goldCoinId,
     quantity: tender.quantity,
-    unitPrice: tender.unitPrice,
-    instalments: tender.instalments,
-    commissionRate: tender.commissionRate,
-    commissionBearer: tender.commissionBearer,
-    bankAccountId: tender.bankAccountId,
+    basis: tender.basis,
+    price: tender.price,
+    // Straight through: DraftTender extends SaleTenderInput, so the basket already carries the
+    // card grouped exactly as the wire wants it. TenderDialog is where the three become one or none.
+    card: tender.card,
+    settlementVaultId: tender.settlementVaultId,
     description: tender.description,
   };
 }

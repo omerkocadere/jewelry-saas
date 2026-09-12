@@ -1,0 +1,107 @@
+/*
+    Bir tenant'in ALIM-SATIM GECMISINI siler: fisler, kasa hareketleri, cari kayitlar,
+    maliyet cipalari. Tenant hic islem yapmamis gibi kalir.
+
+    DOKUNULMAZ: urunler, urun gorselleri, musteriler, AI Studio, magazalar, kasalar,
+    kasa yetkileri, milyem/marj ayarlari, banka hesaplari, kart komisyonlari, abonelik,
+    kullanicilar, kategoriler, envanter sayimlari, transfer talepleri.
+
+    SATILMIS URUNLER RAFA DONER. Fisi silinmis bir urun "satildi" isaretli kalirsa
+    vitrinde gorunmez ve hicbir fis onu aciklamaz - uygulamanin iptal akisinin yaptigi
+    seyin (Product.ReturnToStock) aynisi burada elle yapiliyor.
+
+    BILDIRIMLER DE GIDER. Hepsi silinen fis ve transferleri isaret ediyor; kalsalardi
+    tiklandiginda hicbir yere gitmeyen satirlar olurlardi.
+
+    IKI BARIYER: bu dosya hedef veritabanini ve tenant adini kendisi dogrular; onu
+    calistiran run-*.ps1 .env'deki baglantiyi ayrica dogrular. Ikisi birden
+    degistirilmedikce yanlis hedefe gidilemez.
+
+    TEK TRANSACTION. Herhangi bir adim duserse hicbiri kalmaz.
+*/
+
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+DECLARE @TenantId int = 1;
+DECLARE @ExpectedDb sysname = N'KuyumSmartTest';
+DECLARE @ExpectedTenant nvarchar(200) = N'Goldman';
+
+-- ── Bariyer 1: veritabani ───────────────────────────────────────────────────
+IF DB_NAME() <> @ExpectedDb
+BEGIN
+    RAISERROR(N'DURDURULDU: bu script yalnizca %s uzerinde calisir, su an %s.', 16, 1, @ExpectedDb, @@SERVERNAME);
+    RETURN;
+END;
+
+-- ── Bariyer 2: tenant ───────────────────────────────────────────────────────
+IF NOT EXISTS (SELECT 1 FROM Tenants WHERE Id = @TenantId AND Name = @ExpectedTenant)
+BEGIN
+    RAISERROR(N'DURDURULDU: %d numarali tenant %s degil.', 16, 1, @TenantId, @ExpectedTenant);
+    RETURN;
+END;
+
+BEGIN TRANSACTION;
+
+-- ── Fisler ──────────────────────────────────────────────────────────────────
+-- Satirlarin kendi TenantId'si yok; belgeden gidiliyor.
+DELETE t FROM SaleDocumentTenders t
+    INNER JOIN SaleDocuments d ON d.Id = t.SaleDocumentId
+    WHERE d.TenantId = @TenantId;
+
+DELETE i FROM SaleDocumentItems i
+    INNER JOIN SaleDocuments d ON d.Id = i.SaleDocumentId
+    WHERE d.TenantId = @TenantId;
+
+DELETE FROM SaleDocuments WHERE TenantId = @TenantId;
+
+-- Fis numarasi sayaci da sifirlanir; yoksa yeni tenant 2026-00024'ten baslar.
+DELETE FROM SaleDocumentCounters WHERE TenantId = @TenantId;
+
+-- ── Kasa ────────────────────────────────────────────────────────────────────
+DELETE FROM VaultTransferItems WHERE TenantId = @TenantId;
+DELETE FROM VaultTransfers     WHERE TenantId = @TenantId;
+DELETE FROM VaultCountLines    WHERE TenantId = @TenantId;
+DELETE FROM VaultCounts        WHERE TenantId = @TenantId;
+DELETE FROM VaultMovements     WHERE TenantId = @TenantId;
+DELETE FROM VaultBalances      WHERE TenantId = @TenantId;
+DELETE FROM VaultCostBases     WHERE TenantId = @TenantId;
+
+-- ── Cari ────────────────────────────────────────────────────────────────────
+DELETE FROM CurrentAccountEntries  WHERE TenantId = @TenantId;
+DELETE FROM CurrentAccountBalances WHERE TenantId = @TenantId;
+DELETE FROM CurrentAccounts        WHERE TenantId = @TenantId;
+
+-- ── Bildirimler ─────────────────────────────────────────────────────────────
+DELETE FROM Notifications WHERE TenantId = @TenantId;
+
+-- ── Satilmis urunler rafa doner (Product.ReturnToStock ile ayni alanlar) ────
+UPDATE Products
+SET State              = 1,      -- ProductState.Active
+    SoldPrice          = NULL,
+    SoldCurrencyCode   = NULL,
+    SoldAt             = NULL,
+    SoldByUserId       = NULL,
+    SoldByUserFullName = NULL
+WHERE TenantId = @TenantId AND SoldAt IS NOT NULL;
+
+COMMIT TRANSACTION;
+
+-- ── Sonuc ───────────────────────────────────────────────────────────────────
+SELECT 'SaleDocuments          ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocuments WHERE TenantId = @TenantId;
+SELECT 'SaleDocumentCounters   ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocumentCounters WHERE TenantId = @TenantId;
+SELECT 'VaultMovements         ' + CAST(COUNT(*) AS varchar(10)) FROM VaultMovements WHERE TenantId = @TenantId;
+SELECT 'VaultBalances          ' + CAST(COUNT(*) AS varchar(10)) FROM VaultBalances WHERE TenantId = @TenantId;
+SELECT 'VaultCostBases         ' + CAST(COUNT(*) AS varchar(10)) FROM VaultCostBases WHERE TenantId = @TenantId;
+SELECT 'VaultTransfers         ' + CAST(COUNT(*) AS varchar(10)) FROM VaultTransfers WHERE TenantId = @TenantId;
+SELECT 'VaultCounts            ' + CAST(COUNT(*) AS varchar(10)) FROM VaultCounts WHERE TenantId = @TenantId;
+SELECT 'CurrentAccounts        ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccounts WHERE TenantId = @TenantId;
+SELECT 'CurrentAccountEntries  ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccountEntries WHERE TenantId = @TenantId;
+SELECT 'CurrentAccountBalances ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccountBalances WHERE TenantId = @TenantId;
+SELECT 'Notifications          ' + CAST(COUNT(*) AS varchar(10)) FROM Notifications WHERE TenantId = @TenantId;
+SELECT '';
+SELECT 'Urunler (duruyor)      ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @TenantId;
+SELECT 'Urunler (hala satili)  ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @TenantId AND SoldAt IS NOT NULL;
+SELECT 'Musteriler (duruyor)   ' + CAST(COUNT(*) AS varchar(10)) FROM Customers WHERE TenantId = @TenantId;
+SELECT 'Kasalar (duruyor)      ' + CAST(COUNT(*) AS varchar(10)) FROM Vaults WHERE TenantId = @TenantId;
+SELECT 'AI Studio (duruyor)    ' + CAST(COUNT(*) AS varchar(10)) FROM AiStudioAssets WHERE TenantId = @TenantId;

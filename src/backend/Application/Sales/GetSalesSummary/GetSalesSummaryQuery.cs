@@ -5,35 +5,41 @@ using KuyumSmart.Domain.Sales;
 namespace KuyumSmart.Application.Sales.GetSalesSummary;
 
 /// <summary>
-/// What a drawer took in over a period, split by how it was paid.
+/// What crossed a counter over a period — money on one side, goods on the other.
 /// </summary>
 /// <remarks>
-/// <para>The jeweler's own question: <i>"A numaralı deponun toplamında şu kadar nakit oluştu, şu
-/// kadar banka havalesi oluşmuş."</i></para>
+/// <para><b>Substance first, direction second.</b> A fiş has two sides, what the drawer gave and what
+/// it took, and a purchase fills them the other way round from a sale. Reported as "satış" and
+/// "tahsilat", a day of one ring sold for ₺42.000 and one hurda bought for ₺60.000 came back as
+/// ₺102.000 against ₺102.000 — two totals each mixing lira with metal, neither of which happened. The
+/// split now runs money/goods first and gives four figures instead: ₺42.000 taken, ₺60.000 paid,
+/// 4,626 has sold, 9,990 bought. <c>SaleFlow</c> holds the rule and is tested without a database.</para>
 ///
-/// <para><b>Three figures per instrument, and the gaps between them are the point.</b> <c>Amount</c>
-/// settles the fişler — the goods price the customer agreed to. <c>Charged</c> is what the terminals
-/// were given, which is what the bank's POS statement will say. <c>Net</c> is what the bank actually
-/// deposited. A customer-borne card separates the first two and a store-borne one separates the last
-/// two, which is why a day needs all three stored and why no two of them imply the third.</para>
+/// <para><b>Three money figures per instrument, and the gaps between them are the point.</b>
+/// <c>Amount</c> settles the fişler — the goods price the customer agreed to. <c>Charged</c> is what
+/// the terminals were given, which is what the bank's POS statement will say. <c>Net</c> is what the
+/// bank actually deposited. A customer-borne card separates the first two and a store-borne one
+/// separates the last two, which is why a day needs all three stored and why no two of them imply the
+/// third.</para>
 ///
 /// <para><b>What a store-borne fee cost the shop is <c>Amount − Net</c></b>, and no column carries it
 /// separately. A customer-borne card leaves those two equal, so the subtraction names the shop's own
-/// cost by itself — per instrument, per account, and rolled up for the period as
-/// <c>CommissionBorne</c>, folded from the same rows the screen draws rather than counted a second
-/// way. The bearer never has to survive the grouping.</para>
+/// cost by itself — per instrument, per account, and rolled up as <c>CommissionBorne</c>, folded from
+/// the same rows the screen draws rather than counted a second way.</para>
 ///
-/// <para><b>This is the only place card and transfer totals exist.</b> Neither reaches a
-/// <c>VaultMovement</c> — the money is at the bank, not in the çekmece, and booking it as drawer cash
-/// would inflate every morning count by exactly the card total. So the split comes off the documents,
-/// which is why <c>SaleDocuments</c> carries an index on <c>(VaultId, OccurredAt)</c>.</para>
+/// <para><b>The split comes off the documents, and still should.</b> Card and transfer money does now
+/// reach a <c>VaultMovement</c> — into the bank account it settles in, which is a vault like any other
+/// — so this is no longer the only place those totals exist. It remains the right place for <i>this</i>
+/// question: what came in today, per instrument, per fiş. A balance answers what is held, which is a
+/// different question and a different screen. Off the documents is also why <c>SaleDocuments</c>
+/// carries an index on <c>(VaultId, OccurredAt)</c>.</para>
 ///
 /// <para>Selects through <see cref="ISaleFilter"/> like the list and the export, so the three cannot
-/// disagree about which fişler a day holds — with one deliberate narrowing: the <b>money</b> figures
-/// sum only documents in the tenant's preferred currency, because a sum across currencies is a
-/// number in no unit. Grams are one unit everywhere, so the gold position spans every document, and
-/// <c>OtherCurrencyDocumentCount</c> is the honest remainder the screen shows instead of silently
-/// thinning the day. The list still shows every document, each row in its own money.</para>
+/// disagree about which fişler a period holds — narrowed once, to the tenant's preferred currency,
+/// because a sum across currencies is a number in no unit. <b>Every figure obeys that one narrowing,
+/// grams included.</b> The grams used to span every document while the money did not, so a row's two
+/// numbers could be counted over different sets of fişler with nothing saying so;
+/// <c>OtherCurrencyDocumentCount</c> is the honest remainder the screen shows instead.</para>
 /// </remarks>
 public sealed record GetSalesSummaryQuery : IQuery<SalesSummaryDto>, ITenantScoped, ISaleFilter
 {
@@ -48,13 +54,16 @@ public sealed record GetSalesSummaryQuery : IQuery<SalesSummaryDto>, ITenantScop
     public DateOnly? To { get; init; }
 
     /// <summary>
-    /// Takings, so a cancelled fiş is not netted off — it is not counted at all. A day whose takings
-    /// and reversals both show reads as twice the business that happened.
+    /// Completed only, so a cancelled fiş is not netted off — it is not counted at all. A period whose
+    /// takings and reversals both show reads as twice the business that happened.
     /// </summary>
     SaleDocumentStatus? ISaleFilter.Status => SaleDocumentStatus.Completed;
 
-    /// <summary>Never narrowed to one customer: the question is what the drawer took, from anyone.</summary>
+    /// <summary>Never narrowed to one customer: the question is what the counter did, with anyone.</summary>
     int? ISaleFilter.CustomerId => null;
+
+    /// <summary>A period is not looked up by name — the fiş list is where a document is found.</summary>
+    string? ISaleFilter.SearchTerm => null;
 }
 
 internal sealed class GetSalesSummaryQueryHandler(
@@ -77,70 +86,102 @@ internal sealed class GetSalesSummaryQueryHandler(
             To = to,
         };
 
-        var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
+        var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
         var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
 
-        var documents = context.SaleDocuments.AsNoTracking().ApplySaleFilters(filter, reachable);
+        var documents = context.SaleDocuments.AsNoTracking().ApplySaleFilters(filter, reachable, context.Customers);
 
-        // Money figures sum only documents in the preferred currency — a document keeps the currency
-        // its prices were agreed in forever, and adding lira and dollar magnitudes yields a number in
-        // no unit. Grams are one unit everywhere, so the gold position spans every document; the
-        // excluded ones are counted rather than vanished, and the screen says so.
-        var totals = await documents
+        // One narrowing, applied to every line query below it. A document keeps the currency its
+        // prices were agreed in forever, and adding lira and dollar magnitudes yields a number in no
+        // unit — so the excluded documents are counted rather than vanished, and the screen says so.
+        var counted = documents.Where(d => d.Currency == currency);
+
+        // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe, and
+        // aggregates racing on one connection fail in ways that look like data problems.
+        var documentCounts = await documents
             .GroupBy(_ => 1)
             .Select(g => new
             {
                 DocumentCount = g.Count(d => d.Currency == currency),
                 OtherCurrencyDocumentCount = g.Count(d => d.Currency != currency),
-                ItemsTotal = g.Sum(d => d.Currency == currency ? d.ItemsTotal : 0m),
-                TendersTotal = g.Sum(d => d.Currency == currency ? d.TendersTotal : 0m),
-                CurrentAccountAmount = g.Sum(d => d.Currency == currency ? d.CurrentAccountAmount : 0m),
-                PureGoldIn = g.Sum(d => d.PureGoldIn),
-                PureGoldOut = g.Sum(d => d.PureGoldOut),
+                OnAccount = g.Sum(d => d.Currency == currency ? d.CurrentAccountAmount : 0m),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
+        // Read from the lines rather than from the document's own ItemsTotal / PureGoldOut columns.
+        // Those two are folds of exactly these lines — CompleteSaleDocumentCommand builds them that
+        // way — but they are folded before the money/goods split, so a document total cannot tell the
+        // ₺60.000 handed over for a hurda apart from a ring sold for the same.
+        //
+        // Grouped on the line's own Kind, which is null for a barcoded product: a line is a product or
+        // a valuable, never both, so the null arm is the product arm.
+        var itemGroups = await counted
+            .SelectMany(d => d.Items)
+            .GroupBy(i => i.Kind)
+            .Select(g => new
+            {
+                Kind = g.Key,
+                LineCount = g.Count(),
+                Amount = g.Sum(i => i.LineTotal),
+                PureGoldGrams = g.Sum(i => i.PureGoldGrams),
+            })
+            .ToListAsync(cancellationToken);
+
         // Driven from the filtered documents rather than from the tenders table: the selective side is
-        // the (VaultId, OccurredAt) index above, and a semi-join off the full tender table relegates it
-        // to the inner side of the plan — a scan where a seek was the point of having that index.
+        // the (VaultId, OccurredAt) index above, and a semi-join off the full tender table relegates
+        // it to the inner side of the plan — a scan where a seek was the point of having that index.
         //
-        // Grouped by account as well as by instrument, and folded back to the instrument in memory
-        // rather than asked for twice. One pass is what makes the split exact: two aggregates over the
-        // same rows could be read a moment apart and disagree, and a breakdown that does not sum to
-        // its own total is worse than no breakdown.
+        // Grouped by account as well as by instrument and folded in memory rather than asked for
+        // twice. One pass is what makes the split exact: two aggregates over the same rows could be
+        // read a moment apart and disagree, and a breakdown that does not sum to its own total is
+        // worse than no breakdown.
         //
-        // Projected to an anonymous type, not straight into the DTO: EF cannot translate a GroupBy
+        // Projected to anonymous types, not straight into the DTOs: EF cannot translate a GroupBy
         // whose Select calls a record constructor — it rewrites the aggregates as AsQueryable() calls
-        // and gives up. The shape is mapped after materialisation instead.
-        var byTenderAndBank = await documents
-            .Where(d => d.Currency == currency)
+        // and gives up. The shapes are mapped after materialisation instead.
+        var tenderGroups = await counted
             .SelectMany(d => d.Tenders)
-            .GroupBy(t => new { t.TenderKind, t.BankAccountId })
+            .GroupBy(t => new { t.TenderKind, t.SettlementVaultId })
             .Select(g => new
             {
                 g.Key.TenderKind,
-                g.Key.BankAccountId,
+                g.Key.SettlementVaultId,
                 LineCount = g.Count(),
                 Amount = g.Sum(t => t.LineAmount),
                 Charged = g.Sum(t => t.ChargedAmount),
                 Net = g.Sum(t => t.NetAmount),
+                PureGoldGrams = g.Sum(t => t.PureGoldGrams),
             })
             .ToListAsync(cancellationToken);
 
+        // One row per distinct sealed rate rather than one per fiş: the rate only moves when the feed
+        // does, so a month of trading folds to a handful of rows and the weighting itself stays in
+        // SealedHasRate, where it is pinned without a database. Read off the currency-narrowed set like
+        // every other figure here — a has rate is quoted in one money or it is quoted in none.
+        var rateGroups = await counted
+            .GroupBy(d => d.PureGoldRate)
+            .Select(g => new { Rate = g.Key, PureGoldGrams = g.Sum(d => d.PureGoldOut + d.PureGoldIn) })
+            .ToListAsync(cancellationToken);
+
         var bankNames = await context.BankAccountNamesAsync(
-            byTenderAndBank.Select(r => r.BankAccountId),
+            tenderGroups.Select(r => r.SettlementVaultId),
             cancellationToken
         );
 
-        var tenderTotals = TenderBreakdown.Fold(
-            byTenderAndBank.Select(r => new TenderBankRow(
+        var (paid, sold) = SaleFlow.SplitItems(
+            itemGroups.Select(r => new ItemLineGroup(r.Kind, r.LineCount, r.Amount, r.PureGoldGrams))
+        );
+
+        var (received, bought) = SaleFlow.SplitTenders(
+            tenderGroups.Select(r => new TenderLineGroup(
                 r.TenderKind,
-                r.BankAccountId,
+                r.SettlementVaultId,
                 r.LineCount,
                 r.Amount,
                 r.Charged,
-                r.Net
+                r.Net,
+                r.PureGoldGrams
             )),
             bankNames
         );
@@ -150,19 +191,15 @@ internal sealed class GetSalesSummaryQueryHandler(
                 from,
                 to,
                 currency,
-                totals?.DocumentCount ?? 0,
-                totals?.OtherCurrencyDocumentCount ?? 0,
-                totals?.ItemsTotal ?? 0m,
-                totals?.TendersTotal ?? 0m,
-                totals?.CurrentAccountAmount ?? 0m,
-                totals?.PureGoldIn ?? 0m,
-                totals?.PureGoldOut ?? 0m,
-                // Folded from the very rows the screen is about to draw, so the headline and the
-                // breakdown under it cannot disagree and send the reader hunting a missing lira. A
-                // customer-borne card leaves Amount and Net equal, so this subtraction picks out the
-                // store-borne lines on its own — the bearer never has to survive the grouping.
-                tenderTotals.Sum(t => t.Amount - t.Net),
-                tenderTotals
+                documentCounts?.DocumentCount ?? 0,
+                documentCounts?.OtherCurrencyDocumentCount ?? 0,
+                new MoneyFlowDto(received, paid, received.Amount - paid.Amount, documentCounts?.OnAccount ?? 0m),
+                new GoodsFlowDto(
+                    sold,
+                    bought,
+                    bought.PureGoldGrams - sold.PureGoldGrams,
+                    SealedHasRate.Average(rateGroups.Select(r => new SealedRateGroup(r.Rate, r.PureGoldGrams)))
+                )
             )
         );
     }

@@ -5,7 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { ProviderInfo } from './providerInfo';
+import type { ProviderReadingDto } from './providerReadingDto';
 
 export interface RateItem {
   pair: string;
@@ -16,6 +16,5 @@ export interface RateItem {
   provider?: string | null;
   /** @nullable */
   rejectionReason?: string | null;
-  harem: ProviderInfo;
-  altinkaynak: ProviderInfo;
+  providers: ProviderReadingDto[];
 }

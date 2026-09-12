@@ -2,7 +2,14 @@
   <app-page-header
     [title]="t('vaultTransfer.listTitle')"
     [subtitle]="t('vaultTransfer.listSubtitle')"
-  />
+  >
+    <ng-template #actions>
+      <app-guide-drawer
+        key="vaultTransfer.guide"
+        [sections]="['inTransit', 'approval', 'refused']"
+      />
+    </ng-template>
+  </app-page-header>
 
   <!-- Stacked on a phone, side by side from `sm`. The primary action sits above the list rather than
        in a sticky bar: this screen is a list, not a form, and the thumb reaches the top of a short one
@@ -76,7 +83,7 @@
             @if (transfer.totalPureGoldGrams > 0) {
               <span aria-hidden="true">·</span>
               <span class="tabular-nums">
-                {{ t('vault.pureGoldShort') }} {{ transfer.totalPureGoldGrams | gram }}
+                {{ transfer.totalPureGoldGrams | fineGram }} {{ t('vault.pureGoldShort') }}
               </span>
             }
           </div>

@@ -22,6 +22,14 @@ internal static class InfrastructureServicesExtensions
         // HybridCache deduplicates concurrent DB queries: all requests within SnapshotCacheTtlSeconds
         // share one snapshot. The service stays Scoped (DbContext dependency); HybridCache is Singleton.
         services.AddHybridCache();
+        // RateStore is the only reader of the windowed, cached snapshot the pricing methods use;
+        // Scoped because it holds the DbContext. ExchangeRateService does not take one — it resolves
+        // one per load from a scope of its own, because HybridCache's shared load outlives the
+        // request that started it and must not read through that request's disposed context.
+        // ExchangeRateService still reads the table directly, but only for the single freshness-blind
+        // row GetLastKnownMetalGramRateAsync serves — RateStore's window is exactly what that read
+        // must ignore.
+        services.AddScoped<RateStore>();
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
 
         // Counter valuation: live rate + the tenant's own milyem spread and coin premiums.

@@ -1,20 +1,22 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4 pb-24">
+  <!-- History first: the statement is reached from the customer card, from a drawer row whose
+       collection it explains, and from a link somebody was sent. A fixed parent strands two of
+       those three back on a card they were never on. -->
   <app-page-header
     [title]="t('currentAccount.statementTitle')"
     [subtitle]="statement()?.customerFullName ?? ''"
+    [backTo]="['/customers', customerId()]"
+    preferHistory
   >
     <ng-template #actions>
-      <a pButton severity="secondary" outlined [routerLink]="['/customers', customerId()]">
-        <i class="pi pi-arrow-left"></i>
-        {{ t('common.back') }}
-      </a>
+      <app-guide-drawer key="statement.guide" [sections]="['unit', 'columns', 'edges']" />
 
       @if (statement(); as s) {
         <app-export-button
+          variant="button"
           [exportFn]="exportFn"
           [fileName]="exportFileName"
           [rowCount]="s.lines.length"
-          size="large"
         />
       }
     </ng-template>

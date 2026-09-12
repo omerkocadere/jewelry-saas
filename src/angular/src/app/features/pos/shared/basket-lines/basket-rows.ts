@@ -1,11 +1,16 @@
 import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import { formatMoney } from '@shared/money';
-import { isPricedAtPar, ValuableNamer, type ValuableRef } from '@shared/valuables/valuable';
+import {
+  isPricedAtPar,
+  quantitySuffixKey,
+  ValuableNamer,
+  type ValuableRef,
+} from '@shared/valuables/valuable';
 import {
   cardSettlement,
   itemAsset,
-  lineTotal,
+  pricingOf,
   monthlyInstalmentOf,
   tenderAsset,
   tenderValuableKind,
@@ -42,16 +47,19 @@ export interface BasketRowContext {
 export function toItemRows(lines: readonly DraftItem[], context: BasketRowContext): BasketRow[] {
   return lines.map((line, index) => {
     const asset = itemAsset(line);
+    // Resolved once. Under `Lot` the unit price is derived, so asking for it separately would re-run
+    // the same division for every figure the row prints.
+    const pricing = pricingOf(line);
 
     return {
       index,
       label: line.label,
       sublabel: null,
-      // Barcoded stock is one physical piece — which is why `lineTotal` ignores its quantity, and
+      // Barcoded stock is one physical piece — which is why `pricingOf` fixes its quantity at 1, and
       // why saying "1" out loud beside the price adds nothing.
       quantity: asset === null ? null : quantityOf(asset, line, context),
-      rate: rateOf(line, asset?.kind ?? null, line.currency, context),
-      total: money(lineTotal(line), context),
+      rate: rateOf(pricing.unitPrice, asset?.kind ?? null, line.currency, context),
+      total: money(pricing.amount, context),
       instalments: null,
       cardNote: null,
     };
@@ -59,11 +67,20 @@ export function toItemRows(lines: readonly DraftItem[], context: BasketRowContex
 }
 
 /** The takings basket, on the same terms as {@link toItemRows}. */
-export function toTenderRows(lines: readonly DraftTender[], context: BasketRowContext): BasketRow[] {
+export function toTenderRows(
+  lines: readonly DraftTender[],
+  context: BasketRowContext,
+): BasketRow[] {
   return lines.map((line, index) => {
-    // Settled once for the whole row. Both card notes below need it, and computing it twice was two
-    // chances for the charge printed under a row to disagree with the run printed above it.
-    const settlement = cardSettlement(lineTotal(line), line.commissionRate, line.commissionBearer);
+    // Both resolved once for the whole row. Every figure below reads one of them, and computing them
+    // per figure was as many chances for the charge printed under a row to disagree with the run
+    // printed above it.
+    const pricing = pricingOf(line);
+    const settlement = cardSettlement(
+      pricing.amount,
+      line.card?.commissionRate ?? null,
+      line.card?.bearer ?? null,
+    );
 
     return {
       index,
@@ -71,12 +88,12 @@ export function toTenderRows(lines: readonly DraftTender[], context: BasketRowCo
       label: context.t(`sale.tenderKind.${line.tenderKind}`),
       sublabel: line.bankAccountLabel ?? line.label,
       quantity: quantityOf(tenderAsset(line), line, context),
-      rate: rateOf(line, tenderValuableKind(line.tenderKind), line.currency, context),
+      rate: rateOf(pricing.unitPrice, tenderValuableKind(line.tenderKind), line.currency, context),
       // What this line settles of the fiş: the figure the seller typed, on a card as much as on
       // cash. The commission shows up in `cardNote` below, not here.
-      total: money(lineTotal(line), context),
-      instalments: instalmentNote(line, settlement?.charged ?? lineTotal(line), context),
-      cardNote: cardNote(settlement, lineTotal(line), context),
+      total: money(pricing.amount, context),
+      instalments: instalmentNote(line, settlement?.charged ?? pricing.amount, context),
+      cardNote: cardNote(settlement, pricing.amount, context),
     };
   });
 }
@@ -122,11 +139,11 @@ function instalmentNote(
   charged: number,
   context: BasketRowContext,
 ): string | null {
-  const monthly = monthlyInstalmentOf(charged, line.instalments);
+  const monthly = monthlyInstalmentOf(charged, line.card?.instalments ?? null);
 
   return monthly === null
     ? null
-    : `${line.instalments} ${context.t('sale.instalmentsShort')} × ${money(monthly, context)}`;
+    : `${line.card?.instalments} ${context.t('sale.instalmentsShort')} × ${money(monthly, context)}`;
 }
 
 /**
@@ -154,14 +171,20 @@ function quantityOf(
  * same figure twice with a multiplication sign between them, and it is the commonest row there is.
  */
 function rateOf(
-  line: { unitPrice: number },
+  unitPrice: number,
   kind: ValuableKind | null,
   currency: SettlementUnit | null,
   context: BasketRowContext,
 ): string | null {
   if (kind !== null && isPricedAtPar(kind, currency, context.currency)) return null;
 
-  return money(line.unitPrice, context);
+  // "10,00 gr × ₺6.000,00" was read as the day's gold price — a jeweler seeing a bare figure beside
+  // a weight assumes the has rate, and on this fiş the two were ₺6.000 and ₺7.000. The denominator
+  // says which one it is: it is what the seller agreed per gram on the scale, not per gram of has.
+  const per = kind === null ? null : quantitySuffixKey(kind);
+  const price = money(unitPrice, context);
+
+  return per === null ? price : `${price}/${context.t(per)}`;
 }
 
 /** The document's money — the same rule the `settlement` pipe renders the totals with. */

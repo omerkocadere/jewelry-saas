@@ -30,4 +30,6 @@ export interface RecordVaultMovementCommand {
   occurredAt: string | null;
   /** @nullable */
   description: string | null;
+  /** @nullable */
+  enteredPureGoldRate?: number | null;
 }

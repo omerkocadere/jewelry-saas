@@ -19,7 +19,14 @@ import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe } from '@shared/money';
 import { PhonePipe } from '@shared/phone';
-import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
+import {
+  EmptyState,
+  FilterPanel,
+  GuideDrawer,
+  InfiniteScrollFooter,
+  LoadError,
+  PageHeader,
+} from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { InputText } from 'primeng/inputtext';
@@ -61,6 +68,7 @@ const noFilters = (): CustomerFilters => ({
 @Component({
   selector: 'app-customer-list',
   imports: [
+    GuideDrawer,
     ButtonDirective,
     Card,
     CustomerFormDialog,

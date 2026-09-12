@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import type { VaultTransferDto } from '@core/api/models';
 import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
@@ -10,10 +9,11 @@ import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state/session.store';
 import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { GramPipe } from '@shared/money';
+import { FineGramPipe } from '@shared/money';
 import { LoadError, PageHeader } from '@shared/ui';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
 import { lastValueFrom, type Observable } from 'rxjs';
@@ -29,7 +29,7 @@ import { transferSeverity } from '../transfer-status';
  */
 @Component({
   selector: 'app-transfer-detail',
-  imports: [ButtonDirective, DatePipe, GramPipe, LoadError, PageHeader, RouterLink, Skeleton, Tag],
+  imports: [ButtonDirective, DatePipe, FineGramPipe, LoadError, PageHeader, Skeleton, Tag, Card],
   templateUrl: './transfer-detail.html',
 })
 export class TransferDetail {

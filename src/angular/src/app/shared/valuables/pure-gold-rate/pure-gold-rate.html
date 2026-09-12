@@ -1,0 +1,45 @@
+@if (isLoading()) {
+  <div class="flex items-center justify-between gap-3">
+    <span class="text-muted-color text-sm">{{ t('rate.transaction') }}</span>
+    <span class="text-muted-color text-sm">{{ t('rate.loading') }}</span>
+  </div>
+} @else if (needsInput()) {
+  <p-message severity="warn" class="w-full">{{ t('rate.feedDown') }}</p-message>
+
+  <p-floatlabel variant="on">
+    <p-inputnumber
+      [locale]="locale"
+      [inputId]="idPrefix() + 'Rate'"
+      [(ngModel)]="enteredRate"
+      mode="currency"
+      [currency]="currency()"
+      currencyDisplay="narrowSymbol"
+      [minFractionDigits]="2"
+      [maxFractionDigits]="2"
+      [min]="0.01"
+      fluid
+    />
+    <label [for]="idPrefix() + 'Rate'">{{ t('rate.enterIt') }}</label>
+  </p-floatlabel>
+
+  @if (lastKnown(); as known) {
+    <p class="text-sm">
+      <span class="text-color">{{ t('rate.lastKnown', { rate: known.rate }) }}</span>
+      <span class="text-muted-color">· {{ known.at }}</span>
+    </p>
+  } @else {
+    <p class="text-muted-color text-sm">{{ t('rate.noneAtAll') }}</p>
+  }
+
+  @if (deviation(); as percent) {
+    <p class="text-accent-error text-sm">{{ t('rate.farFromLastKnown', { percent }) }}</p>
+  }
+} @else {
+  <div class="flex items-center justify-between gap-3">
+    <span class="text-muted-color text-sm">{{ t('rate.transaction') }}</span>
+    <span class="text-sm tabular-nums">
+      {{ feedRate() | settlement: currency() }}
+      <span class="text-muted-color">{{ t('rate.perGram') }}</span>
+    </span>
+  </div>
+}

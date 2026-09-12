@@ -32,10 +32,9 @@ import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import {
+  injectQuantityInput,
   isSameValuable,
   needsCoin,
-  quantityDigits,
-  quantityUnitKey,
   type ValuableRef,
   ValuableNamer,
   valuableRefOf,
@@ -140,9 +139,14 @@ export class TransferDialog {
       .map((v) => ({ value: v.id, label: vaultOptionLabel(v) }));
   });
 
-  protected readonly quantityLabel = computed(() => this.t(quantityUnitKey(this.kind())));
-
-  protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));
+  /**
+   * Everything the quantity box needs — currency mode for money, a plain number for anything weighed
+   * or counted.
+   *
+   * Shared with the sale dialog, because a drawer entry and a sale line are the same box asking the
+   * same question about the same substance.
+   */
+  protected readonly quantityInput = injectQuantityInput(this.kind, () => this.draft().currency);
 
   /** Set when "ekle" is tapped with a valuable already on the list. */
   protected readonly addError = signal<string | null>(null);

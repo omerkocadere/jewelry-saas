@@ -42,7 +42,7 @@ function report(patch: Partial<TenantReportDto> = {}): TenantReportDto {
     totalPureSilverGrams: 0,
     totalGrossGoldGrams: 0,
     totalGrossSilverGrams: 0,
-    totalWeightlessProducts: 0,
+    totalIncompleteProducts: 0,
     totalFixedCostProducts: 0,
     goldPurityDistribution: [],
     silverPurityDistribution: [],

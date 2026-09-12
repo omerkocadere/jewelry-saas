@@ -21,5 +21,13 @@ export interface SaleItemDto {
   lineTotal: number;
   pureGoldGrams: number;
   /** @nullable */
+  costPureGoldGrams: number | null;
+  /** @nullable */
+  targetPureGoldGrams: number | null;
+  /** @nullable */
+  realizedPureGoldGrams: number | null;
+  /** @nullable */
+  profitPureGoldGrams: number | null;
+  /** @nullable */
   description: string | null;
 }

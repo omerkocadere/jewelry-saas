@@ -1,4 +1,3 @@
-import { Location } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
@@ -79,7 +78,6 @@ const VIEW_BY_MODE: Record<GalleryMode, AiStudioInspirationView> = {
 export class AiStudioInspirations {
   private readonly client = inject(AiStudioInspirationsService);
   private readonly router = inject(Router);
-  private readonly location = inject(Location);
   protected readonly t = injectT();
 
   protected readonly gallery = inject(TableState<AiStudioInspirationDto>);
@@ -188,20 +186,6 @@ export class AiStudioInspirations {
   protected showAll(): void {
     this.criteria.set(AiStudioInspirations.filterDefaults());
     this.setMode('all');
-  }
-
-  /**
-   * This page is reached both from the create page and from the library, so the header action can't
-   * hardcode a destination — it has to return wherever the jeweler actually came from. SPA history
-   * back when there is any; otherwise (a bookmark, a refresh with no history) falls back to the
-   * create page.
-   */
-  protected goBack(): void {
-    if (globalThis.history.length > 1) {
-      this.location.back();
-    } else {
-      this.router.navigate(['/ai-studio']);
-    }
   }
 
   /**

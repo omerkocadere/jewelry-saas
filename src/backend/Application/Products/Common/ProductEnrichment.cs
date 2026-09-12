@@ -1,5 +1,7 @@
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Products.Common;
 
@@ -13,38 +15,108 @@ public static class ProductEnrichment
     /// Returns (0, ctx.DisplayCurrency) when required rates are unavailable.
     /// </summary>
     /// <param name="profitMargin">Passed separately: nullable in <see cref="ProductDto"/> (nulled for non-owners), non-nullable in <see cref="ProductSummaryDto"/>.</param>
+    /// <remarks>
+    /// <b>Price is cost plus the margin, and cost is the whole formula.</b> The two pricing modes used
+    /// to be spelled out here in full, each ending in its own <c>× profitMultiplier</c> — two copies of
+    /// one rule, and the place a change lands in one mode and not the other. What differs between the
+    /// modes is only which rate applies, so that is all <see cref="RateFor"/> decides;
+    /// <see cref="ProductCost.MoneyOf"/> owns the arithmetic and <see cref="CostOf"/> is the same
+    /// number the has-cost figures below are built from.
+    /// </remarks>
     public static (decimal Price, DisplayCurrency Currency) CalculatePrice(
         ProductBaseDto product,
         decimal profitMargin,
         PriceCalculationContext ctx
-    )
+    ) =>
+        CostOf(product, ctx) is { } cost
+            ? (Math.Round(cost * (1 + profitMargin / 100m), 2), ctx.DisplayCurrency)
+            : (0m, ctx.DisplayCurrency);
+
+    /// <summary>
+    /// What the piece cost, in the display currency — the price before any margin.
+    /// </summary>
+    /// <returns><c>null</c> when the rate its mode needs is unavailable, or the row is missing a field.</returns>
+    public static decimal? CostOf(ProductBaseDto product, PriceCalculationContext ctx) =>
+        ProductCost.MoneyOf(
+            product.PricingMode,
+            product.Purity,
+            product.NetWeight,
+            product.Workmanship,
+            product.FixedCostInfo?.Cost,
+            RateFor(product, ctx)
+        );
+
+    /// <summary>
+    /// What the piece cost, in the display currency — the <see cref="Product"/> twin of
+    /// <see cref="CostOf(ProductBaseDto, PriceCalculationContext)"/>.
+    /// </summary>
+    /// <remarks>
+    /// The write path holds entities, the read path holds projections, and both have to agree about
+    /// what a piece cost — a fiş that costed a ring differently from the card it was sold off would be
+    /// a discrepancy nobody could explain from either screen.
+    /// </remarks>
+    public static decimal? CostOf(Product product, PriceCalculationContext ctx) =>
+        ProductCost.MoneyOf(
+            product.PricingMode,
+            product.Purity,
+            product.NetWeight,
+            product.Workmanship,
+            product.FixedCost,
+            RateFor(product.PricingMode, product.MetalType, product.FixedCostCurrency, ctx)
+        );
+
+    /// <summary>
+    /// Fills <see cref="ProductBaseDto.CostPureGoldGrams"/> and
+    /// <see cref="ProductBaseDto.TargetPureGoldGrams"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Two routes, and the short one is exact.</b> A gram-based gold piece is costed straight
+    /// from its own milyem — <c>(0.100 + 0.585) × 2.00 = 1.370</c> — with no rate in the expression at
+    /// all. Everything else (silver, fixed cost) has a money cost and no intrinsic has weight, so it
+    /// crosses at the day's has rate and comes back <c>null</c> while the feed is down.</para>
+    ///
+    /// <para>Routing gold through the money bridge too would have been one line shorter and wrong in a
+    /// way nothing catches: the gram rate a gold piece is priced off <i>is</i> the has rate, so the
+    /// bridge multiplies and divides by the same number and pays two roundings for the privilege.</para>
+    /// </remarks>
+    /// <remarks>
+    /// Fills unconditionally. Who may read the result is <see cref="ProductConfidentiality"/>'s
+    /// question and is asked once, after every enrichment: the price calculation needs the margin
+    /// whether or not the caller may see it, and a gate here would be the third place the same rule
+    /// was written — which is how the scan path came to answer it differently from the other two.
+    /// </remarks>
+    public static void EnrichPureGoldCost(ProductBaseDto dto, decimal profitMargin, PriceCalculationContext ctx)
     {
-        var profitMultiplier = 1 + profitMargin / 100m;
+        dto.CostPureGoldGrams =
+            ProductCost.PureGoldOf(dto.PricingMode, dto.MetalType, dto.Purity, dto.NetWeight, dto.Workmanship)
+            ?? PureGoldFromMoney(dto, ctx);
 
-        decimal? displayPrice = product.PricingMode switch
+        dto.TargetPureGoldGrams = ProductCost.TargetPureGoldOf(dto.CostPureGoldGrams, profitMargin);
+    }
+
+    /// <summary>The money cost expressed in has, for the pieces that carry no fine gold of their own.</summary>
+    private static decimal? PureGoldFromMoney(ProductBaseDto dto, PriceCalculationContext ctx) =>
+        CostOf(dto, ctx) is { } money && ctx.Gold?.Price is > 0m and { } hasRate
+            ? ValuationMath.FineGramsOf(money, hasRate)
+            : null;
+
+    /// <summary>The rate this product's pricing mode is denominated against.</summary>
+    private static decimal? RateFor(ProductBaseDto product, PriceCalculationContext ctx) =>
+        RateFor(product.PricingMode, product.MetalType, product.FixedCostInfo?.Currency, ctx);
+
+    /// <inheritdoc cref="RateFor(ProductBaseDto, PriceCalculationContext)"/>
+    private static decimal? RateFor(
+        PricingMode mode,
+        MetalType? metal,
+        DisplayCurrency? fixedCostCurrency,
+        PriceCalculationContext ctx
+    ) =>
+        (mode, fixedCostCurrency) switch
         {
-            PricingMode.GramBased
-                when product.Workmanship.HasValue && product.Purity.HasValue && product.NetWeight.HasValue =>
-                GetMetalRate(product.MetalType, ctx) is decimal metalRate
-                    ? (product.Workmanship.Value + product.Purity.Value.GetFineness())
-                        * product.NetWeight.Value
-                        * metalRate
-                        * profitMultiplier
-                    : null,
-
-            PricingMode.FixedCost when product.FixedCostInfo is { } info => ctx.ConversionRates.GetValueOrDefault(
-                info.Currency
-            )
-                is decimal conversionRate
-                    and > 0m
-                ? info.Cost * conversionRate * profitMultiplier
-                : null,
-
+            (PricingMode.GramBased, _) => GetMetalRate(metal, ctx),
+            (PricingMode.FixedCost, { } currency) => ctx.ConversionRates.GetValueOrDefault(currency),
             _ => null,
         };
-
-        return displayPrice is { } price ? (Math.Round(price, 2), ctx.DisplayCurrency) : (0m, ctx.DisplayCurrency);
-    }
 
     /// <summary>
     /// Localizes <see cref="ProductBaseDto.CategoryName"/> using <see cref="ProductBaseDto.CategoryCode"/>.
@@ -75,12 +147,10 @@ public static class ProductEnrichment
             return;
 
         dto.MetalRateDisplay = Math.Round(rateInfo.Price, 3);
-        dto.MetalRateProvider = rateInfo.Source switch
-        {
-            Provider.Harem => "Harem",
-            Provider.Altinkaynak => "AK",
-            var s => s.ToString(),
-        };
+
+        // The feed's name, not a display label. Abbreviating it here ("AK") put a vendor's initials in
+        // an API field and left the client no way to render it in its own language.
+        dto.MetalRateProvider = rateInfo.Source.ToString();
     }
 
     /// <summary>Enriches <see cref="ProductDto"/> with CloudFront signed image URLs for detail views.</summary>

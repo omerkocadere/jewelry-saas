@@ -1,5 +1,6 @@
 <app-entity-autocomplete
-  [(value)]="value"
+  [selection]="picker.entity()"
+  (selectionChange)="picker.pick($event)"
   [disabled]="disabled()"
   (touch)="touch.emit()"
   [searchFn]="searchFn"

@@ -71,6 +71,12 @@ public interface IApplicationDbContext
     DbSet<VaultUser> VaultUsers { get; }
     DbSet<VaultBalance> VaultBalances { get; }
     DbSet<VaultMovement> VaultMovements { get; }
+
+    /// <summary>Declared cost anchors, append-only — see <see cref="VaultCostBasis"/>.</summary>
+    DbSet<VaultCostBasis> VaultCostBases { get; }
+
+    /// <summary>What the ledger says each valuable is held at now — see <see cref="VaultAssetPosition"/>.</summary>
+    DbSet<VaultAssetPosition> VaultAssetPositions { get; }
     DbSet<VaultTransfer> VaultTransfers { get; }
     DbSet<VaultTransferItem> VaultTransferItems { get; }
     DbSet<VaultCount> VaultCounts { get; }
@@ -81,7 +87,6 @@ public interface IApplicationDbContext
     DbSet<SaleDocumentItem> SaleDocumentItems { get; }
     DbSet<SaleDocumentTender> SaleDocumentTenders { get; }
     DbSet<SaleDocumentCounter> SaleDocumentCounters { get; }
-    DbSet<BankAccount> BankAccounts { get; }
 
     DbSet<CardCommissionRate> CardCommissionRates { get; }
 

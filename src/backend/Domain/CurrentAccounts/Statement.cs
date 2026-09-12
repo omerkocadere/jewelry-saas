@@ -37,14 +37,6 @@ public sealed record Statement(
 );
 
 /// <summary>
-/// Turns a period's ledger entries into the statement a customer is handed when they ask "bende ne
-/// kadar kaldı".
-/// </summary>
-/// <remarks>
-/// The arithmetic has to close — <c>opening + Σborç − Σalacak = closing</c> — because that is the
-/// line that lets the customer check the page by hand, which is what the page is for.
-/// </remarks>
-/// <summary>
 /// The five fields a statement line is made of — everything <see cref="StatementBuilder.Build"/>
 /// reads, and nothing else.
 /// </summary>
@@ -66,6 +58,14 @@ public sealed record StatementEntry(
         new(entry.OccurredAt, entry.EntryType, entry.Description, entry.ActorFullName, entry.Amount);
 }
 
+/// <summary>
+/// Turns a period's ledger entries into the statement a customer is handed when they ask "bende ne
+/// kadar kaldı".
+/// </summary>
+/// <remarks>
+/// The arithmetic has to close — <c>opening + Σborç − Σalacak = closing</c> — because that is the
+/// line that lets the customer check the page by hand, which is what the page is for.
+/// </remarks>
 public static class StatementBuilder
 {
     /// <param name="openingBalance">

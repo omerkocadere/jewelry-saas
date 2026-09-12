@@ -92,6 +92,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<VaultUser> VaultUsers => Set<VaultUser>();
     public DbSet<VaultBalance> VaultBalances => Set<VaultBalance>();
     public DbSet<VaultMovement> VaultMovements => Set<VaultMovement>();
+    public DbSet<VaultCostBasis> VaultCostBases => Set<VaultCostBasis>();
+
+    public DbSet<VaultAssetPosition> VaultAssetPositions => Set<VaultAssetPosition>();
     public DbSet<VaultTransfer> VaultTransfers => Set<VaultTransfer>();
     public DbSet<VaultTransferItem> VaultTransferItems => Set<VaultTransferItem>();
     public DbSet<VaultCount> VaultCounts => Set<VaultCount>();
@@ -102,7 +105,6 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SaleDocumentItem> SaleDocumentItems => Set<SaleDocumentItem>();
     public DbSet<SaleDocumentTender> SaleDocumentTenders => Set<SaleDocumentTender>();
     public DbSet<SaleDocumentCounter> SaleDocumentCounters => Set<SaleDocumentCounter>();
-    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
 
     public DbSet<CardCommissionRate> CardCommissionRates => Set<CardCommissionRate>();
 
@@ -122,8 +124,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<CreativeDirection> CreativeDirections => Set<CreativeDirection>();
     public DbSet<AiStudioInspiration> AiStudioInspirations => Set<AiStudioInspiration>();
 
-    public DbSet<AiStudioInspirationFavorite> AiStudioInspirationFavorites =>
-        Set<AiStudioInspirationFavorite>();
+    public DbSet<AiStudioInspirationFavorite> AiStudioInspirationFavorites => Set<AiStudioInspirationFavorite>();
 
     /// <summary>
     /// Access to Identity Users as IQueryable<IUser>.

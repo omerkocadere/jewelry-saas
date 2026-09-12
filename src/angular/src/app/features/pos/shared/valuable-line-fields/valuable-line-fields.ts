@@ -1,15 +1,70 @@
-import { Component, computed, inject, input, linkedSignal, LOCALE_ID } from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import type { Field } from '@angular/forms/signals';
-import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
+import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FormsModule } from '@angular/forms';
+import { SellerLimits } from '../seller-limits';
 import { SIGNAL_FORM } from '@shared/forms';
-import { isMetalUnit, SettlementPipe } from '@shared/money';
-import { isCountedInPieces, needsCurrency, quantityDigits } from '@shared/valuables/valuable';
-import { lineTotalOf, round } from '../sale-draft';
+import { SettlementPipe } from '@shared/money';
+import { injectQuantityInput } from '@shared/valuables/valuable';
+import { priceLine, round } from '../sale-draft';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
-import type { InputNumberMode } from 'primeng/types/inputnumber';
+import { SelectButton } from 'primeng/selectbutton';
+
+/** What a line is being measured against, and what the counter has put in the box. */
+export interface StandardAgainstInput {
+  /** What one unit is worth at the shop's own rates, or null when nothing quotes it. */
+  readonly unitPrice: number | null;
+  readonly quantity: number | null;
+  /** The line's money as the box currently reads, or null while the box is empty. */
+  readonly agreed: number | null;
+  /** Whether the box means the whole line rather than one unit. */
+  readonly isLot: boolean;
+  /** True when the shop is taking this in rather than handing it out — the gain's sign. */
+  readonly buying: boolean;
+}
+
+/**
+ * The shop's own money for a line, the gap the counter agreed instead, and the figure a tap puts
+ * back in the box — or `null` when there is nothing to say.
+ *
+ * <p>Null while the box already holds it, which is the ordinary case and the one where printing
+ * anything would be noise. Null too when there is no quantity or no quote: a line price offered
+ * against no quantity is a number invented out of half a line.</p>
+ *
+ * <p><b>Answered over an empty box.</b> `agreed` is null there, so there is no gain to state and
+ * every reason to still offer the way back: clearing the price marks the field dirty, a dirty field
+ * is never refilled from the feed, and without this the shop's own number was unreachable short of
+ * closing the dialog and starting the line again.</p>
+ *
+ * <p>The shop's own figure is always a <i>rate</i> times a quantity, whatever basis the counter
+ * settled on: a milyem is a price per gram and never a price for the lot. `offer` is that same money
+ * said the way the box means it — the lot's total under `Lot`, one unit's price under `PerUnit` — so
+ * a tap makes the printed figure come true rather than merely near.</p>
+ *
+ * <p>The <b>sign is read from the seller's side of the counter</b>: taking metal in for less than it
+ * is worth is a gain, letting it go for less is a loss, and the two are the same subtraction with
+ * the operands swapped.</p>
+ */
+export function standardAgainst({
+  unitPrice,
+  quantity,
+  agreed,
+  isLot,
+  buying,
+}: StandardAgainstInput): { standard: number; gain: number | null; offer: number } | null {
+  if (unitPrice === null || quantity === null || quantity <= 0) return null;
+
+  const standard = priceLine('PerUnit', quantity, unitPrice).amount;
+
+  if (agreed === standard) return null;
+
+  return {
+    standard,
+    gain: agreed === null ? null : buying ? standard - agreed : agreed - standard,
+    offer: isLot ? standard : unitPrice,
+  };
+}
 
 /**
  * How much, and at what price — the two numbers every POS line comes down to.
@@ -19,20 +74,30 @@ import type { InputNumberMode } from 'primeng/types/inputnumber';
  * called ("gram", "adet", "$") and how many decimals it takes both follow from the kind, and that
  * rule has one home.</p>
  *
+ * <p><b>One price box, and the seller says which figure it is.</b> A jeweler settles a line either
+ * way — "gramını 3.850'den" or "bu partiye 10.000" — and both are ordinary. There used to be two
+ * editable boxes, a unit price and a total, with the total quietly dividing itself back into the
+ * price on blur; the seller could not tell which one the fiş would believe, and the answer was always
+ * the price. A lot of 2,60 gr agreed at 10.000 reached the document as 9.999,99, and the lost kuruş
+ * turned up on whichever line was filled next.</p>
+ *
+ * <p>So the basis is a control rather than a guess, and the figure the seller did <i>not</i> type is
+ * printed under the box as a read-only result. Under `Lot` that derived unit price is an explanation
+ * and need not multiply back — see `LinePricing`, which owns the arithmetic on both sides of the
+ * wire.</p>
+ *
  * <p><b>Every box here says what it is denominated in.</b> The price is the document's money and the
  * quantity of a cash line is the banknote's, and the two are routinely different — 100 $ at 41,20 ₺.
- * Both used to render as bare decimals with the quantity labelled "Tutar", which is the word for
- * "amount" and not the name of any currency, so the seller was typing two numbers into two identical
- * boxes and holding the difference in their head. `mode="currency"` is what PrimeNG's InputNumber
- * offers for exactly this, and it places the symbol where each locale puts it.</p>
+ * `mode="currency"` is what PrimeNG's InputNumber offers for exactly this, and it places the symbol
+ * where each locale puts it.</p>
  *
  * <p><b>The price disappears for money in the document's own currency.</b> A lira against a lira has
  * no rate, so a field that could only ever read 1,00 is one more thing to read and one more thing to
- * mistype — and the amount takes the whole row instead of sitting in half of one.</p>
+ * mistype — and with it goes the basis, which has nothing left to choose between.</p>
  */
 @Component({
   selector: 'app-valuable-line-fields',
-  imports: [FloatLabel, FormsModule, InputNumber, SettlementPipe, SIGNAL_FORM],
+  imports: [FloatLabel, InputNumber, SelectButton, SettlementPipe, SIGNAL_FORM],
   templateUrl: './valuable-line-fields.html',
 })
 export class ValuableLineFields {
@@ -40,7 +105,12 @@ export class ValuableLineFields {
   protected readonly t = injectT();
 
   readonly quantity = input.required<Field<number | null>>();
-  readonly unitPrice = input.required<Field<number | null>>();
+
+  /** Which figure {@link price} is. Hidden and irrelevant while {@link pricedAtPar}. */
+  readonly basis = input.required<Field<PriceBasis>>();
+
+  /** The one figure the seller types: a unit price, or the whole line's money. */
+  readonly price = input.required<Field<number | null>>();
 
   /** What is being counted — it decides the unit, the decimals, and nothing else here. */
   readonly kind = input.required<ValuableKind>();
@@ -65,6 +135,33 @@ export class ValuableLineFields {
   readonly isQuoting = input(false);
 
   /**
+   * A refresh running over a figure that is already on screen.
+   *
+   * <p>Separate from {@link isQuoting} because the two ask for opposite treatment: one replaces the
+   * rate with a sentence, the other must leave it exactly where it is. Folded together, the
+   * fifteen-second refresh blanked a rate the seller was reading.</p>
+   */
+  readonly isRefreshing = input(false);
+
+  /**
+   * What one unit is worth at the shop's own rates, or null when nothing quotes it.
+   *
+   * <p>Lives here rather than in a note component of its own because both dialogs already share this
+   * one: the sell side asks the same question from the other end — a çeyrek let go under the shop's
+   * asking price loses exactly what a hurda taken under its milyem gains.</p>
+   */
+  readonly standardUnitPrice = input<number | null>(null);
+
+  /**
+   * True when the shop is taking this in rather than handing it out.
+   *
+   * <p>Only the gain's sign depends on it, and only that. Getting it wrong would print a hurda bought
+   * cheaply as a loss — a figure that looks like a mistake in the arithmetic rather than in the flag,
+   * which is why it is stated rather than inferred from the kind.</p>
+   */
+  readonly buying = input(false);
+
+  /**
    * What the drawer can still give out, already formatted in this kind's own unit — "3 adet",
    * "14,20 gr", "12.400,00 ₺". Printed under the quantity, which is the number it caps.
    *
@@ -79,7 +176,7 @@ export class ValuableLineFields {
   readonly idPrefix = input('line');
 
   /**
-   * Whether to print the figure the two boxes multiply out to.
+   * Whether to print the figure the line resolves to.
    *
    * <p>On by default, and off for a card: there the bank takes its cut before the shop sees the
    * money, so this row is neither of the two figures that matter and naming it "satır tutarı" would
@@ -88,98 +185,146 @@ export class ValuableLineFields {
   readonly showTotal = input(true);
 
   /**
-   * The ISO code the quantity box formats in, or null when the quantity is not money.
+   * Everything the quantity box needs, from the one helper the drawer dialogs share.
    *
    * <p>Guarded on {@link isMetalUnit} as well as on the kind: `SettlementUnit` spans grams as well as
    * currencies, and `Intl.NumberFormat` throws a `RangeError` on "PureGoldGram" — thrown inside
-   * change detection, which tears down the dialog rather than one field. The picker only offers
-   * banknotes here, so this cannot fire today; it is what keeps that true if it ever stops being.</p>
+   * change detection, which tears down the dialog rather than one field.</p>
    */
-  protected readonly quantityCurrency = computed<SettlementUnit | null>(() => {
-    if (!needsCurrency(this.kind())) return null;
-
-    const unit = this.quantityUnit();
-
-    return unit !== null && !isMetalUnit(unit) ? unit : null;
-  });
-
-  protected readonly quantityMode = computed<InputNumberMode>(() =>
-    this.quantityCurrency() !== null ? 'currency' : 'decimal',
-  );
-
-  /**
-   * The unit written after the number, for the things money has no symbol for.
-   *
-   * Empty for cash, where {@link quantityMode} already prints the symbol — and prints it where the
-   * locale wants it, which is before the number in en-US and after it in tr-TR.
-   */
-  protected readonly quantitySuffix = computed(() => {
-    if (this.quantityCurrency() !== null) return '';
-
-    return isCountedInPieces(this.kind())
-      ? ` ${this.t('valuable.pieces')}`
-      : ` ${this.t('valuable.grams')}`;
-  });
-
-  protected readonly quantityFractionDigits = computed(() => quantityDigits(this.kind()));
+  protected readonly quantityInput = injectQuantityInput(this.kind, this.quantityUnit);
 
   // ── The row's own money ──────────────────────────────────────────────
 
-  /** What the two boxes above come to. The same arithmetic the basket and the fiş will apply. */
-  protected readonly lineTotal = computed(() =>
-    lineTotalOf(this.quantity()().value(), this.unitPrice()().value()),
+  protected readonly basisOptions = computed(() =>
+    (['PerUnit', 'Lot'] as const).map((value) => ({
+      value,
+      label: this.t(`sale.priceBasis.${value}`),
+    })),
+  );
+
+  protected readonly isLot = computed(() => this.basis()().value() === 'Lot');
+
+  /**
+   * Re-states the price in what the new basis means, instead of letting the number change meaning
+   * under the seller.
+   *
+   * <p>Tapping "Toplam" with 3.990 a gram in the box has to leave 10.374 in it — the same money said
+   * the other way. Without this the line silently became "₺3.990 for 2,60 gram", a figure nobody
+   * typed and nothing on screen disagreed with.</p>
+   *
+   * <p>Marked dirty because a converted figure came from one the counter negotiated:
+   * {@link injectValuableQuote} refills a pristine price from the feed every fifteen seconds, and it
+   * would land on top of this within the same breath.</p>
+   */
+  protected convertPrice(basis: PriceBasis): void {
+    const quantity = this.quantity()().value();
+    const price = this.price()().value();
+
+    // Nothing to convert with, and nothing to convert: an untouched line will be typed over anyway.
+    if (quantity === null || price === null || quantity <= 0) return;
+
+    this.price()().value.set(basis === 'Lot' ? round(price * quantity) : round(price / quantity));
+    this.price()().markAsDirty();
+  }
+
+  /**
+   * The line's three figures, or null while either half is still missing.
+   *
+   * <p>Shares {@link priceLine} with the basket and, through it, the same rule the fiş will apply.
+   * A dialog that rounded differently would show one number and add another, and the two are read
+   * within a second of each other.</p>
+   */
+  protected readonly pricing = computed(() => {
+    const quantity = this.quantity()().value();
+    const price = this.price()().value();
+
+    return quantity !== null && price !== null && quantity > 0
+      ? priceLine(this.basis()().value(), quantity, price)
+      : null;
+  });
+
+  /**
+   * The figure the seller did not type: the line's total under `PerUnit`, the unit price under `Lot`.
+   *
+   * <p>Read-only, because there is exactly one editable price now. Printing the one they entered back
+   * at them would say nothing; printing the other is the only thing on this form they cannot work out
+   * in their head at a counter.</p>
+   */
+  protected readonly derived = computed(() => {
+    const pricing = this.pricing();
+    if (pricing === null) return null;
+
+    return this.isLot()
+      ? { label: this.t('sale.unitPrice'), value: pricing.unitPrice }
+      : { label: this.t('sale.lineTotal'), value: pricing.amount };
+  });
+
+  /**
+   * {@link standardAgainst}, read off this form.
+   *
+   * <p>Par money is the one case the rule itself does not know about and this does: money in the
+   * fiş's own currency has its face for a standard, so there is never a gap and never anything to
+   * offer. The price box is not even drawn for it.</p>
+   */
+  protected readonly standardValue = computed(() =>
+    this.pricedAtPar()
+      ? null
+      : standardAgainst({
+          unitPrice: this.standardUnitPrice(),
+          quantity: this.quantity()().value(),
+          // null is "the box is empty" — a state to offer a way out of rather than to price.
+          agreed: this.pricing()?.amount ?? null,
+          isLot: this.isLot(),
+          buying: this.buying(),
+        }),
   );
 
   /**
-   * What the total box holds while it is being typed in.
+   * Puts the shop's own figure back in the price box.
    *
-   * <p>Re-seeded from {@link lineTotal}, so editing the quantity or the price moves it — and left
-   * alone while the seller types, because nothing they type changes the two fields it derives from
-   * until {@link commitTotal} runs.</p>
+   * <p>Marked dirty for the reason {@link convertPrice} gives, and for one more: an untouched price
+   * is refilled from the feed every fifteen seconds, and under `Lot` what it would write is a unit
+   * price into a box that means the whole line. Dirty also keeps this a one-shot — the counter
+   * pressed a button to set a number, and a number that moved by itself afterwards would not be the
+   * one they pressed for. The offer comes back the moment the market leaves it, which is this same
+   * block saying so again.</p>
    */
-  protected readonly totalDraft = linkedSignal(() => this.lineTotal());
-
-  /**
-   * True while the total is a number in its own right rather than a second view of the quantity.
-   *
-   * <p>Par money — lira against a lira fiş — has its unit price pinned to 1 and hidden, so the
-   * amount box <i>is</i> the total. Letting this one write back would fight that pin: it would set a
-   * unit price the quote re-pins to 1 on its next pass, and the figure the seller typed would
-   * silently revert.</p>
-   */
-  protected readonly totalEditable = computed(() => !this.pricedAtPar());
-
-  /**
-   * Works an agreed total back into a unit price, on blur rather than on every keystroke.
-   *
-   * <p>A jeweler settles a price per piece and a price for the whole lot with equal ease, and only
-   * the first was typeable. Only the unit price is stored and only it is sent: the fiş derives every
-   * total from the rounded price, and a total travelling separately would print a line whose own
-   * arithmetic does not add up.</p>
-   *
-   * <p><b>The total can therefore land a kuruş off what was typed</b>, and that is the honest
-   * answer: three pieces at 34.000 is 11.333,33 each, which comes back to 33.999,99. Snapping to it
-   * is what keeps the printed line self-consistent. On blur, not per keystroke, or the box would
-   * round and rewrite itself under the cursor after every digit.</p>
-   */
-  protected commitTotal(): void {
-    const typed = this.totalDraft();
-    const quantity = this.quantity()().value();
-
-    // Nothing to divide by, and nothing to divide: leave the price alone and show what it makes.
-    if (typed !== null && quantity !== null && quantity > 0) {
-      this.unitPrice()().value.set(round(typed / quantity));
-
-      // `markAsDirty`, and it is not cosmetic. A programmatic `value.set` leaves the field pristine,
-      // and `injectValuableQuote` fills a pristine price from the feed every fifteen seconds — so a
-      // total the two of them had just agreed was silently replaced by the market rate a moment
-      // later. A price derived from a figure the seller typed is a negotiated price.
-      this.unitPrice()().markAsDirty();
-    }
-
-    // Explicit, because the re-seed alone is not enough: a typed 34.000 that rounds to the price the
-    // line already had leaves `lineTotal` unchanged, so nothing re-seeds and the box would keep
-    // showing a total the line does not come to.
-    this.totalDraft.set(this.lineTotal());
+  protected useStandard(price: number): void {
+    this.price()().value.set(price);
+    this.price()().markAsDirty();
   }
+
+  /**
+   * What the shop's own figure is called here — the same word the fiş and its earnings ladder use.
+   *
+   * <p>It was "Standart değer" on both sides, which is a third name for a thing already called
+   * "Standart alışın" one screen later. The figure is not one concept anyway: buying, it is the most
+   * the shop will pay; selling, it is what its own board asks.</p>
+   */
+  protected readonly standardLabel = computed(() =>
+    this.t(this.buying() ? 'sale.basis.book' : 'sale.basis.standardSale'),
+  );
+
+  private readonly limits = inject(SellerLimits);
+
+  /**
+   * The most this line may be taken in for, and whether the counter has gone past it.
+   *
+   * <p>Buying only. On the sell side the shop's figure is the label and the limit is a floor, which
+   * the product dialog owns — a valuable let go is priced off a live quote and has no label to be
+   * under.</p>
+   *
+   * <p>Null for an owner, who has no limit, and null when nothing quotes the line: a limit derived
+   * from a figure that is not there would be a number invented to constrain somebody.</p>
+   */
+  protected readonly ceiling = computed(() => {
+    if (!this.buying() || this.pricedAtPar()) return null;
+
+    const standard = this.standardValue()?.standard;
+    const limit = this.limits.ceilingOver(standard);
+
+    if (limit === null) return null;
+
+    return { limit, exceeded: (this.pricing()?.amount ?? 0) > limit };
+  });
 }

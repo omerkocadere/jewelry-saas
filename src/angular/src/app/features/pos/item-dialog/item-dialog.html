@@ -26,7 +26,8 @@
     <app-valuable-line-fields
       idPrefix="saleItem"
       [quantity]="itemForm.quantity"
-      [unitPrice]="itemForm.unitPrice"
+      [basis]="itemForm.basis"
+      [price]="itemForm.price"
       [kind]="kind()"
       [currency]="currency()"
       [quantityUnit]="assetCurrency()"
@@ -34,6 +35,9 @@
       [pricedAtPar]="quote.pricedAtPar()"
       [rate]="quote.rate()"
       [isQuoting]="quote.isQuoting()"
+      [isRefreshing]="quote.isRefreshing()"
+      [standardUnitPrice]="quote.standardUnitPrice()"
+      [buying]="false"
     />
 
     <app-field-error [field]="itemForm" />

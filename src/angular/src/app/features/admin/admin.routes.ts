@@ -34,18 +34,6 @@ export const adminRoutes: Routes = [
     title: 'userManagement',
   },
   {
-    path: 'bank-accounts',
-    loadComponent: () =>
-      import('./bank-accounts/bank-accounts').then((m) => m.BankAccounts),
-    title: 'bankAccounts',
-  },
-  {
-    path: 'card-commissions',
-    loadComponent: () =>
-      import('./card-commissions/card-commissions').then((m) => m.CardCommissions),
-    title: 'cardCommissions',
-  },
-  {
     path: 'valuation-settings',
     loadComponent: () =>
       import('./valuation-settings/valuation-settings').then((m) => m.ValuationSettings),

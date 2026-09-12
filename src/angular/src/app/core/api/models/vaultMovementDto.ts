@@ -7,6 +7,7 @@
  */
 import type { SettlementUnit } from './settlementUnit';
 import type { ValuableRefDto } from './valuableRefDto';
+import type { VaultMovementLinkDto } from './vaultMovementLinkDto';
 import type { VaultMovementType } from './vaultMovementType';
 import type { VaultSourceKind } from './vaultSourceKind';
 
@@ -27,4 +28,13 @@ export interface VaultMovementDto {
   /** @nullable */
   description: string | null;
   actorFullName: string;
+  /** @nullable */
+  balanceAfter: number | null;
+  /** @nullable */
+  costBasisPureGold: number | null;
+  /** @nullable */
+  pureGoldValue: number | null;
+  /** @nullable */
+  realizedProfitPureGold: number | null;
+  link: null | VaultMovementLinkDto;
 }

@@ -12,7 +12,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// </summary>
 /// <remarks>
 /// <para><b>A tick, not a one-shot seed.</b> <c>ExchangeRateService</c> only reads rows whose
-/// <c>QueryDate</c> falls inside <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/> — five minutes
+/// <c>QueryDate</c> falls inside <see cref="ExchangeRateOptions.MaxRateAgeMinutes"/> — fifteen minutes
 /// by default, and 1440 in this repo's Development settings. Either way a single INSERT eventually
 /// goes invisible and every product price and valuation starts failing with "gold rate unavailable",
 /// hours after the change that appeared to cause it. So this keeps writing, the way the real provider

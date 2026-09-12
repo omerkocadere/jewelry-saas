@@ -28,6 +28,12 @@ public sealed record GetSalesExportQuery : IQuery<byte[]>, ITenantScoped, ISaleF
     public SaleDocumentStatus? Status { get; init; }
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
+
+    /// <inheritdoc cref="ISaleFilter.SearchTerm" />
+    /// <remarks>Declared here rather than inherited: an export is not paged, so it has no
+    /// <c>QueryParamsBase</c> to carry it.</remarks>
+    public string? SearchTerm { get; init; }
+
     public ExportFormat? Format { get; init; }
 }
 
@@ -44,11 +50,11 @@ internal sealed class GetSalesExportQueryHandler(
 
     public async Task<Result<byte[]>> Handle(GetSalesExportQuery request, CancellationToken cancellationToken)
     {
-        var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
+        var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
         var rows = await context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(request, reachable)
+            .ApplySaleFilters(request, reachable, context.Customers)
             .OrderByDescending(d => d.OccurredAt)
             .ThenByDescending(d => d.Id)
             .Take(ExportLimit)
@@ -61,7 +67,10 @@ internal sealed class GetSalesExportQueryHandler(
                 // are HasOne<T>().WithMany()). Both are PK equality returning one row, which the
                 // optimizer decorrelates into the same outer join a hand-written one would produce —
                 // so writing the join out buys nothing and costs the reader ten lines.
-                CustomerName = context.Customers.Where(c => c.Id == d.CustomerId).Select(c => c.FullName).FirstOrDefault(),
+                CustomerName = context
+                    .Customers.Where(c => c.Id == d.CustomerId)
+                    .Select(c => c.FullName)
+                    .FirstOrDefault(),
                 VaultName = context.Vaults.Where(v => v.Id == d.VaultId).Select(v => v.Name).FirstOrDefault(),
                 Currency = d.Currency,
                 ItemsTotal = d.ItemsTotal,
@@ -74,9 +83,11 @@ internal sealed class GetSalesExportQueryHandler(
                 SellerFullName = d.SellerFullName,
                 // Cards only. Summing every tender would put the cash back in and make the two
                 // columns another spelling of TendersTotal.
-                CardCharged = d.Tenders.Where(t => t.TenderKind == TenderKind.CreditCard)
+                CardCharged = d
+                    .Tenders.Where(t => t.TenderKind == TenderKind.CreditCard)
                     .Sum(t => (decimal?)t.ChargedAmount),
-                CardCommission = d.Tenders.Where(t => t.TenderKind == TenderKind.CreditCard)
+                CardCommission = d
+                    .Tenders.Where(t => t.TenderKind == TenderKind.CreditCard)
                     .Sum(t => (decimal?)(t.ChargedAmount - t.NetAmount)),
             })
             .ToListAsync(cancellationToken);

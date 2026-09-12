@@ -85,7 +85,6 @@ export class TransferDetailDialog {
 
   protected readonly reviewNote = signal('');
   protected readonly inProgress = signal(false);
-  /** Guards the Excel export button against double-clicks while the download is in flight. */
 
   /**
    * Total gross weight (grams) of the transfer, derived from the loaded items so no extra

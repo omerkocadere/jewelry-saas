@@ -155,7 +155,7 @@ internal sealed class ValuationService(
     )
     {
         var purity = asset.Purity!.Value;
-        var pureGrams = PureMetal.BarGrams(purity, grams);
+        var pureGrams = PureMetal.GoldGrams(purity, grams);
 
         var code = purity switch
         {

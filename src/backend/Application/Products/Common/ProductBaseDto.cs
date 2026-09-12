@@ -61,10 +61,23 @@ public abstract class ProductBaseDto : ISellerUserName
     /// to form the total cost multiplier: <c>Cost = Workmanship + Purity.GetFineness()</c>.
     /// Used only for <see cref="PricingMode.GramBased"/> products.
     /// <c>null</c> for <see cref="PricingMode.FixedCost"/> products.
-    /// <b>Confidential:</b> nulled for non-owner callers on the public short-code endpoint to
-    /// prevent reverse-engineering of the store's cost structure.
+    /// <b>Confidential</b> — see <c>ProductConfidentiality</c>. This one is the reason the block
+    /// exists: workmanship plus a purity and a weight <i>is</i> the cost, so nulling the cost and
+    /// leaving this redacts nothing.
     /// </summary>
     public decimal? Workmanship { get; set; }
+
+    /// <summary>
+    /// Profit margin percentage (e.g. 15.00 for 15% markup).
+    /// </summary>
+    /// <remarks>
+    /// <b>Confidential</b> — see <c>ProductConfidentiality</c>. Declared here, once, rather than on
+    /// each leaf: it used to be nullable on <see cref="ProductDto"/> and non-nullable on
+    /// <c>ProductSummaryDto</c>, whose docblock reasoned that "the list endpoint is only reachable by
+    /// authenticated owners and admins, so the margin is never hidden in this context". Every tenant
+    /// role reaches that endpoint, and a type that cannot express "withheld" cannot withhold.
+    /// </remarks>
+    public decimal? ProfitMargin { get; set; }
 
     /// <summary>
     /// Fixed cost basis (maliyet fiyatı) denominated in <see cref="FixedCostCurrency"/>.
@@ -133,6 +146,27 @@ public abstract class ProductBaseDto : ISellerUserName
     /// Derived from the tenant's preferred display currency at query time.
     /// </summary>
     public DisplayCurrency CurrencyCode { get; set; } = DisplayCurrency.TRY;
+
+    /// <summary>
+    /// What the piece cost the shop, in grams of fine gold (has) — <c>(İşçilik + Milyem) × NetGram</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>Not persisted — computed at query time, like <see cref="Price"/>. A gram-based gold piece
+    /// answers this without any rate at all; a silver or fixed-cost piece is converted through its money
+    /// cost at the day's has rate, which is why it can be <c>null</c> when the feed is down.</para>
+    ///
+    /// <para><b>Confidential:</b> derived from <c>Workmanship</c> / <c>FixedCost</c>, so it is nulled
+    /// wherever they are. Publishing it would hand a stranger the cost those fields are redacted to
+    /// protect, one division apart.</para>
+    /// </remarks>
+    public decimal? CostPureGoldGrams { get; set; }
+
+    /// <summary>
+    /// What the piece is meant to fetch, in grams of fine gold: <see cref="CostPureGoldGrams"/> plus the
+    /// target margin. The label figure a realised sale is later measured against.
+    /// </summary>
+    /// <remarks><b>Confidential</b>, for the same reason as <see cref="CostPureGoldGrams"/>.</remarks>
+    public decimal? TargetPureGoldGrams { get; set; }
 
     /// <summary>
     /// Alphanumeric short code for public product access via QR codes and share links

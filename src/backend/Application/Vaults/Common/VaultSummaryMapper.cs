@@ -51,34 +51,28 @@ internal static class VaultSummaryMapper
         var held = vault.Balances.Where(b => b.Quantity != 0).ToList();
         var holdings = VaultHoldings.Of(held, coins);
 
-        var rows = held
-            .Where(b => b.Kind != ValuableKind.Cash)
-            .Select(b =>
-            {
-                var fine = VaultHoldings.Of([b], coins);
-
-                return new VaultBalanceDto(
-                    ValuableRefDto.From(b.Asset),
-                    b.Quantity,
-                    fine.PureGoldGrams,
-                    fine.PureSilverGrams
-                );
-            })
+        var rows = held.Where(b => b.Kind != ValuableKind.Cash)
+            .Select(b => new VaultBalanceDto(
+                ValuableRefDto.From(b.Asset),
+                b.Quantity,
+                // One row's own metal, asked of PureMetal directly — see GetVaultAssetsQuery. A fold
+                // over a single balance allocates a dictionary per row to add one number to zero.
+                PureMetal.GoldOf(b.Asset, b.Quantity, coins),
+                PureMetal.SilverOf(b.Asset, b.Quantity)
+            ))
             .OrderBy(b => b.Asset.Kind)
             .ThenBy(b => b.Asset.AssetKey)
             .ToList();
 
-        var cash = holdings
-            .Cash.Select(kv => new CashBalanceDto(kv.Key, kv.Value))
-            .OrderBy(c => c.Currency)
-            .ToList();
+        var cash = holdings.Cash.Select(kv => new CashBalanceDto(kv.Key, kv.Value)).OrderBy(c => c.Currency).ToList();
 
         return new VaultSummaryDto(
             vault.Id,
             vault.Name,
             vault.Code,
+            vault.Kind,
             vault.StoreId,
-            vault.Store?.Name ?? string.Empty,
+            vault.Store?.Name,
             vault.IsActive,
             rows,
             cash,

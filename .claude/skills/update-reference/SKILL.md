@@ -65,6 +65,7 @@ are not references — propose deleting them.
 | `rfid/INVENTORY-SCAN.md` | `InventoryStock`, RFID/QR scan workflow |
 | `PRICING-MODES.md` | `PricingMode`, karat constants, gram vs fixed |
 | `platform/IMAGE-MANAGEMENT.md` | Image pipeline, size variants, S3 keys, signed URLs |
+| `auth/ROLES-AND-VISIBILITY.md` | The four roles, which question to ask about each, and what a role may see of the shop's money |
 | `auth/COOKIE-AUTH-MIGRATION.md` | Cookie auth, SameSite, CSRF, identity endpoints |
 | `auth/IMPERSONATION.md` | SuperAdmin assuming a tenant user's identity; cookie-claim session lifecycle |
 | `auth/CONCURRENT-SESSION-LIMIT.md` | Session version, last-login-wins eviction |

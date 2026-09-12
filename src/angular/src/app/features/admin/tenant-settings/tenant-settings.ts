@@ -1,4 +1,12 @@
-import { Component, computed, inject, signal, type WritableSignal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  LOCALE_ID,
+  signal,
+  type WritableSignal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type {
   DisplayCurrency,
@@ -10,8 +18,9 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { CURRENCY_OPTIONS } from '@shared/money';
-import { FlagSelect, PageHeader } from '@shared/ui';
+import { Explain, FlagSelect, PageHeader } from '@shared/ui';
 import { Card } from 'primeng/card';
+import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
@@ -19,7 +28,17 @@ import { lastValueFrom, type Observable } from 'rxjs';
 
 @Component({
   selector: 'app-tenant-settings',
-  imports: [PageHeader, FormsModule, Card, Message, Select, FlagSelect, ToggleSwitch],
+  imports: [
+    PageHeader,
+    FormsModule,
+    Card,
+    Message,
+    Select,
+    FlagSelect,
+    ToggleSwitch,
+    InputNumber,
+    Explain,
+  ],
   templateUrl: './tenant-settings.html',
 })
 export class TenantSettings {
@@ -27,6 +46,7 @@ export class TenantSettings {
   private readonly lookupData = inject(LookupData);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
+  protected readonly locale = inject(LOCALE_ID);
 
   readonly pendingCurrency = signal<DisplayCurrency | null>(null);
   readonly savingPublicProducts = signal(false);
@@ -78,6 +98,33 @@ export class TenantSettings {
       applied: { vaultTransferApprovalMode: mode },
       previous: { vaultTransferApprovalMode: previous },
       call: () => this.settingsClient.updateVaultTransferApproval({ mode }),
+    });
+  }
+
+  /**
+   * How far outside the shop's own figure staff may close a deal.
+   *
+   * <p>A draft rather than a direct bind: `p-inputnumber` writes on every keystroke, and each digit
+   * on the way to "10" would be a rule the shop briefly had and a request the server briefly took.
+   * Re-seeded whenever the saved value changes, so a rejected save shows what the shop actually has
+   * rather than what was typed at it.</p>
+   */
+  protected readonly latitudeDraft = linkedSignal(() => this.settings()?.sellerLatitudePercent ?? 0);
+
+  protected readonly savingLatitude = signal(false);
+
+  /** Commits the typed figure, if it is a different figure. */
+  async onLatitudeCommit(): Promise<void> {
+    const previous = this.settings()?.sellerLatitudePercent ?? 0;
+    const percent = this.latitudeDraft() ?? 0;
+
+    // Blur fires on every tab-through, including the ones that changed nothing.
+    if (percent === previous) return;
+
+    await this.saveSetting(this.savingLatitude, 'latitude', {
+      applied: { sellerLatitudePercent: percent },
+      previous: { sellerLatitudePercent: previous },
+      call: () => this.settingsClient.updateSellerLatitude({ percent }),
     });
   }
 

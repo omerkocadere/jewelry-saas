@@ -17,7 +17,7 @@ import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { LabeledOption } from '@shared/types';
-import { EmptyState, FilterPanel, LoadError, PageHeader, UserName } from '@shared/ui';
+import { EmptyState, FilterPanel, GuideDrawer, LoadError, PageHeader, UserName } from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
@@ -39,12 +39,13 @@ import { Tooltip } from 'primeng/tooltip';
     DecimalPipe,
     EmptyState,
     FilterPanel,
+    GuideDrawer,
     LoadError,
     MessageModule,
     PageHeader,
     RouterLink,
-    SelectModule,
     SIGNAL_FORM,
+    SelectModule,
     TableModule,
     TableStateDirective,
     TagModule,

@@ -1,4 +1,6 @@
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Sales.Common;
 
@@ -13,7 +15,7 @@ namespace KuyumSmart.Application.Sales.Common;
 /// </remarks>
 internal sealed record TenderBankRow(
     TenderKind TenderKind,
-    int? BankAccountId,
+    int? SettlementVaultId,
     int LineCount,
     decimal Amount,
     decimal Charged,
@@ -51,10 +53,11 @@ internal static class TenderBreakdown
         // WithDeleted, as on the fiş: an account closed since the money arrived must still name itself,
         // or a period that reconciled last week reads as landing nowhere today.
         return await context
-            .BankAccounts.AsNoTracking()
+            .Vaults.AsNoTracking()
             .WithDeleted()
-            .Where(a => ids.Contains(a.Id))
-            .ToDictionaryAsync(a => a.Id, a => a.Name, cancellationToken);
+            .OfAnyKind()
+            .Where(v => ids.Contains(v.Id))
+            .ToDictionaryAsync(v => v.Id, v => v.Name, cancellationToken);
     }
 
     /// <summary>Folds the groups back to one row per instrument, biggest first.</summary>
@@ -79,13 +82,13 @@ internal static class TenderBreakdown
                     g.Sum(r => r.Net),
                     // Only where the money lands at a bank. Cash would otherwise carry one nameless
                     // row repeating the total it already sits under.
-                    g.Key.RequiresBankAccount()
+                    g.Key.SettlesAtABank()
                         ?
                         [
                             .. g.OrderByDescending(r => r.Amount)
                                 .Select(r => new TenderBankTotalDto(
-                                    r.BankAccountId,
-                                    r.BankAccountId is { } id ? bankNames.GetValueOrDefault(id) : null,
+                                    r.SettlementVaultId,
+                                    r.SettlementVaultId is { } id ? bankNames.GetValueOrDefault(id) : null,
                                     r.LineCount,
                                     r.Amount,
                                     r.Charged,

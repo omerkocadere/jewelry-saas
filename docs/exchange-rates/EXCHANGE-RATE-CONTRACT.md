@@ -140,6 +140,12 @@ tezgâha sıfır fiyatlı çeyrek düşürür ve bakmayan satıcı onu o fiyatta
 başına köken belirsizliği yaratmaz; sadece adı taşır. `eds`'in tabloda satır üretmeye devam etmesi
 sorun değil — hiçbir `CurrencyCode` onu okumadığı sürece.
 
+**`Provider` yazılır ve değer sırası öncelik sırasıdır.** Birincil besleme `1`. Uygulama önce `1`'i
+okur; kullanılamazsa bir sonrakine düşer. İkinci bir besleme eklenirse `2` yazar — enum üyesi bilerek
+adsız (`Secondary`), çünkü ikinci beslemenin olup olmadığı kuruluma ait bir olgu. `2`'ye hiç
+yazılmayan bir kurulumda uygulama o slotu hiç raporlamaz; boş göstermez. Sütun sayıyı saklıyor, adı
+değil: üye adları koda ait, sayılar bu sözleşmeye.
+
 **Fiyat değişmediyse yeni satır atılmayabilir**; mevcut en yeni satırın tarihleri tazelenir. Şart
 değil, ama mevcut tempoda ayda ~155 bin satır birikiyor.
 
@@ -173,8 +179,8 @@ yok; taslak adlar eşlemeye girmiyor, süpürme onları siliyor.
 
 Kolon **adı** saklıyor, sayıyı değil. Yazıcı eski adı yazmaya devam ettiği sürece o satırlar
 okunmayacak; altın bayatlar ve satıcı fiyatı elle yazar. Uygulama **çökmez** — tanımadığı kodları
-SQL'de eleyip geçiyor (`ExchangeRateService.BuildSnapshotAsync`). Bu koruma yeni: öncesinde tek bir
-bilinmeyen kod bütün kur okumasını 500'e düşürüyordu, altını değil gümüşü, doları, sarrafiyeyi de.
+SQL'de eleyip geçiyor (`RateStore`). Bu koruma yeni: öncesinde tek bir bilinmeyen kod bütün kur
+okumasını 500'e düşürüyordu, altını değil gümüşü, doları, sarrafiyeyi de.
 
 Migration'ın `ExchangeRates` üzerinde ürettiği ifadeler:
 
@@ -194,8 +200,8 @@ bir pencere boyunca temelsiz bırakır.
 
 ## Aynı enum'un ikinci tablosu: `GoldCoins.RateSymbol`
 
-`ExchangeRates.CurrencyCode` tanımadığı değerleri **sessizce eleyip geçiyor** — `BuildSnapshotAsync`
-sorguyu bilinen adlara filtreliyor, çünkü tek bir bilinmeyen kod bütün kur okumasını (altını değil,
+`ExchangeRates.CurrencyCode` tanımadığı değerleri **sessizce eleyip geçiyor** — `RateStore` sorguyu
+bilinen adlara filtreliyor, çünkü tek bir bilinmeyen kod bütün kur okumasını (altını değil,
 gümüşü, doları, sarrafiyeyi de) aynı anda düşürüyordu.
 
 `GoldCoins.RateSymbol` (aynı `CurrencyCode?` enum'u, ayrı tablo) böyle bir filtreye sahip değil ve

@@ -89,11 +89,13 @@
               [locale]="locale"
               inputId="transferQuantity"
               [formField]="transferForm.quantity"
-              mode="decimal"
-              [minFractionDigits]="quantityFractionDigits()"
-              [maxFractionDigits]="quantityFractionDigits()"
+              [mode]="quantityInput.mode()"
+              [currency]="quantityInput.currency() ?? 'TRY'"
+              currencyDisplay="narrowSymbol"
+              [minFractionDigits]="quantityInput.fractionDigits()"
+              [maxFractionDigits]="quantityInput.fractionDigits()"
               [min]="0"
-              [suffix]="' ' + quantityLabel()"
+              [suffix]="quantityInput.suffix()"
               fluid
             />
             <label for="transferQuantity">{{ t('vault.quantity') }}</label>

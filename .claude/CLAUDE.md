@@ -139,9 +139,23 @@ dotnet ef database update  --project src/backend/Infrastructure --startup-projec
 keys use `__`, e.g. `ConnectionStrings__ProdConnection`.
 
 **Browser-test login** → read the credentials from the env (`.claude/settings.local.json`,
-git-ignored) when a test needs a session — don't ask, never commit the values.
-`KUYUMSMART_TEST_EMAIL` / `_PASSWORD` is a TenantAdmin on one tenant;
-`KUYUMSMART_SUPERADMIN_EMAIL` / `_PASSWORD` reaches the `/platform` screens and impersonation.
+git-ignored) when a test needs a session — don't ask, never commit the values. **One tenant, one
+password, three roles**, so anything role-dependent is testable without asking:
+
+| Env key | Role | Reaches |
+| --- | --- | --- |
+| `KUYUMSMART_TENANTADMIN_EMAIL` | `TenantAdmin` | everything in the tenant, incl. cost, profit and Kasa Pozisyonu |
+| `KUYUMSMART_STOCKOFFICER_EMAIL` | `StockOfficer` | store-scoped stock and transfers; no cost, no profit |
+| `KUYUMSMART_STORESTAFF_EMAIL` | `StoreStaff` | the counter only; no cost, no profit, only its own vaults |
+| `KUYUMSMART_SUPERADMIN_EMAIL` / `_PASSWORD` | `SuperAdmin` | `/platform` screens and impersonation |
+
+The three tenant accounts share `KUYUMSMART_SHARED_PASSWORD`; SuperAdmin keeps its own.
+
+> **Anything withheld by role is verified against the API, never the screen.** Hiding a column in a
+> template is an honest UI and never a boundary — the payload is one fetch away in any browser. Log in
+> as `StoreStaff` and read the endpoint. A redaction is only real if what it hides cannot be
+> reconstructed from what it leaves: `workmanship` plus a purity and a weight *is* the cost.
+
 Tenant-isolation tests still need a second *tenant* account — a SuperAdmin does not stand in for one.
 
 **Prod** → `app.kuyumsmart.com.tr`, self-hosted Windows server behind **IIS** (in-process, so

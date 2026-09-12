@@ -12,7 +12,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import type { BankAccountDto, SaveBankAccountCommand } from '../models';
+import type { BankAccountBalanceDto, BankAccountDto, SaveBankAccountCommand } from '../models';
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
@@ -119,6 +119,40 @@ export class BankAccountsService {
     }
 
     return this.http.post<TData>(`/api/BankAccounts`, saveBankAccountCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * @summary Every bank account with what stands in it
+   */
+  getBankAccountBalances<TData = BankAccountBalanceDto[]>(
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getBankAccountBalances<TData = BankAccountBalanceDto[]>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getBankAccountBalances<TData = BankAccountBalanceDto[]>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getBankAccountBalances<TData = BankAccountBalanceDto[]>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/BankAccounts/balances`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/BankAccounts/balances`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/BankAccounts/balances`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

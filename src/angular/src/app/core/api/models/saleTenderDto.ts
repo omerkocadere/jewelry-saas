@@ -20,6 +20,14 @@ export interface SaleTenderDto {
   netAmount: number;
   pureGoldGrams: number;
   /** @nullable */
+  standardAmount: number | null;
+  /** @nullable */
+  standardPureGoldGrams: number | null;
+  /** @nullable */
+  pureGoldValue: number | null;
+  /** @nullable */
+  profitPureGoldGrams: number | null;
+  /** @nullable */
   rateUsed: number | null;
   /** @nullable */
   instalments: number | null;
@@ -27,7 +35,7 @@ export interface SaleTenderDto {
   commissionRate: number | null;
   commissionBearer: null | CommissionBearer;
   /** @nullable */
-  bankAccountId: number | null;
+  settlementVaultId: number | null;
   /** @nullable */
   bankAccountName: string | null;
   /** @nullable */

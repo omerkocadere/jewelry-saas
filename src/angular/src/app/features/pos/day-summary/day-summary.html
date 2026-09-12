@@ -1,0 +1,122 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('daySummary.title')" [subtitle]="t('daySummary.subtitle')">
+    <ng-template #actions>
+      <app-guide-drawer key="daySummary.guide" [sections]="guideSections()" />
+    </ng-template>
+  </app-page-header>
+
+  <!--
+    375 px: the period buttons on their own row, then the drawer, then the two dates when they are
+    needed at all. Everything full-width and reachable with a thumb; from `sm:` the rest share a row.
+    One filter drives every panel below — money, goods and earnings alike.
+  -->
+  <form [formRoot]="filterForm" class="flex flex-col gap-3">
+    <p-selectbutton
+      [formField]="filterForm.period"
+      [options]="periods()"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      [attr.aria-label]="t('datePreset.label')"
+    />
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <!-- No float label: the empty state means something here — "Tüm kasalar" — and a floating
+           label would sit on top of the placeholder that says so. The date pickers keep theirs,
+           where an empty field means nothing at all. -->
+      <p-select
+        inputId="summaryVault"
+        [formField]="filterForm.vaultId"
+        [options]="vaultOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [showClear]="true"
+        [ariaLabel]="t('currentAccount.vault')"
+        [placeholder]="t('salesSummary.allVaults')"
+        styleClass="w-full"
+      />
+
+      @if (isCustom()) {
+        <!-- `fluid`, not `styleClass="w-full"`: with `showIcon` the picker is an input group, and a
+             width class on the host leaves the input inside it at its own intrinsic size — the two
+             dates sat two-thirds of the way across their columns with a hand's width of dead space
+             between them. Every other date filter in the app already says `fluid`.
+
+             `selectOtherMonths`: PrimeNG draws the neighbouring month’s days and, by default,
+             leaves them dead. Opened on the first of a month, the calendar’s very first cell is
+             yesterday — the jeweler presses the day they can see, nothing happens, and nothing on
+             screen says why. -->
+        <p-floatlabel variant="on">
+          <p-datepicker
+            inputId="summaryFrom"
+            [formField]="filterForm.from"
+            dateFormat="dd.mm.yy"
+            [showIcon]="true"
+            [selectOtherMonths]="true"
+            fluid
+          />
+          <label for="summaryFrom">{{ t('sale.from') }}</label>
+        </p-floatlabel>
+
+        <p-floatlabel variant="on">
+          <p-datepicker
+            inputId="summaryTo"
+            [formField]="filterForm.to"
+            dateFormat="dd.mm.yy"
+            [showIcon]="true"
+            [selectOtherMonths]="true"
+            fluid
+          />
+          <label for="summaryTo">{{ t('sale.to') }}</label>
+        </p-floatlabel>
+      }
+    </div>
+  </form>
+
+  <!-- ═══ What crossed the counter ═══════════════════════════════════════
+       Empty, failed and still loading are three states, never two: gated on the value rather than on
+       a count, so the screen never paints itself in full and then swaps to a refusal. -->
+
+  @if (flowError()) {
+    <app-load-error [message]="t('salesSummary.loadError')" (retry)="reload()" />
+  } @else if (flowLoading() && !flow()) {
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <p-skeleton height="16rem" />
+      <p-skeleton height="16rem" />
+    </div>
+  } @else if (isEmptyPeriod()) {
+    <app-empty-state framed [title]="t('daySummary.emptyTitle')" [message]="t('daySummary.empty')" />
+  } @else if (flow(); as flow) {
+    <!-- One column on a phone, two from lg. Money and goods are the same question asked of two
+         different substances, so they sit side by side rather than one under the other. -->
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <app-money-flow [money]="flow.money" [currency]="flow.currency" />
+      <app-goods-flow [goods]="flow.goods" [currency]="flow.currency" />
+    </div>
+
+    <!-- The honest remainder: every figure above covers one currency, and a period that also rang up
+         in another must say so rather than silently thinning. -->
+    @if (flow.otherCurrencyDocumentCount > 0) {
+      <p class="text-muted-color text-sm">
+        <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>
+        {{ t('salesSummary.otherCurrencyNote', { count: flow.otherCurrencyDocumentCount }) }}
+      </p>
+    }
+  }
+
+  <!-- ═══ What the period earned ═════════════════════════════════════════
+       Admin only, and it never enters the DOM for anyone else — the resource above does not even
+       ask. The endpoint's policy is the boundary; this is only what makes the screen honest.
+
+       Gone entirely on a period with no fiş, rather than four tiles of 0,000 HAS under three empty
+       rankings: the panel above has already said there is nothing here, and a screenful of noughts
+       arguing with it reads as a broken request. -->
+  @if (isAdmin() && !isEmptyPeriod()) {
+    <app-earnings-panel
+      [report]="profit()"
+      [stores]="stores()"
+      [failed]="profitError()"
+      (retry)="reload()"
+    />
+  }
+</div>

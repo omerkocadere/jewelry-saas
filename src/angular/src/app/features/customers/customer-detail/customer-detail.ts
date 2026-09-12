@@ -1,16 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { CustomersService } from '@core/api/customers/customers.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { balanceToneClass, GramPipe, SettlementPipe } from '@shared/money';
+import { balanceToneClass, FineGramPipe, SettlementPipe } from '@shared/money';
 import { PhonePipe } from '@shared/phone';
-import { LoadError, StatCard, StatIcon, whatsappUrl } from '@shared/ui';
+import { LoadError, PageHeader, StatCard, StatIcon, whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Skeleton } from 'primeng/skeleton';
@@ -38,6 +38,7 @@ type DetailTab = 'notes' | 'entries' | 'crm';
 @Component({
   selector: 'app-customer-detail',
   imports: [
+    PageHeader,
     ButtonDirective,
     Card,
     CollectionDialog,
@@ -46,10 +47,9 @@ type DetailTab = 'notes' | 'entries' | 'crm';
     CustomerFormDialog,
     CustomerNotes,
     DatePipe,
-    GramPipe,
+    FineGramPipe,
     LoadError,
     PhonePipe,
-    RouterLink,
     SettlementPipe,
     Skeleton,
     StatCard,

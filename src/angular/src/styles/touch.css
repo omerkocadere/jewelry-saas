@@ -74,11 +74,19 @@
      * it is on the one surface a jeweler opens on every screen: below 1024px this panel is the
      * whole navigation, full-width over the page, with 23 rows stacked in it.
      *
-     * Only the height. The 3rem icon rail sizes its rows from `menu.button.icon.only.width`
-     * instead, and it exists only above 1024px, so nothing here can squeeze it.
+     * The label and glyph step up with the row, to the same 16px the fields and popup rows above
+     * already use — a 44px row carrying 15px text reads as a stretched desktop row rather than a
+     * touch one. The icon token only reaches a `pi` glyph because the sidebar preset routes it
+     * there (`kuyum-preset.ts`); without that this would need a selector of its own.
+     *
+     * The 3rem icon rail sizes its rows from `menu.button.icon.only.width` instead, and exists only
+     * above 1024px, so nothing here can squeeze it.
      */
     --p-sidebar-menu-button-height: 2.75rem;
     --p-sidebar-menu-sub-button-height: 2.75rem;
+    --p-sidebar-menu-button-font-size: 1rem;
+    --p-sidebar-menu-sub-button-font-size: 1rem;
+    --p-sidebar-menu-button-icon-size: 1.25rem;
 
     /* These carry literals instead of the shared padding, so each has to be said out loud. */
     --p-button-sm-icon-only-width: 2.75rem;

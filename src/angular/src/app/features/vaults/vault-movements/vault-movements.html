@@ -1,66 +1,451 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header
     [title]="vault()?.name ?? t('vault.movements')"
-    [subtitle]="vault() ? vault()!.storeName + ' · ' + t('vault.movements') : ''"
-  />
+    [subtitle]="subtitle()"
+    [backTo]="backTo()"
+    preferHistory
+  >
+    <ng-template #actions>
+      <app-guide-drawer
+        key="vaultMovements.guide"
+        [sections]="['filter', 'running', 'link', 'types', 'fromDocument', 'cost']"
+      />
+    </ng-template>
+  </app-page-header>
+
+  <!--
+    Collapsed into the panel rather than laid out bare: four controls in a row at 375 px is the
+    filter row whose last control nobody reaches. The panel brings the active-filter badge, the
+    record count and the clear button with it.
+  -->
+  <app-filter-panel>
+    <form [formRoot]="filterForm" class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <!-- No placeholder on this one. `variant="on"` prints the label inside the field until
+           something is chosen, and a placeholder prints in the same place — "Tüm kıymetler" and
+           "Kıymet" were rendering on top of each other as an unreadable smear. The other three
+           controls here never carried one. -->
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="movementAsset"
+          [formField]="filterForm.assetKey"
+          [options]="assetOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="true"
+          fluid
+        />
+        <label for="movementAsset">{{ t('vaultMovements.filter.asset') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="movementType"
+          [formField]="filterForm.movementType"
+          [options]="typeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="true"
+          fluid
+        />
+        <label for="movementType">{{ t('vault.movementTypeLabel') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on">
+        <p-datepicker
+          inputId="movementFrom"
+          [formField]="filterForm.from"
+          dateFormat="dd.mm.yy"
+          [showIcon]="true"
+          [selectOtherMonths]="true"
+          fluid
+        />
+        <label for="movementFrom">{{ t('sale.from') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on">
+        <p-datepicker
+          inputId="movementTo"
+          [formField]="filterForm.to"
+          dateFormat="dd.mm.yy"
+          [showIcon]="true"
+          [selectOtherMonths]="true"
+          fluid
+        />
+        <label for="movementTo">{{ t('sale.to') }}</label>
+      </p-floatlabel>
+    </form>
+  </app-filter-panel>
+
+  <!-- What the drawer holds of the picked valuable, in the same shape the drawer card draws it, so
+       the two screens cannot print one figure two ways. -->
+  @if (balanceStrip(); as held) {
+    <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
+      <span class="text-muted-color min-w-0 truncate text-sm">
+        {{ held.label }} — {{ t('vaultMovements.balanceNow')
+        }}<app-explain key="vaultMovements.help.balanceNow" />
+      </span>
+      <span class="shrink-0 text-xl font-semibold tabular-nums">
+        {{ held.quantity }}
+      </span>
+    </div>
+  }
+
+  <!-- Why the running balance is not on screen. Never both reasons at once — see `balanceNote`. -->
+  @if (balanceNote(); as note) {
+    <p class="text-muted-color text-sm">
+      <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>
+      {{ note }}
+    </p>
+  }
 
   @if (movements.status() === 'error') {
-    <app-load-error [message]="t('vault.loadError')" (retry)="movements.reload()" />
+    <app-load-error [message]="t('vault.loadError')" (retry)="movements.refresh()" />
   }
 
-  <!-- One list on every screen size. A drawer's history is a stream of unlike things — pieces,
-       grams, lira — and a table of it would need a column per unit with one number in each. -->
-  <ul class="flex flex-col gap-2">
-    @for (movement of movements.accumulatedItems(); track movement.id) {
-      <li class="bg-content border-surface rounded-border flex flex-col gap-1 border p-3">
-        <div class="flex items-start justify-between gap-2">
-          <span class="flex min-w-0 items-center gap-2">
-            <i
-              class="pi {{ icon(movement.asset.kind) }} text-muted-color shrink-0"
-              aria-hidden="true"
-            ></i>
-            <span class="truncate font-medium">{{ namer.label(movement.asset) }}</span>
-          </span>
+  @if (nav.isMobile()) {
+    <!-- ══ Phone: days of rows ═══════════════════════════════════════════════
+         The date is a heading, not a field: it used to sit mid-sentence on every row, so twenty-six
+         movements printed it twenty-six times and "what happened on the 7th" meant reading all of
+         them. Sticky, so the day a reader is inside stays named while they scroll it.
 
-          <span
-            class="shrink-0 font-semibold tabular-nums"
-            [class]="quantityClass(movement.quantity)"
+         Two lines a row, and a third only when there is something to say. Time and valuable over
+         what moved; underneath, why it moved and where it came from, against what was left. -->
+    <div class="flex flex-col gap-4">
+      @for (day of days(); track day.key) {
+        <section class="flex flex-col">
+          <h2
+            class="bg-page border-surface text-muted-color sticky top-0 z-10 border-b px-1 pt-3 pb-2 text-sm font-semibold"
           >
-            {{ signedQuantity(movement) }}
-          </span>
-        </div>
+            {{ day.occurredAt | date: 'd MMMM y, EEEE' }}
+          </h2>
 
-        <div class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span>{{ t('vault.movementType.' + movement.movementType) }}</span>
-          <span aria-hidden="true">·</span>
-          <span>{{ movement.occurredAt | date: 'dd.MM HH:mm' }}</span>
-          @if (movement.actorFullName) {
-            <span aria-hidden="true">·</span>
-            <span class="truncate">{{ movement.actorFullName }}</span>
-          }
-        </div>
+          <ul class="flex flex-col">
+            @for (row of day.rows; track row.id) {
+              <li class="border-surface flex flex-col gap-0.5 border-b py-2 last:border-b-0">
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="flex min-w-0 items-baseline gap-2">
+                    <time class="text-muted-color shrink-0 text-xs tabular-nums">
+                      {{ row.occurredAt | date: 'HH:mm' }}
+                    </time>
+                    <i class="pi {{ row.icon }} text-muted-color shrink-0" aria-hidden="true"></i>
+                    <span class="truncate text-sm font-medium">{{ row.label }}</span>
+                  </span>
 
-        @if (movement.description) {
-          <p class="text-muted-color text-sm">{{ movement.description }}</p>
-        }
-      </li>
+                  <span
+                    class="shrink-0 text-sm font-semibold tabular-nums"
+                    [class]="row.quantityTone"
+                  >
+                    {{ row.quantity }}
+                  </span>
+                </div>
+
+                <!-- Indented to the time column above, so the eye reads one movement as one block. -->
+                <div class="flex items-baseline justify-between gap-2 pl-11">
+                  <span class="text-muted-color flex min-w-0 items-baseline gap-2 text-xs">
+                    <!-- Colour only where the type means something unusual happened — a cancellation
+                         or a count that disagreed with the book. See `causeSeverity`. -->
+                    <span
+                      class="truncate"
+                      [class.text-accent-error]="row.causeSeverity === 'danger'"
+                      [class.text-accent-warn]="row.causeSeverity === 'warn'"
+                      [class.font-medium]="row.causeSeverity !== 'secondary'"
+                    >
+                      {{ row.cause }}
+                    </span>
+
+                    <!-- A real anchor rather than a button: it is a destination, so it keeps
+                         middle-click and its own context menu. Hand-typed and count rows carry
+                         none — their cause already says where they came from. -->
+                    @if (row.link; as link) {
+                      <a [routerLink]="link.route" class="text-primary truncate">{{
+                        link.label
+                      }}</a>
+                    }
+                  </span>
+
+                  <span class="flex shrink-0 items-baseline gap-1">
+                    @if (row.balanceAfter; as left) {
+                      <span class="text-muted-color text-xs tabular-nums">
+                        {{ t('vaultMovements.balanceAfter') }} {{ left }}
+                      </span>
+                    }
+
+                    <!-- Outside the anchor above rather than wrapping the row: a row that was one
+                         big button with a link inside it is nested interactive content, which a
+                         keyboard cannot reach and a screen reader reads twice. -->
+                    <button
+                      type="button"
+                      class="text-muted-color -my-1 -mr-1 flex h-8 w-8 items-center justify-center"
+                      [attr.aria-expanded]="isRowOpen(row.id)"
+                      [attr.aria-label]="t('vaultMovements.rowDetails')"
+                      (click)="toggleRow(row.id)"
+                    >
+                      <i
+                        class="pi text-xs"
+                        [class.pi-chevron-down]="!isRowOpen(row.id)"
+                        [class.pi-chevron-up]="isRowOpen(row.id)"
+                        aria-hidden="true"
+                      ></i>
+                    </button>
+                  </span>
+                </div>
+
+                <!-- The gain, while the row is shut and the gap is worth a line. A cash tender at the
+                     market rate earns exactly nothing, and printing "0,000 Has" under every one of
+                     them is what a reader has to look past to find the row that earned something —
+                     open the row and it is there with its working. -->
+                @if (!isRowOpen(row.id) && row.ledger?.isMaterial) {
+                  <p class="text-muted-color pl-11 text-xs tabular-nums">
+                    {{ t('vaultMovements.profit') }}
+                    <span class="font-medium" [class]="row.ledger!.profitTone">
+                      {{ row.ledger!.profit | fineGram: true }} {{ t('sale.hasShort') }}
+                    </span>
+                  </p>
+                }
+
+                @if (row.description; as description) {
+                  <p class="text-muted-color pl-11 text-xs">{{ description }}</p>
+                }
+
+                <!-- Everything the desk keeps in a column. Folded rather than dropped: a movement
+                     carrying all of it is six lines, and twenty-six of those was the wall. -->
+                @if (isRowOpen(row.id)) {
+                  <dl
+                    class="bg-emphasis rounded-border text-color mt-1 ml-11 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-3 py-2 text-xs"
+                  >
+                    @if (row.ledger?.costText; as costText) {
+                      <dt class="text-muted-color">{{ t('vaultMovements.cost') }}</dt>
+                      <dd class="text-color text-right tabular-nums">{{ costText }}</dd>
+                    }
+
+                    @if (row.ledger?.valueText; as valueText) {
+                      <dt class="text-muted-color">{{ t('vaultMovements.value') }}</dt>
+                      <dd class="text-color text-right tabular-nums">{{ valueText }}</dd>
+                    }
+
+                    @if (row.ledger?.profitText; as profitText) {
+                      <dt class="text-muted-color">{{ t('vaultMovements.profit') }}</dt>
+                      <dd
+                        class="text-right font-medium tabular-nums"
+                        [class]="row.ledger!.profitTone"
+                      >
+                        {{ profitText }}
+                      </dd>
+                    }
+
+                    @if (row.actor; as actor) {
+                      <dt class="text-muted-color">{{ t('vaultMovements.columnActor') }}</dt>
+                      <dd class="text-color text-right">{{ actor }}</dd>
+                    }
+                  </dl>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+
+    @if (movements.isEmpty()) {
+      <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t('vault.noMovements')" />
     }
-  </ul>
 
-  @if (movements.status() !== 'loading' && !movements.accumulatedItems().length) {
-    <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t('vault.noMovements')" />
-  }
+    @if (movements.hasMore()) {
+      <div
+        appInfiniteScroll
+        [disabled]="movements.status() === 'loading'"
+        (scrolled)="movements.loadMore()"
+        aria-hidden="true"
+      ></div>
+    }
+    <app-infinite-scroll-footer
+      [state]="movements"
+      [endOfResultsLabel]="t('vault.allMovementsShown')"
+    />
+  } @else {
+    <!-- ══ Desk: the ledger, in columns ══════════════════════════════════════
+         Four columns cannot be turned off — time, valuable, quantity, balance. They are the ledger
+         itself, and a picker that could empty them would leave a table that answers nothing.
 
-  @if (movements.hasMore()) {
-    <div
-      appInfiniteScroll
-      [disabled]="movements.status() === 'loading'"
-      (scrolled)="movements.loadMore()"
-      aria-hidden="true"
-    ></div>
+         No column is sortable, deliberately: the running balance is computed down the server's own
+         order, so a header that re-ordered the rows would leave every "Kalan" describing a sequence
+         that is no longer on screen. -->
+    <p-card>
+      <div class="mb-3 flex justify-end">
+        <!-- MultiSelect, not Select: the toggle-all checkbox and the fixed label are its own, and
+             hand-drawing them on a Select is what put a header template and a selectAllColumns() on
+             two screens. maxSelectedLabels=0 is what keeps this reading as a column picker rather
+             than as a joined list of the columns already on. -->
+        @let columnToggle = t('vaultMovements.columnToggle');
+        <p-multiselect
+          [ngModel]="selectedColumnKeys()"
+          (ngModelChange)="onColumnSelectionChange($event)"
+          [options]="columnOptions()"
+          optionLabel="label"
+          optionValue="key"
+          [maxSelectedLabels]="0"
+          [selectedItemsLabel]="columnToggle"
+          [placeholder]="columnToggle"
+          [ariaLabel]="columnToggle"
+          [style]="{ 'min-width': '180px' }"
+        />
+      </div>
+
+      <p-table
+        [appTableState]="movements"
+        [value]="rows()"
+        [lazy]="true"
+        [paginator]="true"
+        [(first)]="movements.first"
+        [(rows)]="movements.pageSize"
+        [rowsPerPageOptions]="[25, 50, 100]"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('common.pageReport')"
+        [totalRecords]="movements.totalCount()"
+        [loading]="movements.status() === 'loading'"
+        [rowHover]="true"
+        size="small"
+        showGridlines
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col" class="whitespace-nowrap">{{ t('vaultMovements.columnTime') }}</th>
+            <th scope="col">{{ t('vaultMovements.filter.asset') }}</th>
+            @if (isColVisible('cause')) {
+              <th scope="col">{{ t('vault.movementTypeLabel') }}</th>
+            }
+            @if (isColVisible('source')) {
+              <th scope="col">{{ t('vaultMovements.columnSource') }}</th>
+            }
+            @if (isColVisible('actor')) {
+              <th scope="col">{{ t('vaultMovements.columnActor') }}</th>
+            }
+            @if (isColVisible('description')) {
+              <th scope="col">{{ t('vault.description') }}</th>
+            }
+            <th scope="col" class="text-right whitespace-nowrap">
+              {{ t('vaultMovements.columnQuantity') }}
+            </th>
+            <th scope="col" class="text-right whitespace-nowrap">
+              {{ t('vaultMovements.balanceAfter') }}
+            </th>
+            @if (isColVisible('cost')) {
+              <th scope="col" class="text-right whitespace-nowrap">
+                {{ t('vaultMovements.cost') }}
+              </th>
+            }
+            @if (isColVisible('value')) {
+              <th scope="col" class="text-right whitespace-nowrap">
+                {{ t('vaultMovements.value') }}
+              </th>
+            }
+            @if (isColVisible('profit')) {
+              <th scope="col" class="text-right whitespace-nowrap">
+                {{ t('vaultMovements.profit') }}
+              </th>
+            }
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-row>
+          <tr>
+            <!-- Date over time: the date is what a reader scans for, the time only separates two
+                 rows of the same fiş. -->
+            <td class="whitespace-nowrap tabular-nums">
+              <span class="block">{{ row.occurredAt | date: 'dd.MM.yy' }}</span>
+              <span class="text-muted-color block text-xs">
+                {{ row.occurredAt | date: 'HH:mm' }}
+              </span>
+            </td>
+
+            <td>
+              <span class="flex min-w-0 items-center gap-2">
+                <i class="pi {{ row.icon }} text-muted-color shrink-0" aria-hidden="true"></i>
+                <span class="truncate">{{ row.label }}</span>
+              </span>
+            </td>
+
+            @if (isColVisible('cause')) {
+              <td class="whitespace-nowrap">
+                <!-- Colour is spent on the two types that mean something unusual happened; the other
+                     eight wear the neutral pill. See `causeSeverity`. -->
+                <p-tag [severity]="row.causeSeverity" [value]="row.cause" />
+              </td>
+            }
+
+            @if (isColVisible('source')) {
+              <td>
+                @if (row.link; as link) {
+                  <a [routerLink]="link.route" class="text-primary hover:underline">
+                    {{ link.label }}
+                  </a>
+                } @else {
+                  <span class="text-muted-color">—</span>
+                }
+              </td>
+            }
+
+            @if (isColVisible('actor')) {
+              <td class="text-muted-color">{{ row.actor ?? '—' }}</td>
+            }
+
+            @if (isColVisible('description')) {
+              <td class="text-muted-color">{{ row.description ?? '—' }}</td>
+            }
+
+            <td class="text-right font-semibold whitespace-nowrap tabular-nums">
+              <span [class]="row.quantityTone">{{ row.quantity }}</span>
+            </td>
+
+            <td class="text-right whitespace-nowrap tabular-nums">
+              {{ row.balanceAfter ?? '—' }}
+            </td>
+
+            @if (isColVisible('cost')) {
+              <td class="text-right whitespace-nowrap tabular-nums">
+                @if (row.ledger?.costText; as costText) {
+                  {{ costText }}
+                } @else {
+                  <span class="text-muted-color">—</span>
+                }
+              </td>
+            }
+
+            @if (isColVisible('value')) {
+              <td class="text-right whitespace-nowrap tabular-nums">
+                @if (row.ledger?.valueText; as valueText) {
+                  {{ valueText }}
+                } @else {
+                  <span class="text-muted-color">—</span>
+                }
+              </td>
+            }
+
+            @if (isColVisible('profit')) {
+              <td class="text-right font-medium whitespace-nowrap tabular-nums">
+                <!-- A real zero is printed. "0,000" says the row broke even; the dash says nothing
+                     could price it, and the two used to look identical here. -->
+                @if (row.ledger?.profitText; as profitText) {
+                  <span [class]="row.ledger!.profitTone">{{ profitText }}</span>
+                } @else {
+                  <span class="text-muted-color">—</span>
+                }
+              </td>
+            }
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <td [attr.colspan]="tableColspan()">
+              <app-empty-state
+                icon="pi pi-arrow-right-arrow-left"
+                [message]="t('vault.noMovements')"
+              />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
   }
-  <app-infinite-scroll-footer
-    [state]="movements"
-    [endOfResultsLabel]="t('vault.allMovementsShown')"
-  />
 </div>

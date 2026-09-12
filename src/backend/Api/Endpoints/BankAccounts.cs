@@ -1,5 +1,6 @@
 using KuyumSmart.Application.BankAccounts.Common;
 using KuyumSmart.Application.BankAccounts.DeleteBankAccount;
+using KuyumSmart.Application.BankAccounts.GetBankAccountBalances;
 using KuyumSmart.Application.BankAccounts.GetBankAccounts;
 using KuyumSmart.Application.BankAccounts.SaveBankAccount;
 
@@ -22,6 +23,12 @@ public sealed class BankAccounts : IEndpointGroup
             .Produces<IReadOnlyList<BankAccountDto>>(StatusCodes.Status200OK);
 
         var admin = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        // Behind the admin policy rather than beside the picker above: naming an account and knowing
+        // what is in it are two questions, and only the second is the owner's alone.
+        admin
+            .MapGet(GetBankAccountBalances, "balances")
+            .Produces<IReadOnlyList<BankAccountBalanceDto>>(StatusCodes.Status200OK);
 
         admin
             .MapPost(SaveBankAccount, string.Empty)
@@ -47,6 +54,13 @@ public sealed class BankAccounts : IEndpointGroup
     private static async Task<IResult> GetBankAccounts(ISender sender)
     {
         var result = await sender.Send(new GetBankAccountsQuery());
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Every bank account with what stands in it")]
+    private static async Task<IResult> GetBankAccountBalances(ISender sender)
+    {
+        var result = await sender.Send(new GetBankAccountBalancesQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

@@ -1,6 +1,10 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('inventory.title')" [subtitle]="t('inventory.subtitle')">
     <ng-template #actions>
+      <app-guide-drawer
+        key="inventory.guide"
+        [sections]="['whatItCompares', 'missing', 'surplus']"
+      />
       <button pButton severity="primary" routerLink="/inventory/qr-scan-start">
         <i class="pi pi-qrcode"></i>
         {{ t('inventory.scan.qr.newScanButton') }}

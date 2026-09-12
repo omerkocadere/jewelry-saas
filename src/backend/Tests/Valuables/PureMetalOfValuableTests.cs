@@ -32,22 +32,25 @@ public class PureMetalOfValuableTests
     }
 
     [Fact]
-    public void ABar_IsWeighedAtItsCertifiedFineness_NotTheHasFigure()
+    public void At24Karat_ABarAndScrapWeighTheSame_AndBothAt995()
     {
-        // 995‰, not 999.9: a certified Turkish gram altın bar (Darphane/GMR/İAR) is stamped 995
-        // milyem, a different number from the "has altın" reference KaratFineness carries for scrap.
-        // GetBarFineness is what keeps this and ValuationService.ValueBullionAsync from disagreeing.
-        Assert.Equal(9.950m, PureMetal.GoldOf(ValuableRef.GoldBar(Karat.Karat24), 10m, Coins));
+        // "24 ayar" is 995 on a Turkish counter whatever shape the metal is in; 999.9 is a refinery
+        // reference nothing trades at here. The two ran apart for a fortnight — bar 995, scrap 999.9
+        // — and that split is what let a drawer and the fiş that filled it disagree about the same ten
+        // grams. Settled 2026-09-02; the equality below is the half that must never come apart again.
+        var bar = PureMetal.GoldOf(ValuableRef.GoldBar(Karat.Karat24), 10m, Coins);
+        var scrap = PureMetal.GoldOf(ValuableRef.ScrapGold(Karat.Karat24), 10m, Coins);
+
+        Assert.Equal(9.950m, bar);
+        Assert.Equal(bar, scrap);
     }
 
     [Fact]
-    public void ScrapAtTheSameKarat_StillBooksTheHasFigure()
+    public void FineSilver_IsStill999_ThoughItsMarkLooksLikeGolds()
     {
-        // The open half of this change (see sorular.md): only the bar side moved to 995. 22K bar and
-        // 22K scrap already share one fineness (916, the jewelry hallmark) because the market's own
-        // AYAR_22 quote is that hallmark — 24K is the one karat where "hurda" and "gram altın" may
-        // turn out to mean two different physical things.
-        Assert.Equal(9.990m, PureMetal.GoldOf(ValuableRef.ScrapGold(Karat.Karat24), 10m, Coins));
+        // Silver999 and Karat24 sit in one enum and read alike; they are four milyem apart. Routing a
+        // silver ingot through the gold rule would shave that off every bar in the drawer.
+        Assert.Equal(9.990m, PureMetal.SilverOf(ValuableRef.SilverBar(Karat.Silver999), 10m));
     }
 
     [Fact]

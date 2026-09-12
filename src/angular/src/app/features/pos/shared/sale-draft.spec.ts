@@ -1,13 +1,18 @@
-import { TenderKind, ValuableKind, type DisplayCurrency, type VaultSummaryDto } from '@core/api/models';
+import {
+  TenderKind,
+  ValuableKind,
+  type DisplayCurrency,
+  type VaultSummaryDto,
+} from '@core/api/models';
 import { signal } from '@angular/core';
+import { kindIcon } from '@shared/valuables/valuable';
 import { describe, expect, it } from 'vitest';
 import {
   cardSettlement,
-  lineTotal,
+  tenderSettles,
   fineGramsOf,
   monthlyInstalmentOf,
-  requiresBankAccount,
-  isPaymentRail,
+  settlesAtABank,
   kindLabelKey,
   round,
   tenderIcon,
@@ -41,7 +46,7 @@ describe('tenderValuableKind', () => {
   it('never leaves a metal tender to fall through to cash', () => {
     // The regression this file exists for. `SilverBar` was added to the enum and a switch's
     // `default` quietly answered "cash" — the dialog asked which currency an ingot was in.
-    const metals = Object.values(TenderKind).filter((k) => !isPaymentRail(k) && k !== 'Cash');
+    const metals = Object.values(TenderKind).filter((k) => !settlesAtABank(k) && k !== 'Cash');
 
     for (const tender of metals) {
       expect(tenderValuableKind(tender)).not.toBe('Cash');
@@ -198,6 +203,7 @@ describe('SaleDraft vault selection', () => {
     id,
     name: `Vault ${id}`,
     code: null,
+    kind: 'Drawer',
     storeId: 1,
     storeName: 'Store',
     isActive: true,
@@ -256,29 +262,30 @@ describe('SaleDraft vault selection', () => {
 describe('SaleDraft editing', () => {
   const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
 
-  const product = (productId: number, unitPrice: number): DraftItem => ({
+  const product = (productId: number, price: number): DraftItem => ({
     productId,
     kind: null,
     currency: null,
     purity: null,
     goldCoinId: null,
     quantity: 1,
-    unitPrice,
+    basis: 'PerUnit',
+    price,
+    labelPrice: price,
     description: null,
     label: `P-${productId}`,
   });
 
-  const cash = (unitPrice: number): DraftTender => ({
+  const cash = (price: number): DraftTender => ({
     tenderKind: 'Cash',
     currency: 'TRY',
     purity: null,
     goldCoinId: null,
     quantity: 1,
-    unitPrice,
-    instalments: null,
-    commissionRate: null,
-    commissionBearer: null,
-    bankAccountId: null,
+    basis: 'PerUnit',
+    price,
+    card: null,
+    settlementVaultId: null,
     bankAccountLabel: null,
     description: null,
     label: 'Nakit',
@@ -295,7 +302,7 @@ describe('SaleDraft editing', () => {
     // Position is the point: appending instead would shuffle the list under the seller's thumb
     // every time they corrected a price.
     expect(basket.items().map((l) => l.productId)).toEqual([1, 2, 3]);
-    expect(basket.items()[1].unitPrice).toBe(250);
+    expect(basket.items()[1].price).toBe(250);
     expect(basket.itemsTotal()).toBe(650);
   });
 
@@ -351,25 +358,26 @@ describe('SaleDraft coalescing', () => {
     purity: null,
     goldCoinId: null,
     quantity: 100,
-    unitPrice: 1,
-    instalments: null,
-    commissionRate: null,
-    commissionBearer: null,
-    bankAccountId: null,
+    basis: 'PerUnit',
+    price: 1,
+    card: null,
+    settlementVaultId: null,
     bankAccountLabel: null,
     description: null,
     label: 'Nakit',
     ...over,
   });
 
-  const product = (productId: number, unitPrice: number): DraftItem => ({
+  const product = (productId: number, price: number): DraftItem => ({
     productId,
     kind: null,
     currency: null,
     purity: null,
     goldCoinId: null,
     quantity: 1,
-    unitPrice,
+    basis: 'PerUnit',
+    price,
+    labelPrice: price,
     description: null,
     label: `P-${productId}`,
   });
@@ -381,7 +389,9 @@ describe('SaleDraft coalescing', () => {
     purity: '22K',
     goldCoinId: null,
     quantity: 10,
-    unitPrice: 4000,
+    basis: 'PerUnit',
+    price: 4000,
+    labelPrice: null,
     description: null,
     label: 'Hurda Altın · 22 Ayar',
     ...over,
@@ -400,7 +410,7 @@ describe('SaleDraft coalescing', () => {
   it('keeps the folded row where the first of them was', () => {
     const basket = draft();
     basket.addTender(tender({ quantity: 772 }));
-    basket.addTender(tender({ tenderKind: 'BankTransfer', quantity: 13, bankAccountId: 4 }));
+    basket.addTender(tender({ tenderKind: 'BankTransfer', quantity: 13, settlementVaultId: 4 }));
     basket.addTender(tender({ quantity: 1 }));
 
     expect(basket.tenders().map((line) => line.tenderKind)).toEqual(['Cash', 'BankTransfer']);
@@ -413,24 +423,39 @@ describe('SaleDraft coalescing', () => {
     // parties depending on which it was.
     const basket = draft();
     basket.addTender(tender({ tenderKind: 'Cash' }));
-    basket.addTender(tender({ tenderKind: 'BankTransfer', bankAccountId: 4 }));
-    basket.addTender(tender({ tenderKind: 'CreditCard', instalments: 1 }));
+    basket.addTender(tender({ tenderKind: 'BankTransfer', settlementVaultId: 4 }));
+    basket.addTender(
+      tender({
+        tenderKind: 'CreditCard',
+        card: { instalments: 1, commissionRate: 0, bearer: 'Store' },
+      }),
+    );
 
     expect(basket.tenders()).toHaveLength(3);
   });
 
   it('keeps two card runs apart when the instalments differ', () => {
     const basket = draft();
-    basket.addTender(tender({ tenderKind: 'CreditCard', instalments: 3 }));
-    basket.addTender(tender({ tenderKind: 'CreditCard', instalments: 6 }));
+    basket.addTender(
+      tender({
+        tenderKind: 'CreditCard',
+        card: { instalments: 3, commissionRate: 0, bearer: 'Store' },
+      }),
+    );
+    basket.addTender(
+      tender({
+        tenderKind: 'CreditCard',
+        card: { instalments: 6, commissionRate: 0, bearer: 'Store' },
+      }),
+    );
 
     expect(basket.tenders()).toHaveLength(2);
   });
 
   it('keeps two havales apart when they landed in different accounts', () => {
     const basket = draft();
-    basket.addTender(tender({ tenderKind: 'BankTransfer', bankAccountId: 4 }));
-    basket.addTender(tender({ tenderKind: 'BankTransfer', bankAccountId: 9 }));
+    basket.addTender(tender({ tenderKind: 'BankTransfer', settlementVaultId: 4 }));
+    basket.addTender(tender({ tenderKind: 'BankTransfer', settlementVaultId: 9 }));
 
     expect(basket.tenders()).toHaveLength(2);
   });
@@ -455,8 +480,8 @@ describe('SaleDraft coalescing', () => {
 
   it('never blends two prices into an average nobody typed', () => {
     const basket = draft();
-    basket.addItem(scrap({ quantity: 10, unitPrice: 4000 }));
-    basket.addItem(scrap({ quantity: 5, unitPrice: 4100 }));
+    basket.addItem(scrap({ quantity: 10, price: 4000 }));
+    basket.addItem(scrap({ quantity: 5, price: 4100 }));
 
     expect(basket.items()).toHaveLength(2);
     expect(basket.itemsTotal()).toBe(60_500);
@@ -514,13 +539,28 @@ describe('cardSettlement', () => {
   it('leaves the charge alone and thins the takings when the shop bears it', () => {
     // The customer is charged the face amount by definition — "mağaza öder" means the shop absorbs
     // the bank's cut, not that it re-collects it.
-    expect(cardSettlement(1000, RATE, 'Store')).toEqual({ charged: 1000, netToStore: 975 });
+    expect(cardSettlement(1000, RATE, 'Store')).toEqual({
+      charged: 1000,
+      netToStore: 975,
+      commission: 25,
+    });
+  });
+
+  it('names the bank cut itself, on either side of the bearer', () => {
+    // The two figures above it imply the gap, and nobody subtracts under a customer's gaze — "why is
+    // 12.242 not 12.467" is the question the box exists to answer, so it answers it.
+    expect(cardSettlement(1000, RATE, 'Store')?.commission).toBe(25);
+
+    // Larger when the customer bears it, and that is not a rounding artefact: the bank takes its cut
+    // of the grossed-up charge, so the fee is a percentage of a bigger number.
+    expect(cardSettlement(1000, RATE, 'Customer')?.commission).toBe(25.64);
   });
 
   it('grosses the charge up and keeps the takings whole when the customer bears it', () => {
     expect(cardSettlement(1000, RATE, 'Customer')).toEqual({
       charged: 1025.64,
       netToStore: 1000,
+      commission: 25.64,
     });
   });
 
@@ -565,7 +605,11 @@ describe('cardSettlement', () => {
   });
 
   it('still answers for a shop-borne 100%, which merely means nothing is left', () => {
-    expect(cardSettlement(1000, 100, 'Store')).toEqual({ charged: 1000, netToStore: 0 });
+    expect(cardSettlement(1000, 100, 'Store')).toEqual({
+      charged: 1000,
+      netToStore: 0,
+      commission: 1000,
+    });
   });
 
   it('rounds both figures the way the backend does', () => {
@@ -575,19 +619,23 @@ describe('cardSettlement', () => {
   });
 });
 
-describe('requiresBankAccount', () => {
+describe('settlesAtABank', () => {
   it('asks a card where it lands, not only a transfer', () => {
-    // Mirrors `TenderKindExtensions.RequiresBankAccount`. A card slip settles into an account, and
+    // Mirrors `TenderKindExtensions.SettlesAtABank`. A card slip settles into an account, and
     // without naming it the counter cannot read that terminal's commission sheet.
-    expect(requiresBankAccount('CreditCard')).toBe(true);
-    expect(requiresBankAccount('BankTransfer')).toBe(true);
+    expect(settlesAtABank('CreditCard')).toBe(true);
+    expect(settlesAtABank('BankTransfer')).toBe(true);
   });
 
-  it('is exactly the complement of moving the drawer', () => {
-    // Money either arrives over the counter or it arrives at a bank. If a tender is ever added that
-    // does neither, this is where it says so.
+  it('gives every bank-settled tender a glyph of its own', () => {
+    // The rule and the glyph are deliberately separate — they used to be one map, which made
+    // `kind in RAIL_ICONS` a second derivation of the rule. This is what keeps them in step now: a
+    // third rail tender added to the rule but given no icon falls through to its substance's and
+    // reads as cash on the basket, next to the two that do not.
     for (const tender of Object.values(TenderKind)) {
-      expect(requiresBankAccount(tender)).toBe(isPaymentRail(tender));
+      if (!settlesAtABank(tender)) continue;
+
+      expect(tenderIcon(tender)).not.toBe(kindIcon(tenderValuableKind(tender)));
     }
   });
 });
@@ -614,9 +662,11 @@ describe('monthlyInstalmentOf', () => {
 /**
  * What a card line settles of the fiş.
  *
- * <p>One rule, both bearers: the seller types what the goods came to, and that is what the fiş closes
- * on. The commission decides what the terminal is charged and what the bank deposits — never what the
- * customer has paid for.</p>
+ * <p><b>One rule, both bearers: the deposit.</b> The seller types the goods price either way; what the
+ * bearer decides is what the terminal is given. Customer-borne it is given more, so the deposit lands
+ * on the typed figure and the fiş closes. Store-borne it is given the typed figure, so the deposit is
+ * short by the cut and the fiş stands open by it — which the counter takes in cash, because adding a
+ * commission to what the cardholder is charged is what 5464/17 forbids.</p>
  *
  * <p>Pinned here because the counter has to agree with `SaleDocumentTender.Take` to the kuruş: the
  * basket total is the number under the seller's thumb all the way through, and a screen that
@@ -629,30 +679,40 @@ describe('what a card tender settles', () => {
     purity: null,
     goldCoinId: null,
     quantity: 1_000,
-    unitPrice: 1,
-    instalments: 1,
-    commissionRate: null,
-    commissionBearer: null,
-    bankAccountId: 7,
+    basis: 'PerUnit',
+    price: 1,
+    card: { instalments: 1, commissionRate: 0, bearer: 'Store' },
+    settlementVaultId: 7,
     bankAccountLabel: 'Garanti',
     description: null,
     label: 'Kart',
     ...over,
   });
 
-  it('closes the fiş at the typed figure whoever bears the fee', () => {
-    // The bearer changes what the slip says and what the bank deposits. It does not change what the
-    // customer paid for, so it cannot change what the sale is settled by. Settling a store-borne card
-    // at 900 used to leave the customer "100 short" for money they had already handed over — and with
-    // no customer on the fiş, the sale could not be completed at all.
-    for (const bearer of ['Store', 'Customer'] as const) {
-      expect(lineTotal(card({ commissionRate: 10, commissionBearer: bearer }))).toBe(1_000);
-    }
+  it('settles a store-borne card at the deposit, leaving the fiş short by the cut', () => {
+    // ₺1.000 of goods, a ₺1.000 slip, ₺900 in the bank — the customer is a hundred lira short and the
+    // document has to say so. Settled at the charge, the shop had handed over a thousand lira of
+    // goods against nine hundred in the bank and every figure read square.
+    expect(
+      tenderSettles(card({ card: { instalments: 1, commissionRate: 10, bearer: 'Store' } })),
+    ).toBe(900);
+  });
+
+  it('settles a customer-borne card whole, because the terminal was given more', () => {
+    expect(
+      tenderSettles(card({ card: { instalments: 1, commissionRate: 10, bearer: 'Customer' } })),
+    ).toBe(1_000);
   });
 
   it('leaves an uncommissioned tender alone', () => {
-    expect(lineTotal(card())).toBe(1_000);
-    expect(lineTotal(card({ commissionRate: 0, commissionBearer: 'Store' }))).toBe(1_000);
+    expect(tenderSettles(card())).toBe(1_000);
+    expect(
+      tenderSettles(card({ card: { instalments: 1, commissionRate: 0, bearer: 'Store' } })),
+    ).toBe(1_000);
+  });
+
+  it('leaves every other instrument alone — they arrive whole', () => {
+    expect(tenderSettles(card({ tenderKind: 'Cash', card: null }))).toBe(1_000);
   });
 
   it('puts the fee where the bearer says, without touching the settled figure', () => {
@@ -667,5 +727,261 @@ describe('what a card tender settles', () => {
     const customer = cardSettlement(settled, 10, 'Customer')!;
     expect(customer.charged).toBe(1_111.11);
     expect(customer.netToStore).toBe(1_000);
+  });
+});
+
+/**
+ * What a fiş may not be: a document that gives and takes the same thing.
+ *
+ * <p>₺1.000 out and ₺1.000 back leaves the drawer exactly where it started and books 0,012 Has of
+ * earnings — the leg going out relieved at the average, the leg coming back lifting that same
+ * average. It reaches the profit report through `SaleDocument.DrawerProfitPureGold`, so a shop could
+ * read a better day out of a transaction that never happened. The server holds the same rule; this
+ * one only spares the seller a refusal after the basket is built.</p>
+ */
+describe('SaleDraft givenAndTaken', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+
+  const gives = (kind: ValuableKind, currency: DisplayCurrency | null = null): DraftItem => ({
+    productId: null,
+    kind,
+    currency,
+    purity: kind === 'ScrapGold' || kind === 'GoldBar' ? '22K' : null,
+    goldCoinId: null,
+    quantity: 1,
+    basis: 'Lot',
+    price: 1_000,
+    labelPrice: 1_000,
+    description: null,
+    label: kind,
+  });
+
+  const takes = (tenderKind: TenderKind, currency: DisplayCurrency | null = null): DraftTender => ({
+    tenderKind,
+    currency,
+    purity: tenderKind === 'ScrapGold' || tenderKind === 'GoldBar' ? '22K' : null,
+    goldCoinId: null,
+    quantity: 1,
+    basis: 'Lot',
+    price: 1_000,
+    card: null,
+    settlementVaultId: null,
+    bankAccountLabel: null,
+    description: null,
+    label: tenderKind,
+  });
+
+  /** ⭐ The wash: the same lira leaves and comes back, and the drawer never moved. */
+  it('finds cash that is both given and taken, and refuses to complete', () => {
+    const basket = draft();
+    basket.vaultId.set(1);
+    basket.addItem(gives('Cash', 'TRY'));
+    basket.addTender(takes('Cash', 'TRY'));
+
+    expect(basket.givenAndTaken()).toEqual([
+      { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null },
+    ]);
+    expect(basket.canComplete()).toBe(false);
+  });
+
+  it('leaves an ordinary exchange alone — one thing given, another taken', () => {
+    const basket = draft();
+    basket.addItem(gives('Cash', 'TRY'));
+    basket.addTender(takes('ScrapGold'));
+
+    expect(basket.givenAndTaken()).toEqual([]);
+  });
+
+  it('reads two currencies as two valuables', () => {
+    const basket = draft();
+    basket.addItem(gives('Cash', 'TRY'));
+    basket.addTender(takes('Cash', 'USD'));
+
+    expect(basket.givenAndTaken()).toEqual([]);
+  });
+
+  /**
+   * A card settles at a bank rather than in the çekmece, but the shop's bank money and its till money
+   * are one position with one carrying cost — so cash out against a card in is the same wash as cash
+   * out against cash in, and is refused as one.
+   */
+  it.each(['CreditCard', 'BankTransfer'] as const)(
+    'catches a %s tender against cash paid out',
+    (rail) => {
+      const basket = draft();
+      basket.addItem(gives('Cash', 'TRY'));
+      basket.addTender(takes(rail, 'TRY'));
+
+      expect(basket.givenAndTaken()).toEqual([
+        { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null },
+      ]);
+    },
+  );
+
+  /**
+   * The guard against over-correcting. Two ways of taking the same money sit on the same side of the
+   * fiş and cannot pair with each other — a ring paid half in notes and half on a card is the
+   * commonest split at a counter, and dropping the rail exemption must not touch it.
+   */
+  it('leaves a ring paid part in cash and part on a card alone', () => {
+    const basket = draft();
+    basket.addTender(takes('Cash', 'TRY'));
+    basket.addTender(takes('CreditCard', 'TRY'));
+
+    expect(basket.givenAndTaken()).toEqual([]);
+  });
+
+  it('names each colliding valuable once, however many rows carry it', () => {
+    const basket = draft();
+    basket.addItem(gives('Cash', 'TRY'));
+    basket.addItem(gives('Cash', 'USD'));
+    basket.addTender(takes('Cash', 'TRY'));
+    basket.addTender(takes('Cash', 'USD'));
+
+    expect(basket.givenAndTaken()).toHaveLength(2);
+  });
+
+  it('has nothing to find in an empty basket', () => {
+    expect(draft().givenAndTaken()).toEqual([]);
+  });
+});
+
+/**
+ * What the refusal above is asking for, done by the counter instead of typed by it.
+ *
+ * <p>The commonest collision is change: ₺1.500 counted out against ₺1.000 taken back is one payment
+ * of ₺500, and the seller was being told to work that out on paper. Netting is exact where the two
+ * rows are the same substance at the same rate — no figure is invented, only two rows become one.</p>
+ *
+ * <p>Where it would have to invent one, the button is not offered and the refusal stands: a card slip
+ * is a line on the bank's own statement, a lot price does not shrink with its quantity, and two rows
+ * of the same money on one side leave no answer to which of them the netting comes off.</p>
+ */
+describe('SaleDraft netGivenAndTaken', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+
+  /** Money in the fiş's own currency: the quantity *is* the money and the rate is 1. */
+  const paysOut = (amount: number, basis: 'PerUnit' | 'Lot' = 'PerUnit'): DraftItem => ({
+    productId: null,
+    kind: 'Cash',
+    currency: 'TRY',
+    purity: null,
+    goldCoinId: null,
+    quantity: amount,
+    basis,
+    price: basis === 'Lot' ? amount : 1,
+    labelPrice: null,
+    description: null,
+    label: 'Nakit',
+  });
+
+  const takesIn = (amount: number, tenderKind: TenderKind = 'Cash'): DraftTender => ({
+    tenderKind,
+    currency: 'TRY',
+    purity: null,
+    goldCoinId: null,
+    quantity: amount,
+    basis: 'PerUnit',
+    price: 1,
+    card: null,
+    settlementVaultId: null,
+    bankAccountLabel: null,
+    description: null,
+    label: 'Nakit',
+  });
+
+  /** ⭐ Change: the counter handed over ₺500 and wrote it as ₺1.500 out and ₺1.000 back. */
+  it('leaves the one line the counter actually handed over', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_500));
+    basket.addTender(takesIn(1_000));
+
+    expect(basket.canNet()).toBe(true);
+    basket.netGivenAndTaken();
+
+    expect(basket.items()).toHaveLength(1);
+    expect(basket.items()[0].quantity).toBe(500);
+    expect(basket.tenders()).toEqual([]);
+    expect(basket.givenAndTaken()).toEqual([]);
+  });
+
+  /** The other direction: more came in than went out, so the takings row is what survives. */
+  it('leaves the takings row when the money came in', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_000));
+    basket.addTender(takesIn(1_500));
+
+    basket.netGivenAndTaken();
+
+    expect(basket.items()).toEqual([]);
+    expect(basket.tenders()).toHaveLength(1);
+    expect(basket.tenders()[0].quantity).toBe(500);
+  });
+
+  /** Nothing moved at all, so nothing is left to write. */
+  it('drops both rows when the two sides are equal', () => {
+    const basket = draft();
+    basket.addItem(paysOut(5_000));
+    basket.addTender(takesIn(5_000));
+
+    basket.netGivenAndTaken();
+
+    expect(basket.items()).toEqual([]);
+    expect(basket.tenders()).toEqual([]);
+  });
+
+  /**
+   * A card slip and a wire each have a counterpart the shop does not own — a line on the bank's own
+   * statement. `foldableTender` refuses to fold two of them into one for that reason, and a button
+   * that made one disappear against cash would be the same lie told louder. Only the seller knows
+   * whether a slip exists, so the refusal stands and they fix it themselves.
+   */
+  it.each<TenderKind>(['CreditCard', 'BankTransfer'])('leaves a %s slip alone', (rail) => {
+    const basket = draft();
+    basket.addItem(paysOut(1_500));
+    basket.addTender(takesIn(1_000, rail));
+
+    expect(basket.givenAndTaken()).toHaveLength(1);
+    expect(basket.canNet()).toBe(false);
+  });
+
+  /** Two rows of the same money on one side leave no answer to which one shrinks. */
+  it('refuses when one side carries the money twice', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_000));
+    basket.addItem({ ...paysOut(500), description: 'ayrı' });
+    basket.addTender(takesIn(1_200));
+
+    expect(basket.items()).toHaveLength(2);
+    expect(basket.canNet()).toBe(false);
+  });
+
+  /** A lot price is the line's total, not a rate — it does not shrink when the quantity does. */
+  it('refuses when the row that would survive is priced as a lot', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_500, 'Lot'));
+    basket.addTender(takesIn(1_000));
+
+    expect(basket.canNet()).toBe(false);
+  });
+
+  /** The row that goes away entirely may be priced however it likes — nothing of it survives. */
+  it('nets against a lot row that does not survive', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_000, 'Lot'));
+    basket.addTender(takesIn(1_500));
+
+    expect(basket.canNet()).toBe(true);
+    basket.netGivenAndTaken();
+
+    expect(basket.items()).toEqual([]);
+    expect(basket.tenders()[0].quantity).toBe(500);
+  });
+
+  it('has nothing to net while nothing collides', () => {
+    const basket = draft();
+    basket.addItem(paysOut(1_000));
+
+    expect(basket.canNet()).toBe(false);
   });
 });

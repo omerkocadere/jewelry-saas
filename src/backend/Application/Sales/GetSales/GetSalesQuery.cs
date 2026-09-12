@@ -9,7 +9,11 @@ namespace KuyumSmart.Application.Sales.GetSales;
 /// Not cacheable: a seller refreshes this while working, and a fiş completed thirty seconds ago that
 /// is not on it reads as a sale that did not save.
 /// </remarks>
-public sealed record GetSalesQuery : QueryParamsBase, IQuery<PaginatedList<SaleDocumentListItemDto>>, ITenantScoped, ISaleFilter
+public sealed record GetSalesQuery
+    : QueryParamsBase,
+        IQuery<PaginatedList<SaleDocumentListItemDto>>,
+        ITenantScoped,
+        ISaleFilter
 {
     /// <summary>
     /// Left null every drawer the caller can reach is included. Nullable because minimal-API binding
@@ -26,6 +30,8 @@ public sealed record GetSalesQuery : QueryParamsBase, IQuery<PaginatedList<SaleD
 
     /// <inheritdoc cref="ISaleFilter.To" />
     public DateOnly? To { get; init; }
+
+    // SearchTerm comes from QueryParamsBase and satisfies ISaleFilter as it stands.
 }
 
 internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -38,11 +44,19 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
     {
         // The tenant filter does not narrow to a drawer, so without this a seller sees every branch's
         // takings. Admins see the lot; everyone else sees the drawers they are assigned to.
-        var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
+        var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
+
+        // What the shop makes is the owner's business, and the rule is SaleConfidentiality's — the same
+        // one the fiş screen reads through, applied over the built row rather than written into the
+        // projection. The two used to disagree: the profit column was gated here with a ternary while
+        // the rate and its source were emitted unconditionally, so a seller's list published a figure
+        // the fiş screen withholds. Enforced on the wire, never on the screen: hiding a column in a
+        // template is an honest UI and the payload is one fetch away in any browser.
+        var showsProfit = currentUser.CanSeeEarnings;
 
         var page = await context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(request, reachable)
+            .ApplySaleFilters(request, reachable, context.Customers)
             .OrderByDescending(d => d.OccurredAt)
             .ThenByDescending(d => d.Id)
             .Select(d => new SaleDocumentListItemDto(
@@ -59,10 +73,14 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
                 d.CurrentAccountAmount,
                 d.PureGoldOut,
                 d.PureGoldIn,
-                d.SellerFullName
+                d.SellerFullName,
+                d.Items.Count + d.Tenders.Count,
+                d.ItemProfitPureGold + d.TenderProfitPureGold,
+                d.PureGoldRate,
+                d.PureGoldRateSource
             ))
             .PageByAsync(request, cancellationToken);
 
-        return Result.Success(page);
+        return Result.Success(page.Map(row => SaleConfidentiality.Redact(row, showsProfit)));
     }
 }

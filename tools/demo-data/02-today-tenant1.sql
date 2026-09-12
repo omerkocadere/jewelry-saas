@@ -11,7 +11,7 @@
      - 2-4  bugun @TodaySales adet SATIS olmasini saglar (ustune eklemez,
             eksigi tamamlar), saatleri is saatlerine yayar, saticilari
             "En cok satan kisi (Bugun)" karti tek adette kalmayacak sekilde
-            dagitir — kaynak, son @SourceDays gunun satislari
+            dagitir — kaynak, once son @SalesSafeDays gunun satislari
      - 5    bugun STOK GIRISI olmasini saglar: @TodayIntake parca ve en az
             @TodayIntakeGramsMin gram has altin. "Eklenen has altin" karti
             SoldAt'i degil `Created`'i okuyor, yani satisi tasimak onu
@@ -26,6 +26,35 @@
    kalir: ustune eklemez, eksigi tamamlar. Yalnizca saatler o ana kadarki
    pencereye yeniden yayilir. Sabah erken kosup demo saatinde tekrar kosmak
    beklenen kullanim.
+
+   HAVUZ NEDEN PENCERE DEGIL, TERCIH SIRASI.
+   Ilk surumde iki havuz da sabit genislikte bir pencereydi: "son 14 gun".
+   Bu sessizce KENDINI YIYEN bir tasarim. O pencereye giren satirlar yalnizca
+   onceki kosunun oraya damgaladigi satirlar — script bir kohortu her gun
+   yeniden "bugun" diye muhurluyor. 14 gun kosulmazsa kohort pencereden
+   dusuyor, havuz bosaliyor ve kosu 50105/50106/50107 ile tamamen geri
+   aliniyor. Olculdu: 2026-09-03'te iki havuz da tek gune (08-21) yiginmisti,
+   pencereden dusmesine BIR gun kalmisti.
+
+   Asil hata sayinin kucuklugu degil, tek sayinin IKI is birden yapmasiydi:
+   bir kalite tercihi ("taze stoktan cek ki kovalar kaymasin") ve bir canlilik
+   sarti ("bu script 14 gunde bir kosmazsa olur"). Ikincisi birincinin
+   istenmeyen yan etkisi.
+
+   Simdi pencere yok, SIRALAMA var. Aday kumesi tum uygun satirlar; secim
+   uc anahtarla siralanip tepeden aliniyor:
+
+     1  KUSAK   guvenli aralikta mi (satis 90 gun, giris 30 gun — ikisi de
+                kaynaktan turetildi, bkz. parametreler). Guvenli olanlar once.
+     2  YAS     yalnizca guvenli aralik BITTIGINDE devreye girer; orada en
+                tazeden basliyor ki mecbur kalinan bozulma en kucuk olsun.
+     3  HASH    guvenli aralik icinde belirleyici ama degisken secim; ayni
+                bilezik her gun "bugun geldi" diye cikmasin.
+
+   Normal kullanimda (guvenli aralikta yeterli satir var) 1 ve 2 sabit kalir,
+   secimi yalnizca 3 yapar — yani davranis eski surumle BIREBIR ayni. Fark
+   sadece havuz tukendiginde ortaya cikiyor: kosu artik patlamak yerine
+   uzaniyor ve ne kadar uzandigini basiyor. Cliff yerine egim.
    ========================================================================== */
 
 SET NOCOUNT ON;
@@ -63,18 +92,28 @@ DECLARE @TodaySales int = 10;
 DECLARE @TodayIntake         int           = 20;   /* adet hedefi  */
 DECLARE @TodayIntakeGramsMin decimal(18, 3) = 70;  /* gram tabani  */
 DECLARE @TodayIntakeMax      int           = 40;   /* adet tavani  */
-/* Girisler hangi araliktan tamamlanacak. Bilerek DAR: en taze satilmamis
-   stoktan cekiyoruz ki "stok yasi" kovalari ve "en uzun bekleyen urunler"
-   listesi bozulmasin — 40 gunluk bir parcayi bugune tasimak onu genc
-   gosterirdi.                                                                */
-DECLARE @IntakeSourceDays int = 14;
+/* Girisler hangi araliktan gelirse "stok yasi" kovalari HIC kaymaz.
+   GetTenantReportQuery.AgeBuckets = (0,30) (31,90) (91,180) (181,-): en genc
+   kova 30 gun. 30 gunden TAZE bir parcayi bugune cekmek onu ayni kovada
+   birakiyor, yani kova sayilari birebir ayni kaliyor — olculdu (340/258/270/
+   402 degismedi). "En uzun bekleyen urunler" listesi de en ESKI stogu
+   gosterdigi icin bu araliktan hic etkilenmiyor.
+
+   Bu bir TERCIH, bariyer degil: havuz yetmezse asagisi 30 gunun otesine
+   uzaniyor (bkz. "Havuz neden pencere degil, tercih sirasi").                */
+DECLARE @IntakeSafeDays int = 30;
 /* Ust siradaki satici bir atlayarak alir. Duz dagitim dort saticinin hepsini
    bir-iki adette birakiyor ve "en cok satan kisi: 1 adet" cikiyor: sayi
    dogru, ekranda bozuk veri gibi okunuyor.                                   */
 DECLARE @TodayLeadEvery int = 2;
-/* Eksik satislar hangi araliktan tamamlanacak. 90 gunluk yeterlilik
-   penceresinin icinde kalmali, yoksa stok yeterliligi tablosu kayar.         */
-DECLARE @SourceDays int = 14;
+/* Eksik satislar hangi araliktan gelirse stok yeterliligi HIC kaymaz.
+   GetTenantReportQuery.MaxRecentSalesDays = 90 ve yeterlilik = aktif stok /
+   (son 90 gunun satisi / 3). 90 gunun ICINDEKI bir satisi bugune tasimak o
+   pencerede kalmak demek: pay da payda da degismiyor. 90'in disindan cekmek
+   pencereye satis EKLER ve yeterlilik tablosu kayar.
+
+   Bu da bir TERCIH, bariyer degil — asagiya bak.                             */
+DECLARE @SalesSafeDays int = 90;
 
 DECLARE @ProductCountBefore int = (SELECT COUNT(*) FROM Products WHERE TenantId = @TenantId);
 DECLARE @SoldCountBefore    int = (SELECT COUNT(*) FROM Products WHERE TenantId = @TenantId AND State = 4);
@@ -163,10 +202,15 @@ IF @SellerCount = 0
     THROW 50104, N'DURDURULDU: tenant 1 icin satici bulunamadi.', 1;
 
 /* --- 2. Bugunun eksigini tamamla ------------------------------------------
-   Yeni satis URETILMIYOR: son @SourceDays gunun satislarindan gerektigi kadari
-   bugune kaydiriliyor. 90 gunluk pencerenin icinde kaldiklari icin stok
-   yeterliligi tablosunun sayilari degismiyor. Created her zaman SoldAt'tan
-   once oldugu icin ileri kaydirmak bir degismezi de bozmuyor.
+   Yeni satis URETILMIYOR: gecmis satislardan gerektigi kadari bugune
+   kaydiriliyor. Once son @SalesSafeDays gunden — 90 gunluk yeterlilik
+   penceresinin ICINDE kalan bir satisi bugune tasimak o pencerede kalmak
+   demek, yani stok yeterliligi tablosunun sayilari hic degismiyor. Created
+   her zaman SoldAt'tan once oldugu icin ileri kaydirmak bir degismezi de
+   bozmuyor.
+
+   Havuz yetmezse 90 gunun otesine uzanir ve uyarir; bariyer degil tercih
+   sirasi (bkz. basliktaki "Havuz neden pencere degil, tercih sirasi").
 
    Secim Product.Id hash'inden; NEWID() yok, ayni girdi ayni sonucu verir.    */
 DECLARE @TodayHave int = (
@@ -180,21 +224,46 @@ PRINT CONCAT(N'Bugun mevcut: ', @TodayHave, N' / hedef: ', @TodaySales, N' / tas
 
 IF @Need > 0
 BEGIN
-    /* Gecici deger: adim 3 bugunun tamamini pencereye yeniden yayacak. */
+    /* Once ne kadarini guvenli araliktan karsilayabilecegimizi olc — tek is
+       bunu basabilmek. Uzanmak zorunda kalinca sessiz kalmamali.             */
+    DECLARE @SalesSafeAvail int = (
+        SELECT COUNT(*) FROM Products
+        WHERE TenantId = @TenantId AND IsDeleted = 0 AND State = 4
+          AND SoldAt >= DATEADD(day, -@SalesSafeDays, @DayStart)
+          AND SoldAt <  @DayStart);
+
+    IF @SalesSafeAvail < @Need
+        PRINT CONCAT(N'  UYARI: son ', @SalesSafeDays, N' gunde yalnizca ',
+                     @SalesSafeAvail, N' satis var, ', @Need, N' gerekiyor — ',
+                     @Need - @SalesSafeAvail, N' tanesi daha eskisinden alinacak. ',
+                     N'Stok yeterliligi tablosu bu kadar satis kadar kayar.');
+
+    /* Gecici deger: adim 3 bugunun tamamini pencereye yeniden yayacak.
+       Siralama: guvenli kusak once, sonra en yeni satis, sonra hash
+       (bkz. basliktaki "Havuz neden pencere degil, tercih sirasi").          */
     ;WITH pool AS (
         SELECT TOP (@Need) p.Id
         FROM Products p
         WHERE p.TenantId = @TenantId AND p.IsDeleted = 0 AND p.State = 4
-          AND p.SoldAt >= DATEADD(day, -@SourceDays, @DayStart)
           AND p.SoldAt <  @DayStart
-        ORDER BY (CHECKSUM(HASHBYTES('MD5', CONCAT(CAST(p.Id AS varchar(20)), '|t1td'))) & 0x7FFFFFFF)
+        ORDER BY
+            CASE WHEN p.SoldAt >= DATEADD(day, -@SalesSafeDays, @DayStart)
+                 THEN 0 ELSE 1 END,
+            /* Guvenli kusakta sabit (hepsi esit derecede zararsiz), disinda
+               en yeniden basla — kaydirilan satis pencereye ne kadar yakinsa
+               yeterlilik o kadar az kayar.                                   */
+            CASE WHEN p.SoldAt >= DATEADD(day, -@SalesSafeDays, @DayStart)
+                 THEN 0 ELSE DATEDIFF(day, p.SoldAt, @DayStart) END,
+            (CHECKSUM(HASHBYTES('MD5', CONCAT(CAST(p.Id AS varchar(20)), '|t1td'))) & 0x7FFFFFFF)
     )
     UPDATE p
     SET p.SoldAt = TODATETIMEOFFSET(@WinEnd, @Tz)
     FROM Products p JOIN pool q ON q.Id = p.Id;
 
+    /* Artik yalnizca tenant'in TUM gecmisi yetmiyorsa duser — pratikte
+       "bu tenant'in @TodaySales kadar satisi hic olmamis" demek.             */
     IF @@ROWCOUNT <> @Need
-        THROW 50105, N'DURDURULDU: son gunlerde tasinacak kadar satis yok.', 1;
+        THROW 50105, N'DURDURULDU: tenant''in gecmisinde tasinacak kadar satis yok.', 1;
 END
 
 /* --- 3. Bugunun saatleri --------------------------------------------------
@@ -308,6 +377,33 @@ WHERE p.TenantId = @TenantId AND p.IsDeleted = 0 AND p.SoldAt IS NULL
 PRINT CONCAT(N'Giris mevcut: ', @IntakeHaveCount, N' parca / ', @IntakeHaveGrams, N' gr',
              N'  |  hedef: ', @TodayIntake, N' parca / ', @TodayIntakeGramsMin, N' gr');
 
+/* --- Guvenli kusak yetiyor mu -----------------------------------------------
+   Tek olcum, iki adimi birden kapsiyor: 5a gram tabanini, 5b adet hedefini
+   ayni havuzdan cekiyor. Yetmiyorsa kosu durmaz — 30 gunun otesine uzanir ve
+   ne kadar uzandigini burada bir kez soyler.                                 */
+DECLARE @IntakeSafeCount int, @IntakeSafeGrams decimal(18, 3);
+
+SELECT @IntakeSafeCount = COUNT(*),
+       @IntakeSafeGrams = ISNULL(SUM(f.PureGold), 0)
+FROM Products p
+CROSS APPLY (VALUES (p.NetWeight * CASE p.Purity
+                                       WHEN  8 THEN 0.333 WHEN 10 THEN 0.417
+                                       WHEN 14 THEN 0.585 WHEN 18 THEN 0.750
+                                       WHEN 22 THEN 0.916 WHEN 24 THEN 0.999
+                                       ELSE 0 END)) f(PureGold)
+WHERE p.TenantId = @TenantId AND p.IsDeleted = 0 AND p.SoldAt IS NULL
+  AND p.PricingMode = 0 AND p.MetalType = 0
+  AND p.Purity IS NOT NULL AND p.NetWeight IS NOT NULL
+  AND p.Created >= DATEADD(day, -@IntakeSafeDays, @DayStart)
+  AND p.Created <  @DayStart;
+
+IF @IntakeSafeCount < @TodayIntake - @IntakeHaveCount
+   OR @IntakeSafeGrams < @TodayIntakeGramsMin - @IntakeHaveGrams
+    PRINT CONCAT(N'  UYARI: son ', @IntakeSafeDays, N' gunun taze stogu (',
+                 @IntakeSafeCount, N' parca / ', @IntakeSafeGrams, N' gr) hedefi ',
+                 N'karsilamiyor — eksik kadari daha eski stoktan alinacak ve o ',
+                 N'parcalar stok yasi kovalarinda bir ust kovadan (0,30)''a kayar.');
+
 /* --- 5a. Gram tabani -------------------------------------------------------
    Adaylar havuzun en agir @HeavyPoolSize parcasi; secim onlarin ICINDE hash
    ile. Duz "en agiri al" ayni bilezigi her gun yeniden "bugun geldi" diye
@@ -329,10 +425,15 @@ BEGIN
         WHERE p.TenantId = @TenantId AND p.IsDeleted = 0 AND p.SoldAt IS NULL
           AND p.PricingMode = 0 AND p.MetalType = 0
           AND p.Purity IS NOT NULL AND p.NetWeight IS NOT NULL
-          AND p.Created >= DATEADD(day, -@IntakeSourceDays, @DayStart)
           AND p.Created <  @DayStart
           AND f.PureGold > 0
-        ORDER BY f.PureGold DESC, p.Id
+        /* Once guvenli kusagin agirlari; kusak tukendiginde disaridan, yine
+           agirdan hafife. Burada YAS'a gore degil AGIRLIGA gore uzaniyoruz —
+           bu adimin tek isi gram tabanini doldurmak, ve tabani karsilamak
+           icin daha az parca tasimak daha az bozulma demek.                  */
+        ORDER BY CASE WHEN p.Created >= DATEADD(day, -@IntakeSafeDays, @DayStart)
+                      THEN 0 ELSE 1 END,
+                 f.PureGold DESC, p.Id
     ), shuffled AS (
         SELECT Id, PureGold,
                ROW_NUMBER() OVER (
@@ -358,7 +459,7 @@ BEGIN
     PRINT CONCAT(N'  5a gram tabani icin tasinan: ', @HeavyMoved, N' parca');
 
     IF @HeavyMoved = 0
-        THROW 50106, N'DURDURULDU: gram tabanini karsilayacak taze stok yok.', 1;
+        THROW 50106, N'DURDURULDU: tenant''in satilmamis gram-altin stogu yok, gram tabani karsilanamiyor.', 1;
 END
 
 /* --- 5b. Adet tamamlama ---------------------------------------------------
@@ -380,9 +481,17 @@ BEGIN
         WHERE p.TenantId = @TenantId AND p.IsDeleted = 0 AND p.SoldAt IS NULL
           AND p.PricingMode = 0 AND p.MetalType = 0
           AND p.Purity IS NOT NULL AND p.NetWeight IS NOT NULL
-          AND p.Created >= DATEADD(day, -@IntakeSourceDays, @DayStart)
           AND p.Created <  @DayStart
-        ORDER BY (CHECKSUM(HASHBYTES('MD5', CONCAT(CAST(p.Id AS varchar(20)), '|t1in'))) & 0x7FFFFFFF)
+        /* Guvenli kusak once; disinda en TAZEDEN basla, cunku 30 gunun
+           otesinde bir parcayi bugune cekmek onu bir ust kovadan (0,30)'a
+           tasiyor — 35 gunluk bir parca (31,90)'dan cikar, 300 gunluk parca
+           (181,-)'den. Ikisi de bir satir oynatir ama ikincisi "en uzun
+           bekleyen" tarafini zayiflatir. Taze olan ucuz olandir.             */
+        ORDER BY CASE WHEN p.Created >= DATEADD(day, -@IntakeSafeDays, @DayStart)
+                      THEN 0 ELSE 1 END,
+                 CASE WHEN p.Created >= DATEADD(day, -@IntakeSafeDays, @DayStart)
+                      THEN 0 ELSE DATEDIFF(day, p.Created, @DayStart) END,
+                 (CHECKSUM(HASHBYTES('MD5', CONCAT(CAST(p.Id AS varchar(20)), '|t1in'))) & 0x7FFFFFFF)
     )
     UPDATE p
     SET p.Created = TODATETIMEOFFSET(@WinEnd, @Tz)
@@ -392,7 +501,7 @@ BEGIN
     PRINT CONCAT(N'  5b adet icin tasinan: ', @CountMoved, N' parca');
 
     IF @CountMoved <> @CountNeeded
-        THROW 50107, N'DURDURULDU: adet hedefini karsilayacak taze stok yok.', 1;
+        THROW 50107, N'DURDURULDU: tenant''in satilmamis gram-altin stogu adet hedefini karsilamiyor.', 1;
 END
 
 

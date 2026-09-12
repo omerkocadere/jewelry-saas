@@ -64,6 +64,22 @@ export function isMetalUnit(unit: SettlementUnit): unit is MetalUnit {
   return METAL_UNITS.has(unit);
 }
 
+/**
+ * True for the money the pricing engine can put a has gram rate against.
+ *
+ * <p>The client half of `SettlementUnitExtensions.CanBeSealedInHas`. Sterling is the one unit a
+ * balance may be carried in that no rate pair covers, so nothing can say what a sterling banknote
+ * cost in has — and a drawer refuses an arrival it cannot value. Offering it as a cash valuable
+ * only moves that refusal one tap later.</p>
+ *
+ * <p>A type guard, because narrowing to {@link DisplayCurrency} is what lets a caller hand the unit
+ * to the rate feed at all. Named here because a second screen was about to spell the same three-way
+ * comparison out for itself, and the fourth door is the one that forgets it.</p>
+ */
+export function isPriceableCurrency(unit: SettlementUnit): unit is DisplayCurrency {
+  return unit === 'TRY' || unit === 'USD' || unit === 'EUR';
+}
+
 // ── Formatting ──────────────────────────────────────────────────────────────
 
 /**
@@ -73,6 +89,9 @@ export function isMetalUnit(unit: SettlementUnit): unit is MetalUnit {
  * formatting through {@link formatGrams} — `SummaryCard` picks a format per value kind.
  */
 export const GRAM_DIGITS_INFO = '1.2-2';
+
+/** Fine metal: three decimals, always — see {@link formatFineGrams}. */
+export const FINE_GRAM_DIGITS_INFO = '1.3-3';
 
 /**
  * True when a value is a number worth printing.
@@ -98,9 +117,56 @@ export function formatGrams(value: number, locale: string): string {
  * jeweler's scale reads two decimals — but a <i>fine</i> gram is the product of a weight and a
  * milyem, so its third decimal is real and is what the ledger stores. Printing a metal residual at
  * two would round away a figure the customer is owed.</p>
+ *
+ * <p><b>Always three, never two-to-three.</b> A minimum of two dropped the digit exactly where it
+ * looked most wrong: a cost of 1,370 has printed as "1,37" beside a target of "1,781", so the column
+ * did not line up and the figure the jeweler had worked out by hand was not the figure on screen.
+ * The trailing zero is not padding here — it is the precision the ledger holds.</p>
  */
 export function formatFineGrams(value: number, locale: string): string {
-  return formatNumber(value, locale, '1.2-3');
+  return formatNumber(value, locale, FINE_GRAM_DIGITS_INFO);
+}
+
+/**
+ * Half a milligram — half of the last digit {@link FINE_GRAM_DIGITS_INFO} prints, so nothing that
+ * would render as a non-zero figure is ever suppressed.
+ *
+ * <p>Bound to that precision rather than chosen: move the pipe to four decimals and this moves with
+ * it. It had been spelled four times — twice as a bare literal — which is three places that would
+ * have quietly kept the old floor.</p>
+ *
+ * <p>What it is for: two has figures that both arrived rounded to three places subtract to exactly
+ * zero in decimal and to something like 1e-16 in a double. Without a floor that residue reads as a
+ * direction, and a card prints "+0,000 Has" — a gain of none, where the honest answer is none.</p>
+ */
+export const NEGLIGIBLE_FINE_GRAMS = 0.0005;
+
+/**
+ * Whether a fine-gram figure is big enough to be worth printing — see
+ * {@link NEGLIGIBLE_FINE_GRAMS}. Narrows, so a caller can use it as a guard.
+ */
+export function isMaterialFineGrams(value: number | null | undefined): value is number {
+  return isFiniteAmount(value) && Math.abs(value) >= NEGLIGIBLE_FINE_GRAMS;
+}
+
+/**
+ * An amount in whatever it is denominated in: grams with a `gr` after them, money with its symbol.
+ *
+ * <p><b>Which of the two is one decision, made here.</b> Reaching {@link formatGrams} or
+ * {@link formatMoney} directly is fine — deciding *between* them a second time is not, and the
+ * `' gr'` suffix and the `'TRY'` default had ended up in two files. {@link SettlementPipe} is this
+ * function with a guard and a sign flag around it.</p>
+ */
+export function formatSettlement(
+  value: number,
+  locale: string,
+  unit: SettlementUnit | DisplayCurrency | null | undefined,
+): string {
+  const denomination = unit ?? 'TRY';
+
+  return isMetalUnit(denomination)
+    ? `${formatGrams(value, locale)} gr`
+    : formatMoney(value, locale, denomination);
 }
 
 /**
@@ -191,6 +257,21 @@ export const CURRENCY_OPTIONS: FlagOption<DisplayCurrency>[] = (
 ).map(([value, flagCode]) => ({ label: `${currencySymbol(value)} ${value}`, value, flagCode }));
 
 /**
+ * The settlement units a drawer can accept — what a bank account may be denominated in.
+ *
+ * <p><b>Derived from {@link CURRENCY_OPTIONS}, not listed again.</b> The server's rule is
+ * `SettlementUnitExtensions.CanBeSealedInHas`, defined as "this unit has a `DisplayCurrency`" — so
+ * the sealable units are exactly the display currencies, and restating them by hand is how sterling
+ * ended up on a picker whose every submission the validator refused.</p>
+ *
+ * <p>Sterling is absent deliberately: a balance may be <i>carried</i> in it, but `IExchangeRateService`
+ * has no pair for it, so nothing can say what it cost in has and it cannot enter a drawer at all.</p>
+ */
+export const SEALABLE_SETTLEMENT_UNITS: readonly SettlementUnit[] = CURRENCY_OPTIONS.map(
+  (option) => option.value,
+);
+
+/**
  * The settlement units as a picker's options, labelled in the caller's language.
  *
  * <p>Beside {@link SETTLEMENT_UNITS} and {@link CURRENCY_OPTIONS} because five screens built this
@@ -213,6 +294,23 @@ export function balanceToneClass(balance: number): string {
   if (balance > 0) return 'text-accent-error';
   if (balance < 0) return 'text-accent-success';
   return 'text-muted-color';
+}
+
+/**
+ * The colour a profit or a gain is drawn in: positive is better, which is the ordinary rule.
+ *
+ * <p><b>The inverse of {@link balanceToneClass}, and the two are not interchangeable.</b> That one
+ * colours debts, where a positive number is money owed to the shop and therefore the thing to chase;
+ * this one colours what the shop earned, where positive is simply good. Nine screens spelled this out
+ * as three `[class.…]` bindings each, repeating the value expression — and its `?? 0` — three times
+ * per site, which is how one of them ended up with no neutral arm at all.</p>
+ *
+ * <p>Colour never carries the meaning by itself: every caller prints the signed number beside it.</p>
+ */
+export function signToneClass(value: number | null | undefined): string {
+  if (value === null || value === undefined || value === 0) return 'text-muted-color';
+
+  return value > 0 ? 'text-accent-success' : 'text-accent-error';
 }
 
 /**

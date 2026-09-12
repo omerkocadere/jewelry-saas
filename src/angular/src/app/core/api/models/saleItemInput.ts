@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { Karat } from './karat';
+import type { PriceBasis } from './priceBasis';
 import type { SettlementUnit } from './settlementUnit';
 import type { ValuableKind } from './valuableKind';
 
@@ -18,7 +19,8 @@ export interface SaleItemInput {
   /** @nullable */
   goldCoinId: number | null;
   quantity: number;
-  unitPrice: number;
+  basis: PriceBasis;
+  price: number;
   /** @nullable */
   description: string | null;
 }

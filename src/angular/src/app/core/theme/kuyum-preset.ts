@@ -90,24 +90,59 @@ export const KuyumPreset = definePreset(Aura, {
       // bileşeninin kullandığı aynı ayrım: açık modda paletin soluk `.50` tonu neredeyse opak,
       // koyu modda `.400` tonu %16'ya kadar karıştırılıyor.
       accentSurface: {
-        // brand card bg — #fffbeb @95% light / #fbbf24 @16% dark
-        // marka kartı arka planı — açık modda #fffbeb %95 / koyu modda #fbbf24 %16
+        // Dark takes 12%, not the family's 16%, and the reason is the hue rather than the maths.
+        // Amber at the lightness a 16% wash lands on (OKLCH L 0.32) is not gold — it is brown, because
+        // brown IS dark low-chroma amber. Blue and green survive the same treatment with their names
+        // intact; the warm end does not. 12% drops the chroma from 0.038 to 0.029, which is what turns
+        // the panel from mud into a warm dark surface, and 1.28:1 still sits inside the family's band
+        // (error 1.27, help 1.29, info 1.30). The gold is not lost — it lives in `accent.primary` and
+        // the edge, where the tone is light enough to actually read as gold.
+        //
+        // Koyu tema ailenin %16'sını değil %12'yi alıyor; sebebi matematik değil, tonun kendisi.
+        // %16'lık bir yıkamanın indiği açıklıkta (OKLCH L 0.32) kehribar altın değildir — kahverengidir,
+        // çünkü kahverengi zaten koyu ve düşük kromalı kehribardır. Mavi ve yeşil aynı işlemden adlarını
+        // koruyarak çıkıyor; sıcak uç çıkamıyor. %12, kromayı 0.038'den 0.029'a indiriyor — paneli
+        // çamurdan sıcak koyu bir yüzeye çeviren şey bu; 1.28:1 ise hâlâ ailenin bandının içinde
+        // (error 1.27, help 1.29, info 1.30). Altın kaybolmuyor: `accent.primary`'de ve kenarda yaşıyor,
+        // orada ton altın gibi okunacak kadar açık.
+        //
+        // brand card bg — #fffbeb @95% light / #fbbf24 @12% dark → #332c1c
+        // marka kartı arka planı — açık modda #fffbeb %95 / koyu modda #fbbf24 %12 → #332c1c
         primary:
-          'light-dark(color-mix(in srgb, {primary.50}, transparent 5%), color-mix(in srgb, {primary.400}, transparent 84%))',
+          'light-dark(color-mix(in srgb, {primary.50}, transparent 5%), color-mix(in srgb, {primary.400}, transparent 88%))',
         // error card bg — #fef2f2 @95% light / #f87171 @16% dark
         // hata kartı arka planı — açık modda #fef2f2 %95 / koyu modda #f87171 %16
         error:
           'light-dark(color-mix(in srgb, {red.50}, transparent 5%), color-mix(in srgb, {red.400}, transparent 84%))',
-        // Yellow, not orange — orange at 16% over a dark panel composites to a muddy brown, yellow
-        // reads as mustard instead. `accent.warn` above stays orange (matches Button/Tag/Badge).
+        // Orange, matching `accent.warn` above — and the ONE token in this family that is deliberately
+        // stronger than its siblings. This was yellow, to keep a warm wash from compositing to brown.
+        // Measured, that trade was the wrong way round: yellow sits 7° from amber on the hue wheel, so
+        // the warning panel and the BRAND panel came out the same colour — dEok 0.9 in dark, 0.5 in
+        // light, the closest pair in the entire system. Hue alone cannot fix it either: at the family's
+        // 16% there is not enough chroma left for any hue to register, so orange at 16% only trades the
+        // collision from primary to error.
         //
-        // Turuncu değil sarı — turuncu, koyu bir panelin üzerinde %16 oranında karışınca kirli
-        // bir kahverengiye dönüşüyor, sarı ise hardal tonuna dönüşüyor. Yukarıdaki `accent.warn`
-        // turuncu kalıyor (Button/Tag/Badge ile eşleşsin diye).
+        // So warn separates by intensity as well as hue — 30% dark, opaque `.100` light. It reads as
+        // the strongest panel of the six (1.81:1 dark vs the family's 1.27–1.42), which is the right
+        // hierarchy: a warning should outrank a brand tile. Do not "restore" it to the family alpha;
+        // that is what made it invisible next to primary. Full numbers in `accentSurfaceEdge` below.
         //
-        // warning card bg — #fefce8 @95% light / #facc15 @16% dark
-        // uyarı kartı arka planı — açık modda #fefce8 %95 / koyu modda #facc15 %16
-        warn: 'light-dark(color-mix(in srgb, {yellow.50}, transparent 5%), color-mix(in srgb, {yellow.400}, transparent 84%))',
+        // Turuncu — yukarıdaki `accent.warn` ile eşleşiyor ve bu ailede bilerek kardeşlerinden güçlü
+        // olan TEK token. Eskiden sarıydı; sıcak bir yıkamanın kahverengiye dönmesini engellemek için.
+        // Ölçünce bu takasın ters olduğu çıktı: sarı, renk çemberinde kehribardan 7° uzakta, yani uyarı
+        // paneliyle MARKA paneli aynı renge düşüyordu — koyu temada dEok 0.9, açıkta 0.5; sistemdeki en
+        // yakın çift. Tonu değiştirmek de tek başına yetmiyor: ailenin %16'sında hiçbir tonun kendini
+        // gösterecek kroması kalmıyor, turuncu %16'da çarpışmayı primary'den error'a taşımaktan öteye
+        // gitmiyor.
+        //
+        // Bu yüzden warn tonla birlikte yoğunlukla da ayrışıyor — koyuda %30, açıkta opak `.100`.
+        // Altının en güçlü paneli olarak okunuyor (koyuda 1.81:1, ailenin 1.27–1.42'sine karşı) ve
+        // doğru hiyerarşi bu: bir uyarı, marka kutucuğunun önüne geçmeli. Aile alfasına "geri
+        // düzeltme" — primary'nin yanında görünmez yapan şey oydu. Sayılar aşağıda `accentSurfaceEdge`'de.
+        //
+        // warning card bg — #ffedd5 light / #fb923c @30% dark → #5c3d25
+        // uyarı kartı arka planı — açık modda #ffedd5 / koyu modda #fb923c %30 → #5c3d25
+        warn: 'light-dark({orange.100}, color-mix(in srgb, {orange.400}, transparent 70%))',
         // info card bg — #eff6ff @95% light / #60a5fa @16% dark
         // bilgi kartı arka planı — açık modda #eff6ff %95 / koyu modda #60a5fa %16
         info: 'light-dark(color-mix(in srgb, {blue.50}, transparent 5%), color-mix(in srgb, {blue.400}, transparent 84%))',
@@ -120,43 +155,65 @@ export const KuyumPreset = definePreset(Aura, {
         help: 'light-dark(color-mix(in srgb, {purple.50}, transparent 5%), color-mix(in srgb, {purple.400}, transparent 84%))',
       },
 
-      // Border that pairs with accentSurface — a distinct stop, not a fraction of the same
-      // background, so it reads as an edge instead of blending into the tint.
-      //
-      // accentSurface ile eşleşen kenarlık — aynı arka planın bir kesri değil, ayrı bir ton;
-      // böylece tonun içine karışmak yerine bir kenar gibi okunuyor.
+      /*
+       * The edge that pairs with accentSurface. One rule sets all six in both schemes: an accent
+       * edge is this app's ordinary panel border, tinted — so it must land at the same contrast
+       * against its own tint that `border-surface` lands against a plain panel. Measured, that
+       * anchor is 1.23:1 in light and 1.70:1 in dark. Every value below is solved to it, and the
+       * `x.xx:1` on each line is the measured result, not an intention.
+       *
+       * LIGHT keeps the opaque `.200` stop. It already measures 1.13–1.34:1, and opaque means the
+       * edge does not shift when a card is mounted on something other than its own tint.
+       *
+       * DARK takes `.400` — the LIGHT stop — for all six. A dark stop thinned over a near-black
+       * panel loses its saturation before its lightness and composites to mud: `{primary.700}` @36%
+       * over #18181b lands on rgb(80,45,21), a brown nobody chose.
+       *
+       * The alpha is then solved PER INTENT, not shared, because at equal alpha a luminous hue reads
+       * brighter, and because each edge sits on a tint of its own strength: amber needs ~23% to reach
+       * 1.70:1, indigo and orange ~33%. A shared 50% is what put primary and warn at 3.1:1 — double
+       * the rest of the family, a gold outline where the tint was supposed to do the talking. Ratios
+       * are what's shared; alpha is the knob. Change a tint and its edge must be re-solved with it.
+       *
+       * accentSurface ile eşleşen kenar. Altısını da iki şemada tek kural belirliyor: bir accent
+       * kenarı, bu uygulamanın olağan panel kenarının tonlanmış hâlidir — yani kendi tonuna karşı,
+       * `border-surface`'in düz bir panele karşı durduğu kontrastta durmalı. Ölçülen çıpa: açık
+       * modda 1.23:1, koyu modda 1.70:1. Aşağıdaki her değer buna göre çözüldü ve satırlardaki
+       * `x.xx:1` bir niyet değil, ölçüm sonucu.
+       *
+       * AÇIK mod opak `.200` tonunda kalıyor. Zaten 1.13–1.34:1 ölçüyor ve opak olması, kart kendi
+       * tonundan başka bir zemine oturduğunda kenarın kaymamasını sağlıyor.
+       *
+       * KOYU mod altısında da `.400`'ü — AÇIK tonu — alıyor. Koyu bir ton, siyaha yakın panel
+       * üzerinde inceltilince açıklığını değil doygunluğunu önce kaybeder ve çamura döner:
+       * `{primary.700}` %36, #18181b üzerinde rgb(80,45,21) — kimsenin seçmediği bir kahverengi.
+       *
+       * Alfa ise ortak değil, HER NİYET İÇİN AYRI çözüldü: eşit alfada parlak bir ton daha aydınlık
+       * okunur ve her kenar kendi gücündeki bir tonun üstünde oturur — kehribar 1.70:1'e ~%23'te
+       * varıyor, indigo ve turuncu ~%33'te. Bir tonu değiştirirsen kenarını da yeniden çözmen gerekir.
+       * Ortak %50, tam da
+       * primary ile warn'ı 3.1:1'e, ailenin iki katına çıkaran şeydi: tonun konuşması gereken yerde
+       * altın bir çerçeve. Ortak olan oran; alfa ise ayar düğmesi.
+       */
       accentSurfaceEdge: {
-        // The WARM two take a light stop in dark mode, the cool four keep the dark one — same lesson as
-        // `accentSurface.warn` above, one layer out. A dark warm stop thinned over a near-black panel loses
-        // its saturation before it loses its lightness, so it composites to mud: `{primary.700}` @36% over
-        // #18181b lands on rgb(80,45,20), a brown line nobody chose. A light stop at a higher alpha keeps the
-        // hue — `{primary.400}` @50% lands on rgb(138,108,32), gold. Blue/green/red/purple don't need it:
-        // their hue survives the thinning (blue.700 @36% → rgb(26,43,95), still blue).
-        //
-        // SICAK ikili koyu temada açık ton alır, soğuk dördü koyu tonda kalır — yukarıdaki
-        // `accentSurface.warn` ile aynı ders, bir katman dışarıda. Koyu sıcak bir ton, siyaha yakın panel
-        // üzerinde inceltilince açıklığını değil doygunluğunu önce kaybeder ve çamura döner:
-        // `{primary.700}` %36 → rgb(80,45,20), kimsenin seçmediği bir kahverengi. Açık ton + daha yüksek
-        // alfa rengi korur: `{primary.400}` %50 → rgb(138,108,32), altın.
-        //
-        // brand card border — #fde68a light / #fbbf24 @50% dark
-        // marka kartı kenarlığı — açık modda #fde68a / koyu modda #fbbf24 %50
-        primary: 'light-dark({primary.200}, color-mix(in srgb, {primary.400}, transparent 50%))',
-        // error card border — #fecaca light / #b91c1c @36% dark
-        // hata kartı kenarlığı — açık modda #fecaca / koyu modda #b91c1c %36
-        error: 'light-dark({red.200}, color-mix(in srgb, {red.700}, transparent 64%))',
-        // warning card border (yellow) — #fef08a light / #facc15 @50% dark
-        // uyarı kartı kenarlığı (sarı) — açık modda #fef08a / koyu modda #facc15 %50
-        warn: 'light-dark({yellow.200}, color-mix(in srgb, {yellow.400}, transparent 50%))',
-        // info card border — #bfdbfe light / #1d4ed8 @36% dark
-        // bilgi kartı kenarlığı — açık modda #bfdbfe / koyu modda #1d4ed8 %36
-        info: 'light-dark({blue.200}, color-mix(in srgb, {blue.700}, transparent 64%))',
-        // success card border — #bbf7d0 light / #15803d @36% dark
-        // başarı kartı kenarlığı — açık modda #bbf7d0 / koyu modda #15803d %36
-        success: 'light-dark({green.200}, color-mix(in srgb, {green.700}, transparent 64%))',
-        // help card border — #e9d5ff light / #a21caf @36% dark
-        // yardım kartı kenarlığı — açık modda #e9d5ff / koyu modda #a21caf %36
-        help: 'light-dark({purple.200}, color-mix(in srgb, {purple.700}, transparent 64%))',
+        // brand edge — #fde68a 1.20:1 light / composites to #68531e 1.69:1 dark
+        // marka kenarı — açık modda #fde68a 1.20:1 / koyu modda #68531e 1.69:1
+        primary: 'light-dark({primary.200}, color-mix(in srgb, {primary.400}, transparent 77%))',
+        // error edge — #fecaca 1.33:1 light / composites to #773e40 1.69:1 dark
+        // hata kenarı — açık modda #fecaca 1.33:1 / koyu modda #773e40 1.69:1
+        error: 'light-dark({red.200}, color-mix(in srgb, {red.400}, transparent 68%))',
+        // warning edge (orange, following accentSurface.warn) — #fed7aa 1.18:1 light / #90582c 1.70:1 dark
+        // uyarı kenarı (accentSurface.warn'ı takiben turuncu) — açık modda #fed7aa 1.18:1 / koyu modda #90582c 1.70:1
+        warn: 'light-dark({orange.200}, color-mix(in srgb, {orange.400}, transparent 67%))',
+        // info edge — #bfdbfe 1.31:1 light / composites to #365277 1.70:1 dark
+        // bilgi kenarı — açık modda #bfdbfe 1.31:1 / koyu modda #365277 1.70:1
+        info: 'light-dark({blue.200}, color-mix(in srgb, {blue.400}, transparent 70%))',
+        // success edge — #bbf7d0 1.16:1 light / composites to #2a5f3f 1.69:1 dark
+        // başarı kenarı — açık modda #bbf7d0 1.16:1 / koyu modda #2a5f3f 1.69:1
+        success: 'light-dark({green.200}, color-mix(in srgb, {green.400}, transparent 76%))',
+        // help edge — #e9d5ff 1.27:1 light / composites to #5e4579 1.70:1 dark
+        // yardım kenarı — açık modda #e9d5ff 1.27:1 / koyu modda #5e4579 1.70:1
+        help: 'light-dark({purple.200}, color-mix(in srgb, {purple.400}, transparent 69%))',
       },
 
       // Six decorative hues for things that need to look different from each other (category
@@ -212,27 +269,36 @@ export const KuyumPreset = definePreset(Aura, {
         lime: 'light-dark(color-mix(in srgb, {lime.50}, transparent 5%), color-mix(in srgb, {lime.400}, transparent 84%))',
       },
 
-      // Border that pairs with categorySurface.
-      // categorySurface ile eşleşen kenarlık.
+      /*
+       * The edge that pairs with categorySurface — same rule as accentSurfaceEdge above, same
+       * anchor (1.23:1 light / 1.70:1 dark), same per-intent alpha. Not a stylistic echo: stat-card
+       * puts accent and category swatches in one row, so an edge that is calibrated in one family
+       * and not the other reads as a mistake the moment the two sit side by side.
+       *
+       * categorySurface ile eşleşen kenar — yukarıdaki accentSurfaceEdge ile aynı kural, aynı çıpa
+       * (açık 1.23:1 / koyu 1.70:1), aynı niyet-başına alfa. Süs olsun diye değil: stat-card accent
+       * ve category örneklerini tek sıraya diziyor, dolayısıyla bir ailede kalibre edilip diğerinde
+       * edilmeyen bir kenar, ikisi yan yana gelir gelmez hata gibi okunuyor.
+       */
       categorySurfaceEdge: {
-        // teal card border — #99f6e4 light / #0f766e @36% dark
-        // teal kartı kenarlığı — açık modda #99f6e4 / koyu modda #0f766e %36
-        teal: 'light-dark({teal.200}, color-mix(in srgb, {teal.700}, transparent 64%))',
-        // cyan card border — #a5f3fc light / #0e7490 @36% dark
-        // cyan kartı kenarlığı — açık modda #a5f3fc / koyu modda #0e7490 %36
-        cyan: 'light-dark({cyan.200}, color-mix(in srgb, {cyan.700}, transparent 64%))',
-        // indigo card border — #c7d2fe light / #4f46e5 @36% dark
-        // indigo kartı kenarlığı — açık modda #c7d2fe / koyu modda #4f46e5 %36
-        indigo: 'light-dark({indigo.200}, color-mix(in srgb, {indigo.700}, transparent 64%))',
-        // pink card border — #fbcfe8 light / #be185d @36% dark
-        // pembe kartı kenarlığı — açık modda #fbcfe8 / koyu modda #be185d %36
-        pink: 'light-dark({pink.200}, color-mix(in srgb, {pink.700}, transparent 64%))',
-        // fuchsia card border — #f5d0fe light / #a21caf @36% dark
-        // fuşya kartı kenarlığı — açık modda #f5d0fe / koyu modda #a21caf %36
-        fuchsia: 'light-dark({fuchsia.200}, color-mix(in srgb, {fuchsia.700}, transparent 64%))',
-        // lime card border — #d9f99d light / #4d7c0f @36% dark
-        // lime kartı kenarlığı — açık modda #d9f99d / koyu modda #4d7c0f %36
-        lime: 'light-dark({lime.200}, color-mix(in srgb, {lime.700}, transparent 64%))',
+        // teal edge — #99f6e4 1.21:1 light / composites to #205d57 1.70:1 dark
+        // teal kenarı — açık modda #99f6e4 1.21:1 / koyu modda #205d57 1.70:1
+        teal: 'light-dark({teal.200}, color-mix(in srgb, {teal.400}, transparent 75%))',
+        // cyan edge — #a5f3fc 1.20:1 light / composites to #1c5c68 1.70:1 dark
+        // cyan kenarı — açık modda #a5f3fc 1.20:1 / koyu modda #1c5c68 1.70:1
+        cyan: 'light-dark({cyan.200}, color-mix(in srgb, {cyan.400}, transparent 76%))',
+        // indigo edge — #c7d2fe 1.34:1 light / composites to #464b7c 1.69:1 dark
+        // indigo kenarı — açık modda #c7d2fe 1.34:1 / koyu modda #464b7c 1.69:1
+        indigo: 'light-dark({indigo.200}, color-mix(in srgb, {indigo.400}, transparent 67%))',
+        // pink edge — #fbcfe8 1.27:1 light / composites to #743e5c 1.70:1 dark
+        // pembe kenarı — açık modda #fbcfe8 1.27:1 / koyu modda #743e5c 1.70:1
+        pink: 'light-dark({pink.200}, color-mix(in srgb, {pink.400}, transparent 69%))',
+        // fuchsia edge — #f5d0fe 1.28:1 light / composites to #6c3f75 1.69:1 dark
+        // fuşya kenarı — açık modda #f5d0fe 1.28:1 / koyu modda #6c3f75 1.69:1
+        fuchsia: 'light-dark({fuchsia.200}, color-mix(in srgb, {fuchsia.400}, transparent 71%))',
+        // lime edge — #d9f99d 1.13:1 light / composites to #485f24 1.70:1 dark
+        // lime kenarı — açık modda #d9f99d 1.13:1 / koyu modda #485f24 1.70:1
+        lime: 'light-dark({lime.200}, color-mix(in srgb, {lime.400}, transparent 78%))',
       },
 
       // What a POS line is made of — the five instruments value arrives and leaves in.
@@ -318,30 +384,96 @@ export const KuyumPreset = definePreset(Aura, {
     },
   },
 
-  // The one place Aura is not `light-dark()`, so the one place we have to be.
-  //
-  // Aura ships Gallery as a lightbox: its token set carries no colour-scheme split at all and points
-  // straight at the surface ramp — `backdrop`/`header`/`footer` at `{surface.950}`, thumbnails at
-  // `{surface.800}`. That ramp is *not* inverted between schemes (`950` is
-  // `light-dark({slate.950}, {zinc.950})`, near-black in both) — scheme-following components reach it
-  // through the semantic aliases instead, the way Card takes `{content.background}`. So the product
-  // photo sat in a black well on a white page.
-  //
-  // Every value below is the same distance off `content.background` in both schemes: one surface stop
-  // for the well, two for the thumbnails so they stay visible against it.
-  //
-  // Aura'nın `light-dark()` kullanmadığı tek yer, dolayısıyla bizim kullanmak zorunda olduğumuz tek yer.
-  //
-  // Aura, Gallery'yi bir lightbox olarak gönderiyor: token setinde renk şeması ayrımı hiç yok ve
-  // doğrudan surface rampasını gösteriyor — `backdrop`/`header`/`footer` `{surface.950}`, küçük
-  // görseller `{surface.800}`. O rampa şemalar arasında ters çevrilmiyor (`950`,
-  // `light-dark({slate.950}, {zinc.950})`, ikisinde de siyaha yakın) — şemayı takip eden bileşenler
-  // ona semantik takma adlar üzerinden ulaşıyor, Card'ın `{content.background}` alması gibi. Bu yüzden
-  // ürün fotoğrafı beyaz sayfanın üstünde siyah bir kuyuda duruyordu.
-  //
-  // Aşağıdaki her değer iki şemada da `content.background`'a aynı uzaklıkta: kuyu için bir surface
-  // tonu, küçük görseller kuyunun üstünde görünür kalsın diye iki ton.
+  // Component tokens. One entry per component we have a reason to disagree with Aura about; the
+  // reason is written above each.
   components: {
+    /*
+     * A card's only separation from the page is a drop shadow, and a drop shadow is black — so in
+     * dark mode a card has no edge at all. Measured on /products: page `{surface.950}` #09090b
+     * against card `{content.background}` #18181b is 1.13:1, a fill difference the eye does not
+     * resolve, and Aura's `rgba(0,0,0,0.1)` shadow over a near-black ground is nothing. The panel
+     * simply ended where the page began.
+     *
+     * The fix has to ride the shadow, because `.p-card` declares no `border` property at all
+     * (`@primeuix/styles/card` — only background, colour, radius and box-shadow), so a
+     * `borderColor` token would reach nothing. The first of the three shadows below is a 1px spread
+     * at zero blur and zero offset: a hairline ring outside the border-box, following the radius,
+     * costing no layout. It takes `{content.border.color}`, so a card's edge is the same tone as
+     * every `border-surface` divider in the app and follows the scheme on its own. Aura's own two
+     * shadows are kept verbatim behind it — they still do the lifting in light mode, where the ring
+     * alone reads flat.
+     *
+     * Two screens had already hand-rolled a `border-2` to get out of this; both now opt out of the
+     * ring with `shadow-none` rather than double up. That class wins because the layer order the app
+     * ends up with is `theme, base, primeng, properties, primeicons, components, utilities` — a
+     * Tailwind utility outranks a PrimeNG component rule.
+     *
+     * Bir kartı sayfadan ayıran tek şey gölgesi, gölge de siyah — yani koyu modda kartın hiç kenarı
+     * yok. /products üzerinde ölçüldü: sayfa `{surface.950}` #09090b ile kart
+     * `{content.background}` #18181b arasında 1.13:1 var; bu, gözün ayırt edemediği bir fark ve
+     * Aura'nın `rgba(0,0,0,0.1)` gölgesi siyaha yakın bir zeminde hiçbir şey yapmıyor. Panel,
+     * sayfanın başladığı yerde bitiyordu.
+     *
+     * Çözümün gölgeye binmesi gerekiyor, çünkü `.p-card` hiç `border` özelliği tanımlamıyor
+     * (`@primeuix/styles/card` — yalnızca arka plan, renk, yarıçap ve box-shadow); dolayısıyla bir
+     * `borderColor` token'ı hiçbir yere ulaşmaz. Aşağıdaki üç gölgeden ilki, bulanıklığı ve kaydırması
+     * sıfır olan 1px'lik bir yayılma: kutunun dışında, yarıçapı takip eden ve yerleşime hiçbir maliyeti
+     * olmayan saç teli kalınlığında bir çerçeve. `{content.border.color}` alıyor; böylece bir kartın
+     * kenarı uygulamadaki her `border-surface` ayracıyla aynı tonda oluyor ve şemayı kendi başına
+     * takip ediyor. Aura'nın kendi iki gölgesi arkasında olduğu gibi korunuyor — açık modda kaldırma
+     * işini hâlâ onlar yapıyor, orada çerçeve tek başına düz duruyor.
+     *
+     * İki ekran bu durumdan kurtulmak için kendi `border-2`'sini elle yazmıştı; ikisi de artık
+     * üst üste binmek yerine `shadow-none` ile çerçevenin dışında kalıyor. O sınıfın kazanmasının
+     * nedeni, uygulamada oluşan katman sırası: `theme, base, primeng, properties, primeicons,
+     * components, utilities` — bir Tailwind utility'si PrimeNG bileşen kuralını geçiyor.
+     */
+    card: {
+      root: {
+        shadow:
+          '0 0 0 1px {content.border.color}, 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)',
+      },
+    },
+
+    /*
+     * The nav panel, one step up from Aura: an 18px glyph over a 15px label, so a row is found by
+     * its icon instead of read word by word. The touch sizes live in `styles/touch.css`.
+     *
+     * The `css` line is here because `menuButton.icon.size` reaches nothing on its own — PrimeNG
+     * spends it on `.p-sidebar-menu-button svg`, and our icons are PrimeIcons `<i class="pi">` font
+     * glyphs. Routing the glyph back through the token is what keeps it the single knob, and what
+     * lets the touch tier resize these with one variable and no selector of its own.
+     */
+    sidebar: {
+      menuButton: { icon: { size: '1.125rem' } },
+      css: `.p-sidebar-menu-button .pi { font-size: var(--p-sidebar-menu-button-icon-size); }`,
+    },
+
+    /*
+     * The one place Aura is not `light-dark()`, so the one place we have to be.
+     *
+     * Aura ships Gallery as a lightbox: its token set carries no colour-scheme split at all and points
+     * straight at the surface ramp — `backdrop`/`header`/`footer` at `{surface.950}`, thumbnails at
+     * `{surface.800}`. That ramp is *not* inverted between schemes (`950` is
+     * `light-dark({slate.950}, {zinc.950})`, near-black in both) — scheme-following components reach it
+     * through the semantic aliases instead, the way Card takes `{content.background}`. So the product
+     * photo sat in a black well on a white page.
+     *
+     * Every value below is the same distance off `content.background` in both schemes: one surface stop
+     * for the well, two for the thumbnails so they stay visible against it.
+     *
+     * Aura'nın `light-dark()` kullanmadığı tek yer, dolayısıyla bizim kullanmak zorunda olduğumuz tek yer.
+     *
+     * Aura, Gallery'yi bir lightbox olarak gönderiyor: token setinde renk şeması ayrımı hiç yok ve
+     * doğrudan surface rampasını gösteriyor — `backdrop`/`header`/`footer` `{surface.950}`, küçük
+     * görseller `{surface.800}`. O rampa şemalar arasında ters çevrilmiyor (`950`,
+     * `light-dark({slate.950}, {zinc.950})`, ikisinde de siyaha yakın) — şemayı takip eden bileşenler
+     * ona semantik takma adlar üzerinden ulaşıyor, Card'ın `{content.background}` alması gibi. Bu yüzden
+     * ürün fotoğrafı beyaz sayfanın üstünde siyah bir kuyuda duruyordu.
+     *
+     * Aşağıdaki her değer iki şemada da `content.background`'a aynı uzaklıkta: kuyu için bir surface
+     * tonu, küçük görseller kuyunun üstünde görünür kalsın diye iki ton.
+     */
     gallery: {
       // The photo well — #f1f5f9 light / #18181b dark. Header and footer take the same value so the
       // thumbnail strip reads as part of the well instead of banding against it.

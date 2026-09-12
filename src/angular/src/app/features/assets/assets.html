@@ -1,0 +1,161 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('assets.title')" [subtitle]="t('assets.subtitle')">
+    <ng-template #actions>
+      <app-guide-drawer
+        key="assets.guide"
+        [sections]="['noCost', 'sections', 'transit', 'notSummed', 'store']"
+      />
+    </ng-template>
+  </app-page-header>
+
+  <!-- One control, full width on a phone and a third of the row from `sm`. No float label: the empty
+       state means something here — "Tüm mağazalar" — and a floating label would sit on the placeholder
+       that says so. -->
+  <form [formRoot]="filterForm" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <p-select
+      inputId="assetsStore"
+      [formField]="filterForm.storeId"
+      [options]="storeOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [showClear]="true"
+      [ariaLabel]="t('vault.store')"
+      [placeholder]="t('vault.allStores')"
+      fluid
+    />
+  </form>
+
+  @if (isError()) {
+    <app-load-error [message]="t('assets.loadError')" (retry)="reload()" />
+  } @else if (isLoading() && !assets()) {
+    <p-skeleton height="9rem" />
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <p-skeleton height="14rem" />
+      <p-skeleton height="14rem" />
+    </div>
+  } @else if (isEmpty()) {
+    <app-empty-state framed [title]="t('assets.emptyTitle')" [message]="t('assets.empty')" />
+  } @else if (assets(); as assets) {
+    <!-- ═══ The answer ═════════════════════════════════════════════════════
+         Three lines, three different substances, never one total. Gold and silver are two metals;
+         money is not metal at all. The screen opens with the figure it exists to print. -->
+    <p-card>
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="text-muted-color text-sm">
+              {{ t('assets.gold') }}<app-explain key="assets.help.gold" />
+            </span>
+            <span class="text-color shrink-0 text-2xl font-bold tabular-nums">
+              {{ assets.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+            </span>
+          </div>
+          <!-- Where the headline came from, so the two sections below read as its working rather than
+               as a second, unrelated pair of numbers. -->
+          <span class="text-muted-color text-right text-sm tabular-nums">
+            {{
+              t('assets.split', {
+                vault: (assets.vault.pureGoldGrams | fineGram) + ' ' + t('sale.hasShort'),
+                shelf: (assets.shelf.pureGoldGrams | fineGram) + ' ' + t('sale.hasShort'),
+              })
+            }}
+          </span>
+        </div>
+
+        <!-- Absent entirely in a shop that carries no silver, rather than a nought under a heading. -->
+        @if (assets.pureSilverGrams !== 0) {
+          <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-3">
+            <span class="text-muted-color text-sm">
+              {{ t('assets.silver') }}<app-explain key="assets.help.silver" />
+            </span>
+            <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
+              {{ assets.pureSilverGrams | fineGram }} {{ t('common.gramUnit') }}
+            </span>
+          </div>
+        }
+
+        <!-- Money, one line per currency and never on the scale above it. -->
+        @if (assets.vault.cash.length > 0) {
+          <div class="border-surface flex flex-col gap-1 border-t pt-3">
+            <span class="text-muted-color text-sm">
+              {{ t('assets.cash') }}<app-explain key="assets.help.cash" />
+            </span>
+            @for (row of assets.vault.cash; track row.currency) {
+              <div class="flex items-baseline justify-between gap-3">
+                <span class="text-muted-color text-sm">{{
+                  t('settlementUnit.' + row.currency)
+                }}</span>
+                <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
+                  {{ row.amount | settlement: row.currency }}
+                </span>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Money at the bank, never added to the drawers' above it. The two share one has cost — that
+             is why an account is a vault at all — and that shared figure is on Kasa Pozisyonu. Here the
+             question is what is where: one of these you open and count, the other you read off a
+             statement, and one figure over both is one no morning count can agree with.
+             Absent for anyone with a store, since an account stands in no branch.
+
+             One row per account, not per currency: a statement is per account, so "Türk Lirası
+             ₺13.242,59" over two of them answers a question nobody asked. The drawers keep their
+             currency rows because their unit is the opposite — each çekmece already has a card of its
+             own on Kasam, and an account had none anywhere.
+
+             The whole row is the link. A chevron rather than a coloured name: five accounts in link
+             colour shout over the muted rows above them, and on a phone there is no hover to discover
+             an affordance with. -->
+        @if (assets.bank.length > 0) {
+          <div class="border-surface flex flex-col gap-1 border-t pt-3">
+            <span class="text-muted-color text-sm">
+              {{ t('assets.bank') }}<app-explain key="assets.help.bank" />
+            </span>
+            @for (row of assets.bank; track row.vaultId) {
+              <a
+                [routerLink]="['/bank/accounts', row.vaultId]"
+                class="group flex items-baseline gap-3 py-0.5"
+              >
+                <span class="text-color min-w-0 flex-1 truncate text-sm group-hover:underline">
+                  {{ row.name }}
+                </span>
+                <!-- An account nothing has reached is muted rather than missing: "the money did not
+                     land here" is the answer somebody holding a statement came for, and at a glance
+                     the accounts that hold something are the ones in full contrast. -->
+                <span
+                  class="shrink-0 text-lg font-semibold tabular-nums"
+                  [class]="row.amount === 0 ? 'text-muted-color' : 'text-color'"
+                >
+                  {{ row.amount | settlement: row.currency }}
+                </span>
+                <i
+                  class="pi pi-angle-right text-muted-color shrink-0 text-xs"
+                  aria-hidden="true"
+                ></i>
+              </a>
+            }
+          </div>
+        }
+
+        <!-- The way to what the metal cost. Named rather than an arrow, and drawn unconditionally:
+             this screen and its target now answer to the same role, so a reader who got here can
+             follow it. -->
+        <a
+          routerLink="/my-vault/position"
+          class="text-primary border-surface border-t pt-3 text-sm hover:underline"
+        >
+          {{ t('assets.toPosition') }}
+        </a>
+      </div>
+    </p-card>
+
+    <!-- ═══ Where it is ════════════════════════════════════════════════════
+         One column on a phone, two from lg. The drawers and the shelves are the same question asked
+         of two places, so they sit side by side rather than one under the other. -->
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <app-vault-assets [vault]="assets.vault" />
+      <app-shelf-assets [shelf]="assets.shelf" />
+    </div>
+  }
+</div>

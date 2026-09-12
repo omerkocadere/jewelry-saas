@@ -24,7 +24,7 @@ public class SaveCardCommissionsCommandValidator : AbstractValidator<SaveCardCom
         RuleForEach(x => x.Sheets)
             .ChildRules(sheet =>
             {
-                sheet.RuleFor(s => s.BankAccountId).GreaterThan(0).WithName(localizer["PropertyName.BankAccount"]);
+                sheet.RuleFor(s => s.VaultId).GreaterThan(0).WithName(localizer["PropertyName.BankAccount"]);
 
                 sheet
                     .RuleForEach(s => s.Rows)
@@ -52,7 +52,7 @@ public class SaveCardCommissionsCommandValidator : AbstractValidator<SaveCardCom
 
         // The same terminal twice would make the last sheet silently win over the first.
         RuleFor(x => x.Sheets)
-            .Must(sheets => sheets.Select(s => s.BankAccountId).Distinct().Count() == sheets.Count)
+            .Must(sheets => sheets.Select(s => s.VaultId).Distinct().Count() == sheets.Count)
             .WithMessage(localizer["Validation.BankAccount.Duplicate"])
             .WithName(localizer["PropertyName.BankAccount"]);
     }

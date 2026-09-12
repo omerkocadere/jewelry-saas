@@ -6,6 +6,10 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// Configuration options for ExchangeRateService validation thresholds.
 /// All values are hot-reloaded from appsettings.json at runtime (no restart required) via IOptionsSnapshot.
 /// </summary>
+/// <remarks>
+/// Every property stands on its own, so the <c>[Range]</c> annotations below are the whole of the
+/// validation — there is no <c>IValidateOptions</c> implementation and none is missing.
+/// </remarks>
 public class ExchangeRateOptions
 {
     /// <summary>
@@ -15,31 +19,41 @@ public class ExchangeRateOptions
 
     /// <summary>
     /// Maximum allowed deviation from the anomaly baseline (percentage).
-    /// A rate deviating more than this from the recent window average is flagged as Anomalous.
+    /// A rate deviating more than this from the median of the preceding rows is flagged as Anomalous.
     /// Default: 5%
     /// </summary>
     [Range(1, 100, ErrorMessage = "MaxDeviationPercentage must be between 1 and 100.")]
     public int MaxDeviationPercentage { get; set; } = 5;
 
     /// <summary>
-    /// Freshness window (in minutes). A provider whose latest row is older than this is reported
-    /// as <c>Missing</c>. Capped at 43200 (30 days) to prevent <see cref="DateTimeOffset"/>
+    /// <b>How old a rate may be and still be charged</b>, in minutes. A provider whose latest row is
+    /// older than this is reported as <c>Missing</c> and no price is served from it — the counter
+    /// falls back to a typed price. Capped at 43200 (30 days) to prevent <see cref="DateTimeOffset"/>
     /// overflow from values approaching <see cref="int.MaxValue"/>.
-    /// Default: 15 minutes
+    /// Default: 15 minutes. Development sets 1440 so hand-seeded rows stay visible for a day.
     /// </summary>
     /// <remarks>
-    /// <b>This is how stale a price may be and still be charged.</b> Providers drop out — an unanswered
-    /// call, a zeroed row — and a window covers the short ones without anyone noticing. Fifteen minutes
-    /// is a deliberate trade: gold rarely moves enough in that time to matter, and shortening it makes
-    /// the counter fall back to typed prices during outages a shop sees several times a day.
+    /// <para>
+    /// Read the name literally before changing it: raising this does not loosen a diagnostic, it
+    /// lengthens how long a shop may sell against a price nobody has refreshed. Providers drop out —
+    /// an unanswered call, a zeroed row — and the window covers the short outages without anyone
+    /// noticing. Fifteen minutes is a deliberate trade: gold rarely moves enough in that time to
+    /// matter, and shortening it makes the counter fall back to typed prices during outages a shop
+    /// sees several times a day.
+    /// </para>
+    /// <para>
+    /// It does <i>not</i> size the anomaly baseline — <see cref="SnapshotRowsPerPair"/> does. The
+    /// window only bounds which rows are eligible; the baseline is the newest N-1 of them.
+    /// </para>
     /// </remarks>
-    [Range(1, 43200, ErrorMessage = "AnomalyWindowMinutes must be between 1 and 43200 (30 days).")]
-    public int AnomalyWindowMinutes { get; set; } = 15;
+    [Range(1, 43200, ErrorMessage = "MaxRateAgeMinutes must be between 1 and 43200 (30 days).")]
+    public int MaxRateAgeMinutes { get; set; } = 15;
 
     /// <summary>
     /// Number of most-recent rows per (Provider, CurrencyCode) pair loaded into the request-scoped
     /// snapshot. These rows supply the latest rate and the anomaly-detection baseline (N-1 older rows).
-    /// Higher values improve baseline stability at the cost of more DB rows per request.
+    /// This — not <see cref="MaxRateAgeMinutes"/> — is the knob that sizes the baseline.
+    /// Higher values make the baseline harder to move at the cost of more DB rows per request.
     /// Minimum 2: at least one row for the latest rate and one for the baseline.
     /// Default: 10
     /// </summary>
@@ -49,7 +63,7 @@ public class ExchangeRateOptions
     /// <summary>
     /// How long the in-process (L1) HybridCache entry for the rate snapshot lives.
     /// All HTTP requests that arrive within this window share one DB query.
-    /// Altinkaynak polls every ~3 s; a 5-second TTL means at most one missed update
+    /// The feed writes roughly every 3 s, so a 5-second TTL means at most one missed update
     /// per cache window — acceptable for a monitoring dashboard.
     /// Default: 5 seconds
     /// </summary>
@@ -75,10 +89,14 @@ public class ExchangeRateOptions
     public string? DevFeedPath { get; set; }
 
     /// <summary>
-    /// Whether to use Altinkaynak as fallback when Harem is unavailable.
-    /// If false, system returns an error when Harem is down (stricter validation).
-    /// If true, system falls back to Altinkaynak when Harem is unavailable (more resilient).
-    /// Default: true
+    /// Whether a substitute feed may price a trade when the primary has nothing usable.
+    /// Default: true.
     /// </summary>
-    public bool UseFallbackProvider { get; set; } = true;
+    /// <remarks>
+    /// <para>A no-op on a deployment where nothing writes to a second <see cref="Provider"/> — there
+    /// is nothing to fall back to, and the counter goes to typed prices either way. It earns its keep
+    /// only where a second feed exists, and turning it off there is the stricter choice: one source or
+    /// none.</para>
+    /// </remarks>
+    public bool AllowSecondaryProvider { get; set; } = true;
 }

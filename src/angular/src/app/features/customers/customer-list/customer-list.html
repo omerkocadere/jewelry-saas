@@ -1,6 +1,8 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('customer.title')" [subtitle]="t('customer.subtitle')">
     <ng-template #actions>
+      <app-guide-drawer key="customer.guide" [sections]="['balance', 'limit', 'tag']" />
+
       <button pButton type="button" severity="success" (click)="openCreate()">
         <i class="pi pi-user-plus"></i>
         {{ t('customer.add') }}

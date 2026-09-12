@@ -16,21 +16,23 @@ internal sealed class GetVaultSummaryQueryHandler(
 {
     public async Task<Result<VaultSummaryDto>> Handle(GetVaultSummaryQuery request, CancellationToken cancellationToken)
     {
+        // The one read rule, asked the one way. It was spelled out here and again in the movements
+        // handler, and the two had already drifted on which error a missing drawer returns.
+        var readable = await VaultAccess.EnsureReadableAsync(context, currentUser, request.VaultId, cancellationToken);
+
+        if (readable.IsFailure)
+            return Result.Failure<VaultSummaryDto>(readable.Error);
+
         var vault = await context
             .Vaults.AsNoTracking()
             .Include(v => v.Balances)
             .Include(v => v.Store)
-            .Include(v => v.AssignedUsers)
             .FirstOrDefaultAsync(v => v.Id == request.VaultId, cancellationToken);
 
+        // Reachable a moment ago and gone now: a delete landed between the two queries. Not an error
+        // worth its own message — the drawer is not there, which is what NotFound says.
         if (vault is null)
             return Result.Failure<VaultSummaryDto>(VaultErrors.NotFound(request.VaultId));
-
-        // Reading a closed drawer is allowed — its history is why it was closed rather than deleted.
-        // Being assigned to it is not: the tenant filter stops at the tenant, and without this every
-        // seller in the shop can read every drawer in it.
-        if (!currentUser.IsAnyAdmin && !vault.IsAssignedTo(currentUser.UserId))
-            return Result.Failure<VaultSummaryDto>(VaultErrors.NotAssigned);
 
         var summaries = await VaultSummaryMapper.MapAsync([vault], context, coinCatalog, cancellationToken);
 

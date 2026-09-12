@@ -9,7 +9,7 @@ specialist docs — this file points, it does not restate them.
 | --------------------- | --------------------------------------------------------------------------------------------------- |
 | AI Studio             | [AI-STUDIO-SYSTEM.md](ai-studio/AI-STUDIO-SYSTEM.md) · [AI-JEWELRY-IMAGE-PLAYBOOK.md](ai-studio/AI-JEWELRY-IMAGE-PLAYBOOK.md) |
 | API client            | [API-CLIENT.md](platform/API-CLIENT.md)                                                                      |
-| Auth & sessions       | [COOKIE-AUTH-MIGRATION.md](auth/COOKIE-AUTH-MIGRATION.md) · [CONCURRENT-SESSION-LIMIT.md](auth/CONCURRENT-SESSION-LIMIT.md) · [CROSS-TAB-AUTH-SYNC.md](auth/CROSS-TAB-AUTH-SYNC.md) · [IMPERSONATION.md](auth/IMPERSONATION.md) |
+| Auth & sessions       | [ROLES-AND-VISIBILITY.md](auth/ROLES-AND-VISIBILITY.md) · [COOKIE-AUTH-MIGRATION.md](auth/COOKIE-AUTH-MIGRATION.md) · [CONCURRENT-SESSION-LIMIT.md](auth/CONCURRENT-SESSION-LIMIT.md) · [CROSS-TAB-AUTH-SYNC.md](auth/CROSS-TAB-AUTH-SYNC.md) · [IMPERSONATION.md](auth/IMPERSONATION.md) |
 | Caching               | [CACHE-SYSTEM.md](platform/CACHE-SYSTEM.md)                                                                  |
 | Dashboard             | [DASHBOARD-THRESHOLDS.md](DASHBOARD-THRESHOLDS.md)                                                  |
 | Data access           | [EF-GLOBAL-QUERY-FILTER-WARNING.md](platform/EF-GLOBAL-QUERY-FILTER-WARNING.md)                              |
@@ -80,8 +80,9 @@ keyed by `Error.Code`.
 - **`ProductImageVariant`** (`Small` `Medium` `Large` `Source`) is the single source of truth for S3 key
   suffixes via `Suffix()`. `TryParseServable()` **rejects `Source`** — the archival master is never served.
 - **The sale snapshot is denormalized on purpose** (`SoldPrice`, `SoldAt`, `SoldByUserId`,
-  `SoldByUserFullName`). Written by `MarkAsSoldCommand`, cleared by `MarkAsAvailableCommand`. A receipt
-  should not change when the account does.
+  `SoldByUserFullName`). Written by `MarkAsSoldCommand` or `CompleteSaleDocumentCommand`, and cleared
+  only by that sale's own undo — `MarkAsAvailableCommand` for a quick sale, cancelling the fiş for a
+  document. A receipt should not change when the account does.
 - **`HasDefaultValue(true)` on a `bool` makes `false` the sentinel**, so EF drops it from the INSERT
   and the row can never be created with the non-default value. Let the C# initializer carry the
   default instead.

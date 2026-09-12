@@ -5,7 +5,7 @@ import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
-import { SETTLEMENT_UNITS } from '@shared/money';
+import { isPriceableCurrency, SETTLEMENT_UNITS } from '@shared/money';
 import {
   defaultPurity,
   GoldCoinCatalog,
@@ -18,10 +18,12 @@ import {
   type ValuableStock,
 } from '@shared/valuables/valuable';
 
-/** The currencies cash can be. A metal unit is not a banknote. */
-const CASH_CURRENCIES = SETTLEMENT_UNITS.filter(
-  (u) => u !== 'PureGoldGram' && u !== 'PureSilverGram',
-);
+/**
+ * The currencies cash can be. A metal unit is not a banknote, and sterling is not a drawer's money:
+ * nothing prices it in has, so a sterling cash line is refused wherever it is chosen — see
+ * {@link isPriceableCurrency}. Listing it here only put the refusal one tap after the choice.
+ */
+const CASH_CURRENCIES = SETTLEMENT_UNITS.filter(isPriceableCurrency);
 
 /** One row of a `p-select`: what it picks, what it says, and whether it may be chosen at all. */
 interface PickerOption<T> {
@@ -102,6 +104,16 @@ export class ValuablePicker {
     let previous: ValuableKind | null = null;
 
     effect(() => {
+      // Only where this picker owns the kind select — absence is the instruction, the same rule
+      // {@link kind} states. Where the caller fixes the kind from outside, a change in
+      // `selectedKind` is not the seller changing their mind: it is a POS dialog reopening on a
+      // different row, having reported some other kind while it was closed. The reset then fired
+      // on a transition nobody made, and a 22K hurda opened for editing came back 24K — priced
+      // 0,095 milyem too high, with nothing on screen saying it had moved. Those two callers
+      // re-seed the karat themselves on every open, from the row or from the kind, so there was
+      // never anything here for this to do.
+      if (this.kind() === undefined) return;
+
       const kind = this.selectedKind();
       const seen = previous;
       previous = kind;

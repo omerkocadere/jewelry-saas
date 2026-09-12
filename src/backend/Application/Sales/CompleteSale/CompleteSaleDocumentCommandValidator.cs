@@ -1,20 +1,45 @@
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Sales.CompleteSale;
 
 public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSaleDocumentCommand>
 {
-    public CompleteSaleDocumentCommandValidator(ILocalizer localizer)
+    public CompleteSaleDocumentCommandValidator(ILocalizer localizer, IExchangeRateService exchangeRates)
     {
         RuleFor(x => x.VaultId).GreaterThan(0).WithName(localizer["PropertyName.VaultId"]);
 
         RuleFor(x => x.Currency).IsInEnum().WithName(localizer["PropertyName.Currency"]);
 
+        // Undefined past this, IsMetal() reads any out-of-range value as metal (it is
+        // `unit >= SettlementUnit.PureGoldGram`), and ResolveResidualAsync would hand it straight to
+        // GetMetalGramRateAsync — which now throws for a code it cannot map, rather than the silent
+        // "priced as gold" a cast-in value used to fall through to.
+        RuleFor(x => x.CurrentAccountUnit).IsInEnum().WithName(localizer["PropertyName.Unit"]);
+
         RuleFor(x => x.Notes).MaximumLength(1000).WithName(localizer["PropertyName.Notes"]);
 
         RuleForEach(x => x.Items).SetValidator(new SaleItemInputValidator(localizer));
         RuleForEach(x => x.Tenders).SetValidator(new SaleTenderInputValidator(localizer));
+
+        // A document that gives and takes the same valuable describes no exchange, and the drawer
+        // books a gain on it anyway — see SaleLines.GivenAndTaken for what that costs. Refused here
+        // rather than repaired downstream: the arithmetic is right, and it is the document that is
+        // describing something that did not happen.
+        RuleFor(x => x)
+            .Must(x => SaleLines.GivenAndTaken(x.Items, x.Tenders).Count == 0)
+            .WithName(localizer["PropertyName.Items"])
+            .WithMessage(localizer["Sale.ValuableGivenAndTaken"]);
+
+        // What a typed has gram rate is allowed to be — see TypedPureGoldRateRule, which is the same
+        // rule a hand-posted movement and a cari entry apply. A child validator because each entry
+        // carries its own currency, and the bound is measured against that currency's last known
+        // rate. Absence is valid — while the feed can speak this list is never sent.
+        RuleForEach(x => x.EnteredPureGoldRates)
+            .SetValidator(new EnteredPureGoldRateValidator(localizer, exchangeRates))
+            .When(x => x.EnteredPureGoldRates is not null);
     }
 
     private sealed class SaleItemInputValidator : AbstractValidator<SaleItemInput>
@@ -45,14 +70,20 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
             // not: it would be a refund smuggled into a sale line, where nothing reverses it.
             //
             // The ceiling is ValidationLimits.MaxTypedAmount, the same one the product screen applies:
-            // a mistyped unit price rides straight through to Product.SoldPrice, where every sales
-            // report averages it in. The product screen has refused such a figure all along; the till,
-            // which is where prices are actually typed, did not.
-            RuleFor(x => x.UnitPrice)
+            // a mistyped price rides straight through to Product.SoldPrice, where every sales report
+            // averages it in. The product screen has refused such a figure all along; the till, which
+            // is where prices are actually typed, did not. It bounds whichever figure the seller
+            // entered — a rate under PerUnit, the line's whole money under Lot — and both are what
+            // reaches the ledger.
+            RuleFor(x => x.Price)
                 .GreaterThanOrEqualTo(0)
                 .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
                 .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount))
                 .WithName(localizer["PropertyName.Price"]);
+
+            // Nothing cross-checks a price against a total, because only one of them travels. The
+            // basis says which, and an out-of-range basis would silently be read as PerUnit.
+            RuleFor(x => x.Basis).IsInEnum().WithName(localizer["PropertyName.Price"]);
 
             RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
         }
@@ -74,11 +105,13 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount))
                 .WithName(localizer["PropertyName.Quantity"]);
 
-            RuleFor(x => x.UnitPrice)
+            RuleFor(x => x.Price)
                 .GreaterThanOrEqualTo(0)
                 .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
                 .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount))
                 .WithName(localizer["PropertyName.Price"]);
+
+            RuleFor(x => x.Basis).IsInEnum().WithName(localizer["PropertyName.Price"]);
 
             // Exactly the discriminator this tender's substance needs. Without it a line can claim to
             // be 22-karat dollars, and nothing downstream has an answer for that.
@@ -87,78 +120,96 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .WithName(localizer["PropertyName.TenderKind"])
                 .WithMessage(localizer["Valuable.InvalidReference"]);
 
+            // Sterling money cannot be taken at all, because nothing can put a has gram rate against
+            // it: the tender would reach VaultPosting as an arrival, fail to seal and bring the whole
+            // fiş down with ArrivalNotCosted, a 409 whose message names no line. Said here so the
+            // refusal arrives against the tender that caused it.
+            //
+            // A sterling card used to be exempt, on the grounds that its money was at the bank and
+            // wrote no drawer movement. It writes one now — into the account it settles in, which is a
+            // holding like any other — so the exemption would only have moved the 409 rather than
+            // avoided it. There is no sterling account to settle into either: Vault.OpenBankAccount
+            // refuses the currency for the same reason this rule does.
+            RuleFor(x => x.Currency)
+                .Must(unit => unit!.Value.CanBeSealedInHas())
+                .When(x => x.Currency is not null && x.TenderKind.ToValuableKind() == ValuableKind.Cash)
+                .WithName(localizer["PropertyName.Currency"])
+                .WithMessage(localizer[VaultErrors.CurrencyNotPriceable.Code]);
+
             // A havale or a card that does not say where it landed answers none of the questions it
             // exists for — chiefly "which terminal took today's takings", which the bank's statement
             // asks every morning.
-            RuleFor(x => x.BankAccountId)
+            RuleFor(x => x.SettlementVaultId)
                 .NotNull()
-                .When(x => x.TenderKind.RequiresBankAccount())
+                .When(x => x.TenderKind.SettlesAtABank())
                 .WithName(localizer["PropertyName.BankAccount"]);
 
             // And the negative half, which was missing: nothing stopped a cash line carrying an
             // account id, and unlike the card fields below it was not dropped on the way in — it was
             // persisted, so a banknote could name the account it never went near.
-            RuleFor(x => x.BankAccountId)
+            RuleFor(x => x.SettlementVaultId)
                 .Null()
-                .When(x => !x.TenderKind.RequiresBankAccount())
+                .When(x => !x.TenderKind.SettlesAtABank())
                 .WithName(localizer["PropertyName.BankAccount"]);
 
-            RuleFor(x => x.Instalments)
-                .InclusiveBetween(1, SaleTenderCardTerms.MaxInstalments)
-                .When(x => x.Instalments is not null)
-                .WithName(localizer["PropertyName.Instalments"]);
-
-            // Only a card is split over months. On anything else it is a number nobody would read
-            // again and that would quietly appear on the fiş.
-            RuleFor(x => x.Instalments)
-                .Null()
-                .When(x => !x.TenderKind.AllowsInstalments())
-                .WithName(localizer["PropertyName.Instalments"]);
-
-            // A card states its commission, under every condition. Zero is a statement — an
-            // interest-free single charge is a real product — and blank is the absence of one, which
-            // would put a card on the fiş that the shop knows nothing about. The frontend asks both
-            // questions and pre-fills the rate from the terminal's sheet; this is the rule itself,
-            // which is not a thing a client is allowed to hold.
-            RuleFor(x => x.CommissionRate)
+            // A card carries its terms; nothing else has anywhere to put them. One rule each way,
+            // where there were six: three demanding the trio on a card and three refusing it
+            // elsewhere, every one of them added after a field had been accepted and then dropped on
+            // the floor — a cash line naming a bearer, a card arriving with no rate. Grouped on the
+            // wire, "a non-card carrying card terms" is not a state a client can express, so there
+            // is nothing left to talk back out of it.
+            RuleFor(x => x.Card)
                 .NotNull()
-                .When(x => x.TenderKind.AllowsInstalments())
+                .When(x => x.TenderKind.SettledByCard())
                 .WithName(localizer["PropertyName.CommissionRate"]);
 
-            RuleFor(x => x.CommissionBearer)
-                .NotNull()
-                .When(x => x.TenderKind.AllowsInstalments())
-                .WithName(localizer["PropertyName.CommissionBearer"]);
-
-            // The same bound the commission sheet enforces, from the same constant — they were two
-            // literals before, and they disagreed: the sheet refused 100 and the fiş took it, so a
-            // rate the counter could never be offered was still storable by typing it into the line.
-            RuleFor(x => x.CommissionRate)
-                .GreaterThanOrEqualTo(0m)
-                .LessThan(SaleTenderCardTerms.CommissionRateCeiling)
-                .When(x => x.CommissionRate is not null)
-                .WithMessage(localizer["Validation.CommissionRate.Range"])
-                .WithName(localizer["PropertyName.CommissionRate"]);
-
-            // Only a card carries a bank's cut, and only a card has anywhere to record it —
-            // SaleTenderCardTerms is the one place CommissionRate and CommissionBearer live. Sent on
-            // a cash or havale line they used to be accepted and then dropped on the floor, so the
-            // fiş reported a net the shop never received. Refused, so nothing goes missing quietly.
-            RuleFor(x => x.CommissionRate)
+            RuleFor(x => x.Card)
                 .Null()
-                .When(x => !x.TenderKind.AllowsInstalments())
+                .When(x => !x.TenderKind.SettledByCard())
                 .WithName(localizer["PropertyName.CommissionRate"]);
 
-            // The third negative rule, completing the trio. `Instalments` and `CommissionRate` each
-            // refuse to be sent on a non-card; the bearer did not, so a cash line could carry one and
-            // have it silently dropped by `CardTerms` — the same "on the floor" failure the rate's own
-            // note above says was fixed, left standing on its neighbour.
-            RuleFor(x => x.CommissionBearer)
-                .Null()
-                .When(x => !x.TenderKind.AllowsInstalments())
-                .WithName(localizer["PropertyName.CommissionBearer"]);
+            RuleFor(x => x.Card!)
+                .SetValidator(new SaleTenderCardInputValidator(localizer))
+                .When(x => x.Card is not null);
 
             RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
         }
+    }
+}
+
+/// <summary>The bounds on one typed has gram rate, for a fiş that carries a list of them.</summary>
+internal sealed class EnteredPureGoldRateValidator : AbstractValidator<EnteredPureGoldRate>
+{
+    public EnteredPureGoldRateValidator(ILocalizer localizer, IExchangeRateService exchangeRates) =>
+        this.MustCarryATypedPureGoldRate(x => (decimal?)x.Rate, x => x.Currency, exchangeRates, localizer);
+}
+
+/// <summary>The bounds on a card's own three figures.</summary>
+/// <remarks>
+/// A child validator rather than three more rules on the tender, so the messages name the card's own
+/// fields and "is this a card" is asked exactly once, by its parent.
+/// </remarks>
+internal sealed class SaleTenderCardInputValidator : AbstractValidator<SaleTenderCardInput>
+{
+    public SaleTenderCardInputValidator(ILocalizer localizer)
+    {
+        RuleFor(x => x.Instalments)
+            .InclusiveBetween(1, SaleTenderCardTerms.MaxInstalments)
+            .When(x => x.Instalments is not null)
+            .WithName(localizer["PropertyName.Instalments"]);
+
+        // The same bound the commission sheet enforces, from the same constant — they were two
+        // literals before, and they disagreed: the sheet refused 100 and the fiş took it, so a rate
+        // the counter could never be offered was still storable by typing it into the line.
+        //
+        // Zero is a statement, not a blank: an interest-free single charge is a real product, which
+        // is why the rate is non-nullable here and its absence is the absence of the whole card.
+        RuleFor(x => x.CommissionRate)
+            .GreaterThanOrEqualTo(0m)
+            .LessThan(SaleTenderCardTerms.CommissionRateCeiling)
+            .WithMessage(localizer["Validation.CommissionRate.Range"])
+            .WithName(localizer["PropertyName.CommissionRate"]);
+
+        RuleFor(x => x.Bearer).IsInEnum().WithName(localizer["PropertyName.CommissionBearer"]);
     }
 }

@@ -13,6 +13,6 @@ export interface SaveBankAccountCommand {
   name: string;
   /** @nullable */
   iban: string | null;
-  currency: SettlementUnit;
+  currency: null | SettlementUnit;
   isActive: boolean;
 }

@@ -7,5 +7,6 @@ public sealed record TenantSettingsDto(
     DisplayCurrency PreferredCurrency,
     LabelType? DefaultLabelType,
     LabelSheetSize? DefaultLabelSheetSize,
-    VaultTransferApprovalMode VaultTransferApprovalMode
+    VaultTransferApprovalMode VaultTransferApprovalMode,
+    decimal SellerLatitudePercent
 );

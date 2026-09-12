@@ -83,6 +83,21 @@ public static class ValuationMath
     }
 
     /// <summary>
+    /// The module's fine-gram precision, applied to a figure no division produced.
+    /// </summary>
+    /// <remarks>
+    /// <para>Beside <see cref="FineGramsOf"/> because it is the same decision — three decimals, away
+    /// from zero — reached without a rate. A per-unit carrying cost times a quantity is the case: the
+    /// drawer already holds the figure in has, so there is nothing to convert and only the product to
+    /// round.</para>
+    ///
+    /// <para><b>The rounding happens on the product, never on the unit.</b> A lira is held at
+    /// 0,0001398 has; rounded first it is 0,000 and fifty thousand of them are free.</para>
+    /// </remarks>
+    public static decimal RoundFineGrams(decimal fineGrams) =>
+        Math.Round(fineGrams, 3, MidpointRounding.AwayFromZero);
+
+    /// <summary>
     /// Values scrap (hurda) held by weight — gold or silver, priced per gram against the shop's own
     /// milyem.
     /// </summary>
@@ -130,10 +145,9 @@ public static class ValuationMath
     /// </summary>
     /// <param name="purity">
     /// One of <c>KaratFineness.GoldBarKarats</c> (24K/22K/14K) — the only hallmarks the market quotes
-    /// a bar at. Used only to book <see cref="ValuationResult.PureGoldGrams"/>, via
-    /// <see cref="KaratExtensions.GetBarFineness"/> — not <see cref="KaratExtensions.GetFineness"/>,
-    /// since a certified 24K bar is stamped 995 milyem, not the 999.9 has-altın figure. Plays no part
-    /// in the price either way.
+    /// a bar at. Used only to book <see cref="ValuationResult.PureGoldGrams"/>, at its plain hallmark:
+    /// a bar and the scrap beside it are the same metal, and 24K is 995 for both. Plays no part in the
+    /// price either way.
     /// </param>
     /// <param name="barGramRate">
     /// What the market pays or charges for one gram of bar <b>at this exact hallmark</b>, in the
@@ -155,7 +169,7 @@ public static class ValuationMath
         Line(
             unitPrice: barGramRate,
             quantity: grams,
-            pureGrams: PureMetal.BarGrams(purity, grams),
+            pureGrams: PureMetal.GoldGrams(purity, grams),
             rateUsed: barGramRate
         );
 

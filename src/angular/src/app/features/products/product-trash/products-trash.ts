@@ -176,10 +176,6 @@ export class ProductTrash {
     this.detailDrawerVisible.set(true);
   }
 
-  backToProducts(): void {
-    void this.router.navigate(['/products']);
-  }
-
   restoreProduct(product: DeletedProductDto): void {
     if (!product.canRestore) {
       this.messageHelper.error(

@@ -8,8 +8,9 @@ namespace KuyumSmart.Tests.Sales;
 /// Pins the two line types — what leaves and what arrives.
 /// </summary>
 /// <remarks>
-/// Both carry money the operator negotiated, so both have the same trap: a line whose own arithmetic
-/// does not add up. The factories derive the total from the unit price for exactly that reason.
+/// Both carry money the operator negotiated, and both take it as a resolved <see cref="LinePricing"/>
+/// rather than as a quantity and a price to multiply — which is what keeps "bu partiye 10.000" on the
+/// fiş as 10.000. The arithmetic itself is pinned in <c>LinePricingTests</c>.
 /// </remarks>
 public class SaleDocumentLineTests
 {
@@ -28,7 +29,7 @@ public class SaleDocumentLineTests
             NetWeight = 12.10m,
         };
 
-        var item = SaleDocumentItem.ForProduct(product, unitPrice: 100_000m, pureGoldGrams: 11.08m);
+        var item = SaleDocumentItem.ForProduct(product, unitPrice: 100_000m, pureGoldGrams: 11.08m, LineCosting.None);
 
         // Snapshotted, not joined: the fiş must still print March's weight after the product is
         // edited or trashed.
@@ -46,7 +47,12 @@ public class SaleDocumentLineTests
     public void AValuableLine_DerivesItsTotalFromTheNegotiatedUnitPrice()
     {
         // Two çeyrek out at an agreed 12.500 each.
-        var item = SaleDocumentItem.ForValuable(ValuableRef.Coin(3), quantity: 2m, unitPrice: 12_500m, pureGoldGrams: 3.213328m);
+        var item = SaleDocumentItem.ForValuable(
+            ValuableRef.Coin(3),
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 2m, price: 12_500m),
+            pureGoldGrams: 3.213328m,
+            LineCosting.None
+        );
 
         Assert.Equal(25_000m, item.LineTotal);
         Assert.Equal(ValuableKind.GoldCoin, item.Asset!.Kind);
@@ -59,7 +65,7 @@ public class SaleDocumentLineTests
         // 22-karat dollars. No price, no fine weight, no place on a count sheet.
         var nonsense = ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, Karat.Karat22, null);
 
-        Assert.Throws<ArgumentException>(() => SaleDocumentItem.ForValuable(nonsense, 1m, 1m, 0m));
+        Assert.Throws<ArgumentException>(() => SaleDocumentItem.ForValuable(nonsense, LinePricing.Of(PriceBasis.PerUnit, 1m, 1m), 0m, LineCosting.None));
     }
 
     // ── Tenders ──────────────────────────────────────────────────────────────
@@ -71,9 +77,9 @@ public class SaleDocumentLineTests
         var tender = SaleDocumentTender.Take(
             TenderKind.ScrapGold,
             ValuableRef.ScrapGold(Karat.Karat22),
-            quantity: 34.55m,
-            unitPrice: 868m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 34.55m, price: 868m),
             pureGoldGrams: 31.6478m,
+            costing: TenderCosting.None,
             rateUsed: 6627.34m
         );
 
@@ -91,28 +97,35 @@ public class SaleDocumentLineTests
         // A card made of scrap gold. It would get a drawer row nobody can count and a fine weight
         // that is not there.
         Assert.Throws<ArgumentException>(() =>
-            SaleDocumentTender.Take(TenderKind.CreditCard, ValuableRef.ScrapGold(Karat.Karat22), 1m, 1m, 0m)
+            SaleDocumentTender.Take(
+                TenderKind.CreditCard,
+                ValuableRef.ScrapGold(Karat.Karat22),
+                LinePricing.Of(PriceBasis.PerUnit, 1m, 1m),
+                0m,
+                TenderCosting.None
+            )
         );
     }
 
     [Fact]
-    public void ACardCommissionTheShopBears_ClosesTheFisAndCostsTheShop()
+    public void ACardCommissionTheShopBears_LeavesTheFisOpenByTheCut()
     {
-        // 25.000 over three instalments at 2.4%, shop paying — the classic counter concession. The
-        // terminal is given the 25.000 the seller typed, so the customer has paid in full and the fiş
-        // closes; 600 of it stays with the bank, and that is the shop's margin, not a customer debt.
+        // 25.000 over three instalments at 2,4%, the shop's own POS. The terminal is given the 25.000
+        // the seller typed and the bank keeps 600 of it, so 24.400 arrives and the fiş stands 600
+        // open — which the counter then takes in cash. The slip may not carry it: adding a commission
+        // to what the cardholder is charged is what 5464/17 forbids.
         var tender = SaleDocumentTender.Take(
             TenderKind.CreditCard,
             ValuableRef.Cash(SettlementUnit.TRY),
-            quantity: 25_000m,
-            unitPrice: 1m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 25_000m, price: 1m),
             pureGoldGrams: 0m,
+            costing: TenderCosting.None,
             card: new SaleTenderCardTerms(Instalments: 3, CommissionRate: 2.4m, Bearer: CommissionBearer.Store)
         );
 
         Assert.Equal(25_000m, tender.ChargedAmount);
-        Assert.Equal(25_000m, tender.LineAmount);
         Assert.Equal(24_400m, tender.NetAmount);
+        Assert.Equal(24_400m, tender.LineAmount);
         Assert.Equal(3, tender.Instalments);
     }
 
@@ -124,9 +137,9 @@ public class SaleDocumentLineTests
         var tender = SaleDocumentTender.Take(
             TenderKind.CreditCard,
             ValuableRef.Cash(SettlementUnit.TRY),
-            quantity: 25_000m,
-            unitPrice: 1m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 25_000m, price: 1m),
             pureGoldGrams: 0m,
+            costing: TenderCosting.None,
             card: new SaleTenderCardTerms(3, 2.4m, CommissionBearer.Customer)
         );
 
@@ -140,9 +153,9 @@ public class SaleDocumentLineTests
         var tender = SaleDocumentTender.Take(
             TenderKind.Cash,
             ValuableRef.Cash(SettlementUnit.USD),
-            quantity: 1_000m,
-            unitPrice: 41m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 1_000m, price: 41m),
             pureGoldGrams: 0m,
+            costing: TenderCosting.None,
             rateUsed: 45.71m
         );
 
@@ -158,23 +171,24 @@ public class SaleDocumentLineTests
         SaleDocumentTender.Take(
             TenderKind.CreditCard,
             ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
-            quantity: amount,
-            unitPrice: 1m,
+            LinePricing.Of(PriceBasis.PerUnit, quantity: amount, price: 1m),
             pureGoldGrams: 0m,
+            costing: TenderCosting.None,
             card: new SaleTenderCardTerms(1, rate, bearer),
             bankAccountId: 7
         );
 
     [Fact]
-    public void AStoreBorneCard_ChargesTheGoodsPriceAndLeavesTheShopShort()
+    public void AStoreBorneCard_ChargesTheGoodsPriceAndLeavesTheFisShort()
     {
-        // "Mağaza öder": the customer's card is charged the face amount and the 25 the bank keeps is
-        // the shop's own cost. The fiş still closes at 1.000, because that is what the customer paid.
+        // "Mağaza öder": the terminal is given the goods price, the bank keeps 25, and the shop banks
+        // 975. The fiş is 25 open and says so — the shop handed over a thousand lira of goods and has
+        // nine hundred and seventy-five, and there is no reading of that where it is square.
         var tender = Card(1_000m, 2.5m, CommissionBearer.Store);
 
         Assert.Equal(1_000m, tender.ChargedAmount);
-        Assert.Equal(1_000m, tender.LineAmount);
         Assert.Equal(975m, tender.NetAmount);
+        Assert.Equal(975m, tender.LineAmount);
     }
 
     [Fact]
@@ -191,26 +205,28 @@ public class SaleDocumentLineTests
     [InlineData(1_000, 2.5)]
     [InlineData(4_500, 9)]
     [InlineData(99_999.99, 3.20)]
-    public void EveryCard_SettlesTheFisAtWhatTheSellerTyped(decimal amount, decimal rate)
+    public void EveryCard_SettlesTheFisAtWhatTheBankDeposits(decimal amount, decimal rate)
     {
-        // The rule that replaced two: the seller types what the goods came to, and that is what the
-        // fiş closes on, whoever bears the fee. Settling a store-borne card at the net instead put the
-        // bank's cut on the customer's cari as a debt they had not incurred — and refused the sale
-        // outright when there was no customer to carry it, which is most card sales at a counter.
+        // One rule for both bearers, and it is the deposit. The seller types the goods price either
+        // way; what the bearer decides is what the terminal is given. Customer-borne, it is given more
+        // and the deposit lands on the typed figure, so the fiş closes. Store-borne, it is given the
+        // typed figure and the deposit is short by the cut, so the fiş stays open by it.
         foreach (var bearer in new[] { CommissionBearer.Store, CommissionBearer.Customer })
         {
             var tender = Card(amount, rate, bearer);
 
-            Assert.Equal(amount, tender.LineAmount);
+            Assert.Equal(tender.NetAmount, tender.LineAmount);
         }
+
+        Assert.Equal(amount, Card(amount, rate, CommissionBearer.Customer).LineAmount);
     }
 
     [Fact]
-    public void AStoreBorneCard_ShowsItsCostAsTheGapBetweenChargedAndNet()
+    public void AStoreBorneCard_ShowsTheCutAsTheGapBetweenChargedAndNet()
     {
-        // The concession has to be visible somewhere, and this is where: not as a shortfall on the
-        // fiş, which would name the customer as owing it, but as the shop's own margin loss — which
-        // is what `GetSalesSummaryQuery` sums into CommissionBorne.
+        // The cut has to be readable somewhere, and this is where: what the POS statement will say
+        // against what the bank deposited. The same subtraction is the shortfall the fiş now carries,
+        // so the counter and the statement name one figure rather than two.
         var tender = Card(1_000m, 2.5m, CommissionBearer.Store);
 
         Assert.Equal(25m, tender.ChargedAmount - tender.NetAmount);
@@ -278,9 +294,9 @@ public class SaleDocumentLineTests
         var cash = SaleDocumentTender.Take(
             TenderKind.Cash,
             ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
-            quantity: 772m,
-            unitPrice: 1m,
-            pureGoldGrams: 0m
+            LinePricing.Of(PriceBasis.PerUnit, quantity: 772m, price: 1m),
+            pureGoldGrams: 0m,
+            costing: TenderCosting.None
         );
 
         Assert.Equal(772m, cash.LineAmount);

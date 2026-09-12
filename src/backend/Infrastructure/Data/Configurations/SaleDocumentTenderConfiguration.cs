@@ -1,6 +1,6 @@
-using KuyumSmart.Domain.Banking;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
@@ -17,6 +17,11 @@ public sealed class SaleDocumentTenderConfiguration : IEntityTypeConfiguration<S
         builder.Property(t => t.RateUsed).HasPrecision(18, 4);
 
         builder.Property(t => t.CommissionRate).HasPrecision(6, 2);
+
+        // Money, so (18,2) — this one is read off a screen and negotiated against.
+        builder.Property(t => t.StandardAmount).HasPrecision(18, 2);
+        builder.Property(t => t.PureGoldValue).HasPrecision(12, 3);
+        builder.Property(t => t.ProfitPureGoldGrams).HasPrecision(12, 3);
         builder.Property(t => t.Description).HasMaxLength(500);
 
         // The day's takings split by instrument — "şu kadar nakit oluştu, şu kadar banka havalesi".
@@ -24,7 +29,9 @@ public sealed class SaleDocumentTenderConfiguration : IEntityTypeConfiguration<S
 
         builder.HasOne<GoldCoin>().WithMany().HasForeignKey(t => t.GoldCoinId).OnDelete(DeleteBehavior.Restrict);
 
-        // An account is closed, never deleted while transfers name it.
-        builder.HasOne<BankAccount>().WithMany().HasForeignKey(t => t.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+        // Where this line's money landed, when it did not land in the drawer the fiş was rung on: a
+        // vault of kind Bank. The kind is not expressible as a foreign key, so the command checks it.
+        // An account is closed, never deleted while documents name it.
+        builder.HasOne<Vault>().WithMany().HasForeignKey(t => t.SettlementVaultId).OnDelete(DeleteBehavior.Restrict);
     }
 }

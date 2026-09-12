@@ -1,12 +1,15 @@
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.CreateVault;
 using KuyumSmart.Application.Vaults.GetMyVaults;
+using KuyumSmart.Application.Vaults.GetVaultAssets;
 using KuyumSmart.Application.Vaults.GetVaultMovements;
+using KuyumSmart.Application.Vaults.GetVaultPosition;
 using KuyumSmart.Application.Vaults.GetVaultOptions;
 using KuyumSmart.Application.Vaults.GetVaults;
 using KuyumSmart.Application.Vaults.GetVaultSummary;
 using KuyumSmart.Application.Vaults.GetVaultUsers;
 using KuyumSmart.Application.Vaults.RecordMovement;
+using KuyumSmart.Application.Vaults.ResetCostBasis;
 using KuyumSmart.Application.Vaults.UpdateVault;
 
 namespace KuyumSmart.Api.Endpoints;
@@ -43,6 +46,15 @@ public sealed class Vaults : IEndpointGroup
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // What this drawer has ever held, for the history screen's picker. Zero-balance valuables are
+        // in it on purpose — "nereye gitti" is what sends a jeweler to that screen, and the answer is
+        // usually the row that emptied.
+        counter
+            .MapGet(GetVaultAssets, "{vaultId:int}/assets")
+            .Produces<IReadOnlyList<VaultAssetOptionDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         counter
             .MapGet(GetMovements, "{vaultId:int}/movements")
             .Produces<PaginatedList<VaultMovementDto>>(StatusCodes.Status200OK)
@@ -59,6 +71,18 @@ public sealed class Vaults : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         admin.MapGet(GetVaults, string.Empty).Produces<PaginatedList<VaultDto>>(StatusCodes.Status200OK);
+
+        // The shop's position, across every drawer — cost belongs to the tenant, not to a çekmece.
+        // Admin-only for the same reason ProfitMargin is: what the shop paid is its own margin seen
+        // from the other end.
+        admin.MapGet(GetPosition, "position").Produces<VaultPositionDto>(StatusCodes.Status200OK);
+
+        admin
+            .MapPost(ResetCostBasis, "position/cost-basis")
+            .Produces<VaultCostResetDto>(StatusCodes.Status200OK)
+            // Nothing held to give a cost to. A state conflict, not a bad request: the same figure
+            // is accepted the moment any of the valuable is in a drawer.
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         admin
             .MapGet(GetVaultUsers, "{vaultId:int}/users")
@@ -99,6 +123,13 @@ public sealed class Vaults : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    [EndpointSummary("Every valuable this drawer has ever held, with what is in it now")]
+    private static async Task<IResult> GetVaultAssets(int vaultId, ISender sender)
+    {
+        var result = await sender.Send(new GetVaultAssetsQuery(vaultId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
     [EndpointSummary("One drawer's movement history")]
     private static async Task<IResult> GetMovements([AsParameters] GetVaultMovementsQuery query, ISender sender)
     {
@@ -119,6 +150,20 @@ public sealed class Vaults : IEndpointGroup
             id => Results.Created($"/api/Vaults/{vaultId}/movements/{id}", id),
             CustomResults.Problem
         );
+    }
+
+    [EndpointSummary("What every drawer holds, what it cost, and what it is worth today")]
+    private static async Task<IResult> GetPosition(ISender sender)
+    {
+        var result = await sender.Send(new GetVaultPositionQuery());
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Declare what one valuable is held at, booking the difference as earned")]
+    private static async Task<IResult> ResetCostBasis(ResetVaultCostBasisCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     [EndpointSummary("Every drawer in the tenant")]

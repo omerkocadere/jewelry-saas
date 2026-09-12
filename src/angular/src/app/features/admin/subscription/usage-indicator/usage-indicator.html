@@ -1,23 +1,21 @@
-<div class="usage-indicator">
-  <div class="flex justify-between items-center mb-2">
-    <span class="text-sm font-medium text-color">{{ label() }}</span>
-    <span class="text-sm font-semibold" [class]="'text-' + color() + '-500'">
-      @if (isUnlimited()) {
-        {{ current() }} {{ unit() }}
-      } @else {
-        {{ displayText() }}
-      }
+<div>
+  <div class="mb-2 flex items-center justify-between">
+    <span class="text-color text-sm font-medium">{{ label() }}</span>
+    <span class="text-sm font-semibold" [class]="tone().text">
+      {{ isUnlimited() ? current() + ' ' + unit() : displayText() }}
     </span>
   </div>
 
   @if (!isUnlimited()) {
-    <p-progressbar [value]="percentage()" [showValue]="false" class="h-2" [color]="color()">
-    </p-progressbar>
+    <p-progressbar
+      class="h-2"
+      [value]="percentage()"
+      [showValue]="false"
+      [color]="tone().bar"
+    />
 
     @if (statusMessage()) {
-      <p-message [severity]="severity()" class="mt-2 w-full text-sm"
-        >{{ statusMessage() }}
-      </p-message>
+      <p-message [severity]="severity()" class="mt-2 w-full text-sm">{{ statusMessage() }}</p-message>
     }
   }
 </div>

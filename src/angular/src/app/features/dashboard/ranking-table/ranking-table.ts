@@ -1,7 +1,7 @@
 import { DecimalPipe, formatNumber } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { formatGrams, GramPipe } from '@shared/money';
+import { formatGrams, FineGramPipe } from '@shared/money';
 import { EmptyState, UserName } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -111,7 +111,7 @@ const LEADER_LINE: Record<
     ButtonDirective,
     Popover,
     DecimalPipe,
-    GramPipe,
+    FineGramPipe,
     UserName,
   ],
   templateUrl: './ranking-table.html',
@@ -269,10 +269,6 @@ export class RankingTable {
   }
 
   /**
-   * A share for prose. Two decimals below 0.1, where one would round a real figure to "0%" and
-   * leave the multiple beside it looking like a division by nothing.
-   */
-  /**
    * A share exactly as its table cell prints it — the template's own `number: '1.0-1'`.
    *
    * Deliberately not {@link percent}, which widens to two decimals below 0.1 for the explanation
@@ -283,6 +279,10 @@ export class RankingTable {
     return formatNumber(value, this.locale, '1.0-1');
   }
 
+  /**
+   * A share for prose. Two decimals below 0.1, where one would round a real figure to "0%" and
+   * leave the multiple beside it looking like a division by nothing.
+   */
   private percent(value: number): string {
     return formatNumber(value, this.locale, value < 0.1 ? '1.0-2' : '1.0-1');
   }

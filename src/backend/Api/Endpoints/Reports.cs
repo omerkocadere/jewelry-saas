@@ -1,4 +1,6 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Reports.Common;
+using KuyumSmart.Application.Reports.GetProfitReport;
 using KuyumSmart.Application.Reports.GetSalesReport;
 using KuyumSmart.Application.Reports.GetTenantReport;
 
@@ -29,6 +31,21 @@ public class Reports : IEndpointGroup
             )
             .Produces<SalesReportDto>(200)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+
+        groupBuilder
+            .MapGet(GetProfitReport, "profit")
+            .WithSummary("Get realised profit in fine gold")
+            .WithDescription(
+                "Returns what the shop actually earned over a period, in grams of fine gold (has): "
+                    + "cost, target and realised totals, the shortfall against the price list, and "
+                    + "breakdowns by day, product, seller and store. Reads completed sale documents, "
+                    + "so it covers both the profit on what was sold and the gain on metal taken in. "
+                    + "From/To default to today. Optionally filter by VaultId - a drawer belongs to "
+                    + "exactly one store, so it narrows further than a store filter would. Requires "
+                    + "TenantAdmin or SuperAdmin role."
+            )
+            .Produces<ProfitReportDto>(200)
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
     }
 
     /// <summary>
@@ -52,6 +69,24 @@ public class Reports : IEndpointGroup
     static async Task<IResult> GetSalesReport([AsParameters] GetSalesReportQuery query, IMediator mediator)
     {
         var result = await mediator.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>
+    /// Retrieves realised profit in fine gold for a period.
+    /// </summary>
+    /// <param name="query">Query parameters: From, To and an optional VaultId filter.</param>
+    /// <param name="mediator">Mediator instance.</param>
+    /// <returns>Period totals plus breakdowns by day, product, seller and store.</returns>
+    static async Task<IResult> GetProfitReport(
+        [AsParameters] GetProfitReportQuery query,
+        IMediator mediator,
+        TimeProvider timeProvider
+    )
+    {
+        // Resolved here rather than in the handler: the caching behaviour builds its key from the
+        // request it is handed, and "no dates" is not a day. See GetProfitReportQuery.ForDay.
+        var result = await mediator.Send(query.ForDay(timeProvider.GetUtcToday()));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 }

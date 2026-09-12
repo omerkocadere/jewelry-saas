@@ -9,6 +9,7 @@ her demo gününde "Bugün" kartlarını doldurur.
 | Anonim veriyi canlı demo tenant'ına taşıyacağım | `CloneToTenant1` (.NET) | **KuyumSmart** / 1 |
 | Bugün demo var, panelin "Bugün" kartları boş | `run-today-tenant1.ps1` → `02-today-tenant1.sql` | **KuyumSmart** / 1 |
 | Test DB'yi sıfırdan kurdum, kurlar boş | `run-seed-exchange-rates.ps1` → `03-seed-exchange-rates.sql` | **KuyumSmartTest** / — |
+| Kârlılığı elle doğrulayacağım, HAS tam 7.000 olsun | `05-has-7000.sql` (elle çalıştır) | **KuyumSmartTest** / — |
 
 Üçünün de ortak kuralları:
 
@@ -273,13 +274,60 @@ durur (SQL içinde ikinci kilit var).
 
 | Adım | Ne taşır | Nereden | Hedef |
 | --- | --- | --- | --- |
-| 2–4 | `SoldAt` + satıcı | son 14 günün satışları | `@TodaySales` = 10 adet |
-| 5 | `Created` (+ `LastModified`) | son 14 günün **satılmamış** stoğu | `@TodayIntake` = 20 adet **ve** ≥ `@TodayIntakeGramsMin` = 70 gr |
+| 2–4 | `SoldAt` + satıcı | önce son **90** günün satışları | `@TodaySales` = 10 adet |
+| 5 | `Created` (+ `LastModified`) | önce son **30** günün **satılmamış** stoğu | `@TodayIntake` = 20 adet **ve** ≥ `@TodayIntakeGramsMin` = 70 gr |
 
-Satış kaynağı 90 günlük yeterlilik penceresinin içinde kaldığı için stok yeterliliği tablosu kaymaz.
-Giriş kaynağı bilerek dar — en taze satılmamış stok — ki "stok yaşı" kovaları ve "en uzun bekleyen
-ürünler" listesi bozulmasın. Ölçüldü: koşudan sonra kovalar (340/258/270/402) ve en uzun bekleme
-(385 gün) birebir aynı kaldı.
+Bu iki sayı keyfî değil, **panelin kendi sabitlerinden türetildi** —
+`GetTenantReportQuery.cs`'e bakıp seçildiler, ve o dosya değişirse bunlar da değişmeli:
+
+| Sayı | Nereden | Neden tam orası |
+| --- | --- | --- |
+| Satış **90** gün | `MaxRecentSalesDays = 90` | Yeterlilik = aktif stok ÷ (son 90 günün satışı ÷ 3). Pencerenin **içindeki** bir satışı bugüne taşımak yine pencerenin içi — pay da payda da değişmiyor. 90'ın dışından çekmek pencereye satış **ekler** ve tablo kayar |
+| Giriş **30** gün | `AgeBuckets` = (0,30) (31,90) (91,180) (181,–) | En genç kova 30 gün. 30 günden taze bir parçayı bugüne çekmek onu **aynı kovada** bırakıyor, yani kova sayıları birebir aynı kalıyor. "En uzun bekleyen ürünler" en **eski** stoğu gösterdiği için bu aralıktan zaten etkilenmiyor |
+
+Ölçüldü: koşudan sonra kovalar (340/258/270/402) ve en uzun bekleme (385 gün) birebir aynı kaldı.
+
+### Havuz neden pencere değil, tercih sırası
+
+İlk sürümde iki havuz da sabit genişlikte bir pencereydi — "son 14 gün" — ve bu sessizce **kendini
+yiyen** bir tasarımdı. O pencereye giren satırlar yalnızca önceki koşunun oraya damgaladığı
+satırlar: script bir kohortu her gün yeniden "bugün" diye mühürlüyor. 14 gün koşulmazsa kohort
+pencereden düşüyor, havuz boşalıyor ve koşu `50105`/`50106`/`50107` ile **tamamen** geri alınıyor.
+
+Yakalandığında bir gün kalmıştı: 2026-09-03'te iki havuz da tek güne (08-21) yığılmıştı, ertesi
+gün demo sabahı script patlayacaktı.
+
+Asıl hata sayının küçüklüğü değil, **tek sayının iki iş birden yapmasıydı**: bir kalite tercihi
+("taze stoktan çek ki kovalar kaymasın") ve bir canlılık şartı ("bu script 14 günde bir koşmazsa
+ölür"). İkincisi birincinin istenmeyen yan etkisiydi — kimse öyle bir kural yazmamıştı.
+
+Artık pencere yok, **sıralama** var. Aday kümesi tüm uygun satırlar; seçim üç anahtarla sıralanıp
+tepeden alınıyor:
+
+| # | Anahtar | Ne yapar |
+| --- | --- | --- |
+| 1 | **kuşak** | güvenli aralıkta mı (üstteki tablo). Güvenli olanlar önce |
+| 2 | **yaş** | yalnızca güvenli aralık **bittiğinde** devreye girer; orada en tazeden başlar ki mecbur kalınan bozulma en küçük olsun |
+| 3 | **hash** | güvenli aralık içinde belirleyici ama değişken seçim; aynı bilezik her gün "bugün geldi" diye çıkmasın |
+
+Güvenli aralıkta yeterli satır varsa 1 ve 2 sabit kalır ve seçimi yalnızca 3 yapar — yani **normal
+kullanımda davranış eski sürümle birebir aynı**. Fark yalnızca havuz tükendiğinde görünür: koşu
+patlamak yerine uzanıyor ve ne kadar uzandığını `UYARI:` satırıyla basıyor. Cliff yerine eğim.
+
+Prod verisiyle ölçüldü — "script N gündür koşulmamış" senaryoları:
+
+| Boşluk | Satış havuzu | Giriş havuzu | 5a'nın gram kapasitesi (taban 70 gr) |
+| --- | --- | --- | --- |
+| 0 gün | 10/10, tamamı güvenli | 20/20, tamamı güvenli | 299 gr |
+| 14 gün | 10/10, tamamı güvenli | 20/20, tamamı güvenli | 299 gr |
+| 30 gün | 10/10, tamamı güvenli | 20/20, güvenli dışı | 753 gr |
+| 60 gün | 10/10, tamamı güvenli | 20/20, güvenli dışı | 683 gr |
+| 120 gün | 10/10, güvenli dışı | 20/20, güvenli dışı | 566 gr |
+| 365 gün | 10/10, güvenli dışı | 20/20, güvenli dışı | 163 gr |
+
+Eski sürüm 14 günden sonrasının hepsinde `0` bulup düşüyordu. `50105`/`50106`/`50107` hâlâ duruyor
+ama anlamı değişti: artık "son N gün boş" değil, **"tenant'ın tüm geçmişinde yeterli satır yok"**
+demek — pratikte yalnızca bomboş bir tenant'ta tetiklenir.
 
 **Girişte neden iki hedef birden.** Kart gram basıyor ama seri adet de çizdiriyor, ve havuzun
 dağılımı çarpık: 159 adet 14 ayar ortalama 1,96 gr, 26 adet 22 ayar ortalama 14,5 gr. Sadece adet

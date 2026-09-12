@@ -36,6 +36,23 @@ public static class DependencyInjection
 
         // Application services (business logic only, no infrastructure dependencies)
         services.AddScoped<ISubscriptionLimitService, SubscriptionLimitService>();
+
+        // Scoped so that VaultPosting and the fiş handler share one instance: both read the rate for
+        // the same unit of work, and two instances would mean two answers.
+        services.AddScoped<Vaults.Common.PureGoldRates>();
+
+        // The drawer's single writer. Scoped, because it holds the DbContext it queues into and the
+        // positions it has already advanced on this unit of work.
+        services.AddScoped<Vaults.Common.VaultPosting>();
+
+        // The mirror of the writer: turns the ledger back into what it cost. Scoped for the DbContext
+        // it reads through, and shared so the position report and the command that resets a cost can
+        // never disagree about the number one of them is overwriting.
+        services.AddScoped<Vaults.Common.VaultPositionReader>();
+
+        // Gives a tenant that traded before the position table existed the rows it would have.
+        // One-off, from a Hangfire startup job — see HangfireExtensions.
+        services.AddScoped<Vaults.Common.IVaultPositionSeeder, Vaults.Common.VaultPositionSeeder>();
         services.AddScoped<TenantProvisioningService>();
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();

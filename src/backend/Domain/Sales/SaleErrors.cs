@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Products;
+
 namespace KuyumSmart.Domain.Sales;
 
 public static class SaleErrors
@@ -25,15 +27,28 @@ public static class SaleErrors
     );
 
     /// <summary>
-    /// A barcoded product is not in a state that can be sold.
+    /// A barcoded product is not in a state that can be sold, and the code says which state.
     /// </summary>
     /// <remarks>
-    /// Conflict, not not-found: the product exists and the seller is looking at it. It is already
-    /// sold, still a draft, or in the bin — all of which the seller fixes by picking a different
-    /// piece, not by correcting a field.
+    /// <para>Conflict, not not-found: the product exists and the seller is looking at it.</para>
+    ///
+    /// <para><b>One code per state, because the state is the answer.</b> A single
+    /// "not available for sale" covered draft, archived, binned and already-sold alike — four
+    /// different one-step fixes behind one sentence that named none of them, so the seller was left
+    /// holding the piece with nothing to do. The state was in hand at the refusal and dropped on the
+    /// floor; it goes in the code instead, which is what the resource files are keyed on.</para>
+    ///
+    /// <para>A state with no entry of its own falls back to the developer message below — which
+    /// names it too — so a member added to <c>ProductState</c> degrades to English rather than to
+    /// silence.</para>
     /// </remarks>
-    public static Error ProductNotSellable(string code) =>
-        Error.Conflict("Sale.Product.NotSellable", "Product {0} is not available for sale.", code);
+    public static Error ProductNotSellable(string code, ProductState state) =>
+        Error.Conflict(
+            $"Sale.Product.NotSellable.{state}",
+            "Product {0} is not available for sale — {1}.",
+            code,
+            state
+        );
 
     /// <summary>The product belongs to another store — a seller cannot sell stock they do not hold.</summary>
     public static Error ProductNotInStore(string code) =>
@@ -93,4 +108,110 @@ public static class SaleErrors
         "BankAccount.InUse",
         "This bank account is used by existing documents and cannot be deleted. Close it instead."
     );
+
+    /// <summary>
+    /// A seller went outside the latitude the shop gave them, and the limit cannot be named.
+    /// </summary>
+    /// <remarks>
+    /// <b>Deliberately carries no figure.</b> Naming the floor would hand back the label times a
+    /// percentage — harmless — but naming why it is that floor, or reporting a limit bound by the cost
+    /// instead, gives up the one number a seller must not have.
+    ///
+    /// <para>So this is the silent half of the pair, kept for the case
+    /// <see cref="PriceRuling.Limit"/> comes back <c>null</c>: the line the price actually broke was
+    /// the cost, or nothing priced the line at all. Where the seller's own line is the binding one,
+    /// <see cref="PriceBelowSellerFloor"/> says so instead — the docblock this replaces assumed a
+    /// refused seller had "gone past what the POS showed them", which is true right up until the
+    /// metal moves between the scan and the fiş and the screen is quoting a floor that has since
+    /// risen.</para>
+    /// </remarks>
+    public static readonly Error PriceOutsideSellerLatitude = Error.Validation(
+        "Sale.Price.OutsideSellerLatitude",
+        "This price is outside what you may agree to. Ask a manager."
+    );
+
+    /// <summary>
+    /// A sale line came in under the seller's own floor, which is quoted back at them.
+    /// </summary>
+    /// <remarks>
+    /// <b>Discloses nothing.</b> The figure is <c>label × (1 − latitude)</c> — both of which the counter
+    /// already has, and which <c>SellerLimits</c> computes client-side to print the same number. What
+    /// it adds is the <i>current</i> one: the shop's floor tracks the metal, so a piece scanned before
+    /// a rate tick is quoted against a floor that has since moved, and the seller was reading a
+    /// snapshot. Without the figure they retype until something sticks, with a customer waiting.
+    /// </remarks>
+    /// <param name="currency">The document's own money — the figure means nothing without it.</param>
+    public static Error PriceBelowSellerFloor(decimal floor, string currency) =>
+        Error.Validation(
+            "Sale.Price.BelowSellerFloor",
+            "The least you may take on this line is {0:N2} {1}.",
+            floor,
+            currency
+        );
+
+    /// <summary>A purchase line came in over the seller's own ceiling, which is quoted back at them.</summary>
+    /// <remarks>The buying mirror of <see cref="PriceBelowSellerFloor"/>, and safe for the same reason.</remarks>
+    public static Error PriceAboveSellerCeiling(decimal ceiling, string currency) =>
+        Error.Validation(
+            "Sale.Price.AboveSellerCeiling",
+            "The most you may pay on this line is {0:N2} {1}.",
+            ceiling,
+            currency
+        );
+
+    /// <summary>The shop would lose on these lines, and nobody has said they mean it.</summary>
+    /// <remarks>
+    /// <para>Distinct from <see cref="PriceOutsideSellerLatitude"/> because the client does something
+    /// different with it: staff never see it — the latitude refuses them first — and an owner is asked
+    /// a question and may resend with <c>AcceptLoss</c>. A single error code for both would make the
+    /// screen guess which of the two it was looking at.</para>
+    ///
+    /// <para><b>Every losing line, and the figures behind each.</b> "Bir satır zararına" is a sentence
+    /// nobody can act on: an owner overruling it has to know which line and by how much, and a basket
+    /// refused one line at a time would ask the same question again on the next attempt. The lines ride
+    /// in <see cref="Error.Extensions"/> rather than in the sentence — see <see cref="LineLoss"/> for
+    /// why the numbers travel as numbers.</para>
+    /// </remarks>
+    public static Error PriceBelowCostNeedsConfirmation(IReadOnlyList<LineLoss> losses) =>
+        Error.Conflict(
+            "Sale.Price.BelowCostNeedsConfirmation",
+            "This fiş has {0} line(s) trading below what the goods are worth to the shop. Confirm to continue.",
+            losses.Count
+        ) with
+        {
+            Extensions = new Dictionary<string, object?> { ["losses"] = losses },
+        };
 }
+
+/// <summary>Which basket a losing line sits in — the client finds the row by its own index.</summary>
+/// <remarks>
+/// The two sides read in opposite directions and must be worded so: an <see cref="Item"/> went out
+/// under what it cost, a <see cref="Tender"/> came in over the metal inside it. One word for both —
+/// "below cost" — is wrong on the buying half, which is how a jeweler paying over melt for hurda came
+/// to be told the piece was under its cost.
+/// </remarks>
+public enum SaleLineSide
+{
+    /// <summary>Something the shop handed over.</summary>
+    Item = 0,
+
+    /// <summary>Something the shop took in.</summary>
+    Tender = 1,
+}
+
+/// <summary>One line the shop loses on: where it sits, what was agreed, and the line it crossed.</summary>
+/// <remarks>
+/// <para><b>An index, not a label.</b> The server knows this line as a karat and a quantity; the
+/// counter knows it as "YZK-00007 · HAS karlılık testi" or "0,44 gr 24K Hurda Altın", named by
+/// <c>ValuableNamer</c> and the i18n catalogue in the viewer's own language. Rebuilding that name
+/// server-side would be a second namer to keep in step with the first, and it would drift the first
+/// time a coin was renamed. The client sent these lines in order, so the index is all it needs to
+/// point back at the row already on its screen.</para>
+///
+/// <para><b>Only an owner ever receives one</b> — <c>SalePolicy</c> reaches
+/// <see cref="PriceVerdict.NeedsConfirmation"/> under <c>isOwner</c> alone — which is what makes
+/// <see cref="Crossed"/> safe to send. See <see cref="PriceRuling.Crossed"/>.</para>
+/// </remarks>
+/// <param name="Agreed">What the counter settled on, in the document's money.</param>
+/// <param name="Crossed">The cost of a piece going out, or the metal inside something coming in.</param>
+public sealed record LineLoss(SaleLineSide Side, int Index, decimal Agreed, decimal Crossed);

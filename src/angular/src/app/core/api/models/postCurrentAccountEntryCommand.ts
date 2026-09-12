@@ -21,4 +21,6 @@ export interface PostCurrentAccountEntryCommand {
   vaultId: number | null;
   /** @nullable */
   description: string | null;
+  /** @nullable */
+  enteredPureGoldRate?: number | null;
 }

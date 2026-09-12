@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
-using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.VaultTransfers.GetDetail;
@@ -12,15 +12,14 @@ internal sealed class GetVaultTransferQueryHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     IGoldCoinCatalog coinCatalog
-)
-    : IQueryHandler<GetVaultTransferQuery, VaultTransferDto>
+) : IQueryHandler<GetVaultTransferQuery, VaultTransferDto>
 {
     public async Task<Result<VaultTransferDto>> Handle(
         GetVaultTransferQuery request,
         CancellationToken cancellationToken
     )
     {
-        var reachable = context.Vaults.Accessible(currentUser).Select(v => v.Id);
+        var reachable = context.Vaults.OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
         var row = await context
             .VaultTransfers.AsNoTracking()

@@ -22,8 +22,13 @@ namespace KuyumSmart.Application.Sales.GetVaultRailTakings;
 ///
 /// <para><b>Rails only</b> — cash and metal are drawer <i>balances</i>, shown on the same card from the
 /// vault itself, and a takings figure beside a balance for the same substance is two numbers answering
-/// different questions under one heading. The rails have no balance to be confused with, because the
-/// money is at the bank rather than in the çekmece.</para>
+/// different questions under one heading.</para>
+///
+/// <para><b>The rails have a balance of their own now, and it is on another screen.</b> A card settles
+/// into a bank account, which is a vault, so its money has a balance the way a çekmece's does — just
+/// not on <i>this</i> card, which belongs to a drawer somebody stands at. What is at the bank is asked
+/// on Varlıklarım and priced on Kasa Pozisyonu; what came through this drawer's terminal today is
+/// asked here.</para>
 /// </remarks>
 public sealed record GetVaultRailTakingsQuery : IQuery<IReadOnlyList<VaultRailTakingsDto>>, ITenantScoped;
 
@@ -46,6 +51,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
         public int? VaultId => null;
         public int? CustomerId => null;
         public SaleDocumentStatus? Status => SaleDocumentStatus.Completed;
+        public string? SearchTerm => null;
     }
 
     public async Task<Result<IReadOnlyList<VaultRailTakingsDto>>> Handle(
@@ -54,7 +60,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
     )
     {
         var today = timeProvider.GetUtcToday();
-        var reachable = context.Vaults.AsNoTracking().Accessible(currentUser).Select(v => v.Id);
+        var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
         var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
 
         // The same narrowing the summary applies to its money figures: a document keeps the currency
@@ -62,7 +68,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
         // no unit. There is no gram figure here to span the excluded ones.
         var documents = context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(new TodaysRails(today, today), reachable)
+            .ApplySaleFilters(new TodaysRails(today, today), reachable, context.Customers)
             .Where(d => d.Currency == currency);
 
         var grouped = await documents
@@ -71,13 +77,13 @@ internal sealed class GetVaultRailTakingsQueryHandler(
             {
                 x.VaultId,
                 x.Tender.TenderKind,
-                x.Tender.BankAccountId,
+                x.Tender.SettlementVaultId,
             })
             .Select(g => new
             {
                 g.Key.VaultId,
                 g.Key.TenderKind,
-                g.Key.BankAccountId,
+                g.Key.SettlementVaultId,
                 LineCount = g.Count(),
                 Amount = g.Sum(x => x.Tender.LineAmount),
                 Charged = g.Sum(x => x.Tender.ChargedAmount),
@@ -88,15 +94,12 @@ internal sealed class GetVaultRailTakingsQueryHandler(
             .ToListAsync(cancellationToken);
 
         // Which instruments are rails is decided here rather than in the WHERE clause, so the answer
-        // comes from `RequiresBankAccount` — the one definition of it — instead of a second list of
+        // comes from `SettlesAtABank` — the one definition of it — instead of a second list of
         // enum members in SQL that a new rail would have to be remembered into. The rows discarded are
         // one per (drawer, instrument, account) for a single day, which is nothing to fetch.
-        var rails = grouped.Where(r => r.TenderKind.RequiresBankAccount()).ToList();
+        var rails = grouped.Where(r => r.TenderKind.SettlesAtABank()).ToList();
 
-        var bankNames = await context.BankAccountNamesAsync(
-            rails.Select(r => r.BankAccountId),
-            cancellationToken
-        );
+        var bankNames = await context.BankAccountNamesAsync(rails.Select(r => r.SettlementVaultId), cancellationToken);
 
         var takings = rails
             .GroupBy(r => r.VaultId)
@@ -106,7 +109,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
                 TenderBreakdown.Fold(
                     g.Select(r => new TenderBankRow(
                         r.TenderKind,
-                        r.BankAccountId,
+                        r.SettlementVaultId,
                         r.LineCount,
                         r.Amount,
                         r.Charged,

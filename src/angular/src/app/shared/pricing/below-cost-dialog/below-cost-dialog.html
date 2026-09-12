@@ -1,0 +1,69 @@
+<!--
+  An action dialog, not a form one: there is nothing to type, only a decision. `submitAction` is what
+  lets it use the standard Cancel + Confirm footer rather than hand-rolling one — see `dialog.ts`.
+
+  `submitSeverity="warn"`, deliberately not `danger`. Selling under cost is a thing an owner
+  sometimes means to do — clearing old stock, keeping a customer — and a red button reads as "you are
+  about to break something". The panel already carries the warning tone.
+-->
+<app-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [title]="t('belowCost.title')"
+  icon="pi-exclamation-triangle"
+  width="max-w-md"
+  [busy]="busy()"
+  [submitLabel]="acceptLabel() ?? t('belowCost.accept')"
+  submitIcon="pi-check"
+  submitSeverity="warn"
+  (submitAction)="accept()"
+>
+  <div class="flex flex-col gap-3 pt-1">
+    <p class="text-sm text-color">{{ question() }}</p>
+
+    @for (line of drawn(); track $index) {
+      <!-- One card per losing line, and deliberately NOT a tinted warn panel.
+           `bg-accent-warn-surface` is the strongest of the six accent surfaces on purpose (orange at
+           30% in dark, 1.81:1 against the family's 1.27–1.42 — see kuyum-preset.ts), which is right
+           for a panel that IS the warning and wrong for this one: the warning here is the dialog —
+           its icon, its title, its button — and this card is a table of figures inside it. Filled, it
+           said the same thing twice, outweighed the one number that matters, and stacked into a wall
+           of brown blocks the moment a fiş had three losing lines. So the card stays quiet and the
+           loss below is the only colour in it. -->
+      <div class="flex flex-col gap-1 rounded-border border border-surface bg-emphasis p-3">
+        <!-- `break-words`: a basket label is a product code plus a name and will not fit at 375px. -->
+        <p class="text-sm font-semibold wrap-break-word text-color">{{ line.label }}</p>
+
+        <div class="flex items-baseline justify-between gap-3 text-sm">
+          <span class="text-muted-color">{{ t(line.agreedKey) }}</span>
+          <span class="tabular-nums">{{ line.agreed | settlement: currency() }}</span>
+        </div>
+
+        <div class="flex items-baseline justify-between gap-3 text-sm">
+          <span class="text-muted-color">{{ t(line.crossedKey) }}</span>
+          <span class="tabular-nums">{{ line.crossed | settlement: currency() }}</span>
+        </div>
+
+        <!-- The one figure this dialog exists for, so it is the one that is emphasised and the only
+             one carrying a tone. -->
+        <div
+          class="mt-1 flex items-baseline justify-between gap-3 border-t border-surface pt-2"
+        >
+          <span class="text-sm font-medium text-color">{{ t('belowCost.loss') }}</span>
+          <span class="text-base font-semibold tabular-nums text-accent-error">
+            {{ line.loss | settlement: currency() }}
+          </span>
+        </div>
+      </div>
+    }
+
+    @if (total(); as sum) {
+      <div class="flex items-baseline justify-between gap-3 px-1">
+        <span class="text-sm font-medium text-color">{{ t('belowCost.totalLoss') }}</span>
+        <span class="text-base font-semibold tabular-nums text-accent-error">
+          {{ sum | settlement: currency() }}
+        </span>
+      </div>
+    }
+  </div>
+</app-dialog>

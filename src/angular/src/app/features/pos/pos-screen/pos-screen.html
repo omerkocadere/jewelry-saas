@@ -14,6 +14,10 @@
 >
   <app-page-header [title]="t('sale.posTitle')" [subtitle]="t('sale.posSubtitle')">
     <ng-template #actions>
+      <app-guide-drawer
+        key="sale.posGuide"
+        [sections]="['baskets', 'price', 'difference', 'vault']"
+      />
       <!-- Gated on the same state as the counter itself. The header renders in all four gate states,
            so an ungated trigger would offer to open a drawer while the list is still loading, or on
            a shop that has none — a panel whose only possible answer is "kasa boş". -->
@@ -112,155 +116,154 @@
 
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <!-- ══ What the customer is taking away ══ -->
-        <section
-          class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4"
-          [class.hidden]="basket() !== 'items'"
-          [class.lg:flex]="true"
-          [attr.aria-label]="t('sale.itemsBasket')"
-        >
-          <header class="flex items-baseline justify-between gap-2">
-            <h2 class="text-lg font-semibold">{{ t('sale.itemsBasket') }}</h2>
-            <span class="text-lg font-semibold tabular-nums">{{
-              draft.itemsTotal() | settlement: draft.currency()
-            }}</span>
-          </header>
+        <p-card class="lg:flex" [class.hidden]="basket() !== 'items'">
+          <div class="flex flex-col gap-3">
+            <header class="flex items-baseline justify-between gap-2">
+              <h2 class="text-lg font-semibold">{{ t('sale.itemsBasket') }}</h2>
+              <span class="text-lg font-semibold tabular-nums">{{
+                draft.itemsTotal() | settlement: draft.currency()
+              }}</span>
+            </header>
 
-          <!-- The same grid the tender basket uses. Both baskets ask the same question about the
-               same substances, so they ask it the same way — see `KindButtons`. A kind the drawer
-               holds none of arrives greyed, so the refusal lands before the dialog rather than after
-               the fiş. -->
-          <app-kind-buttons [options]="itemButtons()" (picked)="openItem($event)" />
-          <!-- The scanner's row, under the kinds so both baskets read the same top-down: what you
-               are adding, then how, then the lines. It is still the control nine lines out of ten
-               come through — the buttons above it are for the metal that has no barcode. -->
-          <div class="flex gap-2">
-            <div class="relative min-w-0 flex-1">
-              <input
-                pInputText
-                type="text"
-                inputmode="text"
-                class="w-full pr-8"
-                autocomplete="off"
-                [(ngModel)]="typedCode"
-                (keyup.enter)="submitTypedCode()"
-                [disabled]="scanner.busy()"
-                [placeholder]="t('sale.scanPlaceholder')"
-                [attr.aria-label]="t('sale.scanPlaceholder')"
-              />
-              @if (scanner.busy()) {
-                <i
-                  class="pi pi-spin pi-spinner text-muted-color absolute top-1/2 right-2.5 -translate-y-1/2 text-sm"
-                  aria-hidden="true"
-                ></i>
-              }
+            <!-- The same grid the tender basket uses. Both baskets ask the same question about the
+                 same substances, so they ask it the same way — see `KindButtons`. A kind the drawer
+                 holds none of arrives greyed, so the refusal lands before the dialog rather than after
+                 the fiş. -->
+            <app-kind-buttons [options]="itemButtons()" (picked)="openItem($event)" />
+            <!-- The scanner's row, under the kinds so both baskets read the same top-down: what you
+                 are adding, then how, then the lines. It is still the control nine lines out of ten
+                 come through — the buttons above it are for the metal that has no barcode. -->
+            <div class="flex gap-2">
+              <div class="relative min-w-0 flex-1">
+                <!-- `readonly` while the queue works, never `disabled`, and that is the whole of
+                     the fix: disabling a focused element BLURS it, so a refused code left the seller
+                     with the caret gone and the keypad shut on a phone — and focus cannot simply be
+                     put back, because it has to wait for the render that re-enables the box. Readonly
+                     refuses the same keystrokes and keeps the cursor exactly where it was, so a
+                     mistyped digit is one backspace away. The spinner beside it is what says "busy";
+                     the greying `disabled` gave was never the point. -->
+                <input
+                  pInputText
+                  type="text"
+                  inputmode="text"
+                  class="w-full pr-8"
+                  autocomplete="off"
+                  [(ngModel)]="typedCode"
+                  (keyup.enter)="submitTypedCode()"
+                  [readOnly]="scanner.busy()"
+                  [placeholder]="t('sale.scanPlaceholder')"
+                  [attr.aria-label]="t('sale.scanPlaceholder')"
+                />
+                @if (scanner.busy()) {
+                  <i
+                    class="pi pi-spin pi-spinner text-muted-color absolute top-1/2 right-2.5 -translate-y-1/2 text-sm"
+                    aria-hidden="true"
+                  ></i>
+                }
+              </div>
+              <button
+                pButton
+                type="button"
+                class="shrink-0"
+                [disabled]="scanner.busy() || !typedCode().trim()"
+                [attr.aria-label]="t('sale.addProduct')"
+                (click)="submitTypedCode()"
+              >
+                <i class="pi pi-barcode" aria-hidden="true"></i>
+              </button>
+              <!-- Icon-only, so `aria-label` is the whole accessible name. The reader needs no button
+                   at all — it is live whenever no dialog is up — so this one is the camera's alone. -->
+              <button
+                pButton
+                type="button"
+                iconOnly
+                class="shrink-0"
+                [severity]="scanner.camera.active() ? 'success' : 'secondary'"
+                [outlined]="!scanner.camera.active()"
+                [attr.aria-label]="t(scanner.camera.active() ? 'camera.stop' : 'camera.start')"
+                (click)="scanner.camera.toggle()"
+              >
+                <i [class]="scanner.camera.active() ? 'pi pi-video' : 'pi pi-camera'"></i>
+              </button>
             </div>
-            <button
-              pButton
-              type="button"
-              class="shrink-0"
-              [disabled]="scanner.busy() || !typedCode().trim()"
-              [attr.aria-label]="t('sale.addProduct')"
-              (click)="submitTypedCode()"
-            >
-              <i class="pi pi-barcode" aria-hidden="true"></i>
-            </button>
-            <!-- Icon-only, so `aria-label` is the whole accessible name. The reader needs no button
-                 at all — it is live whenever no dialog is up — so this one is the camera's alone. -->
-            <button
-              pButton
-              type="button"
-              iconOnly
-              class="shrink-0"
-              [severity]="scanner.camera.active() ? 'success' : 'secondary'"
-              [outlined]="!scanner.camera.active()"
-              [attr.aria-label]="
-                t(scanner.camera.active() ? 'camera.stop' : 'camera.start')
-              "
-              (click)="scanner.camera.toggle()"
-            >
-              <i [class]="scanner.camera.active() ? 'pi pi-video' : 'pi pi-camera'"></i>
-            </button>
+
+            <!-- Under the row it belongs to rather than in a modal: the basket and the running total
+                 stay on screen while the seller sweeps a tray, which is the whole point of doing this
+                 at the counter. Collapses to nothing when the camera is off. -->
+            @if (scanner.camera.active()) {
+              <!-- A viewfinder, not a picture: it exists to aim with, so it takes a fixed modest
+                   height and lets the width follow the frame. `h-40 w-auto` on the video is the whole
+                   rule — a video element keeps its own intrinsic ratio, so nothing is cropped and
+                   nothing is letterboxed whichever way round the device sends its frame, and the box
+                   shrink-wraps it. The numbered surface stays dark in both schemes rather than
+                   following the theme. -->
+              <div class="bg-surface-950 relative mx-auto w-fit overflow-hidden rounded-lg">
+                @if (scanner.camera.stream(); as stream) {
+                  <video
+                    #cameraVideo
+                    autoplay
+                    playsinline
+                    muted
+                    [srcObject]="stream"
+                    (loadedmetadata)="scanner.camera.attach(cameraVideo)"
+                    (canplay)="scanner.camera.attach(cameraVideo)"
+                    class="h-40 w-auto max-w-full object-contain"
+                  ></video>
+                }
+                <div
+                  class="border-accent-primary absolute top-2 left-2 h-6 w-6 rounded-tl-sm border-t-2 border-l-2"
+                ></div>
+                <div
+                  class="border-accent-primary absolute top-2 right-2 h-6 w-6 rounded-tr-sm border-t-2 border-r-2"
+                ></div>
+                <div
+                  class="border-accent-primary absolute bottom-2 left-2 h-6 w-6 rounded-bl-sm border-b-2 border-l-2"
+                ></div>
+                <div
+                  class="border-accent-primary absolute right-2 bottom-2 h-6 w-6 rounded-br-sm border-r-2 border-b-2"
+                ></div>
+              </div>
+            }
+
+            @if (scanner.camera.error(); as cameraError) {
+              <p-message severity="error">{{ t(cameraError) }}</p-message>
+            }
+
+            @if (draft.items().length === 0) {
+              <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.itemsEmpty') }}</p>
+            }
+
+            <app-basket-lines
+              [rows]="itemRows()"
+              (edited)="editItem($event)"
+              (removed)="removeItem($event)"
+            />
           </div>
-
-          <!-- Under the row it belongs to rather than in a modal: the basket and the running total
-               stay on screen while the seller sweeps a tray, which is the whole point of doing this
-               at the counter. Collapses to nothing when the camera is off. -->
-          @if (scanner.camera.active()) {
-            <!-- A viewfinder, not a picture: it exists to aim with, so it takes a fixed modest
-                 height and lets the width follow the frame. `h-40 w-auto` on the video is the whole
-                 rule — a video element keeps its own intrinsic ratio, so nothing is cropped and
-                 nothing is letterboxed whichever way round the device sends its frame, and the box
-                 shrink-wraps it. The numbered surface stays dark in both schemes rather than
-                 following the theme. -->
-            <div class="bg-surface-950 relative mx-auto w-fit overflow-hidden rounded-lg">
-              @if (scanner.camera.stream(); as stream) {
-                <video
-                  #cameraVideo
-                  autoplay
-                  playsinline
-                  muted
-                  [srcObject]="stream"
-                  (loadedmetadata)="scanner.camera.attach(cameraVideo)"
-                  (canplay)="scanner.camera.attach(cameraVideo)"
-                  class="h-40 w-auto max-w-full object-contain"
-                ></video>
-              }
-              <div
-                class="border-accent-primary absolute top-2 left-2 h-6 w-6 rounded-tl-sm border-t-2 border-l-2"
-              ></div>
-              <div
-                class="border-accent-primary absolute top-2 right-2 h-6 w-6 rounded-tr-sm border-t-2 border-r-2"
-              ></div>
-              <div
-                class="border-accent-primary absolute bottom-2 left-2 h-6 w-6 rounded-bl-sm border-b-2 border-l-2"
-              ></div>
-              <div
-                class="border-accent-primary absolute right-2 bottom-2 h-6 w-6 rounded-br-sm border-r-2 border-b-2"
-              ></div>
-            </div>
-          }
-
-          @if (scanner.camera.error(); as cameraError) {
-            <p-message severity="error">{{ t(cameraError) }}</p-message>
-          }
-
-          @if (draft.items().length === 0) {
-            <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.itemsEmpty') }}</p>
-          }
-
-          <app-basket-lines
-            [rows]="itemRows()"
-            (edited)="editItem($event)"
-            (removed)="removeItem($event)"
-          />
-        </section>
+        </p-card>
 
         <!-- ══ What the customer is handing over ══ -->
-        <section
-          class="bg-content border-surface rounded-border flex flex-col gap-3 border p-4"
-          [class.hidden]="basket() !== 'tenders'"
-          [class.lg:flex]="true"
-          [attr.aria-label]="t('sale.tendersBasket')"
-        >
-          <header class="flex items-baseline justify-between gap-2">
-            <h2 class="text-lg font-semibold">{{ t('sale.tendersBasket') }}</h2>
-            <span class="text-lg font-semibold tabular-nums">{{
-              draft.tendersTotal() | settlement: draft.currency()
-            }}</span>
-          </header>
+        <p-card class="lg:flex" [class.hidden]="basket() !== 'tenders'">
+          <div class="flex flex-col gap-3">
+            <header class="flex items-baseline justify-between gap-2">
+              <h2 class="text-lg font-semibold">{{ t('sale.tendersBasket') }}</h2>
+              <span class="text-lg font-semibold tabular-nums">{{
+                draft.tendersTotal() | settlement: draft.currency()
+              }}</span>
+            </header>
 
-          <app-kind-buttons [options]="tenderButtons()" (picked)="openTender($event)" />
+            <app-kind-buttons [options]="tenderButtons()" (picked)="openTender($event)" />
 
-          @if (draft.tenders().length === 0) {
-            <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.tendersEmpty') }}</p>
-          }
+            @if (draft.tenders().length === 0) {
+              <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.tendersEmpty') }}</p>
+            }
 
-          <app-basket-lines
-            [rows]="tenderRows()"
-            (edited)="editTender($event)"
-            (removed)="removeTender($event)"
-          />
-        </section>
+            <app-basket-lines
+              [rows]="tenderRows()"
+              (edited)="editTender($event)"
+              (removed)="removeTender($event)"
+            />
+          </div>
+        </p-card>
       </div>
     }
   }
@@ -280,73 +283,10 @@
     class="bg-content border-surface fixed right-0 bottom-0 left-(--rail) z-10 border-t px-4 py-3 shadow-lg transition-[left] duration-250 sm:px-6 lg:px-10"
   >
     <div class="max-w-9xl mx-auto flex flex-col gap-2">
-      <!-- Who owes what is left. Only asked for once there is something left to owe — a paid-up sale
-         needs no name, and asking for one anyway is a field between the seller and the receipt. -->
-      @if (draft.customerId() !== null) {
-        <div class="flex items-center gap-2">
-          <i class="pi pi-user text-muted-color shrink-0" aria-hidden="true"></i>
-          <span class="min-w-0 flex-1 truncate text-sm">{{ draft.customerName() }}</span>
-          <button
-            pButton
-            type="button"
-            [text]="true"
-            class="shrink-0"
-            [attr.aria-label]="t('sale.clearCustomer')"
-            (click)="clearCustomer()"
-          >
-            <i class="pi pi-times" aria-hidden="true"></i>
-          </button>
-        </div>
-      } @else {
-        <div class="relative">
-          <input
-            pInputText
-            type="search"
-            class="w-full"
-            [(ngModel)]="customerTerm"
-            [placeholder]="t('sale.findCustomer')"
-            [attr.aria-label]="t('sale.findCustomer')"
-          />
-
-          @if (customerMatches().length) {
-            <ul
-              class="bg-content border-surface rounded-border absolute bottom-full left-0 z-20 mb-1 max-h-56 w-full overflow-y-auto border shadow-lg"
-            >
-              @for (match of customerMatches(); track match.id) {
-                <li>
-                  <button
-                    type="button"
-                    class="hover:bg-highlight flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
-                    (click)="pickCustomer(match)"
-                  >
-                    <span class="min-w-0">
-                      <span class="block truncate text-sm">{{ match.fullName }}</span>
-                      @if (match.phoneNumber) {
-                        <span class="text-muted-color block truncate text-xs">{{
-                          match.phoneNumber | phone
-                        }}</span>
-                      }
-                    </span>
-                    <!-- Every open balance, each in its own unit — a dollar debt must show beside
-                         the name as readily as a lira one. Colour follows the app-wide rule: red is
-                         what they owe us. Wrapping, not stacking: on a 375px counter phone a
-                         customer open in three registers must not turn every option into a tower. -->
-                    @if (match.balances.length > 0) {
-                      <span class="flex max-w-[50%] flex-wrap justify-end gap-x-2">
-                        @for (b of match.balances; track b.unit) {
-                          <span class="text-xs tabular-nums" [class]="balanceTone(b.balance)">
-                            {{ b.balance | settlement: b.unit }}
-                          </span>
-                        }
-                      </span>
-                    }
-                  </button>
-                </li>
-              }
-            </ul>
-          }
-        </div>
-      }
+      <!-- Who owes what is left, and what they already owed. Only asked for once there is
+         something left to owe — a paid-up sale needs no name, and asking for one anyway is a
+         field between the seller and the receipt. -->
+      <app-customer-picker [(customer)]="draft.customer" [balances]="openBalances()" />
 
       <!-- Three numbers, one line: taken, given, and what is between them. -->
       <div class="flex items-baseline justify-between gap-3 text-sm">
@@ -368,6 +308,17 @@
         </span>
       </div>
 
+      <!-- The has-gram rate this fiş will seal at — a quiet read-out while the feed answers, a
+           required field the instant it goes silent. Every fiş prices at least one line off this
+           rate sooner or later, so it sits right under the number it will seal, not tucked behind
+           the residual-unit choice below. -->
+      <app-pure-gold-rate
+        [currency]="draft.currency()"
+        [(enteredRate)]="enteredPureGoldRate"
+        (satisfiedChange)="rateSatisfied.set($event)"
+        idPrefix="posSaleRate"
+      />
+
       <!-- Which register the debt is carried in. Offered only when there is one to carry, and beside
          the figure rather than buried in a dialog: it is half of what the two of them just agreed. -->
       @if (!draft.isSettled()) {
@@ -383,7 +334,13 @@
         }
 
         <div class="flex items-center justify-between gap-3">
-          <span class="text-muted-color text-sm">{{ t('sale.residualUnit') }}</span>
+          <!-- The one control on this screen that asks the seller a question rather than reporting an
+             answer, so it carries the "?" the reporting figures do not need: lira or gold is a
+             decision about what happens to the debt when the rate moves, and nothing else on the
+             screen says so. -->
+          <span class="text-muted-color text-sm">
+            {{ t('sale.residualUnit') }}<app-explain key="sale.help.residualUnit" />
+          </span>
           <p-selectbutton
             [(ngModel)]="draft.currentAccountUnit"
             [options]="residualUnitOptions()"
@@ -396,8 +353,6 @@
         </div>
       }
 
-      <!-- A flag, not a block: the sale still completes — the jeweler at the counter knows things
-           the limit does not. The figures repeat in text what the colour alone may not carry. -->
       @if (creditWarning(); as warning) {
         <p class="text-accent-warn text-xs">
           <i class="pi pi-exclamation-triangle mr-1" aria-hidden="true"></i>
@@ -409,11 +364,44 @@
         <p class="text-accent-error text-xs">{{ t('sale.customerRequired') }}</p>
       }
 
+      <!-- Silver has no rate field to fall back on, so the refusal is said here rather than left to
+           a toast after the tap. See `residualUnpriceable`. -->
+      @if (residualUnpriceable()) {
+        <p class="text-accent-error text-xs">{{ t('sale.residualUnpriceable') }}</p>
+      }
+
+      <!-- A fiş gives one thing and takes another; the same valuable on both sides prices a trade
+           that never happened. See `SaleDraft.givenAndTaken`.
+
+           The refusal carries the fix wherever the fix is exact: change written as two rows is one
+           payment, and leaving that subtraction to a seller with a customer waiting is asking for
+           the second mistake. Absent where netting would have to invent a figure — `SaleDraft.canNet`
+           names those cases, and there the sentence is the whole help there is. -->
+      @if (givenAndTaken(); as assets) {
+        <div class="flex flex-col items-start gap-2">
+          <p class="text-accent-error text-xs">{{ t('sale.givenAndTaken', { assets }) }}</p>
+
+          @if (draft.canNet()) {
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              (click)="draft.netGivenAndTaken()"
+            >
+              <i class="pi pi-arrows-h" aria-hidden="true"></i>
+              <span>{{ t('sale.netGivenAndTaken') }}</span>
+            </button>
+          }
+        </div>
+      }
+
       <button
         pButton
         type="button"
         class="w-full"
-        [disabled]="!draft.canComplete() || isCompleting()"
+        [disabled]="!canComplete() || isCompleting()"
         [loading]="isCompleting()"
         (click)="complete()"
       >
@@ -445,6 +433,21 @@
   [suggestedQuantity]="tenderSuggestion()"
   (saved)="onTenderSaved($event)"
 />
+
+<!-- Only ever opened for an owner: the server reaches this refusal under `isOwner` alone, and staff
+     are stopped by the latitude first with no way past. `busy` while the resend is in flight, so the
+     owner cannot agree twice. -->
+@if (belowCost(); as losing) {
+  <app-below-cost-dialog
+    [visible]="belowCostVisible()"
+    (visibleChange)="onBelowCostVisible($event)"
+    [question]="t('belowCost.question')"
+    [lines]="losing"
+    [currency]="draft.currency()"
+    [busy]="isCompleting()"
+    (accepted)="complete(true)"
+  />
+}
 
 <!-- A scanned piece has one negotiable number and no quantity worth showing, so it does not go back
      through the dialog above. -->

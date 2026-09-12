@@ -18,11 +18,20 @@ namespace KuyumSmart.Application.VaultCounts.Close;
 /// the ten that matter; reading the other twenty as zero would write off the whole drawer on the
 /// strength of what nobody looked at.</para>
 /// </remarks>
-public sealed record CloseVaultCountCommand(int CountId, string? Notes) : ICommand, ITenantScoped;
+public sealed record CloseVaultCountCommand(int CountId, string? Notes)
+    : ICommand,
+        ITenantScoped,
+        ICacheInvalidating
+{
+    // Writes vault movements, so the position replay behind them is now stale. It is the first
+    // cached figure a drawer movement can invalidate — every other drawer figure is read live.
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
+}
 
 internal sealed class CloseVaultCountCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
+    VaultPosting vaultPosting,
     TimeProvider timeProvider
 ) : ICommandHandler<CloseVaultCountCommand>
 {
@@ -65,6 +74,12 @@ internal sealed class CloseVaultCountCommandHandler(
             .VaultBalances.Where(b => b.VaultId == count.VaultId)
             .ToDictionaryAsync(b => b.Asset, cancellationToken);
 
+        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
+        // reads Local first, so without this each distinct valuable on the sheet costs a seek of its
+        // own — a twenty-five line count, twenty-five of them. One row per valuable per tenant, so
+        // the whole set is a few dozen rows.
+        await context.VaultAssetPositions.LoadAsync(cancellationToken);
+
         var movementContext = new VaultMovementContext(
             now,
             currentUser.UserId,
@@ -96,7 +111,7 @@ internal sealed class CloseVaultCountCommandHandler(
                 delta > 0 ? VaultDirection.In : VaultDirection.Out
             );
 
-            var posted = await VaultPosting.ApplyAsync(context, movement, cancellationToken);
+            var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
             if (posted.IsFailure)
                 return posted;
         }

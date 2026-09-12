@@ -7,8 +7,8 @@ import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { GramPipe } from '@shared/money';
-import { EmptyState, InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { FineGramPipe } from '@shared/money';
+import { EmptyState, GuideDrawer, InfiniteScrollFooter, PageHeader } from '@shared/ui';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -34,13 +34,14 @@ import { transferSeverity } from '../transfer-status';
     DatePipe,
     EmptyState,
     FloatLabel,
-    GramPipe,
+    FineGramPipe,
+    GuideDrawer,
     InfiniteScroll,
     InfiniteScrollFooter,
     PageHeader,
     RouterLink,
-    Select,
     SIGNAL_FORM,
+    Select,
     Tag,
     TransferDialog,
   ],

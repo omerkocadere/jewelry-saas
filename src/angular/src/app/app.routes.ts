@@ -112,11 +112,36 @@ export const routes: Routes = [
           import('./features/customers/customers.routes').then((m) => m.customersRoutes),
       },
       {
+        // Everything the shop physically holds — the drawers and the shelves. Its own top-level path
+        // rather than a child of `my-vault`, because it is no longer only about the drawers: the
+        // shelf is the larger half of the answer in every real shop.
+        //
+        // `adminGuard`, and the real boundary is the endpoint's own policy — this only keeps a seller
+        // from being bounced by it. "How much does the shop hold, across its branches" is an owner's
+        // question: a seller reads the drawers they work under `/my-vault` and their shelves under
+        // `/products`, and needs no total over both. It was open once, on the argument that the screen
+        // carried no money; the has total times the gram rate a seller already reads is one
+        // multiplication, and stock priced by the piece now carries its cost outright.
+        path: 'assets',
+        canMatch: [adminGuard],
+        loadComponent: () => import('./features/assets/assets').then((m) => m.Assets),
+        title: 'myAssets',
+      },
+      {
         // No guard: every tenant role reaches it. Which drawers a seller sees is decided server-side
         // from VaultUser — a many-to-many assignment that cannot ride in a claim, so no route guard
         // could answer it anyway.
         path: 'my-vault',
         loadChildren: () => import('./features/vaults/vaults.routes').then((m) => m.vaultsRoutes),
+      },
+      {
+        // The bank's own corner — accounts, their ledgers, and the commission sheet. Beside
+        // `/my-vault` rather than under it: the model has one Vault and the counter has two words,
+        // and this address is the second one. See `banking.routes.ts`.
+        path: 'bank',
+        canMatch: [adminGuard],
+        loadChildren: () =>
+          import('./features/banking/banking.routes').then((m) => m.bankingRoutes),
       },
       {
         // Same reasoning as the drawer screens: every tenant role rings up a sale, and which drawer

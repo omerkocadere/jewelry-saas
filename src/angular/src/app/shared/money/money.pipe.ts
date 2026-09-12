@@ -1,9 +1,10 @@
 import { inject, LOCALE_ID, Pipe, type PipeTransform } from '@angular/core';
 import type { DisplayCurrency, SettlementUnit } from '@core/api/models';
-import { formatGrams, formatMoney, isFiniteAmount, isMetalUnit } from './money';
+import { formatFineGrams, formatGrams, formatSettlement, isFiniteAmount } from './money';
 
 /**
- * The template bindings over `money.ts`. Two, because they answer two different questions.
+ * The template bindings over `money.ts`. Three, because they answer three different questions:
+ * what a figure is worth, what a scale read, and how much fine metal a calculation produced.
  *
  * <p>There were three: an `appCurrency` that took a {@link DisplayCurrency} and produced, byte for
  * byte, what {@link SettlementPipe} produces for the same figure. Two names for one output is a
@@ -46,12 +47,7 @@ export class SettlementPipe implements PipeTransform {
   ): string {
     if (!isFiniteAmount(value)) return '';
 
-    const amount = absolute ? Math.abs(value) : value;
-    const denomination = unit ?? 'TRY';
-
-    return isMetalUnit(denomination)
-      ? `${formatGrams(amount, this.locale)} gr`
-      : formatMoney(amount, this.locale, denomination);
+    return formatSettlement(absolute ? Math.abs(value) : value, this.locale, unit);
   }
 }
 
@@ -69,5 +65,35 @@ export class GramPipe implements PipeTransform {
 
   transform(value: number | null | undefined): string {
     return isFiniteAmount(value) ? formatGrams(value, this.locale) : '';
+  }
+}
+
+/**
+ * Fine metal at three decimals, with an optional sign: `{{ row.profit | fineGram: true }}` → `+0,344`.
+ *
+ * <p><b>Three, not the two `gram` prints.</b> A weighed gram is what the scale reads and a jeweler's
+ * scale reads two; a *fine* gram is the product of a weight and a milyem — or, for a profit figure, a
+ * money amount divided by a rate — and nobody weighed it. The backend stores every one of them at
+ * three decimals, so printing two here would round away a third of a hurda's margin on screen while
+ * the report added up the untruncated figure.</p>
+ *
+ * <p>Empty string for null, like every pipe here: a profit that could not be computed is a blank
+ * cell, never a `0,000` that reads as a sale which made nothing.</p>
+ */
+@Pipe({ name: 'fineGram' })
+export class FineGramPipe implements PipeTransform {
+  private readonly locale = inject(LOCALE_ID);
+
+  /**
+   * @param signed Prefix a gain with `+`, for a column where the direction is the point. Zero gets no
+   *   sign: a cash line settles the fiş and earns nothing, and "+0,000" reads as a gain of none rather
+   *   than as no gain at all.
+   */
+  transform(value: number | null | undefined, signed = false): string {
+    if (!isFiniteAmount(value)) return '';
+
+    const text = formatFineGrams(value, this.locale);
+
+    return signed && value > 0 ? `+${text}` : text;
   }
 }

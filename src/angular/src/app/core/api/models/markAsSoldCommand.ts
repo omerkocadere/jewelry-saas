@@ -11,4 +11,5 @@ export interface MarkAsSoldCommand {
   id: number;
   salePrice: number;
   currencyCode: DisplayCurrency;
+  acceptLoss: boolean;
 }

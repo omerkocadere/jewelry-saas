@@ -1,63 +1,51 @@
 using System.Collections.Frozen;
-using System.Diagnostics;
-using KuyumSmart.Application.ExchangeRates.GetStatus;
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 
 /// <summary>
-/// Exchange rate service with two operating modes:
-/// <list type="bullet">
-///   <item>
-///     <b>Product pricing path</b> (<see cref="GetMetalRatesAsync"/>, <see cref="GetConversionRatesAsync"/>):
-///     One DB query per request loads the <see cref="ExchangeRateOptions.SnapshotRowsPerPair"/> most-recent
-///     rows per provider/currency pair into a request-scoped snapshot. Anomaly detection runs in-memory
-///     against the preloaded baseline. Harem-first; Altinkaynak as opt-in fallback.
-///   </item>
-///   <item>
-///     <b>Status check path</b> (<see cref="GetRateStatusAsync"/>):
-///     Reuses the same snapshot — no extra DB queries. Providers whose latest row is older than
-///     <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/> are reported as Missing.
-///   </item>
-/// </list>
+/// Serves every price the application reads off the market feed.
 /// </summary>
-public partial class ExchangeRateService(
+/// <remarks>
+/// <para><b>One database read serves a whole request, and usually a burst of them.</b> A product list
+/// prices dozens of rows and the status screen asks about twenty-six instruments; each of those used
+/// to be a question. Instead the newest readings for every pair are loaded once into an immutable
+/// snapshot, memoised for the request and shared process-wide for
+/// <see cref="ExchangeRateOptions.SnapshotCacheTtlSeconds"/>, and every method here answers from it.</para>
+///
+/// <para><b>This class decides nothing.</b> Which instrument answers a question is
+/// <see cref="RatePairs"/>; whether a reading can be trusted is <see cref="RateVerdict"/>; which
+/// provider to trade on is <see cref="PairSnapshot"/>; how to read a windowed, cached snapshot of the
+/// table is <see cref="RateStore"/> — resolved per load from a scope of its own, for the reason
+/// <see cref="LoadAsync"/> gives. Each of those is pure or single-purpose and tested on its own.
+/// What is left here — and all that should be — is caching and composition.</para>
+///
+/// <para>The one exception is <see cref="GetLastKnownMetalGramRateAsync"/>: a single row read
+/// straight off <c>dbContext</c>, with no window and no cache, because the whole point of that read
+/// is to ignore the freshness cutoff <see cref="RateStore"/> exists to apply.</para>
+/// </remarks>
+public sealed class ExchangeRateService(
+    IServiceScopeFactory scopeFactory,
     IApplicationDbContext dbContext,
-    TimeProvider timeProvider,
-    ILogger<ExchangeRateService> logger,
     IOptionsSnapshot<ExchangeRateOptions> options,
     HybridCache hybridCache
 ) : IExchangeRateService
 {
-    private sealed record ValidationDecision(
-        bool IsValid,
-        decimal? Price,
-        Provider? PreferredProvider,
-        bool FallbackMode,
-        string? RejectionReason
-    );
+    private const string SnapshotCacheKey = "exchange-rate-snapshot";
 
-    /// <summary>Latest rate within the freshness window plus an in-memory anomaly baseline.</summary>
-    private sealed record RateSnapshot(ExchangeRate Latest, decimal? AnomalyBaseline);
+    // Memoised for the lifetime of the request. No lock: this service is Scoped and a DbContext is
+    // not thread-safe, so concurrent use of a single instance is already prevented a layer down.
+    private FrozenDictionary<string, StoredRate>? _snapshot;
 
     private ExchangeRateOptions Options => options.Value;
 
-    private const string SnapshotCacheKey = "exchange-rate-snapshot";
-
-    // Loaded once per request by GetOrLoadSnapshotAsync. Null until first access.
-    // No locking needed — DbContext is not thread-safe, so concurrent access to this Scoped
-    // service instance is already prevented at the infrastructure level.
-    private FrozenDictionary<string, RateSnapshot>? _snapshot;
-
-    // HybridCache serializes the snapshot via System.Text.Json; ValueTuple keys are not
-    // supported as JSON property names, so we encode (Provider, CurrencyCode) as "<p>_<c>".
-    private static string SnapshotKey(Provider provider, CurrencyCode code) => $"{(int)provider}_{(int)code}";
-
     // -------------------------------------------------------------------------
-    // Public API — Product pricing path (most frequent: product list, display widgets)
+    // Pricing
     // -------------------------------------------------------------------------
 
     public async Task<MetalRatesResult> GetMetalRatesAsync(
@@ -65,16 +53,13 @@ public partial class ExchangeRateService(
         CancellationToken cancellationToken = default
     )
     {
-        var goldCode = MapToMetalCurrencyCode(MetalType.Gold, currency);
-        var silverCode = MapToMetalCurrencyCode(MetalType.Silver, currency);
+        var gold = await TradedRateAsync(RatePairs.ForMetal(MetalType.Gold, currency), cancellationToken);
+        var silver = await TradedRateAsync(RatePairs.ForMetal(MetalType.Silver, currency), cancellationToken);
 
-        var goldRate = await GetPreferredRateAsync(goldCode, cancellationToken);
-        var silverRate = await GetPreferredRateAsync(silverCode, cancellationToken);
+        return new MetalRatesResult(AsMetalRate(gold), AsMetalRate(silver));
 
-        return new MetalRatesResult(
-            goldRate is not null ? new MetalRate(goldRate.BuyingPrice, goldRate.Provider) : null,
-            silverRate is not null ? new MetalRate(silverRate.BuyingPrice, silverRate.Provider) : null
-        );
+        static MetalRate? AsMetalRate(ExchangeRate? rate) =>
+            rate is null ? null : new MetalRate(rate.BuyingPrice, rate.Provider);
     }
 
     public async Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetConversionRatesAsync(
@@ -82,27 +67,18 @@ public partial class ExchangeRateService(
         CancellationToken cancellationToken = default
     )
     {
-        var result = new Dictionary<DisplayCurrency, decimal?>(3);
-        DisplayCurrency[] sources = [DisplayCurrency.TRY, DisplayCurrency.USD, DisplayCurrency.EUR];
-        foreach (var source in sources)
-        {
-            if (source == target)
-            {
-                result[source] = 1.0m;
-                continue;
-            }
+        var factors = new Dictionary<DisplayCurrency, decimal?>(s_convertibleCurrencies.Length);
 
-            result[source] = await GetConversionFactorAsync(source, target, cancellationToken);
-        }
-        return result;
+        foreach (var source in s_convertibleCurrencies)
+            factors[source] = source == target ? 1.0m : await ConversionFactorAsync(source, target, cancellationToken);
+
+        return factors;
     }
 
     /// <inheritdoc />
     public async Task<Quote?> GetQuoteAsync(CurrencyCode symbol, CancellationToken cancellationToken = default)
     {
-        // Same snapshot, same freshness window, same Harem-first preference as every other read. The
-        // only thing this adds is handing back both sides instead of one.
-        var rate = await GetPreferredRateAsync(symbol, cancellationToken);
+        var rate = await TradedRateAsync(symbol, cancellationToken);
 
         return rate is null ? null : new Quote(rate.BuyingPrice, rate.SellingPrice, rate.Provider, rate.QueryDate);
     }
@@ -114,425 +90,198 @@ public partial class ExchangeRateService(
         CancellationToken cancellationToken = default
     )
     {
-        if (!metalUnit.IsMetal())
+        // CodeFor is the same lookup GetMetalRatesAsync makes for this metal, so this and product
+        // pricing can never end up on different instruments: both resolve has, never a bar, through
+        // RatePairs.ForMetal — there is exactly one place that mapping is spelled out.
+        if (!metalUnit.IsMetal() || CodeFor(metalUnit, currency) is not { } code)
             throw new ArgumentException($"{metalUnit} is money, not a weight unit.", nameof(metalUnit));
 
-        // Straight off GetMetalRatesAsync so this and product pricing can never drift onto different
-        // instruments: both read HAS_ALTIN/GUMUS_TL for the requested currency, never a bar quote.
-        var metals = await GetMetalRatesAsync(currency, cancellationToken);
+        var rate = await TradedRateAsync(code, cancellationToken);
 
-        return metalUnit == SettlementUnit.PureSilverGram ? metals.Silver : metals.Gold;
+        return rate is null ? null : new MetalRate(rate.BuyingPrice, rate.Provider);
     }
 
-    // -------------------------------------------------------------------------
-    // Public API — Status check path (admin health dashboard)
-    // -------------------------------------------------------------------------
-
-    public async Task<Result<RateItem>> GetRateStatusAsync(
-        CurrencyCode currencyCode,
+    /// <inheritdoc />
+    public async Task<LastKnownMetalRate?> GetLastKnownMetalGramRateAsync(
+        SettlementUnit metalUnit,
+        DisplayCurrency currency,
         CancellationToken cancellationToken = default
     )
     {
-        var snapshot = await GetOrLoadSnapshotAsync(cancellationToken);
-        var haremEntry = snapshot.GetValueOrDefault(SnapshotKey(Provider.Harem, currencyCode));
-        var altinkaynakEntry = snapshot.GetValueOrDefault(SnapshotKey(Provider.Altinkaynak, currencyCode));
+        if (!metalUnit.IsMetal() || CodeFor(metalUnit, currency) is not { } code)
+            return null;
 
-        var haremRate = haremEntry?.Latest;
-        var altinkaynakRate = altinkaynakEntry?.Latest;
+        // Bypasses RateStore and the snapshot cache on purpose: RateStore.LoadAsync only ever returns
+        // rows inside MaxRateAgeMinutes, and a stale row is exactly what this method exists to surface.
+        // No caching either — this is read once, when the feed has already gone quiet, not on the hot
+        // path a burst of product rows would hit.
+        //
+        // Ordered by QueryDate, not RateDate: QueryDate is when we looked, RateDate is when the feed
+        // says the market moved, and HaremFeedMapper keeps the two apart on purpose so a provider
+        // gone quiet while still answering can be told apart from one genuinely moving. Every other
+        // newest-row decision in this subsystem (RateStore.LoadAsync's ORDER BY) already reads
+        // QueryDate; "the moment it was read" in this method's own docblock is QueryDate too. The
+        // (QueryDate, Id) tiebreak matches RateStore.LoadAsync for the same reason: a batch written in
+        // one transaction shares a timestamp, and without it the figure shown could flip between two
+        // reads of identical data.
+        var row = await dbContext
+            .ExchangeRates.AsNoTracking()
+            .Where(r => r.CurrencyCode == code && r.BuyingPrice > 0m)
+            .OrderByDescending(r => r.QueryDate)
+            .ThenByDescending(r => r.Id)
+            .Select(r => new { r.BuyingPrice, r.QueryDate })
+            .FirstOrDefaultAsync(cancellationToken);
 
-        var haremStatus = EvaluateProviderStatus(haremRate, haremEntry?.AnomalyBaseline);
-        var altinkaynakStatus = EvaluateProviderStatus(altinkaynakRate, altinkaynakEntry?.AnomalyBaseline);
-
-        var decision = DetermineOperationalValidity(haremStatus, altinkaynakStatus, haremRate, altinkaynakRate);
-
-        if (!decision.IsValid)
-        {
-            if (s_secondaryCurrencyCodes.Contains(currencyCode))
-                LogExchangeRateInvalidWarning(currencyCode, decision.RejectionReason ?? string.Empty);
-            else
-                LogExchangeRateInvalid(currencyCode, decision.RejectionReason ?? string.Empty);
-        }
-
-        return Result.Success(
-            new RateItem
-            {
-                Price = decision.Price,
-                IsFallback = decision.FallbackMode,
-                Provider = decision.PreferredProvider?.ToString(),
-                RejectionReason = decision.RejectionReason,
-                Harem = new ProviderInfo(
-                    haremRate,
-                    haremStatus,
-                    ComputeDeviation(haremRate, haremEntry?.AnomalyBaseline)
-                ),
-                Altinkaynak = new ProviderInfo(
-                    altinkaynakRate,
-                    altinkaynakStatus,
-                    ComputeDeviation(altinkaynakRate, altinkaynakEntry?.AnomalyBaseline)
-                ),
-            }
-        );
+        return row is null ? null : new LastKnownMetalRate(row.BuyingPrice, row.QueryDate);
     }
 
-    private static decimal DeviationPercent(decimal price, decimal baseline) =>
-        Math.Round(Math.Abs(price - baseline) / baseline * 100, 1);
+    // -------------------------------------------------------------------------
+    // Diagnostics
+    // -------------------------------------------------------------------------
 
-    private static decimal? ComputeDeviation(ExchangeRate? rate, decimal? anomalyBaseline) =>
-        rate is { BuyingPrice: > 0 } && anomalyBaseline is decimal avg and > 0
-            ? DeviationPercent(rate.BuyingPrice, avg)
-            : null;
+    /// <inheritdoc />
+    public async Task<PairSnapshot> GetPairSnapshotAsync(
+        CurrencyCode symbol,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var snapshot = await LoadAsync(cancellationToken);
+
+        return Resolve(snapshot, symbol);
+    }
 
     // -------------------------------------------------------------------------
-    // Private Methods
+    // Composition
     // -------------------------------------------------------------------------
 
     /// <summary>
-    /// Returns the preferred (Harem-first) valid rate for <paramref name="currencyCode"/> from the request-scoped snapshot.
-    /// Harem is primary; Altinkaynak is used as fallback when <see cref="ExchangeRateOptions.UseFallbackProvider"/> is true.
-    /// Anomaly detection runs in-memory using the precomputed <see cref="RateSnapshot.AnomalyBaseline"/>.
+    /// The instrument <paramref name="currency"/> converts into <paramref name="metalUnit"/> at, or
+    /// <c>null</c> when <paramref name="metalUnit"/> is not a metal weight at all.
     /// </summary>
-    private async Task<ExchangeRate?> GetPreferredRateAsync(
-        CurrencyCode currencyCode,
-        CancellationToken cancellationToken
-    )
-    {
-        var snapshot = await GetOrLoadSnapshotAsync(cancellationToken);
-
-        ExchangeRate? TryGetValid(Provider provider)
+    /// <remarks>
+    /// The one place <see cref="SettlementUnit"/> is turned into a <see cref="MetalType"/> for
+    /// <see cref="RatePairs.ForMetal"/>. <see cref="GetMetalGramRateAsync"/> and
+    /// <see cref="GetLastKnownMetalGramRateAsync"/> both take a <c>(SettlementUnit, DisplayCurrency)</c>
+    /// pair and both call this rather than each spelling out the same selection — a second copy is
+    /// exactly how a rate ends up read off the wrong symbol without anything downstream noticing.
+    /// </remarks>
+    private static CurrencyCode? CodeFor(SettlementUnit metalUnit, DisplayCurrency currency) =>
+        metalUnit switch
         {
-            var entry = snapshot.GetValueOrDefault(SnapshotKey(provider, currencyCode));
-            if (entry is null)
-                return null;
-            return EvaluateProviderStatus(entry.Latest, entry.AnomalyBaseline) == ProviderStatus.Valid
-                ? entry.Latest
-                : null;
-        }
-
-        return TryGetValid(Provider.Harem) ?? (Options.UseFallbackProvider ? TryGetValid(Provider.Altinkaynak) : null);
-    }
-
-    /// <summary>
-    /// Returns the rate snapshot, loading it if needed.
-    /// <para>
-    /// Caching is two-layered:
-    /// </para>
-    /// <list type="number">
-    ///   <item><b>Per-request (_snapshot field):</b> After the first call within a Scoped lifetime
-    ///     subsequent calls return immediately without touching HybridCache.</item>
-    ///   <item><b>Process-wide (HybridCache):</b> All requests that arrive within
-    ///     <see cref="ExchangeRateOptions.SnapshotCacheTtlSeconds"/> share one DB query.
-    ///     HybridCache also prevents stampedes — only one factory executes on concurrent misses.</item>
-    /// </list>
-    /// For each (Provider, CurrencyCode) pair the snapshot stores:
-    /// <list type="bullet">
-    ///   <item><b>Latest</b> — the most recently queried rate within <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/>.</item>
-    ///   <item><b>AnomalyBaseline</b> — average buying price of the other window rows;
-    ///     <c>null</c> when only one row exists (e.g. just after startup).</item>
-    /// </list>
-    /// </summary>
-    private async Task<FrozenDictionary<string, RateSnapshot>> GetOrLoadSnapshotAsync(
-        CancellationToken cancellationToken
-    )
-    {
-        if (_snapshot is not null)
-            return _snapshot;
-
-        // Read options once; the snapshot factory also reads them so that a hot-reload mid-flight
-        // uses the same values that were current when this request started.
-        var snapshotOptions = Options;
-        var entryOptions = new HybridCacheEntryOptions
-        {
-            Expiration = TimeSpan.FromSeconds(snapshotOptions.SnapshotCacheTtlSeconds),
+            SettlementUnit.PureGoldGram => RatePairs.ForMetal(MetalType.Gold, currency),
+            SettlementUnit.PureSilverGram => RatePairs.ForMetal(MetalType.Silver, currency),
+            _ => null,
         };
 
-        // HybridCache serializes via STJ; FrozenDictionary cannot be deserialized because it
-        // is read-only (STJ needs new() + Add()). Store as Dictionary, convert after retrieval.
-        var dict = await hybridCache.GetOrCreateAsync(
-            SnapshotCacheKey,
-            async ct => await BuildSnapshotAsync(snapshotOptions, ct),
-            entryOptions,
-            cancellationToken: cancellationToken
-        );
+    /// <summary>The reading the counter should trade on for <paramref name="symbol"/>, if any.</summary>
+    private async Task<ExchangeRate?> TradedRateAsync(CurrencyCode symbol, CancellationToken cancellationToken)
+    {
+        var snapshot = await LoadAsync(cancellationToken);
 
-        _snapshot = dict.ToFrozenDictionary();
-        return _snapshot;
+        return Resolve(snapshot, symbol).ChosenRate;
     }
 
     /// <summary>
-    /// Executes the bounded DB query and projects rows into the immutable snapshot dictionary.
-    /// Called by <see cref="HybridCache"/> only on a cache miss (first request in each TTL window).
+    /// Judges whatever the snapshot holds for <paramref name="symbol"/> and settles which feed to
+    /// trade on.
     /// </summary>
-    private async ValueTask<Dictionary<string, RateSnapshot>> BuildSnapshotAsync(
-        ExchangeRateOptions snapshotOptions,
-        CancellationToken cancellationToken
-    )
+    /// <remarks>
+    /// Every declared feed is offered to <see cref="PairSnapshot.Resolve"/>, and the ones with no rows
+    /// drop out there — this method does not decide which providers exist, only what they said.
+    /// Verdicts are formed per read rather than cached with the rows, so a change to
+    /// <see cref="ExchangeRateOptions.MaxDeviationPercentage"/> takes effect on the next request
+    /// instead of waiting for the snapshot to turn over.
+    /// </remarks>
+    private PairSnapshot Resolve(FrozenDictionary<string, StoredRate> snapshot, CurrencyCode symbol)
     {
-        var cutoff = timeProvider.GetUtcNow().AddMinutes(-snapshotOptions.AnomalyWindowMinutes);
-        var n = snapshotOptions.SnapshotRowsPerPair;
+        var maxDeviation = Options.MaxDeviationPercentage;
 
-        // Top-N-per-group via ROW_NUMBER() OVER (PARTITION BY Provider, CurrencyCode).
-        // EF Core cannot translate GroupBy().Take(N) to SQL — raw SQL is required.
-        // {cutoff} and {n} are interpolated as DbParameters by FromSql's FormattableString
-        // handling (@p0, @p1) — no injection risk.
-        // WHERE [QueryDate] >= {cutoff} keeps the scan bounded: without it the ranked subquery
-        // would read the full [ExchangeRates] history as the table grows.
-        // The composite index IX_ExchangeRates_Provider_CurrencyCode_QueryDate covers the
-        // PARTITION sort key and the range predicate, enabling efficient per-partition seeks.
-        // [ExchangeRates] matches the EF convention table name; update here if ToTable() changes.
-        //
-        // EVERY mapped property of ExchangeRate must appear in both SELECT lists. FromSql materializes
-        // the entity, so a property missing from the projection throws "The required column 'X' was not
-        // present" — and the catch above turns that into every rate reading as Missing, which looks
-        // exactly like a dead feed rather than a query bug. Adding a column to the entity means adding
-        // it here too.
-        //
-        // The CurrencyCode filter is not an optimisation; it is what keeps this table's contents from
-        // being able to take the whole feed down. The rows are written by a SQL job outside this
-        // codebase, so a symbol can appear here that our enum has never heard of. Materialising one
-        // throws "Cannot convert string value 'X' … to any value in the mapped 'CurrencyCode' enum",
-        // and because that happens while building the shared snapshot it fails EVERY rate read at
-        // once — silver, dollars, coins, not merely the unknown row. Filtering in SQL means an unknown
-        // code is simply not loaded, which is all we could have done with it anyway.
-        var known = Enum.GetNames<CurrencyCode>();
-
-        var rows = await dbContext
-            .ExchangeRates.FromSql(
-                $"""
-                SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate], [SourceSymbol]
-                FROM (
-                    SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate], [SourceSymbol],
-                        ROW_NUMBER() OVER (PARTITION BY [Provider], [CurrencyCode] ORDER BY [QueryDate] DESC, [Id] DESC) AS [_rn]
-                    FROM [ExchangeRates]
-                    WHERE [QueryDate] >= {cutoff}
-                      AND [CurrencyCode] IN (SELECT [value] FROM STRING_SPLIT({string.Join(',', known)}, ','))
-                ) AS [ranked]
-                WHERE [_rn] <= {n}
-                """
-            )
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        return rows.GroupBy(r => (r.Provider, r.CurrencyCode))
-            .ToDictionary(
-                g => SnapshotKey(g.Key.Provider, g.Key.CurrencyCode),
-                g =>
-                {
-                    // Use (QueryDate, Id) for deterministic latest selection; Id is unique so
-                    // ties on QueryDate are broken by insertion order.
-                    var latest = g.MaxBy(r => (r.QueryDate, r.Id))!;
-                    // All rows from SQL are already within AnomalyWindowMinutes by the WHERE cutoff;
-                    // no redundant date re-filter needed. Exclude only the latest row from baseline.
-                    var baseline = g.Where(r => r.Id != latest.Id && r.BuyingPrice > 0)
-                        .Average(r => (decimal?)r.BuyingPrice);
-                    return new RateSnapshot(latest, baseline);
-                }
-            );
-    }
-
-    /// <summary>
-    /// Evaluates provider status: Missing → Anomalous → Valid.
-    /// A <c>null</c> rate means the provider had no rows within <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/>.
-    /// <para>
-    /// Freshness is enforced by the SQL <c>WHERE [QueryDate] &gt;= {cutoff}</c> in
-    /// <see cref="BuildSnapshotAsync"/>: every row that enters the snapshot is guaranteed to be
-    /// within the anomaly window at build time. A secondary clock re-check here would cause
-    /// false-Missing responses when a provider sends new data while an older snapshot is still
-    /// cached — the new row exists in the DB but the in-memory snapshot holds the previous
-    /// (now near-expiry) row, making the check fire incorrectly. With
-    /// <see cref="ExchangeRateOptions.SnapshotCacheTtlSeconds"/> defaulting to 5 s the
-    /// maximum staleness window is already negligible.
-    /// </para>
-    /// </summary>
-    private ProviderStatus EvaluateProviderStatus(ExchangeRate? rate, decimal? anomalyBaseline)
-    {
-        if (rate is null)
-            return ProviderStatus.Missing;
-
-        // Both prices must be positive — the service uses BuyingPrice for metals and SellingPrice
-        // for fiat conversions. A feed that zeroes either leg while keeping the other plausible
-        // would otherwise pass validation and silently corrupt downstream price calculations.
-        if (rate.BuyingPrice <= 0 || rate.SellingPrice <= 0)
-            return ProviderStatus.Anomalous;
-
-        if (anomalyBaseline is decimal avg and > 0)
-        {
-            var deviation = DeviationPercent(rate.BuyingPrice, avg);
-
-            if (deviation > Options.MaxDeviationPercentage)
+        var readings = Enum.GetValues<Provider>()
+            .Select(provider =>
             {
-                LogAnomalyDetected(rate.Provider, rate.CurrencyCode, rate.BuyingPrice, avg, deviation);
-                return ProviderStatus.Anomalous;
-            }
-        }
+                var stored = snapshot.GetValueOrDefault(RateStore.KeyFor(provider, symbol));
 
-        return ProviderStatus.Valid;
+                return stored is null
+                    ? ProviderReading.Silent(provider)
+                    : new ProviderReading(
+                        provider,
+                        stored.Latest,
+                        RateVerdict.For(stored.Latest, stored.Baseline, maxDeviation)
+                    );
+            });
+
+        return PairSnapshot.Resolve(symbol, readings, Options.AllowSecondaryProvider);
     }
 
     /// <summary>
-    /// Maps a <see cref="MetalType"/> + <see cref="DisplayCurrency"/> to the corresponding
-    /// direct metal <see cref="CurrencyCode"/> (e.g. Gold + USD → HAS_USD).
+    /// The multiplier that turns a price in <paramref name="from"/> into one in <paramref name="to"/>.
     /// </summary>
-    private static CurrencyCode MapToMetalCurrencyCode(MetalType metal, DisplayCurrency currency) =>
-        (metal, currency) switch
-        {
-            (MetalType.Gold, DisplayCurrency.TRY) => CurrencyCode.HAS_ALTIN,
-            (MetalType.Gold, DisplayCurrency.USD) => CurrencyCode.HAS_USD,
-            (MetalType.Gold, DisplayCurrency.EUR) => CurrencyCode.HAS_EUR,
-            (MetalType.Silver, DisplayCurrency.TRY) => CurrencyCode.GUMUS_TL,
-            (MetalType.Silver, DisplayCurrency.USD) => CurrencyCode.XAG_USD,
-            (MetalType.Silver, DisplayCurrency.EUR) => CurrencyCode.XAG_EUR,
-            _ => throw new UnreachableException($"No metal rate for {metal}/{currency}"),
-        };
-
-    /// <summary>
-    /// Resolves the direct cross-rate pair and direction for a fiat conversion.
-    /// Returns the <see cref="CurrencyCode"/> and whether to invert (divide instead of multiply).
-    /// </summary>
-    private static (CurrencyCode Code, bool Invert) ResolveCrossPair(DisplayCurrency from, DisplayCurrency to) =>
-        (from, to) switch
-        {
-            // USD_TRY: 1 USD = X TRY — multiply to go USD→TRY, divide for TRY→USD
-            (DisplayCurrency.USD, DisplayCurrency.TRY) => (CurrencyCode.USD_TRY, false),
-            (DisplayCurrency.TRY, DisplayCurrency.USD) => (CurrencyCode.USD_TRY, true),
-
-            // EUR_TRY: 1 EUR = X TRY — multiply to go EUR→TRY, divide for TRY→EUR
-            (DisplayCurrency.EUR, DisplayCurrency.TRY) => (CurrencyCode.EUR_TRY, false),
-            (DisplayCurrency.TRY, DisplayCurrency.EUR) => (CurrencyCode.EUR_TRY, true),
-
-            // EUR_USD: 1 EUR = X USD — multiply to go EUR→USD, divide for USD→EUR
-            (DisplayCurrency.EUR, DisplayCurrency.USD) => (CurrencyCode.EUR_USD, false),
-            (DisplayCurrency.USD, DisplayCurrency.EUR) => (CurrencyCode.EUR_USD, true),
-
-            _ => throw new UnreachableException($"No cross-rate for {from} → {to}"),
-        };
-
-    /// <summary>
-    /// Returns the conversion multiplier from <paramref name="from"/> to <paramref name="to"/>.
-    /// Uses the direct cross-rate pair (e.g. EUR_USD for EUR→USD).
-    /// </summary>
-    private async Task<decimal?> GetConversionFactorAsync(
+    /// <remarks>The ask, not the bid: a conversion buys the target currency.</remarks>
+    private async Task<decimal?> ConversionFactorAsync(
         DisplayCurrency from,
         DisplayCurrency to,
         CancellationToken cancellationToken
     )
     {
-        var (code, invert) = ResolveCrossPair(from, to);
-        var rate = await GetPreferredRateAsync(code, cancellationToken);
-        var sellingPrice = rate?.SellingPrice;
+        var (code, invert) = RatePairs.ForCross(from, to);
+        var rate = await TradedRateAsync(code, cancellationToken);
 
-        if (sellingPrice is null or 0)
+        if (rate is not { SellingPrice: > 0 })
             return null;
 
-        return invert ? 1 / sellingPrice.Value : sellingPrice.Value;
+        return invert ? 1 / rate.SellingPrice : rate.SellingPrice;
     }
 
     /// <summary>
-    /// Determines if data can be used for operations based on Harem-centric logic.
-    /// Harem is the primary source: Valid Harem → always use it, no cross-provider rejection.
+    /// The snapshot, from the request memo, the process-wide cache, or the database, in that order.
     /// </summary>
-    private ValidationDecision DetermineOperationalValidity(
-        ProviderStatus haremStatus,
-        ProviderStatus altinkaynakStatus,
-        ExchangeRate? haremRate,
-        ExchangeRate? altinkaynakRate
-    )
+    /// <remarks>
+    /// <para><c>HybridCache</c> also collapses a stampede: on a cold cache one request loads and the
+    /// rest wait on it rather than each opening its own query.</para>
+    ///
+    /// <para><b>The factory opens its own scope, and that is what stampede protection costs.</b> The
+    /// shared operation outlives whichever caller happened to start it — the token it receives is
+    /// cancelled only when <i>every</i> waiter has given up — so a <see cref="RateStore"/> captured
+    /// from this request's scope can be asked to read through a <c>DbContext</c> that request has
+    /// already disposed. One client disconnecting would then fail the load for everybody still
+    /// waiting on it, surfacing as every instrument reading Unavailable: a dead feed, from a healthy
+    /// one. A scope of its own lives exactly as long as the load and belongs to no request.</para>
+    /// </remarks>
+    private async Task<FrozenDictionary<string, StoredRate>> LoadAsync(CancellationToken cancellationToken)
     {
-        // Harem valid → use it directly. Altinkaynak is a fallback, not a veto.
-        if (haremStatus == ProviderStatus.Valid)
-            return new ValidationDecision(true, haremRate!.BuyingPrice, Provider.Harem, false, null);
+        if (_snapshot is not null)
+            return _snapshot;
 
-        // Harem invalid BUT Altinkaynak valid + fallback enabled → use Altinkaynak
-        if (altinkaynakStatus == ProviderStatus.Valid && Options.UseFallbackProvider)
-        {
-            LogUsingFallbackProvider(haremStatus);
-            return new ValidationDecision(true, altinkaynakRate!.BuyingPrice, Provider.Altinkaynak, true, null);
-        }
+        // Read the options once. The factory can run after this method's caller has moved on, and a
+        // hot-reloaded appsettings.json must not build one snapshot to two different sets of numbers.
+        var settings = Options;
 
-        // No valid provider — caller (ValidateExchangeRateAsync) logs the error with full context
-        var reason = GenerateRejectionReason(haremStatus, altinkaynakStatus);
-        return new ValidationDecision(false, null, null, false, reason);
-    }
-
-    /// <summary>
-    /// Generates a Turkish error message describing why no provider is usable.
-    /// </summary>
-    private string GenerateRejectionReason(ProviderStatus haremStatus, ProviderStatus altinkaynakStatus)
-    {
-        static string GetStatusText(ProviderStatus status) =>
-            status switch
+        var loaded = await hybridCache.GetOrCreateAsync(
+            SnapshotCacheKey,
+            (Scopes: scopeFactory, settings.MaxRateAgeMinutes, settings.SnapshotRowsPerPair),
+            static async (state, ct) =>
             {
-                ProviderStatus.Missing => "veri yok",
-                ProviderStatus.Anomalous => "anomali",
-                ProviderStatus.Valid => "geçerli",
-                _ => throw new UnreachableException($"Unexpected ProviderStatus: {status}"),
-            };
+                await using var scope = state.Scopes.CreateAsyncScope();
 
-        // Both missing
-        if (haremStatus == ProviderStatus.Missing && altinkaynakStatus == ProviderStatus.Missing)
-            return "Her iki kaynaktan da veri alınamıyor";
+                return await scope
+                    .ServiceProvider.GetRequiredService<RateStore>()
+                    .LoadAsync(state.MaxRateAgeMinutes, state.SnapshotRowsPerPair, ct);
+            },
+            new HybridCacheEntryOptions { Expiration = TimeSpan.FromSeconds(settings.SnapshotCacheTtlSeconds) },
+            cancellationToken: cancellationToken
+        );
 
-        // Harem problems + fallback disabled
-        if (!Options.UseFallbackProvider)
-        {
-            if (haremStatus == ProviderStatus.Missing)
-                return "Harem veri göndermiyor, fallback kapalı";
-
-            if (haremStatus == ProviderStatus.Anomalous)
-                return "Harem anomali tespit edildi, fallback kapalı";
-        }
-
-        // Both anomalous
-        if (haremStatus == ProviderStatus.Anomalous && altinkaynakStatus == ProviderStatus.Anomalous)
-            return "Her iki kaynak da anomali gösteriyor";
-
-        // Generic fallback
-        return $"Harem {GetStatusText(haremStatus)}, Altinkaynak {GetStatusText(altinkaynakStatus)}";
+        // A FrozenDictionary cannot come back out of System.Text.Json — it has no public add — so the
+        // cache holds a Dictionary and it is frozen here, once, for the many lookups that follow.
+        return _snapshot = loaded.ToFrozenDictionary();
     }
 
-    // Currency codes that are secondary/optional — invalid state is expected during off-hours
-    // and should not trigger an Error alert.
-    //
-    // Every coin is on this list. A missing coin quote does not stop the counter: the seller types a
-    // price, which is the designed path and not an incident. Paging someone at 3am for a sarrafiye
-    // nobody is trading at 3am is how an Error log stops being read.
-    private static readonly FrozenSet<CurrencyCode> s_secondaryCurrencyCodes = FrozenSet.ToFrozenSet([
-        CurrencyCode.HAS_USD,
-        CurrencyCode.HAS_EUR,
-        CurrencyCode.XAG_USD,
-        CurrencyCode.XAG_EUR,
-        CurrencyCode.EUR_USD,
-        CurrencyCode.CEYREK_ESKI,
-        CurrencyCode.CEYREK_YENI,
-        CurrencyCode.YARIM_ESKI,
-        CurrencyCode.YARIM_YENI,
-        CurrencyCode.TAM_ESKI,
-        CurrencyCode.TAM_YENI,
-        CurrencyCode.ATA_ESKI,
-        CurrencyCode.ATA_YENI,
-        CurrencyCode.GREMSE_ESKI,
-        CurrencyCode.GREMSE_YENI,
-        CurrencyCode.ATA5_ESKI,
-        CurrencyCode.ATA5_YENI,
-    ]);
-
-    [LoggerMessage(LogLevel.Error, "Exchange rate invalid for {CurrencyCode}. Reason: {Reason}")]
-    private partial void LogExchangeRateInvalid(CurrencyCode currencyCode, string reason);
-
-    [LoggerMessage(LogLevel.Warning, "Exchange rate invalid (secondary pair) for {CurrencyCode}. Reason: {Reason}")]
-    private partial void LogExchangeRateInvalidWarning(CurrencyCode currencyCode, string reason);
-
-    [LoggerMessage(
-        LogLevel.Warning,
-        "Anomaly detected for {Provider}/{CurrencyCode}: Current={Current}, Baseline={Baseline}, Deviation={Deviation:F1}%"
-    )]
-    private partial void LogAnomalyDetected(
-        Provider provider,
-        CurrencyCode currencyCode,
-        decimal current,
-        decimal baseline,
-        decimal deviation
-    );
-
-    [LoggerMessage(LogLevel.Warning, "Using Altinkaynak as fallback (Harem: {HaremStatus})")]
-    private partial void LogUsingFallbackProvider(ProviderStatus haremStatus);
+    // The currencies a tenant can price in. Static because the set is fixed and this is walked on
+    // every product list.
+    private static readonly DisplayCurrency[] s_convertibleCurrencies =
+    [
+        DisplayCurrency.TRY,
+        DisplayCurrency.USD,
+        DisplayCurrency.EUR,
+    ];
 }

@@ -13,12 +13,9 @@
      `pb` on the SAME element, not `pt` on the next one. Written the v3 way the rule got no width at
      all and the space landed entirely below it: measured 0px border, 48px of air under nothing.
      With `pb-6` inside and `gap-6` outside the line sits 24px from the content on either side.
-     Sibling selectors, so a section hidden by `@if` takes its rule with it.
-     The colour is the PrimeNG variable, NOT `divide-surface`: `border-surface` is a hardcoded utility
-     from `tailwindcss-primeui`, not a `--color-surface` theme token, so it has no `divide-*` sibling —
-     ask for one and Tailwind falls back to `currentColor` and paints the rule in the text colour. -->
+     Sibling selectors, so a section hidden by `@if` takes its rule with it. -->
 <div
-  class="divide-(--p-content-border-color) flex max-w-5xl flex-col gap-6 divide-y [&>*:not(:last-child)]:pb-6"
+  class="divide-surface flex max-w-5xl flex-col gap-6 divide-y [&>*:not(:last-child)]:pb-6"
 >
   <!-- Balance breakdown. Not gated: this tab is the TENANT's credit home, and expiry is the one credit
        fact they can still act on — the Overview card quotes only the nearest one, so every lot lives

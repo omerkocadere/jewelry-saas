@@ -1,0 +1,125 @@
+<!--
+  A tinted panel, which is the design system's own marker for a state worth attention —
+  `bg-accent-primary-surface` with its matching edge, never a call-site opacity fraction.
+
+  Labels keep the spec sheet's letter-spaced small caps and sit at the design system's `text-sm` floor.
+  Both, not one: the card is directly under that sheet, so a panel in a different type language reads
+  as a bug rather than as emphasis — which is why the whole column moved to the floor together rather
+  than this card alone. The eyebrow's character survives at `tracking-widest`; at 0.25em and 14px
+  "TARTI AĞIRLIĞI" wraps in a 159px column.
+
+  375 px first: every pair reads label-left / figure-right on one line, the densest honest shape a
+  phone has room for, and stands up into three columns from `sm:`. Each pair is one grid cell — loose
+  `dt`/`dd` children in an odd-column grid split every pair across the wrap, and a label lands over
+  the next pair's number.
+-->
+<section
+  class="border-accent-primary-surface-edge bg-accent-primary-surface rounded-border border p-4"
+>
+  <header class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+    <h2 class="text-accent-primary text-sm font-medium tracking-widest uppercase">
+      {{ t('productDetail.saleInfo') }}
+    </h2>
+
+    @if (outcome(); as outcome) {
+      <!-- The document number is the link text: it is what the counter asks for by name, and a
+           generic "open" would make the reader click to find out which fiş they are opening. A real
+           anchor rather than a button — it is a destination, so it keeps middle-click and its own
+           context menu, and `pButton` gives it the app's touch target without a hand-written size. -->
+      <a
+        pButton
+        text
+        size="small"
+        class="-my-1.5"
+        [routerLink]="['/sales', outcome.documentId]"
+        [attr.aria-label]="t('productDetail.openDocument') + ': ' + outcome.documentNo"
+      >
+        <span class="tabular-nums">{{ outcome.documentNo }}</span>
+        <i class="pi pi-external-link" aria-hidden="true"></i>
+      </a>
+    }
+  </header>
+
+  <dl class="grid gap-x-4 gap-y-3 sm:grid-cols-3">
+    <div class="flex items-baseline justify-between gap-2 sm:block">
+      <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
+        {{ t('productDetail.soldPrice') }}
+      </dt>
+      <dd class="text-color font-light tracking-wider tabular-nums">
+        {{ product().soldPrice | settlement: product().soldCurrencyCode }}
+      </dd>
+    </div>
+
+    <div class="flex items-baseline justify-between gap-2 sm:block">
+      <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
+        {{ t('productDetail.soldBy') }}
+      </dt>
+      <dd class="text-color min-w-0 truncate font-light tracking-wider">
+        <app-user-name
+          [name]="product().soldByUserFullName"
+          [deleted]="product().soldByUserIsDeleted"
+        />
+      </dd>
+    </div>
+
+    <div class="flex items-baseline justify-between gap-2 sm:block">
+      <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
+        {{ t('productDetail.soldAt') }}
+      </dt>
+      <dd class="text-color font-light tracking-wider tabular-nums">
+        {{ product().soldAt ? (product().soldAt | date: 'short') : '—' }}
+      </dd>
+    </div>
+  </dl>
+
+  <!-- What it earned, against what the label said it would. Sealed at completion, so these are the
+       sale's own figures and not today's arithmetic over a margin that may since have changed. -->
+  @if (figures(); as figures) {
+    <dl
+      class="border-accent-primary-surface-edge mt-3 grid gap-x-4 gap-y-3 border-t pt-3 sm:grid-cols-3"
+    >
+      <div class="flex items-baseline justify-between gap-2 sm:block">
+        <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
+          {{ t('productDetail.realized') }}<app-explain key="productDetail.help.realized" />
+        </dt>
+        <dd class="text-color font-light tracking-wider tabular-nums">
+          {{ figures.realized | fineGram }} {{ t('sale.hasShort') }}
+        </dd>
+      </div>
+
+      <div class="flex items-baseline justify-between gap-2 sm:block">
+        <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
+          {{ t('productDetail.realProfit') }}<app-explain key="productDetail.help.realProfit" />
+        </dt>
+        <dd
+          class="font-medium tracking-wider tabular-nums"
+          [class]="signTone(figures.profit)"
+        >
+          {{ figures.profit | fineGram: true }} {{ t('sale.hasShort') }}
+        </dd>
+      </div>
+
+      @if (figures.variance !== null) {
+        <div class="flex items-baseline justify-between gap-2 sm:block">
+          <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
+            {{ t('productDetail.variance') }}<app-explain key="productDetail.help.variance" />
+          </dt>
+          <!-- Negative is below the label, and reads by the same rule as every other figure on the
+               page: down is red, up is green. It used to be a shortfall, where positive meant bad and
+               the colours had to be swapped to match — a rule that needed explaining at every call
+               site was the wrong rule. -->
+          <dd
+            class="font-medium tracking-wider tabular-nums"
+            [class]="signTone(figures.variance)"
+          >
+            {{ figures.variance | fineGram: true }} {{ t('sale.hasShort') }}
+          </dd>
+        </div>
+      }
+    </dl>
+  } @else if (outcome()) {
+    <p class="text-muted-color mt-3 text-sm">
+      <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>{{ t('productDetail.uncosted') }}
+    </p>
+  }
+</section>

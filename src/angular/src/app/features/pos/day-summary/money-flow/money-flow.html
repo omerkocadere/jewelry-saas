@@ -1,0 +1,137 @@
+<p-card>
+  <div class="flex flex-col gap-3">
+    <!-- Where this money ended up. Named rather than an arrow, because the panel otherwise looks like
+         the whole answer — the same reason the drawer card's rail block names its link. No role gate:
+         every tenant role reaches /my-vault, and which drawers they see is settled server-side. -->
+    <div class="flex items-baseline justify-between gap-2">
+      <h2 class="text-lg font-semibold">
+        {{ t('daySummary.money') }}<app-explain key="daySummary.help.money" />
+      </h2>
+      <a routerLink="/my-vault" class="text-primary shrink-0 text-sm hover:underline">
+        {{ t('daySummary.moneyWhere') }}
+      </a>
+    </div>
+
+    @if (isEmpty()) {
+      <app-empty-state [message]="t('daySummary.noMoney')" />
+    } @else {
+      <!-- ── Both directions, one row shape ──────────────────────────────────
+           The breakdown lives here and nowhere else: card and havale money never reaches a
+           VaultMovement — it is at the bank, not in the çekmece — so this is the only place a shop
+           can see it at all. The paid side is a one-row list of the same shape; see MoneyFlow.sides. -->
+      @for (side of sides(); track side.key) {
+        <div class="flex flex-col gap-2">
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="text-sm font-medium">{{ side.label }}</span>
+            <span class="text-color text-lg font-semibold tabular-nums">
+              {{ side.total | settlement: currency() }}
+            </span>
+          </div>
+
+          @if (side.rows.length > 0) {
+            <ul class="border-surface flex flex-col gap-2 border-l pl-3">
+              @for (row of side.rows; track row.tenderKind) {
+                <li class="flex flex-col gap-0.5">
+                  <div class="flex items-start justify-between gap-3">
+                    <span class="flex min-w-0 items-center gap-2">
+                      <i
+                        class="pi {{ icon(row.tenderKind) }} {{ tone(row.tenderKind) }} shrink-0"
+                        aria-hidden="true"
+                      ></i>
+                      <span class="min-w-0">
+                        <span class="block truncate text-sm">{{
+                          t('sale.tenderKind.' + row.tenderKind)
+                        }}</span>
+                        <span class="text-muted-color block text-sm tabular-nums">
+                          {{ t('sale.paymentCount', { count: row.lineCount }) }}
+                        </span>
+                      </span>
+                    </span>
+
+                    <!-- Stacked, never strung along one line: a store-borne card carries all three and
+                         three money spans side by side wrap into each other at 375 px. The first ties out
+                         against the fişler, the second against the POS statement, the third against the
+                         deposit — each printed only where it differs from the one above it. -->
+                    <span class="flex shrink-0 flex-col items-end">
+                      <span class="text-sm font-medium tabular-nums">
+                        {{ row.amount | settlement: currency() }}
+                      </span>
+                      @if (row.charged !== row.amount) {
+                        <span class="text-muted-color text-sm tabular-nums">
+                          {{ t('sale.cardChargedShort') }}
+                          {{ row.charged | settlement: currency() }}
+                        </span>
+                      }
+                      @if (row.net !== row.amount) {
+                        <span class="text-muted-color text-sm tabular-nums">
+                          {{ t('salesSummary.net') }} {{ row.net | settlement: currency() }}
+                        </span>
+                      }
+                    </span>
+                  </div>
+
+                  <!-- Which account it landed in. Indented under the instrument's own text rather than its
+                       icon, so it reads as belonging to the line above. -->
+                  @if (row.byBank.length === 1) {
+                    <!-- One terminal: its name, not its figure. The figure is the line above, and printing
+                         it twice trains the eye to skip the line carrying the name. -->
+                    <p class="text-muted-color ml-6 truncate text-sm">
+                      {{ row.byBank[0].bankAccountName ?? t('salesSummary.unknownBank') }}
+                    </p>
+                  } @else if (row.byBank.length > 1) {
+                    <ul class="ml-6 flex flex-col gap-0.5">
+                      <!-- The nameless row is kept, not hidden: it holds card lines booked before the
+                           tender named its terminal, and dropping it would leave these accounts adding up
+                           to less than the total directly above them. -->
+                      @for (bank of row.byBank; track bank.settlementVaultId) {
+                        <li
+                          class="text-muted-color flex items-baseline justify-between gap-3 text-sm"
+                        >
+                          <span class="truncate">
+                            {{ bank.bankAccountName ?? t('salesSummary.unknownBank') }}
+                          </span>
+                          <span class="shrink-0 tabular-nums">
+                            {{ bank.amount | settlement: currency() }}
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      <!-- Uncoloured on purpose. A negative net is a buying day, not a bad one — colour on this screen
+           marks what calls for action, and nothing here does. See PosDaySummary.signTone. -->
+      <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-3">
+        <span class="text-sm font-medium">
+          {{ t('daySummary.flowNet') }}<app-explain key="daySummary.help.moneyNet" />
+        </span>
+        <span class="text-color text-lg font-semibold tabular-nums">
+          {{ money().net | settlement: currency() }}
+        </span>
+      </div>
+
+      <div class="flex items-baseline justify-between gap-3">
+        <span class="text-muted-color text-sm">
+          {{ t('salesSummary.onAccount') }}<app-explain key="daySummary.help.onAccount" />
+        </span>
+        <span class="text-sm tabular-nums">{{ money().onAccount | settlement: currency() }}</span>
+      </div>
+
+      <!-- The one figure on this panel a shop can act on, by moving the rate or the bearer. Shown only
+           when there is something to act on. -->
+      @if (money().received.commissionBorne > 0) {
+        <div class="flex items-baseline justify-between gap-3">
+          <span class="text-muted-color text-sm">{{ t('salesSummary.commissionBorne') }}</span>
+          <span class="text-sm tabular-nums">
+            {{ money().received.commissionBorne | settlement: currency() }}
+          </span>
+        </div>
+      }
+    }
+  </div>
+</p-card>

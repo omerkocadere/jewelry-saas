@@ -1,0 +1,68 @@
+<!--
+  Two triggers, one per kind of guide — see `label`. Never `hidden lg:inline` on the *text*: PrimeNG
+  reads icon-only from its own input and not from computed style, so a label hidden by a class leaves
+  the button padded for text that is not there. The icon is what may drop; the word never is.
+
+  Both wear the header's one shape: outlined secondary, the same height as the buttons beside them.
+  The bare "?" was `text rounded` and floated at its own size in a row of outlined pills, reading as
+  something that had wandered in from another screen rather than as the row's first control.
+-->
+@if (label(); as triggerLabel) {
+  <button
+    pButton
+    type="button"
+    severity="secondary"
+    [outlined]="true"
+    class="whitespace-nowrap"
+    (click)="visible.set(true)"
+  >
+    <i class="pi pi-question-circle hidden lg:inline" aria-hidden="true"></i>
+    {{ triggerLabel }}
+  </button>
+} @else {
+  <button
+    pButton
+    type="button"
+    severity="secondary"
+    [outlined]="true"
+    iconOnly
+    [attr.aria-label]="title()"
+    [title]="title()"
+    (click)="visible.set(true)"
+  >
+    <i class="pi pi-question-circle" aria-hidden="true"></i>
+  </button>
+}
+
+<!--
+  Full width on a phone, capped once there is room. `appScrollBlocker` stops the page behind it
+  scrolling under the reader's thumb.
+-->
+<p-drawer
+  appScrollBlocker
+  [(visible)]="visible"
+  position="right"
+  [header]="title()"
+  [blockScroll]="true"
+  styleClass="w-full sm:w-2xl"
+  [closeButtonProps]="closeButtonProps"
+>
+  <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
+
+  <!-- `leading-relaxed` here rather than on every section a host writes: this is prose, and the one
+       thing every guide has in common is that it is read rather than scanned. -->
+  <div class="flex flex-col gap-6 pb-4 leading-relaxed">
+    <p class="text-color font-medium">{{ intro() }}</p>
+
+    @for (entry of resolved(); track entry.section) {
+      <section>
+        <h3 class="text-color mb-1 font-semibold">{{ entry.title }}</h3>
+        <p class="text-muted-color">{{ entry.body }}</p>
+      </section>
+    }
+
+    <!-- For the topics a paragraph cannot carry — a list of shooting tips, a link to the credit page.
+         Projected after the plain sections so a host's extra never splits them. -->
+    <ng-content />
+  </div>
+</p-drawer>

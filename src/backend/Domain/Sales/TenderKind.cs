@@ -44,17 +44,6 @@ public enum TenderKind
 /// <summary>Classification helpers for <see cref="TenderKind"/>.</summary>
 public static class TenderKindExtensions
 {
-    /// <summary>
-    /// True when something physical reached the drawer and the morning count will find it.
-    /// </summary>
-    /// <remarks>
-    /// <b>A card or a transfer is real money that is not in the çekmece.</b> Booking either as drawer
-    /// cash inflates the expected count by exactly that total, and every count from then on comes up
-    /// short with nothing to point at. The day's card and transfer totals come from the documents
-    /// instead — see <c>GetSalesSummaryQuery</c>.
-    /// </remarks>
-    public static bool MovesTheDrawer(this TenderKind kind) => kind != TenderKind.CreditCard && kind != TenderKind.BankTransfer;
-
     /// <summary>The substance this tender is made of, for the drawer movement and the balance row.</summary>
     /// <remarks>
     /// <b>Total on purpose — the money arms are spelled out, not defaulted.</b> This was
@@ -81,19 +70,37 @@ public static class TenderKindExtensions
         };
 
     /// <summary>True for the one tender that can be split over months.</summary>
+    /// <remarks>
+    /// Ask this when the subject really is instalments. "Is this a card" is
+    /// <see cref="SettledByCard"/> — the two happen to agree today, and a caller that means the
+    /// second while asking the first reads as though a commission rate had something to do with
+    /// months.
+    /// </remarks>
     public static bool AllowsInstalments(this TenderKind kind) => kind == TenderKind.CreditCard;
 
-    /// <summary>True for a tender whose money reaches one of the shop's accounts rather than the drawer.</summary>
+    /// <summary>True for a tender a bank card settles — the one that carries terms of its own.</summary>
+    /// <remarks>
+    /// Named for the instrument because that is what the question is: whether the line has a
+    /// commission, a bearer and a run of months attached to it at all. Four of
+    /// <see cref="AllowsInstalments"/>'s call sites meant this and said that.
+    /// </remarks>
+    public static bool SettledByCard(this TenderKind kind) => kind == TenderKind.CreditCard;
+
+    /// <summary>
+    /// True for a tender whose money lands in one of the shop's bank accounts rather than in the
+    /// drawer the fiş was rung on.
+    /// </summary>
     /// <remarks>
     /// <para>Card as well as havale. A card slip is settled by the acquirer into an account, and
     /// without naming it the shop cannot reconcile a day's POS takings against the statement that
-    /// pays for them — "which of my three terminals took the 180 bin" had no answer in the system.
-    /// The column and its foreign key were always there; only the question was missing.</para>
+    /// pays for them — "which of my three terminals took the 180 bin" had no answer in the system.</para>
     ///
-    /// <para>This is the exact complement of <see cref="MovesTheDrawer"/> today, and that is not a
-    /// coincidence: money either arrives over the counter or it arrives at a bank. It is written out
-    /// rather than derived from it, so a tender that is one day neither has to say so itself.</para>
+    /// <para><b>This used to have a twin, <c>MovesTheDrawer</c>, and the twin has gone.</b> It asked
+    /// "does the morning count find this", and every caller was really asking "does this touch a
+    /// holding the shop measures" — two questions that gave the same answer only while an account was
+    /// a name with no balance. Now that one is a vault, a card touches a holding and the old predicate
+    /// would have been the wrong half of every place it was used. What is left is this one, which
+    /// answers where the money goes: to an account it names, or to the drawer in hand.</para>
     /// </remarks>
-    public static bool RequiresBankAccount(this TenderKind kind) =>
-        kind is TenderKind.CreditCard or TenderKind.BankTransfer;
+    public static bool SettlesAtABank(this TenderKind kind) => kind is TenderKind.CreditCard or TenderKind.BankTransfer;
 }

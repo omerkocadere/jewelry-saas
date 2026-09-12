@@ -4,8 +4,13 @@
   @let gridList = gridItems();
   <!-- Modern SaaS Header: Title + Primary Action -->
   <app-page-header [title]="t('productList.title')" [subtitle]="t('productList.subtitle')">
-    @if (sessionStore.canManageStore()) {
-      <ng-template #actions>
+    <ng-template #actions>
+      <app-guide-drawer
+        key="productList.guide"
+        [sections]="['state', 'weight', 'visibility', 'bulk', 'trash']"
+      />
+
+      @if (sessionStore.canManageStore()) {
         <!-- The move dialog is pre-seeded from the table selection, so the same
              mixed/unauthorized-store guard that disables "move to store" must apply here too. -->
         <span class="inline-flex" [pTooltip]="moveBlockedReason()" tooltipPosition="bottom">
@@ -40,8 +45,8 @@
             <span class="whitespace-nowrap">{{ newProductLabel }}</span>
           }
         </button>
-      </ng-template>
-    }
+      }
+    </ng-template>
   </app-page-header>
 
   <!-- Exchange Rate Bar + View Controls: same row -->
@@ -49,33 +54,21 @@
     <app-exchange-rate-bar />
     <div class="flex items-center gap-2 ml-auto">
       @if (mode === 'table') {
-        <p-select
-          [multiple]="true"
+        <!-- MultiSelect, not Select: the toggle-all checkbox and the fixed label are its own. -->
+        @let columnToggle = t('productList.columnToggle');
+        <p-multiselect
           [ngModel]="selectedColumnKeys()"
           (ngModelChange)="onColumnSelectionChange($event)"
           [options]="columnOptions()"
           optionLabel="label"
           optionValue="key"
-          [placeholder]="t('productList.columnToggle')"
-          [ariaLabel]="t('productList.columnToggle')"
+          [maxSelectedLabels]="0"
+          [selectedItemsLabel]="columnToggle"
+          [placeholder]="columnToggle"
+          [ariaLabel]="columnToggle"
           [filter]="true"
           [style]="{ 'min-width': '160px' }"
-        >
-          <!-- Select joins the selected labels; this control is a column picker, so it always shows
-               its own name instead (what maxSelectedLabels=0 did on the old MultiSelect). -->
-          <ng-template #selectedItem>{{ t('productList.columnToggle') }}</ng-template>
-          <!-- Select has no toggle-all, so the panel header carries it. -->
-          <ng-template #header>
-            <div class="flex justify-between gap-2 px-3 pt-2">
-              <button pButton size="small" [text]="true" (click)="selectAllColumns()">
-                {{ t('common.selectAll') }}
-              </button>
-              <button pButton size="small" [text]="true" (click)="onColumnSelectionChange([])">
-                {{ t('common.clearAll') }}
-              </button>
-            </div>
-          </ng-template>
-        </p-select>
+        />
       }
       @let trashLabel = t('productList.trash');
       <button
@@ -510,9 +503,9 @@
                 </div>
               </th>
             }
-            @if (isColVisible('fixedCost')) {
+            @if (isColVisible('cost')) {
               <th scope="col" class="text-right">
-                {{ t('productList.columnFixedCost') }}
+                {{ t('productList.columnCost') }}
               </th>
             }
             @if (isColVisible('profitMargin')) {
@@ -684,10 +677,20 @@
             @if (isColVisible('measurementValue')) {
               <td class="text-right">{{ product.measurementValue ?? '—' }}</td>
             }
-            @if (isColVisible('fixedCost')) {
+            <!-- What the piece cost, in the unit its cost is actually kept in: has for a weighed
+                 piece, money for a fixed-cost one. The unit is printed on every cell, so the two
+                 never have to be told apart by position. Previously this column showed `fixedCost`
+                 alone and stood empty on every gram-based row — which is all but one of them. -->
+            @if (isColVisible('cost')) {
               <td class="text-right">
-                @if (product.fixedCost !== null && product.fixedCost !== undefined) {
-                  <span class="whitespace-nowrap">{{
+                @if (
+                  product.costPureGoldGrams !== null && product.costPureGoldGrams !== undefined
+                ) {
+                  <span class="whitespace-nowrap tabular-nums">
+                    {{ product.costPureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+                  </span>
+                } @else if (product.fixedCost !== null && product.fixedCost !== undefined) {
+                  <span class="whitespace-nowrap tabular-nums">{{
                     product.fixedCost | settlement: product.fixedCostCurrency
                   }}</span>
                 } @else {
@@ -997,7 +1000,7 @@
                       [rounded]="true"
                       [raised]="true"
                       size="small"
-                      severity="secondary"
+                      severity="info"
                       [disabled]="!canEditProduct(product)"
                       [attr.aria-label]="product.editLabel"
                       (click)="openEditDialog(product.id)"

@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { ProblemDetailsLossesItem } from './problemDetailsLossesItem';
 
 export interface ProblemDetails {
   /** @nullable */
@@ -21,4 +22,6 @@ export interface ProblemDetails {
   code?: string;
   /** Correlates the failure with the server-side trace. */
   traceId?: string;
+  /** Present only on Sale.Price.BelowCostNeedsConfirmation: the lines the shop would lose on, so the screen can lay them out itself. `index` points back at the line the client sent, in the order it sent them. Only an owner ever receives this — see `SaleErrors.LineLoss`. */
+  losses?: ProblemDetailsLossesItem[];
 }

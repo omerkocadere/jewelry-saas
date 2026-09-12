@@ -28,7 +28,9 @@
         <p-skeleton width="5rem" height="2rem" borderRadius="1rem" />
       </div>
       <div class="flex flex-col gap-4">
-        @for (provider of [1, 2]; track provider) {
+        <!-- One skeleton: how many feeds report is only known once the data lands, and the
+             usual answer is one. Two placeholders collapsing to one card was a layout jump. -->
+        @for (provider of [1]; track provider) {
           <div class="bg-emphasis rounded-lg p-4 border border-surface">
             <p-skeleton width="8rem" height="1.2rem" class="mb-3" />
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

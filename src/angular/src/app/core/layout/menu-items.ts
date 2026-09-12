@@ -137,6 +137,23 @@ export function getMenuItems(
           },
         ]
       : []),
+    // Beside Ürünler rather than under Kasa: it counts the shelves as well as the drawers, and a
+    // screen answering "dükkânda kaç gram altınım var" filed under a drawer heading reads as though
+    // it were only about the çekmece.
+    //
+    // Admin only, matching the endpoint. Drawn for a seller it would be a row that bounces them, and
+    // a menu that lists what an account cannot open is a menu it stops reading.
+    ...(session.isTenantAdmin()
+      ? [
+          {
+            id: 'my-assets',
+            label: t('nav.myAssets'),
+            icon: 'pi pi-wallet',
+            description: t('nav.desc.myAssets'),
+            routerLink: '/assets',
+          },
+        ]
+      : []),
     // Ringing up a sale is the job; everything below is a look back at it or the ledger it feeds.
     {
       id: 'pos',
@@ -152,56 +169,116 @@ export function getMenuItems(
       description: t('nav.desc.sales'),
       routerLink: '/sales',
     },
+    // What the day took AND what it earned, on one row, because they are one question asked twice
+    // over the same documents. They used to be two: the takings any role could reach, and a profit
+    // report that shipped with no menu entry at all and so was never opened once.
     {
-      id: 'sales-summary',
-      label: t('nav.salesSummary'),
+      id: 'day-summary',
+      label: t('nav.daySummary'),
       icon: 'pi pi-chart-bar',
-      description: t('nav.desc.salesSummary'),
+      description: t('nav.desc.daySummary'),
       routerLink: '/sales/summary',
     },
+    // Three customer rows under one heading. Grouping is not cosmetic here: this list ran to
+    // fourteen top-level rows, which on a phone is a sidebar nobody reaches the bottom of.
     {
-      id: 'customers',
-      label: t('nav.customers'),
+      id: 'customers-group',
+      label: t('nav.customersGroup'),
       icon: 'pi pi-users',
-      description: t('nav.desc.customers'),
-      routerLink: '/customers',
+      children: [
+        {
+          id: 'customers',
+          label: t('nav.customers'),
+          icon: 'pi pi-users',
+          description: t('nav.desc.customers'),
+          routerLink: '/customers',
+        },
+        {
+          id: 'customer-balances',
+          label: t('nav.currentAccounts'),
+          icon: 'pi pi-wallet',
+          description: t('nav.desc.currentAccounts'),
+          routerLink: '/customers/balances',
+        },
+        {
+          id: 'customer-tags',
+          label: t('nav.customerTags'),
+          icon: 'pi pi-tags',
+          description: t('nav.desc.customerTags'),
+          routerLink: '/customers/tags',
+        },
+      ],
     },
     {
-      id: 'customer-balances',
-      label: t('nav.currentAccounts'),
-      icon: 'pi pi-wallet',
-      description: t('nav.desc.currentAccounts'),
-      routerLink: '/customers/balances',
-    },
-    {
-      id: 'customer-tags',
-      label: t('nav.customerTags'),
-      icon: 'pi pi-tags',
-      description: t('nav.desc.customerTags'),
-      routerLink: '/customers/tags',
-    },
-    {
-      id: 'my-vault',
-      label: t('nav.myVaults'),
+      id: 'vault-group',
+      label: t('nav.vaultGroup'),
       icon: 'pi pi-inbox',
-      description: t('nav.desc.myVaults'),
-      routerLink: '/my-vault',
-    },
-    {
-      id: 'vault-transfers',
-      label: t('nav.vaultTransfers'),
-      icon: 'pi pi-arrows-h',
-      description: t('nav.desc.vaultTransfers'),
-      routerLink: '/my-vault/transfers',
-    },
-    {
-      id: 'vault-counts',
-      label: t('nav.vaultCounts'),
-      icon: 'pi pi-check-square',
-      description: t('nav.desc.vaultCounts'),
-      routerLink: '/my-vault/counts',
+      children: [
+        {
+          id: 'my-vault',
+          label: t('nav.myVaults'),
+          icon: 'pi pi-inbox',
+          description: t('nav.desc.myVaults'),
+          routerLink: '/my-vault',
+        },
+        {
+          id: 'vault-transfers',
+          label: t('nav.vaultTransfers'),
+          icon: 'pi pi-arrows-h',
+          description: t('nav.desc.vaultTransfers'),
+          routerLink: '/my-vault/transfers',
+        },
+        {
+          id: 'vault-counts',
+          label: t('nav.vaultCounts'),
+          icon: 'pi pi-check-square',
+          description: t('nav.desc.vaultCounts'),
+          routerLink: '/my-vault/counts',
+        },
+        // What the drawers cost and what they are worth. Gated on the same predicate as the route's
+        // own `adminGuard`, or the row would show a seller a link that bounces them to /home.
+        ...(session.isTenantAdmin()
+          ? [
+              {
+                id: 'vault-position',
+                label: t('nav.vaultPosition'),
+                icon: 'pi pi-chart-line',
+                description: t('nav.desc.vaultPosition'),
+                routerLink: '/my-vault/position',
+              },
+            ]
+          : []),
+      ],
     },
   ];
+
+  // The bank, beside the drawers and not inside them. A bank account is a Vault in the model — one
+  // carrying cost wherever money is kept — and it is not a kasa at the counter, which is the word this
+  // group exists to keep separate. Admin-only by the same predicate as its route's `adminGuard`, or
+  // the group would show a seller links that bounce them to /home.
+  if (session.isTenantAdmin()) {
+    items.push({
+      id: 'banking',
+      label: t('nav.bankingGroup'),
+      icon: 'pi pi-building-columns',
+      children: [
+        {
+          id: 'bank-accounts',
+          label: t('nav.bankAccounts'),
+          icon: 'pi pi-building-columns',
+          description: t('nav.desc.bankAccounts'),
+          routerLink: '/bank/accounts',
+        },
+        {
+          id: 'bank-card-commissions',
+          label: t('nav.cardCommissions'),
+          icon: 'pi pi-credit-card',
+          description: t('nav.desc.cardCommissions'),
+          routerLink: '/bank/card-commissions',
+        },
+      ],
+    });
+  }
 
   if (session.isTenantAdmin()) {
     items.push({
@@ -252,20 +329,6 @@ export function getMenuItems(
           icon: 'pi pi-users',
           description: t('nav.desc.userManagement'),
           routerLink: '/admin/users',
-        },
-        {
-          id: 'admin-bank-accounts',
-          label: t('nav.bankAccounts'),
-          icon: 'pi pi-building-columns',
-          description: t('nav.desc.bankAccounts'),
-          routerLink: '/admin/bank-accounts',
-        },
-        {
-          id: 'admin-card-commissions',
-          label: t('nav.cardCommissions'),
-          icon: 'pi pi-credit-card',
-          description: t('nav.desc.cardCommissions'),
-          routerLink: '/admin/card-commissions',
         },
         {
           id: 'admin-settings',

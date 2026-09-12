@@ -1,14 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { SettlementPipe } from '@shared/money';
 import { Component, computed, input } from '@angular/core';
-import type { ExchangeRate, ProviderStatus } from '@core/api/models';
+import type { ProviderQuote, ProviderStatus } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { TagModule } from 'primeng/tag';
 
 export interface CurrencyCardData {
   name: string;
   code: string;
-  rate: ExchangeRate | undefined;
+  rate: ProviderQuote | undefined;
   status: ProviderStatus;
   isActive: boolean;
   rejectionReason: string | undefined;

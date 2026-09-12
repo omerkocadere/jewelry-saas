@@ -5,20 +5,19 @@ ilgili kod/doküman güncellenir.
 
 ---
 
-## 1. Hurda'da 24 ayar — 995 mi 999 mu? (2026-08-24, açık)
+## 1. Hurda'da 24 ayar — 995 mi 999 mu? (2026-08-24 soruldu, 2026-09-02 kapandı)
 
-**Durum:** Gram Altın'ı (piyasadan alınan sertifikalı külçe) 995 milyem olarak düzelttik — gerçek
-gram altın külçeleri (Darphane/GMR/İAR) 995 damgalı, "has altın" (999,9) referansından farklı bir
-ürün. Bu değişiklik **sadece Gram Altın'ı** etkiledi.
+**Cevap: 995, ve metalin şekline bakılmaksızın.** Tezgahta "24 ayar" denince kastedilen 995'tir;
+999,9 rafineri referansıdır, burada hiçbir şey o milyemden işlem görmez. Hurda, sertifikalı külçe ve
+mamul ürün artık tek sabiti kullanıyor.
 
-**Soru:** Hurda ekranında birisi "24 ayar" seçtiğinde (mihenk/tahlil sonucu), kasaya yazılacak has
-gram hesabı hangi milyemden gitmeli?
+**Sonuç:** `Karat24Fineness` 0,995 oldu. Yalnızca külçe için tutulan `GoldBar24KaratFineness` sabiti
+ve `GetBarFineness` yardımcısı sarmaladıkları bir fark kalmadığı için silindi — külçe ile hurda aynı
+milyemi paylaşıyor. Gümüş 999 kendi değerinde kaldı: aynı enum'da yan yana duran iki damga birbirine
+benziyor ve dört milyem uzaklar.
 
-- **999 (mihenk sonucu ne çıkarsa)** — bugünkü davranış, dokunulmadı.
-- **995 (Gram Altın'la aynı)** — eğer tezgahta "24 ayar" dendiğinde zaten hep 995 kastediliyorsa.
-
-**Neden önemli:** Kasadaki has toplamı bu sayıdan etkileniyor — fiyatı etkilemiyor, ama vault
-raporundaki has miktarı yanlış çıkabilir.
-
-**Nerede:** `src/backend/Domain/Products/Karat.cs` → `KaratFineness.Karat24Fineness` (hurda hâlâ bunu
-kullanıyor) vs `KaratFineness.GoldBar24KaratFineness` (Gram Altın'ın yeni sabiti).
+**Ne bozulmuştu:** Ayrı kaldıkları iki hafta boyunca aynı on gram için kasa 9,950 derken onu dolduran
+fiş 9,990 diyordu. Kasa her okumada yeniden hesapladığı için kendi kendine düzeliyor; fiş tabloları
+sorgu hızı için saklıyor, o yüzden `20260902202108_TwentyFourKaratIs995` göçü onları da yeniden yazdı.
+Para rakamları oynamadı: kâr `kitap değeri − ödenen` ve ikisi de dükkânın kendi alış milyeminden
+geliyor, ayardan değil.

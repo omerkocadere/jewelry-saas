@@ -238,7 +238,7 @@
             >
               <div class="flex flex-col items-center gap-3 text-muted-color">
                 <i class="pi pi-image text-6xl"></i>
-                <span class="text-xs tracking-widest uppercase">{{
+                <span class="text-sm tracking-widest uppercase">{{
                   t('productDetail.noImage')
                 }}</span>
               </div>
@@ -476,7 +476,7 @@
       <!-- Store — always first -->
       <div>
         <span
-          class="block text-[10px] text-accent-primary uppercase tracking-[0.25em] mb-1.5 font-medium"
+          class="block text-sm text-accent-primary uppercase tracking-widest mb-1.5 font-medium"
         >
           {{ t('productDetail.store') }}
         </span>
@@ -487,7 +487,7 @@
       @for (item of productDetails(); track item.label) {
         <div>
           <span
-            class="block text-[10px] text-accent-primary uppercase tracking-[0.25em] mb-1.5 font-medium"
+            class="block text-sm text-accent-primary uppercase tracking-widest mb-1.5 font-medium"
           >
             {{ item.label }}
           </span>
@@ -496,7 +496,7 @@
               @case ('currency') {
                 {{ item.value | settlement: item.currencyCode }}
                 @if (item.provider) {
-                  <span class="text-[9px] text-muted-color ml-1">({{ item.provider }})</span>
+                  <span class="text-sm text-muted-color ml-1">({{ item.provider }})</span>
                 }
               }
               @case ('text') {
@@ -507,6 +507,11 @@
               @case ('weight') {
                 {{ item.value | gram }} {{ t('common.gramUnit') }}
               }
+              <!-- A fine gram keeps its third decimal: it is a weight times a milyem, and the cost
+                   breakdown under the price adds this very figure up. -->
+              @case ('fineWeight') {
+                {{ item.value | fineGram }} {{ t('common.gramUnit') }}
+              }
             }
           </span>
         </div>
@@ -514,24 +519,57 @@
     </div>
   </div>
 
-  <!-- Price + Sell/Available Button — same row -->
-  <div class="flex items-end justify-between gap-4 border-t border-surface pt-4">
-    <div class="flex-1">
-      <p class="text-[10px] text-muted-color uppercase tracking-[0.3em] mb-2 font-medium">
+  <!-- Price + Sell/Available Button. One row while both fit, and the button drops under the price
+       when they do not: at 375 px a five-figure price at `text-5xl` leaves about 60 px for a button
+       that needs 140, and `flex-1` on the price kept it pinned on the line with its label sliced off
+       ("Müsai"). Wrapping rather than shrinking the price — the figure is what the screen is for. -->
+  <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-t border-surface pt-4">
+    <div class="min-w-0">
+      <p class="text-sm text-muted-color uppercase tracking-widest mb-2 font-medium">
         {{ t('productDetail.priceLabel') }}
       </p>
-      <div class="text-5xl leading-none tracking-wider text-accent-primary">
+      <div
+        class="text-5xl leading-none tracking-wider text-accent-primary select-none"
+        [(appPressToReveal)]="peeking"
+      >
         {{ p.price | settlement: p.currencyCode }}
       </div>
     </div>
 
-    <!-- Sell / Make Available actions — admin only -->
+    <!-- Sell / hand-back actions. Every tenant role reaches these — `canMarkSold` narrows the
+         store-scoped roles to their own store and nothing further, which is the same line the
+         endpoint draws. -->
     @if (showMarkSoldFeatures() && (p.state === 'Active' || p.state === 'Sold')) {
       @if (p.state === 'Active') {
         <button pButton severity="success" (click)="confirmMarkAsSold()" class="shrink-0">
           <i class="pi pi-tag"></i>
           {{ t('productDetail.markAsSold') }}
         </button>
+      } @else if (p.soldOnDocument; as fis) {
+        <!-- The piece left on a fiş, so the fiş is what hands it back — reverting here would put it
+             on the shelf while the drawer went on holding the money. The road, not a disabled
+             button: the server refuses this anyway, and a seller who is only told "no" is left
+             holding the ring with nothing to do.
+
+             The document number is the link text, for the reason the sale card gives — it is what
+             the counter asks for by name. The eyebrow above it mirrors the price's own label, so the
+             pair reads as two facts side by side rather than as a button that lost its verb. A real
+             anchor: it is a destination, so it keeps middle-click and its context menu. -->
+        <div class="flex shrink-0 flex-col items-start gap-1.5">
+          <span class="text-sm font-medium tracking-widest text-muted-color uppercase">
+            {{ t('productDetail.soldOnDocument') }}
+          </span>
+          <a
+            pButton
+            outlined
+            severity="secondary"
+            [routerLink]="['/sales', fis.documentId]"
+            [attr.aria-label]="t('productDetail.openDocument') + ': ' + fis.documentNo"
+          >
+            <i class="pi pi-receipt" aria-hidden="true"></i>
+            <span class="tabular-nums">{{ fis.documentNo }}</span>
+          </a>
+        </div>
       } @else {
         <button pButton severity="warn" (click)="confirmMarkAsAvailable()" class="shrink-0">
           <i class="pi pi-replay"></i>
@@ -541,47 +579,29 @@
     }
   </div>
 
-  <!-- Sale Info Card — admin only, visible when product is Sold -->
+  <!-- What it cost us and what the label was set to earn, in has. The server withholds it from
+       anyone but an owner, so this draws nothing at all for a seller; for an owner it stays covered
+       until the price is held, because a customer at the counter can read this screen.
+       Unmounted rather than faded: an element kept in the DOM at zero opacity reserves its space, so
+       every product page would carry a blank band under the price for a figure almost nobody is
+       looking at. The 250 ms hold is what tells the owner the gesture took. -->
+  <!-- The cost has to be there as well as asked for. Without it a seller's press mounted an empty
+       host — no data, but a box appearing where none did before, which is the hint the whole gesture
+       exists to withhold. Their press now does nothing at all. -->
+  @if (peeking() && p.costPureGoldGrams !== null && p.costPureGoldGrams !== undefined) {
+    <app-product-has-figures
+      [cost]="p.costPureGoldGrams"
+      [metal]="fineMetalGrams()"
+      [target]="p.targetPureGoldGrams"
+      [price]="p.price"
+      [currency]="p.currencyCode"
+    />
+  }
+
+  <!-- What it sold for, who rang it, what it earned, and the fiş that says so — admin only, and
+       only once the piece is sold. -->
   @if (showSaleInfo()) {
-    <div
-      class="border border-accent-primary-surface-edge rounded-2xl p-3 bg-accent-primary-surface"
-    >
-      <p class="text-[10px] text-accent-primary uppercase tracking-[0.3em] font-medium mb-2">
-        {{ t('productDetail.saleInfo') }}
-      </p>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div>
-          <span
-            class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
-          >
-            {{ t('productDetail.soldPrice') }}
-          </span>
-          <span class="text-color font-light tracking-wider">
-            {{ p.soldPrice | settlement: p.soldCurrencyCode }}
-          </span>
-        </div>
-        <div>
-          <span
-            class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
-          >
-            {{ t('productDetail.soldBy') }}
-          </span>
-          <span class="text-color font-light tracking-wider">
-            <app-user-name [name]="p.soldByUserFullName" [deleted]="p.soldByUserIsDeleted" />
-          </span>
-        </div>
-        <div>
-          <span
-            class="block text-[10px] text-muted-color uppercase tracking-[0.2em] mb-1.5 font-medium"
-          >
-            {{ t('productDetail.soldAt') }}
-          </span>
-          <span class="text-color font-light tracking-wider">
-            {{ p.soldAt ? (p.soldAt | date: 'short') : '—' }}
-          </span>
-        </div>
-      </div>
-    </div>
+    <app-product-sale-outcome [product]="p" />
   }
 
   <!-- Breathing room for mobile scroll -->
@@ -602,6 +622,7 @@
     [productId]="product()!.id"
     [defaultPrice]="product()!.price"
     [defaultCurrency]="product()!.currencyCode"
+    [productLabel]="product()!.productName || product()!.code"
     (saved)="onMarkAsSoldSaved()"
   />
 }

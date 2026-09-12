@@ -57,6 +57,25 @@ public class TenantSettings : BaseAuditableEntity<int>, ITenantEntity
     public VaultTransferApprovalMode VaultTransferApprovalMode { get; set; } =
         VaultTransferApprovalMode.RequirePermission;
 
+    /// <summary>
+    /// How far outside the shop's own figure a seller may close a deal, as a percentage.
+    /// </summary>
+    /// <remarks>
+    /// <para>One number, both directions: selling, the floor is the label less this; buying, the
+    /// ceiling is the shop's standard plus it. Symmetric because a seller has to hold it in their head
+    /// — the shop tells them once, and there is deliberately nothing on the product screen that states
+    /// it, because that is the one screen a customer standing at the counter can read.</para>
+    ///
+    /// <para><b>Zero by default, and zero is a real answer</b>, not an unset one: the shop's price is
+    /// the price and a seller who wants to go under it asks. A shop that haggles raises it. There is
+    /// no "unlimited" — an owner is not bound by this at all, so the value only ever describes what
+    /// staff may do.</para>
+    ///
+    /// <para>Tenant-wide rather than per category: forty numbers cannot be memorised, and looking one
+    /// up means printing it, which is what this design exists to avoid.</para>
+    /// </remarks>
+    public decimal SellerLatitudePercent { get; set; }
+
     // ============================================================
     // Foreign Key & Navigation
     // ============================================================

@@ -60,7 +60,15 @@ export class ExportButton {
    */
   readonly rowCount = input<number | undefined>(undefined);
 
-  readonly size = input<'small' | 'large' | undefined>('small');
+  /**
+   * How the button is dressed, which is a question about where it sits and not about what it does.
+   *
+   * <p>`icon` — the default — is the borderless rounded glyph an icon strip is made of: the filter
+   * panel's header, a dialog's totals row. `button` is the outlined pill a page header's action row is
+   * made of, and it keeps its word at every width, because the row it stands in has the space and a
+   * lone glyph beside a labelled sibling is the inconsistency this input exists to end.</p>
+   */
+  readonly variant = input<'icon' | 'button'>('icon');
 
   /** Matches the server-side export cap. Past this the file is truncated, so it is refused instead. */
   private static readonly RowLimit = 10_000;

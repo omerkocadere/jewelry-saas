@@ -14,7 +14,6 @@ import type { ProductImageDto } from './productImageDto';
 import type { ProductState } from './productState';
 
 export interface ProductSummaryDto {
-  profitMargin: number;
   mainImage?: null | ProductImageDto;
   created: string;
   /** @nullable */
@@ -43,6 +42,8 @@ export interface ProductSummaryDto {
   /** @nullable */
   workmanship?: number | null;
   /** @nullable */
+  profitMargin?: number | null;
+  /** @nullable */
   fixedCost?: number | null;
   fixedCostCurrency?: null | DisplayCurrency;
   categoryId: number;
@@ -51,6 +52,10 @@ export interface ProductSummaryDto {
   isPublic: boolean;
   price: number;
   currencyCode: DisplayCurrency;
+  /** @nullable */
+  costPureGoldGrams?: number | null;
+  /** @nullable */
+  targetPureGoldGrams?: number | null;
   /** @nullable */
   shortCode?: string | null;
   /** @nullable */

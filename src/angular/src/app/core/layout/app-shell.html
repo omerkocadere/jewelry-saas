@@ -190,7 +190,23 @@
     </p-sidebar-aside>
   </p-sidebar>
 
-  <p-sidebar-main>
+  <!--
+    `min-w-0` is load-bearing, and this is the one place in the app that can carry it. PrimeNG gives
+    `.p-sidebar-main` `width: 100%; flex: 1` and no `min-width`, so as a flex item its automatic
+    minimum size is capped by that specified width — the *whole* layout, sidebar included. It can
+    therefore never shrink below the full viewport width, and any page whose content has a wide
+    min-content (the products table is the loudest) pushed the shell out by exactly the width the
+    sidebar occupies: 48px on the icon rail, 224px with the panel open. That surfaced as a
+    horizontal scrollbar on <body> — the page itself sliding sideways, actions clipped off the right
+    edge — which `.claude/rules/frontend.md` names as a bug outright.
+
+    With the floor at 0 the main column takes the space that is actually left, and wide content
+    scrolls where it should: PrimeNG already puts `overflow: auto` on `.p-datatable-table-container`
+    unconditionally, so the table gets its own horizontal scrollbar the moment the shell stops
+    growing to accommodate it. Nothing else needs a fix for this — every page in the app went
+    through the same broken column.
+  -->
+  <p-sidebar-main class="min-w-0">
     <!-- Compact mode, the user's own persisted choice: the topbar goes and the sidebar's footer
          picks up its actions. Forced back on below 1024px — see AppShell.topbarHidden.
 

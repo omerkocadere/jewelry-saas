@@ -26,8 +26,16 @@ export const salesRoutes: Routes = [
   {
     // Before `:id`, or "summary" is read as a document id.
     path: 'summary',
-    loadComponent: () => import('./sales-summary/sales-summary').then((m) => m.SalesSummary),
-    title: 'salesSummary',
+    loadComponent: () => import('./day-summary/day-summary').then((m) => m.DaySummary),
+    title: 'daySummary',
+  },
+  {
+    // The profit report was folded into the summary — one screen, because it was one question asked
+    // twice over the same documents. Kept as a redirect rather than deleted: the route shipped, and
+    // a bookmark or a link in someone's notes should land on the figures rather than on /home.
+    path: 'profit',
+    redirectTo: 'summary',
+    pathMatch: 'full',
   },
   {
     path: ':id',

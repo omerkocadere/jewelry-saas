@@ -1,5 +1,12 @@
 <div class="mx-auto flex max-w-3xl flex-col gap-4" [class.pb-28]="hasOpenCount()">
-  <app-page-header [title]="t('vaultCount.title')" [subtitle]="t('vaultCount.subtitle')" />
+  <app-page-header [title]="t('vaultCount.title')" [subtitle]="t('vaultCount.subtitle')">
+    <ng-template #actions>
+      <app-guide-drawer
+        key="vaultCount.guide"
+        [sections]="['blankIsNotZero', 'oneAtATime', 'movesWhileOpen']"
+      />
+    </ng-template>
+  </app-page-header>
 
   <!-- Hidden while there is nothing to pick: an empty drawer select above a "you have no drawer"
        panel is a control that asks a question it already knows has no answer. -->

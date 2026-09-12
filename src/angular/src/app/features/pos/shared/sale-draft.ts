@@ -8,7 +8,9 @@ import {
 } from '@angular/core';
 import type {
   CommissionBearer,
+  CustomerOptionDto,
   DisplayCurrency,
+  PriceBasis,
   SaleItemInput,
   SaleTenderInput,
   SettlementUnit,
@@ -16,7 +18,13 @@ import type {
   ValuableKind,
   VaultSummaryDto,
 } from '@core/api/models';
-import { isPricedAtPar, kindIcon, kindTone, type ValuableRef } from '@shared/valuables/valuable';
+import {
+  isPricedAtPar,
+  isSameValuable,
+  kindIcon,
+  kindTone,
+  type ValuableRef,
+} from '@shared/valuables/valuable';
 
 /**
  * One line in the basket, plus the label the screen prints for it.
@@ -26,6 +34,19 @@ import { isPricedAtPar, kindIcon, kindTone, type ValuableRef } from '@shared/val
  */
 export interface DraftItem extends SaleItemInput {
   readonly label: string;
+
+  /**
+   * What the shop was asking for this piece, before anyone negotiated.
+   *
+   * <p>Kept beside `price` rather than read back off it: `price` becomes whatever the counter
+   * settled on the moment it is edited, and the figure a seller's floor is measured against is the
+   * one that was on the label. Null for a valuable — a çeyrek is priced off a live quote and has no
+   * label to be under; its own limit is a ceiling on the buying side.</p>
+   *
+   * <p>Display and guardrail only. The fiş is written from `price`, and `toItemInput` in
+   * `pos-screen` leaves this behind, the same way `label` is.</p>
+   */
+  readonly labelPrice: number | null;
 }
 
 export interface DraftTender extends SaleTenderInput {
@@ -37,7 +58,7 @@ export interface DraftTender extends SaleTenderInput {
    *
    * <p>Carried for the same reason {@link DraftItem.label} is: the basket would otherwise have to
    * resolve an id against a list it does not own, on every render, and print nothing until that list
-   * arrived. Display only — the fiş is written from `bankAccountId`, and `toTenderInput` in
+   * arrived. Display only — the fiş is written from `settlementVaultId`, and `toTenderInput` in
    * `pos-screen` leaves this behind before the command is posted.</p>
    */
   readonly bankAccountLabel: string | null;
@@ -70,7 +91,16 @@ export class SaleDraft {
    * lost access to it mid-sale.</p>
    */
   readonly vaultId: WritableSignal<number | null>;
-  readonly customerId = signal<number | null>(null);
+
+  /**
+   * Whose fiş this is — the whole option, not an id beside a name.
+   *
+   * <p>It was `customerId` and `customerName` side by side, and every writer had to remember
+   * both: the picker set two, `reset` cleared two, and the screen that displayed the name kept
+   * its own copy of the balances that arrived with it. One object cannot half-agree with
+   * itself. `CompleteSaleDocumentCommand` takes the id off it at the last moment.</p>
+   */
+  readonly customer = signal<CustomerOptionDto | null>(null);
 
   /**
    * The register the residual is left in — the document's money, or grams of fine gold.
@@ -80,7 +110,6 @@ export class SaleDraft {
    * from the basket, so it is asked.</p>
    */
   readonly currentAccountUnit = signal<SettlementUnit | null>(null);
-  readonly customerName = signal<string | null>(null);
   readonly notes = signal('');
 
   /**
@@ -117,7 +146,7 @@ export class SaleDraft {
   // A tender settles the fiş at the figure the seller typed, on a card as much as on cash — the
   // commission decides what the terminal is charged and what the bank deposits, never this. Mirrors
   // `SaleDocumentTender.LineAmount`, or the screen would argue with the document it produced.
-  readonly tendersTotal = computed(() => sum(this.tenders().map(lineTotal)));
+  readonly tendersTotal = computed(() => sum(this.tenders().map(tenderSettles)));
 
   /** Positive: the customer owes. Negative: the shop owes. Mirrors `SaleTotals`. */
   readonly currentAccountAmount = computed(() => round(this.itemsTotal() - this.tendersTotal()));
@@ -129,16 +158,178 @@ export class SaleDraft {
   /**
    * Whether the basket may be completed.
    *
-   * Mirrors the two refusals the backend would give, so the seller is stopped by a disabled button
+   * Mirrors two of the refusals the backend would give, so the seller is stopped by a disabled button
    * rather than by a red toast after the tap: a document needs a drawer and something on it, and one
    * that does not settle needs a customer.
+   *
+   * <p><b>Not the third one.</b> `PosScreen.canComplete` wraps this with a further check — the
+   * has-gram rate must be present — because that refusal belongs to the screen, not the draft: the
+   * rate is a `PosScreen`-owned signal (`pureGoldRate`), not a fact about the basket itself. Read
+   * `draft.canComplete()` directly and the rate check is silently skipped; `PosScreen` is the one
+   * that must be asked.</p>
    */
   readonly canComplete = computed(
     () =>
       this.vaultId() !== null &&
       !this.isEmpty() &&
-      (this.isSettled() || this.customerId() !== null),
+      (this.isSettled() || this.customer() !== null) &&
+      this.givenAndTaken().length === 0,
   );
+
+  /**
+   * The valuables this basket both gives and takes — empty for every fiş there is.
+   *
+   * <p><b>A trade gives one thing and takes another.</b> A counter that owes the customer 5.000
+   * hands over 5.000; it never counts out 70.000 and takes 65.000 back. Written both ways the fiş
+   * describes two trades rather than one, and the drawer prices them as such: the leg going out is
+   * relieved at the average it already held, the leg coming back is sealed at today's rate and lifts
+   * that average by exactly what the first leg booked. The drawer ends where it started and the fiş
+   * reports the difference as earnings, which reaches the profit report.</p>
+   *
+   * <p><b>Refused rather than folded, and this is the one place that decision shows.</b>
+   * {@link coalesce} already folds a repeated row into one figure, and folding across the two sides
+   * is the same thought — but only for money, where a lira is a lira. Ten grams given at 4.000 and
+   * five taken at 4.100 have no fold that does not invent a unit price the seller never typed, which
+   * is the rule that function states about itself. One answer for every substance beats a fold that
+   * works for cash and refuses metal.</p>
+   *
+   * <p><b>Every tender counts, wherever it settles.</b> Card and transfer rows were left out once, on
+   * the grounds that they never reach a drawer — true of the çekmece, and never the reason. What
+   * washes is a position, and a position is held per valuable with no drawer in its key, so money at
+   * the shop's bank is the same `CASH:TRY` as money in the till. 5.000 counted out against 5.000
+   * arriving on a card leaves the shop holding what it held and books earnings for it.</p>
+   *
+   * <p><b>Two tenders never collide with each other</b>, because the comparison runs between what the
+   * basket gives and what it takes — a ring paid half in notes and half on a card has nothing on the
+   * given side to pair with. The server holds the same rule — see `SaleLines.GivenAndTaken` — and this
+   * one only spares the seller a refusal at the very end.</p>
+   */
+  readonly givenAndTaken = computed<ValuableRef[]>(() => {
+    const given = this.items()
+      .map(itemAsset)
+      .filter((asset) => asset !== null);
+
+    if (given.length === 0) return [];
+
+    const clashing: ValuableRef[] = [];
+
+    for (const tender of this.tenders()) {
+      const taken = tenderAsset(tender);
+      const isClash = given.some((asset) => isSameValuable(asset, taken));
+
+      if (isClash && !clashing.some((seen) => isSameValuable(seen, taken))) clashing.push(taken);
+    }
+
+    return clashing;
+  });
+
+  /**
+   * Whether {@link netGivenAndTaken} can settle every collision exactly.
+   *
+   * <p>False wherever netting would have to invent a figure the seller never typed, which is the bar
+   * {@link coalesce} already holds itself to. Three things fail it, each for its own reason. A
+   * <b>payment rail</b> on the takings side: a slip has a counterpart the shop does not own — a line
+   * on the bank's own statement — and only the person at the counter knows whether one was run, so a
+   * button must never make it disappear. <b>The same valuable on two rows of one side</b>: nothing
+   * says which of them the netting comes off. A <b>lot price on the row that would survive</b>: a lot
+   * price is the line's total rather than a rate, so it does not shrink when its quantity does.</p>
+   *
+   * <p>The refusal stands in all three, and the seller writes the difference themselves.</p>
+   */
+  readonly canNet = computed(() => this.netPairs() !== null);
+
+  /**
+   * The one row on each side behind every collision, by index — or null while any of them cannot be
+   * netted exactly.
+   *
+   * <p>Computed rather than worked out inside {@link netGivenAndTaken}, so what enables the button and
+   * what the button does are one decision read twice. A screen that offers a fold and then declines to
+   * perform it is the shape this avoids.</p>
+   */
+  private readonly netPairs = computed<readonly NetPair[] | null>(() => {
+    const clashing = this.givenAndTaken();
+
+    if (clashing.length === 0) return null;
+
+    const items = this.items();
+    const tenders = this.tenders();
+    const pairs: NetPair[] = [];
+
+    for (const asset of clashing) {
+      const given = indicesOf(items, (line) => {
+        const carried = itemAsset(line);
+
+        return carried !== null && isSameValuable(carried, asset);
+      });
+      const taken = indicesOf(tenders, (line) => isSameValuable(tenderAsset(line), asset));
+
+      if (given.length !== 1 || taken.length !== 1) return null;
+
+      const item = items[given[0]];
+      const tender = tenders[taken[0]];
+
+      if (!foldableTender(tender)) return null;
+
+      // Only the row that survives has to price per unit. The one that goes away entirely takes its
+      // own basis with it, so a lot there costs nothing.
+      const survivor =
+        item.quantity > tender.quantity ? item : tender.quantity > item.quantity ? tender : null;
+
+      if (survivor !== null && survivor.basis !== 'PerUnit') return null;
+
+      pairs.push({ item: given[0], tender: taken[0] });
+    }
+
+    return pairs;
+  });
+
+  /**
+   * Rewrites each collision as the one line the counter actually handed over.
+   *
+   * <p>₺1.500 counted out against ₺1.000 taken back is a payment of ₺500: the smaller row goes, the
+   * larger keeps the difference, and an equal pair leaves nothing behind because nothing moved. Only
+   * the quantity changes, and it is the figure both rows are already denominated in — the money on a
+   * par line, the substance on any other — so nothing here is converted.</p>
+   *
+   * <p>Does nothing while {@link canNet} is false. Both baskets are rewritten in one pass rather than
+   * through {@link removeItem} and {@link updateTender}: every index in the plan is an index into the
+   * basket as it stands, and removing one row would move the rest out from under the others.</p>
+   */
+  netGivenAndTaken(): void {
+    const pairs = this.netPairs();
+
+    if (pairs === null) return;
+
+    const items = [...this.items()];
+    const tenders = [...this.tenders()];
+    const droppedItems = new Set<number>();
+    const droppedTenders = new Set<number>();
+
+    for (const pair of pairs) {
+      const item = items[pair.item];
+      const tender = tenders[pair.tender];
+      const net = round(item.quantity - tender.quantity);
+
+      if (net > 0) {
+        items[pair.item] = { ...item, quantity: net };
+        droppedTenders.add(pair.tender);
+      } else if (net < 0) {
+        tenders[pair.tender] = { ...tender, quantity: -net };
+        droppedItems.add(pair.item);
+      } else {
+        droppedItems.add(pair.item);
+        droppedTenders.add(pair.tender);
+      }
+    }
+
+    this.items.set(coalesce(items.filter((_, index) => !droppedItems.has(index))));
+    this.tenders.set(
+      coalesce(
+        tenders.filter((_, index) => !droppedTenders.has(index)),
+        foldableTender,
+      ),
+    );
+  }
 
   addItem(item: DraftItem): void {
     this.items.update((lines) => coalesce([...lines, item]));
@@ -184,13 +375,23 @@ export class SaleDraft {
 
   /** Clears everything but the drawer, which the seller keeps working out of. */
   reset(): void {
-    this.customerId.set(null);
-    this.customerName.set(null);
+    this.customer.set(null);
     this.currentAccountUnit.set(null);
     this.notes.set('');
     this.items.set([]);
     this.tenders.set([]);
   }
+}
+
+/** One collision, as the single row on each side that carries it. */
+interface NetPair {
+  readonly item: number;
+  readonly tender: number;
+}
+
+/** Every index whose row answers the predicate. */
+function indicesOf<T>(lines: readonly T[], matches: (line: T) => boolean): number[] {
+  return lines.flatMap((line, index) => (matches(line) ? [index] : []));
 }
 
 /**
@@ -251,7 +452,7 @@ function coalesce<T extends { quantity: number }>(
  * one payment of 773 — which is what folding was added for and still does.</p>
  */
 function foldableTender(line: DraftTender): boolean {
-  return !isPaymentRail(line.tenderKind);
+  return !settlesAtABank(line.tenderKind);
 }
 
 /**
@@ -303,18 +504,85 @@ export function tenderAsset(line: DraftTender): ValuableRef {
   };
 }
 
+/** A line's money, fully resolved. The mirror of the domain's `LinePricing`. */
+export interface LinePricing {
+  readonly quantity: number;
+  readonly unitPrice: number;
+  readonly amount: number;
+}
+
 /**
- * A product line is one piece; everything else multiplies out. Mirrors the backend exactly.
+ * Resolves the two figures the counter did not say from the one it did.
  *
- * Exported because the counter screen prints this per row and had its own copy — the same rounding
- * written twice, both claiming to mirror the backend, which is two places for one rule to drift from.
+ * <p>Mirrors `LinePricing.Of` — same branch, same rounding, one statement of the rule on each side of
+ * the wire. It has to be a mirror rather than a guess: the basket prints this figure a second before
+ * the fiş writes its own, and a seller who watches "kalan 0,01" refuse a sale that is paid in full
+ * never trusts the till again.</p>
+ *
+ * <p><b>Under `Lot` the entered price is the answer</b>, and the unit price beside it is an
+ * explanation that need not multiply back. That is the whole reason the basis travels: deriving a
+ * lot price through a two-decimal unit price loses a kuruş, and the basket then hands that kuruş to
+ * whichever line the seller fills next.</p>
+ */
+export function priceLine(basis: PriceBasis, quantity: number, price: number): LinePricing {
+  if (basis === 'Lot') {
+    const amount = round(price);
+
+    return { quantity, unitPrice: round(amount / quantity), amount };
+  }
+
+  const unitPrice = round(price);
+
+  return { quantity, unitPrice, amount: round(unitPrice * quantity) };
+}
+
+/** A line's money as the fiş will write it. A product row is one piece, whatever its quantity says. */
+export function pricingOf(line: {
+  productId?: number | null;
+  quantity: number;
+  basis: PriceBasis;
+  price: number;
+}): LinePricing {
+  return line.productId != null
+    ? priceLine('PerUnit', 1, line.price)
+    : priceLine(line.basis, line.quantity, line.price);
+}
+
+/**
+ * What a tender actually settles — for a card, the money the bank will deposit.
+ *
+ * <p><b>A fiş is closed by money the shop has, not by money it was promised.</b> Summed at the charge,
+ * ₺500 counted across the counter against a ₺500 card slip read as square while the drawer was nine
+ * lira short, and on a fiş that hands over cash rather than a ring there is no margin for the
+ * difference to hide inside.</p>
+ *
+ * <p>Customer-borne, the terminal was given more to cover the cut, so the deposit is the typed figure
+ * and nothing changes. Store-borne, the deposit is short by the cut and the fiş stands open by it —
+ * which the counter settles in cash, the way the trade does, because adding a commission to what the
+ * cardholder is charged is what 5464/17 forbids.</p>
+ *
+ * <p>Every other instrument arrives whole, so the fall-through is the line itself.</p>
+ */
+export function tenderSettles(line: DraftTender): number {
+  const amount = lineTotal(line);
+
+  return (
+    cardSettlement(amount, line.card?.commissionRate ?? null, line.card?.bearer ?? null)
+      ?.netToStore ?? amount
+  );
+}
+
+/**
+ * What the line comes to. Exported because the counter screen prints it per row and once had its own
+ * copy — the same rounding written twice, both claiming to mirror the backend.
  */
 export function lineTotal(line: {
   productId?: number | null;
   quantity: number;
-  unitPrice: number;
+  basis: PriceBasis;
+  price: number;
 }): number {
-  return round(line.productId != null ? line.unitPrice : line.unitPrice * line.quantity);
+  return pricingOf(line).amount;
 }
 
 /**
@@ -323,8 +591,14 @@ export function lineTotal(line: {
  * Shares {@link round} with the basket totals on purpose: a dialog that rounded differently would
  * show one number and add another, and the two are read within a second of each other.
  */
-export function lineTotalOf(quantity: number | null, unitPrice: number | null): number {
-  return quantity !== null && unitPrice !== null ? round(quantity * unitPrice) : 0;
+export function lineTotalOf(
+  basis: PriceBasis,
+  quantity: number | null,
+  price: number | null,
+): number {
+  return quantity !== null && price !== null && quantity > 0
+    ? priceLine(basis, quantity, price).amount
+    : 0;
 }
 
 /**
@@ -468,12 +742,16 @@ export function cardSettlement(
   if (commissionRate === null || commissionRate <= 0 || bearer === null) return null;
 
   if (bearer === 'Store') {
-    return { charged: lineAmount, netToStore: round(lineAmount * (1 - commissionRate / 100)) };
+    const netToStore = round(lineAmount * (1 - commissionRate / 100));
+
+    return { charged: lineAmount, netToStore, commission: round(lineAmount - netToStore) };
   }
 
   const charged = grossUp(lineAmount, commissionRate);
 
-  return charged === null ? null : { charged, netToStore: lineAmount };
+  return charged === null
+    ? null
+    : { charged, netToStore: lineAmount, commission: round(charged - lineAmount) };
 }
 
 /**
@@ -502,6 +780,19 @@ export interface CardSettlement {
   readonly charged: number;
   /** What the shop ends up with. Mirrors `SaleDocumentTender.NetAmount` exactly. */
   readonly netToStore: number;
+  /**
+   * What the bank keeps — `charged − netToStore`.
+   *
+   * <p><b>Named rather than left to be subtracted.</b> The two figures above are what the counter
+   * reads out; the one the shop argues about is the gap between them, and a seller looking at
+   * ₺12.467 charged against ₺12.242,59 banked asked why they were not the same. That is exactly the
+   * question the bearer answers, and answering it took an arithmetic nobody performs with a customer
+   * waiting.</p>
+   *
+   * <p>Larger on a customer-borne card, and not by a rounding error: the bank takes its percentage
+   * of the grossed-up charge, so its cut is a slice of a bigger number.</p>
+   */
+  readonly commission: number;
 }
 
 /** The buttons the tender basket offers, in the order the jeweler listed them on the call. */
@@ -517,27 +808,26 @@ export const TENDER_ORDER: readonly TenderKind[] = [
 ] as const;
 
 /**
- * The two tenders that are not a substance: money arriving down a wire rather than over the counter.
+ * The glyph for a tender that is not a substance: money arriving down a wire rather than over the
+ * counter. Everything else falls through to the icon its own metal already has, so the same drawer
+ * of gold cannot show one icon on one basket and another on the other.
  *
- * They are the whole difference between the two baskets — a till sells gold, silver and notes, but
- * it does not sell a card payment. Everything else falls through to the icon its own metal already
- * has, so the same drawer of gold cannot show one icon on one basket and another on the other.
+ * <p><b>Icons only, never the rule.</b> "Does this settle at a bank" is {@link settlesAtABank}.
+ * Asking it a second time as `kind in` this map is how the two came to be derived separately — and
+ * a third rail tender added to the rule but given no icon would silently change what
+ * {@link foldableTender} folds, merging two card slips the statement has to be checked against.</p>
  */
-const PAYMENT_RAILS: Partial<Record<TenderKind, string>> = {
+const RAIL_ICONS: Partial<Record<TenderKind, string>> = {
   CreditCard: 'pi-credit-card',
   BankTransfer: 'pi-building-columns',
 };
 
-export function isPaymentRail(kind: TenderKind): boolean {
-  return kind in PAYMENT_RAILS;
-}
-
 export function tenderIcon(kind: TenderKind): string {
-  return PAYMENT_RAILS[kind] ?? kindIcon(tenderValuableKind(kind));
+  return RAIL_ICONS[kind] ?? kindIcon(tenderValuableKind(kind));
 }
 
 /**
- * The tones the payment rails get, on the same reasoning as {@link PAYMENT_RAILS} above.
+ * The tones the payment rails get, on the same reasoning as {@link RAIL_ICONS} above.
  *
  * <p>Falling through to `Cash`'s green — which is what {@link tenderValuableKind} would have made
  * them do — would have painted the three money buttons one colour, and they sit next to each other.
@@ -604,7 +894,7 @@ export function allowsInstalments(kind: TenderKind): boolean {
 /**
  * True for a tender whose money reaches one of the shop's accounts rather than the drawer.
  *
- * <p>Card as well as havale, mirroring `TenderKindExtensions.RequiresBankAccount`. A card slip is
+ * <p>Card as well as havale, mirroring `TenderKindExtensions.SettlesAtABank`. A card slip is
  * settled by the acquirer into an account, and without naming it the shop cannot tie a day's POS
  * takings to the statement that pays for them — nor can the counter know which terminal's
  * commission sheet to read.</p>
@@ -612,7 +902,7 @@ export function allowsInstalments(kind: TenderKind): boolean {
  * <p>The exact complement of "moves the drawer" today, and not by accident: money either arrives
  * over the counter or it arrives at a bank.</p>
  */
-export function requiresBankAccount(kind: TenderKind): boolean {
+export function settlesAtABank(kind: TenderKind): boolean {
   return kind === 'CreditCard' || kind === 'BankTransfer';
 }
 

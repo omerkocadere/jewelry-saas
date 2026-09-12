@@ -48,7 +48,7 @@ internal sealed class GetVaultCountsQueryHandler(IApplicationDbContext context, 
     {
         // Composed rather than materialised: the tenant filter does not narrow to a drawer, so without
         // this every seller reads every count in the tenant and nothing in the response says so.
-        var reachable = context.Vaults.Accessible(currentUser).Select(v => v.Id);
+        var reachable = context.Vaults.OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
         var page = await context
             .VaultCounts.AsNoTracking()

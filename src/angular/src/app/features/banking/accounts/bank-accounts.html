@@ -1,0 +1,200 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('bankAccount.title')" [subtitle]="t('bankAccount.subtitle')">
+    <ng-template #actions>
+      <button pButton type="button" (click)="openCreate()">
+        <i class="pi pi-plus" aria-hidden="true"></i>
+        <span>{{ t('bankAccount.add') }}</span>
+      </button>
+    </ng-template>
+  </app-page-header>
+
+  @if (isError()) {
+    <app-load-error [message]="t('bankAccount.loadError')" (retry)="reload()" />
+  } @else if (isLoading() && !accounts().length) {
+    <div class="flex flex-col gap-2">
+      @for (row of [1, 2, 3]; track row) {
+        <p-skeleton height="4.5rem" />
+      }
+    </div>
+  } @else {
+    <!-- Not a bare "no records": until there is one account here, the havale tender in the POS has an
+         empty picker and cannot be used at all. One template, used by the phone list and the table's
+         own empty row, so the two cannot drift. -->
+    <ng-template #noAccounts>
+      <app-empty-state
+        icon="pi pi-building-columns"
+        [title]="t('bankAccount.none')"
+        [message]="t('bankAccount.noneHint')"
+      />
+    </ng-template>
+
+    @if (nav.isMobile()) {
+      <!-- ── Phone: a card an account at a time ──────────────────────────────
+           The shape `balance-list` uses: the fields stacked, the figure large enough to read at
+           arm's length, and the way into the ledger spelled out rather than left to an icon. -->
+      <ul class="flex flex-col gap-2">
+        @for (account of accounts(); track account.id) {
+          <li
+            class="bg-content border-surface rounded-border flex items-start justify-between gap-3 border p-3"
+          >
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <p class="truncate font-medium">{{ account.name }}</p>
+                <p-tag [value]="t('settlementUnit.' + account.currency)" severity="secondary" />
+                @if (!account.isActive) {
+                  <p-tag [value]="t('bankAccount.closed')" severity="danger" />
+                }
+              </div>
+              @if (account.iban) {
+                <p class="text-muted-color truncate text-sm tabular-nums">{{ account.iban }}</p>
+              }
+
+              <!-- What stands in it, and the way into its history — the two things this screen was
+                   missing while an account was a name with an IBAN. Nought is printed rather than
+                   hidden: "nothing landed here" is what somebody holding a statement came to check, and
+                   it is muted so the accounts holding something are the ones in full contrast. -->
+              <a
+                [routerLink]="['/bank/accounts', account.id]"
+                class="group mt-1 flex items-baseline gap-2"
+              >
+                <span
+                  class="text-lg font-semibold tabular-nums"
+                  [class]="account.amount === 0 ? 'text-muted-color' : 'text-color'"
+                >
+                  {{ account.amount | settlement: account.currency }}
+                </span>
+                <span class="text-muted-color text-sm group-hover:underline">
+                  {{ t('bankAccount.movements') }}
+                </span>
+                <i class="pi pi-angle-right text-muted-color text-xs" aria-hidden="true"></i>
+              </a>
+            </div>
+
+            <!-- Icon-only: two labels do not fit beside a name at 375px, and `aria-label` is the whole
+                 accessible name for each. -->
+            <div class="flex shrink-0 gap-1">
+              <button
+                pButton
+                iconOnly
+                text
+                severity="info"
+                type="button"
+                [attr.aria-label]="t('common.edit')"
+                (click)="openEdit(account)"
+              >
+                <i class="pi pi-pencil"></i>
+              </button>
+              <button
+                pButton
+                iconOnly
+                text
+                severity="danger"
+                type="button"
+                [attr.aria-label]="t('common.delete')"
+                (click)="confirmDelete(account)"
+              >
+                <i class="pi pi-trash"></i>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+
+      @if (!accounts().length) {
+        <ng-container [ngTemplateOutlet]="noAccounts" />
+      }
+    } @else {
+      <!-- ── Desk: six fields are a table ────────────────────────────────────
+           No paginator and no `TableState`: the endpoint returns every account and a shop has a
+           handful, so a pager here would be furniture and `[lazy]` never comes into it. -->
+      <p-table [value]="accounts()" [rowHover]="true" size="small" showGridlines stripedRows>
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('bankAccount.name') }}</th>
+            <th scope="col">{{ t('bankAccount.currency') }}</th>
+            <th scope="col">{{ t('bankAccount.iban') }}</th>
+            <th scope="col" class="text-right">{{ t('bankAccount.balance') }}</th>
+            <th scope="col" class="text-center">{{ t('vault.status') }}</th>
+            <th scope="col" class="w-32 text-center">{{ t('common.actions') }}</th>
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-account>
+          <!-- The whole row opens the ledger, the way the customer and product lists work. `tabindex`
+               + Enter because a `tr` is not focusable, and without it the actions cell would be the
+               only keyboard route into an account. -->
+          <tr
+            class="cursor-pointer"
+            tabindex="0"
+            (click)="openMovements(account.id)"
+            (keydown.enter)="openMovements(account.id)"
+          >
+            <td class="font-medium">{{ account.name }}</td>
+            <td class="text-muted-color">{{ t('settlementUnit.' + account.currency) }}</td>
+            <!-- The one column that can outgrow its share of the row. It is a reconciliation aid
+                 rather than something read aloud, so it truncates instead of wrapping the row open. -->
+            <td class="text-muted-color max-w-64 truncate text-sm tabular-nums">
+              {{ account.iban || '—' }}
+            </td>
+            <!-- Nought muted rather than hidden: "nothing landed here" is what somebody holding a
+                 statement came to check, and at a glance the accounts holding something are the ones
+                 in full contrast. -->
+            <td
+              class="text-right font-semibold tabular-nums"
+              [class]="account.amount === 0 ? 'text-muted-color' : 'text-color'"
+            >
+              {{ account.amount | settlement: account.currency }}
+            </td>
+            <td class="text-center">
+              <p-tag
+                [severity]="account.isActive ? 'success' : 'secondary'"
+                [value]="account.isActive ? t('vault.active') : t('bankAccount.closed')"
+              />
+            </td>
+            <!-- No "movements" button: the row itself is that. `stopPropagation` on each action, or
+                 editing an account would also navigate away from the list behind the dialog.
+                 Icon-only, so `aria-label` is the whole accessible name. -->
+            <td class="text-center">
+              <div class="flex justify-center gap-2">
+                <button
+                  pButton
+                  iconOnly
+                  text
+                  severity="info"
+                  type="button"
+                  [attr.aria-label]="t('common.edit')"
+                  (click)="openEdit(account); $event.stopPropagation()"
+                >
+                  <i class="pi pi-pencil"></i>
+                </button>
+                <button
+                  pButton
+                  iconOnly
+                  text
+                  severity="danger"
+                  type="button"
+                  [attr.aria-label]="t('common.delete')"
+                  (click)="confirmDelete(account); $event.stopPropagation()"
+                >
+                  <i class="pi pi-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="6"><ng-container [ngTemplateOutlet]="noAccounts" /></td>
+          </tr>
+        </ng-template>
+      </p-table>
+    }
+  }
+
+  <app-bank-account-form-dialog
+    [(visible)]="dialogVisible"
+    [account]="selected()"
+    (saved)="onSaved()"
+  />
+</div>

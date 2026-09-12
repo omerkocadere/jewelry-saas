@@ -49,6 +49,22 @@ export class SessionStore {
   /** TenantAdmin or StockOfficer — can manage store inventory, create/edit/delete products, and initiate transfers. Use canEditProduct() for store-specific checks. */
   readonly canManageStore = computed(() => this.isTenantAdmin() || this.isStockOfficer());
 
+  // ── What a role may see of the shop's money ────────────────────────────────
+  //
+  // Mirrors `ICurrentUser.CanSeeProductCost` / `CanSeeEarnings` name for name. The server is the
+  // boundary — these only decide whether a control is worth drawing — but a screen that hides a
+  // different set from the one the server withholds shows blanks, and a blank is its own announcement
+  // that something is being kept back.
+  //
+  // Deliberately not `canManageStore`, which they resemble: that one mirrors `CanManageStorePolicy`
+  // and excludes SuperAdmin, who does see costs.
+
+  /** What a piece cost: workmanship, margin, fixed cost, and the has figures derived from them. */
+  readonly canSeeProductCost = computed(() => this.isAnyAdmin() || this.isStockOfficer());
+
+  /** What the shop made: a fiş's profit columns, a drawer's cost basis, the profit report. */
+  readonly canSeeEarnings = this.isAnyAdmin;
+
   /**
    * Store assignment for store-scoped roles (StoreStaff, StockOfficer).
    * Null for TenantAdmin, SuperAdmin, and unauthenticated users.

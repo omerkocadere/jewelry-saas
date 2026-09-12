@@ -12,6 +12,7 @@ public sealed record GetProductByIdQuery(int Id) : IQuery<ProductDto>;
 
 internal sealed class GetProductByIdQueryHandler(
     IApplicationDbContext context,
+    ICurrentUser currentUser,
     IExchangeRateService exchangeRateService,
     ICloudFrontSigningService cfSigningService,
     ILocalizer localizer
@@ -36,6 +37,11 @@ internal sealed class GetProductByIdQueryHandler(
         var deletedSellers = await context.Users.DeletedIdsAsync([product.SoldByUserId], cancellationToken);
         product.SoldByUserIsDeleted = deletedSellers.Count > 0;
 
+        // Custody for everyone, figures for whoever may see them — see FillSaleAsync. The seller who
+        // may revert a sale is exactly who has to be told that a piece which left on a fiş is handed
+        // back by cancelling that fiş, so the document travels where the money does not.
+        await context.FillSaleAsync(product, currentUser.CanSeeEarnings, cancellationToken);
+
         var tenantCurrency = product.TenantPreferredCurrency;
         var metalRates = await exchangeRateService.GetMetalRatesAsync(tenantCurrency, cancellationToken);
         var conversionRates = await exchangeRateService.GetConversionRatesAsync(tenantCurrency, cancellationToken);
@@ -47,9 +53,13 @@ internal sealed class GetProductByIdQueryHandler(
             product.ProfitMargin ?? 0,
             priceCtx
         );
+        ProductEnrichment.EnrichPureGoldCost(product, product.ProfitMargin ?? 0, priceCtx);
         ProductEnrichment.EnrichMetalRateDisplay(product, priceCtx);
         ProductEnrichment.EnrichCategoryName(product, localizer);
         ProductEnrichment.EnrichDetailImages(product, cfSigningService);
+
+        // Last, after every figure that needs the margin has been worked out from it.
+        ProductConfidentiality.Redact(product, currentUser.CanSeeProductCost);
 
         // This endpoint is authenticated and protected by the global tenant filter,
         // so the product is always owned by the current tenant.

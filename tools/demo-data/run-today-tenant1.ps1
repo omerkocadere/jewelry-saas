@@ -20,6 +20,16 @@
 
     Satir eklemez, silmez; State, fiyat, gram, ayar, kategori degismez.
 
+    HAVUZ TUKENMEZ. Iki kaynak da sabit bir pencere DEGIL, bir tercih sirasi:
+    once "guvenli kusak" (satis 90 gun, giris 30 gun — ikisi de panelin kendi
+    sabitlerinden turetildi, orasi bozulmanin sifir oldugu aralik), yetmezse
+    daha eskisinden ve en tazeden basliyarak. Yani script aylarca kosulmasa da
+    calisir; uzanmak zorunda kalirsa "UYARI:" satiriyla ne kadar uzandigini
+    basar. Ilk surumde ikisi de "son 14 gun" penceresiydi ve o pencereyi
+    yalnizca onceki kosu dolduruyordu — 14 gun ara verilince kosu tamamen geri
+    aliniyordu. Ayrintisi 02-today-tenant1.sql basligindaki "Havuz neden
+    pencere degil, tercih sirasi" notunda.
+
     Baglantiyi src/backend/Api/.env icindeki ConnectionStrings__ProdConnection'dan
     okur — elle baglanti dizesi girilmez. Hedefin KuyumSmart oldugunu hem burada
     hem SQL icinde ayrica dogrular.
@@ -111,10 +121,20 @@ FROM Products WHERE TenantId = 1 AND IsDeleted = 0 AND SoldAt IS NOT NULL;
 SELECT 'BUGUNKU satis   : ' + CAST(COUNT(*) AS varchar(12))
 FROM Products WHERE TenantId = 1 AND IsDeleted = 0 AND State = 4
   AND SoldAt >= @DayStart;
-SELECT 'Son 14 gun havuz: ' + CAST(COUNT(*) AS varchar(12))
+SELECT 'Satis havuzu    : ' + CAST(COUNT(*) AS varchar(12)) + ' (guvenli kusak: son 90 gun)'
 FROM Products WHERE TenantId = 1 AND IsDeleted = 0 AND State = 4
-  AND SoldAt >= DATEADD(day, -14, @DayStart)
+  AND SoldAt >= DATEADD(day, -90, @DayStart)
   AND SoldAt <  @DayStart;
+SELECT 'Giris havuzu    : ' + CAST(COUNT(*) AS varchar(12)) + ' parca / '
+     + CAST(CAST(ISNULL(SUM(NetWeight * CASE Purity
+             WHEN  8 THEN 0.333 WHEN 10 THEN 0.417 WHEN 14 THEN 0.585
+             WHEN 18 THEN 0.750 WHEN 22 THEN 0.916 WHEN 24 THEN 0.999
+             ELSE 0 END), 0) AS decimal(10, 2)) AS varchar(14))
+     + ' gr (guvenli kusak: son 30 gun)'
+FROM Products WHERE TenantId = 1 AND IsDeleted = 0 AND SoldAt IS NULL
+  AND PricingMode = 0 AND MetalType = 0 AND Purity IS NOT NULL AND NetWeight IS NOT NULL
+  AND Created >= DATEADD(day, -30, @DayStart)
+  AND Created <  @DayStart;
 SELECT 'BUGUNKU giris   : ' + CAST(COUNT(*) AS varchar(12)) + ' parca / '
      + CAST(CAST(ISNULL(SUM(NetWeight * CASE Purity
              WHEN  8 THEN 0.333 WHEN 10 THEN 0.417 WHEN 14 THEN 0.585

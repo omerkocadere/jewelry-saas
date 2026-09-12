@@ -34,10 +34,11 @@ import { ProductDetail } from '@features/products/product-detail/product-detail'
 import { ProductLabelDialog } from '@features/products/product-list/product-label-dialog/product-label-dialog';
 import { TransferCreateDialog } from '@features/transfers/transfer-create-dialog/transfer-create-dialog';
 import { SIGNAL_FORM } from '@shared/forms';
-import { currencySymbol, GramPipe, SettlementPipe } from '@shared/money';
+import { currencySymbol, FineGramPipe, GramPipe, SettlementPipe } from '@shared/money';
 import {
   EmptyState,
   FilterPanel,
+  GuideDrawer,
   ImagePreview,
   InfiniteScrollFooter,
   injectTenantUsers,
@@ -65,6 +66,7 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
+import { MultiSelect } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
@@ -85,7 +87,7 @@ const DEFAULT_COLUMN_KEYS: string[] = [
   'isPublic',
   'grossWeight',
   'netWeight',
-  'fixedCost',
+  'cost',
   'profitMargin',
   'price',
   'categoryName',
@@ -130,8 +132,10 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
 @Component({
   selector: 'app-products-list',
   imports: [
+    GuideDrawer,
     SettlementPipe,
     GramPipe,
+    FineGramPipe,
     DatePipe,
     SIGNAL_FORM,
     // Still needed outside the filter form: the column-visibility p-select binds `[ngModel]`.
@@ -142,6 +146,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     ButtonGroup,
     TagModule,
     DatePickerModule,
+    MultiSelect,
     SelectModule,
     InputTextModule,
     InputNumberModule,
@@ -379,9 +384,43 @@ export class ProductList {
 
   // ── Column visibility toggle ──────────────────────────────────
   readonly selectedColumnKeys = signal<string[]>(this.loadColumnKeys());
-  private readonly visibleColumnSet = computed(() => new Set(this.selectedColumnKeys()));
 
-  readonly columnOptions = computed(() => [
+  /**
+   * Columns that state what the shop paid.
+   *
+   * <p>Not offered at all to anyone who may not see it, rather than offered and left empty: the
+   * server withholds the values (<c>ProductConfidentiality</c>), so a seller who ticked these got two
+   * blank columns — no leak, and a plain statement that there is something here they are not shown.
+   * The whole design is that the figure has no visible absence either.</p>
+   *
+   * <p>Gated on `canSeeProductCost`, matching the server name for name: a stock officer types the
+   * workmanship and the margin in when they add the piece, so hiding what they entered is not a
+   * boundary.</p>
+   */
+  private static readonly ConfidentialColumns: ReadonlySet<string> = new Set([
+    'cost',
+    'profitMargin',
+  ]);
+
+  /**
+   * What is ticked, narrowed to what is offered.
+   *
+   * <p>Filtered rather than trusted: the selection is restored from storage, so a shop owner's saved
+   * layout on a shared browser, or a demotion, would otherwise keep drawing a column this person is
+   * no longer offered.</p>
+   */
+  private readonly visibleColumnSet = computed(() => {
+    const offered = new Set(this.columnOptions().map((c) => c.key));
+    return new Set(this.selectedColumnKeys().filter((key) => offered.has(key)));
+  });
+
+  readonly columnOptions = computed(() =>
+    this.allColumnOptions().filter(
+      (c) => this.sessionStore.canSeeProductCost() || !ProductList.ConfidentialColumns.has(c.key),
+    ),
+  );
+
+  private readonly allColumnOptions = computed(() => [
     { key: 'productName', label: this.t('productList.columnProductName') },
     { key: 'purity', label: this.t('productList.columnPurity') },
     { key: 'metalType', label: this.t('productList.columnMetalType') },
@@ -390,7 +429,7 @@ export class ProductList {
     { key: 'grossWeight', label: this.t('productList.columnWeight') },
     { key: 'netWeight', label: this.t('productList.columnNetWeight') },
     { key: 'measurementValue', label: this.t('productList.columnMeasurementValue') },
-    { key: 'fixedCost', label: this.t('productList.columnFixedCost') },
+    { key: 'cost', label: this.t('productList.columnCost') },
     { key: 'profitMargin', label: this.t('productList.columnProfitMargin') },
     { key: 'price', label: this.t('productList.columnPrice') },
     { key: 'categoryName', label: this.t('productList.columnCategory') },
@@ -419,11 +458,6 @@ export class ProductList {
     return this.visibleColumnSet().has(key);
   }
 
-  /** Replaces MultiSelect's `showToggleAll`, which Select does not provide. */
-  selectAllColumns(): void {
-    this.onColumnSelectionChange(this.columnOptions().map((c) => c.key));
-  }
-
   onColumnSelectionChange(keys: string[]): void {
     this.selectedColumnKeys.set(keys);
     this.storage.set(COLUMN_STORAGE_KEY, JSON.stringify(keys));
@@ -437,7 +471,11 @@ export class ProductList {
     // back rather than throwing. `storage` already absorbs storage-level failures; JSON is ours.
     try {
       const parsed: unknown = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed as string[];
+      // `fixedCost` was this column's key while it showed only the fixed-cost basis. Migrated rather
+      // than dropped: an unknown key is filtered out of the visible set, so a saved layout would
+      // silently lose its cost column on the release that finally made it useful.
+      if (Array.isArray(parsed) && parsed.length > 0)
+        return (parsed as string[]).map((key) => (key === 'fixedCost' ? 'cost' : key));
     } catch {
       /* malformed JSON — fall through to the defaults */
     }

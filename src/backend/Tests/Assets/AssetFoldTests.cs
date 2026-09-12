@@ -1,0 +1,533 @@
+using KuyumSmart.Application.Assets.Common;
+using KuyumSmart.Application.BankAccounts.Common;
+using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
+
+namespace KuyumSmart.Tests.Assets;
+
+/// <summary>
+/// "Dükkânda toplam kaç gram altınım var" — the question no screen in the app could answer.
+/// </summary>
+/// <remarks>
+/// <para>The position screen counted only the drawers; the dashboard counted only the shelves; nothing
+/// added them. The shop in the fixture holds about thirty grams in its çekmece and two kilos on its
+/// shelves, so the missing half was not a rounding difference — it was almost all of it.</para>
+///
+/// <para>The tests that matter most here are the ones asserting what this fold <b>refuses</b> to add.
+/// Every one of them is a plausible sum somebody will eventually reach for.</para>
+/// </remarks>
+public class AssetFoldTests
+{
+    private static readonly Dictionary<int, GoldCoin> NoCoins = [];
+
+    private static VaultBalanceRow Scrap(Karat purity, decimal grams) => Balance(ValuableRef.ScrapGold(purity), grams);
+
+    private static VaultBalanceRow Cash(SettlementUnit currency, decimal amount) =>
+        Balance(ValuableRef.Cash(currency), amount);
+
+    private static readonly VaultMovementContext Context = new(
+        DateTimeOffset.UnixEpoch,
+        ActorId: null,
+        ActorFullName: "seed"
+    );
+
+    /// <summary>A drawer row as the fold reads it — built through the domain's own opener.</summary>
+    private static VaultBalanceRow Balance(ValuableRef asset, decimal quantity, int vaultId = 1)
+    {
+        var balance = VaultBalance.Open(vaultId, asset);
+        balance.TryApply(VaultMovement.Create(vaultId, asset, quantity, VaultMovementType.OpeningBalance, Context));
+
+        return new VaultBalanceRow(vaultId, balance.Asset, balance.Quantity);
+    }
+
+    /// <summary>A bank account, and the money standing in it — the pair the fold is handed.</summary>
+    /// <remarks>
+    /// Returned together because they are read apart and only make sense joined: an account with no
+    /// row still has a line to print, and a row with no account has nowhere to print it.
+    /// </remarks>
+    private static (BankAccountRow Account, VaultBalanceRow[] Balances) Account(
+        int vaultId,
+        string name,
+        SettlementUnit currency,
+        decimal? amount = null
+    )
+    {
+        var account = new BankAccountRow(vaultId, name, currency);
+
+        if (amount is null)
+        {
+            return (account, []);
+        }
+
+        return (account, [Balance(ValuableRef.Cash(currency), amount.Value, vaultId)]);
+    }
+
+    private static ShelfGroup Shelf(Karat purity, int pieces, decimal grams) =>
+        new(purity >= Karat.Silver800 ? MetalType.Silver : MetalType.Gold, purity, pieces, grams);
+
+    /// <summary>Stock priced by the piece — watches, straps, gift items.</summary>
+    private static FixedCostGroup Watches(int pieces, decimal cost, DisplayCurrency currency = DisplayCurrency.TRY) =>
+        new(currency, pieces, cost);
+
+    // ── The question ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public void TheGoldTotal_IsTheDrawersPlusTheShelves()
+    {
+        // 20 gr of 22 ayar hurda in the çekmece, 100 gr of 14 ayar on the shelf. Neither screen that
+        // existed before this one could state the pair, and the shelf is the larger half in every real
+        // shop — the fixture the design was checked against runs 30 grams against two kilos.
+        var assets = AssetFold.Of(
+            null,
+            [Scrap(Karat.Karat22, 20m)],
+            [],
+            [],
+            [],
+            NoCoins,
+            [Shelf(Karat.Karat14, 40, 100m)],
+            [],
+            0
+        );
+
+        Assert.Equal(18.320m, assets.Vault.PureGoldGrams);
+        Assert.Equal(58.500m, assets.Shelf.PureGoldGrams);
+        Assert.Equal(76.820m, assets.PureGoldGrams);
+    }
+
+    [Fact]
+    public void MetalWalkingBetweenTwoCounters_IsCountedButNotPutInADrawer()
+    {
+        // A pending transfer left the source the moment it was created and reaches the target only on
+        // acceptance, so it sits in neither drawer's balances. The shop still owns it — leaving it out
+        // would make a screen answering "kaç gram altınım var" short by the whole envelope.
+        var carried = new[] { (ValuableRef.ScrapGold(Karat.Karat22), 5m) };
+
+        var assets = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], carried, NoCoins, [], [], 0);
+
+        // 20 gr in the çekmece and 5 gr in the envelope, both at 916 milyem.
+        Assert.Equal(22.900m, assets.PureGoldGrams);
+        Assert.Equal(22.900m, assets.Vault.PureGoldGrams);
+
+        // On its own row, never folded into the drawer's. Added there the screen would print 25 gr
+        // where the çekmece card prints 20, and neither figure would be wrong.
+        Assert.Equal(20m, Assert.Single(assets.Vault.Rows).Quantity);
+        Assert.Equal(5m, Assert.Single(assets.Vault.InTransit).Quantity);
+    }
+
+    // ── What it refuses to add ────────────────────────────────────────────────
+
+    [Fact]
+    public void CashContributesNothingToEitherMetalTotal()
+    {
+        // ⭐ The most dangerous sum available on this screen, denied at the fold. The position's own
+        // "bugünkü değer" converts cash at today's gold price — ₺120.000 lands there as ~17 has — so
+        // adding shelf metal to THAT total prints a figure that is part gold and part money under a
+        // heading reading "elimdeki altın". This fold's drawer half cannot make that mistake: cash
+        // moves no metal figure at all.
+        var withCash = AssetFold.Of(
+            null,
+            [Scrap(Karat.Karat22, 20m), Cash(SettlementUnit.TRY, 120_000m)],
+            [],
+            [],
+            [],
+            NoCoins,
+            [],
+            [],
+            0
+        );
+        var without = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], [], NoCoins, [], [], 0);
+
+        Assert.Equal(without.PureGoldGrams, withCash.PureGoldGrams);
+        Assert.Equal(without.PureSilverGrams, withCash.PureSilverGrams);
+
+        // And it is not lost either — it is reported as money, in its own currency.
+        Assert.Equal(120_000m, Assert.Single(withCash.Vault.Cash).Amount);
+    }
+
+    /// <summary>
+    /// Money at the bank is reported, and is never folded into the drawers' cash.
+    /// </summary>
+    /// <remarks>
+    /// <para>The two share one carrying cost in fine gold — that is the whole reason an account is a
+    /// vault — and this screen is not where that shows. Here the question is what is <i>where</i>: one
+    /// of these a person opens and counts, the other they read off a statement. Added together under
+    /// "kasadaki para" the figure is one no morning count can ever agree with, and the seller would be
+    /// the one holding the difference.</para>
+    ///
+    /// <para>Stated as an equality against the same fold without the accounts, so it cannot be
+    /// satisfied by a bank row that merely happens to sort last.</para>
+    /// </remarks>
+    [Fact]
+    public void MoneyAtTheBank_IsReportedApartFromTheDrawers()
+    {
+        var garanti = Account(11, "Garanti TL", SettlementUnit.TRY, 1_000m);
+
+        var drawerOnly = AssetFold.Of(null, [Cash(SettlementUnit.TRY, 3_904.60m)], [], [], [], NoCoins, [], [], 0);
+        var both = AssetFold.Of(
+            null,
+            [Cash(SettlementUnit.TRY, 3_904.60m)],
+            [garanti.Account],
+            [.. garanti.Balances],
+            [],
+            NoCoins,
+            [],
+            [],
+            0
+        );
+
+        Assert.Equal(3_904.60m, Assert.Single(both.Vault.Cash).Amount);
+        Assert.Equal(drawerOnly.Vault.Cash, both.Vault.Cash);
+        Assert.Equal(1_000m, Assert.Single(both.Bank).Amount);
+        Assert.Empty(drawerOnly.Bank);
+    }
+
+    /// <summary>
+    /// And it moves no metal figure, for the same reason the drawers' cash does not.
+    /// </summary>
+    /// <remarks>
+    /// An account holds only its own money by its own rule, so nothing metal can reach this half at
+    /// all — which makes the guard cheap and worth having: it is the headline total on the screen, and
+    /// it would be a figure part gold and part money if this ever stopped being true.
+    /// </remarks>
+    [Fact]
+    public void MoneyAtTheBank_ContributesNothingToEitherMetalTotal()
+    {
+        var garanti = Account(11, "Garanti TL", SettlementUnit.TRY, 500_000m);
+
+        var withBank = AssetFold.Of(
+            null,
+            [Scrap(Karat.Karat22, 20m)],
+            [garanti.Account],
+            [.. garanti.Balances],
+            [],
+            NoCoins,
+            [],
+            [],
+            0
+        );
+        var without = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], [], NoCoins, [], [], 0);
+
+        Assert.Equal(without.PureGoldGrams, withBank.PureGoldGrams);
+        Assert.Equal(without.PureSilverGrams, withBank.PureSilverGrams);
+        Assert.Equal(without.Vault.PureGoldGrams, withBank.Vault.PureGoldGrams);
+    }
+
+    [Fact]
+    public void SilverIsNeverAddedToGold()
+    {
+        // Two hallmarks, two metals, two totals. A shop's gümüş counter weighs more than its altın one
+        // and is worth a fraction of it; one figure over both would be a number in no unit.
+        var assets = AssetFold.Of(
+            null,
+            [],
+            [],
+            [],
+            [],
+            NoCoins,
+            [Shelf(Karat.Karat14, 10, 100m), Shelf(Karat.Silver925, 5, 200m)],
+            [],
+            0
+        );
+
+        Assert.Equal(58.500m, assets.PureGoldGrams);
+        Assert.Equal(185.000m, assets.PureSilverGrams);
+
+        var silverRow = assets.Shelf.Rows.Single(r => r.Metal == MetalType.Silver);
+
+        Assert.Equal(0m, silverRow.PureGoldGrams);
+    }
+
+    [Fact]
+    public void WhatAWatchCost_MovesNoMetalFigure()
+    {
+        // ⭐ The one cost this screen prints, and the reason it may. The labour trap needs a metal
+        // figure to subtract a cost from — a piece's cost carries its işçilik and its metal does not —
+        // and stock priced by the piece holds no metal at all. So the money passes through beside the
+        // grams without ever entering them.
+        var withWatches = AssetFold.Of(
+            null,
+            [],
+            [],
+            [],
+            [],
+            NoCoins,
+            [Shelf(Karat.Karat14, 40, 100m)],
+            [Watches(3, 45_000m)],
+            0
+        );
+        var without = AssetFold.Of(null, [], [], [], [], NoCoins, [Shelf(Karat.Karat14, 40, 100m)], [], 0);
+
+        Assert.Equal(without.PureGoldGrams, withWatches.PureGoldGrams);
+        Assert.Equal(without.PureSilverGrams, withWatches.PureSilverGrams);
+
+        Assert.Equal(3, withWatches.Shelf.Fixed.ProductCount);
+        Assert.Equal(45_000m, Assert.Single(withWatches.Shelf.Fixed.Cost).Amount);
+    }
+
+    [Fact]
+    public void TwoCurrenciesOfFixedCostStock_StayOnTwoLines()
+    {
+        // Lira and dollars do not add, here or anywhere else on this screen. Two lines rather than one
+        // figure in no currency — the same rule the drawer's cash half already obeys.
+        var assets = AssetFold.Of(
+            null,
+            [],
+            [],
+            [],
+            [],
+            NoCoins,
+            [],
+            [Watches(2, 30_000m), Watches(1, 900m, DisplayCurrency.USD)],
+            0
+        );
+
+        Assert.Equal(3, assets.Shelf.Fixed.ProductCount);
+        Assert.Equal(2, assets.Shelf.Fixed.Cost.Count);
+        Assert.Equal(30_000m, assets.Shelf.Fixed.Cost.Single(c => c.Currency == DisplayCurrency.TRY).Amount);
+        Assert.Equal(900m, assets.Shelf.Fixed.Cost.Single(c => c.Currency == DisplayCurrency.USD).Amount);
+    }
+
+    [Fact]
+    public void APieceMissingItsAyar_IsCountedAsAFaultAndNeverAddedToATotal()
+    {
+        // The other half of what used to be one apologetic number. This one IS missing from the
+        // figures: a gram-based chain with no ayar on file holds real metal the totals are short by,
+        // and the only cure is opening the product and filling the field in. A watch needs no cure,
+        // which is why the two no longer share a line.
+        var assets = AssetFold.Of(
+            null,
+            [],
+            [],
+            [],
+            [],
+            NoCoins,
+            [Shelf(Karat.Karat14, 40, 100m)],
+            [Watches(3, 45_000m)],
+            incompleteProducts: 2
+        );
+
+        Assert.Equal(58.500m, assets.PureGoldGrams);
+        Assert.Equal(2, assets.Shelf.IncompleteProductCount);
+        Assert.Equal(3, assets.Shelf.Fixed.ProductCount);
+    }
+
+    // ── Precision ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void TotalsRoundOnce_NotOncePerHallmark()
+    {
+        // Nine hallmarks whose per-row thousandths all round the same way. Rounding each and adding
+        // the results drifts, and a shop reading the headline against its own rows would find them
+        // disagreeing with no way to tell which was wrong.
+        var groups = Enumerable.Range(0, 9).Select(_ => Shelf(Karat.Karat14, 1, 1.111m)).ToList();
+
+        var assets = AssetFold.Of(null, [], [], [], [], NoCoins, groups, [], 0);
+
+        // 9 × 1,111 × 0,585 = 5,849415 → 5,849. Row-by-row it would be 9 × 0,650 = 5,850.
+        Assert.Equal(5.849m, assets.Shelf.PureGoldGrams);
+        Assert.Equal(5.849m, assets.PureGoldGrams);
+        Assert.NotEqual(assets.Shelf.Rows.Sum(r => r.PureGoldGrams), assets.Shelf.PureGoldGrams);
+    }
+
+    [Fact]
+    public void AWatchCost_IsCarriedAtThePrecisionItWasTyped()
+    {
+        // Kuruş, not folded grams. A jeweler checking this against their own book wants the number
+        // they entered, and money has no three-decimal rounding rule to obey here.
+        var assets = AssetFold.Of(null, [], [], [], [], NoCoins, [], [Watches(1, 12_345.67m)], 0);
+
+        Assert.Equal(12_345.67m, Assert.Single(assets.Shelf.Fixed.Cost).Amount);
+    }
+
+    // ── Empty and edge ────────────────────────────────────────────────────────
+
+    [Fact]
+    public void AnEmptiedDrawerRow_IsNotListedButKeepsItsHistoryAddressable()
+    {
+        // The balance table keeps a row that reached zero — that is what lets the movements screen
+        // still answer "nereye gitti". It is not worth a line on a screen listing what the shop holds.
+        var asset = ValuableRef.ScrapGold(Karat.Karat14);
+        var emptied = VaultBalance.Open(vaultId: 1, asset);
+        emptied.TryApply(VaultMovement.Create(1, asset, 5m, VaultMovementType.OpeningBalance, Context));
+        emptied.TryApply(VaultMovement.Create(1, asset, 5m, VaultMovementType.Withdrawal, Context));
+
+        var row = new VaultBalanceRow(1, emptied.Asset, emptied.Quantity);
+
+        var assets = AssetFold.Of(null, [row], [], [], [], NoCoins, [], [], 0);
+
+        Assert.Empty(assets.Vault.Rows);
+        Assert.Equal(0m, assets.PureGoldGrams);
+    }
+
+    [Fact]
+    public void AShopSellingOnlyWatches_ReportsThemRatherThanReadingAsEmpty()
+    {
+        // Zero metal is the honest answer for a shop that stocks no gold, and it must not read as "no
+        // stock": the watches are its whole inventory. They are stated, not counted as missing.
+        var assets = AssetFold.Of(null, [], [], [], [], NoCoins, [], [Watches(12, 180_000m)], 0);
+
+        Assert.Equal(0m, assets.PureGoldGrams);
+        Assert.Empty(assets.Shelf.Rows);
+        Assert.Equal(12, assets.Shelf.Fixed.ProductCount);
+        Assert.Equal(0, assets.Shelf.IncompleteProductCount);
+    }
+
+    [Fact]
+    public void AShopWithNoFixedCostStock_ReportsNoCostLinesAtAll()
+    {
+        // Nothing to say rather than a zero under a heading — the same rule that keeps a silver line
+        // off a shop that carries no silver.
+        var assets = AssetFold.Of(null, [], [], [], [], NoCoins, [Shelf(Karat.Karat14, 40, 100m)], [], 0);
+
+        Assert.Equal(0, assets.Shelf.Fixed.ProductCount);
+        Assert.Empty(assets.Shelf.Fixed.Cost);
+    }
+
+    // ── Which bank, not just how much ─────────────────────────────────────────
+
+    /// <summary>
+    /// Every account gets its own row, named, with the id the screen links on.
+    /// </summary>
+    /// <remarks>
+    /// <para>The block used to fold every account into one figure per currency, and a jeweler reading
+    /// "Bankadaki para · Türk Lirası ₺13.242,59" over two accounts could not tell which one held it.
+    /// Money at the bank is reconciled against a statement, and a statement is per account — so the
+    /// account is the unit this half is read in, the way a drawer is the unit the other half is
+    /// counted in.</para>
+    ///
+    /// <para>The id travels because the name is a link: this screen is admin-only and an account's own
+    /// ledger had no door anywhere in the app.</para>
+    /// </remarks>
+    [Fact]
+    public void EachAccount_GetsItsOwnNamedRow()
+    {
+        var garanti = Account(11, "Garanti TL", SettlementUnit.TRY, 13_242.59m);
+        var kuveyt = Account(12, "Kuveyt Turk POS", SettlementUnit.TRY, 4_000m);
+
+        var assets = AssetFold.Of(
+            null,
+            [],
+            [garanti.Account, kuveyt.Account],
+            [.. garanti.Balances, .. kuveyt.Balances],
+            [],
+            NoCoins,
+            [],
+            [],
+            0
+        );
+
+        Assert.Collection(
+            assets.Bank,
+            row =>
+            {
+                Assert.Equal(11, row.VaultId);
+                Assert.Equal("Garanti TL", row.Name);
+                Assert.Equal(SettlementUnit.TRY, row.Currency);
+                Assert.Equal(13_242.59m, row.Amount);
+            },
+            row =>
+            {
+                Assert.Equal(12, row.VaultId);
+                Assert.Equal("Kuveyt Turk POS", row.Name);
+                Assert.Equal(4_000m, row.Amount);
+            }
+        );
+    }
+
+    /// <summary>
+    /// An account nothing has reached yet still has a line, at nought.
+    /// </summary>
+    /// <remarks>
+    /// <para>"Nothing landed here" is an answer somebody reconciling a statement needs, and an account
+    /// missing from a list of the shop's accounts reads as an account that does not exist. It is also
+    /// the one case where the currency cannot come from a balance row — there is none — which is why
+    /// the account carries its own.</para>
+    /// </remarks>
+    [Fact]
+    public void AnAccountNothingHasReached_StillHasALineAtNought()
+    {
+        var garanti = Account(11, "Garanti TL", SettlementUnit.TRY, 13_242.59m);
+        var untouched = Account(12, "Kuveyt Turk POS", SettlementUnit.TRY);
+
+        var assets = AssetFold.Of(
+            null,
+            [],
+            [garanti.Account, untouched.Account],
+            [.. garanti.Balances],
+            [],
+            NoCoins,
+            [],
+            [],
+            0
+        );
+
+        var row = Assert.Single(assets.Bank, r => r.VaultId == 12);
+
+        Assert.Equal(0m, row.Amount);
+        Assert.Equal(SettlementUnit.TRY, row.Currency);
+    }
+
+    /// <summary>
+    /// The accounts still add up to the one figure the currency line used to print.
+    /// </summary>
+    /// <remarks>
+    /// The point of splitting the block is to say <i>where</i>, never to change <i>how much</i>. Stated
+    /// as a sum rather than as two literals, so it keeps holding when the fixture changes.
+    /// </remarks>
+    [Fact]
+    public void TheAccountsAddUpToWhatTheOneLineHeld()
+    {
+        var garanti = Account(11, "Garanti TL", SettlementUnit.TRY, 13_242.59m);
+        var kuveyt = Account(12, "Kuveyt Turk POS", SettlementUnit.TRY, 4_000m);
+
+        var assets = AssetFold.Of(
+            null,
+            [Cash(SettlementUnit.TRY, 3_904.60m)],
+            [garanti.Account, kuveyt.Account],
+            [.. garanti.Balances, .. kuveyt.Balances],
+            [],
+            NoCoins,
+            [],
+            [],
+            0
+        );
+
+        Assert.Equal(17_242.59m, assets.Bank.Sum(r => r.Amount));
+
+        // And the drawers are untouched by any of it — the sum that must never be made.
+        Assert.Equal(3_904.60m, Assert.Single(assets.Vault.Cash).Amount);
+    }
+
+    /// <summary>
+    /// Two accounts in two currencies stay two rows, and are never added.
+    /// </summary>
+    /// <remarks>
+    /// The same rule the drawers' cash obeys: lira and dollars share no scale, so a total over both is
+    /// a number in no unit at all. Grouping by account rather than by currency does not soften it.
+    /// </remarks>
+    [Fact]
+    public void TwoCurrenciesStayTwoAccounts()
+    {
+        var lira = Account(11, "Garanti TL", SettlementUnit.TRY, 10_000m);
+        var dollars = Account(13, "Garanti USD", SettlementUnit.USD, 500m);
+
+        var assets = AssetFold.Of(
+            null,
+            [],
+            [lira.Account, dollars.Account],
+            [.. lira.Balances, .. dollars.Balances],
+            [],
+            NoCoins,
+            [],
+            [],
+            0
+        );
+
+        Assert.Equal(2, assets.Bank.Count);
+        Assert.Equal(10_000m, Assert.Single(assets.Bank, r => r.Currency == SettlementUnit.TRY).Amount);
+        Assert.Equal(500m, Assert.Single(assets.Bank, r => r.Currency == SettlementUnit.USD).Amount);
+    }
+}
