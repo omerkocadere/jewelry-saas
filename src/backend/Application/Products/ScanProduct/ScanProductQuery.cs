@@ -106,11 +106,15 @@ internal sealed class ScanProductQueryHandler(
             dto.AccessWarnings = GetOwnerWarnings(dto);
 
         // Fetched rather than fetched-and-stripped, unlike the enrichment above: this one costs a
-        // query, and an anonymous scan of a sold piece is the common case on this endpoint. The gate
-        // is narrower than ownership on purpose — a seller belongs to the tenant and still may not
-        // see what the shop made on the piece in their hand.
-        if (dto.State == ProductState.Sold && isOwner && currentUser.CanSeeEarnings)
-            dto.SaleOutcome = await context.SaleOutcomeAsync(dto.Id, cancellationToken);
+        // query, and an anonymous scan of a sold piece is the common case on this endpoint.
+        //
+        // Two gates in one call. Ownership decides whether the shop's own facts are answered at all —
+        // which fiş holds the piece is none of a stranger's business. Within the shop, the figures
+        // are narrower than ownership on purpose: a seller belongs to the tenant and still may not see
+        // what the shop made on the piece in their hand. They are told the document, and that is the
+        // half they need to hand it back.
+        if (isOwner)
+            await context.FillSaleAsync(dto, currentUser.CanSeeEarnings, cancellationToken);
 
         // Two gates, because there are two questions. Ownership decides what a stranger sees — the
         // barcode, the sale block, the name of whoever rang it up.

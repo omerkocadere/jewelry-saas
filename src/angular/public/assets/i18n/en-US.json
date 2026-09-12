@@ -1222,6 +1222,7 @@
   "productDetail.soldAt": "Sale Date",
   "productDetail.soldBadge": "SOLD",
   "productDetail.soldBy": "Sold By",
+  "productDetail.soldOnDocument": "Sold on document",
   "productDetail.soldPrice": "Sale Price",
   "productDetail.store": "Store",
   "productDetail.trashedBadge": "TRASHED",

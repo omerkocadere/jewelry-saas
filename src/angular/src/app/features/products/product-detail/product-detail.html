@@ -536,13 +536,40 @@
       </div>
     </div>
 
-    <!-- Sell / Make Available actions — admin only -->
+    <!-- Sell / hand-back actions. Every tenant role reaches these — `canMarkSold` narrows the
+         store-scoped roles to their own store and nothing further, which is the same line the
+         endpoint draws. -->
     @if (showMarkSoldFeatures() && (p.state === 'Active' || p.state === 'Sold')) {
       @if (p.state === 'Active') {
         <button pButton severity="success" (click)="confirmMarkAsSold()" class="shrink-0">
           <i class="pi pi-tag"></i>
           {{ t('productDetail.markAsSold') }}
         </button>
+      } @else if (p.soldOnDocument; as fis) {
+        <!-- The piece left on a fiş, so the fiş is what hands it back — reverting here would put it
+             on the shelf while the drawer went on holding the money. The road, not a disabled
+             button: the server refuses this anyway, and a seller who is only told "no" is left
+             holding the ring with nothing to do.
+
+             The document number is the link text, for the reason the sale card gives — it is what
+             the counter asks for by name. The eyebrow above it mirrors the price's own label, so the
+             pair reads as two facts side by side rather than as a button that lost its verb. A real
+             anchor: it is a destination, so it keeps middle-click and its context menu. -->
+        <div class="flex shrink-0 flex-col items-start gap-1.5">
+          <span class="text-sm font-medium tracking-widest text-muted-color uppercase">
+            {{ t('productDetail.soldOnDocument') }}
+          </span>
+          <a
+            pButton
+            outlined
+            severity="secondary"
+            [routerLink]="['/sales', fis.documentId]"
+            [attr.aria-label]="t('productDetail.openDocument') + ': ' + fis.documentNo"
+          >
+            <i class="pi pi-receipt" aria-hidden="true"></i>
+            <span class="tabular-nums">{{ fis.documentNo }}</span>
+          </a>
+        </div>
       } @else {
         <button pButton severity="warn" (click)="confirmMarkAsAvailable()" class="shrink-0">
           <i class="pi pi-replay"></i>

@@ -24,6 +24,7 @@
   "Product.Update.ImageDeletionPartialFailure": "Image deletion failed: {0} of {1} image(s) could not be deleted. Operation cancelled.",
   "Product.MarkAsSold.NotActive": "Product with ID {0} must be in Active state to be marked as sold.",
   "Product.MarkAsAvailable.NotSold": "Product with ID {0} must be in Sold state to be marked as available.",
+  "Product.MarkAsAvailable.HeldBySaleDocument": "This product went out on sale document {0} — cancel that document to return it to stock.",
   "Product.Scan.NotFound": "No product found for the scanned barcode.",
   "Product.Scan.RequiresAuthentication": "Authentication is required to scan custom barcodes.",
   "Product.Scan.RequiresTenantContext": "SuperAdmin must impersonate a tenant before scanning custom barcodes.",

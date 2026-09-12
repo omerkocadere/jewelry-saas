@@ -59,10 +59,26 @@ public class ProductDto : ProductBaseDto
     /// <remarks>
     /// <c>null</c> unless the piece is sold <b>and</b> the caller may see what the shop makes — the
     /// same boundary <see cref="ProfitMargin"/> sits behind, because a realised profit and a target
-    /// margin give away the same thing. Filled by the detail query only; the scan endpoint never
-    /// carries it.
+    /// margin give away the same thing. Filled by the detail and scan queries alike, through
+    /// <c>ProductSaleLookup.FillSaleAsync</c>.
     /// </remarks>
     public ProductSaleOutcomeDto? SaleOutcome { get; set; }
+
+    /// <summary>
+    /// The fiş this piece went out on, or <c>null</c> when it was sold loose.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Custody, and everyone in the shop may know it.</b> <see cref="SaleOutcome"/> is
+    /// withheld from anyone who may not see what the shop makes; this is not, because a document
+    /// number cannot be turned back into a cost. The distinction earns its keep at exactly one place:
+    /// the seller who may press "Müsait Yap" is precisely the one who has to be told that this piece
+    /// is not handed back that way — the fiş is. Folding this into <see cref="SaleOutcome"/> would
+    /// hide that from the only role that needs it.</para>
+    ///
+    /// <para><b>Tenant, not rank.</b> A stranger scanning the piece is told nothing: the document
+    /// belongs to somebody else's shop.</para>
+    /// </remarks>
+    public SaleDocumentRefDto? SoldOnDocument { get; set; }
 
     /// <summary>
     /// <c>true</c> when the authenticated caller's tenant matches the product's tenant.

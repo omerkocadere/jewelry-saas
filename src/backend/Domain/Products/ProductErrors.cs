@@ -146,6 +146,27 @@ public static class ProductErrors
             id
         );
 
+    /// <summary>
+    /// The piece went out on a fiş, so the fiş is what hands it back.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Conflict, not validation.</b> Nothing about the request is malformed — the piece is
+    /// sold and the caller is looking at it. What is wrong is the door: reverting here would put the
+    /// ring on the shelf while the document stayed completed, leaving the drawer holding money for
+    /// stock the shop is free to sell again. The same shape <c>SaleErrors.ProductNotSellable</c>
+    /// uses at the other end of the same journey.</para>
+    ///
+    /// <para>The fiş number rides along because a refusal without a next step leaves the seller
+    /// holding the piece with nothing to do — the lesson already written into
+    /// <c>Sale.Product.NotSellable.Sold</c>, which points the other way down this same road.</para>
+    /// </remarks>
+    public static Error HeldBySaleDocument(string documentNo) =>
+        Error.Conflict(
+            "Product.MarkAsAvailable.HeldBySaleDocument",
+            "Product went out on sale document {0}; cancel that document to return it to stock.",
+            documentNo
+        );
+
     public static Error BulkPermanentDeleteNotAllInTrash(IEnumerable<int> missingIds) =>
         Error.Validation(
             "Product.BulkPermanentDelete.NotAllInTrash",

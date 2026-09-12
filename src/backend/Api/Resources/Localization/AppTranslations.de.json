@@ -24,6 +24,7 @@
   "Product.Update.ImageDeletionPartialFailure": "{0} von {1} Bild(ern) konnten nicht gelöscht werden. Vorgang abgebrochen.",
   "Product.MarkAsSold.NotActive": "Produkt mit ID {0} muss den Status Aktiv haben, um als verkauft markiert zu werden.",
   "Product.MarkAsAvailable.NotSold": "Produkt mit ID {0} muss den Status Verkauft haben, um als verfügbar markiert zu werden.",
+  "Product.MarkAsAvailable.HeldBySaleDocument": "Dieses Produkt wurde mit Beleg {0} ausgegeben — stornieren Sie den Beleg, um es zurück in den Bestand zu nehmen.",
   "Product.Scan.NotFound": "Für den gescannten Barcode wurde kein Produkt gefunden.",
   "Product.Scan.RequiresAuthentication": "Zum Scannen benutzerdefinierter Barcodes ist eine Authentifizierung erforderlich.",
   "Product.Scan.RequiresTenantContext": "Der SuperAdmin muss einen Mandanten imitieren, bevor er benutzerdefinierte Barcodes scannt.",

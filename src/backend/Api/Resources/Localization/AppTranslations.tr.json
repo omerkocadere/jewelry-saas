@@ -24,6 +24,7 @@
   "Product.Update.ImageDeletionPartialFailure": "{1} resim(ler)den {0} tanesi silinemedi. İşlem iptal edildi.",
   "Product.MarkAsSold.NotActive": "{0} numaralı ürün satıldı olarak işaretlemek için Aktif durumda olmalıdır.",
   "Product.MarkAsAvailable.NotSold": "{0} numaralı ürün müsait olarak işaretlemek için Satıldı durumunda olmalıdır.",
+  "Product.MarkAsAvailable.HeldBySaleDocument": "Bu ürün {0} numaralı fişle çıktı — rafa geri almak için fişi iptal et.",
   "Product.Scan.NotFound": "Taranan barkod için ürün bulunamadı.",
   "Product.Scan.RequiresAuthentication": "Özel barkodları taramak için kimlik doğrulaması gereklidir.",
   "Product.Scan.RequiresTenantContext": "Özel barkodları taramadan önce SuperAdmin bir kiracıyı taklit etmelidir.",

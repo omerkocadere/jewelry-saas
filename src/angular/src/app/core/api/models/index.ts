@@ -258,6 +258,7 @@ export * from './reviewTransferRequestBody';
 export * from './reviewVaultTransferCommand';
 export * from './saleDocumentDto';
 export * from './saleDocumentListItemDto';
+export * from './saleDocumentRefDto';
 export * from './saleDocumentStatus';
 export * from './saleItemDto';
 export * from './saleItemInput';

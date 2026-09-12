@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import type { DisplayCurrency, ProductDto, ScanCodeType } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { PressToReveal } from '../shared/press-to-reveal';
@@ -97,6 +97,7 @@ type DetailItem =
     ChevronRight,
     ButtonModule,
     DrawerModule,
+    RouterLink,
     DrawerScrollBlocker,
     Tooltip,
     WhatsappButton,

@@ -80,8 +80,9 @@ keyed by `Error.Code`.
 - **`ProductImageVariant`** (`Small` `Medium` `Large` `Source`) is the single source of truth for S3 key
   suffixes via `Suffix()`. `TryParseServable()` **rejects `Source`** — the archival master is never served.
 - **The sale snapshot is denormalized on purpose** (`SoldPrice`, `SoldAt`, `SoldByUserId`,
-  `SoldByUserFullName`). Written by `MarkAsSoldCommand`, cleared by `MarkAsAvailableCommand`. A receipt
-  should not change when the account does.
+  `SoldByUserFullName`). Written by `MarkAsSoldCommand` or `CompleteSaleDocumentCommand`, and cleared
+  only by that sale's own undo — `MarkAsAvailableCommand` for a quick sale, cancelling the fiş for a
+  document. A receipt should not change when the account does.
 - **`HasDefaultValue(true)` on a `bool` makes `false` the sentinel**, so EF drops it from the INSERT
   and the row can never be created with the non-default value. Let the C# initializer carry the
   default instead.

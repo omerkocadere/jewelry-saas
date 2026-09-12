@@ -13,6 +13,7 @@ import type { PricingMode } from './pricingMode';
 import type { ProductImageDto } from './productImageDto';
 import type { ProductSaleOutcomeDto } from './productSaleOutcomeDto';
 import type { ProductState } from './productState';
+import type { SaleDocumentRefDto } from './saleDocumentRefDto';
 
 export interface ProductDto {
   /** @nullable */
@@ -23,6 +24,7 @@ export interface ProductDto {
   metalRateProvider?: string | null;
   images: ProductImageDto[];
   saleOutcome?: null | ProductSaleOutcomeDto;
+  soldOnDocument?: null | SaleDocumentRefDto;
   isOwner: boolean;
   accessWarnings: string[];
   id: number;

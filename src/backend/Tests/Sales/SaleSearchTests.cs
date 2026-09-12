@@ -72,6 +72,11 @@ public class SaleSearchTests(SqlServerFixture fixture)
         await db.SaleDocuments.ExecuteDeleteAsync();
         await db.Customers.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
+        // Before the stores, and not because this class seeds any: a neighbour on the same container
+        // does, and `Products` carries a real foreign key to `Stores`. Owning a table means owning
+        // what hangs off it — left out, this passed alone and failed the moment anything else in the
+        // collection put a product on a shelf.
+        await db.Products.ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
 
         // The tenant outlives the tables above it, and has to exist at all: `Stores` carries a real

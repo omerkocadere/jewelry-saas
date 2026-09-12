@@ -337,6 +337,12 @@ is a balance claiming metal that is not there.
 Products go back to `Active` and their `Sold*` fields clear — the mirror of step 2 above. Left out, the
 ring stays marked sold on a fiş that no longer exists.
 
+**Cancelling is the only way a fiş's piece returns to the shelf.** `MarkAsAvailableCommand` — the
+product screen's "Müsait Yap" — refuses a product carried by a completed document and names it
+(`Product.MarkAsAvailable.HeldBySaleDocument`); it writes the product row and nothing else, so
+reverting there would shelve the ring while the drawer went on holding the money. Which document holds
+a piece is asked in one place, `ProductSaleLookup`, and a cancelled one holds nothing.
+
 ---
 
 ## What a fiş earned
