@@ -13,8 +13,8 @@ public static class ObservabilityExtensions
     /// <summary>
     /// Registers Serilog request logging. The per-request level is chosen by
     /// <see cref="ResolveRequestLogLevel"/>: 5xx / exceptions → <see cref="LogEventLevel.Error"/>;
-    /// health probes and SSE streams → <see cref="LogEventLevel.Debug"/>; everything else →
-    /// <see cref="LogEventLevel.Information"/>.
+    /// 429 → <see cref="LogEventLevel.Warning"/>; health probes and SSE streams →
+    /// <see cref="LogEventLevel.Debug"/>; everything else → <see cref="LogEventLevel.Information"/>.
     /// <para>Must be placed <b>early</b> in the pipeline to capture the full request/response cycle.</para>
     /// </summary>
     public static WebApplication UseObservabilityRequestLogging(this WebApplication app)
@@ -25,9 +25,9 @@ public static class ObservabilityExtensions
 
     /// <summary>
     /// Chooses the Serilog level for a completed request. Priority order is deliberate: failures
-    /// always win, then expected noise (health probes, long-lived SSE streams) is demoted to
-    /// <see cref="LogEventLevel.Debug"/> to keep the <see cref="LogEventLevel.Information"/> stream
-    /// signal-rich; everything else stays Information.
+    /// always win, then rate-limit rejections, then expected noise (health probes, long-lived SSE
+    /// streams) is demoted to <see cref="LogEventLevel.Debug"/> to keep the
+    /// <see cref="LogEventLevel.Information"/> stream signal-rich; everything else stays Information.
     /// </summary>
     /// <param name="elapsedMs">Request duration in ms, supplied by Serilog — not used here.</param>
     private static LogEventLevel ResolveRequestLogLevel(HttpContext httpContext, double elapsedMs, Exception? ex)
@@ -36,6 +36,13 @@ public static class ObservabilityExtensions
         // is always worth seeing.
         if (ex is not null || httpContext.Response.StatusCode >= 500)
             return LogEventLevel.Error;
+
+        // A 429 is a signal, not traffic: someone is hammering an endpoint (brute force, enumeration,
+        // a runaway script) or a limit is sized below real use. This completion event is the only
+        // record of the rejection — OnRejected adds ClientIp to it — so it has to be visible. It stays
+        // one event per request: an attack makes the log louder, not longer.
+        if (httpContext.Response.StatusCode == StatusCodes.Status429TooManyRequests)
+            return LogEventLevel.Warning;
 
         // Expected, high-volume / long-lived traffic — demoted to Debug so it doesn't drown out real
         // requests at Information:
@@ -68,7 +75,8 @@ public static class ObservabilityExtensions
     /// with authenticated user identity: <c>UserId</c>, <c>TenantId</c>, and <c>UserName</c>.
     /// When impersonation is active, <c>ImpersonatorId</c> is added to the per-request completion
     /// event via <c>IDiagnosticContext</c> (visible in Serilog's request summary log).
-    /// <para>Must be registered <b>after</b> <c>UseAuthentication()</c> so that claims are available.</para>
+    /// <para>Must be registered <b>after</b> <c>UseAuthentication()</c> so that claims are available, and
+    /// <b>before</b> <c>UseRateLimiter()</c> so a rejected request still logs who sent it.</para>
     /// </summary>
     public static WebApplication UseIdentityEnrichment(this WebApplication app)
     {

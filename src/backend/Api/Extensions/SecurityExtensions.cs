@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
 using KuyumSmart.Infrastructure.Authentication;
+using IDiagnosticContext = Serilog.IDiagnosticContext;
 
 namespace KuyumSmart.Api.Extensions;
 
@@ -140,10 +141,18 @@ public static class SecurityExtensions
 
             // Write a localized ProblemDetails body (instead of an empty 429) through the app's shared
             // IProblemDetailsService, so a rejected request looks like every other error response — same
-            // shape, the "code" extension, plus traceId. Serves both the login and register limiters.
+            // shape, the "code" extension, plus traceId. Serves every limiter, the global one included.
             options.OnRejected = async (context, _) =>
             {
                 var httpContext = context.HttpContext;
+
+                // The request's own completion log is the violation record: request logging raises a 429
+                // to Warning and identity enrichment has already stamped the caller, so the one thing
+                // missing is the address the per-IP limiters count by.
+                httpContext
+                    .RequestServices.GetRequiredService<IDiagnosticContext>()
+                    .Set("ClientIp", ClientIpKey(httpContext));
+
                 if (httpContext.Response.HasStarted)
                     return;
 
@@ -183,36 +192,6 @@ public static class SecurityExtensions
         });
 
         return services;
-    }
-
-    /// <summary>
-    /// Applies the security middleware: cookie authentication followed by rate limiting.
-    /// </summary>
-    /// <remarks>
-    /// Authentication runs <b>first</b> so the rate limiter can partition authenticated traffic by
-    /// user identity (the global limiter buckets per user; the AI-generation policy per tenant).
-    /// This does not weaken brute-force protection — the costly Identity work (password verify,
-    /// lockout, DB) lives in the login <i>handler</i>, which still runs behind the limiter, and
-    /// authenticating an anonymous login POST is cheap (no cookie to validate).
-    /// <para>
-    /// HSTS is <b>not</b> applied here on purpose. Call <c>app.UseHsts()</c> at the very
-    /// start of the pipeline (right after exception handling) so every response — including
-    /// static files — carries the <c>Strict-Transport-Security</c> header.
-    /// </para>
-    /// <para>
-    /// The caller must call <c>app.UseAuthorization()</c> after subscription policy
-    /// enforcement, so authorization runs with full identity and business-rule context.
-    /// </para>
-    /// </remarks>
-    public static WebApplication UseSecurity(this WebApplication app)
-    {
-        // Authentication first: populates HttpContext.User so the rate limiter (next) can
-        // partition by user/tenant claims for authenticated requests.
-        app.UseAuthentication();
-
-        app.UseRateLimiter();
-
-        return app;
     }
 
     /// <summary>

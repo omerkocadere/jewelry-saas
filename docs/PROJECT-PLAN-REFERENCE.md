@@ -205,7 +205,9 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 ### Rate limiting
 
 Global 300 req/min sliding window on every endpoint (per user, else per IP). Named policies chain on top —
-both must pass. Excess fails fast with **429** + localized `ProblemDetails`; no queuing anywhere.
+both must pass. Excess fails fast with **429** + localized `ProblemDetails`; no queuing anywhere. The
+rejected request's completion log is raised to **Warning** and carries `ClientIp` plus, when signed in,
+`UserId` / `TenantId` — one event per request, so an attack makes the log louder, not longer.
 
 | Policy                          | Limit / key           |
 | ------------------------------- | --------------------- |
@@ -369,8 +371,8 @@ call `.IgnoreQueryFilters()` or return nothing.** Live ones: `BusinessMetricsSer
 Commands, the verification bar, migrations, secrets and the prod topology are in `.claude/CLAUDE.md` —
 not repeated here.
 
-Request pipeline: HTTPS redirect → CORS → static files → authentication → rate limiter → subscription
-middleware → authorization → endpoints → fallback `index.html`. Angular builds into
+Request pipeline: HTTPS redirect → CORS → static files → authentication → identity log enrichment →
+rate limiter → subscription middleware → authorization → endpoints → fallback `index.html`. Angular builds into
 `src/backend/Api/wwwroot`.
 
 ## Subscriptions & AI Studio
