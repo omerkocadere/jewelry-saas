@@ -138,9 +138,13 @@ beyond the baseline.
 - `SensitiveEmail` rides the whole Identity group (`MapIdentityApi` is one builder) but throttles only the
   email-sending paths — everything else gets a no-op limiter, so a shared office IP can't lock users out of
   account management.
-- Rejections return 429 with a localized `ProblemDetails`, and the request's completion log is raised to
-  **Warning**. Every completion log carries `ClientIp`; a 429's also names the signed-in caller, which is why
-  `UseIdentityEnrichment()` sits between authentication and the rate limiter.
+- **"Client IP" is `ClientAddressExtensions`** on `HttpContext`: limiters key on `GetClientNetwork()` — an IPv4
+  address, or an IPv6 **/64**, since one subscriber holds a whole /64 — and logs name `GetClientIp()`. Never read
+  `RemoteIpAddress` directly.
+- Rejections return 429 with a localized `ProblemDetails`, and the completion log is raised to **Warning**.
+  `ClientIp` goes on a **refused (4xx)** request's completion log only — never a success, so a customer opening a
+  QR page leaves no address in Grafana. `UseIdentityEnrichment()` sits between authentication and the rate limiter
+  so a rejected signed-in request still carries `UserId` / `TenantId`.
 
 > **`[FromForm]` endpoints must always call `.DisableAntiforgery()`** — otherwise the app throws at
 > startup, since KuyumSmart deliberately omits `UseAntiforgery()` (CSRF is handled by `SameSite=Lax`

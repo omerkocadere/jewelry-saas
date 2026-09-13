@@ -1,4 +1,5 @@
 using KuyumSmart.Api.Middleware;
+using KuyumSmart.Infrastructure.Authentication;
 using Serilog;
 using Serilog.Events;
 
@@ -15,9 +16,7 @@ public static class ObservabilityExtensions
     /// <see cref="ResolveRequestLogLevel"/>: 5xx / exceptions → <see cref="LogEventLevel.Error"/>;
     /// 429 → <see cref="LogEventLevel.Warning"/>; health probes and SSE streams →
     /// <see cref="LogEventLevel.Debug"/>; everything else → <see cref="LogEventLevel.Information"/>.
-    /// <para>Every completion event carries <c>ClientIp</c> — the address resolved by <c>UseProxyHeaders</c>, which
-    /// the per-IP rate limiters count by — so anonymous abuse (failed logins, rejected device keys, a scan walk, a 429)
-    /// names its source whether or not a limiter trips.</para>
+    /// <para>A refused request's completion event carries <c>ClientIp</c> — see <see cref="EnrichRequestLog"/>.</para>
     /// <para>Must be placed <b>early</b> in the pipeline to capture the full request/response cycle.</para>
     /// </summary>
     public static WebApplication UseObservabilityRequestLogging(this WebApplication app)
@@ -25,10 +24,22 @@ public static class ObservabilityExtensions
         app.UseSerilogRequestLogging(options =>
         {
             options.GetLevel = ResolveRequestLogLevel;
-            options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
-                diagnosticContext.Set("ClientIp", httpContext.Connection.RemoteIpAddress?.ToString());
+            options.EnrichDiagnosticContext = EnrichRequestLog;
         });
         return app;
+    }
+
+    /// <summary>
+    /// Names the caller's address on a request the app refused (4xx): a failed login, a rejected device key, a scan
+    /// walk's 404s, a 429 — anonymous abuse, whose address is the only identity it has, whether or not a limiter
+    /// trips. A request that succeeded logs no address. Anonymous traffic is mostly a jeweler's own customers opening a
+    /// product's QR page, and a signed-in caller is already named by <c>UserId</c>; neither needs a trail of addresses
+    /// in an external log store. A 5xx is the app's failure, not the caller's.
+    /// </summary>
+    private static void EnrichRequestLog(IDiagnosticContext diagnosticContext, HttpContext httpContext)
+    {
+        if (httpContext.Response.StatusCode is >= 400 and < 500)
+            diagnosticContext.Set("ClientIp", httpContext.GetClientIp());
     }
 
     /// <summary>
@@ -46,8 +57,9 @@ public static class ObservabilityExtensions
             return LogEventLevel.Error;
 
         // A 429 is a signal, not traffic: someone is hammering an endpoint (brute force, enumeration,
-        // a runaway script) or a limit is sized below real use. The Microsoft.AspNetCore.RateLimiting
-        // meter counts rejections per policy; this event is what names the caller, so it has to be
+        // a runaway script) or a limit is sized below real use. Where OTLP export is configured the
+        // Microsoft.AspNetCore.RateLimiting meter counts rejections per policy; without it this event
+        // is the only record, and either way it is the one that names the caller — so it has to be
         // visible. It stays one event per request: an attack makes the log louder, not longer.
         if (httpContext.Response.StatusCode == StatusCodes.Status429TooManyRequests)
             return LogEventLevel.Warning;

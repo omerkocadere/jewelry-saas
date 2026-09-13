@@ -42,27 +42,36 @@ public static class RateLimitingExtensions
     private static void ConfigureLimiters(RateLimiterOptions options, RateLimitingOptions limits)
     {
         // Runs first on every endpoint; a named policy chains on top and both must admit the request. Signed-in traffic
-        // is bucketed per user, anonymous traffic per client IP. Static SPA assets never reach here (UseStaticFiles
-        // short-circuits earlier), and an SSE stream takes a single permit when it opens, so open streams don't drain
-        // the budget.
+        // is bucketed per user, anonymous traffic per client network (an IPv4 address, or an IPv6 /64). Static SPA
+        // assets never reach here (UseStaticFiles short-circuits earlier), and an SSE stream takes a single permit when
+        // it opens, so open streams don't drain the budget.
         options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
             TokenBucket(
-                context.User.GetUserId() is int userId ? $"user:{userId}" : $"ip:{ClientIp(context)}",
+                context.User.GetUserId() is int userId ? $"user:{userId}" : $"ip:{context.GetClientNetwork()}",
                 limits.Global
             )
         );
 
-        options.AddPolicy(RateLimitPolicies.Login, context => TokenBucket(ClientIp(context), limits.Login));
-        options.AddPolicy(RateLimitPolicies.Register, context => TokenBucket(ClientIp(context), limits.Register));
-        options.AddPolicy(RateLimitPolicies.PublicScan, context => TokenBucket(ClientIp(context), limits.PublicScan));
-        options.AddPolicy(RateLimitPolicies.PublicImage, context => TokenBucket(ClientIp(context), limits.PublicImage));
+        options.AddPolicy(RateLimitPolicies.Login, context => TokenBucket(context.GetClientNetwork(), limits.Login));
+        options.AddPolicy(
+            RateLimitPolicies.Register,
+            context => TokenBucket(context.GetClientNetwork(), limits.Register)
+        );
+        options.AddPolicy(
+            RateLimitPolicies.PublicScan,
+            context => TokenBucket(context.GetClientNetwork(), limits.PublicScan)
+        );
+        options.AddPolicy(
+            RateLimitPolicies.PublicImage,
+            context => TokenBucket(context.GetClientNetwork(), limits.PublicImage)
+        );
 
         // Per tenant, the billing unit — the CanManageStore endpoints carrying this policy always have a tenant_id claim.
         options.AddPolicy(
             RateLimitPolicies.AiGeneration,
             context =>
                 TokenBucket(
-                    context.User.GetTenantId() is int tenantId ? $"tenant:{tenantId}" : ClientIp(context),
+                    context.User.GetTenantId() is int tenantId ? $"tenant:{tenantId}" : context.GetClientNetwork(),
                     limits.AiGeneration
                 )
         );
@@ -74,7 +83,7 @@ public static class RateLimitingExtensions
             RateLimitPolicies.SensitiveEmail,
             context =>
                 IsEmailSendingIdentityPath(context.Request.Path.Value)
-                    ? TokenBucket(ClientIp(context), limits.SensitiveEmail)
+                    ? TokenBucket(context.GetClientNetwork(), limits.SensitiveEmail)
                     : RateLimitPartition.GetNoLimiter<string>("identity-unthrottled")
         );
 
@@ -134,10 +143,6 @@ public static class RateLimitingExtensions
                 QueueLimit = 0,
             }
         );
-
-    /// <summary>Partition key for per-IP limiters: the real client IP (resolved upstream by UseProxyHeaders), falling
-    /// back to a shared "unknown" bucket when it can't be determined.</summary>
-    private static string ClientIp(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
     /// <summary>True for the two email-sending Identity endpoints that the sensitive-email limiter throttles.</summary>
     private static bool IsEmailSendingIdentityPath(string? path) =>

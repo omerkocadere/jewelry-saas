@@ -204,11 +204,13 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 
 ### Rate limiting
 
-Global budget of 300 req/min on every endpoint (per user, else per IP). Named policies
-(`RateLimitPolicies.*`) chain on top — both must pass. Excess fails fast with **429** + localized
-`ProblemDetails`; no queuing anywhere. Every request's completion log carries `ClientIp` plus, when signed
-in, `UserId` / `TenantId`; a rejected one is raised to **Warning** — one event per request, so an attack makes
-the log louder, not longer. The `Microsoft.AspNetCore.RateLimiting` meter counts the rejections per policy.
+Global budget of 300 req/min on every endpoint (per user, else per client network: an IPv4 address or an
+IPv6 /64 — one subscriber holds a whole /64). Named policies (`RateLimitPolicies.*`) chain on top — both
+must pass. Excess fails fast with **429** + localized `ProblemDetails`; no queuing anywhere. A signed-in
+request's completion log carries `UserId` / `TenantId`; a refused (4xx) one also carries `ClientIp`, a
+successful one no address at all. A 429 is raised to **Warning** — one event per request, so an attack makes
+the log louder, not longer. Where OTLP export is configured, the `Microsoft.AspNetCore.RateLimiting` meter
+counts rejections per policy.
 
 | `RateLimitPolicies.` | Default / key         |
 | -------------------- | --------------------- |
@@ -378,9 +380,8 @@ call `.IgnoreQueryFilters()` or return nothing.** Live ones: `BusinessMetricsSer
 Commands, the verification bar, migrations, secrets and the prod topology are in `.claude/CLAUDE.md` —
 not repeated here.
 
-Request pipeline: HTTPS redirect → static files → CORS → authentication → identity log enrichment →
-rate limiter → subscription middleware → authorization → endpoints → fallback `index.html`. Angular builds into
-`src/backend/Api/wwwroot`.
+The request pipeline's order, and why each step sits where it does, is in `src/backend/Api/Program.cs`.
+Angular builds into `src/backend/Api/wwwroot`.
 
 ## Subscriptions & AI Studio
 
