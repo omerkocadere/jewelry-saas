@@ -194,9 +194,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("Angle")
-                        .HasColumnType("int");
-
                     b.Property<string>("AssetKey")
                         .IsRequired()
                         .HasMaxLength(512)
@@ -508,9 +505,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("Angle")
-                        .HasColumnType("int");
 
                     b.Property<string>("AssetKey")
                         .IsRequired()

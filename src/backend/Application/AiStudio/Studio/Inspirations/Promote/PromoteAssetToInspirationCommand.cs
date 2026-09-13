@@ -57,7 +57,6 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
                 a.Channel,
                 a.Tier,
                 a.JewelryType,
-                a.Angle,
                 a.CreativeDirectionKey,
                 // The product photograph this variation was rendered from, read through the owning job exactly as
                 // the library's own tile does. Null for a job that carried no source key.
@@ -130,7 +129,6 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
                         Channel = source.Channel,
                         Tier = source.Tier,
                         JewelryType = source.JewelryType,
-                        Angle = source.Angle,
                         // Both null by design — promotion is one click now, and the curation screen is where a
                         // caption gets written, with the tile in front of the curator.
                         Title = null,

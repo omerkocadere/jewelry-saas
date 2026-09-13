@@ -23,7 +23,7 @@ public sealed class AiStudioInspirationConfiguration : IEntityTypeConfiguration<
         builder.Property(i => i.Note).HasMaxLength(512);
 
         // RecipeJson stays nvarchar(max) by convention (same as AiStudioAsset.RecipeJson) — the composer bounds
-        // the content. Channel/Tier/JewelryType/Angle/Seed/UseCount/IsActive map by EF convention.
+        // the content. Channel/Tier/JewelryType/Seed/UseCount/IsActive map by EF convention.
         //
         // SourceTenantId and SourceAssetId are deliberately plain scalars with NO foreign key. An FK on
         // SourceTenantId would make deleting a tenant either cascade the platform gallery away or block the

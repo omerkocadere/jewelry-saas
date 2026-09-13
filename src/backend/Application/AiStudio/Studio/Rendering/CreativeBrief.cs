@@ -7,14 +7,14 @@ namespace KuyumSmart.Application.AiStudio.Studio.Rendering;
 /// Everything the composer needs to build a variation set (spec §5, Motor v2): the chosen
 /// <see cref="DirectionBrief"/>, plus channel/type/user-direction, and the planner's per-variation
 /// <see cref="CreativeScenePlan"/>s — the creative layer the composer turns into concrete prompts. The composer
-/// itself owns only the deterministic layer (identity, angle, grounding, final prompt assembly).
+/// itself owns only the deterministic layer (identity, viewpoint, grounding, final prompt assembly).
 /// </summary>
 /// <param name="JobId">Seeds per-variation seeds so two jobs differ.</param>
 /// <param name="Direction">The chosen direction's world sentence, avoid clause and surface mode.</param>
 /// <param name="Plans">One creative plan per variation, in order, produced by <see cref="ICreativeSetPlanner"/>
 /// (or its fallback). The composer consumes <c>Plans[i]</c> for variation <c>i</c> — it never invents its own.</param>
-/// <param name="Reproduce">"Generate in this style": pins the source recipe's plan + angle instead of assigning
-/// fresh. The source recipe's user direction is a FALLBACK, not pinned — the new job's own
+/// <param name="Reproduce">"Generate in this style": pins the source recipe's plan instead of the fresh one.
+/// The source recipe's user direction is a FALLBACK, not pinned — the new job's own
 /// <see cref="UserDirection"/> wins when supplied, and only falls back to the source's when the new job
 /// supplies none. Null for a normal render.</param>
 /// <param name="HasSceneReference">True when the render call will carry the reference render itself as a SECOND

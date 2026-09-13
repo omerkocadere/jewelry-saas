@@ -66,11 +66,6 @@ public sealed class AiStudioAsset : FullAuditableEntity<int>, ITenantEntity
     /// consumers read the asset's own row instead of joining back to <c>AiStudioJob</c>.</summary>
     public JewelryType JewelryType { get; set; }
 
-    /// <summary>Angle-freedom budget this variation was rendered under (SourceClose anchor vs Subtle re-angle).
-    /// Denormalized from the recipe like <see cref="CreativeDirectionKey"/>/<see cref="Channel"/>/<see cref="Tier"/>
-    /// — internal provenance/analytics only, never surfaced to any DTO or UI.</summary>
-    public AngleFreedom Angle { get; set; }
-
     /// <summary>When this variation re-used another asset's recipe ("generate in the style of that image"),
     /// the source asset id. Null for normal generations.</summary>
     public int? SourceRecipeAssetId { get; set; }

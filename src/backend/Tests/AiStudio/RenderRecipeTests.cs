@@ -1,5 +1,4 @@
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
-using KuyumSmart.Domain.AiStudio.Studio;
 
 namespace KuyumSmart.Tests.AiStudio;
 
@@ -11,13 +10,28 @@ public class RenderRecipeTests
     [Fact]
     public void ToJson_FromJson_RoundTrips()
     {
-        var recipe = new RenderRecipe("dark-luxury", Plan, AngleFreedom.Subtle, "snowy backdrop");
+        var recipe = new RenderRecipe("dark-luxury", Plan, "snowy backdrop");
         var back = RenderRecipe.FromJson(recipe.ToJson());
         Assert.NotNull(back);
         Assert.Equal("dark-luxury", back.DirectionKey);
         Assert.Equal(Plan, back.Plan);
-        Assert.Equal(AngleFreedom.Subtle, back.Angle);
         Assert.Equal("snowy backdrop", back.UserDirection);
+    }
+
+    [Fact]
+    public void FromJson_ReadsARecipeStoredWithTheRetiredAngleField()
+    {
+        // Every recipe written before the per-variation angle budget was retired carries an "angle" member.
+        // Those rows still power "generate in this style", so the extra member must be skipped, not fatal.
+        var stored = """
+            {"directionKey":"marble-stone","plan":{"concept":"minimal luxury slab","surface":"polished white marble slab","composition":"centered","lighting":"soft wrap key","colorRelation":"muted neutrals","propApproach":"no props"},"angle":1,"userDirection":null}
+            """;
+
+        var recipe = RenderRecipe.FromJson(stored);
+
+        Assert.NotNull(recipe);
+        Assert.Equal("marble-stone", recipe.DirectionKey);
+        Assert.Equal("no props", recipe.Plan.PropApproach);
     }
 
     [Theory]

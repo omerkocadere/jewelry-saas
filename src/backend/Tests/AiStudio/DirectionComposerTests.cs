@@ -13,14 +13,14 @@ namespace KuyumSmart.Tests.AiStudio;
 /// and not the creative one, that reproduce pins what it promises.
 ///
 /// It CANNOT check that the wording is any good — that only a rendered image answers. So these tests never
-/// assert on prose the composer authored. <c>Assert.Contains("fully styled campaign shot")</c> only asks
+/// assert on prose because we like how it reads. <c>Assert.Contains("fully styled campaign shot")</c> only asks
 /// whether a constant we wrote is inside a string we built from it: always true, no information, and it
 /// quietly defends whatever phrasing happens to be there. Three such assertions guarded actively harmful
 /// wording for a whole day while the suite stayed green.
 ///
-/// The line: assert DOMAIN facts — a plan field, the jeweler's own text, an enum, a rendering order like a
-/// contact shadow, the absence of wording we measured against real renders and found harmful. Never assert a
-/// sentence because we like how it reads.
+/// The line: assert DOMAIN facts — a plan field, the jeweler's own text, an enum, a rendering order such as a
+/// contact shadow, the piece's real-world size or the removal of the capture staging, and the absence of wording
+/// we measured against real renders and found harmful.
 /// </summary>
 public class DirectionComposerTests
 {
@@ -73,7 +73,7 @@ public class DirectionComposerTests
 
     /// <summary>That plan as a whole recipe, for tests that only need "this is a reproduce" and have no opinion
     /// about the user direction.</summary>
-    private static readonly RenderRecipe Pinned = new("dark-luxury", PinnedPlan, AngleFreedom.Subtle, null);
+    private static readonly RenderRecipe Pinned = new("dark-luxury", PinnedPlan, null);
 
     /// <summary>Wording measured against real renders and found harmful. A regression guard, nothing more: it
     /// says only that we never return to phrasing we proved bad, never that the current phrasing is good.
@@ -81,11 +81,16 @@ public class DirectionComposerTests
     ///   <item><c>restrained styling</c> — read as "strip the scene bare"; the planner's props stopped rendering.</item>
     ///   <item><c>of the frame's long edge</c> — subject size as a fraction; three rounds came back at ~50% regardless.</item>
     ///   <item><c>Avoid </c> — a bare negative noun-list. The model has no negative vector, so it reads the nouns.</item>
-    ///   <item><c>softbox</c> — a code constant naming the KEY LIGHT, one sentence after the plan's own
-    ///     <c>lighting</c> axis. It overruled an axis the planner must diverge on, so every render got the same
-    ///     flat key: of five plans on one necklace, the only one whose gold read as metal was the lone
-    ///     "directional" plan, and it won against this clause. Craft stays code-owned; light shape is the
-    ///     plan's.</item>
+    ///   <item><c>softbox</c> — a code constant naming the KEY LIGHT beside the plan's own <c>lighting</c> axis; it
+    ///     overruled an axis the planner must diverge on, so every render got the same flat key.</item>
+    ///   <item><c>restage</c> — an order to re-render the subject: the halo ring came back as a stock catalogue ring
+    ///     with idealised stones (assets 477/478).</item>
+    ///   <item><c>compose the frame fresh</c> — a second owner for the camera, placed last: it overrode the
+    ///     "keep the viewpoint" sentence and the ring turned to a front view (asset 477).</item>
+    ///   <item><c>planned props belong in frame</c> — ordered props into every scene, beside plans that said
+    ///     "no props".</item>
+    ///   <item><c>no environmental reflections</c> — with no contact shadow as well, a piece on white read as a 3D
+    ///     render (assets 477/478).</item>
     /// </list></summary>
     private static readonly string[] MeasuredHarmful =
     [
@@ -93,6 +98,10 @@ public class DirectionComposerTests
         "of the frame's long edge",
         "Avoid ",
         "softbox",
+        "restage",
+        "compose the frame fresh",
+        "planned props belong in frame",
+        "no environmental reflections",
     ];
 
     private static CreativeBrief Brief(
@@ -106,9 +115,8 @@ public class DirectionComposerTests
     ) =>
         new(
             JobId: 42,
-            // Through the shared factory, not a second inline DirectionBrief: that is the churn AiStudioTestData
-            // exists to stop — adding SubjectScale otherwise meant the same edit in both places, and a future
-            // axis added to only one would leave these tests silently exercising its default.
+            // Through the shared factory, not a second inline DirectionBrief, so a new direction axis lands in one
+            // place and these tests can never silently exercise its default.
             Direction: AiStudioTestData.Direction(surface, scale),
             Channel: AiStudioChannel.Square,
             VariationCount: count,
@@ -151,8 +159,7 @@ public class DirectionComposerTests
         Assert.Contains(AiStudioTestData.Direction().Sentence, prompt);
 
         // Google's guide opens on this: "a simple list of keywords won't cut it; you need to describe the scene
-        // narratively." The six axes used to ship as "Scene: X. Composition: Y. Lighting: Z." — the named
-        // anti-pattern. This guards the grammar the values arrive in, not the sentence around them.
+        // narratively." This guards the grammar the values arrive in, not the sentence around them.
         foreach (var label in new[] { "Scene:", "Composition:", "Lighting:", "Colour:", "Props:" })
             Assert.DoesNotContain(label, prompt);
     }
@@ -170,20 +177,40 @@ public class DirectionComposerTests
             Assert.Contains("snowy backdrop", v.Prompt);
     }
 
-    // ── Code-owned enums must actually select different clauses ──────────────────────────────────────────
+    [Fact]
+    public void Compose_VariationsDifferOnlyByTheirPlans_CodeAddsNoPerVariationVariable()
+    {
+        // The viewpoint used to alternate across a set (every second variation was allowed to re-angle), so two
+        // variations of one plan could still disagree about the camera. Everything code-owned is now a per-SET
+        // fact: given four identical plans, the four prompts must be identical.
+        var samePlan = Enumerable.Repeat(DefaultPlans[0], 4).ToArray();
+
+        Assert.Single(_composer.Compose(Brief(4, plans: samePlan)).Select(v => v.Prompt).Distinct());
+        Assert.Equal(4, _composer.Compose(Brief(4)).Select(v => v.Prompt).Distinct().Count());
+    }
+
+    // ── Code-owned orders ────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Compose_AlternatesAngleAcrossTheSet_AnchorFirst_AndPersistsIt()
+    public void Compose_BothOpeners_DescribeThePiece_AndRemoveWhatItWasPhotographedWith()
     {
-        // AngleBudget is anchor-first alternation, and the value is denormalized onto AiStudioAsset from
-        // RenderVariation.Angle — so the stored provenance matches the angle the prompt actually rendered under.
-        var set = _composer.Compose(Brief(4));
+        // The jeweler's photo shows the piece in a stand, on a bust or in a hand, and both models carried that
+        // staging into the render — a beige floor under a white packshot, the stand remade as a cushion in a
+        // marble scene. The removal order must reach the model whether or not a set reference rides along, and
+        // the detected type and colour must describe what is being kept.
+        var single = _composer.Compose(Brief(JewelryType.Ring, MetalColour.YellowGold))[0].Prompt;
+        var reference = _composer.Compose(
+            Brief(1, reproduce: Pinned, metalColour: MetalColour.YellowGold) with
+            {
+                HasSceneReference = true,
+            }
+        )[0].Prompt;
 
-        Assert.Equal(
-            [AngleFreedom.SourceClose, AngleFreedom.Subtle, AngleFreedom.SourceClose, AngleFreedom.Subtle],
-            set.Select(v => v.Angle)
-        );
-        Assert.Equal(4, set.Select(v => v.Prompt).Distinct().Count());
+        foreach (var prompt in new[] { single, reference })
+        {
+            Assert.Contains("yellow-gold ring", prompt);
+            Assert.Contains("displayed on or held by", prompt);
+        }
     }
 
     [Fact]
@@ -198,16 +225,24 @@ public class DirectionComposerTests
     }
 
     [Fact]
-    public void Compose_SeamlessDirection_NeverOrdersAContactShadow_TheGroundedOneAlwaysDoes()
+    public void Compose_OnlyGroundedPlacement_OrdersContactWithASceneSurface()
     {
-        // The bug this fixes: a hardcoded contact shadow was appended to EVERY prompt, so white-packshot's own
-        // prompt ordered the shadow its avoid list forbade. A contact shadow is a physical rendering order, not
-        // authored prose — asserting it is asserting a domain fact.
-        Assert.Contains("contact shadow", _composer.Compose(Brief(1))[0].Prompt);
+        // A grounded scene puts the piece in contact with what it rests on; a seamless packshot has no scene
+        // surface to meet, only the white background and a faint shadow beneath the piece.
+        Assert.Contains("contact shadow where they meet", _composer.Compose(Brief(1))[0].Prompt);
         Assert.DoesNotContain(
             "contact shadow where they meet",
             _composer.Compose(Brief(1, surface: SurfaceMode.Seamless))[0].Prompt
         );
+    }
+
+    [Fact]
+    public void Compose_EveryPlacementMode_OrdersThePiecesRealWorldSize()
+    {
+        // Scale is the most frequent jewelry-render failure, and a ring sized to the prop beside it reads as a
+        // toy. No mode may drop the order.
+        foreach (var mode in new[] { SurfaceMode.Grounded, SurfaceMode.Seamless, SurfaceMode.ConceptLed })
+            Assert.Contains("true real-world size", _composer.Compose(Brief(1, surface: mode))[0].Prompt);
     }
 
     [Fact]
@@ -253,11 +288,14 @@ public class DirectionComposerTests
     [Fact]
     public void Compose_NeverReturnsToWordingMeasuredHarmful()
     {
-        foreach (var v in _composer.Compose(Brief(4)))
-        {
-            foreach (var phrase in MeasuredHarmful)
-                Assert.DoesNotContain(phrase, v.Prompt);
-        }
+        var prompts = new[] { SurfaceMode.Grounded, SurfaceMode.Seamless, SurfaceMode.ConceptLed }
+            .SelectMany(mode => _composer.Compose(Brief(4, surface: mode)))
+            .Concat(_composer.Compose(Brief(4, reproduce: Pinned) with { HasSceneReference = true }))
+            .Select(v => v.Prompt);
+
+        foreach (var prompt in prompts)
+        foreach (var phrase in MeasuredHarmful)
+            Assert.DoesNotContain(phrase, prompt, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -277,16 +315,14 @@ public class DirectionComposerTests
     // ── Reproduce pins what it promises ──────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Compose_Reproduce_PinsThePlanAndAngle_AndLetsTheNewJobsOwnDirectionWin()
+    public void Compose_Reproduce_PinsThePlan_AndLetsTheNewJobsOwnDirectionWin()
     {
-        var pinned = new RenderRecipe("dark-luxury", PinnedPlan, AngleFreedom.Subtle, "gold ribbon");
+        var pinned = new RenderRecipe("dark-luxury", PinnedPlan, "gold ribbon");
 
         foreach (var v in _composer.Compose(Brief(3, user: "add a soft ribbon accent", reproduce: pinned)))
         {
             var recipe = RenderRecipe.FromJson(v.RecipeJson)!;
             Assert.Equal(PinnedPlan, recipe.Plan);
-            Assert.Equal(AngleFreedom.Subtle, recipe.Angle);
-            Assert.Equal(AngleFreedom.Subtle, v.Angle); // pinned onto the persisted field, not only the JSON
             Assert.Contains("marble", v.Prompt);
             Assert.Equal("add a soft ribbon accent", recipe.UserDirection);
         }
@@ -297,7 +333,7 @@ public class DirectionComposerTests
     {
         // "Generate in this style" must carry forward the source render's free-text instruction — losing it
         // silently would strand jewelers' saved instructions.
-        var pinned = new RenderRecipe("dark-luxury", PinnedPlan, AngleFreedom.Subtle, "no shadows");
+        var pinned = new RenderRecipe("dark-luxury", PinnedPlan, "no shadows");
 
         foreach (var v in _composer.Compose(Brief(2, user: null, reproduce: pinned)))
         {
@@ -307,19 +343,18 @@ public class DirectionComposerTests
     }
 
     [Fact]
-    public void Compose_Reproduce_WithNoStoredPlan_DrawsAFreshAngle_NotTheEnumDefault()
+    public void Compose_Reproduce_WithNoStoredPlan_UsesTheFreshPlans()
     {
-        // A legacy recipe (recorded before Plan/Angle existed) round-trips with Plan = null. Plan degrades
-        // cleanly via `??`, but AngleFreedom is a non-nullable enum — pinning Reproduce.Angle unconditionally
-        // would silently pin default(AngleFreedom) = SourceClose instead of drawing from the budget.
+        // A legacy recipe recorded before plans existed round-trips with Plan = null; it must degrade to the
+        // planner's fresh plans rather than to an empty scene.
         var legacy = RenderRecipe.FromJson("""{"DirectionKey":"dark-luxury","Intent":0,"UserDirection":null}""");
         Assert.NotNull(legacy);
         Assert.Null(legacy.Plan);
 
-        Assert.Equal(
-            [AngleFreedom.SourceClose, AngleFreedom.Subtle, AngleFreedom.SourceClose, AngleFreedom.Subtle],
-            _composer.Compose(Brief(4, reproduce: legacy)).Select(v => v.Angle)
-        );
+        var set = _composer.Compose(Brief(4, reproduce: legacy));
+
+        for (var i = 0; i < set.Count; i++)
+            Assert.Contains(DefaultPlans[i].Concept, set[i].Prompt);
     }
 
     // ── A set reference is a second image, and the prompt is the only thing that labels it ───────────────
@@ -327,11 +362,10 @@ public class DirectionComposerTests
     [Fact]
     public void Compose_WithSceneReference_NamesTheImages_AndDescribesThePiece_OnBothChannels()
     {
-        // Gemini has no API field for an image's role, so the prompt text is the whole labelling mechanism, and
-        // Google's high-fidelity template DESCRIBES the first image rather than merely pointing at it. Detected
-        // type + colour are what that description is made of, so this asserts they reach it — a domain fact, not
-        // a sentence we like. The system channel must lead with the guard: kie has no system channel and folds
-        // this text in ahead of the prompt, trimming from the tail.
+        // Gemini has no API field for an image's role, so the prompt text is the whole labelling mechanism.
+        // Detected type + colour are what the description is made of, so this asserts they reach it. The system
+        // channel must lead with the guard: kie has no system channel and folds this text in ahead of the prompt,
+        // trimming from the tail.
         var brief = Brief(1, reproduce: Pinned, metalColour: MetalColour.TwoTone) with
         {
             JewelryType = JewelryType.Bracelet,
@@ -371,10 +405,9 @@ public class DirectionComposerTests
         var edit = _composer.ComposeEdit(
             new EditBrief(
                 JobId: 7,
-                Instruction: "make the backdrop darker",
                 JewelryType: JewelryType.Ring,
-                RecipeJson: new RenderRecipe("dark-luxury", PinnedPlan, AngleFreedom.Subtle, null).ToJson(),
-                Angle: AngleFreedom.Subtle
+                Instruction: "make the backdrop darker",
+                RecipeJson: new RenderRecipe("dark-luxury", PinnedPlan, null).ToJson()
             )
         );
 
@@ -383,12 +416,11 @@ public class DirectionComposerTests
         Assert.Contains("exact metal colour", edit.SystemPrompt);
         Assert.DoesNotContain("exact metal colour", edit.Prompt);
 
-        // The render path restages the whole scene; an edit must not, or it would contradict the clause above.
+        // The render path builds a whole scene; an edit must not, or it would contradict the clause above.
         foreach (var axis in new[] { PinnedPlan.Concept, PinnedPlan.Surface, PinnedPlan.Lighting })
             Assert.DoesNotContain(axis, edit.Prompt);
 
-        // Recipe and angle pass through untouched — a "Düzenle" hop keeps provenance truthful.
-        Assert.Equal(AngleFreedom.Subtle, edit.Angle);
+        // The recipe passes through untouched — a "Düzenle" hop keeps provenance truthful.
         Assert.Equal(PinnedPlan, RenderRecipe.FromJson(edit.RecipeJson)!.Plan);
     }
 }

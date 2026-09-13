@@ -29,23 +29,26 @@ public class CreativeDirectionCatalogTests
         var packshot = all.Single(d => d.Key == "white-packshot");
         var soft = all.Single(d => d.Key == "soft-studio");
 
-        // The two "clean studio" directions must not collapse into the same look: packshot is a surfaceless,
-        // shadowless cutout floating on pure white; soft-studio grounds the piece on a tangible surface with a
-        // soft contact shadow. Guard the positive identity in each Sentence…
-        Assert.Contains("float", packshot.Sentence, StringComparison.OrdinalIgnoreCase);
+        // The two "clean studio" directions must not collapse into the same look: packshot is the piece on a
+        // pure-white background with nothing visible beneath it; soft-studio grounds the piece on a tangible
+        // surface with a soft contact shadow. Guard the positive identity in each Sentence…
+        Assert.Contains("pure-white", packshot.Sentence, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("contact shadow", soft.Sentence, StringComparison.OrdinalIgnoreCase);
 
-        // …and keep the packshot sentence itself free of negatives. It is glued verbatim into the image prompt,
-        // where "no pedestal, no table, no contact shadow" seeds those nouns instead of excluding them (the model
-        // has no negative vector). The absence is stated once, positively, by the SurfaceMode.Seamless clause.
+        // …keep the packshot sentence free of negatives (it is glued verbatim into the image prompt, where a
+        // negative seeds the noun it means to exclude)…
         Assert.DoesNotContain(" no ", packshot.Sentence, StringComparison.OrdinalIgnoreCase);
 
-        // …and confirm each Avoid forbids the OTHER's signature, so the model is pushed apart from both sides.
-        Assert.Contains("surface", packshot.Avoid, StringComparison.OrdinalIgnoreCase); // packshot forbids a surface
+        // …and free of the words that described a clipped 3D render instead of a photograph. The planner echoed
+        // them into every plan's concept and the renders came back synthetic (assets 477/478).
+        Assert.DoesNotContain("float", packshot.Sentence, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("cutout", packshot.Sentence, StringComparison.OrdinalIgnoreCase);
+
+        // …and confirm each Avoid forbids the OTHER's signature, so the planner is pushed apart from both sides.
+        Assert.Contains("tabletop", packshot.Avoid, StringComparison.OrdinalIgnoreCase); // packshot forbids a visible surface
         Assert.Contains("float", soft.Avoid, StringComparison.OrdinalIgnoreCase); // soft-studio forbids floating
 
-        // The prose above is a hint to the model; SurfaceMode is the binding fact the composer builds on. They
-        // must agree — a packshot marked Grounded would put an ordered contact shadow next to an Avoid banning it.
+        // The prose above is a hint; SurfaceMode is the binding fact the composer builds on, and they must agree.
         Assert.Equal(SurfaceMode.Seamless, packshot.Surface);
         Assert.Equal(SurfaceMode.Grounded, soft.Surface);
     }
@@ -97,9 +100,10 @@ public class CreativeDirectionCatalogTests
     {
         var all = CreativeDirectionSeeder.Catalog();
 
-        // Every scene-bearing direction grounds the piece. Seamless is the exception, not a soft default: it
-        // strips the contact shadow AND the reflections, which is right for a cutout and wrong for everything
-        // else. ConceptLed is narrower still — reserved for the direction whose promise IS the unexpected take.
+        // Every scene-bearing direction grounds the piece. Seamless is the exception, not a soft default: it keeps
+        // the whole field pure white with only a faint shadow beneath the piece, which is right for a marketplace
+        // listing and wrong for a scene. ConceptLed is narrower still — reserved for the direction whose promise
+        // IS the unexpected take.
         Assert.Equal(["white-packshot"], all.Where(d => d.Surface == SurfaceMode.Seamless).Select(d => d.Key));
         Assert.Equal(["surprise-me"], all.Where(d => d.Surface == SurfaceMode.ConceptLed).Select(d => d.Key));
     }

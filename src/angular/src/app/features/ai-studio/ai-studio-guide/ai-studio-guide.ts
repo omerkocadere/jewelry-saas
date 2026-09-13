@@ -26,9 +26,9 @@ import { GuideDrawer } from '@shared/ui';
  * advice — the only part a jeweler cannot work out by looking — below the fold.</para>
  *
  * <para>Order is by how much each one moves the output. Angle leads because it is the only one the
- * jeweler has to DECIDE rather than merely do well: both angle clauses in <c>DirectionComposer</c>
- * anchor every frame to the piece's own photograph and forbid inventing geometry it does not show, so
- * the shot angle IS the output angle for every render and every variation. Permanence is not what
+ * jeweler has to DECIDE rather than merely do well: <c>DirectionComposer</c>'s opener orders every
+ * render and every variation to keep the photograph's own viewpoint, so the shot angle is the output
+ * angle and a side the photograph hides stays hidden. Permanence is not what
  * makes it first — the intro states once that nothing about the piece is recoverable downstream, and
  * repeating that per section is the patch this ordering exists instead of.</para>
  */
@@ -53,8 +53,8 @@ export class AiStudioGuide {
   // earrings and bracelets, which reads as "any other angle is wrong" — and that is false: a ring shot upright
   // is the standard hero for a solitaire, it just trades the band for the stone's face. Nothing downstream
   // breaks at any angle. What IS true, and what a jeweler cannot guess, is that the output angle IS the input
-  // angle: the composer anchors every frame to the piece's own photograph and will not invent geometry it does
-  // not show. So the section states the consequence and leaves the choice alone, with 45° offered only as a
+  // angle: the composer orders every frame to keep the photograph's own viewpoint, so nothing it does not show
+  // is invented. So the section states the consequence and leaves the choice alone, with 45° offered only as a
   // default for whoever has no opinion.
   // Three parallel facts, so three bullets. The first one used to be a lead paragraph, which read as a second
   // heading under the section title — it is not a general rule the others specialise (contrast the metal

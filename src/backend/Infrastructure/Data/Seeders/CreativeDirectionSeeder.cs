@@ -53,13 +53,14 @@ public static partial class CreativeDirectionSeeder
                 Desc: "Pure white background, no props — the marketplace-ready catalog shot.",
                 Active: true,
                 Sort: 10,
-                // Purely positive. This sentence is glued verbatim into the image prompt, and it used to carry four
-                // negatives ("no surface … no pedestal, no table and no grounding or contact shadow") — the exact
-                // shape that made gift-box render the ribbons its avoid list forbade, since the model has no
-                // negative vector and simply reads the nouns. The absence is stated once, positively, by the
-                // SurfaceMode.Seamless clause the composer picks; saying it twice only re-seeded the words.
-                Sentence: "a pure white seamless studio background, the jewelry floating cleanly on unbroken white as a crisp e-commerce cutout",
-                Avoid: "any surface, pedestal or table under the piece, grounding or contact shadow, reflections, props, coloured or gradient backgrounds, harsh shadows",
+                // Names a real photographic place, and nothing more: the SurfaceMode.Seamless clause owns how the
+                // piece meets the white. The sentence used to describe the piece "floating cleanly … as a crisp
+                // e-commerce cutout" — the description of a clipped 3D render — and the planner echoed it into every
+                // plan's concept ("floating product cutout"), so that is what came back (assets 477/478).
+                Sentence: "a jewelry catalogue studio's seamless pure-white background",
+                // Planner-only, so negatives are safe here. The floor line is the measured one: four of six
+                // packshots rendered a grey horizon band under the piece (assets 469-471, 477).
+                Avoid: "a visible tabletop, pedestal or riser under the piece, a floor line or horizon, props, coloured or gradient backgrounds, harsh shadows",
                 Surface: SurfaceMode.Seamless,
                 // The marketplace listing shot: Amazon rejects a main image under 85% frame fill and Google
                 // Merchant wants 75–90%, so here "large" is the requirement, not the oversizing bug.
@@ -240,8 +241,8 @@ public static partial class CreativeDirectionSeeder
                 // Half of editorial's toolkit is now reachable and half is not. Banked negative space is: Reframe
                 // stopped ordering an even margin globally and ShotAiry does NOT order the opposite — a magazine
                 // page is centred as often as it is banked, so the choice belongs to the plan's composition axis.
-                // Scale contrast (a macro frame beside a wide one) still is not: the angle budget anchors every
-                // frame to the piece's own photograph, and freeing that would bind all eleven directions.
+                // Scale contrast (a macro frame beside a wide one) still is not: the composer holds every frame
+                // to the photograph's own viewpoint, and freeing that would bind all eleven directions.
                 Key: "editorial",
                 // The KEY stays `editorial` — it is provenance on every asset already rendered with it, and the
                 // playbook, the catalog tests and the composer all speak it. Only the NAME is plain language:

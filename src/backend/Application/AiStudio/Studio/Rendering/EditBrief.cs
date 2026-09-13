@@ -13,12 +13,4 @@ namespace KuyumSmart.Application.AiStudio.Studio.Rendering;
 /// <param name="Instruction">The jeweler's single normalized instruction (whitespace-collapsed, non-blank).</param>
 /// <param name="RecipeJson">The source asset's stored recipe, copied verbatim onto the edited variation: the
 /// LOOK is unchanged by design, so "generate in this style" keeps working from the edited image too.</param>
-/// <param name="Angle">The source asset's angle-freedom budget, read from its own denormalized column and carried
-/// onto the edited variation — an edit keeps the source's look, so it keeps its provenance too.</param>
-public sealed record EditBrief(
-    int JobId,
-    JewelryType JewelryType,
-    string Instruction,
-    string RecipeJson,
-    AngleFreedom Angle
-);
+public sealed record EditBrief(int JobId, JewelryType JewelryType, string Instruction, string RecipeJson);

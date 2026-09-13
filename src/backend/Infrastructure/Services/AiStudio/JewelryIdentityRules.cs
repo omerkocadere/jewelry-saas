@@ -10,9 +10,9 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// product's identity (metal, stones, proportions, engraving, texture, construction) but NOT its lighting,
 /// reflections or contact shadow — those are environmental and must adapt to the new scene, or the piece reads as
 /// pasted-on. No camera/pose language, and no "freeze the pixels" clause (that was the 5-dice + pasted-on root
-/// cause). The viewing-angle wording lives in the render path (DirectionComposer.BuildPrompt) as a code-owned
-/// <see cref="AngleFreedom"/> clause, not here, so the "Different angle" edit action isn't fighting an angle
-/// lock.</summary>
+/// cause). The viewpoint is part of the render TASK, so it lives in the render path's opening sentence
+/// (DirectionComposer), not on this channel — an edit reuses this channel and must stay free to change a scene
+/// without a viewpoint order attached.</summary>
 public static class JewelryIdentityRules
 {
     public static string IdentityLock(JewelryType type)
@@ -58,10 +58,9 @@ public static class JewelryIdentityRules
 
     /// <summary>A short noun phrase for the piece, from what vision detected — "a two-tone ring", "a yellow-gold
     /// bracelet", or the type-neutral fallback when neither is known.
-    /// <para>Exists for the multi-image prompt only. Google's high-fidelity template does not say "the first
-    /// image"; it says "the first image OF THE WOMAN WITH BROWN HAIR, BLUE EYES, AND A NEUTRAL EXPRESSION" —
-    /// naming what is in the image is what gives the model something to check its output against. With one image
-    /// there is nothing to disambiguate and the normal prompt says "the provided photograph" as before.</para></summary>
+    /// <para>Both render openers use it. Google's templates never merely point at an image — "Using the provided
+    /// image of [subject]", "the first image of the woman with brown hair…" — because naming what is in the image
+    /// gives the model something to check its output against.</para></summary>
     public static string PieceDescription(JewelryType type, MetalColour colour)
     {
         var noun = type switch

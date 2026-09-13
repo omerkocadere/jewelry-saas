@@ -18,8 +18,8 @@ public static class CreativeScenePlanValidator
     //   • an identity/instruction override ("ignore"/"disregard").
     // We deliberately DO NOT police camera-angle words anymore. Angle is handled two ways that don't need a word
     // blocklist: (a) the planner's system-prompt rule tells it to describe scene/light/composition, not the
-    // product's camera angle; (b) the image model's prompt carries the hard anchor — "keep the source view, do
-    // not invent hidden geometry". An angle blocklist over-blocked legitimate photography language — "overhead"
+    // product's camera angle; (b) the image model's prompt holds the photograph's own viewpoint for every
+    // variation, in its opening sentence (DirectionComposer). An angle blocklist over-blocked legitimate photography language — "overhead"
     // (top light), "top-down"/"flat lay" (a standard jewelry composition), "from behind" (backlight) — which
     // rejected genuinely good LLM plans wholesale. Trust the AI + the image-model anchor, not word-policing.
     private static readonly string[] ForbiddenTokens =

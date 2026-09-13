@@ -237,7 +237,7 @@ public sealed partial class AiStudioJobRunner(
         // creative-set planner (vision) sees this same URL for a product-appropriate plan.
         var sourceUrl = assets.GetExternalDownloadUrl(job.SourceImageKey);
 
-        // Plan N genuinely-different creative scenes for this job (the creative layer only — identity, angle and
+        // Plan N genuinely-different creative scenes for this job (the creative layer only — identity, viewpoint and
         // final-prompt assembly stay deterministic in the composer below). A planning failure FAILS the render
         // (AiStudio:Planner:ThrowOnFailure, on by default) rather than degrading to deterministic plans: the
         // jeweler pays for and publishes whatever comes out, so a quietly weaker image is the worse outcome.
@@ -405,7 +405,7 @@ public sealed partial class AiStudioJobRunner(
             throw new AiStudioRenderException(AiStudioErrors.EditInstructionMissing, "edit-compose");
         var instruction = JewelryIdentityRules.NormalizeDirection(job.EditInstruction);
         var composed = composer.ComposeEdit(
-            new EditBrief(job.Id, job.JewelryType, instruction, source.RecipeJson, source.Angle)
+            new EditBrief(job.Id, job.JewelryType, instruction, source.RecipeJson)
         );
         var specs = new[]
         {
@@ -466,10 +466,8 @@ public sealed partial class AiStudioJobRunner(
         var source = await LoadSourceAssetAsync(job, "upscale-source", cancellationToken);
 
         // Provenance for the persisted master. No prompt and Seed = 0 — a pixel upscale composes nothing and no
-        // seed is sent to the upscaler; 0 honestly marks a non-generative row rather than fabricating one. The
-        // master's angle is the source's angle by definition (identical look) — carried from the source asset's
-        // own denormalized column, no recipe re-parse.
-        var composed = new RenderVariation(string.Empty, string.Empty, 0, source.RecipeJson, source.Angle);
+        // seed is sent to the upscaler; 0 honestly marks a non-generative row rather than fabricating one.
+        var composed = new RenderVariation(string.Empty, string.Empty, 0, source.RecipeJson);
 
         // 1+2. Validating (presign the source; the provider only probes its header, fal downloads the full
         //      bytes) + skip background removal. 3. Charge the flat upscale cost, enter Rendering.
@@ -573,7 +571,7 @@ public sealed partial class AiStudioJobRunner(
             .AiStudioAssets.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.Id == job.SourceAssetId && a.TenantId == job.TenantId)
-            .Select(a => new SourceAssetAudit(a.RecipeJson, a.CreativeDirectionKey, a.Angle))
+            .Select(a => new SourceAssetAudit(a.RecipeJson, a.CreativeDirectionKey))
             .SingleOrDefaultAsync(cancellationToken);
         if (source is null)
             throw new AiStudioRenderException(AiStudioErrors.AssetNotFound(job.SourceAssetId ?? 0), step);
@@ -582,7 +580,7 @@ public sealed partial class AiStudioJobRunner(
     }
 
     /// <summary>Audit pass-through from a derived job's source asset onto its result (see <see cref="LoadSourceAssetAsync"/>).</summary>
-    private sealed record SourceAssetAudit(string RecipeJson, string CreativeDirectionKey, AngleFreedom Angle);
+    private sealed record SourceAssetAudit(string RecipeJson, string CreativeDirectionKey);
 
     /// <summary>Derived pipelines' (edit, upscale) shared prologue — steps 1+2: Validating presigns the source
     /// asset's stored object (fal fetches it directly), then background removal is skipped as an in-memory
@@ -728,7 +726,6 @@ public sealed partial class AiStudioJobRunner(
                         Channel = job.Channel,
                         JewelryType = job.JewelryType,
                         Tier = stamp.Tier,
-                        Angle = v.Angle, // angle-freedom budget this variation rendered under (provenance)
                         // SourceRecipeAssetId (reference slice) / IsFavorite (favorite slice): defaults.
                     }
                 );
