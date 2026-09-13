@@ -92,18 +92,34 @@ kimlik riskinin de kaynağı bu.
 kanonik kalıbı, ÖNde + sonda kısa tekrar (§4); (2) referans-rol tekniği (§4.4); (3) kimliği koruyan model
 seçimi — liderlik tabloları bunu ölçmez (§6); (4) **girdi kalitesi** — çıktı girdiden iyi olamaz (§3).
 
-**Cutout (arka plan silme) varsayılan KAPALI** (`SkipBackgroundRemoval=true` → doğrudan-gönder). Karar
-A/B-1'e (5 gerçek ürün × 2 yol, aynı prompt+seed, tek fark cutout) ve sektör kanıtına dayanıyor: 4 temiz
-çiftte kalite **başa baş**; en dağınık fotoğrafta iki yol da kurtaramadı (direkt yol üretimi reddetti,
-cutout yanlış kesti). NB2 in-context editing ürünü zaten yerinde korur ve cutout ince zincir/tırnak/
-şeffaf-taş kenarını yanlış kesip **kendisi bozulma sebebi** olabiliyor. Kod duruyor, `false` ile opt-in
-yedek. **Asıl ders: girdi kalitesi belirleyici** (§3).
+**Cutout (arka plan silme) varsayılan KAPALI** (`SkipBackgroundRemoval=true` → doğrudan-gönder). Kapatılma
+sebebi **gereksiz görünmesiydi**: A/B-1'de (5 gerçek ürün × 2 yol, aynı prompt+seed, tek fark cutout) 4 temiz
+çiftte kalite başa baştı (en dağınık fotoğrafı iki yol da kurtaramadı), yani fazladan bir model çağrısı,
+gecikme ve bir hata noktası hiçbir şey kazandırmıyordu. Kod duruyor; gerçekten ihtiyaç doğarsa `false` ile
+açılır. **Asıl ders: girdi kalitesi belirleyici** (§3).
+
+**2026-09-13 — cutout'un ihtiyacı sınandı, ihtiyaç çıkmadı; tersine zarar ölçüldü.** Standın render'a
+sızması (aşağıda) cutout'la kesilir mi diye A/B edildi: 3 prod kaynağı (halo yüzük + beş taşlı yüzük standda,
+üç renkli bilezik masada) × 2 yol × 2 varyasyon; gerçek planlayıcı, NB2, cutout aynı `fal-ai/birefnet/v2`.
+Cutout standı sildi ama **standın yarığına giren bandı da götürdü: model 4 yüzük görselinin 3'ünde bandı açık,
+kopuk bir halka olarak çizdi**; bilezikte üç ton soldu. Aynı kaynaklarda doğrudan yol + yeni açılış cümlesi
+6 görselin hiçbirinde sızıntı vermedi. Kuyumcu ürünü standda çeker; cutout bu yüzden kapalı kalır.
 
 **Girdinin sahnelemesi plana sızıyordu — planner kuralı 11.** Ölçüm: tek kaynak, kuyumcunun kendi tezgâhında
 çekilmiş; 3 job / 5 varyasyonun 3'ünde plan kaynağın büst/kaide/paletini kopyaladı — bu doğrudan §1'in kendi
 kanıtını çiğniyordu (kolyede doğal drape 5/22, büst 2/22 → büst opsiyon, default değil). Düzeltme kaynağı
 silmek değil: `CreativePlannerContract` kuralı 11, girdideki büst/stand/tepsi/el/kumaş/tezgâhı **çekim
 aksesuarı** ilan edip plana taşınmasını yasaklıyor — büst yasak değil, yalnız kaynağın yankısı olmaktan çıkıyor.
+
+**Girdinin sahnelemesi görüntüye de sızıyordu — açılış cümlesi.** Kural 11 yalnız planı korur; görsel model
+standı pikselden görür. Prod ölçümü (2026-09-10): standlı kaynaklardan üretilen 6 beyaz packshot'un 4'ünde
+standın bej zemini ürünün altına gri-bej bir ufuk bandı olarak geldi (469-471, 477 — 469'da standı tutan
+parmak bile sol altta leke olarak kaldı); mermer sahnede stand krem kadife bir yastığa dönüştü, yüzük ona
+yaslandı ve yastığa göre ölçeklendiği için dev göründü (474-476). Plan 474 da standı "small velvet riser …
+cream accents" diye yazmıştı, yani kural 11 o işte tutmadı. Düzeltme açılış cümlesinde, Google'ın edit
+kalıbıyla ("Using the provided image of [subject], please remove [element]"): **neyin kaldırılacağı
+söylenir** — *"remove whatever the piece was displayed on or held by and the background behind it"* — ve
+isim sayılmaz: stand, büst, kart ve el aynı ifadeye girer, sahneye geri çağrılacak bir isim de kalmaz.
 
 **"Or" menüsü cümlede alışveriş listesine dönüyor — görüntü modeli mantıksal OR işletmiyor.** Bir yön cümlesi
 *"silk, satin **or** velvet"* gibi bir malzeme menüsü yazınca model üçünü birden sahneye koyuyor (asset 305:
@@ -138,7 +154,7 @@ yani koşullu negatif orada güvenlidir — `Sentence`'ta olsaydı model deseni 
 **Scale bilerek `Airy` kaldı** — bir katalog testi onu bu satıra ayırıyor, ama asset 327'de ürünü karenin
 ~1/5'ine küçültüp boncuk kesimini yumuşatmıştı; tekrarlarsa sıradaki kol tek başına `Scale`.
 
-**Tek tarafa yığılmış boşluk artık mümkün** — `Reframe`'in marj emri kalktı (§5.4) ve yerine zıt bir emir
+**Tek tarafa yığılmış boşluk artık mümkün** — `Reframe`'in marj emri kalktı (cümlenin tamamı 2026-09'da silindi, §5.4) ve yerine zıt bir emir
 **konmadı**: dergi sayfası ortalanmış da olur bankalanmış da, seçim planın `composition` ekseninindir.
 Emrin kalkması 11 yönü bağlamadı, çünkü ifade silinmedi **taşındı** — `ShotBalanced`'a, yani `Balanced`
 ölçekli 9 yön modele birebir aynı metni okuyor. `white-packshot` o 9'un içinde **değil**: ölçeği
@@ -146,7 +162,8 @@ Emrin kalkması 11 yönü bağlamadı, çünkü ifade silinmedi **taşındı** �
 değişen şey bir kayıp değil bir düzelme — eskiden `Reframe`'in "clear even margin on every side" emrini
 `ShotFill`'in "only a slim even margin"ıyla birlikte alıyor, yani iki zıt marj emri okuyordu; artık
 yalnız kendi ölçeğininkini okuyor. Ölçek zıtlığı (editoryalin diğer yarısı) hâlâ **bilerek
-eklenmedi**: onu tutan paylaşılan açı bütçesi ve gevşetmek gerçekten 11 yönü birden bağlar.
+eklenmedi**: onu tutan, her kareyi fotoğrafın bakış açısında tutan açılış cümlesi ve gevşetmek gerçekten 11
+yönü birden bağlar.
 
 Render'lar her turda planlara sadıktı — **kusur plan + cümledeydi, planlayıcı motorunda değil.** Doğrulama
 bekliyor: henüz dokunulmamış yönlerin (`dark-luxury`, `gift-box`, `marble-stone`, `natural-organic`) aynı
@@ -293,8 +310,8 @@ değildir; `CreativeBrief`'in deterministik render'ıdır ve karar asset provena
 ### 5.1 Karar nesnesi — `CreativeBrief` + `RenderRecipe`
 
 Composer'ın okuduğu karar: **yaratıcı yön** (gevşek dünya cümlesi + avoid) + kanal + ürün tipi + kullanıcı
-serbest metni + **planlayıcının ürettiği `CreativeScenePlan[]`** (§5.3) + **kod-sahipli `AngleFreedom`**
-bütçesi (§5.6). Somut sahne (prop / palet / ışık / kompozisyon) **prompt'a elle yazılmaz — plan LLM'den
+serbest metni + **planlayıcının ürettiği `CreativeScenePlan[]`** (§5.3). Bakış açısı karar nesnesinde yok — her
+render'da fotoğrafınkidir (§5.6). Somut sahne (prop / palet / ışık / kompozisyon) **prompt'a elle yazılmaz — plan LLM'den
 gelir, kompozisyona kod çevirir.** Saklanan görünüm (`RenderRecipe`):
 
 ```json
@@ -308,16 +325,13 @@ gelir, kompozisyona kod çevirir.** Saklanan görünüm (`RenderRecipe`):
     "colorRelation": "deep green with warm gold",
     "propApproach": "minimal, one supporting prop"
   },
-  "angle": 1,
   "userDirection": null
 }
 ```
 
-`angle` bir `AngleFreedom` enum'u — `JsonStringEnumConverter` kayıtlı değil, yani gerçek serileşme
-`"Subtle"` değil düz int'tir (`1`).
-
-> `RenderRecipe` yalnız yön anahtarı + plan + açı + kullanıcı yönü taşır (reproduce'in kaynağı); kanal
-> saklanmaz, yeni job'dan gelir.
+> `RenderRecipe` yalnız yön anahtarı + plan + kullanıcı yönü taşır (reproduce'in kaynağı); kanal saklanmaz,
+> yeni job'dan gelir. 2026-09 öncesi reçetelerde bir de `"angle"` alanı vardır (kaldırılan açı bütçesi);
+> okurken yok sayılır, geçmiş olarak JSON'da kalır.
 
 ### 5.2 Ürün tipi + metal rengi belirleyicidir
 
@@ -405,8 +419,8 @@ geri alınamaz. Açıkça istenirse (`ThrowOnFailure=false`) yön-agnostik dört
 devreye girer.
 
 Kullanıcıya artık ne niyet adı ne rol/kadraj seçici gösterilir — "1 görsel + yakın plan" gibi ihtiyaçlar
-serbest metin + "Farklı açı" / "Daha sade" sonuç-kartı eylemleriyle karşılanır. "true real-world size"
-güvencesi her prompt'ta cümle olarak yaşar; canlı insan/el yasak.
+serbest metin + sonuç kartındaki **Düzenle** eylemiyle karşılanır. "true real-world size" güvencesi her
+prompt'ta, yerleşim cümlesinde yaşar; canlı insan/el yasak.
 
 ### 5.4 Prompt şablonu
 
@@ -418,53 +432,65 @@ listesi yetmez, sahneyi anlatı olarak betimle" diyor. Aynı altı plan ekseni, 
 değişti; planlayıcı sözleşmesi aynı kaldı.
 
 ```
-ANA PROMPT (yaratıcı — fal'ın "prompt" alanı):
-1. AÇILIŞ+KADRAJ: "Using the provided photograph of the jewelry piece, restage it as a
-                 photorealistic [SubjectScale çekim tipi], for a premium jewelry campaign."
-                 (sahne referanslı iş → Google'ın çoklu-görsel kalıbı, §4.4)
+ANA PROMPT (yaratıcı — fal'ın "prompt" alanı; kie'de system bloğunun arkasına eklenir):
+1. AÇILIŞ (kod):  "Using the provided photograph of [PieceDescription], remove whatever the piece was
+                 displayed on or held by and the background behind it, then photograph the piece
+                 alone from that photograph's own viewpoint — the same side facing the lens, at the
+                 same tilt — as a photorealistic [SubjectScale çekim tipi], for a premium jewelry
+                 campaign."
+                 (sahne referanslı iş → "Take [piece] from the first image, without whatever it was
+                 displayed on or held by there, and photograph it from that image's own viewpoint …
+                 in the setting shown in the second image …" + koruma cümlesi, §4.4)
 2. YÖN:          "The setting is [yönün dünya cümlesi]."
 3. SAHNE (plan):  "The scene is [concept], staged on [surface], framed [composition], in a
                  palette of [colorRelation], styled with [propApproach], lit by [lighting]."
-4. ENTEGRASYON:   "Integrate the piece into the scene as a fully styled campaign shot rather
-                 than a bare object on an empty background: the planned props belong in
-                 frame, arranged with intent and always secondary to the piece."
-5. YÜZEY (kod):   SurfaceMode → Grounded / Seamless / ConceptLed, üçü birbirini dışlar
-                 (hiçbir prompt temas gölgesini aynı anda emredip yasaklayamaz).
-6. IŞIK (kod):    "Hold one consistent white balance so the metal keeps its true colour."
-                 ← ışığın şekli/sertliği/yönü burada YOK; o planın ekseni (3). Kod yalnız
-                 beyaz ayarını tutar, çünkü o yaratıcı bir tercih değil KİMLİK meselesidir.
-7. AÇI (kod):     SourceClose → "Use the piece's own photograph as the geometric anchor; keep
-                 its original viewing perspective, and do not reveal or invent geometry of
-                 the piece that this photograph does not show."
-                 Subtle → "...you may make a subtle, plausible adjustment to its orientation
-                 or viewing perspective when it improves the composition..."
-8. KAMERA (kod):  "Shoot it on a 100mm macro lens at f/8 on a tripod, holding the whole piece
-                 sharp from front to back."
-9. KADRAJ (kod):  "Compose the frame fresh for this scene instead of inheriting the crop of
-                 the piece's photograph..."
-10. [USER]:      sanitize edilmiş serbest metin (varsa)
+4. YERLEŞİM (kod): SurfaceMode → Grounded / Seamless / ConceptLed, üçü birbirini dışlar; üçü de
+                 "at its true real-world size" taşır.
+5. KAMERA (kod):  "Shoot it on a 100mm macro lens at f/8 on a tripod, under one consistent white
+                 balance, so the whole piece stays sharp and its metal keeps its true colour."
+6. [USER]:       sanitize edilmiş serbest metin (varsa)
 
 SYSTEM PROMPT (kimlik/koruma — fal'ın ayrı "system_prompt" alanı, deterministik kod):
-11. SAHNE-REF:   [yalnız ikinci görsel varken, EN ÖNDE] "Take the jewelry only from the first
+7. SAHNE-REF:    [yalnız ikinci görsel varken, EN ÖNDE] "Take the jewelry only from the first
                  image..."
-12. TASARIM KİLİDİ: "Keep the jewelry's design unchanged — preserve its exact metal colour,
+8. TASARIM KİLİDİ: "Keep the jewelry's design unchanged — preserve its exact metal colour,
                  stone count and layout, proportions, engraving and texture,
                  [tip-özel kuyruk §5.2]."
-13. METAL RENGİ: "[tespit edildiyse] The piece is yellow gold — keep the metal a warm
+9. METAL RENGİ:  "[tespit edildiyse] The piece is yellow gold — keep the metal a warm
                  yellow-gold hue; do not shift it toward rose, copper, or white/silver."
-14. KISA KAPANIŞ: "Do not add text, letters, logos, watermarks, people or hands; keep every
+10. KISA KAPANIŞ: "Do not add text, letters, logos, watermarks, people or hands; keep every
                  prop secondary, never covering or cutting across the piece; do not redraw
                  the piece's geometry."
 ```
+
+**Her değişkenin tek sahibi var — şablonun kuralı bu.** Aksesuar, yüzey malzemesi, palet ve ışığın şekli
+planındır; zemine temas `SurfaceMode`'undur; parçanın kareyi ne kadar doldurduğu `SubjectScale`'indir; bakış
+açısı, lens ve beyaz ayarı kodundur. Bir kusur o değişkenin sahibinin cümlesi yeniden yazılarak düzeltilir —
+aynı değişken hakkında **ikinci bir cümle eklenerek asla**. Eski şablon 9 cümleye bu yolla çıkmıştı ve
+kendi kendisiyle çelişiyordu (asset 477'nin prompt'u, 2026-09-10):
+
+- *"styled with no props"* planın hemen ardından *"the planned props belong in frame"* (`SceneStyling`) ve
+  onun ardından *"nothing beneath it, no pedestal"* — üç cümlede üç ayrı emir. Silindi: aksesuar planındır.
+- *"keep its original viewing perspective"* ve en sonda *"compose the frame fresh instead of inheriting the
+  crop of the piece's photograph"* (`Reframe`) — sonda gelen kazandı, yüzük önden çizildi. Silindi: bakış
+  açısı artık açılışta, kadraj çekim tipinde; ikisi ayrı değişken.
+- `ShotFill`'in *"— the marketplace listing standard"* kuyruğu bir ölçü değil bir standart adlandırıyordu ve
+  o standardın kanonik önden pozunu çağırıyordu. Silindi; Fill'in gerekçesi (Amazon %85) katalogda duruyor.
+- `Seamless`: *"a clean cutout … no contact shadow and no environmental reflections"* + yönün kendi
+  *"floating … crisp e-commerce cutout"* cümlesi = kırpılmış bir 3D render'ın tarifi; iki görsel de öyle
+  geldi (477/478). Yeni cümle beyaz fonu kenardan kenara beyaz tutar ve yalnız hafif bir gölge bırakır.
+
+Yeni şablon 5 cümle (~900 karakter; eskisi 9 cümle, ~1.400).
 
 **En/boy oranı prompt'ta bilerek YOK** — her iki vendor'ın edit profili de onu modelin kendi `aspect_ratio`
 alanında yolluyor; prompt'ta tekrarlamak gürültü.
 
 > **Düşen ifadeler** (regresyon koruması `DirectionComposerTests.MeasuredHarmful`): `restrained styling`
-> (sahneyi boşaltıyordu, planın aksesuarları çizilmiyordu) · `of the frame's long edge` (kesirli boyut
-> emri; model her seferinde ~%50 döndü) · `Avoid ` (çıplak olumsuz isim listesi — modelin negatif vektörü
-> yok, isimleri sahneye sokuyor) · `softbox` (kod ışığın şeklini emrediyordu ve planın `lighting` eksenini
-> eziyordu — bkz. §2).
+> (sahneyi boşaltıyordu) · `of the frame's long edge` (kesirli boyut emri; model her seferinde ~%50 döndü) ·
+> `Avoid ` (çıplak olumsuz isim listesi) · `softbox` (planın `lighting` eksenini eziyordu) · `restage`
+> (özneyi yeniden render ettiriyordu; yüzük stok katalog yüzüğü olarak döndü) · `compose the frame fresh`
+> (bakış açısı cümlesini eziyordu) · `planned props belong in frame` (aksesuarsız planlarla çelişiyordu) ·
+> `no environmental reflections` (gölgesiz + yansımasız beyaz = 3D render).
 
 **İki kanalın ayrılışı bilinçli:** kimlik dili yaratıcı prompt'a hiç karışmaz — set içindeki her varyasyon
 aynı `system_prompt`'u paylaşır (yön-agnostik), yalnız ana prompt planla değişir. Bu, planlayıcının dilinin
@@ -472,11 +498,9 @@ kilit-dilini asla görmemesini garanti eder (enjeksiyon savunması).
 
 > **Kritik ayrım — yapıştırılmış-görüntü panzehiri.** Kimlik kilidi **tasarımı** dondurur (metal rengi,
 > taş, oran, gravür, doku, montür) ama **ışığı, çevresel yansımayı ve temas gölgesini DONDURMAZ** — bunlar
-> ortamsaldır ve yeni sahneye uyarlanmalıdır, yoksa ürün sahnenin üstüne "yapıştırılmış" görünür. Eski
-> prompt kilit kuyruğunda `and reflections` + `appearance exactly as captured` taşıyordu; bu "yeni ışık
-> yarat" talebiyle çeliştiği için model ürünü donduruyordu. Yeni yapı: **tasarım kilitli · açı korunur
-> (tek yerde, ana promptta, kod-sahipli — "Farklı açı" edit'iyle çelişmesin diye `system_prompt`'ta
-> DEĞİL) · ışık/yansıma/gölge sahneye entegre.**
+> ortamsaldır ve yeni sahneye uyarlanmalıdır, yoksa ürün sahnenin üstüne "yapıştırılmış" görünür. Yapı:
+> **tasarım kilitli · bakış açısı korunur (açılış cümlesinde, kod-sahipli — edit aynı `system_prompt`'u
+> paylaştığı için orada DEĞİL) · ışık/yansıma/gölge sahneye entegre.**
 
 **Işıkta iş bölümü:** ışığın *şekli, sertliği, yönü, kontrastı* planın işi (`lighting` ekseni — set içinde
 ayrışması gereken altı eksenden biri, ve Google'ın şablonunda ışığın **tek** yeri). Kodun tuttuğu tek şey
@@ -529,19 +553,24 @@ yüzey ayrı yön olarak bilinçli elendi (ince otorite + yansıma-güvenilirlik
 **"Benzerini üret"** eylemidir. Varyasyon seed'i `StableSeed($"{jobId}:{i}")` — model-seed'i değil (o yok),
 seçim çeşitliliğinin tohumu.
 
-**Açı — "çapa, hapishane değil".** Planlayıcı **asla** açıya karar vermez; `AngleFreedom{SourceClose,
-Subtle}` bütçesi **kod** tarafından sete dağıtılır. `SourceClose` kaynak görüş açısını olduğu gibi korur;
-`Subtle` kompozisyonu iyileştirdiğinde ince/inandırıcı bir yönelim ayarına izin verir, aynı ana görünür
-yüzeyleri korur, görünmeyen yüzey uydurmaz. **Büyük dönüşüm / arka-yan yüzey üretimi yok** — o, ayrı
-risk-yönetimli **"Farklı açı"** sonuç-kartı eylemidir; tek-görselden yeni açı akademik olarak
-under-constrained ([Zero-1-to-3](https://arxiv.org/abs/2303.11328)). Çoklu-referans (2-4 açı) daha güçlü
-açı değişimine izin verir = **v-next**.
+**Bakış açısı — fotoğrafınki, her varyasyonda.** Planlayıcı açıya karar vermez; açı açılış cümlesinde kod
+tarafından emredilir (*"from that photograph's own viewpoint — the same side facing the lens, at the same
+tilt"*). Tek-görselden yeni açı akademik olarak under-constrained
+([Zero-1-to-3](https://arxiv.org/abs/2303.11328)); çoklu-referans (2-4 açı) = **v-next**.
 
-> **Açı tek başına çözmez:** kurdeleli kutu 4 kez varsa yüzüğü birkaç derece çevirmek aynı sahnenin
-> varyantını verir. Gerçek çeşitlilik farklı sahne (plan) + farklı kompozisyon (plan) + küçük açı (kod)
-> birlikte gelir.
+Eskiden `AngleFreedom{SourceClose, Subtle}` bütçesi her ikinci varyasyona "kompozisyonu iyileştirirse
+açıyı hafifçe değiştir" izni veriyordu. 2026-09'da kaldırıldı: §3.2 ve uygulama içi rehber kuyumcuya
+"çıktının açısı çektiğin açıdır" diye söz veriyordu ve bütçe bu sözü her çift varyasyonda bozuyordu; kendi
+gerekçesi de yeniden açılamanın sade parçalarda sadakati düşürdüğünü kabul ediyordu. Çeşitlilik yalnız
+plandan gelir — farklı sahne + farklı kompozisyon + farklı ışık.
 
-**Recipe-reuse ("bu tarzda üret"):** `RenderRecipe` yön + plan + açı + **kullanıcı yönünü** saklar.
+> [!WARNING]
+> **Açık sorun (2026-09-13).** Standın yarığında **eğik** duran halo yüzüğün beyaz packshot'ında açı hâlâ
+> tutmadı: 3 render'ın 2'si parçayı önden/yandan dengeli bir pozda çizdi (aynı testte standdaki beş taşlı
+> yüzük 2/2 tuttu). Hipotez: stand kalkınca o eğimde kendi başına duramayan parçayı model fiziksel olarak
+> dengeli bir poza oturtuyor. **Ölçülmedi** — test sırasında kie ve fal bakiyeleri bitti; sıradaki ölçüm bu.
+
+**Recipe-reuse ("bu tarzda üret"):** `RenderRecipe` yön + plan + **kullanıcı yönünü** saklar.
 Reproduce bu boyutları yeni ürüne pinler — plan ürün-bağımsız yaratıcı yön olduğundan prompt yeni ürünün
 kimlik kurallarıyla **yeniden derlenir**; kanal/oran yeni job'dan gelir. Planlayıcı yine de çağrılır —
 planları atılır ama **tip ve metal rengi tespiti atılamaz** (§5.2).
@@ -788,9 +817,9 @@ karesinden ayıran araçların gerçekte neler olduğunu bulmak için.
   `metalColour`'ı da tespit eder (§5.2/§5.3).
 - **`MetalColour`:** Ürünün metal ton ailesi — `system_prompt`'a pozitif kilit olarak eklenen, hiç
   saklanmayan (transient) alan (§5.2).
-- **`AngleFreedom`:** Açı için kod-sahipli bütçe (`SourceClose`/`Subtle`) — planlayıcı değil kod atar;
-  "çapa, hapishane değil" (§5.6).
-- **RenderRecipe:** Bir varyasyonun saklanan "görünümü" — yön anahtarı + plan + açı + kullanıcı yönü;
+- **Bakış açısı:** Her render'da kaynak fotoğrafınki — açılış cümlesinde kod emreder, planlayıcı karar
+  vermez (§5.6).
+- **RenderRecipe:** Bir varyasyonun saklanan "görünümü" — yön anahtarı + plan + kullanıcı yönü;
   reproduce'in kaynağı (§5.6).
 - **Ground truth:** Korunması gereken asıl veri = yüklenen ürün fotoğrafı.
 - **MP / 1K-2K-4K:** 1K≈1024px (~1 MP), 2K≈2048px (~4 MP), 4K≈4096px (~8 MP).

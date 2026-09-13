@@ -55,7 +55,7 @@ Domain/AiStudio/
 ├── Credits/          → CreditPackage, CreditLot, CreditTransaction (decimal), CreditGrant, CreditErrors
 └── Studio/
     ├── AiStudioJob, AiStudioJobStatus, AiStudioJobKind, AiStudioAsset, AiStudioErrors
-    ├── AiStudioChannel (+AiStudioChannels tablosu), AiImageTier, JewelryType, MetalColour, AngleFreedom
+    ├── AiStudioChannel (+AiStudioChannels tablosu), AiImageTier, JewelryType, MetalColour
     ├── Directions/     → CreativeDirection, SurfaceMode, SubjectScale, CreativeDirectionErrors
     ├── Inspirations/   → AiStudioInspiration, AiStudioInspirationFavorite, AiStudioInspirationErrors
     └── Events/         → AiStudioAssetEvent(+Type), AiStudioAssetEventOccurred
@@ -608,33 +608,42 @@ Derleme kuralları:
 - **Yöne-özel `Avoid` hiçbir görsel-model kanalına girmez.** Modelin negatif vektörü yok — yasaklanan propu
   adıyla anmak onu sahneye sokar. Liste bir katman önce, planlayıcının talimatında bağlar (§5.3) — sahne o
   proplarsız **planlanır**.
-- **Kadraj (`Reframe`)** — prompt yeniden kadrajlamayı ve kenara taşmamayı açıkça emreder; yoksa edit
-  modeli kaynağın dar kadrajını miras alıp kareyi kenardan kenara doldurur. **Marj emri burada değil:**
-  parçanın karede nereye oturduğu planın `composition` ekseni ve global bir emir onu ezip her yönü
-  ortalar — cevabı her yön kendi `SubjectScale` çekim cümlesinde verir.
+- **Her değişkenin tek sahibi.** Aksesuar/yüzey malzemesi/palet/ışığın şekli → plan; zemine temas →
+  `SurfaceMode`; kareyi doldurma → `SubjectScale`; bakış açısı, lens, beyaz ayarı → kod. Bir kusur sahibinin
+  cümlesi yeniden yazılarak düzeltilir, aynı değişkene ikinci cümle eklenerek asla — eski şablon bu yolla
+  "styled with no props" ile "the planned props belong in frame"i, "keep the original perspective" ile
+  "compose the frame fresh"i aynı prompt'ta emrediyordu (playbook §5.4).
+- **Açılış — ne alınır, ne bırakılır, hangi açıdan.** *"Using the provided photograph of
+  [PieceDescription], remove whatever the piece was displayed on or held by and the background behind it,
+  then photograph the piece alone from that photograph's own viewpoint — the same side facing the lens, at
+  the same tilt — as a photorealistic [çekim tipi] …"*. Kuyumcunun fotoğrafındaki stand/büst/kart/el hem
+  planlayıcıya hem görsel modele sızıyordu (standın zemini packshot'un altına, stand kadife yastık olarak
+  mermer sahneye); kaldırma emri Google'ın edit kalıbıdır ve isim saymaz, tip-bağımsızdır. Fiil
+  "photograph"dır, "restage" değil (öznenin yeniden render'ı emri). Kadraj bakış açısı değildir: parçanın
+  karede nereye oturduğu çekim tipinin ve planın `composition` ekseninindir; fotoğrafın kırpımından hiç
+  söz edilmez.
 - **Doluluk — `SubjectScale` → çekim türü, kesir değil.** `Balanced`/`Fill`/`Airy` birer **fotoğrafçı
   terimi**ne çevrilir (medium-wide · tight close-up · wide editorial). Sayısal oran bir görsel modelin
   görsel dağarcığında yok — kesir emri "biraz büyük yap"a bozulur.
 - **Yüzey/temas — `SurfaceMode`.** Üç cümle karşılıklı dışlayıcıdır, dolayısıyla bir prompt temas gölgesini
   aynı anda hem emredip hem yasaklayamaz. `Grounded` → tanımlı yüzey + yumuşak temas gölgesi + yalnız o
-  yüzeyin üreteceği yansımalar · `Seamless` → temiz cutout, altında hiçbir şey yok · `ConceptLed` → konsept
-  ne gerektiriyorsa.
-- **Açı — "çapa, hapishane değil" (`AngleFreedom`).** Planlayıcı **asla** açıya karar vermez;
-  `AngleBudget.For(index)` çapa-önce almaşık dağıtır (`SourceClose, Subtle, SourceClose, …`), yani
-  birincil kare ve **her tek-varyasyonlu job** sadık `SourceClose`'tur — ince bir açı değişimi bile edit
-  modelini parçayı yeniden kurgulamaya zorlar ve sade parçalarda (düz alyans) sadakati düşürür.
-  `SourceClose` = kaynak görüş açısını koru, görünmeyen yüzey uydurma; `Subtle` = kaynağı çıpa al, ince
-  bir yönelim ayarı yap, aynı ana yüzeyleri koru. **Büyük açı dönüşümü yok** (tek fotoğraftan
-  under-constrained) — o ayrı "Farklı açı" eylemine kalır. `AngleFreedom` + `AngleBudget` **Domain**'de;
-  `AiStudioAsset.Angle` olarak int persist edilir, **sıralaması asla değişmez**.
+  yüzeyin üreteceği yansımalar · `Seamless` → kenardan kenara beyaz fon + parçanın hemen altında hafif bir
+  gölge (gölgesiz ve yansımasız beyaz 3D render gibi okunuyordu) · `ConceptLed` → konsept ne gerektiriyorsa.
+  Üçü de parçanın **gerçek boyutunu** emreder — ölçek en sık kuyum-render hatasıdır.
+- **Bakış açısı — her varyasyonda fotoğrafınki.** Planlayıcı açıya karar vermez; açılış cümlesi emreder.
+  Varyasyonlar yalnız planlarıyla ayrışır (aynı plan → aynı prompt, test kilitli). Eski
+  `AngleFreedom`/`AngleBudget` (her ikinci varyasyona hafif yeniden-açılama izni) 2026-09'da kaldırıldı:
+  kuyumcu rehberinin "çıktının açısı çektiğin açıdır" sözünü bozuyordu. `AiStudioAssets.Angle` ve
+  `AiStudioInspirations.Angle` kolonları `RetireAiStudioAngleBudget` migration'ıyla düştü; eski değerler
+  her asset'in `RecipeJson`'ında `"angle"` olarak durur ve okurken yok sayılır.
 - **Seed** — `StableSeed($"{jobId}:{i}")` (FNV-1a), model-seed'i değil (NB2'de determinizm yok); provenance.
 - **Reproduce** — `CreativeBrief.Reproduce` set ise composer taze plan atamak yerine kaynak `RenderRecipe`'in
-  yön + plan + açı + kullanıcı yönünü yeni ürüne pinler (kullanıcı yeni yön yazdıysa o kazanır); plan
+  yön + plan + kullanıcı yönünü yeni ürüne pinler (kullanıcı yeni yön yazdıysa o kazanır); plan
   ürün-bağımsız olduğundan prompt **yeni ürünün** kimlik kurallarıyla yeniden derlenir. Planlayıcı yine de
-  çağrılır — tespit için (§4). `HasSceneReference` ise açılış Google'ın çoklu-görsel kalıbına geçer: fiil
-  "take"tir ("restage" öznenin yeniden üretilmesi emridir), ilk görsel **tarif edilir**
-  (`PieceDescription`) ki modelin kendini denetleyeceği bir şey olsun, ve koruma cümlesi **prompt'ta**
-  durur — kie'de sistem kanalı diye bir şey olmadığı için yalnız system'de olması yetmez.
+  çağrılır — tespit için (§4). `HasSceneReference` ise açılış Google'ın çoklu-görsel kalıbına geçer ("Take
+  [piece] from the first image … in the setting shown in the second image"), kaldırma ve bakış açısı emirleri
+  aynen kalır, ve koruma cümlesi **prompt'ta** da durur — kie'de sistem kanalı diye bir şey olmadığı için
+  yalnız system'de olması yetmez.
 
 **Record'lar:**
 
@@ -642,9 +651,9 @@ Derleme kuralları:
 | --- | --- |
 | `DirectionBrief` | `{ Key, Sentence, Avoid, Surface, Scale }` — yönün hattın ihtiyaç duyduğu kadarı, **tek parametre**. EF aggregate'i geçirilmez; `DirectionBrief.From(direction)` runner'da bir kez map'ler. |
 | `CreativeBrief` | `{ JobId, Direction, Channel, VariationCount, JewelryType, MetalColour, UserDirection?, Plans, Reproduce?, HasSceneReference }`. `MetalColour` **saklanmaz**, transient. `HasSceneReference` istekte gerçekten ikinci bir görsel olup olmadığıdır — "bu bir reproduce mu" değil: presign edilemeyen bir referans varken prompt olmayan bir fotoğrafı işaret etmemeli. |
-| `RenderRecipe` | Saklanan "görünüm": `{ DirectionKey, Plan, Angle, UserDirection? }` → asset'in `RecipeJson`'ı. Kanal/metal rengi saklanmaz (reproduce'de yeni job'dan gelir). |
-| `EditBrief` | `{ JobId, JewelryType, Instruction, RecipeJson, Angle }`. `Angle` kaynak asset'in **kendi kolonundan** okunur — `ComposeEdit` reçete JSON'unu yeniden parse etmez. |
-| `RenderVariation` | `{ Prompt, SystemPrompt, Seed, RecipeJson, Angle }` — `Angle` `AiStudioAsset.Angle`'a akar, DTO/UI'a **hiç** çıkmaz. |
+| `RenderRecipe` | Saklanan "görünüm": `{ DirectionKey, Plan, UserDirection? }` → asset'in `RecipeJson`'ı. Kanal/metal rengi saklanmaz (reproduce'de yeni job'dan gelir). 2026-09 öncesi reçetelerdeki `angle` alanı okurken yok sayılır. |
+| `EditBrief` | `{ JobId, JewelryType, Instruction, RecipeJson }` — `ComposeEdit` reçete JSON'unu yeniden parse etmez, aynen geçirir. |
+| `RenderVariation` | `{ Prompt, SystemPrompt, Seed, RecipeJson }`. |
 
 ### 5.5 `JewelryIdentityRules`
 
@@ -653,8 +662,8 @@ Derleme kuralları:
 - **`IdentityLock(type)`** — ilk cümle: **SADECE tasarım/kimlik** (metal rengi, taş sayısı/dizilimi, oran,
   gravür, doku) + tip-özel kuyruk (yüzük→prong+band, kolye→bakla+kapama+pandantif, küpe→çift aynılığı,
   bilezik→kapama+bakla, set→her parçanın kimliği). **Yansıma, ışık ve temas gölgesi kilide GİRMEZ** —
-  ortamsaldır; yeni sahneye uyarlanmazsa ürün "yapıştırılmış" görünür. Açı-koruma da burada değil, ana
-  promptta ("Farklı açı" edit'iyle çelişmesin diye).
+  ortamsaldır; yeni sahneye uyarlanmazsa ürün "yapıştırılmış" görünür. Bakış açısı da burada değil, render
+  açılış cümlesinde — edit bu kanalı paylaşır ve bir sahneyi açı emri taşımadan değiştirebilmelidir.
 - **`MetalColourLock(colour)`** — genel "gerçek metal rengini koru" cümlesinin **üstüne** tonu **ismiyle**
   sabitleyen ve kayacağı yönleri sayan pozitif bir kilit; `Unknown`/`Other` için boş döner. Savunma iki
   parçalı ve ikisi de gerekli: planın `colorRelation`'ı metal adı taşıyamaz (playbook §5.3) **ve** bu kilit
@@ -1163,8 +1172,10 @@ ve gürültülü durdurur.
 Bilerek yapılmayanlar — **bekleyen iş değildir.** Yeniden önermeden önce buraya bak.
 
 - **Ürün-only; on-model/try-on ayrı hat.** Gerçek mm ölçü + takma noktası + anatomi/izin ister.
-- **Cutout (BiRefNet) varsayılan KAPALI.** NB2 in-context editing ürünü yerinde korur; cutout ince
-  zincir/tırnak kenarını yanlış kesip kendisi bozulma sebebi olabiliyor. Kod duruyor, `false` ile açılır.
+- **Cutout (BiRefNet) varsayılan KAPALI.** Gereksiz göründüğü için kapatıldı (A/B-1: temiz çiftlerde kalite
+  başa baş). 2026-09-13'te stand sızıntısına çare mi diye yeniden sınandı: standın yarığına giren bandı da
+  kesti ve model 4 yüzük görselinin 3'ünde bandı açık halka olarak çizdi; sızıntı açılış cümlesiyle çözüldü
+  (playbook §2). Kod duruyor, gerçekten gerekirse `false` ile açılır.
 - **Bedava re-render YOK.** Suistimale açık. Bunu ölçmek için konan "Ürün bozuk çıktı" sinyali de
   kaldırıldı — kuyumcular doldurmadı, ve sinyal motor hatasını kötü kaynak fotoğraftan ayıramıyordu.
 - **Ağır kimlik QA (DINO/LPIPS/Delta-E) hard-gate YOK.** LPIPS hizalamaya duyarlı, DINO "aynı yüzük mü?"
