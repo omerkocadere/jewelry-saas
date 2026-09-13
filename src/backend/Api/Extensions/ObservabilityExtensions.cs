@@ -15,11 +15,19 @@ public static class ObservabilityExtensions
     /// <see cref="ResolveRequestLogLevel"/>: 5xx / exceptions → <see cref="LogEventLevel.Error"/>;
     /// 429 → <see cref="LogEventLevel.Warning"/>; health probes and SSE streams →
     /// <see cref="LogEventLevel.Debug"/>; everything else → <see cref="LogEventLevel.Information"/>.
+    /// <para>Every completion event carries <c>ClientIp</c> — the address resolved by <c>UseProxyHeaders</c>, which
+    /// the per-IP rate limiters count by — so anonymous abuse (failed logins, rejected device keys, a scan walk, a 429)
+    /// names its source whether or not a limiter trips.</para>
     /// <para>Must be placed <b>early</b> in the pipeline to capture the full request/response cycle.</para>
     /// </summary>
     public static WebApplication UseObservabilityRequestLogging(this WebApplication app)
     {
-        app.UseSerilogRequestLogging(options => options.GetLevel = ResolveRequestLogLevel);
+        app.UseSerilogRequestLogging(options =>
+        {
+            options.GetLevel = ResolveRequestLogLevel;
+            options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
+                diagnosticContext.Set("ClientIp", httpContext.Connection.RemoteIpAddress?.ToString());
+        });
         return app;
     }
 
@@ -38,9 +46,9 @@ public static class ObservabilityExtensions
             return LogEventLevel.Error;
 
         // A 429 is a signal, not traffic: someone is hammering an endpoint (brute force, enumeration,
-        // a runaway script) or a limit is sized below real use. This completion event is the only
-        // record of the rejection — OnRejected adds ClientIp to it — so it has to be visible. It stays
-        // one event per request: an attack makes the log louder, not longer.
+        // a runaway script) or a limit is sized below real use. The Microsoft.AspNetCore.RateLimiting
+        // meter counts rejections per policy; this event is what names the caller, so it has to be
+        // visible. It stays one event per request: an attack makes the log louder, not longer.
         if (httpContext.Response.StatusCode == StatusCodes.Status429TooManyRequests)
             return LogEventLevel.Warning;
 

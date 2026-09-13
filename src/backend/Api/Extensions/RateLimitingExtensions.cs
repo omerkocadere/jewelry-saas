@@ -3,7 +3,6 @@ using System.Threading.RateLimiting;
 using KuyumSmart.Infrastructure.Authentication;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
-using IDiagnosticContext = Serilog.IDiagnosticContext;
 
 namespace KuyumSmart.Api.Extensions;
 
@@ -86,17 +85,12 @@ public static class RateLimitingExtensions
     /// <summary>
     /// Turns a rejection into a 429 that looks like every other error response — a localized ProblemDetails written
     /// through the shared <see cref="IProblemDetailsService"/>, with the <c>code</c> extension and traceId — plus the
-    /// <c>Retry-After</c> header and the caller's address on the request log. Serves every limiter, the global one
-    /// included; the middleware has already set the status code by the time this runs.
+    /// <c>Retry-After</c> header. Serves every limiter, the global one included; the middleware has already set the
+    /// status code by the time this runs, and request logging records the rejection with the caller's address.
     /// </summary>
     private static async ValueTask WriteRejectionAsync(OnRejectedContext context, CancellationToken cancellationToken)
     {
         var httpContext = context.HttpContext;
-
-        // The request's own completion log is the violation record: request logging raises a 429 to Warning and
-        // identity enrichment has already stamped the caller, so the one thing missing is the address the per-IP
-        // limiters count by.
-        httpContext.RequestServices.GetRequiredService<IDiagnosticContext>().Set("ClientIp", ClientIp(httpContext));
 
         // One refill interval: the longest the caller waits for the next permit. Rounded up, never down — truncating
         // would advertise 0 seconds on the global budget, whose interval is 200 ms.

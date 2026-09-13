@@ -206,9 +206,9 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 
 Global budget of 300 req/min on every endpoint (per user, else per IP). Named policies
 (`RateLimitPolicies.*`) chain on top — both must pass. Excess fails fast with **429** + localized
-`ProblemDetails`; no queuing anywhere. The rejected request's completion log is raised to **Warning** and
-carries `ClientIp` plus, when signed in, `UserId` / `TenantId` — one event per request, so an attack makes
-the log louder, not longer.
+`ProblemDetails`; no queuing anywhere. Every request's completion log carries `ClientIp` plus, when signed
+in, `UserId` / `TenantId`; a rejected one is raised to **Warning** — one event per request, so an attack makes
+the log louder, not longer. The `Microsoft.AspNetCore.RateLimiting` meter counts the rejections per policy.
 
 | `RateLimitPolicies.` | Default / key         |
 | -------------------- | --------------------- |
@@ -378,7 +378,7 @@ call `.IgnoreQueryFilters()` or return nothing.** Live ones: `BusinessMetricsSer
 Commands, the verification bar, migrations, secrets and the prod topology are in `.claude/CLAUDE.md` —
 not repeated here.
 
-Request pipeline: HTTPS redirect → CORS → static files → authentication → identity log enrichment →
+Request pipeline: HTTPS redirect → static files → CORS → authentication → identity log enrichment →
 rate limiter → subscription middleware → authorization → endpoints → fallback `index.html`. Angular builds into
 `src/backend/Api/wwwroot`.
 

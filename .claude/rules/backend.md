@@ -139,8 +139,8 @@ beyond the baseline.
   email-sending paths — everything else gets a no-op limiter, so a shared office IP can't lock users out of
   account management.
 - Rejections return 429 with a localized `ProblemDetails`, and the request's completion log is raised to
-  **Warning** with `ClientIp` plus the caller's identity — which is why `UseIdentityEnrichment()` sits
-  between authentication and the rate limiter.
+  **Warning**. Every completion log carries `ClientIp`; a 429's also names the signed-in caller, which is why
+  `UseIdentityEnrichment()` sits between authentication and the rate limiter.
 
 > **`[FromForm]` endpoints must always call `.DisableAntiforgery()`** — otherwise the app throws at
 > startup, since KuyumSmart deliberately omits `UseAntiforgery()` (CSRF is handled by `SameSite=Lax`
