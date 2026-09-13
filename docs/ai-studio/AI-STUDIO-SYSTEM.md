@@ -1092,7 +1092,7 @@ ayırma bunu yapısal garanti hâline getirir.
   aramayın, **yoktur** (rota bazlı politika bölmesinin sebebi de bu: §6). `[FromForm]` taşıyan her endpoint
   `.DisableAntiforgery()` ister. `/hangfire` sadece SuperAdmin.
 - **Hız limiti:** iş yaratan **dört** rota da (`jobs`, `jobs/from-product`, `jobs/edit`, `jobs/upscale`)
-  `AiGenerationRateLimitPolicy` taşır → dakikada 15, aşınca **429**. Partition **tenant'tır** (faturalama
+  `RateLimitPolicies.AiGeneration` taşır → dakikada 15 (`RateLimiting:AiGeneration`), aşınca **429**. Partition **tenant'tır** (faturalama
   birimi; bu rotalar `CanManageStore` olduğu için claim'de her zaman tenant var), IP değil. Bakiye tek
   başına yeterli fren değil: bir script mevcut bakiyeyi kredi-maliyetli, GPU'lu kuyruğa dakikalar içinde
   boşaltabilir.

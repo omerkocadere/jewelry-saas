@@ -12,7 +12,7 @@ namespace KuyumSmart.Infrastructure.Configuration;
 /// Both lists empty (the default) means NO proxy is trusted and the forwarded-headers middleware is skipped
 /// entirely, leaving <c>RemoteIpAddress</c> as the socket peer. That default is deliberate: the header is
 /// caller-supplied text, so trusting it from anyone lets a caller forge a new IP per request and reset the
-/// IP-partitioned rate limiters in <c>SecurityExtensions</c>. Behind a real proxy, list its addresses here AND
+/// IP-partitioned rate limiters in <c>RateLimitingExtensions</c>. Behind a real proxy, list its addresses here AND
 /// block direct network access to the origin — the allowlist alone is not enough if Kestrel stays publicly
 /// reachable.
 /// </para>

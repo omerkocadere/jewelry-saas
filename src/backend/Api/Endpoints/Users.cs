@@ -27,12 +27,12 @@ public class Users : IEndpointGroup
         // manage/2fa, manage/info, refresh.
         // POST /identity/login and POST /identity/register are blocked — use the
         // custom endpoints below which handle SessionVersion and tenant setup.
-        // The rate-limit policy is path-aware (see SecurityExtensions.SensitiveEmailRateLimitPolicy):
+        // The rate-limit policy is path-aware (see RateLimitingExtensions):
         // it only throttles the two email-sending endpoints (forgotPassword, resendConfirmationEmail)
         // against inbox-bombing; all other Identity endpoints pass through unthrottled.
         var identityGroup = groupBuilder
             .MapGroup("identity")
-            .RequireRateLimiting(SecurityExtensions.SensitiveEmailRateLimitPolicy);
+            .RequireRateLimiting(RateLimitPolicies.SensitiveEmail);
         identityGroup
             .MapIdentityApi<ApplicationUser>()
             .AddEndpointFilter(
@@ -70,7 +70,7 @@ public class Users : IEndpointGroup
             .Produces(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
-            .RequireRateLimiting(SecurityExtensions.RegisterRateLimitPolicy);
+            .RequireRateLimiting(RateLimitPolicies.Register);
 
         anonGroup.MapPost(Logout, "logout");
 
@@ -79,7 +79,7 @@ public class Users : IEndpointGroup
             .WithName("LoginUser")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
-            .RequireRateLimiting(SecurityExtensions.LoginRateLimitPolicy);
+            .RequireRateLimiting(RateLimitPolicies.Login);
 
         // ── Authenticated (any role) ──────────────────────────────────────────────
         var authGroup = groupBuilder.MapGroup(string.Empty).RequireAuthorization();

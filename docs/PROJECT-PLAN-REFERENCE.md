@@ -204,22 +204,29 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 
 ### Rate limiting
 
-Global 300 req/min sliding window on every endpoint (per user, else per IP). Named policies chain on top —
-both must pass. Excess fails fast with **429** + localized `ProblemDetails`; no queuing anywhere. The
-rejected request's completion log is raised to **Warning** and carries `ClientIp` plus, when signed in,
-`UserId` / `TenantId` — one event per request, so an attack makes the log louder, not longer.
+Global budget of 300 req/min on every endpoint (per user, else per IP). Named policies
+(`RateLimitPolicies.*`) chain on top — both must pass. Excess fails fast with **429** + localized
+`ProblemDetails`; no queuing anywhere. The rejected request's completion log is raised to **Warning** and
+carries `ClientIp` plus, when signed in, `UserId` / `TenantId` — one event per request, so an attack makes
+the log louder, not longer.
 
-| Policy                          | Limit / key           |
-| ------------------------------- | --------------------- |
-| `LoginRateLimitPolicy`          | 10 / min · IP         |
-| `RegisterRateLimitPolicy`       | 5 / hour · IP         |
-| `PublicScanRateLimitPolicy`     | 30 / min · IP         |
-| `PublicImageRateLimitPolicy`    | 240 / min · IP        |
-| `AiGenerationRateLimitPolicy`   | 15 / min · **tenant** |
-| `SensitiveEmailRateLimitPolicy` | 5 / 15 min · IP       |
+| `RateLimitPolicies.` | Default / key         |
+| -------------------- | --------------------- |
+| `Login`              | 10 / min · IP         |
+| `Register`           | 5 / hour · IP         |
+| `PublicScan`         | 30 / min · IP         |
+| `PublicImage`        | 240 / min · IP        |
+| `AiGeneration`       | 15 / min · **tenant** |
+| `SensitiveEmail`     | 5 / 15 min · IP       |
 
-`SensitiveEmailRateLimitPolicy` rides the whole Identity group but throttles only the email-sending paths,
-so a shared office IP can't lock users out of account management.
+Budgets live in the `RateLimiting` configuration section (`RateLimitingOptions`, validated at startup, read
+once — restart to apply). Every limiter is a **token bucket** refilling one permit per
+`Window / PermitLimit`: it is the only built-in shape whose rejection carries a meaningful `RetryAfter` (a
+sliding window sets none; a fixed window reports the whole window), and it has no window edge to burst
+across. `Retry-After` is that refill interval, rounded up to whole seconds.
+
+`SensitiveEmail` rides the whole Identity group but throttles only the email-sending paths, so a shared
+office IP can't lock users out of account management.
 
 > **Per-IP limiters are only as trustworthy as `RemoteIpAddress`.** `X-Forwarded-For` is caller-supplied,
 > so the forwarded-headers middleware is **skipped entirely** unless `KnownProxies`/`KnownNetworks` is

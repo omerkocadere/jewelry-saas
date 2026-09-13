@@ -138,7 +138,7 @@ GET /api/Products/image/{shortCode}?size=medium
 | `size`       | `small` (160px) · `medium` (640px, default) · `large` (1600px). Case-insensitive. `source` is rejected with 400.               |
 | Which image  | The product's primary image (lowest `DisplayOrder`). Products with no image return 404.                                        |
 | Response     | `302` to a CloudFront signed URL. The signature is pinned to end-of-UTC-day, so the target is stable and cacheable all day.    |
-| Auth         | Anonymous, rate-limited by `SecurityExtensions.PublicImageRateLimitPolicy` (240 req/min/IP — sized so several terminals counting stock behind one NAT'd store IP don't trip it). |
+| Auth         | Anonymous, rate-limited by `RateLimitPolicies.PublicImage` (240 req/min/IP — sized so several terminals counting stock behind one NAT'd store IP don't trip it). |
 | Visibility   | No public-visibility gate — Draft and non-public stock resolve too, which is the point for an inventory device.                |
 
 **Why `ShortCode` and not `EPC`.** The EPC is deterministic and sequential (`4B535{tenantId:D5}0000{productId:D10}`), so an anonymous EPC-addressed endpoint could be walked to scrape every tenant's catalog imagery. `ShortCode` is Sqids-encoded and unguessable — possession of it is the authorization, the same model as the public `/p/{shortCode}` QR page. A shared secret baked into the APK was rejected as an alternative: one APK serves ~100 tenants, so a single decompile would expose all of them.
