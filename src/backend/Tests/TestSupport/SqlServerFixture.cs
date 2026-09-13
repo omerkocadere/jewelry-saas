@@ -1,4 +1,3 @@
-using DotNet.Testcontainers.Builders;
 using KuyumSmart.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.MsSql;
@@ -29,8 +28,10 @@ namespace KuyumSmart.Tests.TestSupport;
 /// </remarks>
 public sealed class SqlServerFixture : IAsyncLifetime
 {
-    private readonly MsSqlContainer _container = new MsSqlBuilder()
-        .WithWaitStrategy(Wait.ForUnixContainer().UntilPortIsAvailable(1433))
+    // Same major version as the shared server the app runs on (SQL Server 2022), pinned to a tag so a
+    // green run today means the same thing tomorrow. The module's own readiness check waits until the
+    // server answers a query, not merely until the port opens.
+    private readonly MsSqlContainer _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU26-GDR1-ubuntu-22.04")
         .Build();
 
     /// <summary>
