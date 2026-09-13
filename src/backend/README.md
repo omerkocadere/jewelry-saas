@@ -80,6 +80,7 @@ DeviceAuth__Key=...            # shared secret the RFID handheld sends as X-Devi
 ```
 
 Notes:
+
 - `.env` is NOT committed to git. Never commit real secret values.
 - In production, provide the same keys as real environment variables (Docker / ECS / Key Vault) — they override `.env`.
 
@@ -184,5 +185,16 @@ docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=Password@1" -e "MSSQL_PID=De
 ```
 
 This will start a SQL Server Developer Edition on port 1433 with a persistent volume. Default SA password is `Password@1` (change as needed).
+
+---
+
+## Claude Code Plugins
+
+Install the plugins in `.claude/settings.json` once per machine, from a terminal, with `--scope project`.
+
+- **Grafana:** ask for an invite to the stack, then `gcx login kuyumsmart --server https://kuyumsmart.grafana.net --oauth`.
+- **Windows:** a plugin that is enabled but never loads is a drive-letter casing mismatch.
+  `installed_plugins.json` matches `projectPath` case-sensitively, and VS Code opens the repo as
+  `c:\` while the terminal records `C:\`. Keep one entry per casing.
 
 ---
