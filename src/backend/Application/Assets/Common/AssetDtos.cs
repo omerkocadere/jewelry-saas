@@ -126,7 +126,7 @@ public sealed record ShelfAssetsDto(
 /// </summary>
 /// <param name="PureGoldGrams">
 /// The drawers' fine gold plus the shelves'. <b>The one figure this screen exists to print</b> — a
-/// jeweler asked "dükkânda toplam kaç gram altınım var" and no screen in the app could answer it: the
+/// jeweler asked "mağazada toplam kaç gram altınım var" and no screen in the app could answer it: the
 /// position counted only the drawers and the dashboard only the shelves.
 /// </param>
 /// <remarks>

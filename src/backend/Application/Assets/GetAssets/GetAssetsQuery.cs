@@ -16,7 +16,7 @@ namespace KuyumSmart.Application.Assets.GetAssets;
 /// branch the shop has — see the handler.
 /// </param>
 /// <remarks>
-/// <para><b>The question this exists for:</b> "dükkânda toplam kaç gram altınım var". No screen could
+/// <para><b>The question this exists for:</b> "mağazada toplam kaç gram altınım var". No screen could
 /// answer it. <c>GetVaultPositionQuery</c> counts only the drawers; <c>GetTenantReportQuery</c> counts
 /// only the shelves; nothing added them, and in a real shop the shelf is the larger half by a wide
 /// margin — thirty grams in the çekmece against two kilos on the racks.</para>

@@ -19,7 +19,7 @@ import { ShelfAssets } from './shelf-assets/shelf-assets';
 import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
 
 /**
- * ⭐ "Dükkânda toplam kaç gram altınım var" — the question no screen could answer.
+ * ⭐ "Mağazada toplam kaç gram altınım var" — the question no screen could answer.
  *
  * <p><b>Two halves that had never met.</b> The position screen counted the drawers; the dashboard
  * counted the shelves; nothing added them. In a real shop the shelf is the larger half by a wide

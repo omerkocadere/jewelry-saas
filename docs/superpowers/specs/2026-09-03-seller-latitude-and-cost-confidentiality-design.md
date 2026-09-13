@@ -39,11 +39,11 @@ arar.
 
 | Karar | Gerekçe |
 | --- | --- |
-| Dükkân geneli **tek yüzde** | Satıcı ezberleyecek. Kategori başına ayrı yüzde ezberlenemez, ekrandan bakmak gerekir, ekrana yazılınca müşteri görür. |
+| Mağaza geneli **tek yüzde** | Satıcı ezberleyecek. Kategori başına ayrı yüzde ezberlenemez, ekrandan bakmak gerekir, ekrana yazılınca müşteri görür. |
 | Ürün ekranında satıcıya **hiçbir rakam yok**, sadece etiket | Müşterinin görebildiği tek ekran orası. "En az ₺11.220" yazmak maliyeti göstermekten beterdir: pazarlığın cevabını müşteriye verir. |
 | Satış ekranında **"En az" görünür** | Müşteri POS'u görmüyor. Satıcının ezberlemesine gerek kalmaz. |
 | Yöneticiye maliyet **basılı tutunca** | Aynı ürün ekranı müşteriye dönük. Bırakınca kaybolur, ekranda unutulamaz. |
-| Kırmızı çizgide satıcı **engellenir**, yönetici **onay verir** | Kod tabanının iki yerde yazılı duruşu: dükkânın ticari kararına yazılım karışmaz. Eski malı zararına elden çıkarmak gerçek bir karardır; satıcının böyle bir yetkisi yoktur. |
+| Kırmızı çizgide satıcı **engellenir**, yönetici **onay verir** | Kod tabanının iki yerde yazılı duruşu: mağazanın ticari kararına yazılım karışmaz. Eski malı zararına elden çıkarmak gerçek bir karardır; satıcının böyle bir yetkisi yoktur. |
 | Ayar **mevcut Ayarlar ekranına** girer | `VaultTransferApprovalMode` zaten orada duran bir işletme kuralı. Tek ayar için yeni rota açmak fazlalık. |
 
 ## Tasarım
@@ -57,7 +57,7 @@ arar.
 Kıymet alımında  tavan  = standart × (1 + pay/100)
 ```
 
-`0`'da standart sert limittir. Dükkân sahibi pazarlık payı vermek isterse yükseltir.
+`0`'da standart sert limittir. Mağaza sahibi pazarlık payı vermek isterse yükseltir.
 
 **Simetrik ve tek sayı** olması, satıcının aklında tutabildiği tek şeklidir: *"%10'a kadar
 kırabilirim, %10'a kadar fazla verebilirim."*
@@ -78,7 +78,7 @@ Satıcı zaten paya takılır ve buraya ulaşamaz. Yönetici **onay sorusu** gö
 
 **Domain — `SalePolicy` (saf aritmetik, DB'siz test edilir)**
 
-Bir satırın fiyatını, dükkânın figürünü ve rolü alır; `Allowed` / `NeedsConfirmation` / `Refused`
+Bir satırın fiyatını, mağazanın figürünü ve rolü alır; `Allowed` / `NeedsConfirmation` / `Refused`
 döner. `SaleProfit` ve `VaultPositionMath` ile aynı kalıp: kural burada yaşar, burada test edilir,
 handler yalnızca satır besler.
 

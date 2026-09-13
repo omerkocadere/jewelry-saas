@@ -44,7 +44,7 @@ public readonly record struct PriceRuling(PriceVerdict Verdict, decimal? Limit)
     /// <see cref="NeedsConfirmation"/> alone, and both policies below reach that verdict only when
     /// <c>isOwner</c>. Staff are refused first, with a different verdict and nothing on it.</para>
     ///
-    /// <para><b>Why carry it at all.</b> "Bu satır dükkânın zararına" is not a question anybody can
+    /// <para><b>Why carry it at all.</b> "Bu satır mağazanın zararına" is not a question anybody can
     /// answer — the owner overruling it needs to know whether they are giving up five lira or five
     /// thousand. The two figures that answer it are in hand at the moment of the verdict and were
     /// being thrown away; <c>Crossed</c> against what the counter agreed is the whole of the loss.</para>

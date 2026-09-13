@@ -14,10 +14,10 @@ interface DrawnLine extends BelowCostLine {
 }
 
 /**
- * ⭐ "Bu fiyat dükkânın zararına — ne kadar?" — asked with the figures on screen.
+ * ⭐ "Bu fiyat mağazanın zararına — ne kadar?" — asked with the figures on screen.
  *
  * <p><b>Why this is a component and not a line of text in `ConfirmDialogHelper`.</b> It was that
- * line: "Bu fişte dükkânın zararına giden bir satır var. Yine de tamamlansın mı?" — a sentence that
+ * line: "Bu fişte mağazanın zararına giden bir satır var. Yine de tamamlansın mı?" — a sentence that
  * cannot be answered. An owner overruling the shop's own floor needs to know which line and by how
  * much, because five lira and five thousand are not the same decision, and the shared confirm dialog
  * takes one `message: string` with nowhere to put a table.</p>

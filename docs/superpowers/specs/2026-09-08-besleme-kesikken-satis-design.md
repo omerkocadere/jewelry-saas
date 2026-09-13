@@ -32,7 +32,7 @@ counter over a feed outage."* Kapı kondu, kaçış yolu konmadı.
 > **Alışveriş hiçbir koşulda durmaz.** Besleme susarsa kuyumcu o anki has gram fiyatını başka bir
 > yerden bakıp elle girer, ve işlem tamamlanır.
 
-Altın saniyede oynadığı için rakam **işlem bazındadır** — dükkân seviyesinde bir kez girilen kur
+Altın saniyede oynadığı için rakam **işlem bazındadır** — mağaza seviyesinde bir kez girilen kur
 dakikalar içinde bayatlar ve reddedildi.
 
 ## Kapsam
@@ -60,7 +60,7 @@ Elenen iki yaklaşım, ve nedenleri:
   kur ile fişin mühürlendiği kurun ayrışabilmesini de kapatırdı. Ama tolerans bandı yeni bir ayar ve
   yeni bir yanlış olma yolu, ve istemciden gelen bir fiyata varsayılan olarak güvenmek `SalePolicy`'nin
   duruşuna ters.
-- **Dükkân seviyesinde elle tazelenen kur.** Altın saniyede oynar; on dakika duran kur, bayat kurun
+- **Mağaza seviyesinde elle tazelenen kur.** Altın saniyede oynar; on dakika duran kur, bayat kurun
   ta kendisidir.
 
 ## Tasarım

@@ -72,7 +72,7 @@ böyle bir satırı yok.** O yüzden maliyet, ihtiyaç duyulan her yerde yeniden
 
 - `GetVaultPositionQuery` → `VaultPositionReader` replay eder
 - `ResetVaultCostBasisCommand` → aynı replay'i tekrar eder
-- Fiş → hiç sormaz, dükkânın satış listesini maliyet sanar
+- Fiş → hiç sormaz, mağazanın satış listesini maliyet sanar
 
 Kullanıcının gördüğü "iki ayrı kâr" bu boşluğun belirtisi. Ekranlardan birini susturmak belirtiyi
 gizler, sebebi bırakır.

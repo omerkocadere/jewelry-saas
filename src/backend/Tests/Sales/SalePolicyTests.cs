@@ -200,7 +200,7 @@ public class SalePolicyTests
     [Fact]
     public void TheQuestionCarriesTheLineItCrossed_SoTheOwnerKnowsWhatTheyAreAgreeingTo()
     {
-        // "Bu satır dükkânın zararına" is not a question anybody can answer. ₺9.589 against a ₺9.590
+        // "Bu satır mağazanın zararına" is not a question anybody can answer. ₺9.589 against a ₺9.590
         // cost is a lira; the same sentence covers five thousand. The figure is in hand at the verdict.
         var ruling = SalePolicy.ForSale(Cost - 1m, Label, Cost, 0m, isOwner: true);
 

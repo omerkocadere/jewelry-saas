@@ -9,7 +9,7 @@ using KuyumSmart.Domain.Vaults;
 namespace KuyumSmart.Tests.Assets;
 
 /// <summary>
-/// "Dükkânda toplam kaç gram altınım var" — the question no screen in the app could answer.
+/// "Mağazada toplam kaç gram altınım var" — the question no screen in the app could answer.
 /// </summary>
 /// <remarks>
 /// <para>The position screen counted only the drawers; the dashboard counted only the shelves; nothing

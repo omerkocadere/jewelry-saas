@@ -138,7 +138,7 @@ export function getMenuItems(
         ]
       : []),
     // Beside Ürünler rather than under Kasa: it counts the shelves as well as the drawers, and a
-    // screen answering "dükkânda kaç gram altınım var" filed under a drawer heading reads as though
+    // screen answering "mağazada kaç gram altınım var" filed under a drawer heading reads as though
     // it were only about the çekmece.
     //
     // Admin only, matching the endpoint. Drawn for a seller it would be a row that bounces them, and

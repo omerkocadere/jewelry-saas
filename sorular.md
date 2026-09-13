@@ -19,5 +19,5 @@ benziyor ve dört milyem uzaklar.
 **Ne bozulmuştu:** Ayrı kaldıkları iki hafta boyunca aynı on gram için kasa 9,950 derken onu dolduran
 fiş 9,990 diyordu. Kasa her okumada yeniden hesapladığı için kendi kendine düzeliyor; fiş tabloları
 sorgu hızı için saklıyor, o yüzden `20260902202108_TwentyFourKaratIs995` göçü onları da yeniden yazdı.
-Para rakamları oynamadı: kâr `kitap değeri − ödenen` ve ikisi de dükkânın kendi alış milyeminden
+Para rakamları oynamadı: kâr `kitap değeri − ödenen` ve ikisi de mağazanın kendi alış milyeminden
 geliyor, ayardan değil.

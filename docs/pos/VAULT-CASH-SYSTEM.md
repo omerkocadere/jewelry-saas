@@ -353,7 +353,7 @@ against the till is counting kuruş.
 
 ## Physical stock and cost are two screens
 
-`GET /api/Assets` answers "dükkânda toplam kaç gram altınım var" — the drawers **and** the shelves,
+`GET /api/Assets` answers "mağazada toplam kaç gram altınım var" — the drawers **and** the shelves,
 which nothing added together before. `GET /api/Vaults/position` answers what it cost. They are
 separate for three reasons, and merging them re-creates all three:
 
