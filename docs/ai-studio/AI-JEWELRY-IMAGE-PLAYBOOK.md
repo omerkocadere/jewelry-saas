@@ -388,10 +388,10 @@ eder (§5.2); ikisi `plans` dizisinin **üstünde** duran set-seviyesi, katı-en
 | Güvenlik / kimlik / açı / entegrasyon / assembly | **Deterministik kod** | Sabit, kelimesi kelimesine, LLM ezemez |
 
 **`CreativeScenePlan`** altı kısa alan taşır: `concept` · `surface` · `composition` · `lighting` ·
-`colorRelation` · `propApproach`. **Kimlik/geometri/açı planın parçası DEĞİL** (açı bütçesi kod-sahiplidir,
-§5.6). Planlayıcının sabit kuralları (`CreativePlannerContract`): (1) tüm planlar aynı yön ruhunda kalır,
+`colorRelation` · `propApproach`. **Kimlik/geometri/açı/boyut planın parçası DEĞİL** (açı §5.6; parçanın kareyi
+ne kadar doldurduğu `SubjectScale`, §5.4 — `composition` yalnız parçanın karede **nerede** durduğunu söyler). Planlayıcının sabit kuralları (`CreativePlannerContract`): (1) tüm planlar aynı yön ruhunda kalır,
 (2) planlar birbirinden **en az 3 eksende** ayrışır, (3) aynı baskın sahne/prop düzeni sette **tekrar
-etmez** (4 hediye karesi 4 kez kutu-kurdele olamaz), (4) ürün tipine uygun sunum, (5) kimlik/geometri/açıya
+etmez** (4 hediye karesi 4 kez kutu-kurdele olamaz), (4) ürün tipine uygun sunum, (5) kimlik/geometri/açı/boyuta
 **asla dokunmaz**, (6) yalnız yapılandırılmış JSON, (7) her alan **kısa bir öbek** — cümle değil, 100
 karakter tavanı, (8) `colorRelation` **yalnız sahne/prop paletini** tarif eder — ürünün metal rengini asla
 adlandıramaz, (9) yönün `Avoid` listesine uyar (prop yasaklıyorsa her planın `propApproach`'ı "no props"
@@ -464,7 +464,8 @@ SYSTEM PROMPT (kimlik/koruma — fal'ın ayrı "system_prompt" alanı, determini
 ```
 
 **Her değişkenin tek sahibi var — şablonun kuralı bu.** Aksesuar, yüzey malzemesi, palet ve ışığın şekli
-planındır; zemine temas `SurfaceMode`'undur; parçanın kareyi ne kadar doldurduğu `SubjectScale`'indir; bakış
+planındır — `composition` yalnız parçanın karede nerede durduğunu söyler; zemine temas `SurfaceMode`'undur; parçanın
+kareyi ne kadar doldurduğu `SubjectScale`'indir; bakış
 açısı, lens ve beyaz ayarı kodundur. Bir kusur o değişkenin sahibinin cümlesi yeniden yazılarak düzeltilir —
 aynı değişken hakkında **ikinci bir cümle eklenerek asla**. Eski şablon 9 cümleye bu yolla çıkmıştı ve
 kendi kendisiyle çelişiyordu (asset 477'nin prompt'u, 2026-09-10):
@@ -479,6 +480,15 @@ kendi kendisiyle çelişiyordu (asset 477'nin prompt'u, 2026-09-10):
 - `Seamless`: *"a clean cutout … no contact shadow and no environmental reflections"* + yönün kendi
   *"floating … crisp e-commerce cutout"* cümlesi = kırpılmış bir 3D render'ın tarifi; iki görsel de öyle
   geldi (477/478). Yeni cümle beyaz fonu kenardan kenara beyaz tutar ve yalnız hafif bir gölge bırakır.
+
+Aynı kural planlayıcı tarafında da eksikti: kural 5 `composition`'ın boyut konuşmasını yasaklamıyordu ve 434 prod
+planının 182'si (beyaz packshot'ta 36'nın 25'i) orada boyut adlandırıyordu — *"off-center with negative space"*
+planı, *"tight product close-up, the piece filling the frame"* emriyle aynı prompt'a giriyordu. Kural 5 artık
+"nerede"yi plana, "ne kadar büyük"ü koda bırakır; yedek planlar da aynı sınıra çekildi. Planlayıcıyla ölçüldü
+(2026-09-13): mermer/dergi/sade stüdyoda 12 planın hiçbiri boyut adlandırmadı, ama beyaz packshot'ta 4 planın 3'ü
+hâlâ adlandırdı — sahnesi olmayan yönde planlayıcının oynatabileceği tek şey kadraj. Bu yüzden `Fill` ölçekli
+yönde (`white-packshot`) planın `composition`'ı prompt'a **hiç girmez**: bir listeleme karesinin yeri de boyutu da
+standardın kendisidir (ortalı, dolu) ve `ShotFill` ikisini de söyler.
 
 Yeni şablon 5 cümle (~900 karakter; eskisi 9 cümle, ~1.400).
 

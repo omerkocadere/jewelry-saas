@@ -609,7 +609,8 @@ Derleme kuralları:
   adıyla anmak onu sahneye sokar. Liste bir katman önce, planlayıcının talimatında bağlar (§5.3) — sahne o
   proplarsız **planlanır**.
 - **Her değişkenin tek sahibi.** Aksesuar/yüzey malzemesi/palet/ışığın şekli → plan; zemine temas →
-  `SurfaceMode`; kareyi doldurma → `SubjectScale`; bakış açısı, lens, beyaz ayarı → kod. Bir kusur sahibinin
+  `SurfaceMode`; kareyi doldurma → `SubjectScale` (planın `composition`'ı yalnız "nerede"yi söyler — kural 5);
+  bakış açısı, lens, beyaz ayarı → kod. Bir kusur sahibinin
   cümlesi yeniden yazılarak düzeltilir, aynı değişkene ikinci cümle eklenerek asla — eski şablon bu yolla
   "styled with no props" ile "the planned props belong in frame"i, "keep the original perspective" ile
   "compose the frame fresh"i aynı prompt'ta emrediyordu (playbook §5.4).

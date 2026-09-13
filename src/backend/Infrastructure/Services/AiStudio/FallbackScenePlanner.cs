@@ -12,8 +12,8 @@ public static class FallbackScenePlanner
     // One safe plan per variation slot, so the set never has to reuse a composition.
     private static readonly CreativeScenePlan[] Safe =
     [
-        new("clean presentation", "a simple believable surface", "close and product-dominant", "soft even light", "neutral premium tones", "no competing props"),
-        new("styled arrangement", "a complementary surface", "wider with generous negative space", "soft directional light", "harmonious tones", "one restrained supporting prop"),
+        new("clean presentation", "a simple believable surface", "centred on the piece", "soft even light", "neutral premium tones", "no competing props"),
+        new("styled arrangement", "a complementary surface", "piece set off to one side", "soft directional light", "harmonious tones", "one restrained supporting prop"),
         new("atmospheric mood", "a reflective surface", "asymmetric and cinematic", "controlled points of light", "rich balanced tones", "minimal atmospheric props"),
         new("graphic statement", "a bold seamless surface", "central and graphic", "clean directional highlights", "confident tonal contrast", "no props"),
     ];

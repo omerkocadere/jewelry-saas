@@ -246,6 +246,19 @@ public class DirectionComposerTests
     }
 
     [Fact]
+    public void Compose_FillDirection_LeavesTheWholeFramingToTheShotType()
+    {
+        // A listing shot's framing is the standard itself, so the plan's composition must not reach the prompt
+        // beside it — packshot plans kept naming margins ("off-center with generous white space") even after the
+        // planner was told size is not theirs. Every other scale still carries the plan's composition.
+        var plan = DefaultPlans[0];
+
+        Assert.DoesNotContain(plan.Composition, _composer.Compose(Brief(1, scale: SubjectScale.Fill))[0].Prompt);
+        Assert.Contains(plan.Composition, _composer.Compose(Brief(1, scale: SubjectScale.Balanced))[0].Prompt);
+        Assert.Contains(plan.Composition, _composer.Compose(Brief(1, scale: SubjectScale.Airy))[0].Prompt);
+    }
+
+    [Fact]
     public void Compose_SubjectScale_SelectsADistinctShotTypePerScale()
     {
         // A marketplace packshot (Amazon wants >=85% frame fill) and an editorial spread need opposite framing,
