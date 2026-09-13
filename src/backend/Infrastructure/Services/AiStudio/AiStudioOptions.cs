@@ -145,8 +145,11 @@ public sealed class ImageQueueOptions
     public AiImageTier? TierOverride { get; init; }
 
     /// <summary>A/B-1 switch (playbook §2, decision 2026-07-24): skips the cutout model and edits the source
-    /// image directly. Default TRUE — direct-edit is the standard pipeline; set to <c>false</c> to opt back into
-    /// cutout-first. On the true path the source travels to the vendor as a URL and never through this server;
+    /// image directly. Default TRUE because the cutout proved unnecessary — A/B-1 measured parity on clean
+    /// photos, so the extra model call bought nothing. Re-tested 2026-09-13 as a cure for the display stand
+    /// leaking into renders and it did harm: cutting the stand away also cut the band where it entered the
+    /// stand's slot, and the model drew that ring open. The leak is handled by the composer's opener instead.
+    /// Set to <c>false</c> to opt back into cutout-first. On the true path the source travels to the vendor as a URL and never through this server;
     /// on the false path it becomes in-memory PNG bytes, which only a vendor accepting inline image data can
     /// consume (kie.ai cannot — see <see cref="KieAiOptions"/>).</summary>
     public bool SkipBackgroundRemoval { get; init; } = true;

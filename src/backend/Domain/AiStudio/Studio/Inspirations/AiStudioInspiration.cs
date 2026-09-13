@@ -99,8 +99,6 @@ public sealed class AiStudioInspiration : FullAuditableEntity<int>
 
     public JewelryType JewelryType { get; set; }
 
-    public AngleFreedom Angle { get; set; }
-
     // ── Curation ──────────────────────────────────────────────────────────────
 
     /// <summary>Optional curator-written caption for this one image, shown under its gallery tile. Null when the

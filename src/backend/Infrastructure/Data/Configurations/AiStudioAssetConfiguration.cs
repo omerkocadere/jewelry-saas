@@ -21,7 +21,7 @@ public class AiStudioAssetConfiguration : IEntityTypeConfiguration<AiStudioAsset
         builder.Property(a => a.CreativeDirectionKey).HasMaxLength(64).IsRequired();
 
         // RecipeJson is a small JSON blob (no fixed cap) → leave it nvarchar(max) by convention; the composer
-        // (Dilim 2) bounds the content. Channel/Tier/Angle/SourceRecipeAssetId/Seed/IsFavorite map by EF
+        // (Dilim 2) bounds the content. Channel/Tier/SourceRecipeAssetId/Seed/IsFavorite map by EF
         // convention (enum→int, int?→nullable int, bool→bit) — no explicit configuration needed.
 
         // No HasIndex(JobId): EF Core auto-indexes the FK column by convention.
