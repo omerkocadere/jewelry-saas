@@ -11,7 +11,7 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// </summary>
 public static class HangfireSqlConnection
 {
-    public const string ApplicationName = "KuyumSmart.Hangfire";
+    private const string ApplicationName = "KuyumSmart.Hangfire";
 
     // Serialised by the builder itself, so the match follows whatever spelling SqlClient writes back.
     private static readonly string ApplicationNameSegment =

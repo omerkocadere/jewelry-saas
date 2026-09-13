@@ -130,8 +130,8 @@ beyond the baseline.
 
 - **Budgets are configuration**, not code: `RateLimitingOptions` binds the `RateLimiting` section
   (`{ "PermitLimit", "Window" }` per budget), validated at startup and read once — a change needs a restart.
-  A new policy means a constant in `RateLimitPolicies`, a budget in `RateLimitingOptions` (and its
-  `Validate` list), and a line in `appsettings.json`.
+  A new policy means a constant in `RateLimitPolicies`, a `[ValidateObjectMembers]` budget in
+  `RateLimitingOptions`, and a line in `appsettings.json`.
 - **Every limiter is a token bucket** refilling one permit per `Window / PermitLimit`, so every 429 carries a
   `Retry-After` of one refill interval. Don't swap one for a sliding window (it never sets `RetryAfter`) or a
   fixed window (it reports the whole window, and admits double the budget across a window edge).
