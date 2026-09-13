@@ -98,11 +98,16 @@ public sealed class DirectionComposer : ISceneComposer
     // Named the way a photographer names a shot. A numeric ratio is not in an image model's vocabulary — "one
     // third of the frame's long edge" came back at ~50% every time. Size only: a named listing standard here
     // summoned that standard's canonical front view and overrode the photograph's viewpoint.
+    //
+    // Fill owns the WHOLE framing, placement included — a listing shot is centred by definition — so for a Fill
+    // direction the plan's `composition` is not sent at all. Planner rule 5 keeps size out of that axis for scene
+    // directions, but on the packshot there is nothing else for the planner to vary: 3 of 4 packshot plans still
+    // named margins after the rule ("off-center with generous white space") beside this clause's order.
     private const string ShotBalanced =
         "medium-wide product shot, the piece unmistakably the subject with clear even margin on every side, the scene and its open space breathing around it";
 
     private const string ShotFill =
-        "tight product close-up, the piece filling the frame behind only a slim even margin";
+        "tight product close-up, the piece centred and filling the frame behind only a slim even margin";
 
     private const string ShotAiry =
         "wide editorial shot, the piece small against generous negative space";
@@ -156,12 +161,13 @@ public sealed class DirectionComposer : ISceneComposer
             shot
         );
         var userClause = string.IsNullOrWhiteSpace(user) ? "" : $" Incorporate the jeweler's direction: {user.Trim()}.";
+        var framing = brief.Direction.Scale == SubjectScale.Fill ? "" : $", framed {p.Composition}";
 
         // Google's photorealistic template as continuous prose — "a simple list of keywords won't cut it". Aspect
         // ratio is absent on purpose: every edit profile sends it on the model's own `aspect_ratio` field.
         return opener
             + $"The setting is {brief.Direction.Sentence}. "
-            + $"The scene is {p.Concept}, staged on {p.Surface}, framed {p.Composition}, in a palette of {p.ColorRelation}, styled with {p.PropApproach}, lit by {p.Lighting}. "
+            + $"The scene is {p.Concept}, staged on {p.Surface}{framing}, in a palette of {p.ColorRelation}, styled with {p.PropApproach}, lit by {p.Lighting}. "
             + $"{placement} {CameraClause}{userClause}";
     }
 

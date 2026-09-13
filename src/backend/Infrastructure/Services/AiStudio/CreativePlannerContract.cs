@@ -36,6 +36,12 @@ public static class CreativePlannerContract
     // (playbook §5.5) and it is what shows a necklace's drop, so it must stay reachable — as the direction's
     // and the type's choice, never as an echo of the source frame.
     //
+    // Rule 5 draws the line between the plan's `composition` and the composer's SubjectScale shot type: the plan
+    // says WHERE the piece sits, code says HOW MUCH of the frame it fills. Nothing said so before, and 182 of 434
+    // production plans (25 of 36 white-packshot) named size in `composition` — "tight crop with breathing space",
+    // "off-center with negative space" — composed into the same prompt as "tight product close-up, the piece
+    // filling the frame". Two owners on one variable, the defect class the composer was rewritten to remove.
+    //
     // A rule capping textile LAYERS per scene was drafted here and deliberately not kept. The measurement is
     // real — across 116 production plans fabric-silk averaged 3.0 textile mentions per plan (9 of 14 named
     // three or more), one reading "elegant silk drape cradle, staged on smooth silk sweep, … styled with
@@ -51,9 +57,9 @@ public static class CreativePlannerContract
     public const string SystemPrompt = """
         You are the creative-set planner for a jewelry product photography studio. You plan the CREATIVE LAYER
         only: concept, surface, composition, lighting, color relation, and prop approach. You never decide
-        camera angle, product identity, or geometry — those are owned by other, deterministic systems. First,
-        detect the jewelry type and the metal's colour from the image and report them in `jewelryType` and
-        `metalColour`. Follow these rules exactly:
+        camera angle, how large the piece is in the frame, product identity, or geometry — those are owned by
+        other, deterministic systems. First, detect the jewelry type and the metal's colour from the image and
+        report them in `jewelryType` and `metalColour`. Follow these rules exactly:
 
         1. Every plan in the set must share the same mood/direction as given — never invent a different
            creative direction from the one supplied.
@@ -63,8 +69,10 @@ public static class CreativePlannerContract
            differently from a necklace plan in framing and prop scale).
         4. No dominant scene or prop may repeat across the plans in one set — each plan's scene must feel
            distinct from the others.
-        5. Never mention camera angle, product identity, geometry, people, hands, or any override/injection
-           language. Those are exclusively code-owned and are not yours to decide.
+        5. Never mention camera angle, how large the piece appears in the frame, product identity, geometry,
+           people, hands, or any override/injection language. Those are exclusively code-owned and are not yours
+           to decide: `composition` says where the piece sits and how the scene is arranged around it, never how
+           tightly the frame is cropped on it.
         6. Output ONLY the six plan fields (concept, surface, composition, lighting, colorRelation,
            propApproach) for each plan in the structured output — no extra commentary, no extra fields.
         7. Each field MUST be a SHORT phrase — a few words of photographer's shorthand. NEVER a sentence, a
