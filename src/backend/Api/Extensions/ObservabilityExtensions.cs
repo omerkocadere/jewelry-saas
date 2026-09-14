@@ -1,4 +1,5 @@
 using KuyumSmart.Api.Middleware;
+using KuyumSmart.Infrastructure.Authentication;
 using Serilog;
 using Serilog.Events;
 
@@ -13,21 +14,39 @@ public static class ObservabilityExtensions
     /// <summary>
     /// Registers Serilog request logging. The per-request level is chosen by
     /// <see cref="ResolveRequestLogLevel"/>: 5xx / exceptions → <see cref="LogEventLevel.Error"/>;
-    /// health probes and SSE streams → <see cref="LogEventLevel.Debug"/>; everything else →
-    /// <see cref="LogEventLevel.Information"/>.
+    /// 429 → <see cref="LogEventLevel.Warning"/>; health probes and SSE streams →
+    /// <see cref="LogEventLevel.Debug"/>; everything else → <see cref="LogEventLevel.Information"/>.
+    /// <para>A refused request's completion event carries <c>ClientIp</c> — see <see cref="EnrichRequestLog"/>.</para>
     /// <para>Must be placed <b>early</b> in the pipeline to capture the full request/response cycle.</para>
     /// </summary>
     public static WebApplication UseObservabilityRequestLogging(this WebApplication app)
     {
-        app.UseSerilogRequestLogging(options => options.GetLevel = ResolveRequestLogLevel);
+        app.UseSerilogRequestLogging(options =>
+        {
+            options.GetLevel = ResolveRequestLogLevel;
+            options.EnrichDiagnosticContext = EnrichRequestLog;
+        });
         return app;
     }
 
     /// <summary>
+    /// Names the caller's address on a request the app refused (4xx): a failed login, a rejected device key, a scan
+    /// walk's 404s, a 429 — anonymous abuse, whose address is the only identity it has, whether or not a limiter
+    /// trips. A request that succeeded logs no address. Anonymous traffic is mostly a jeweler's own customers opening a
+    /// product's QR page, and a signed-in caller is already named by <c>UserId</c>; neither needs a trail of addresses
+    /// in an external log store. A 5xx is the app's failure, not the caller's.
+    /// </summary>
+    private static void EnrichRequestLog(IDiagnosticContext diagnosticContext, HttpContext httpContext)
+    {
+        if (httpContext.Response.StatusCode is >= 400 and < 500)
+            diagnosticContext.Set("ClientIp", httpContext.GetClientIp());
+    }
+
+    /// <summary>
     /// Chooses the Serilog level for a completed request. Priority order is deliberate: failures
-    /// always win, then expected noise (health probes, long-lived SSE streams) is demoted to
-    /// <see cref="LogEventLevel.Debug"/> to keep the <see cref="LogEventLevel.Information"/> stream
-    /// signal-rich; everything else stays Information.
+    /// always win, then rate-limit rejections, then expected noise (health probes, long-lived SSE
+    /// streams) is demoted to <see cref="LogEventLevel.Debug"/> to keep the
+    /// <see cref="LogEventLevel.Information"/> stream signal-rich; everything else stays Information.
     /// </summary>
     /// <param name="elapsedMs">Request duration in ms, supplied by Serilog — not used here.</param>
     private static LogEventLevel ResolveRequestLogLevel(HttpContext httpContext, double elapsedMs, Exception? ex)
@@ -36,6 +55,14 @@ public static class ObservabilityExtensions
         // is always worth seeing.
         if (ex is not null || httpContext.Response.StatusCode >= 500)
             return LogEventLevel.Error;
+
+        // A 429 is a signal, not traffic: someone is hammering an endpoint (brute force, enumeration,
+        // a runaway script) or a limit is sized below real use. Where OTLP export is configured the
+        // Microsoft.AspNetCore.RateLimiting meter counts rejections per policy; without it this event
+        // is the only record, and either way it is the one that names the caller — so it has to be
+        // visible. It stays one event per request: an attack makes the log louder, not longer.
+        if (httpContext.Response.StatusCode == StatusCodes.Status429TooManyRequests)
+            return LogEventLevel.Warning;
 
         // Expected, high-volume / long-lived traffic — demoted to Debug so it doesn't drown out real
         // requests at Information:
@@ -68,7 +95,8 @@ public static class ObservabilityExtensions
     /// with authenticated user identity: <c>UserId</c>, <c>TenantId</c>, and <c>UserName</c>.
     /// When impersonation is active, <c>ImpersonatorId</c> is added to the per-request completion
     /// event via <c>IDiagnosticContext</c> (visible in Serilog's request summary log).
-    /// <para>Must be registered <b>after</b> <c>UseAuthentication()</c> so that claims are available.</para>
+    /// <para>Must be registered <b>after</b> <c>UseAuthentication()</c> so that claims are available, and
+    /// <b>before</b> <c>UseRateLimiter()</c> so a rejected request still logs who sent it.</para>
     /// </summary>
     public static WebApplication UseIdentityEnrichment(this WebApplication app)
     {

@@ -1,7 +1,7 @@
 # Generated API Client — Reference
 
-**Last Updated**: August 18, 2026
-**Orval** 8.24.0 · **Angular** 22.1 · **TypeScript** 6.0 · **.NET** 10
+**Last Updated**: September 14, 2026
+**Orval** 8.33.0 · **Angular** 22.1 · **TypeScript** 6.0 · **.NET** 10
 
 The frontend talks to the backend through a client generated from the running API's OpenAPI
 document. Nothing under `src/angular/src/app/core/api/` is hand-edited — it is overwritten on every
@@ -67,7 +67,7 @@ skip a fetch. Every conditional read in this app needs exactly that — `TableSt
 resolves, the transfer badge without permission, a lookup before login. Orval has the concept
 internally (`@orval/angular`: `supportsIdleGuard`) but applies it only to request **bodies**, never
 to query params, and no config option exposes it (re-checked across all of `AngularOptions` —
-`provideIn`, `retrievalClient` and its deprecated alias — on Orval 8.24.0).
+`provideIn`, `retrievalClient` and its deprecated alias — on Orval 8.33.0).
 
 So there is one read idiom: `rxResource` over the service method.
 
@@ -75,12 +75,13 @@ So there is one read idiom: `rxResource` over the service method.
 
 ## Generated structure
 
-**21 tag folders** — 131 service methods, 194 model types plus a barrel.
+**35 tag folders** — 210 service methods, 386 model types plus a barrel.
 
 | File                     | Contents                                                                                       |
 | ------------------------ | ------------------------------------------------------------------------------------------------ |
 | `{tag}/{tag}.service.ts` | `@Injectable({providedIn:'root'})` class — one method per operation, all verbs, `Observable<T>` |
 | `models/*.ts`            | One file per DTO, enum, and `*Params` type, re-exported from `models/index.ts`                  |
+| `index.ts`               | Barrel of every service. Orval writes it unasked; ESLint bans importing it (`no-restricted-imports`) |
 
 ```ts
 import { ProductsService } from '@core/api/products/products.service';

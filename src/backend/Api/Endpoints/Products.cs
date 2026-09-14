@@ -40,7 +40,7 @@ public class Products : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .AllowAnonymous()
-            .RequireRateLimiting(SecurityExtensions.PublicScanRateLimitPolicy);
+            .RequireRateLimiting(RateLimitPolicies.PublicScan);
 
         // Product photo for the RFID handheld terminal, addressed by the unguessable ShortCode.
         // Redirects to a signed CDN URL rather than proxying bytes — see GetProductImage below.
@@ -51,7 +51,7 @@ public class Products : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .AllowAnonymous()
-            .RequireRateLimiting(SecurityExtensions.PublicImageRateLimitPolicy)
+            .RequireRateLimiting(RateLimitPolicies.PublicImage)
             // Shared-secret gate: the endpoint is anonymous but not open — callers must present the
             // device key. See DeviceAuthOptions for what that does and does not protect.
             .AddEndpointFilter<DeviceKeyEndpointFilter>();

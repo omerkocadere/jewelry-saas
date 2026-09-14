@@ -36,7 +36,8 @@ exported or the production build fails with **NG3004**.
 ## Generated API client
 
 Import services from `@core/api/{tag}/{tag}.service`, types from `@core/api/models`; every operation
-takes one params object — `getProducts({ PageNumber: 1, PageSize: 20 })`.
+takes one params object — `getProducts({ PageNumber: 1, PageSize: 20 })`. Orval also writes a root
+`@core/api` barrel of every service; ESLint rejects importing it.
 
 **Reads vs commands — one shape each, no exceptions.**
 

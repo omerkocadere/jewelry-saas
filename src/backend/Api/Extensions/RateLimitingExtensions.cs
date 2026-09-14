@@ -1,0 +1,154 @@
+using System.Globalization;
+using System.Threading.RateLimiting;
+using KuyumSmart.Infrastructure.Authentication;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+
+namespace KuyumSmart.Api.Extensions;
+
+public static class RateLimitingExtensions
+{
+    /// <summary>
+    /// Registers the global limiter and the named policies in <see cref="RateLimitPolicies"/>, sized by the validated
+    /// <see cref="RateLimitingOptions"/>. No queuing anywhere: a request over budget fails at once with 429.
+    /// </summary>
+    /// <remarks>
+    /// Every limiter is a token bucket that refills one permit every <c>Window / PermitLimit</c> — the budget sustained,
+    /// a burst of at most <c>PermitLimit</c> — because it is the one shape that does both of these:
+    /// <list type="bullet">
+    /// <item>It tells the caller when to come back. A rejected token-bucket lease carries <c>RetryAfter</c> of one refill
+    /// interval. A sliding window never sets <c>RetryAfter</c> at all, and a fixed window always reports the whole
+    /// window — an hour on registration — however little of it is left.</item>
+    /// <item>It has no window edge. A fixed window admits a full budget at the end of one window and another at the start
+    /// of the next: double the limit within a second, which is exactly what a brute-force script times for.</item>
+    /// </list>
+    /// </remarks>
+    public static IServiceCollection AddRateLimiting(this IServiceCollection services)
+    {
+        services
+            .AddOptions<RateLimitingOptions>()
+            .BindConfiguration(RateLimitingOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddRateLimiter();
+        services
+            .AddOptions<RateLimiterOptions>()
+            .Configure<IOptions<RateLimitingOptions>>((options, limits) => ConfigureLimiters(options, limits.Value));
+
+        return services;
+    }
+
+    private static void ConfigureLimiters(RateLimiterOptions options, RateLimitingOptions limits)
+    {
+        // Runs first on every endpoint; a named policy chains on top and both must admit the request. Signed-in traffic
+        // is bucketed per user, anonymous traffic per client network (an IPv4 address, or an IPv6 /64). Static SPA
+        // assets never reach here (UseStaticFiles short-circuits earlier), and an SSE stream takes a single permit when
+        // it opens, so open streams don't drain the budget.
+        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            TokenBucket(
+                context.User.GetUserId() is int userId ? $"user:{userId}" : $"ip:{context.GetClientNetwork()}",
+                limits.Global
+            )
+        );
+
+        options.AddPolicy(RateLimitPolicies.Login, context => TokenBucket(context.GetClientNetwork(), limits.Login));
+        options.AddPolicy(
+            RateLimitPolicies.Register,
+            context => TokenBucket(context.GetClientNetwork(), limits.Register)
+        );
+        options.AddPolicy(
+            RateLimitPolicies.PublicScan,
+            context => TokenBucket(context.GetClientNetwork(), limits.PublicScan)
+        );
+        options.AddPolicy(
+            RateLimitPolicies.PublicImage,
+            context => TokenBucket(context.GetClientNetwork(), limits.PublicImage)
+        );
+
+        // Per tenant, the billing unit — the CanManageStore endpoints carrying this policy always have a tenant_id claim.
+        options.AddPolicy(
+            RateLimitPolicies.AiGeneration,
+            context =>
+                TokenBucket(
+                    context.User.GetTenantId() is int tenantId ? $"tenant:{tenantId}" : context.GetClientNetwork(),
+                    limits.AiGeneration
+                )
+        );
+
+        // Path-aware: the policy rides the whole Identity group (MapIdentityApi is one builder), but only the two
+        // email-sending paths are throttled. The rest pass a no-op limiter, so a shared office IP can't lock a user out
+        // of account management through a password reset elsewhere.
+        options.AddPolicy(
+            RateLimitPolicies.SensitiveEmail,
+            context =>
+                IsEmailSendingIdentityPath(context.Request.Path.Value)
+                    ? TokenBucket(context.GetClientNetwork(), limits.SensitiveEmail)
+                    : RateLimitPartition.GetNoLimiter<string>("identity-unthrottled")
+        );
+
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.OnRejected = WriteRejectionAsync;
+    }
+
+    /// <summary>
+    /// Turns a rejection into a 429 that looks like every other error response — a localized ProblemDetails written
+    /// through the shared <see cref="IProblemDetailsService"/>, with the <c>code</c> extension and traceId — plus the
+    /// <c>Retry-After</c> header. Serves every limiter, the global one included; the middleware has already set the
+    /// status code by the time this runs, and request logging records the rejection with the caller's address.
+    /// </summary>
+    private static async ValueTask WriteRejectionAsync(OnRejectedContext context, CancellationToken cancellationToken)
+    {
+        var httpContext = context.HttpContext;
+
+        // One refill interval: the longest the caller waits for the next permit. Rounded up, never down — truncating
+        // would advertise 0 seconds on the global budget, whose interval is 200 ms.
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retryAfter))
+            httpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(
+                CultureInfo.InvariantCulture
+            );
+
+        var localizer = httpContext.RequestServices.GetRequiredService<ILocalizer>();
+        var problemDetails = httpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
+
+        await problemDetails.WriteAsync(
+            new ProblemDetailsContext
+            {
+                HttpContext = httpContext,
+                ProblemDetails =
+                {
+                    Status = StatusCodes.Status429TooManyRequests,
+                    Title = "Too Many Requests",
+                    Detail = localizer[
+                        "RateLimit.TooManyRequests",
+                        "Too many requests. Please wait a moment and try again."
+                    ],
+                    Extensions = { ["code"] = "RateLimit.TooManyRequests" },
+                },
+            }
+        );
+    }
+
+    /// <summary>A token bucket for one partition that refills a single permit every <c>Window / PermitLimit</c>, with
+    /// no queue. The partitioned limiter replenishes all buckets from one shared timer, adding the fraction of a permit
+    /// that has accrued since the last tick, so even the 200 ms global interval refills at its true rate.</summary>
+    private static RateLimitPartition<string> TokenBucket(string partitionKey, RateLimit limit) =>
+        RateLimitPartition.GetTokenBucketLimiter(
+            partitionKey,
+            _ => new TokenBucketRateLimiterOptions
+            {
+                TokenLimit = limit.PermitLimit,
+                TokensPerPeriod = 1,
+                ReplenishmentPeriod = limit.Window / limit.PermitLimit,
+                QueueLimit = 0,
+            }
+        );
+
+    /// <summary>True for the two email-sending Identity endpoints that the sensitive-email limiter throttles.</summary>
+    private static bool IsEmailSendingIdentityPath(string? path) =>
+        path is not null
+        && (
+            path.EndsWith("/forgotPassword", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("/resendConfirmationEmail", StringComparison.OrdinalIgnoreCase)
+        );
+}

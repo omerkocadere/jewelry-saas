@@ -221,7 +221,7 @@ Two limiters apply, both **per IP** — and every terminal in a store shares one
 | Endpoint-specific | 240 requests / minute |
 | Global baseline   | 300 requests / minute |
 
-240/min was chosen so several terminals counting stock at once stay comfortably inside it. On a **429**, the response carries a `Retry-After` header in seconds — honour it, and do not hammer.
+240/min was chosen so several terminals counting stock at once stay comfortably inside it. Both budgets refill continuously rather than resetting on the minute: a full budget absorbs a burst, then one more request is admitted every 0.25 s. On a **429**, the response carries a `Retry-After` header in seconds — normally `1` — honour it, and do not hammer.
 
 The single most effective way to stay under the limit is §5: cache, and only request an image you are actually about to display. Do **not** prefetch the whole snapshot's images at session start.
 

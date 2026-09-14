@@ -113,23 +113,38 @@ lambdas produce unusable OpenAPI operation names, which breaks the generated cli
 | `SuperAdminPolicy`                 | `SuperAdmin`                         | platform admin ops                                 |
 | `.AllowAnonymous()`                | anyone                               | public endpoints (scan)                            |
 
-**Rate limiting** — a global 300 req/min sliding window covers every endpoint, partitioned by
-`user:{id}` when authenticated, `ip:{addr}` otherwise. Named limiters chain on top via
-`.RequireRateLimiting(...)`. Add one to any endpoint that is anonymous, credential-handling,
-email-sending, or credit-costing; plain authenticated CRUD needs nothing beyond the baseline.
+**Rate limiting** (`RateLimitingExtensions`) — a global budget of 300 req/min covers every endpoint,
+partitioned by `user:{id}` when authenticated, `ip:{network}` otherwise. Named policies chain on top via
+`.RequireRateLimiting(RateLimitPolicies.X)`; both must admit the request. Add one to any endpoint that is
+anonymous, credential-handling, email-sending, or credit-costing; plain authenticated CRUD needs nothing
+beyond the baseline.
 
-| Constant                        | Limit      | Partition                 | Guards against                    |
-| ------------------------------- | ---------- | ------------------------- | --------------------------------- |
-| `LoginRateLimitPolicy`          | 10 / min   | client IP                 | brute force / credential stuffing |
-| `RegisterRateLimitPolicy`       | 5 / hour   | client IP                 | signup spam                       |
-| `PublicScanRateLimitPolicy`     | 30 / min   | client IP                 | anonymous scan abuse              |
-| `PublicImageRateLimitPolicy`    | 240 / min  | client IP                 | public image hot-linking          |
-| `AiGenerationRateLimitPolicy`   | 15 / min   | **tenant** (IP fallback)  | bursting the GPU render queue     |
-| `SensitiveEmailRateLimitPolicy` | 5 / 15 min | client IP, **path-aware** | inbox-bombing via password reset  |
+| `RateLimitPolicies.` | Default    | Partition                 | Guards against                    |
+| -------------------- | ---------- | ------------------------- | --------------------------------- |
+| `Login`              | 10 / min   | client IP                 | brute force / credential stuffing |
+| `Register`           | 5 / hour   | client IP                 | tenant farming for welcome credit |
+| `PublicScan`         | 30 / min   | client IP                 | catalog enumeration / scraping    |
+| `PublicImage`        | 240 / min  | client IP                 | same, sized for an RFID sweep     |
+| `AiGeneration`       | 15 / min   | **tenant** (IP fallback)  | bursting the GPU render queue     |
+| `SensitiveEmail`     | 5 / 15 min | client IP, **path-aware** | inbox-bombing via password reset  |
 
-`SensitiveEmailRateLimitPolicy` rides the whole Identity group (`MapIdentityApi` is one builder) but
-throttles only the email-sending paths — everything else gets a no-op limiter, so a shared office IP
-can't lock users out of account management. Rejections return 429 with a localized `ProblemDetails`.
+- **Budgets are configuration**, not code: `RateLimitingOptions` binds the `RateLimiting` section
+  (`{ "PermitLimit", "Window" }` per budget), validated at startup and read once — a change needs a restart.
+  A new policy means a constant in `RateLimitPolicies`, a `[ValidateObjectMembers]` budget in
+  `RateLimitingOptions`, and a line in `appsettings.json`.
+- **Every limiter is a token bucket** refilling one permit per `Window / PermitLimit`, so every 429 carries a
+  `Retry-After` of one refill interval. Don't swap one for a sliding window (it never sets `RetryAfter`) or a
+  fixed window (it reports the whole window, and admits double the budget across a window edge).
+- `SensitiveEmail` rides the whole Identity group (`MapIdentityApi` is one builder) but throttles only the
+  email-sending paths — everything else gets a no-op limiter, so a shared office IP can't lock users out of
+  account management.
+- **"Client IP" is `ClientAddressExtensions`** on `HttpContext`: limiters key on `GetClientNetwork()` — an IPv4
+  address, or an IPv6 **/64**, since one subscriber holds a whole /64 — and logs name `GetClientIp()`. Never read
+  `RemoteIpAddress` directly.
+- Rejections return 429 with a localized `ProblemDetails`, and the completion log is raised to **Warning**.
+  `ClientIp` goes on a **refused (4xx)** request's completion log only — never a success, so a customer opening a
+  QR page leaves no address in Grafana. `UseIdentityEnrichment()` sits between authentication and the rate limiter
+  so a rejected signed-in request still carries `UserId` / `TenantId`.
 
 > **`[FromForm]` endpoints must always call `.DisableAntiforgery()`** — otherwise the app throws at
 > startup, since KuyumSmart deliberately omits `UseAntiforgery()` (CSRF is handled by `SameSite=Lax`

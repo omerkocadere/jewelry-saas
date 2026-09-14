@@ -55,6 +55,20 @@ module.exports = defineConfig([
             "resource.value() throws in the error state, so this ?. never runs. Use valueOr(resource, fallback) from @core/utils/resource-value, or guard with hasValue().",
         },
       ],
+      // Orval (8.31+) writes `core/api/index.ts`, re-exporting every generated service, and cannot be
+      // told not to: `indexFiles: false` also drops `core/api/models/index.ts`, which every type import
+      // goes through. One `import { X } from '@core/api'` pulls all of them into that chunk — the barrel
+      // landmine in .claude/rules/frontend.md, which no build or type check reports.
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: ["@core/api", "@core/api/index"].map((name) => ({
+            name,
+            message:
+              "This barrel re-exports every generated service. Import the service from @core/api/{tag}/{tag}.service and types from @core/api/models.",
+          })),
+        },
+      ],
       "@angular-eslint/directive-selector": [
         "error",
         {

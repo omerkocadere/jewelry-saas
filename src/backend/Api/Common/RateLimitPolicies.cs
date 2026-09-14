@@ -1,0 +1,28 @@
+namespace KuyumSmart.Api.Common;
+
+/// <summary>
+/// Names of the named rate-limit policies registered by <see cref="RateLimitingExtensions.AddRateLimiting"/>.
+/// Attach one with <c>.RequireRateLimiting(RateLimitPolicies.Login)</c>; it chains on top of the global limiter, and
+/// both must admit the request. What each one guards against, and its budget, lives in
+/// <see cref="RateLimitingOptions"/>.
+/// </summary>
+public static class RateLimitPolicies
+{
+    /// <summary>The login endpoint, per client IP.</summary>
+    public const string Login = "login";
+
+    /// <summary>Anonymous self-service registration, per client IP.</summary>
+    public const string Register = "register";
+
+    /// <summary>The anonymous product-scan lookup, per client IP.</summary>
+    public const string PublicScan = "public-scan";
+
+    /// <summary>The anonymous product-image redirect used by the RFID handheld, per client IP.</summary>
+    public const string PublicImage = "public-image";
+
+    /// <summary>AI Studio render-job creation, per tenant.</summary>
+    public const string AiGeneration = "ai-generation";
+
+    /// <summary>The email-sending Identity endpoints (forgotPassword, resendConfirmationEmail), per client IP.</summary>
+    public const string SensitiveEmail = "sensitive-email";
+}

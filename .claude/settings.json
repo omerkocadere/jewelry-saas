@@ -1,8 +1,26 @@
 {
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "extraKnownMarketplaces": {
+    "primeui": {
+      "source": {
+        "source": "github",
+        "repo": "primefaces/primeui-plugins"
+      }
+    },
+    "gcx-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "grafana/gcx"
+      }
+    }
+  },
   "enabledPlugins": {
+    "context7@claude-plugins-official": true,
+    "playwright@claude-plugins-official": true,
     "primeng@primeui": true,
     "frontend-design@claude-plugins-official": true,
     "microsoft-docs@claude-plugins-official": true,
-    "aws-core@claude-plugins-official": true
+    "aws-core@claude-plugins-official": true,
+    "gcx@gcx-marketplace": true
   }
 }

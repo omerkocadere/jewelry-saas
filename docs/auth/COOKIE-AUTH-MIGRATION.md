@@ -539,17 +539,20 @@ Store-scoped checks take an argument, so they are methods rather than signals:
 
 ```
 1.  Exception Handling           (catches all errors, first in pipeline)
-2.  Swagger/OpenAPI              (development only)
-3.  Serilog Request Logging      (early for complete request logs)
-4.  HTTPS Redirection
-5.  Default Files + Static Files (short-circuit static file requests)
-6.  CORS                         (between static files and auth)
-7.  Request Localization          (Accept-Language → CultureInfo, before auth for localized errors)
-    ─── UseSecurity() expands to: ───
-8.  HSTS                          (production only — 365 days, includeSubDomains)
-9.  Authentication
-10. SubscriptionStatusMiddleware  (after auth, before authz — checks subscription status)
-11. Authorization
+2.  Forwarded Headers            (only when a proxy allowlist is configured)
+3.  HSTS                         (production only — 365 days, includeSubDomains)
+4.  Security Response Headers    (nosniff, frame-ancestors, referrer — static files too)
+5.  Swagger/OpenAPI              (development only)
+6.  Serilog Request Logging      (early for complete request logs)
+7.  HTTPS Redirection
+8.  Default Files + Static Files (short-circuit static file requests)
+9.  CORS                         (between static files and auth)
+10. Request Localization         (Accept-Language → CultureInfo, before auth for localized errors)
+11. Authentication
+12. Identity Log Enrichment      (UserId/TenantId into the log — before the limiter, so a 429 names its caller)
+13. Rate Limiter                 (after auth, so it can partition by user/tenant)
+14. SubscriptionStatusMiddleware (after auth, before authz — checks subscription status)
+15. Authorization
 ```
 
 ---

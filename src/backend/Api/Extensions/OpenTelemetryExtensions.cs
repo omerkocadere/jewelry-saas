@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Common.Telemetry;
 using KuyumSmart.Infrastructure.Configuration;
-using KuyumSmart.Infrastructure.Services.Telemetry;
+using KuyumSmart.Infrastructure.Services.Background;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -94,11 +94,18 @@ public static class OpenTelemetryExtensions
                         };
                     })
                     .AddHttpClientInstrumentation()
-                    .AddSqlClientInstrumentation(options => options.RecordException = true)
-                    // EF Core instrumentation: emits a parent span per LINQ/SaveChanges call.
-                    // Nests over the SqlClient child span — gives the entity name + EF context
-                    // (DbContext, IsAsync, command type) the raw ADO span lacks.
-                    .AddEntityFrameworkCoreInstrumentation()
+                    .AddSqlClientInstrumentation(options =>
+                    {
+                        options.RecordException = true;
+                        // Hangfire's own storage traffic (200 ms queue poll, locks, expiration sweeps) is ~99%
+                        // of all SQL the app runs — it buries the app's queries and burns the trace quota.
+                        // Recognised by the Application Name Hangfire connects under, never by SQL text.
+                        options.Filter = command => !HangfireSqlConnection.Owns(command);
+                    })
+                    // No EF Core instrumentation: it re-emits every SqlClient command as a parent span carrying
+                    // the same SQL, and is still beta. Database tracing belongs at the ADO.NET layer — the
+                    // setup Microsoft ships in Aspire.Microsoft.EntityFrameworkCore.SqlServer (dotnet/aspire#2814).
+                    // EF Core's own metrics are separate and stay on below (AddMeter).
                     // AWS SDK instrumentation: traces S3 PutObject/GetObject calls only.
                     // Note: CloudFront URL signing (AWSSDK.Extensions.CloudFront.Signers) is
                     // purely local RSA computation — it makes no network calls and produces no spans.

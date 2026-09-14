@@ -307,8 +307,12 @@ public class DirectionComposerTests
             .Select(v => v.Prompt);
 
         foreach (var prompt in prompts)
-        foreach (var phrase in MeasuredHarmful)
-            Assert.DoesNotContain(phrase, prompt, StringComparison.OrdinalIgnoreCase);
+        {
+            foreach (var phrase in MeasuredHarmful)
+            {
+                Assert.DoesNotContain(phrase, prompt, StringComparison.OrdinalIgnoreCase);
+            }
+        }
     }
 
     [Fact]

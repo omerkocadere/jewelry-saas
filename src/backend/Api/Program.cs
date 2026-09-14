@@ -47,6 +47,7 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 builder.Services.AddExceptionHandling();
 builder.Services.AddOpenTelemetryObservability(builder.Configuration, builder.Environment, serviceInstanceId);
 builder.Services.AddSecurity();
+builder.Services.AddRateLimiting();
 builder.Services.AddJsonDefaults();
 builder.Services.AddOpenApiWithSecurity();
 builder.Services.AddCorsPolicy(builder.Environment, builder.Configuration);
@@ -75,7 +76,7 @@ app.UseProxyHeaders();
 
 // 3. HSTS — placed after ForwardedHeaders so the correct scheme is known.
 // Applies to ALL responses (including static files) in production.
-// Must precede UseHttpsRedirection, UseStaticFiles, and UseSecurity.
+// Must precede UseHttpsRedirection, UseStaticFiles, and UseAuthentication.
 if (!app.Environment.IsDevelopment())
     app.UseHsts();
 
@@ -106,21 +107,26 @@ app.UseCorsPolicy();
 // MUST be before authentication so that error messages in auth pipeline are localized.
 app.UseRequestLocalization();
 
-// 11. Security: authentication + rate limiting (limiter runs after auth so it can partition
-// authenticated traffic by user/tenant claims). Note: HSTS is applied at step 3 so static
-// files also receive the header.
-app.UseSecurity();
+// 11. Authentication — populates HttpContext.User for everything below.
+app.UseAuthentication();
 
-// 12. Observability enrichment — after auth so that user claims are available to log enrichers
+// 12. Observability enrichment — straight after authentication and before the rate limiter, so a
+// request the limiter rejects still logs who sent it.
 app.UseIdentityEnrichment();
 
-// 13. Business rule enforcement — subscription access gates (Full / ReadOnly / PaymentOnly)
+// 13. Rate limiting — after authentication so the limiter can partition authenticated traffic by
+// user/tenant claims. Brute-force protection is not weakened by that: authenticating an anonymous
+// login POST is cheap (no cookie to validate), and the costly Identity work (password verify,
+// lockout, DB) lives in the login handler, which still runs behind the limiter.
+app.UseRateLimiter();
+
+// 14. Business rule enforcement — subscription access gates (Full / ReadOnly / PaymentOnly)
 app.UseSubscriptionPolicy();
 
-// 14. Authorization — resolves authorization policies after all enrichment and business rules
+// 15. Authorization — resolves authorization policies after all enrichment and business rules
 app.UseAuthorization();
 
-// 15. Hangfire dashboard (SuperAdmin) + recurring jobs — after auth so the dashboard filter sees User claims.
+// 16. Hangfire dashboard (SuperAdmin) + recurring jobs — after auth so the dashboard filter sees User claims.
 app.UseAiStudioBackgroundJobs();
 
 app.MapEndpoints(typeof(Program).Assembly);

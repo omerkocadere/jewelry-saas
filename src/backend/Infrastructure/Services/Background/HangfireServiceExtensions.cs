@@ -17,7 +17,9 @@ internal static class HangfireServiceExtensions
         IHostEnvironment env
     )
     {
-        var connection = configuration.GetConnectionString(env.IsProduction() ? "ProdConnection" : "TestConnection");
+        var connection = HangfireSqlConnection.Tag(
+            configuration.GetConnectionString(env.IsProduction() ? "ProdConnection" : "TestConnection")
+        );
         services.AddHangfire(config =>
             config
                 .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
