@@ -114,7 +114,7 @@ lambdas produce unusable OpenAPI operation names, which breaks the generated cli
 | `.AllowAnonymous()`                | anyone                               | public endpoints (scan)                            |
 
 **Rate limiting** (`RateLimitingExtensions`) — a global budget of 300 req/min covers every endpoint,
-partitioned by `user:{id}` when authenticated, `ip:{addr}` otherwise. Named policies chain on top via
+partitioned by `user:{id}` when authenticated, `ip:{network}` otherwise. Named policies chain on top via
 `.RequireRateLimiting(RateLimitPolicies.X)`; both must admit the request. Add one to any endpoint that is
 anonymous, credential-handling, email-sending, or credit-costing; plain authenticated CRUD needs nothing
 beyond the baseline.
