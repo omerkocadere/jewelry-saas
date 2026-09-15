@@ -174,6 +174,9 @@ Endpoint groups implement `IEndpointGroup`; the class name becomes the prefix (`
 
 - **Named static methods, never lambdas** — lambdas produce unusable OpenAPI operation names, which breaks
   the generated client.
+- **OpenAPI metadata is the handler's XML doc comment**: the method name is the operationId, `<summary>` the
+  summary, `<remarks>` the description. Handlers are `internal static` — the generator skips private ones, and
+  the `Map*` overloads refuse them at startup. No `[EndpointSummary]` or `.With*` metadata calls.
 - `[FromForm]` endpoints **must** call `.DisableAntiforgery()` — the app deliberately omits
   `UseAntiforgery()` (CSRF is handled by `SameSite=Lax`).
 - Every endpoint ends `result.Match(Results.Ok, CustomResults.Problem)`.

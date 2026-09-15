@@ -65,7 +65,8 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class SubscriptionsService {
   private readonly http = inject(HttpClient);
   /**
-   * Returns full subscription details including plan, billing cycle, and period history. SuperAdmin can query any tenant; TenantAdmin is restricted to their own tenant.
+   * Returns full subscription details including plan, billing cycle, and period history. SuperAdmin can query any
+   * tenant; TenantAdmin is restricted to their own tenant.
    * @summary Get subscription details for a tenant
    */
   getSubscriptionByTenant<TData = SubscriptionDetailDto>(
@@ -104,7 +105,8 @@ export class SubscriptionsService {
     });
   }
   /**
-   * Returns the tenant's current resource usage against their plan limits (e.g. product count, store count). SuperAdmin specifies tenantId explicitly; TenantAdmin uses their own tenant.
+   * Returns the tenant's current resource usage against their plan limits (e.g. product count, store count).
+   * SuperAdmin specifies tenantId explicitly; TenantAdmin uses their own tenant.
    * @summary Get current usage and plan limits
    */
   getUsage<TData = UsageInfoDto>(
@@ -143,7 +145,8 @@ export class SubscriptionsService {
     });
   }
   /**
-   * Creates the tenant's subscription along with its first billing period. Fails with 409 if a subscription already exists for the tenant. SuperAdmin only.
+   * Creates the tenant's subscription along with its first billing period. Fails with 409 if a subscription already
+   * exists for the tenant. SuperAdmin only.
    * @summary Create a new subscription for a tenant
    */
   createSubscription<TData = number>(
@@ -299,7 +302,8 @@ export class SubscriptionsService {
     });
   }
   /**
-   * Marks the subscription for cancellation at the end of the current billing period. Auto-renewal is disabled; the subscription remains active until the period expires. SuperAdmin only.
+   * Marks the subscription for cancellation at the end of the current billing period. Auto-renewal is disabled; the
+   * subscription remains active until the period expires. SuperAdmin only.
    * @summary Cancel subscription auto-renewal
    */
   cancelSubscription<TData = void>(
@@ -338,7 +342,8 @@ export class SubscriptionsService {
     });
   }
   /**
-   * Reverts a pending cancellation and re-enables auto-renewal for the subscription. Valid as long as the subscription has CancelAtPeriodEnd set. SuperAdmin only.
+   * Reverts a pending cancellation and re-enables auto-renewal for the subscription. Valid as long as the
+   * subscription has CancelAtPeriodEnd set. SuperAdmin only.
    * @summary Undo a pending subscription cancellation
    */
   undoCancellation<TData = void>(

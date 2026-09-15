@@ -51,15 +51,15 @@ public sealed class AiStudioDirections : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    [EndpointSummary("List AI Studio creative directions")]
-    private static async Task<IResult> GetDirections(IMediator mediator, bool activeOnly = false)
+    /// <summary>List AI Studio creative directions</summary>
+    internal static async Task<IResult> GetDirections(IMediator mediator, bool activeOnly = false)
     {
         var result = await mediator.Send(new GetCreativeDirectionsQuery(activeOnly));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Upload or replace a creative direction's thumbnail")]
-    private static async Task<IResult> UploadDirectionThumbnail(
+    /// <summary>Upload or replace a creative direction's thumbnail</summary>
+    internal static async Task<IResult> UploadDirectionThumbnail(
         string key,
         IFormFile file,
         IMediator mediator,
@@ -74,8 +74,8 @@ public sealed class AiStudioDirections : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Remove a creative direction's thumbnail")]
-    private static async Task<IResult> RemoveDirectionThumbnail(
+    /// <summary>Remove a creative direction's thumbnail</summary>
+    internal static async Task<IResult> RemoveDirectionThumbnail(
         string key,
         IMediator mediator,
         CancellationToken cancellationToken
@@ -87,8 +87,8 @@ public sealed class AiStudioDirections : IEndpointGroup
 
     public sealed record SetActiveRequest(bool IsActive);
 
-    [EndpointSummary("Activate or deactivate a creative direction")]
-    private static async Task<IResult> SetDirectionActive(string key, SetActiveRequest request, IMediator mediator)
+    /// <summary>Activate or deactivate a creative direction</summary>
+    internal static async Task<IResult> SetDirectionActive(string key, SetActiveRequest request, IMediator mediator)
     {
         var result = await mediator.Send(new SetCreativeDirectionActiveCommand(key, request.IsActive));
         return result.Match(Results.NoContent, CustomResults.Problem);

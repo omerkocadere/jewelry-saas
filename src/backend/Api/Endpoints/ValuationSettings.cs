@@ -31,15 +31,15 @@ public sealed class ValuationSettings : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    [EndpointSummary("The shop's scrap milyem and coin premiums, complete with defaults")]
-    private static async Task<IResult> GetValuationSettings(ISender sender)
+    /// <summary>The shop's scrap milyem and coin premiums, complete with defaults</summary>
+    internal static async Task<IResult> GetValuationSettings(ISender sender)
     {
         var result = await sender.Send(new GetValuationSettingsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Replace the whole rate sheet")]
-    private static async Task<IResult> SaveValuationSettings(SaveValuationSettingsCommand command, ISender sender)
+    /// <summary>Replace the whole rate sheet</summary>
+    internal static async Task<IResult> SaveValuationSettings(SaveValuationSettingsCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

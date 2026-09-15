@@ -12,18 +12,13 @@ public class AiStudioStats : IEndpointGroup
 {
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        groupBuilder
-            .WithDescription("SuperAdmin AI Studio like-rate statistics.")
-            .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
+        groupBuilder.RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
-        groupBuilder
-            .MapGet(GetLikeStats)
-            .WithName("GetAiStudioLikeStats")
-            .WithSummary("Get AI Studio like-rate statistics per card dimension")
-            .Produces<IReadOnlyList<AiStudioLikeStatRow>>(200);
+        groupBuilder.MapGet(GetAiStudioLikeStats).Produces<IReadOnlyList<AiStudioLikeStatRow>>(200);
     }
 
-    private static async Task<IResult> GetLikeStats(
+    /// <summary>Get AI Studio like-rate statistics per card dimension</summary>
+    internal static async Task<IResult> GetAiStudioLikeStats(
         StatsDimension dimension,
         JewelryType? jewelryType,
         DateTimeOffset? from,

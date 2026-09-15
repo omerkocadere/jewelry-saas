@@ -35,6 +35,7 @@ internal static partial class ServerSentEventStream
     /// <param name="onDisconnect">Cleanup run in <c>finally</c> (typically <c>() =&gt; bus.Unsubscribe(key, reader)</c>).</param>
     /// <param name="logger">Logger for the open/close lifetime trace; identity (UserId/TenantId) is added by the ambient Serilog log context.</param>
     /// <param name="streamName">Short label identifying which SSE endpoint this is (e.g. <c>notifications</c>, <c>qr-scan</c>), so the two streams are distinguishable in logs.</param>
+    /// <param name="ct">Request-aborted token; cancellation ends the stream and runs <paramref name="onDisconnect"/>.</param>
     public static async IAsyncEnumerable<SseItem<string>> Stream<T>(
         SseItem<string> initialEvent,
         ChannelReader<T> reader,

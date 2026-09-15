@@ -7,6 +7,9 @@
  */
 import type { AiStudioChannel } from './aiStudioChannel';
 
+/**
+ * JSON body of the product-path create endpoint — the same creative levers as the upload endpoint.
+ */
 export interface CreateAiStudioJobFromProductRequest {
   productImageId: number;
   variationCount: number;

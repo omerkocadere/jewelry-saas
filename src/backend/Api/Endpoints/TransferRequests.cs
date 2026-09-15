@@ -63,56 +63,56 @@ public sealed class TransferRequests : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    [EndpointSummary("Create a new transfer request")]
-    [EndpointDescription(
-        "Creates a transfer request to move products from a source store to a target store. "
-            + "StockOfficers can only request transfers from their assigned store."
-    )]
-    private static async Task<IResult> CreateTransferRequest(ISender sender, CreateTransferRequestCommand command)
+    /// <summary>Create a new transfer request</summary>
+    /// <remarks>
+    /// Creates a transfer request to move products from a source store to a target store. StockOfficers can only
+    /// request transfers from their assigned store.
+    /// </remarks>
+    internal static async Task<IResult> CreateTransferRequest(ISender sender, CreateTransferRequestCommand command)
     {
         var result = await sender.Send(command);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Approve a pending transfer request")]
-    [EndpointDescription(
-        "Approves a pending transfer request and moves the products to the target store. "
-            + "StockOfficers can only approve transfers targeting their assigned store."
-    )]
-    private static async Task<IResult> ApproveTransferRequest(ISender sender, int id, ReviewTransferRequestBody body)
+    /// <summary>Approve a pending transfer request</summary>
+    /// <remarks>
+    /// Approves a pending transfer request and moves the products to the target store. StockOfficers can only approve
+    /// transfers targeting their assigned store.
+    /// </remarks>
+    internal static async Task<IResult> ApproveTransferRequest(ISender sender, int id, ReviewTransferRequestBody body)
     {
         var result = await sender.Send(new ReviewTransferRequestCommand(id, ReviewDecision.Approve, body.ReviewNote));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
-    [EndpointSummary("Reject a pending transfer request")]
-    [EndpointDescription(
-        "Rejects a pending transfer request without moving any products. "
-            + "StockOfficers can only reject transfers targeting their assigned store."
-    )]
-    private static async Task<IResult> RejectTransferRequest(ISender sender, int id, ReviewTransferRequestBody body)
+    /// <summary>Reject a pending transfer request</summary>
+    /// <remarks>
+    /// Rejects a pending transfer request without moving any products. StockOfficers can only reject transfers
+    /// targeting their assigned store.
+    /// </remarks>
+    internal static async Task<IResult> RejectTransferRequest(ISender sender, int id, ReviewTransferRequestBody body)
     {
         var result = await sender.Send(new ReviewTransferRequestCommand(id, ReviewDecision.Reject, body.ReviewNote));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
-    [EndpointSummary("Cancel a pending transfer request")]
-    [EndpointDescription(
-        "Cancels a pending transfer request. "
-            + "The original requester may cancel their own request; TenantAdmins may cancel any pending request."
-    )]
-    private static async Task<IResult> CancelTransferRequest(ISender sender, int id)
+    /// <summary>Cancel a pending transfer request</summary>
+    /// <remarks>
+    /// Cancels a pending transfer request. The original requester may cancel their own request; TenantAdmins may cancel
+    /// any pending request.
+    /// </remarks>
+    internal static async Task<IResult> CancelTransferRequest(ISender sender, int id)
     {
         var result = await sender.Send(new CancelTransferRequestCommand(id));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
-    [EndpointSummary("Get transfer requests (paginated)")]
-    [EndpointDescription(
-        "Returns a paginated list of transfer requests for the current tenant. "
-            + "StockOfficers only see requests involving their assigned store."
-    )]
-    private static async Task<IResult> GetTransferRequests(
+    /// <summary>Get transfer requests (paginated)</summary>
+    /// <remarks>
+    /// Returns a paginated list of transfer requests for the current tenant. StockOfficers only see requests involving
+    /// their assigned store.
+    /// </remarks>
+    internal static async Task<IResult> GetTransferRequests(
         ISender sender,
         [AsParameters] GetTransferRequestsQuery query
     )
@@ -121,23 +121,23 @@ public sealed class TransferRequests : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get transfer request detail")]
-    [EndpointDescription(
-        "Returns the full detail of a transfer request including all product items. "
-            + "StockOfficers can only access requests involving their assigned store."
-    )]
-    private static async Task<IResult> GetTransferRequestDetail(ISender sender, int id)
+    /// <summary>Get transfer request detail</summary>
+    /// <remarks>
+    /// Returns the full detail of a transfer request including all product items. StockOfficers can only access
+    /// requests involving their assigned store.
+    /// </remarks>
+    internal static async Task<IResult> GetTransferRequestDetail(ISender sender, int id)
     {
         var result = await sender.Send(new GetTransferRequestDetailQuery(id));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Export a transfer request's products as Excel")]
-    [EndpointDescription(
-        "Returns an .xlsx workbook listing the products in the transfer request (code, name, gross/net weight). "
-            + "StockOfficers can only export requests involving their assigned store."
-    )]
-    private static async Task<IResult> ExportTransferRequest(ISender sender, int id)
+    /// <summary>Export a transfer request's products as Excel</summary>
+    /// <remarks>
+    /// Returns an .xlsx workbook listing the products in the transfer request (code, name, gross/net weight).
+    /// StockOfficers can only export requests involving their assigned store.
+    /// </remarks>
+    internal static async Task<IResult> ExportTransferRequest(ISender sender, int id)
     {
         var result = await sender.Send(new GetTransferRequestExportQuery(id));
         var today = DateOnly.FromDateTime(DateTime.Today);

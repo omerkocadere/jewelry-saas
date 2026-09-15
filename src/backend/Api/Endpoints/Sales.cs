@@ -70,29 +70,29 @@ public sealed class Sales : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    [EndpointSummary("The fiş list, newest first")]
-    private static async Task<IResult> GetSales([AsParameters] GetSalesQuery query, ISender sender)
+    /// <summary>The fiş list, newest first</summary>
+    internal static async Task<IResult> GetSales([AsParameters] GetSalesQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("A period's takings, split by how they were paid")]
-    private static async Task<IResult> GetSummary([AsParameters] GetSalesSummaryQuery query, ISender sender)
+    /// <summary>A period's takings, split by how they were paid</summary>
+    internal static async Task<IResult> GetSummary([AsParameters] GetSalesSummaryQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Today's card and havale for every drawer, split by the account each landed in")]
-    private static async Task<IResult> GetVaultRailTakings(ISender sender)
+    /// <summary>Today's card and havale for every drawer, split by the account each landed in</summary>
+    internal static async Task<IResult> GetVaultRailTakings(ISender sender)
     {
         var result = await sender.Send(new GetVaultRailTakingsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("The fiş list as a spreadsheet — one row per document")]
-    private static async Task<IResult> ExportSales(ISender sender, [AsParameters] GetSalesExportQuery query)
+    /// <summary>The fiş list as a spreadsheet — one row per document</summary>
+    internal static async Task<IResult> ExportSales(ISender sender, [AsParameters] GetSalesExportQuery query)
     {
         var result = await sender.Send(query);
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -103,23 +103,23 @@ public sealed class Sales : IEndpointGroup
         );
     }
 
-    [EndpointSummary("One fiş in full")]
-    private static async Task<IResult> GetSaleById(int id, ISender sender)
+    /// <summary>One fiş in full</summary>
+    internal static async Task<IResult> GetSaleById(int id, ISender sender)
     {
         var result = await sender.Send(new GetSaleByIdQuery(id));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Close a fiş — items out, tenders in, the rest on account")]
-    private static async Task<IResult> CompleteSale(CompleteSaleDocumentCommand command, ISender sender)
+    /// <summary>Close a fiş — items out, tenders in, the rest on account</summary>
+    internal static async Task<IResult> CompleteSale(CompleteSaleDocumentCommand command, ISender sender)
     {
         var result = await sender.Send(command);
 
         return result.Match(id => Results.Created($"/api/Sales/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Reverse a fiş — every movement it wrote gets an opposite")]
-    private static async Task<IResult> CancelSale(int id, CancelSaleDocumentCommand command, ISender sender)
+    /// <summary>Reverse a fiş — every movement it wrote gets an opposite</summary>
+    internal static async Task<IResult> CancelSale(int id, CancelSaleDocumentCommand command, ISender sender)
     {
         var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);

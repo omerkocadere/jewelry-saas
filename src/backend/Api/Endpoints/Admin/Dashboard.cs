@@ -10,19 +10,13 @@ public class Dashboard : IEndpointGroup
 {
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        // Apply SuperAdmin authorization
-        groupBuilder
-            .WithDescription("SuperAdmin dashboard endpoints.")
-            .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
+        groupBuilder.RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
-        groupBuilder
-            .MapGet(GetDashboardStatistics)
-            .WithName("GetDashboardStatistics")
-            .WithSummary("Get dashboard statistics")
-            .Produces<DashboardStatisticsDto>(200);
+        groupBuilder.MapGet(GetDashboardStatistics).Produces<DashboardStatisticsDto>(200);
     }
 
-    private static async Task<IResult> GetDashboardStatistics(ISender sender)
+    /// <summary>Get dashboard statistics</summary>
+    internal static async Task<IResult> GetDashboardStatistics(ISender sender)
     {
         var result = await sender.Send(new GetDashboardStatisticsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);

@@ -179,7 +179,8 @@ export class TenantsService {
     });
   }
   /**
-   * Provisions a new tenant with its settings, initial admin user, first store, and a subscription (trial or paid) in one atomic operation. SuperAdmin only.
+   * Provisions a new tenant with its settings, initial admin user, first store, and a subscription (trial or paid)
+   * in one atomic operation. SuperAdmin only.
    * @summary Create a new tenant
    */
   createTenant<TData = number>(
@@ -341,7 +342,8 @@ export class TenantsService {
     });
   }
   /**
-   * Grants or revokes VIP status for a tenant. VIP tenants bypass all subscription enforcement and receive full access regardless of their subscription state. SuperAdmin only.
+   * Grants or revokes VIP status for a tenant. VIP tenants bypass all subscription enforcement and receive full
+   * access regardless of their subscription state. SuperAdmin only.
    * @summary Set tenant VIP status
    */
   setTenantVip<TData = void>(

@@ -527,7 +527,8 @@ export class UsersService {
     });
   }
   /**
-   * Creates a new user account with their first store. After registration, client should call /identity/login?useCookies=true to establish a session.
+   * Creates a new user account with their first store. Registration does not sign the user in; call
+   * POST /api/Users/login afterwards to establish a session.
    * @summary Register a new user with store
    */
   registerUser<TData = void>(
@@ -595,7 +596,8 @@ export class UsersService {
     });
   }
   /**
-   * Validates credentials, increments SessionVersion (invalidating other active sessions), and sets a persistent auth cookie.
+   * Validates credentials, increments SessionVersion (invalidating other active sessions), and sets a persistent
+   * auth cookie.
    * @summary Login
    */
   loginUser<TData = void>(
@@ -745,7 +747,8 @@ export class UsersService {
     });
   }
   /**
-   * Creates a new user account. SuperAdmin can create users for any tenant, TenantAdmin can create users for their own tenant.
+   * Creates a new user account. SuperAdmin can create users for any tenant, TenantAdmin can create users for their
+   * own tenant.
    * @summary Create new user
    */
   createUser(
@@ -828,7 +831,9 @@ export class UsersService {
     });
   }
   /**
-   * Retrieves all users belonging to a specific tenant. Accessible by roles that can manage store operations. Pass includeDeleted=true to also return soft-deleted accounts, flagged with isDeleted — the 'filter by user' pickers need them so a departed colleague stays selectable.
+   * Retrieves all users belonging to a specific tenant. Accessible by roles that can manage store operations. Pass
+   * includeDeleted=true to also return soft-deleted accounts, flagged with isDeleted — the 'filter by user' pickers
+   * need them so a departed colleague stays selectable.
    * @summary Get users for specific tenant
    */
   getUsersByTenant<TData = UserProfileDto[]>(
@@ -919,7 +924,8 @@ export class UsersService {
     });
   }
   /**
-   * Deletes a user account. Prevents deletion of the last admin user of a tenant. Accessible by SuperAdmin and TenantAdmin users.
+   * Deletes a user account. Prevents deletion of the last admin user of a tenant. Accessible by SuperAdmin and
+   * TenantAdmin users.
    * @summary Delete user
    */
   deleteUser<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
@@ -998,7 +1004,8 @@ export class UsersService {
     });
   }
   /**
-   * Returns up to 20 users matching the optional search term. Scoped to the caller's tenant; SuperAdmins see users across all tenants.
+   * Returns up to 20 users matching the optional search term. Scoped to the caller's tenant; SuperAdmins see users
+   * across all tenants.
    * @summary Search users in the current tenant (autocomplete)
    */
   searchUsers<TData = UserSearchDto[]>(

@@ -103,22 +103,22 @@ public sealed class Customers : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    [EndpointSummary("List customers with their open current-account balances")]
-    private static async Task<IResult> GetCustomers([AsParameters] GetCustomersQuery query, ISender sender)
+    /// <summary>List customers with their open current-account balances</summary>
+    internal static async Task<IResult> GetCustomers([AsParameters] GetCustomersQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Type-ahead customer lookup for the counter")]
-    private static async Task<IResult> SearchCustomers([AsParameters] SearchCustomersQuery query, ISender sender)
+    /// <summary>Type-ahead customer lookup for the counter</summary>
+    internal static async Task<IResult> SearchCustomers([AsParameters] SearchCustomersQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Birthdays and anniversaries coming up")]
-    private static async Task<IResult> GetUpcomingSpecialDates(
+    /// <summary>Birthdays and anniversaries coming up</summary>
+    internal static async Task<IResult> GetUpcomingSpecialDates(
         [AsParameters] GetUpcomingSpecialDatesQuery query,
         ISender sender
     )
@@ -127,15 +127,15 @@ public sealed class Customers : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get one customer card")]
-    private static async Task<IResult> GetCustomerById(int id, ISender sender)
+    /// <summary>Get one customer card</summary>
+    internal static async Task<IResult> GetCustomerById(int id, ISender sender)
     {
         var result = await sender.Send(new GetCustomerByIdQuery(id));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get the 360 summary for one customer")]
-    private static async Task<IResult> GetCustomer360(int id, int? upcomingDays, ISender sender)
+    /// <summary>Get the 360 summary for one customer</summary>
+    internal static async Task<IResult> GetCustomer360(int id, int? upcomingDays, ISender sender)
     {
         var result = await sender.Send(
             upcomingDays is { } days ? new GetCustomer360Query(id, days) : new GetCustomer360Query(id)
@@ -143,64 +143,64 @@ public sealed class Customers : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("List one customer's conversation notes")]
-    private static async Task<IResult> GetCustomerNotes([AsParameters] GetCustomerNotesQuery query, ISender sender)
+    /// <summary>List one customer's conversation notes</summary>
+    internal static async Task<IResult> GetCustomerNotes([AsParameters] GetCustomerNotesQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Create a customer and open their current account")]
-    private static async Task<IResult> CreateCustomer(CreateCustomerCommand command, ISender sender)
+    /// <summary>Create a customer and open their current account</summary>
+    internal static async Task<IResult> CreateCustomer(CreateCustomerCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(id => Results.Created($"/api/Customers/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Update a customer card")]
-    private static async Task<IResult> UpdateCustomer(int id, UpdateCustomerCommand command, ISender sender)
+    /// <summary>Update a customer card</summary>
+    internal static async Task<IResult> UpdateCustomer(int id, UpdateCustomerCommand command, ISender sender)
     {
         var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Record a conversation with a customer")]
-    private static async Task<IResult> AddCustomerNote(int customerId, AddCustomerNoteCommand command, ISender sender)
+    /// <summary>Record a conversation with a customer</summary>
+    internal static async Task<IResult> AddCustomerNote(int customerId, AddCustomerNoteCommand command, ISender sender)
     {
         var result = await sender.Send(command with { CustomerId = customerId });
         return result.Match(id => Results.Created($"/api/Customers/notes/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Delete a conversation note")]
-    private static async Task<IResult> DeleteCustomerNote(int id, ISender sender)
+    /// <summary>Delete a conversation note</summary>
+    internal static async Task<IResult> DeleteCustomerNote(int id, ISender sender)
     {
         var result = await sender.Send(new DeleteCustomerNoteCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Replace a customer's recurring dates")]
-    private static async Task<IResult> SetSpecialDates(int customerId, SetSpecialDatesCommand command, ISender sender)
+    /// <summary>Replace a customer's recurring dates</summary>
+    internal static async Task<IResult> SetSpecialDates(int customerId, SetSpecialDatesCommand command, ISender sender)
     {
         var result = await sender.Send(command with { CustomerId = customerId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Replace a customer's measurements")]
-    private static async Task<IResult> SetMeasurements(int customerId, SetMeasurementsCommand command, ISender sender)
+    /// <summary>Replace a customer's measurements</summary>
+    internal static async Task<IResult> SetMeasurements(int customerId, SetMeasurementsCommand command, ISender sender)
     {
         var result = await sender.Send(command with { CustomerId = customerId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Set a customer's tags")]
-    private static async Task<IResult> SetCustomerTags(int customerId, SetCustomerTagsCommand command, ISender sender)
+    /// <summary>Set a customer's tags</summary>
+    internal static async Task<IResult> SetCustomerTags(int customerId, SetCustomerTagsCommand command, ISender sender)
     {
         var result = await sender.Send(command with { CustomerId = customerId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Record the customer's KVKK marketing-contact answer")]
-    private static async Task<IResult> SetMarketingConsent(
+    /// <summary>Record the customer's KVKK marketing-contact answer</summary>
+    internal static async Task<IResult> SetMarketingConsent(
         int customerId,
         SetMarketingConsentCommand command,
         ISender sender
@@ -210,8 +210,8 @@ public sealed class Customers : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Delete a customer (soft delete; refused while the account is unsettled)")]
-    private static async Task<IResult> DeleteCustomer(int id, ISender sender)
+    /// <summary>Delete a customer (soft delete; refused while the account is unsettled)</summary>
+    internal static async Task<IResult> DeleteCustomer(int id, ISender sender)
     {
         var result = await sender.Send(new DeleteCustomerCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);

@@ -95,7 +95,8 @@ export class SettingsService {
     });
   }
   /**
-   * Sets the currency in which product prices are displayed to this tenant's users. Prices are calculated directly in the chosen currency using direct exchange rates.
+   * Sets the currency in which product prices are displayed to this tenant's users. Prices are calculated directly
+   * in the chosen currency using direct exchange rates.
    * @summary Update the tenant's preferred display currency
    */
   updateCurrency<TData = void>(
@@ -276,7 +277,8 @@ export class SettingsService {
     );
   }
   /**
-   * A percentage, both directions: selling, the floor is the label less this; buying, the ceiling is the shop's standard plus it. Zero means the shop's figure is the limit. Owners are not bound by it. Requires TenantAdmin.
+   * A percentage, both directions: selling, the floor is the label less this; buying, the ceiling is the shop's
+   * standard plus it. Zero means the shop's figure is the limit. Owners are not bound by it. Requires TenantAdmin.
    * @summary Set how far outside the shop's own price staff may close a deal
    */
   updateSellerLatitude<TData = void>(

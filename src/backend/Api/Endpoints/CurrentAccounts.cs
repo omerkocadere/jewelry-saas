@@ -65,22 +65,22 @@ public sealed class CurrentAccounts : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    [EndpointSummary("Who owes the shop, with each debt aged")]
-    private static async Task<IResult> GetBalances([AsParameters] GetCurrentAccountBalancesQuery query, ISender sender)
+    /// <summary>Who owes the shop, with each debt aged</summary>
+    internal static async Task<IResult> GetBalances([AsParameters] GetCurrentAccountBalancesQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("One customer's ledger movements")]
-    private static async Task<IResult> GetEntries([AsParameters] GetCurrentAccountEntriesQuery query, ISender sender)
+    /// <summary>One customer's ledger movements</summary>
+    internal static async Task<IResult> GetEntries([AsParameters] GetCurrentAccountEntriesQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("One customer's risk position: credit limit and open balances")]
-    private static async Task<IResult> GetCreditStanding(
+    /// <summary>One customer's risk position: credit limit and open balances</summary>
+    internal static async Task<IResult> GetCreditStanding(
         [AsParameters] GetCustomerCreditStandingQuery query,
         ISender sender
     )
@@ -89,8 +89,8 @@ public sealed class CurrentAccounts : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Account statement (cari ekstre) for one settlement unit")]
-    private static async Task<IResult> GetStatement(
+    /// <summary>Account statement (cari ekstre) for one settlement unit</summary>
+    internal static async Task<IResult> GetStatement(
         [AsParameters] GetCurrentAccountStatementQuery query,
         ISender sender
     )
@@ -99,8 +99,8 @@ public sealed class CurrentAccounts : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Account statement as a spreadsheet, devir and closing balance included")]
-    private static async Task<IResult> ExportStatement(
+    /// <summary>Account statement as a spreadsheet, devir and closing balance included</summary>
+    internal static async Task<IResult> ExportStatement(
         [AsParameters] GetCurrentAccountStatementExportQuery query,
         ISender sender
     )
@@ -115,8 +115,8 @@ public sealed class CurrentAccounts : IEndpointGroup
         );
     }
 
-    [EndpointSummary("Post a collection, payment, correction or opening balance")]
-    private static async Task<IResult> PostEntry(
+    /// <summary>Post a collection, payment, correction or opening balance</summary>
+    internal static async Task<IResult> PostEntry(
         int customerId,
         PostCurrentAccountEntryCommand command,
         ISender sender
@@ -130,8 +130,8 @@ public sealed class CurrentAccounts : IEndpointGroup
         );
     }
 
-    [EndpointSummary("Set or clear a customer's risk limit")]
-    private static async Task<IResult> SetCreditLimit(int customerId, SetCreditLimitCommand command, ISender sender)
+    /// <summary>Set or clear a customer's risk limit</summary>
+    internal static async Task<IResult> SetCreditLimit(int customerId, SetCreditLimitCommand command, ISender sender)
     {
         var result = await sender.Send(command with { CustomerId = customerId });
         return result.Match(Results.NoContent, CustomResults.Problem);

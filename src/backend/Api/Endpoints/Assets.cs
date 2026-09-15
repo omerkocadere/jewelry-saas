@@ -28,18 +28,17 @@ public class Assets : IEndpointGroup
     {
         groupBuilder
             .MapGet(GetAssets)
-            .WithSummary("Everything the shop physically holds")
-            .WithDescription(
-                "Returns the fine gold and fine silver in the drawers and on the shelves, plus the "
-                    + "cash in each currency, and the per-valuable and per-hallmark rows behind them, "
-                    + "plus stock priced by the piece with what it cost. No metal cost and no market "
-                    + "value. TenantAdmin only. Optionally filter by StoreId."
-            )
             .Produces<AssetsDto>(StatusCodes.Status200OK)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 
-    private static async Task<IResult> GetAssets([AsParameters] GetAssetsQuery query, ISender sender)
+    /// <summary>Everything the shop physically holds</summary>
+    /// <remarks>
+    /// Returns the fine gold and fine silver in the drawers and on the shelves, plus the cash in each currency, and the
+    /// per-valuable and per-hallmark rows behind them, plus stock priced by the piece with what it cost. No metal cost
+    /// and no market value. TenantAdmin only. Optionally filter by StoreId.
+    /// </remarks>
+    internal static async Task<IResult> GetAssets([AsParameters] GetAssetsQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);

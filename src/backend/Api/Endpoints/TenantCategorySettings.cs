@@ -11,31 +11,30 @@ public class TenantCategorySettings : IEndpointGroup
     {
         groupBuilder
             .MapGet(GetTenantCategorySettings, "tenant-category-settings")
-            .WithSummary("Get tenant-specific category profit margin overrides")
             .Produces<List<TenantCategorySettingDto>>(StatusCodes.Status200OK)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         groupBuilder
             .MapPut(UpdateTenantCategorySetting, "tenant-category-settings")
-            .WithSummary("Update tenant-specific profit margin for a category")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapDelete(RemoveTenantCategorySetting, "tenant-category-settings/{categoryId:int}")
-            .WithSummary("Remove tenant-specific profit margin override")
             .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 
-    private static async Task<IResult> GetTenantCategorySettings(ISender sender)
+    /// <summary>Get tenant-specific category profit margin overrides</summary>
+    internal static async Task<IResult> GetTenantCategorySettings(ISender sender)
     {
         var result = await sender.Send(new GetTenantCategorySettingsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    private static async Task<IResult> UpdateTenantCategorySetting(
+    /// <summary>Update tenant-specific profit margin for a category</summary>
+    internal static async Task<IResult> UpdateTenantCategorySetting(
         ISender sender,
         UpdateTenantCategorySettingCommand command
     )
@@ -44,7 +43,8 @@ public class TenantCategorySettings : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    private static async Task<IResult> RemoveTenantCategorySetting(ISender sender, int categoryId)
+    /// <summary>Remove tenant-specific profit margin override</summary>
+    internal static async Task<IResult> RemoveTenantCategorySetting(ISender sender, int categoryId)
     {
         var result = await sender.Send(new RemoveTenantCategorySettingCommand(categoryId));
         return result.Match(Results.NoContent, CustomResults.Problem);

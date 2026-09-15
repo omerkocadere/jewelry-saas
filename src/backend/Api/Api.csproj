@@ -3,6 +3,14 @@
     <RootNamespace>KuyumSmart.Api</RootNamespace>
     <AssemblyName>KuyumSmart.Api</AssemblyName>
     <UserSecretsId>9d913b97-886e-47ed-91f5-a36dee50aaef</UserSecretsId>
+    <!-- Endpoint metadata is the handler's XML doc comment: Microsoft.AspNetCore.OpenApi's source generator reads
+         <summary>/<remarks>/<returns> at compile time and writes them into the OpenAPI document. It only sees
+         handlers that are not private — EndpointRouteBuilderExtensions refuses a private one at startup.
+         CS1591 is off because only handlers carry published docs; the rest of the API project stays uncommented.
+         The .xml itself is a build by-product nothing reads at runtime, so it never ships. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
   </PropertyGroup>
   <!-- Auto-restore local dotnet tools -->
   <Target Name="RestoreTools" BeforeTargets="Restore">

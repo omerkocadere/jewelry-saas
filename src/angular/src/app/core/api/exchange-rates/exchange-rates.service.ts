@@ -127,7 +127,8 @@ function filterParams(
 export class ExchangeRatesService {
   private readonly http = inject(HttpClient);
   /**
-   * Returns a unified exchange rate snapshot (Gold, Silver, USD, EUR) with provider validity, health status, and per-provider diagnostics. Accessible to any authenticated user.
+   * Returns a unified exchange rate snapshot (Gold, Silver, USD, EUR) with provider validity, health status, and
+   * per-provider diagnostics. Accessible to any authenticated user.
    * @summary Get current exchange rate status
    */
   getExchangeRateStatus<TData = ExchangeRateStatusDto>(
@@ -162,7 +163,9 @@ export class ExchangeRatesService {
     });
   }
   /**
-   * Returns the has-altın (or fine-silver) gram rate in the requested currency — the same figure the sale handler converts a metal-denominated residual at, so the counter previews the exact number that will be written. Null price means no usable rate.
+   * Returns the has-altın (or fine-silver) gram rate in the requested currency — the same figure the sale handler
+   * converts a metal-denominated residual at, so the counter previews the exact number that will be written. Null
+   * price means no usable rate.
    * @summary Get the rate money converts into grams of fine metal at
    */
   getMetalGramRate<TData = MetalGramRateDto>(

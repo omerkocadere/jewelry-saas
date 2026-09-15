@@ -54,29 +54,29 @@ public sealed class VaultTransfers : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    [EndpointSummary("Transfers touching the drawers this user may work")]
-    private static async Task<IResult> GetTransfers([AsParameters] GetVaultTransfersQuery query, ISender sender)
+    /// <summary>Transfers touching the drawers this user may work</summary>
+    internal static async Task<IResult> GetTransfers([AsParameters] GetVaultTransfersQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("One transfer and every line on it")]
-    private static async Task<IResult> GetTransfer(int transferId, ISender sender)
+    /// <summary>One transfer and every line on it</summary>
+    internal static async Task<IResult> GetTransfer(int transferId, ISender sender)
     {
         var result = await sender.Send(new GetVaultTransferQuery(transferId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Move value from one drawer to another")]
-    private static async Task<IResult> CreateTransfer(CreateVaultTransferCommand command, ISender sender)
+    /// <summary>Move value from one drawer to another</summary>
+    internal static async Task<IResult> CreateTransfer(CreateVaultTransferCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(id => Results.Created($"/api/VaultTransfers/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Accept a pending transfer, or refuse it and send the value back")]
-    private static async Task<IResult> ReviewTransfer(
+    /// <summary>Accept a pending transfer, or refuse it and send the value back</summary>
+    internal static async Task<IResult> ReviewTransfer(
         int transferId,
         ReviewVaultTransferCommand command,
         ISender sender
@@ -86,8 +86,8 @@ public sealed class VaultTransfers : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Take back a pending transfer you started")]
-    private static async Task<IResult> CancelTransfer(
+    /// <summary>Take back a pending transfer you started</summary>
+    internal static async Task<IResult> CancelTransfer(
         int transferId,
         CancelVaultTransferCommand command,
         ISender sender

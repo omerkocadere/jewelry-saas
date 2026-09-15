@@ -50,37 +50,37 @@ public sealed class BankAccounts : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    [EndpointSummary("Every bank account, closed ones flagged")]
-    private static async Task<IResult> GetBankAccounts(ISender sender)
+    /// <summary>Every bank account, closed ones flagged</summary>
+    internal static async Task<IResult> GetBankAccounts(ISender sender)
     {
         var result = await sender.Send(new GetBankAccountsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Every bank account with what stands in it")]
-    private static async Task<IResult> GetBankAccountBalances(ISender sender)
+    /// <summary>Every bank account with what stands in it</summary>
+    internal static async Task<IResult> GetBankAccountBalances(ISender sender)
     {
         var result = await sender.Send(new GetBankAccountBalancesQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Add a bank account")]
-    private static async Task<IResult> SaveBankAccount(SaveBankAccountCommand command, ISender sender)
+    /// <summary>Add a bank account</summary>
+    internal static async Task<IResult> SaveBankAccount(SaveBankAccountCommand command, ISender sender)
     {
         var result = await sender.Send(command with { Id = null });
 
         return result.Match(id => Results.Created($"/api/BankAccounts/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Rename, re-IBAN or close a bank account")]
-    private static async Task<IResult> UpdateBankAccount(int id, SaveBankAccountCommand command, ISender sender)
+    /// <summary>Rename, re-IBAN or close a bank account</summary>
+    internal static async Task<IResult> UpdateBankAccount(int id, SaveBankAccountCommand command, ISender sender)
     {
         var result = await sender.Send(command with { Id = id });
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Remove a bank account no document names")]
-    private static async Task<IResult> DeleteBankAccount(int id, ISender sender)
+    /// <summary>Remove a bank account no document names</summary>
+    internal static async Task<IResult> DeleteBankAccount(int id, ISender sender)
     {
         var result = await sender.Send(new DeleteBankAccountCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
