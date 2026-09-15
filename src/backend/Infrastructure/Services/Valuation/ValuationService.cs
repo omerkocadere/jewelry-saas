@@ -39,9 +39,10 @@ internal sealed class ValuationService(
         {
             ValuableKind.Cash => await ValueCashAsync(asset, quantity, currency, cancellationToken),
             ValuableKind.GoldCoin => await ValueCoinAsync(asset, quantity, side, currency, cancellationToken),
+            ValuableKind.ScrapGold => await ValueScrapAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.GoldBar => await ValueBullionAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.SilverBar => await ValueSilverBullionAsync(quantity, side, currency, cancellationToken),
-            _ => await ValueScrapAsync(asset, quantity, side, currency, cancellationToken),
+            _ => throw new UnreachableException($"No valuation for {asset.Kind} — ValuableRef.IsValid should have rejected it"),
         };
     }
 
@@ -77,7 +78,7 @@ internal sealed class ValuationService(
         );
     }
 
-    /// <summary>Scrap, priced per gram against the has rate and the shop's own milyem.</summary>
+    /// <summary>Scrap gold, priced per gram against the has rate and the shop's own milyem.</summary>
     /// <remarks>
     /// <para><b>Scrap reads one side of the market, not two.</b> The spread here is the shop's, not
     /// the market's: it buys 22-karat at 890 milyem and sells it at 916, and that gap is the margin.
@@ -90,9 +91,8 @@ internal sealed class ValuationService(
     /// already did for sterling: hands back no price and lets the seller type one.</para>
     ///
     /// <para><b>The fine gold is computed once, above the branch.</b> Both paths hand back the same
-    /// figure, so a request cannot answer differently depending on whether the feed happened to be up
-    /// — which is what happened while the quoted path derived its own from the hallmark and reported
-    /// silver's weight as gold.</para>
+    /// figure, so a request cannot answer differently depending on whether the feed happened to be
+    /// up.</para>
     /// </remarks>
     private async Task<Result<ValuationResult>> ValueScrapAsync(
         ValuableRef asset,
@@ -103,13 +103,11 @@ internal sealed class ValuationService(
     )
     {
         var purity = asset.Purity!.Value;
-        var isSilver = asset.Kind == ValuableKind.ScrapSilver;
 
         var metals = await exchangeRates.GetMetalRatesAsync(currency, cancellationToken);
-        var rate = (isSilver ? metals.Silver : metals.Gold)?.Price;
+        var rate = metals.Gold?.Price;
 
-        // Physics is known either way, and the drawer still has to book the metal it received. Silver
-        // carries no gold, and PureMetal.GoldGrams is the one place that rule lives.
+        // Physics is known either way, and the drawer still has to book the metal it received.
         var pureGoldGrams = PureMetal.GoldGrams(purity, grams);
 
         if (rate is not > 0m)
@@ -180,11 +178,6 @@ internal sealed class ValuationService(
     /// such instrument: the provider publishes exactly one, <c>GUMUS_TL</c>, a gram of fine silver
     /// (see <c>docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md</c>). So a 999 bar is priced at the metal
     /// quote itself, and the shop's spread is the market's own bid/ask rather than a milyem.</para>
-    ///
-    /// <para><b>What separates it from scrap is the spread, not the metal.</b> Hurda silver reads one
-    /// side of the same rate and applies the shop's own milyem, because alloy of unknown provenance is
-    /// bought under its mark. A stamped ingot is not, and paying for one at hurda milyem is exactly
-    /// the mistake this kind exists to prevent.</para>
     ///
     /// <para>If the feed ever gains a silver-ingot symbol, this is the one method that changes —
     /// swap the code below and the two sides keep their meaning.</para>

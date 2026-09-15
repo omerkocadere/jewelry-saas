@@ -67,15 +67,20 @@ public static class ValuationRates
         };
 
     /// <summary>
-    /// The scrap rates a tenant starts with: every purity present, both sides at the hallmark, no
+    /// The scrap rates a tenant starts with: every gold karat present, both sides at the hallmark, no
     /// margin baked in and ready to edit.
     /// </summary>
     /// <remarks>
-    /// Every purity rather than only the gold ones — a shop that buys silver scrap should not have
-    /// to discover a missing row to find out it cannot.
+    /// <para><b>Gold karats only, because scrap is only gold.</b> A silver purity has no scrap to
+    /// price — the one silver a drawer holds is a bar, priced off the market's quote — so a silver
+    /// row here would be a setting that changes nothing.</para>
+    ///
+    /// <para>Every gold karat rather than the common ones: a shop that takes 8K in should not have to
+    /// discover a missing row to find out it can.</para>
     /// </remarks>
     public static IEnumerable<TenantScrapRate> DefaultScrapRates() =>
-        Enum.GetValues<Karat>()
+        KaratFineness
+            .GoldKarats.Order()
             .Select(purity => new TenantScrapRate
             {
                 Purity = purity,

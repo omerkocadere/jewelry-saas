@@ -23,7 +23,7 @@ internal sealed class GetValuationSettingsQueryHandler(IApplicationDbContext con
     {
         var saved = await context.TenantScrapRates.AsNoTracking().ToDictionaryAsync(r => r.Purity, cancellationToken);
 
-        // Every purity, in the order ValuationRates lists them — the defaults are the fallback the
+        // Every gold karat, in the order ValuationRates lists them — the defaults are the fallback the
         // pricing path already applies, so the sheet shows exactly what the counter would charge.
         var scrapRates = ValuationRates
             .DefaultScrapRates()

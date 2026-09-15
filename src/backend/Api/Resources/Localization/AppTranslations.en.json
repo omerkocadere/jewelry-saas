@@ -231,6 +231,7 @@
   "PropertyName.Coin": "Coin",
   "Valuation.DuplicateScrapRate": "More than one fineness row was sent for the same purity.",
   "Valuation.DuplicateCoinMargin": "More than one margin row was sent for the same coin.",
+  "Valuation.ScrapRateNotGold": "A scrap fineness can only be set for a gold karat.",
   "PropertyName.PricingMode": "Pricing Mode",
   "PropertyName.FixedCost": "Cost Price",
   "PropertyName.FixedCostCurrency": "Currency",

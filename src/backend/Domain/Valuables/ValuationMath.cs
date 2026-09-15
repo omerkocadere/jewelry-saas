@@ -98,34 +98,27 @@ public static class ValuationMath
         Math.Round(fineGrams, 3, MidpointRounding.AwayFromZero);
 
     /// <summary>
-    /// Values scrap (hurda) held by weight — gold or silver, priced per gram against the shop's own
-    /// milyem.
+    /// Values scrap gold (hurda) held by weight, priced per gram against the shop's own milyem.
     /// </summary>
     /// <param name="grams">Weight on the scale.</param>
     /// <param name="payableFineness">
     /// Fineness actually paid for — the tenant's buying or selling rate for this hallmark, or the
     /// hallmark itself when the shop has set none.
     /// </param>
-    /// <param name="gramRate">
-    /// Market price of one gram of fine metal <b>of this line's own metal</b>, in the display
-    /// currency: the has rate for gold scrap, the silver rate for silver.
-    /// </param>
+    /// <param name="gramRate">Market price of one gram of fine gold — the has rate — in the display currency.</param>
     /// <param name="pureGoldGrams">
-    /// Fine <b>gold</b> this line carries, from <see cref="PureMetal.GoldOf(ValuableRef, decimal, IReadOnlyDictionary{int, GoldCoin})"/>.
-    /// Zero for silver.
+    /// Fine gold this line carries, from <see cref="PureMetal.GoldOf(ValuableRef, decimal, IReadOnlyDictionary{int, GoldCoin})"/>.
     /// </param>
     /// <remarks>
-    /// <para><b>The gold weight is supplied, never derived from the hallmark here.</b> It used to be
-    /// <c>PureMetal.Grams(purity, grams)</c>, which converts a 925 mark just as happily as a 916 one
-    /// — so 100 g of hurda gümüş came back as 92.5 g in a field named <c>PureGoldGrams</c>, and the
-    /// shop's gold position grew by the whole silver drawer. Worse, the service already computed the
-    /// right zero and then threw it away on the quoted path only, so the same request answered one
-    /// way with a live silver rate and another way without one.</para>
+    /// <para><b>The gold weight is supplied, never derived from the hallmark here.</b> The service
+    /// books the same figure on its unquoted path, where there is no price to compute, and a request
+    /// must not report different metal depending on whether the rate feed happened to be up. Passed
+    /// in, it is one value, computed once by the caller that holds the <see cref="ValuableRef"/> and
+    /// used on both paths.</para>
     ///
-    /// <para>Passing it in is what makes that impossible: one value, computed once by the caller that
-    /// holds the <see cref="ValuableRef"/>, used on both paths. Same shape as <see cref="Coin"/>,
-    /// which takes the coin's fine gold from the catalog for the same reason — price and metal are
-    /// two independent facts and neither may be inferred from the other.</para>
+    /// <para>Same shape as <see cref="Coin"/>, which takes the coin's fine gold from the catalog for
+    /// the same reason — price and metal are two independent facts and neither may be inferred from
+    /// the other.</para>
     /// </remarks>
     public static ValuationResult Scrap(
         decimal grams,

@@ -2,7 +2,7 @@ using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.ValuationSettings.Common;
 
-/// <summary>The shop's milyem spread on scrap at one purity.</summary>
+/// <summary>The shop's milyem spread on scrap at one gold karat.</summary>
 /// <param name="BuyFineness">
 /// What the shop pays on. A jeweler takes 22K in at around 890‰ rather than its 916‰ hallmark, and
 /// that gap is the margin on metal.
@@ -32,10 +32,10 @@ public sealed record CoinMarginDto(
 /// Everything the counter prices metal against, as one editable sheet.
 /// </summary>
 /// <remarks>
-/// Complete, never sparse: every purity and every active coin is returned whether or not the tenant
-/// has saved a row for it, with the hallmark and zero standing in. A screen that had to distinguish
-/// "not configured" from "configured at the hallmark" would make the jeweler discover a missing row
-/// by finding a price they did not expect.
+/// Complete, never sparse: every gold karat and every active coin is returned whether or not the
+/// tenant has saved a row for it, with the hallmark and zero standing in. A screen that had to
+/// distinguish "not configured" from "configured at the hallmark" would make the jeweler discover a
+/// missing row by finding a price they did not expect.
 /// </remarks>
 public sealed record ValuationSettingsDto(
     IReadOnlyList<ScrapRateDto> ScrapRates,

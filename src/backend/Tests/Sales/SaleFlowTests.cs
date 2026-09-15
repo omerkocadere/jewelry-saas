@@ -134,7 +134,6 @@ public class SaleFlowTests
                 new TenderLineGroup(TenderKind.ScrapGold, null, 1, 60_000m, 60_000m, 60_000m, 9.990m),
                 new TenderLineGroup(TenderKind.GoldCoin, null, 2, 21_800m, 21_800m, 21_800m, 3.213m),
                 new TenderLineGroup(TenderKind.GoldBar, null, 1, 7_000m, 7_000m, 7_000m, 1.000m),
-                new TenderLineGroup(TenderKind.ScrapSilver, null, 1, 900m, 900m, 900m, 0m),
                 new TenderLineGroup(TenderKind.SilverBar, null, 1, 1_200m, 1_200m, 1_200m, 0m),
             ],
             NoBanks
@@ -144,7 +143,7 @@ public class SaleFlowTests
         Assert.Equal(0m, received.Amount);
 
         Assert.Equal(
-            [GoodsKind.ScrapGold, GoodsKind.GoldCoin, GoodsKind.GoldBar, GoodsKind.SilverBar, GoodsKind.ScrapSilver],
+            [GoodsKind.ScrapGold, GoodsKind.GoldCoin, GoodsKind.GoldBar, GoodsKind.SilverBar],
             bought.Rows.Select(r => r.Kind)
         );
     }
@@ -212,12 +211,12 @@ public class SaleFlowTests
         var (_, bought) = SaleFlow.SplitTenders(
             [
                 new TenderLineGroup(TenderKind.GoldBar, null, 1, 7_000m, 7_000m, 7_000m, 1.000m),
-                new TenderLineGroup(TenderKind.ScrapSilver, null, 1, 40_000m, 40_000m, 40_000m, 0m),
+                new TenderLineGroup(TenderKind.SilverBar, null, 1, 40_000m, 40_000m, 40_000m, 0m),
             ],
             NoBanks
         );
 
-        Assert.Equal([GoodsKind.ScrapSilver, GoodsKind.GoldBar], bought.Rows.Select(r => r.Kind));
+        Assert.Equal([GoodsKind.SilverBar, GoodsKind.GoldBar], bought.Rows.Select(r => r.Kind));
     }
 
     [Fact]
@@ -243,7 +242,7 @@ public class SaleFlowTests
         // Zero has is the truth about silver, not a missing figure — the screen prints the money and
         // stays silent on the metal rather than showing a counter as worthless.
         var (_, bought) = SaleFlow.SplitTenders(
-            [new TenderLineGroup(TenderKind.ScrapSilver, null, 1, 900m, 900m, 900m, 0m)],
+            [new TenderLineGroup(TenderKind.SilverBar, null, 1, 900m, 900m, 900m, 0m)],
             NoBanks
         );
 

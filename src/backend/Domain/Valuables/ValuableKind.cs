@@ -11,6 +11,10 @@ namespace KuyumSmart.Domain.Valuables;
 /// <para>Scrap and bars are separated on purpose even though both are "grams of gold at a karat":
 /// they are counted apart at the drawer, and they price apart — scrap is bought under its hallmark
 /// (the shop's margin), a bar close to spot.</para>
+///
+/// <para><b>The numbers are stored, so they are never reused or closed up.</b> A gap is a kind that
+/// no longer exists, and renumbering the ones after it would change what every persisted row
+/// means.</para>
 /// </remarks>
 public enum ValuableKind
 {
@@ -26,17 +30,14 @@ public enum ValuableKind
     /// <summary>Gold bullion by weight (gram altın / külçe), held by karat. Quantity is grams.</summary>
     GoldBar = 4,
 
-    /// <summary>Scrap silver, held by millesimal purity. Quantity is grams.</summary>
-    ScrapSilver = 5,
-
     /// <summary>
     /// Silver bullion by weight (gümüş külçe), held at 999. Quantity is grams.
     /// </summary>
     /// <remarks>
-    /// Separate from <see cref="ScrapSilver"/> for the same reason <see cref="GoldBar"/> is separate
-    /// from <see cref="ScrapGold"/>, and it is not cosmetic: booked as scrap, a certified ingot is
-    /// paid for under the shop's hurda milyem — a discount that belongs to metal of unknown alloy,
-    /// not to a stamped 999 bar. The drawer counts the two apart for the same reason.
+    /// The one silver a drawer holds. Silver otherwise reaches the counter as finished pieces, which
+    /// are barcoded stock and never a valuable; the shops this serves do not buy silver by weight to
+    /// melt, so there is no silver counterpart to <see cref="ScrapGold"/> and no milyem to price one
+    /// under. A stamped bar is priced off the market's own silver quote.
     /// </remarks>
     SilverBar = 6,
 }

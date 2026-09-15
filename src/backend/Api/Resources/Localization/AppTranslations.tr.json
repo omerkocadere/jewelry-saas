@@ -231,6 +231,7 @@
   "PropertyName.Coin": "Sarrafiye",
   "Valuation.DuplicateScrapRate": "Aynı ayar için birden fazla milyem satırı gönderildi.",
   "Valuation.DuplicateCoinMargin": "Aynı sarrafiye için birden fazla marj satırı gönderildi.",
+  "Valuation.ScrapRateNotGold": "Hurda milyemi yalnızca altın ayarı için girilebilir.",
   "PropertyName.PricingMode": "Fiyatlandırma Modu",
   "PropertyName.FixedCost": "Maliyet Fiyatı",
   "PropertyName.FixedCostCurrency": "Para Birimi",

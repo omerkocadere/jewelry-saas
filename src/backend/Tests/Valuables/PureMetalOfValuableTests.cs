@@ -77,20 +77,6 @@ public class PureMetalOfValuableTests
     }
 
     [Fact]
-    public void SilverScrap_CarriesNoGold()
-    {
-        // The trap. Silver is metal and it is not gold, and a line that counted 925 scrap toward the
-        // has total would overstate the shop's gold position by the whole silver drawer.
-        Assert.Equal(0m, PureMetal.GoldOf(ValuableRef.ScrapSilver(Karat.Silver925), 100m, Coins));
-    }
-
-    [Fact]
-    public void SilverScrap_IsWeighedByTheSilverAnswer()
-    {
-        Assert.Equal(92.5m, PureMetal.SilverOf(ValuableRef.ScrapSilver(Karat.Silver925), 100m));
-    }
-
-    [Fact]
     public void Gold_CarriesNoSilver()
     {
         Assert.Equal(0m, PureMetal.SilverOf(ValuableRef.ScrapGold(Karat.Karat22), 28.25m));
@@ -107,6 +93,8 @@ public class PureMetalOfValuableTests
     [Fact]
     public void SilverBar_CarriesNoGold()
     {
+        // The trap. Silver is metal and it is not gold, and a line that counted a bar toward the has
+        // total would overstate the shop's gold position by the whole silver drawer.
         Assert.Equal(0m, PureMetal.GoldOf(ValuableRef.SilverBar(Karat.Silver999), 100m, Coins));
     }
 }

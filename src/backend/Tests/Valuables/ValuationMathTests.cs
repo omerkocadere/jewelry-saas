@@ -25,10 +25,9 @@ public class ValuationMathTests
     /// </summary>
     /// <remarks>
     /// <b>The fine gold comes from <see cref="PureMetal.GoldGrams"/>, not from the hallmark passed to
-    /// the maths.</b> That is the composition under test: <see cref="ValuationMath.Scrap"/> used to
-    /// derive the figure itself from the purity, which converted a 925 mark just as readily as a 916
-    /// one and reported silver's weight in a field named <c>PureGoldGrams</c>. Pinning the pair here
-    /// means a future signature change cannot quietly reintroduce it.
+    /// the maths.</b> That is the composition under test: the service books the same figure on its
+    /// unquoted path, and pinning the pair here means a future signature change cannot quietly give
+    /// the two paths two answers.
     /// </remarks>
     private static ValuationResult Scrap(Karat purity, decimal grams, decimal payableFineness, decimal gramRate) =>
         ValuationMath.Scrap(grams, payableFineness, gramRate, PureMetal.GoldGrams(purity, grams));
@@ -89,39 +88,6 @@ public class ValuationMathTests
 
         Assert.Equal(0m, result.Amount);
         Assert.Equal(0m, result.PureGoldGrams);
-    }
-
-    [Fact]
-    public void Scrap_PricesSilverOffTheSilverRate()
-    {
-        // The caller passes whichever metal's gram rate applies; the maths does not care which.
-        var result = Scrap(Karat.Silver925, grams: 100m, payableFineness: 0.900m, gramRate: 40m);
-
-        Assert.Equal(3600m, result.Amount);
-    }
-
-    [Fact]
-    public void Scrap_Silver_CarriesNoGold()
-    {
-        // 100 g of 925 is 92.5 g of fine SILVER. Booked as gold — which is what happened while the
-        // maths derived the figure from the hallmark — every silver purchase grew the shop's has
-        // position, and the fiş, the sale list and SalesSummaryDto.PureGoldOut all agreed on a number
-        // no metal backed. The silver figure is the drawer's own, from PureMetal.SilverOf.
-        var result = Scrap(Karat.Silver925, grams: 100m, payableFineness: 0.900m, gramRate: 40m);
-
-        Assert.Equal(0m, result.PureGoldGrams);
-    }
-
-    [Fact]
-    public void Scrap_Silver_BooksTheSameGoldWithOrWithoutAQuote()
-    {
-        // The two halves of ValueScrapAsync: an unquoted line hands back PureMetal's figure directly,
-        // a quoted one hands it to the maths. Both must be the same, or a request answers differently
-        // depending on whether the rate feed happened to be up when it arrived.
-        var quoted = Scrap(Karat.Silver925, grams: 100m, payableFineness: 0.900m, gramRate: 40m);
-        var unquoted = ValuationResult.Unquoted(PureMetal.GoldGrams(Karat.Silver925, 100m));
-
-        Assert.Equal(unquoted.PureGoldGrams, quoted.PureGoldGrams);
     }
 
     /// <summary>The provider's bid for an eski çeyrek in the 2026-05-22 capture.</summary>

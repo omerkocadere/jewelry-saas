@@ -13,6 +13,8 @@ namespace KuyumSmart.Domain.Sales;
 /// <para><b>There is no current-account tender.</b> What the customer still owes is the residual —
 /// items minus tenders — computed by <see cref="SaleTotals"/>. A line for it would let one document
 /// state the same debt twice and still balance.</para>
+///
+/// <para>The numbers are stored and never reused or closed up — see <see cref="ValuableKind"/>.</para>
 /// </remarks>
 public enum TenderKind
 {
@@ -33,9 +35,6 @@ public enum TenderKind
 
     /// <summary>Gold bullion by weight the customer brought in.</summary>
     GoldBar = 6,
-
-    /// <summary>Scrap silver the customer brought in.</summary>
-    ScrapSilver = 7,
 
     /// <summary>Silver bullion by weight (gümüş külçe) the customer brought in.</summary>
     SilverBar = 8,
@@ -59,7 +58,6 @@ public static class TenderKindExtensions
             TenderKind.ScrapGold => ValuableKind.ScrapGold,
             TenderKind.GoldCoin => ValuableKind.GoldCoin,
             TenderKind.GoldBar => ValuableKind.GoldBar,
-            TenderKind.ScrapSilver => ValuableKind.ScrapSilver,
             TenderKind.SilverBar => ValuableKind.SilverBar,
             TenderKind.Cash or TenderKind.CreditCard or TenderKind.BankTransfer => ValuableKind.Cash,
             _ => throw new ArgumentOutOfRangeException(

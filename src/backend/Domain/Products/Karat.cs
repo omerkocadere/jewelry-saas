@@ -96,8 +96,8 @@ public static class KaratFineness
     /// The one hallmark a silver bar (gümüş külçe) may be held at. Narrower than
     /// <see cref="GoldBarKarats"/> because the market is narrower: the provider quotes exactly one
     /// silver instrument, <c>GUMUS_TL</c> — a gram of fine silver — and there is no 925 ingot trade to
-    /// price against. Sterling reaches the counter as jewelry or as scrap, and both of those already
-    /// have a home.
+    /// price against. Sterling reaches the counter as jewelry, which is barcoded stock and already has
+    /// a home.
     /// </summary>
     public static readonly FrozenSet<Karat> SilverBarKarats = FrozenSet.Create(Karat.Silver999);
 

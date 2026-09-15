@@ -1,4 +1,5 @@
 using KuyumSmart.Application.ValuationSettings.Common;
+using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 
@@ -10,6 +11,10 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// hallmark to win a customer, or sell below it to clear stock, is making a commercial decision the
 /// software has no business refusing. What is refused is a figure that cannot mean anything: a
 /// fineness outside 0–1, a duplicate row, or a margin so large it is a typo.</para>
+///
+/// <para><b>A scrap rate is for a gold karat.</b> Scrap is only gold, so a milyem for a silver purity
+/// would be saved, listed nowhere and priced against nothing — a row the sheet never sent and the
+/// counter can never use.</para>
 ///
 /// <para><b>Coin margins are non-negative, and that one is a real guard.</b> Each column already says
 /// which way it widens the spread; a negative value would quietly narrow it instead, putting the shop
@@ -26,7 +31,14 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
         RuleForEach(x => x.ScrapRates)
             .ChildRules(rate =>
             {
-                rate.RuleFor(r => r.Purity).IsInEnum().WithName(localizer["PropertyName.Purity"]);
+                // Stop at the first failure: a value outside the enum is not a gold karat either, and
+                // one bad field should read as one message.
+                rate.RuleFor(r => r.Purity)
+                    .Cascade(CascadeMode.Stop)
+                    .IsInEnum()
+                    .Must(KaratFineness.GoldKarats.Contains)
+                    .WithMessage(localizer["Valuation.ScrapRateNotGold"])
+                    .WithName(localizer["PropertyName.Purity"]);
 
                 // Exclusive of zero: a fineness of nothing prices metal at nothing, and a shop that
                 // typed it would pay a customer zero for their gold.

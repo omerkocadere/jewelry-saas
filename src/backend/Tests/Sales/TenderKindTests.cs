@@ -18,7 +18,6 @@ public class TenderKindTests
     [InlineData(TenderKind.ScrapGold, ValuableKind.ScrapGold)]
     [InlineData(TenderKind.GoldCoin, ValuableKind.GoldCoin)]
     [InlineData(TenderKind.GoldBar, ValuableKind.GoldBar)]
-    [InlineData(TenderKind.ScrapSilver, ValuableKind.ScrapSilver)]
     [InlineData(TenderKind.SilverBar, ValuableKind.SilverBar)]
     [InlineData(TenderKind.Cash, ValuableKind.Cash)]
     [InlineData(TenderKind.CreditCard, ValuableKind.Cash)]
@@ -46,7 +45,6 @@ public class TenderKindTests
     [InlineData(TenderKind.ScrapGold)]
     [InlineData(TenderKind.GoldCoin)]
     [InlineData(TenderKind.GoldBar)]
-    [InlineData(TenderKind.ScrapSilver)]
     [InlineData(TenderKind.SilverBar)]
     public void WhatArrivesPhysically_LandsInTheDrawerInHand(TenderKind kind)
     {

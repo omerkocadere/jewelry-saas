@@ -66,26 +66,6 @@ public class ValuationRatesTests
     }
 
     [Fact]
-    public void PayableFineness_ForSilverScrap_AppliesTheTenantsSpread()
-    {
-        var scrapSpread = new TenantScrapRate
-        {
-            Purity = Karat.Silver925,
-            BuyFineness = 0.880m,
-            SellFineness = 0.925m,
-        };
-
-        Assert.Equal(
-            0.880m,
-            ValuationRates.PayableFinenessFor(
-                ValuableRef.ScrapSilver(Karat.Silver925),
-                scrapSpread,
-                ValuationSide.Buy
-            )
-        );
-    }
-
-    [Fact]
     public void MarginPercent_IsZero_WhenTheTenantHasSetNone()
     {
         // Nothing configured means the shop prices at exactly what the market quotes — a working
@@ -105,10 +85,10 @@ public class ValuationRatesTests
     [Fact]
     public void DefaultRates_ForATenant_MirrorTheHallmarkOnBothSides()
     {
-        // What a new tenant starts with: every karat present, no margin baked in, ready to edit.
+        // What a new tenant starts with: every gold karat present, no margin baked in, ready to edit.
         var defaults = ValuationRates.DefaultScrapRates().ToList();
 
-        Assert.Equal(KaratFineness.GoldKarats.Count + KaratFineness.SilverKarats.Count, defaults.Count);
+        Assert.Equal(KaratFineness.GoldKarats.Count, defaults.Count);
         Assert.All(
             defaults,
             r =>
@@ -120,10 +100,11 @@ public class ValuationRatesTests
     }
 
     [Fact]
-    public void DefaultRates_CoverEveryPurityAProductCanHave()
+    public void DefaultRates_CoverEveryGoldKarat_AndNoSilverPurity()
     {
+        // Scrap is only gold. A silver row on the sheet would be a milyem that prices nothing.
         var covered = ValuationRates.DefaultScrapRates().Select(r => r.Purity).ToHashSet();
 
-        Assert.Equal(Enum.GetValues<Karat>().ToHashSet(), covered);
+        Assert.Equal(KaratFineness.GoldKarats.ToHashSet(), covered);
     }
 }

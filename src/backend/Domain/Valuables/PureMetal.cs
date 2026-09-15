@@ -71,7 +71,7 @@ public static class PureMetal
     /// answered two ways, and a drawer whose has total disagrees with the documents that filled it is
     /// a morning nobody can close.</para>
     ///
-    /// <para><b>Silver and cash carry none.</b> Not an oversight — a line that counted 925 scrap
+    /// <para><b>Silver and cash carry none.</b> Not an oversight — a line that counted a silver bar
     /// toward the has total would overstate the shop's gold position by the whole silver drawer.</para>
     ///
     /// <para>A coin missing from <paramref name="coins"/> carries zero rather than throwing: the
@@ -105,7 +105,7 @@ public static class PureMetal
     /// silver mark carries one: 50 g of 925 comes back as 46.25 g of fine <i>silver</i>. Booked into
     /// a gold column that is a shop reporting metal it never sold, which is exactly the failure
     /// <see cref="GoldOf(ValuableRef, decimal, IReadOnlyDictionary{int, GoldCoin})"/> avoids by
-    /// returning zero for the silver kinds. Same question, same name, same answer.</para>
+    /// returning zero for a silver bar. Same question, same name, same answer.</para>
     ///
     /// <para>The three conditions mirror <c>GetSalesReportQuery.Measure</c>'s <c>PureGold</c>
     /// projection exactly — that reads <c>Products WHERE SoldAt IS NOT NULL</c> and this fills
@@ -126,7 +126,8 @@ public static class PureMetal
 
     /// <summary>Fine <b>silver</b> grams in <paramref name="quantity"/> of <paramref name="asset"/>.</summary>
     /// <remarks>
-    /// <para>The counterpart of <see cref="GoldOf"/>; gold and cash carry none.</para>
+    /// <para>The counterpart of <see cref="GoldOf"/>; gold and cash carry none. A silver bar is the only
+    /// valuable made of silver.</para>
     ///
     /// <para><b>999 here is fine silver and really is 999</b>, unlike the 24K gold mark beside it in
     /// the same enum, which is 995 (<see cref="KaratFineness.Karat24Fineness"/>). The two marks read
@@ -135,7 +136,6 @@ public static class PureMetal
     public static decimal SilverOf(ValuableRef asset, decimal quantity) =>
         asset switch
         {
-            { Kind: ValuableKind.ScrapSilver, Purity: { } purity } => Grams(purity, quantity),
             { Kind: ValuableKind.SilverBar, Purity: { } purity } => Grams(purity, quantity),
             _ => 0m,
         };

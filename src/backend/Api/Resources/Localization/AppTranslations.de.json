@@ -231,6 +231,7 @@
   "PropertyName.Coin": "Goldmünze",
   "Valuation.DuplicateScrapRate": "Für denselben Feingehalt wurde mehr als eine Zeile gesendet.",
   "Valuation.DuplicateCoinMargin": "Für dieselbe Münze wurde mehr als eine Zeile gesendet.",
+  "Valuation.ScrapRateNotGold": "Ein Altgold-Feingehalt kann nur für ein Goldkarat festgelegt werden.",
   "PropertyName.PricingMode": "Preismodus",
   "PropertyName.FixedCost": "Einstandspreis",
   "PropertyName.FixedCostCurrency": "Währung",

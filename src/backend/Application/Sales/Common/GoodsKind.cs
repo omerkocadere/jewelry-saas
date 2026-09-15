@@ -31,9 +31,6 @@ public enum GoodsKind
     /// <summary>Gold bullion by weight (gram altın / külçe).</summary>
     GoldBar = 4,
 
-    /// <summary>Scrap silver, held by millesimal purity.</summary>
-    ScrapSilver = 5,
-
     /// <summary>Silver bullion by weight (gümüş külçe).</summary>
     SilverBar = 6,
 }
@@ -60,7 +57,6 @@ public static class GoodsKindExtensions
             ValuableKind.GoldCoin => GoodsKind.GoldCoin,
             ValuableKind.ScrapGold => GoodsKind.ScrapGold,
             ValuableKind.GoldBar => GoodsKind.GoldBar,
-            ValuableKind.ScrapSilver => GoodsKind.ScrapSilver,
             ValuableKind.SilverBar => GoodsKind.SilverBar,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind),

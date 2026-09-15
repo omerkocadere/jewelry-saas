@@ -76,10 +76,10 @@ public class VaultHoldingsTests
     [Fact]
     public void Silver_IsTotalledApartFromGold()
     {
-        var holdings = VaultHoldings.Of([Held(ValuableRef.ScrapSilver(Karat.Silver925), 100m)], Catalog);
+        var holdings = VaultHoldings.Of([Held(ValuableRef.SilverBar(Karat.Silver999), 100m)], Catalog);
 
         Assert.Equal(0m, holdings.PureGoldGrams);
-        Assert.Equal(92.5m, holdings.PureSilverGrams, precision: 3);
+        Assert.Equal(99.9m, holdings.PureSilverGrams, precision: 3);
     }
 
     [Fact]

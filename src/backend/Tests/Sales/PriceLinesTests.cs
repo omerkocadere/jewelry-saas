@@ -97,6 +97,5 @@ public class PriceLinesTests
         // melt as a limit would refuse a çeyrek sold at the going rate and every one the shop buys.
         Assert.Null(PriceLines.ForValuable(ValuableKind.GoldCoin, 10_800m, 9_500m).Red);
         Assert.Null(PriceLines.ForValuable(ValuableKind.Cash, 34_000m, 0m).Red);
-        Assert.Null(PriceLines.ForValuable(ValuableKind.ScrapSilver, 900m, 0m).Red);
     }
 }
