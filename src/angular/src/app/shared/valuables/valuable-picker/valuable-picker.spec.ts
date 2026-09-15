@@ -15,7 +15,7 @@ import { ValuablePicker } from './valuable-picker';
  *
  * What went wrong without it: picking "Gram Altın" left the karat on whatever the previous kind had,
  * so a bar was offered at 22K and quoted at 22K's rate. Silver was worse — 22K is not a hallmark
- * sterling has, so the line only failed at the backend, after the weight and the price were typed.
+ * a silver bar has, so the line only failed at the backend, after the weight and the price were typed.
  */
 @Component({
   imports: [ValuablePicker, SIGNAL_FORM],
@@ -110,14 +110,14 @@ describe('ValuablePicker', () => {
     expect(host.draft().purity).toBe('24K');
   });
 
-  it('opens silver at 925, which a gold karat left invalid until the backend refused it', async () => {
-    await pick('ScrapSilver');
+  it('opens a silver bar at 999, which a gold karat left invalid until the backend refused it', async () => {
+    await pick('SilverBar');
 
-    expect(host.draft().purity).toBe('925');
+    expect(host.draft().purity).toBe('999');
   });
 
   it('opens scrap gold at 24K, back from a kind that moved it', async () => {
-    await pick('ScrapSilver');
+    await pick('SilverBar');
     await pick('ScrapGold');
 
     expect(host.draft().purity).toBe('24K');

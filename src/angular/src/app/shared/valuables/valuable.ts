@@ -26,33 +26,27 @@ export const VALUABLE_KINDS: readonly ValuableKind[] = [
   'GoldCoin',
   'GoldBar',
   'Cash',
-  'ScrapSilver',
   'SilverBar',
 ] as const;
 
-/** True when the kind is scrap — metal taken by weight to be melted, not an object with a price. */
-function isScrap(kind: ValuableKind): boolean {
-  return kind === 'ScrapGold' || kind === 'ScrapSilver';
-}
-
 /**
- * The kinds a drawer hands over the counter — {@link VALUABLE_KINDS} less the two scraps.
+ * The kinds a drawer hands over the counter — {@link VALUABLE_KINDS} less hurda.
  *
  * <p><b>Hurda only ever moves one way at a till.</b> A shop takes scrap in to melt it; it does not
- * hand scrap back to a customer, so the two buttons that offered it on the giving side could only
- * ever open a dialog nobody wanted. The taking side keeps both — that is where hurda belongs, and it
- * is the substance that walks in the door most.</p>
+ * hand scrap back to a customer, so a button that offered it on the giving side could only ever open
+ * a dialog nobody wanted. The taking side keeps it — that is where hurda belongs, and it is the
+ * substance that walks in the door most.</p>
  *
  * <p>Scrap still leaves a drawer, just never through a fiş: it goes to a refinery or another branch
  * as a withdrawal or a transfer, which is what those movement types are for. Nothing is trapped by
  * this list.</p>
  */
 export const GIVEN_VALUABLE_KINDS: readonly ValuableKind[] = VALUABLE_KINDS.filter(
-  (kind) => !isScrap(kind),
+  (kind) => kind !== 'ScrapGold',
 );
 
 /**
- * The karats each metal kind may be held at. Mirrors `KaratFineness.GoldKarats` / `SilverKarats`.
+ * The karats gold may be held at. Mirrors `KaratFineness.GoldKarats`.
  *
  * <p>Derived from {@link KARAT_OPTIONS} rather than restated: that list is the app's one hallmark
  * table, and `product-helpers.spec.ts` already asserts no `Karat` enum member is missing from it.
@@ -61,10 +55,6 @@ export const GIVEN_VALUABLE_KINDS: readonly ValuableKind[] = VALUABLE_KINDS.filt
  */
 export const GOLD_KARATS: readonly Karat[] = KARAT_OPTIONS.filter(
   (k) => k.metalType === 'Gold',
-).map((k) => k.value);
-
-export const SILVER_KARATS: readonly Karat[] = KARAT_OPTIONS.filter(
-  (k) => k.metalType === 'Silver',
 ).map((k) => k.value);
 
 /**
@@ -78,7 +68,7 @@ export const GOLD_BAR_KARATS: readonly Karat[] = ['14K', '22K', '24K'] as const;
 /**
  * The one hallmark a silver bar exists at. Mirrors `KaratFineness.SilverBarKarats` — the provider
  * quotes a single silver instrument (`GUMUS_TL`, a gram of fine silver), so there is no 925 ingot to
- * price. Sterling reaches the counter as jewelry or as hurda, and both already have a home.
+ * price. Sterling reaches the counter as jewelry, which is barcoded stock and already has a home.
  */
 export const SILVER_BAR_KARATS: readonly Karat[] = ['999'] as const;
 
@@ -87,7 +77,6 @@ export const SILVER_BAR_KARATS: readonly Karat[] = ['999'] as const;
  * shop's own milyem prices at any hallmark; the kinds that can't are listed.
  */
 const PURITY_OPTIONS_BY_KIND: Partial<Record<ValuableKind, readonly Karat[]>> = {
-  ScrapSilver: SILVER_KARATS,
   GoldBar: GOLD_BAR_KARATS,
   SilverBar: SILVER_BAR_KARATS,
 };
@@ -97,19 +86,18 @@ export function purityOptionsFor(kind: ValuableKind): readonly Karat[] {
 }
 
 /**
- * The karat a kind opens on: **fine metal**, which is 24K for anything gold and 925 for silver.
+ * The karat a kind opens on: **fine metal**, which is 24K for anything gold and 999 for a silver bar.
  *
  * Gold opens at the top of its own list rather than at the hallmark that walks in most often. 22K
  * would be right more of the time and wrong invisibly — a 14K chain booked at 22K looks exactly like
- * a 14K chain booked correctly, and the fiş is the only place it ever shows. Silver is 925 because
- * sterling is what a shop takes; 999 is bullion, and it is picked deliberately.
+ * a 14K chain booked correctly, and the fiş is the only place it ever shows. A silver bar has 999 and
+ * nothing else, so its default is also its only option.
  *
  * Sits beside {@link PURITY_OPTIONS_BY_KIND} because every default has to be a member of its own
  * kind's option list — a kind added to one and not the other would open on a karat its own select
  * cannot show.
  */
 const DEFAULT_PURITY_BY_KIND: Partial<Record<ValuableKind, Karat>> = {
-  ScrapSilver: '925',
   SilverBar: '999',
 };
 
@@ -164,7 +152,7 @@ export interface ValuableStock {
 /**
  * The shape a kind gets, so a drawer reads at a glance on a phone.
  *
- * <p>Four of these are PrimeIcons and two are ours. The split is not arbitrary: PrimeIcons has a real
+ * <p>Two of these glyphs are PrimeIcons and two are ours. The split is not arbitrary: PrimeIcons has a real
  * banknote and a real hammer, so cash and hurda use them, but it has no ingot and no minted coin —
  * the glyphs that stood in for those were a bookmark and a filled dot. The `ki-*` two are drawn in
  * PrimeIcons' own grammar so the grid reads as one set; see `src/styles/valuable-icons.css` for the
@@ -184,7 +172,6 @@ const KIND_ICONS: Record<ValuableKind, string> = {
   GoldCoin: 'ki-coin',
   ScrapGold: 'pi-hammer',
   GoldBar: 'ki-ingot',
-  ScrapSilver: 'pi-hammer',
   SilverBar: 'ki-ingot',
 };
 
@@ -218,7 +205,6 @@ const KIND_TONES: Record<ValuableKind, string> = {
   GoldCoin: 'text-tender-gold',
   ScrapGold: 'text-tender-gold',
   GoldBar: 'text-tender-gold',
-  ScrapSilver: 'text-tender-silver',
   SilverBar: 'text-tender-silver',
 };
 

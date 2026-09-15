@@ -33,7 +33,6 @@ describe('tenderValuableKind', () => {
     ['ScrapGold', 'ScrapGold'],
     ['GoldCoin', 'GoldCoin'],
     ['GoldBar', 'GoldBar'],
-    ['ScrapSilver', 'ScrapSilver'],
     ['SilverBar', 'SilverBar'],
   ] as const)('%s is booked as %s', (tender, substance) => {
     expect(tenderValuableKind(tender)).toBe(substance);
@@ -67,8 +66,9 @@ describe('tenderValuableKind', () => {
 describe('tenderIcon', () => {
   it('gives a substance the icon its own metal already has', () => {
     // One drawer of gold cannot show a coin on one basket and something else on the other.
+    expect(tenderIcon('GoldBar')).toBe(kindIcon('GoldBar'));
+    expect(tenderIcon('ScrapGold')).toBe(kindIcon('ScrapGold'));
     expect(tenderIcon('GoldBar')).toBe(tenderIcon('SilverBar'));
-    expect(tenderIcon('ScrapGold')).toBe(tenderIcon('ScrapSilver'));
   });
 
   it('gives the payment rails their own', () => {
@@ -86,16 +86,12 @@ describe('tenderTone', () => {
   it('separates the two metals that share a shape', () => {
     expect(tenderIcon('GoldBar')).toBe(tenderIcon('SilverBar'));
     expect(tenderTone('GoldBar')).not.toBe(tenderTone('SilverBar'));
-
-    expect(tenderIcon('ScrapGold')).toBe(tenderIcon('ScrapSilver'));
-    expect(tenderTone('ScrapGold')).not.toBe(tenderTone('ScrapSilver'));
   });
 
   it('gives one metal one tone, whatever shape it arrives in', () => {
     // A drawer of gold reads as gold whether it walked in as hurda, as a coin or as a bar.
     expect(tenderTone('ScrapGold')).toBe(tenderTone('GoldBar'));
     expect(tenderTone('GoldCoin')).toBe(tenderTone('GoldBar'));
-    expect(tenderTone('ScrapSilver')).toBe(tenderTone('SilverBar'));
   });
 
   it('gives each of the three money buttons its own tone', () => {
@@ -122,7 +118,7 @@ describe('kindLabelKey', () => {
     // The items basket holds a `ValuableKind` and the tenders basket a `TenderKind`; the same
     // substance has to reach the same key or one grid calls it something the other does not.
     expect(kindLabelKey('SilverBar' as ValuableKind)).toBe(kindLabelKey('SilverBar' as TenderKind));
-    expect(kindLabelKey('ScrapSilver' as ValuableKind)).toBe('sale.tenderKind.ScrapSilver');
+    expect(kindLabelKey('ScrapGold' as ValuableKind)).toBe('sale.tenderKind.ScrapGold');
   });
 });
 

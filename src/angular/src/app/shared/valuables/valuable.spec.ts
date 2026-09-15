@@ -11,14 +11,13 @@ describe('defaultPurity', () => {
   it.each([
     ['GoldBar', '24K'],
     ['ScrapGold', '24K'],
-    ['ScrapSilver', '925'],
     ['SilverBar', '999'],
   ] as const)('opens %s on %s', (kind, expected) => {
     expect(defaultPurity(kind)).toBe(expected);
   });
 
   it('never opens a kind on a karat its own select cannot show', () => {
-    const kinds: ValuableKind[] = ['ScrapGold', 'GoldBar', 'ScrapSilver', 'SilverBar'];
+    const kinds: ValuableKind[] = ['ScrapGold', 'GoldBar', 'SilverBar'];
 
     for (const kind of kinds) {
       expect(purityOptionsFor(kind)).toContain(defaultPurity(kind));
@@ -29,12 +28,13 @@ describe('defaultPurity', () => {
 describe('purityOptionsFor', () => {
   it('offers a silver bar the one hallmark the market quotes', () => {
     // Mirrors `KaratFineness.SilverBarKarats`. A 925 ingot has no market to price against, and
-    // sterling that walks in is either jewelry or hurda — both already have a home.
+    // sterling that walks in is jewelry, which already has a home.
     expect(purityOptionsFor('SilverBar')).toEqual(['999']);
   });
 
-  it('keeps hurda gümüş on the full silver range', () => {
-    expect(purityOptionsFor('ScrapSilver')).toEqual(['800', '835', '925', '999']);
+  it('keeps hurda on gold karats alone', () => {
+    // Scrap is only gold. A silver purity offered here would be a line the backend refuses.
+    expect(purityOptionsFor('ScrapGold')).toEqual(['8K', '10K', '14K', '18K', '21K', '22K', '24K']);
   });
 });
 

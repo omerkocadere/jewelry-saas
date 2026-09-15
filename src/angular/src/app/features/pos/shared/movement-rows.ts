@@ -436,7 +436,6 @@ function itemCode(asset: ValuableRefDto | null, isProduct: boolean): MovementCod
     case 'SilverBar':
       return 'barOut';
     case 'ScrapGold':
-    case 'ScrapSilver':
       return 'scrapOut';
     default:
       return 'cashOut';
@@ -456,7 +455,6 @@ function tenderCode(tender: SaleTenderDto): MovementCode {
     case 'SilverBar':
       return 'barIn';
     case 'ScrapGold':
-    case 'ScrapSilver':
       return 'scrapIn';
     default:
       return 'cashIn';

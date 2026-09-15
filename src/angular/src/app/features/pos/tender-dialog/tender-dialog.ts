@@ -241,7 +241,7 @@ export class TenderDialog {
       return {
         currency,
         // The kind is fixed by the icon the seller pressed, so it names the karat outright — a gram
-        // altın tender opens on 24K, sterling on 925. See `defaultPurity`.
+        // altın tender opens on 24K, a silver bar on 999. See `defaultPurity`.
         purity: defaultPurity(this.valuableKind()),
         goldCoinId: null as number | null,
         quantity: seededQuantity(

@@ -231,10 +231,10 @@ export class PosScreen {
    * The giving grid — what the drawer hands over — with anything it is out of greyed rather than
    * merely refused later.
    *
-   * <p><b>Four buttons, not six.</b> {@link GIVEN_VALUABLE_KINDS} drops the two hurdas: a shop takes
-   * scrap in and never hands it back, so those buttons were a tap that could only end in a dialog
-   * nobody wanted. The taking grid still carries both, which is the one place the two grids
-   * deliberately differ — everything the drawer gives, it can also take.</p>
+   * <p><b>Four buttons, not five.</b> {@link GIVEN_VALUABLE_KINDS} drops hurda: a shop takes scrap
+   * in and never hands it back, so that button was a tap that could only end in a dialog nobody
+   * wanted. The taking grid still carries it, which is the one place the two grids deliberately
+   * differ — everything the drawer gives, it can also take.</p>
    *
    * <p>The coarsest of the three gates, and the first one a seller meets: a kind is closed off only
    * when every row under it is empty, because pressing it would otherwise open a dialog whose every
@@ -253,7 +253,7 @@ export class PosScreen {
   });
 
   /**
-   * The eight tender buttons: substances A–Z, then the two rails.
+   * The seven tender buttons: substances A–Z, then the two rails.
    *
    * <p><b>Substances first, then the rails.</b> Kart and Havale are appended rather than sorted in
    * among the metals, so the row a seller reaches for over-the-counter value stays contiguous and the

@@ -27,7 +27,7 @@ function goodsTone(kind: GoodsKind): string {
 /**
  * What the counter calls this kind.
  *
- * <p>Reuses `sale.tenderKind.*` for the five substances rather than translating them a second time.
+ * <p>Reuses `sale.tenderKind.*` for the four substances rather than translating them a second time.
  * The same metal must not be "Hurda Altın" on the POS and something else on the day summary, and two
  * key sets is how that happens the first time somebody rewords one of them.</p>
  */

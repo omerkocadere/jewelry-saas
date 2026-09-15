@@ -15,6 +15,5 @@ export const TenderKind = {
   ScrapGold: 'ScrapGold',
   GoldCoin: 'GoldCoin',
   GoldBar: 'GoldBar',
-  ScrapSilver: 'ScrapSilver',
   SilverBar: 'SilverBar',
 } as const;

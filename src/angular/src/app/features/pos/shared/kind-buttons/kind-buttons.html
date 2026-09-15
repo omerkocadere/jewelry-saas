@@ -11,10 +11,10 @@
       (click)="picked.emit(option.value)"
     >
       <i class="pi {{ option.icon }} text-2xl" aria-hidden="true"></i>
-      <!-- Wrapped to two lines, not truncated: at 375 px a third of the row is about 105 px, and
-           "Hurda Gümüş" came out as "Hurda Güm…" — which reads as hurda-something on a screen that
-           now offers two different silvers. Two lines of text-sm plus a 24 px glyph come to 63 px,
-           which is what h-22 is sized around; shrink the box and the second line clips. -->
+      <!-- Wrapped to two lines, not truncated: at 375 px a third of the row is about 105 px, and a
+           two-word label cut to fit — "Gümüş Kül…" — leaves the seller guessing which button it is.
+           Two lines of text-sm plus a 24 px glyph come to 63 px, which is what h-22 is sized
+           around; shrink the box and the second line clips. -->
       <span class="line-clamp-2 w-full text-center text-sm leading-tight">{{ option.label }}</span>
     </button>
   }

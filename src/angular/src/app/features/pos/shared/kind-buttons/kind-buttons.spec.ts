@@ -62,8 +62,8 @@ describe('KindButtons', () => {
   });
 
   it('wraps a long label instead of cutting it', () => {
-    // "Hurda Gümüş" does not fit 105 px on one line, and "Hurda Güm…" reads as hurda-something on a
-    // screen that offers two different silvers.
+    // A third of the row at 375 px is about 105 px, and a two-word label cut to fit — "Gümüş Kül…" —
+    // leaves the seller guessing which button it is.
     const label: HTMLElement = fixture.nativeElement.querySelector('button span');
 
     expect(label.classList.contains('truncate')).toBe(false);

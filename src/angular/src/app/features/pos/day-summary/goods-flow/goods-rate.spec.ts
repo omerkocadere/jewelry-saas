@@ -45,7 +45,7 @@ describe('the average has rate on one side of the day', () => {
     // quote this side at 102.000 ÷ 9,950 = ₺10.251 — a has rate invented by a gümüş sale.
     const mixed = side(
       { kind: 'ScrapGold', amount: 60_000, pureGoldGrams: 9.95 },
-      { kind: 'ScrapSilver', amount: 42_000, pureGoldGrams: 0 },
+      { kind: 'SilverBar', amount: 42_000, pureGoldGrams: 0 },
     );
 
     expect(effectiveHasRate(mixed)).toBeCloseTo(6030.15, 2);
@@ -59,7 +59,7 @@ describe('the average has rate on one side of the day', () => {
   });
 
   it('has no rate on a silver-only side rather than dividing by nothing', () => {
-    expect(effectiveHasRate(side({ kind: 'ScrapSilver', amount: 42_000 }))).toBeNull();
+    expect(effectiveHasRate(side({ kind: 'SilverBar', amount: 42_000 }))).toBeNull();
   });
 
   it('has no rate on a side nothing crossed', () => {

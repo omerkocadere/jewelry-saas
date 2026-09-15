@@ -103,19 +103,6 @@ export class ValuationSettings {
   protected readonly quotedCoins = computed(() => this.coinMargins().filter((m) => m.isQuoted));
   protected readonly unquotedCoins = computed(() => this.coinMargins().filter((m) => !m.isQuoted));
 
-  /** Gold and silver are two trades; a shop that buys neither should not scroll past the other. */
-  protected readonly goldRates = computed(() =>
-    this.scrapRates().filter((r) => !this.isSilver(r.purity)),
-  );
-  protected readonly silverRates = computed(() =>
-    this.scrapRates().filter((r) => this.isSilver(r.purity)),
-  );
-
-  /** `925` and friends are silver; everything at or under 24 is a gold karat. */
-  private isSilver(purity: string): boolean {
-    return Number(purity.replace('K', '')) > 24;
-  }
-
   protected readonly karatLabel = getKaratLabel;
 
   /**
@@ -133,8 +120,8 @@ export class ValuationSettings {
    * <p><b>Why not `[(ngModel)]` straight onto the row.</b> A banana box here writes into an object
    * that happens to live inside the array, and the array's reference never changes — so
    * `scrapRates()` never notifies and nothing derived from it can ever recompute. The sheet worked
-   * only because nothing was derived: `goldRates` filters on `purity`, which no edit touches, and
-   * `save()` reads the buffer once at submit. The first derived value added to this screen
+   * only because nothing was derived: the rows were only ever filtered by `purity`, which no edit
+   * touches, and `save()` reads the buffer once at submit. The first derived value added to this screen
    * ({@link buysOverHallmark}) sat silent through every keystroke, which is how the shape showed
    * itself. Replacing the row is what makes the edit buffer a signal in fact and not just in type.</p>
    *

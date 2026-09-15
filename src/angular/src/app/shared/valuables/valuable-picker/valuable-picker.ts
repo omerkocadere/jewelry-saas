@@ -95,8 +95,8 @@ export class ValuablePicker {
 
   constructor() {
     // The karat follows the kind. A seller who picks "Gram Altın" has already said 24K, and carrying
-    // the previous kind's karat over is how a bar came up quoted at 22K — or worse, how silver came
-    // up at 22K, which is not a hallmark sterling has and which the backend answers with a 400 after
+    // the previous kind's karat over is how a bar came up quoted at 22K — or worse, how a silver bar
+    // came up at 22K, which is not a hallmark it has and which the backend answers with a 400 after
     // the rest of the form is filled in.
     //
     // Deliberately not "only when the carried-over karat is invalid": 22K is a hallmark a bar can be,

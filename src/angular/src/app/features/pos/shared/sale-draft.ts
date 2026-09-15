@@ -803,7 +803,6 @@ export const TENDER_ORDER: readonly TenderKind[] = [
   'CreditCard',
   'BankTransfer',
   'Cash',
-  'ScrapSilver',
   'SilverBar',
 ] as const;
 
@@ -853,7 +852,7 @@ export function tenderTone(kind: TenderKind): string {
  *
  * <p>Both baskets read it, so the same thing cannot be called two names depending on which side of
  * the counter it is on. It is deliberately not `valuable.kind.*`: that is the longer form a drawer
- * row needs to tell hurda altın from hurda gümüş, and it does not fit a 105 px button.</p>
+ * row reads by, and it does not fit a 105 px button.</p>
  *
  * <p>One key set serves both because every {@link ValuableKind} is spelled exactly like its
  * {@link TenderKind} — `tenderValuableKind` is the identity on all five substances.</p>
@@ -875,7 +874,6 @@ const TENDER_SUBSTANCE: Record<TenderKind, ValuableKind> = {
   ScrapGold: 'ScrapGold',
   GoldCoin: 'GoldCoin',
   GoldBar: 'GoldBar',
-  ScrapSilver: 'ScrapSilver',
   SilverBar: 'SilverBar',
   Cash: 'Cash',
   CreditCard: 'Cash',
