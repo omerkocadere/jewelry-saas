@@ -253,6 +253,11 @@
 
             <app-kind-buttons [options]="tenderButtons()" (picked)="openTender($event)" />
 
+            <!-- Why the metal buttons are gone: a watch is paid for in money and nothing else. -->
+            @if (takesMoneyOnly()) {
+              <p class="text-muted-color text-sm">{{ t('sale.fixedCostMoneyOnly') }}</p>
+            }
+
             @if (draft.tenders().length === 0) {
               <p class="text-muted-color py-4 text-center text-sm">{{ t('sale.tendersEmpty') }}</p>
             }
@@ -324,33 +329,35 @@
       @if (!draft.isSettled()) {
         <!-- The gram figure the seller is agreeing out loud, before they tap rather than on the fiş
            afterwards. Approximate on purpose: the handler converts at its own rate a moment later. -->
-        @if (residualInGrams(); as grams) {
+        @if (residualPreview(); as preview) {
           <div class="flex items-baseline justify-between gap-3">
             <span class="text-muted-color text-sm">{{ t('sale.residualInGrams') }}</span>
-            <span class="text-lg font-semibold tabular-nums">
-              ≈ {{ grams | number: '1.2-3' }} {{ t('valuable.grams') }}
-            </span>
+            <span class="text-lg font-semibold tabular-nums">≈ {{ preview }}</span>
           </div>
         }
 
-        <div class="flex items-center justify-between gap-3">
-          <!-- The one control on this screen that asks the seller a question rather than reporting an
-             answer, so it carries the "?" the reporting figures do not need: lira or gold is a
-             decision about what happens to the debt when the rate moves, and nothing else on the
-             screen says so. -->
-          <span class="text-muted-color text-sm">
-            {{ t('sale.residualUnit') }}<app-explain key="sale.help.residualUnit" />
-          </span>
-          <p-selectbutton
-            [(ngModel)]="draft.currentAccountUnit"
-            [options]="residualUnitOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [allowEmpty]="false"
-            size="small"
-            [ariaLabelledBy]="'residualUnit'"
-          />
-        </div>
+        <!-- Has in the fiş's own metal, or money. Not offered on a fixed-cost fiş, whose debt can
+             only be money. -->
+        @if (residualUnitOptions().length) {
+          <div class="flex items-center justify-between gap-3">
+            <!-- The one control on this screen that asks the seller a question rather than reporting
+                 an answer, so it carries the "?" the reporting figures do not need: money or has is a
+                 decision about what happens to the debt when the rate moves, and nothing else on the
+                 screen says so. The id is what the toggle is labelled by. -->
+            <span id="residualUnit" class="text-muted-color text-sm">
+              {{ t('sale.residualUnit') }}<app-explain key="sale.help.residualUnit" />
+            </span>
+            <p-selectbutton
+              [(ngModel)]="draft.residualInMetal"
+              [options]="residualUnitOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [allowEmpty]="false"
+              size="small"
+              [ariaLabelledBy]="'residualUnit'"
+            />
+          </div>
+        }
       }
 
       @if (creditWarning(); as warning) {

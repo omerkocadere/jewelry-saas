@@ -268,6 +268,7 @@ describe('SaleDraft editing', () => {
     basis: 'PerUnit',
     price,
     labelPrice: price,
+    productKind: 'Gold',
     description: null,
     label: `P-${productId}`,
   });
@@ -374,6 +375,7 @@ describe('SaleDraft coalescing', () => {
     basis: 'PerUnit',
     price,
     labelPrice: price,
+    productKind: 'Gold',
     description: null,
     label: `P-${productId}`,
   });
@@ -388,6 +390,7 @@ describe('SaleDraft coalescing', () => {
     basis: 'PerUnit',
     price: 4000,
     labelPrice: null,
+    productKind: null,
     description: null,
     label: 'Hurda Altın · 22 Ayar',
     ...over,
@@ -747,6 +750,7 @@ describe('SaleDraft givenAndTaken', () => {
     basis: 'Lot',
     price: 1_000,
     labelPrice: 1_000,
+    productKind: null,
     description: null,
     label: kind,
   });
@@ -866,6 +870,7 @@ describe('SaleDraft netGivenAndTaken', () => {
     basis,
     price: basis === 'Lot' ? amount : 1,
     labelPrice: null,
+    productKind: null,
     description: null,
     label: 'Nakit',
   });
@@ -978,5 +983,132 @@ describe('SaleDraft netGivenAndTaken', () => {
     basket.addItem(paysOut(1_000));
 
     expect(basket.canNet()).toBe(false);
+  });
+});
+
+/**
+ * The counter's mirror of `Sale.MixedKinds`: a basket is a gold, a silver or a fixed-cost fiş, and a
+ * line of another kind is refused at the moment it is added rather than by the server at the end.
+ * The residual follows the same kind — has altın on a gold fiş, has gümüş on a silver one, money on a
+ * fixed-cost one — and is sent only while there is a residual at all.
+ */
+describe('SaleDraft kinds', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+
+  const piece = (
+    productId: number,
+    productKind: DraftItem['productKind'],
+    price = 1_000,
+  ): DraftItem => ({
+    productId,
+    kind: null,
+    currency: null,
+    purity: null,
+    goldCoinId: null,
+    quantity: 1,
+    basis: 'PerUnit',
+    price,
+    labelPrice: price,
+    productKind,
+    description: null,
+    label: `P-${productId}`,
+  });
+
+  const takes = (tenderKind: TenderKind, quantity = 1_000): DraftTender => ({
+    tenderKind,
+    currency: tenderKind === 'Cash' ? 'TRY' : null,
+    purity: tenderKind === 'ScrapGold' ? '14K' : tenderKind === 'SilverBar' ? '999' : null,
+    goldCoinId: null,
+    quantity,
+    basis: 'Lot',
+    price: quantity,
+    card: null,
+    settlementVaultId: null,
+    bankAccountLabel: null,
+    description: null,
+    label: tenderKind,
+  });
+
+  it('has no kind while it holds nothing but money, and takes any line then', () => {
+    const basket = draft();
+    basket.addTender(takes('Cash'));
+
+    expect(basket.kind()).toBeNull();
+    expect(basket.addItem(piece(1, 'Silver'))).toBe(true);
+    expect(basket.kind()).toBe('Silver');
+  });
+
+  it('refuses a silver piece on a gold fiş, and leaves the basket as it was', () => {
+    const basket = draft();
+    basket.addItem(piece(1, 'Gold'));
+
+    expect(basket.addItem(piece(2, 'Silver'))).toBe(false);
+    expect(basket.items().map((line) => line.productId)).toEqual([1]);
+  });
+
+  it('refuses a hurda on a watch fiş, and a çeyrek handed over with it', () => {
+    const basket = draft();
+    basket.addItem(piece(1, 'FixedCost'));
+
+    expect(basket.addTender(takes('ScrapGold'))).toBe(false);
+    expect(basket.admits('Gold')).toBe(false);
+    // Money settles a watch like anything else.
+    expect(basket.addTender(takes('CreditCard'))).toBe(true);
+  });
+
+  it('reads a tender by what it is made of: a silver ingot makes a silver fiş', () => {
+    const basket = draft();
+    basket.addTender(takes('SilverBar'));
+
+    expect(basket.kind()).toBe('Silver');
+    expect(basket.addItem(piece(1, 'Gold'))).toBe(false);
+  });
+
+  it('frees the basket again once the only line of a kind is removed', () => {
+    const basket = draft();
+    basket.addItem(piece(1, 'Gold'));
+    basket.removeItem(0);
+
+    expect(basket.addItem(piece(2, 'FixedCost'))).toBe(true);
+  });
+
+  it('carries a gold fiş residual in has altın and a silver one in has gümüş', () => {
+    const gold = draft();
+    gold.addItem(piece(1, 'Gold'));
+    gold.residualInMetal.set(true);
+
+    const silver = draft();
+    silver.addItem(piece(2, 'Silver'));
+    silver.residualInMetal.set(true);
+
+    expect(gold.currentAccountUnit()).toBe('PureGoldGram');
+    expect(silver.currentAccountUnit()).toBe('PureSilverGram');
+  });
+
+  it('carries a fixed-cost fiş residual in money, whatever the toggle says', () => {
+    const basket = draft();
+    basket.addItem(piece(1, 'FixedCost'));
+    basket.residualInMetal.set(true);
+
+    expect(basket.residualMetal()).toBeNull();
+    expect(basket.currentAccountUnit()).toBeNull();
+  });
+
+  it('sends no register once the fiş settles, even with the toggle left on', () => {
+    const basket = draft();
+    basket.addItem(piece(1, 'Gold', 1_000));
+    basket.residualInMetal.set(true);
+    basket.addTender(takes('Cash', 1_000));
+
+    expect(basket.isSettled()).toBe(true);
+    expect(basket.currentAccountUnit()).toBeNull();
+  });
+
+  it('forgets the toggle with the rest of the basket', () => {
+    const basket = draft();
+    basket.residualInMetal.set(true);
+    basket.reset();
+
+    expect(basket.residualInMetal()).toBe(false);
   });
 });

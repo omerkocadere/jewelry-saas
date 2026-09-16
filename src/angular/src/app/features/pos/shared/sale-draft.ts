@@ -12,12 +12,14 @@ import type {
   DisplayCurrency,
   PriceBasis,
   SaleItemInput,
+  SaleKind,
   SaleTenderInput,
   SettlementUnit,
   TenderKind,
   ValuableKind,
   VaultSummaryDto,
 } from '@core/api/models';
+import { fineUnitOf } from '@shared/legs/leg-rows';
 import { roundAwayFromZero } from '@shared/money';
 import {
   isPricedAtPar,
@@ -26,6 +28,7 @@ import {
   kindTone,
   type ValuableRef,
 } from '@shared/valuables/valuable';
+import { fitsKind, kindOfValuable } from './sale-kind';
 
 /**
  * One line in the basket, plus the label the screen prints for it.
@@ -48,6 +51,16 @@ export interface DraftItem extends SaleItemInput {
    * `pos-screen` leaves this behind, the same way `label` is.</p>
    */
   readonly labelPrice: number | null;
+
+  /**
+   * What a barcoded piece requires of the fiş — read off its pricing mode and metal when it was
+   * scanned, since the basket has no other way to know a watch from a ring. Null on a valuable line,
+   * whose `kind` already says it, and on a piece whose card names no metal.
+   *
+   * <p>Guardrail only, like {@link labelPrice}: the server reads the product again and classifies the
+   * fiş itself.</p>
+   */
+  readonly productKind: SaleKind | null;
 }
 
 export interface DraftTender extends SaleTenderInput {
@@ -104,13 +117,14 @@ export class SaleDraft {
   readonly customer = signal<CustomerOptionDto | null>(null);
 
   /**
-   * The register the residual is left in — the document's money, or grams of fine gold.
+   * Whether the seller asked for the residual to be carried in has rather than in money.
    *
-   * <p>Null means money. A jeweler says which out loud — "kalan 20 gram olsun" — because gold moves
-   * and the choice decides which side of the counter that exposure lands on. It cannot be inferred
-   * from the basket, so it is asked.</p>
+   * <p>A jeweler says which out loud — "kalan 20 gram olsun" — because metal moves and the choice
+   * decides which side of the counter that exposure lands on. It cannot be inferred from the basket,
+   * so it is asked. <b>Which</b> has is not asked: it is the fiş's own metal, see
+   * {@link residualMetal}.</p>
    */
-  readonly currentAccountUnit = signal<SettlementUnit | null>(null);
+  readonly residualInMetal = signal(false);
   readonly notes = signal('');
 
   /**
@@ -155,6 +169,49 @@ export class SaleDraft {
   readonly isSettled = computed(() => this.currentAccountAmount() === 0);
 
   readonly isEmpty = computed(() => this.items().length === 0 && this.tenders().length === 0);
+
+  /**
+   * The kind of fiş the basket already is — gold, silver or fixed cost — or null while nothing on it
+   * says: an empty basket, or one of nothing but money.
+   *
+   * <p><b>The first line that says anything decides, and that is the whole fold.</b> Every line
+   * reaches the basket through {@link addItem} or {@link addTender}, which refuse one of another kind,
+   * and an edit cannot change a line's kind — the dialog that corrects it was opened on that kind. So
+   * the first constraint is every constraint. The server folds the same lines again and its answer
+   * stands; see `sale-kind.ts`.</p>
+   */
+  readonly kind = computed<SaleKind | null>(
+    () =>
+      [...this.items().map(kindOfItem), ...this.tenders().map(kindOfTender)].find(
+        (kind) => kind !== null,
+      ) ?? null,
+  );
+
+  /** Whether a line forcing `kind` may join this basket — see {@link fitsKind}. */
+  admits(kind: SaleKind | null): boolean {
+    return fitsKind(this.kind(), kind);
+  }
+
+  /**
+   * The has a residual would be carried in: the fiş's own metal, or null on a fixed-cost fiş, whose
+   * debt can only be money.
+   *
+   * <p>A basket with no kind yet is a gold fiş in waiting — the server calls a fiş of nothing but
+   * money a gold one — so it offers has altın. A silver fiş offers has gümüş and never has altın:
+   * a gold debt on a silver fiş is a profit in two units, and the server refuses it.</p>
+   */
+  readonly residualMetal = computed(() => fineUnitOf(this.kind() ?? 'Gold'));
+
+  /**
+   * The register the residual is written in — the document's money (null), or its metal in has.
+   *
+   * <p><b>Null on a fiş that settles</b>, whatever the toggle last said: a paid-up fiş carries no debt,
+   * and sending the choice left over from the previous customer would state a register for nothing.
+   * Null, too, on a fixed-cost fiş, which has no metal to carry a debt in.</p>
+   */
+  readonly currentAccountUnit = computed<SettlementUnit | null>(() =>
+    this.isSettled() || !this.residualInMetal() ? null : this.residualMetal(),
+  );
 
   /**
    * Whether the basket may be completed.
@@ -332,12 +389,23 @@ export class SaleDraft {
     );
   }
 
-  addItem(item: DraftItem): void {
+  /**
+   * Puts a line in the basket, or refuses one of another kind and says so by returning false — the
+   * screen owns the words, the basket owns the rule.
+   */
+  addItem(item: DraftItem): boolean {
+    if (!this.admits(kindOfItem(item))) return false;
+
     this.items.update((lines) => coalesce([...lines, item]));
+    return true;
   }
 
-  addTender(tender: DraftTender): void {
+  /** As {@link addItem}, for what the customer hands over. */
+  addTender(tender: DraftTender): boolean {
+    if (!this.admits(kindOfTender(tender))) return false;
+
     this.tenders.update((lines) => coalesce([...lines, tender], foldableTender));
+    return true;
   }
 
   removeItem(index: number): void {
@@ -377,7 +445,7 @@ export class SaleDraft {
   /** Clears everything but the drawer, which the seller keeps working out of. */
   reset(): void {
     this.customer.set(null);
-    this.currentAccountUnit.set(null);
+    this.residualInMetal.set(false);
     this.notes.set('');
     this.items.set([]);
     this.tenders.set([]);
@@ -490,6 +558,18 @@ export function itemAsset(line: DraftItem): ValuableRef | null {
         purity: line.purity,
         goldCoinId: line.goldCoinId,
       };
+}
+
+/** The kind of fiş a sell-side line forces, or null when it fits any. */
+export function kindOfItem(line: DraftItem): SaleKind | null {
+  if (line.productId !== null) return line.productKind;
+
+  return line.kind === null ? null : kindOfValuable(line.kind);
+}
+
+/** The kind of fiş a tender forces — read off what it is made of, not the button that was pressed. */
+export function kindOfTender(line: Pick<DraftTender, 'tenderKind'>): SaleKind | null {
+  return kindOfValuable(tenderValuableKind(line.tenderKind));
 }
 
 /**

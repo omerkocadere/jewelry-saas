@@ -267,6 +267,8 @@ export class ItemDialog {
       price,
       description: description || null,
       labelPrice: null,
+      // A valuable says what kind of fiş it belongs on through its own kind.
+      productKind: null,
       label: this.namer.label(asset),
     });
 

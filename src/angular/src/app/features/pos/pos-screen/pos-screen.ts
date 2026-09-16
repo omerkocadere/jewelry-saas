@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterRenderEffect,
@@ -28,6 +27,7 @@ import type {
   ProductDto,
   ProductState,
   SaleItemInput,
+  SaleKind,
   SaleTenderInput,
   TenderKind,
   ValuableKind,
@@ -40,6 +40,7 @@ import { EmptyState, Explain, GuideDrawer, LoadError, PageHeader } from '@shared
 import {
   balanceToneClass,
   exceedsCreditLimit,
+  formatFine,
   formatSettlement,
   isMetalUnit,
   SettlementPipe,
@@ -86,12 +87,15 @@ import {
   type DraftTender,
   fineGramsOf,
   kindLabelKey,
+  kindOfItem,
+  kindOfTender,
   tenderIcon,
   tenderTone,
   SaleDraft,
   settlesAtABank,
   TENDER_ORDER,
 } from '../shared/sale-draft';
+import { kindOfProduct, kindOfValuable } from '../shared/sale-kind';
 
 /**
  * One sentence per state a piece can be refused in, keyed by the state itself.
@@ -155,7 +159,6 @@ interface TenderEdit {
     BelowCostDialog,
     ButtonDirective,
     CustomerPicker,
-    DecimalPipe,
     EmptyState,
     Explain,
     FloatLabel,
@@ -253,7 +256,12 @@ export class PosScreen {
   });
 
   /**
-   * The seven tender buttons: substances A–Z, then the two rails.
+   * The tender buttons: substances A–Z, then the two rails.
+   *
+   * <p><b>A fixed-cost fiş shows money only.</b> A watch may not be paid for in hurda, sarrafiye or
+   * bullion — the shop would be taking metal against a lira cost, and the server refuses the fiş — so
+   * those four buttons leave the grid while a watch is in the basket, and come back when it goes.
+   * On a gold or a silver fiş the other metal stays, and pressing it says why it cannot be taken.</p>
    *
    * <p><b>Substances first, then the rails.</b> Kart and Havale are appended rather than sorted in
    * among the metals, so the row a seller reaches for over-the-counter value stays contiguous and the
@@ -269,15 +277,18 @@ export class PosScreen {
    * past every unaccented word.</p>
    */
   protected readonly tenderButtons = computed<KindButton<TenderKind>[]>(() => {
-    const buttons = TENDER_ORDER.map((value) =>
-      this.toButton(value, `${tenderIcon(value)} ${tenderTone(value)}`),
-    );
+    const buttons = TENDER_ORDER.filter(
+      (value) => !this.takesMoneyOnly() || kindOfTender({ tenderKind: value }) === null,
+    ).map((value) => this.toButton(value, `${tenderIcon(value)} ${tenderTone(value)}`));
 
     return [
       ...this.sortByLabel(buttons.filter((b) => !settlesAtABank(b.value))),
       ...this.sortByLabel(buttons.filter((b) => settlesAtABank(b.value))),
     ];
   });
+
+  /** Whether the basket is a fixed-cost fiş, which takes money and nothing else. */
+  protected readonly takesMoneyOnly = computed(() => this.draft.kind() === 'FixedCost');
 
   private toButton<T extends ValuableKind | TenderKind>(value: T, icon: string): KindButton<T> {
     return { value, label: this.t(kindLabelKey(value)), icon };
@@ -403,7 +414,6 @@ export class PosScreen {
         onCleanup(() => observer.disconnect());
       },
     });
-
   }
 
   // ── Scanning ─────────────────────────────────────────────────────────
@@ -468,8 +478,6 @@ export class PosScreen {
     }
   }
 
-
-
   /**
    * Looks a code up and drops the piece straight in the basket, or says why it cannot.
    *
@@ -512,7 +520,7 @@ export class PosScreen {
         return;
       }
 
-      this.draft.addItem({
+      const item: DraftItem = {
         productId: product.id,
         kind: null,
         currency: null,
@@ -523,9 +531,17 @@ export class PosScreen {
         basis: 'PerUnit',
         price: product.price,
         labelPrice: product.price,
+        productKind: kindOfProduct(product.pricingMode, product.metalType),
         description: null,
         label: product.productName ? `${product.code} · ${product.productName}` : product.code,
-      });
+      };
+
+      // A watch on a gold fiş, a silver bracelet on a gold one: refused at the tray, with the code
+      // left in the box, rather than by the server once the customer has been told the total.
+      if (!this.draft.addItem(item)) {
+        this.warnMixedKind(item.productKind);
+        return;
+      }
 
       // Cleared here and nowhere else: the piece is in the basket, so the code has been answered.
       if (source === 'typed') this.typedCode.set('');
@@ -706,15 +722,36 @@ export class PosScreen {
   });
 
   /**
-   * What the residual may be carried in: the document's own money, or grams of fine gold.
+   * What the residual may be carried in: the document's own money, or has in the fiş's own metal —
+   * has altın on a gold fiş, has gümüş on a silver one.
    *
-   * Offered only while there is a residual — a settled fiş carries nothing, and a register chosen
-   * against nothing is a decision the backend refuses anyway.
+   * <p>Empty on a fixed-cost fiş, whose debt can only be money, so the template offers no choice at
+   * all. Offered only while there is a residual — a settled fiş carries nothing, and
+   * `SaleDraft.currentAccountUnit` sends nothing for it whatever the toggle last said.</p>
    */
-  protected readonly residualUnitOptions = computed(() => [
-    { value: null, label: this.t(`settlementUnit.${this.draft.currency()}`) },
-    { value: 'PureGoldGram' as SettlementUnit, label: this.t('settlementUnit.PureGoldGram') },
-  ]);
+  protected readonly residualUnitOptions = computed(() => {
+    const metal = this.draft.residualMetal();
+
+    return metal === null
+      ? []
+      : [
+          { value: false, label: this.t(`settlementUnit.${this.draft.currency()}`) },
+          { value: true, label: this.t(`settlementUnit.${metal}`) },
+        ];
+  });
+
+  /**
+   * The residual in has, as the seller reads it out — "≈ 4,580 has", "≈ 76,333 has gümüş" — or null
+   * while there is no rate or the debt stays in money.
+   */
+  protected readonly residualPreview = computed(() => {
+    const grams = this.residualInGrams();
+    const unit = this.draft.currentAccountUnit();
+
+    return grams === null || unit === null || !isMetalUnit(unit)
+      ? null
+      : formatFine(grams, unit, this.locale, this.t);
+  });
 
   /**
    * True when the basket does not settle and nobody's name is on it.
@@ -817,12 +854,41 @@ export class PosScreen {
     return residual < 0 ? -residual : null;
   });
 
+  /**
+   * Opens a new sell-side line — unless the fiş is of another kind, in which case it says so before a
+   * single field is filled in.
+   */
   protected openItem(kind: ValuableKind): void {
+    if (!this.admits(kindOfValuable(kind))) return;
+
     this.itemEdit.set({ dialog: 'valuable', kind, index: null });
   }
 
   protected openTender(kind: TenderKind): void {
+    if (!this.admits(kindOfTender({ tenderKind: kind }))) return;
+
     this.tenderEdit.set({ kind, index: null });
+  }
+
+  /** Whether a line of `incoming` kind may join the fiş, warning the seller when it may not. */
+  private admits(incoming: SaleKind | null): boolean {
+    const admitted = this.draft.admits(incoming);
+    if (!admitted) this.warnMixedKind(incoming);
+
+    return admitted;
+  }
+
+  /**
+   * The counter's copy of `Sale.MixedKinds`, worded for the line that was just refused: "Altın fişi:
+   * gümüş aynı fişe girmez." The server stays the authority and refuses the same basket itself.
+   */
+  private warnMixedKind(incoming: SaleKind | null): void {
+    this.toast.warn(
+      this.t('sale.mixedKinds', {
+        fis: this.t(`sale.kind.${this.draft.kind()}`),
+        goods: this.t(`sale.kindGoods.${incoming}`),
+      }),
+    );
   }
 
   /**
@@ -856,8 +922,8 @@ export class PosScreen {
   protected onItemSaved(item: DraftItem): void {
     const index = this.editingItemIndex();
 
-    if (index === null) this.draft.addItem(item);
-    else this.draft.updateItem(index, item);
+    if (index !== null) this.draft.updateItem(index, item);
+    else if (!this.draft.addItem(item)) this.warnMixedKind(kindOfItem(item));
 
     this.itemEdit.set(null);
   }
@@ -865,8 +931,8 @@ export class PosScreen {
   protected onTenderSaved(tender: DraftTender): void {
     const index = this.editingTenderIndex();
 
-    if (index === null) this.draft.addTender(tender);
-    else this.draft.updateTender(index, tender);
+    if (index !== null) this.draft.updateTender(index, tender);
+    else if (!this.draft.addTender(tender)) this.warnMixedKind(kindOfTender(tender));
 
     this.tenderEdit.set(null);
   }
@@ -1035,8 +1101,9 @@ export class PosScreen {
         vaultId: this.draft.vaultId()!,
         customerId: this.draft.customer()?.id ?? null,
         currency: this.draft.currency(),
-        // Null keeps the debt in money. Sent as chosen, never inferred from the basket: a fiş full of
-        // gold may still be settled in lira, and guessing would decide the price risk for the shop.
+        // Null keeps the debt in money, and is what a paid-up fiş sends whatever the toggle last said.
+        // The metal is the fiş's own; whether to carry the debt in it is asked, never inferred: a fiş
+        // full of gold may still be settled in lira, and guessing would decide the price risk.
         currentAccountUnit: this.draft.currentAccountUnit(),
         occurredAt: null,
         notes: this.draft.notes() || null,
@@ -1092,7 +1159,6 @@ export class PosScreen {
 
     this.isCompleting.set(false);
   }
-
 }
 
 /** The document's own error code, when the failure carried one. */
