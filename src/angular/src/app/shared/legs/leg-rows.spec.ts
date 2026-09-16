@@ -331,22 +331,12 @@ describe('toLegRows', () => {
 });
 
 describe('legTotals', () => {
-  it('reproduces test fiş #1: 1,768 in, 1,714 out, 0,054 earned', () => {
-    expect(legTotals(toLegRows(fis1, context))).toEqual({
-      outgoing: 1.714,
-      incoming: 1.768,
-      profit: 0.054,
-    });
-  });
-
-  it('reproduces test fiş #2: the same fiş with a ring carrying 1,370 earns 0,398', () => {
-    const rows = toLegRows([leg({ fineValue: 1.37 }), scrap, cash], context);
-
-    expect(legTotals(rows).profit).toBe(0.398);
+  it('adds up the two sides of test fiş #1: 1,714 out, 1,768 in — the 0,054 it stored', () => {
+    expect(legTotals(toLegRows(fis1, context))).toEqual({ outgoing: 1.714, incoming: 1.768 });
   });
 
   it('counts a receivable as has arriving and a payable as has leaving', () => {
-    // Ring 1,714 against ₺7.000 in cash (1,000) and ₺5.000 left on account (0,714): nothing earned.
+    // Ring 1,714 against ₺7.000 in cash (1,000) and ₺5.000 left on account (0,714).
     const rows = toLegRows(
       [
         ring,
@@ -358,23 +348,33 @@ describe('legTotals', () => {
           amount: 5_000,
           fineValue: 0.714,
         }),
+        leg({
+          id: 'residual:2',
+          kind: 'Payable',
+          direction: 'Out',
+          amount: 500,
+          fineValue: 0.071,
+        }),
       ],
       context,
     );
 
-    expect(legTotals(rows)).toEqual({ outgoing: 1.714, incoming: 1.714, profit: 0 });
+    expect(legTotals(rows)).toEqual({ outgoing: 1.785, incoming: 1.714 });
   });
 
-  it('keeps a loss negative', () => {
-    const rows = toLegRows([leg({ fineValue: 1.9 }), scrap, cash], context);
+  it('removes the binary residue a sum of has figures leaves behind', () => {
+    const rows = toLegRows(
+      [ring, scrap, tender({ ...cash, fineValue: 0.1 }), tender({ ...cash, fineValue: 0.2 })],
+      context,
+    );
 
-    expect(legTotals(rows).profit).toBe(-0.132);
+    expect(legTotals(rows).incoming).toBe(1.782);
   });
 
-  it('has no total for a side with one unvalued leg, and so no profit', () => {
+  it('has no total for a side with one unvalued leg', () => {
     const rows = toLegRows([ring, scrap, tender({ ...cash, fineValue: null })], context);
 
-    expect(legTotals(rows)).toEqual({ outgoing: 1.714, incoming: null, profit: null });
+    expect(legTotals(rows)).toEqual({ outgoing: 1.714, incoming: null });
   });
 });
 
@@ -410,12 +410,12 @@ describe('fixed-cost figures', () => {
     expect(row.fine).toBeNull();
   });
 
-  it('adds pieces up per currency and never across, euro first', () => {
+  it('adds up what the pieces cost and fetched, per currency and never across, euro first', () => {
     const change = leg({ kind: 'DrawerItem', asset: cash.asset, productId: null, fineValue: null });
 
     expect(fixedCostTotals(toLegRows([strap, watch, watch, change], metal))).toEqual([
-      { currency: 'EUR', cost: 200, sale: 400, profit: 200 },
-      { currency: 'TRY', cost: 500, sale: 800, profit: 300 },
+      { currency: 'EUR', cost: 200, sale: 400 },
+      { currency: 'TRY', cost: 500, sale: 800 },
     ]);
   });
 

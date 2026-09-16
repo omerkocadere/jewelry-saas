@@ -382,30 +382,26 @@ function placeOf(leg: LegDto, { vaultId, t }: LegRowContext): string | null {
   }
 }
 
-/** The has that went out, the has that came in, and the difference — what a metal fiş earned. */
+/** The has that went out and the has that came in — the two sides of a metal fiş. */
 export interface LegTotals {
   readonly outgoing: number | null;
   readonly incoming: number | null;
-  readonly profit: number | null;
 }
 
 /**
- * The fiş's own arithmetic: Σ has(giren) − Σ has(çıkan).
+ * Σ has(çıkan) and Σ has(giren): the two figures a metal fiş's profit is the difference of.
  *
- * <p><b>All or nothing.</b> A side with one unvalued leg has no total — a partial sum would be a
- * figure that looks like a profit and is not one — and a difference with an unknown side is unknown.
- * The same rule `SaleProfitMath.Profit` applies, and rounded the way `ValuationMath` rounds, so the
- * three figures on the screen add up to the one the document stores.</p>
+ * <p><b>The difference itself is not taken here.</b> The fiş stores its own profit, folded once when
+ * it was written, and that stored figure is the one the fiş, the list and the report all print — a
+ * second subtraction on the client would be a second place for the rule to live.</p>
+ *
+ * <p><b>All or nothing.</b> A side with one unvalued leg has no total: a partial sum would be a figure
+ * that looks like a side and is not one. Rounded the way `ValuationMath` rounds.</p>
  */
 export function legTotals(rows: readonly LegRow[]): LegTotals {
-  const outgoing = fineSum(rows.filter((row) => row.direction === 'out'));
-  const incoming = fineSum(rows.filter((row) => row.direction === 'in'));
-
   return {
-    outgoing,
-    incoming,
-    profit:
-      outgoing === null || incoming === null ? null : roundAwayFromZero(incoming - outgoing, 3),
+    outgoing: fineSum(rows.filter((row) => row.direction === 'out')),
+    incoming: fineSum(rows.filter((row) => row.direction === 'in')),
   };
 }
 
@@ -420,18 +416,25 @@ function fineSum(rows: readonly LegRow[]): number | null {
   return roundAwayFromZero(total, 3);
 }
 
+/** What a fixed-cost fiş's pieces cost and fetched in one currency. */
+export interface FixedCostTotal {
+  readonly currency: DisplayCurrency;
+  readonly cost: number;
+  readonly sale: number;
+}
+
 /**
- * A fixed-cost fiş's pieces, added up per currency: what they cost, fetched and earned.
+ * A fixed-cost fiş's pieces, added up per currency: what they cost and what they fetched.
  *
- * <p>Per currency and never across: a €100 watch and a ₺500 strap earned "€100 · ₺300", not a sum in
- * either. Only the pieces count — change handed back on a watch is part of the settlement, not an
- * earning, which is how the server folds it too.</p>
+ * <p>Per currency and never across: a €100 watch and a ₺500 strap are "€100 · ₺500" of cost, not a
+ * sum in either. Only the pieces count — change handed back on a watch is part of the settlement.
+ * The profit is not added up here: the document stores it per currency, and that is what is
+ * printed.</p>
  *
- * <p>Null when any piece carries no figures, which is what a seller's payload looks like: the whole
- * block is withheld rather than a partial one drawn.</p>
+ * <p>Null when any piece carries no figures, which is what a seller's payload looks like.</p>
  */
-export function fixedCostTotals(rows: readonly LegRow[]): FixedCostLine[] | null {
-  const totals = new Map<DisplayCurrency, FixedCostLine>();
+export function fixedCostTotals(rows: readonly LegRow[]): FixedCostTotal[] | null {
+  const totals = new Map<DisplayCurrency, FixedCostTotal>();
 
   for (const row of rows) {
     if (row.kind !== 'Product') continue;
@@ -441,17 +444,11 @@ export function fixedCostTotals(rows: readonly LegRow[]): FixedCostLine[] | null
 
     const sum = totals.get(line.currency);
 
-    totals.set(
-      line.currency,
-      sum === undefined
-        ? line
-        : {
-            currency: line.currency,
-            cost: roundAwayFromZero(sum.cost + line.cost, 2),
-            sale: roundAwayFromZero(sum.sale + line.sale, 2),
-            profit: roundAwayFromZero(sum.profit + line.profit, 2),
-          },
-    );
+    totals.set(line.currency, {
+      currency: line.currency,
+      cost: roundAwayFromZero((sum?.cost ?? 0) + line.cost, 2),
+      sale: roundAwayFromZero((sum?.sale ?? 0) + line.sale, 2),
+    });
   }
 
   return [...totals.values()].sort((a, b) => compareEarningUnits(a.currency, b.currency));

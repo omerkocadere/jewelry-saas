@@ -41,25 +41,25 @@
       </p>
     }
   } @else {
-    @for (line of fixedCost() ?? []; track line.currency) {
+    @for (line of fixedCost(); track line.unit) {
       <!-- One subtraction per currency the pieces were bought in, never added across. -->
       <dl
         class="border-surface flex flex-col gap-1.5 border-t pt-3 first-of-type:border-t-0 first-of-type:pt-0"
       >
         <div class="flex items-baseline justify-between gap-3">
           <dt class="text-muted-color">{{ t('sale.fixedCost.cost') }}</dt>
-          <dd class="tabular-nums">{{ line.cost | settlement: line.currency }}</dd>
+          <dd class="tabular-nums">{{ line.cost | settlement: line.unit }}</dd>
         </div>
 
         <div class="flex items-baseline justify-between gap-3">
           <dt class="text-muted-color">{{ t('sale.fixedCost.sale') }}</dt>
-          <dd class="tabular-nums">{{ line.sale | settlement: line.currency }}</dd>
+          <dd class="tabular-nums">{{ line.sale | settlement: line.unit }}</dd>
         </div>
 
         <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
           <dt class="font-medium">{{ t('sale.earnings.result') }}</dt>
           <dd class="text-xl font-semibold tabular-nums" [class]="signTone(line.profit)">
-            {{ line.profit | earning: line.currency }}
+            {{ line.profit | earning: line.unit }}
           </dd>
         </div>
       </dl>
