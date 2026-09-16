@@ -1,3 +1,4 @@
+import type { ProfitAmountDto, SaleDocumentListItemDto } from '@core/api/models';
 import { NEGLIGIBLE_FINE_GRAMS } from '@shared/money';
 
 /**
@@ -42,4 +43,50 @@ export function readSale(pureGoldIn: number, pureGoldOut: number): SaleReading {
   if (net <= -NEGLIGIBLE_FINE_GRAMS) return { direction: 'out', net };
 
   return { direction: 'even', net: 0 };
+}
+
+/**
+ * What the card's chip says: which way the gold went, or — on a fiş that is not about gold — what
+ * kind of fiş it is.
+ *
+ * <p><b>Direction is read off has altın, so it only means something on a gold fiş.</b> A silver
+ * bracelet sold for cash carries no gold either way and read as "Para", beside a profit in has gümüş;
+ * a watch read the same. The list carries no silver figures to take a direction from, so those two
+ * say what they are instead.</p>
+ */
+export type SaleBadge = SaleDirection | 'silver' | 'fixedCost';
+
+export function badgeOf(
+  sale: Pick<SaleDocumentListItemDto, 'kind' | 'pureGoldIn' | 'pureGoldOut'>,
+): SaleBadge {
+  switch (sale.kind) {
+    case 'Silver':
+      return 'silver';
+    case 'FixedCost':
+      return 'fixedCost';
+    case 'Gold':
+      return readSale(sale.pureGoldIn, sale.pureGoldOut).direction;
+  }
+}
+
+/**
+ * What the card may say about the fiş's profit.
+ *
+ * <p><b>Three states, and the server names all three.</b> A reader who may not see earnings gets
+ * `isProfitUncomputed: null` — withheld is its own value, never `false` — and the card leads with the
+ * money instead. A fiş with a leg nobody could value says so rather than printing a partial figure.
+ * Everything else carries one figure per unit.</p>
+ */
+export type SaleEarning =
+  | { readonly state: 'withheld' }
+  | { readonly state: 'uncomputed' }
+  | { readonly state: 'computed'; readonly profits: readonly ProfitAmountDto[] };
+
+export function readEarning(
+  sale: Pick<SaleDocumentListItemDto, 'isProfitUncomputed' | 'profits'>,
+): SaleEarning {
+  if (sale.isProfitUncomputed === null) return { state: 'withheld' };
+  if (sale.isProfitUncomputed) return { state: 'uncomputed' };
+
+  return { state: 'computed', profits: sale.profits };
 }

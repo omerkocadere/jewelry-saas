@@ -143,6 +143,35 @@ export class SaleDetail {
   );
 
   /**
+   * The rate the fiş's money was valued at, in the fiş's own metal — or null where there is none.
+   *
+   * <p>A silver fiş converts its lira at the has gümüş rate, so that is the rate that dates it; the
+   * gold rate a silver fiş also carries valued nothing on it. A watch is valued at no metal rate at
+   * all. Only a gold rate can have been typed at the counter, so only it can be marked so.</p>
+   */
+  protected readonly sealedRate = computed(() => {
+    const s = this.sale();
+    if (!s) return null;
+
+    switch (s.kind) {
+      case 'Gold':
+        return s.pureGoldRate === null
+          ? null
+          : {
+              labelKey: 'sale.sealedRate',
+              rate: s.pureGoldRate,
+              entered: s.pureGoldRateSource === 'Entered',
+            };
+      case 'Silver':
+        return s.pureSilverRate === null
+          ? null
+          : { labelKey: 'sale.sealedSilverRate', rate: s.pureSilverRate, entered: false };
+      case 'FixedCost':
+        return null;
+    }
+  });
+
+  /**
    * Cancelling reverses drawer movements and a customer's debt, so it is a supervisor's call — the
    * same line the endpoint's policy draws. Hiding the button is an honest UI, never the boundary.
    */

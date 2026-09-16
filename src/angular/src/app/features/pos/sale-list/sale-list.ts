@@ -5,7 +5,6 @@ import { RouterLink } from '@angular/router';
 import type {
   ExportSalesParams,
   GetSalesParams,
-  ProfitAmountDto,
   SaleDocumentListItemDto,
   SaleDocumentStatus,
 } from '@core/api/models';
@@ -23,6 +22,7 @@ import {
   timestampedFileName,
 } from '@shared/ui';
 import { formatDay } from '@shared/utils/date-range';
+import { kindIcon } from '@shared/valuables/valuable';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { IconField } from 'primeng/iconfield';
@@ -33,37 +33,44 @@ import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
 import { datePresetOptions, rangeOf, type DatePreset } from '../shared/date-presets';
 import { ProfitAmounts } from '../shared/profit-amounts/profit-amounts';
-import { readSale, type SaleDirection, type SaleReading } from './sale-reading';
+import { badgeOf, readEarning, type SaleBadge, type SaleEarning } from './sale-reading';
 
 /** The list's own extra window: not a period, and so not a member of {@link DatePreset}. */
 type SalePreset = DatePreset | 'all';
 
-/** The icon and tint one direction is drawn with. */
-interface DirectionStyle {
+/** The icon, tint and words one badge is drawn with. */
+interface BadgeStyle {
   readonly icon: string;
   readonly chip: string;
+  readonly labelKey: string;
 }
 
 /** A fiş with what the card leads with, worked out once per fetch. */
 interface SaleRow {
   readonly sale: SaleDocumentListItemDto;
-  readonly reading: SaleReading;
 
-  /** The direction's icon and tint, and the edge colour the fiş's verdict earned. */
-  readonly style: DirectionStyle;
+  /** The badge's icon and tint, and the edge colour the fiş's verdict earned. */
+  readonly style: BadgeStyle;
   readonly stripe: string;
 
-  /** "Altın girdi" / "Altın çıktı" / "Takas" / "Para" — resolved here, so the template holds no key. */
-  readonly directionLabel: string;
+  /** "Altın aldın" / "Altın verdin" / "Takas" / "Para" / "Gümüş fişi" — resolved here. */
+  readonly badgeLabel: string;
 
   /**
-   * What the fiş earned, one row per unit — or null for a reader who may not see it, and for a fiş
-   * whose profit could not be computed.
+   * What the fiş earned, one row per unit; that it could not be worked out; or nothing, for a
+   * reader the server withheld it from.
    *
    * <p>Straight off the payload rather than derived: the server withholds it, and a client-side
    * decision would leave the figure on the wire for anyone with a browser.</p>
    */
-  readonly profits: readonly ProfitAmountDto[] | null;
+  readonly earning: SaleEarning;
+
+  /**
+   * The has altın rate the fiş was sealed at — only on a gold fiş, where it is the rate every figure
+   * on the card was measured by. A silver fiş is measured by the silver rate and a watch by none, so
+   * printing the gold one beside them dated nothing.
+   */
+  readonly rate: number | null;
 
   /**
    * The fiş's money: the larger of what the drawer gave and what it took.
@@ -87,17 +94,18 @@ interface SaleRow {
  * biggest number on every card was ₺0,00. Underneath it sat `itemsTotal / tendersTotal`, a pair that
  * is equal whenever the residual is zero, and equal on a ring sold for ₺42.000 and on a hurda bought
  * for ₺60.000 alike. Three figures, and not one of them said what had happened. `pureGoldIn −
- * pureGoldOut` does — see {@link readSale}.</p>
+ * pureGoldOut` does — see {@link badgeOf}.</p>
  *
  * <p><b>The residual keeps the colour and loses the pedestal.</b> It is the one thing on the card a
  * jeweler acts on, so it is drawn where a fiş left something open and nowhere else, with the word
  * beside it rather than a hue alone.</p>
  *
- * <p><b>A document has no type.</b> Satış, alım and karma were a label derived from the lines, and it
- * drove nothing: no drawer movement, no ledger entry, no total. What it did do was call the counter's
- * commonest deal — hurda in, nakit out — "karma", because the cash the shop hands over is an item
- * like any other. The direction icon says which way the goods went from the document's own
- * arithmetic, rather than from a stored guess about it.</p>
+ * <p><b>A document has no sale-or-purchase type.</b> Satış, alım and karma were a label derived from
+ * the lines, and it drove nothing: no drawer movement, no ledger entry, no total. What it did do was
+ * call the counter's commonest deal — hurda in, nakit out — "karma", because the cash the shop hands
+ * over is an item like any other. The direction icon says which way the gold went from the
+ * document's own arithmetic. A fiş's <i>kind</i> — gold, silver, fixed cost — is a different fact,
+ * the unit its profit is in, and the chip names it wherever a gold direction would mean nothing.</p>
  *
  * <p>375 px first: search, then the period presets, then the rest. The two controls a jeweler reaches
  * for at the counter are the two that are always on screen.</p>
@@ -211,28 +219,28 @@ export class SaleList {
   /**
    * The rows as the card reads them.
    *
-   * <p>Derived once per fetch rather than per row per change detection — {@link readSale} is cheap,
+   * <p>Derived once per fetch rather than per row per change detection — {@link badgeOf} is cheap,
    * but a template calling it is a function call in a binding, which runs on every pass.</p>
    */
   protected readonly rows = computed<SaleRow[]>(() =>
     this.sales.accumulatedItems().map((sale) => {
-      const reading = readSale(sale.pureGoldIn, sale.pureGoldOut);
-      const profits = sale.isProfitUncomputed === false ? sale.profits : null;
+      const style = SaleList.styles[badgeOf(sale)];
+      const earning = readEarning(sale);
 
       return {
         sale,
-        reading,
         amount: Math.max(sale.itemsTotal, sale.tendersTotal),
-        style: SaleList.styles[reading.direction],
-        stripe: SaleList.stripeOf(profits),
-        directionLabel: this.t(`sale.direction.${reading.direction}`),
-        profits,
+        style,
+        stripe: SaleList.stripeOf(earning),
+        badgeLabel: this.t(style.labelKey),
+        earning,
+        rate: sale.kind === 'Gold' ? sale.pureGoldRate : null,
       };
     }),
   );
 
   /**
-   * The icon and tint each direction wears.
+   * The icon, tint and words each badge wears.
    *
    * <p><b>`category-*`, never `accent-*`.</b> Those are the palette for "one of many, no severity
    * meaning", which is what a direction is: a shop that sells gold runs "çıktı" every good day, so
@@ -243,22 +251,37 @@ export class SaleList {
    * <p>The word carries the meaning and the tint only repeats it. A bare arrow was on the card first
    * and nobody could say which way it pointed — up is equally "sold" and "went up".</p>
    */
-  private static readonly styles: Record<SaleDirection, DirectionStyle> = {
+  private static readonly styles: Record<SaleBadge, BadgeStyle> = {
     in: {
       icon: 'pi-arrow-down-left',
       chip: 'bg-category-teal-surface border-category-teal-surface-edge text-category-teal',
+      labelKey: 'sale.direction.in',
     },
     out: {
       icon: 'pi-arrow-up-right',
       chip: 'bg-category-indigo-surface border-category-indigo-surface-edge text-category-indigo',
+      labelKey: 'sale.direction.out',
     },
     even: {
       icon: 'pi-sync',
       chip: 'bg-category-cyan-surface border-category-cyan-surface-edge text-category-cyan',
+      labelKey: 'sale.direction.even',
     },
     cash: {
       icon: 'pi-wallet',
       chip: 'bg-emphasis border-surface text-muted-color',
+      labelKey: 'sale.direction.cash',
+    },
+    silver: {
+      // The ingot every silver line wears in the POS, so the same metal reads the same everywhere.
+      icon: kindIcon('SilverBar'),
+      chip: 'bg-category-lime-surface border-category-lime-surface-edge text-category-lime',
+      labelKey: 'sale.kind.Silver',
+    },
+    fixedCost: {
+      icon: 'pi-clock',
+      chip: 'bg-category-fuchsia-surface border-category-fuchsia-surface-edge text-category-fuchsia',
+      labelKey: 'sale.kind.FixedCost',
     },
   };
 
@@ -271,12 +294,14 @@ export class SaleList {
    *
    * <p>Plain for a reader who may not see earnings: every one of their cards is uncoloured rather
    * than coded by something else, so nobody learns a colour that means two things. A fiş earning in
-   * two units is red if either lost — a loss in one register is not paid for by a gain in another.</p>
+   * two units is red if either lost — a loss in one register is not paid for by a gain in another.
+   * Plain, too, for a fiş whose profit could not be worked out: there is no verdict to give.</p>
    */
-  private static stripeOf(profits: readonly ProfitAmountDto[] | null): string {
-    if (profits?.some((p) => p.amount < 0)) return 'bg-accent-error';
+  private static stripeOf(earning: SaleEarning): string {
+    if (earning.state !== 'computed') return 'bg-emphasis';
+    if (earning.profits.some((p) => p.amount < 0)) return 'bg-accent-error';
 
-    return profits?.some((p) => p.amount > 0) ? 'bg-accent-success' : 'bg-emphasis';
+    return earning.profits.some((p) => p.amount > 0) ? 'bg-accent-success' : 'bg-emphasis';
   }
 
   /** Exactly what the filters select — the same criteria the list is reading. */

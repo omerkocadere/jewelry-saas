@@ -72,14 +72,14 @@
       }
       <span class="text-muted-color text-base">{{ s.occurredAt | date: 'dd.MM.yyyy HH:mm' }}</span>
 
-      <!-- The customer's copy is the only record of what gold cost at that minute. Printed for
-           whoever the server sends it to: it is the price the counter quoted out loud. -->
-      @if (s.pureGoldRate; as rate) {
+      <!-- The customer's copy is the only record of what the metal cost at that minute. Printed
+           for whoever the server sends it to: it is the price the counter quoted out loud. -->
+      @if (sealedRate(); as sealed) {
         <span class="text-muted-color text-base tabular-nums">
-          {{ t('sale.sealedRate') }} {{ rate | settlement: s.currency }}
+          {{ t(sealed.labelKey) }} {{ sealed.rate | settlement: s.currency }}
           <!-- Quiet on purpose: the ordinary case (fed rate) says nothing here, and this only ever
                marks the exception — a rate somebody typed because the feed had nothing to say. -->
-          @if (s.pureGoldRateSource === 'Entered') {
+          @if (sealed.entered) {
             <span class="text-sm">({{ t('sale.rateEntered') }})</span>
           }
         </span>

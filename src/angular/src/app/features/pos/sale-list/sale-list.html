@@ -3,7 +3,7 @@
     <ng-template #actions>
       <app-guide-drawer
         key="saleList.guide"
-        [sections]="['twoSides', 'metal', 'direction', 'status', 'filter', 'export']"
+        [sections]="['twoSides', 'headline', 'direction', 'status', 'filter', 'export']"
       />
 
       <app-export-button
@@ -121,25 +121,26 @@
             class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 p-3"
           >
             <div class="flex min-w-0 items-center gap-2">
-              <!-- Which way the goods went, as a word. An arrow alone could not be read: up is
-                   equally "sold" and "went up". The tint is a category and never a verdict — a shop
-                   that sells gold runs "çıktı" every good day, so this palette is `category-*` and
-                   not the green/red the stripe carries. -->
+              <!-- Which way the gold went, as a word — or, on a silver or fixed-cost fiş, which kind
+                   it is. An arrow alone could not be read: up is equally "sold" and "went up". The
+                   tint is a category and never a verdict — a shop that sells gold runs "çıktı" every
+                   good day, so this palette is `category-*` and not the green/red the stripe
+                   carries. -->
               <span
                 class="rounded-border inline-flex shrink-0 items-center gap-1 border px-2 py-0.5 text-sm font-medium {{
                   row.style.chip
                 }}"
               >
                 <i class="pi {{ row.style.icon }} text-xs" aria-hidden="true"></i>
-                {{ row.directionLabel }}
+                {{ row.badgeLabel }}
               </span>
-
             </div>
 
             <!-- The rate heads the column because it dates every figure under it: two fişler an hour
-                 apart are not comparable in has until the reader knows what gold did between them. -->
+                 apart are not comparable in has until the reader knows what gold did between them.
+                 Gold fişler only — see `SaleRow.rate`. -->
             <span class="text-muted-color shrink-0 text-sm tabular-nums">
-              @if (sale.pureGoldRate; as rate) {
+              @if (row.rate; as rate) {
                 {{ t('sale.rateUsed') }} {{ rate | settlement: sale.currency }}
               }
             </span>
@@ -151,23 +152,36 @@
               }
             </span>
 
-            <!-- One headline, not one per role. Whoever may see what the fiş earned reads that;
-                 whoever may not reads the money, and nothing says a figure was withheld.
+            <!-- One headline, not one per role. Whoever may see what the fiş earned reads that, in
+                 the fiş's own unit — has, has gümüş, or the currency a watch was bought in — or
+                 "Hesaplanmadı" where a leg had no value. Whoever may not reads the money, and
+                 nothing says a figure was withheld.
 
-                 <b>Named, because the chip above it is about has as well.</b> It carried no label,
-                 on the reasoning that it was the only has figure on the card — but the direction
-                 sits directly over it, and a reader takes the number under “Altın aldın” for the
-                 metal that came in. On a fiş that gave a ring and took a hurda the two even land
-                 close: 0,351 of metal against 0,397 of profit, near enough that nothing would
-                 prompt the question. One word settles it. -->
+                 <b>Named, because the chip above it is about has as well.</b> The direction sits
+                 directly over it, and a reader takes the number under “Altın aldın” for the metal
+                 that came in. One word settles it. -->
             <span class="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
-              @if (row.profits; as profits) {
-                <span class="text-muted-color text-sm font-normal">{{ t('sale.profitColumn') }}</span>
-                <app-profit-amounts class="text-lg font-semibold" [profits]="profits" />
-              } @else {
-                <span class="text-lg font-semibold tabular-nums">
-                  {{ row.amount | settlement: sale.currency }}
-                </span>
+              @switch (row.earning.state) {
+                @case ('computed') {
+                  <span class="text-muted-color text-sm font-normal">{{
+                    t('sale.profitColumn')
+                  }}</span>
+                  <app-profit-amounts
+                    class="text-lg font-semibold"
+                    [profits]="row.earning.profits"
+                  />
+                }
+                @case ('uncomputed') {
+                  <span class="text-muted-color text-sm font-normal">{{
+                    t('sale.profitColumn')
+                  }}</span>
+                  <span class="text-muted-color text-base">{{ t('sale.uncomputed') }}</span>
+                }
+                @default {
+                  <span class="text-lg font-semibold tabular-nums">
+                    {{ row.amount | settlement: sale.currency }}
+                  </span>
+                }
               }
             </span>
 
@@ -175,8 +189,10 @@
               {{ sale.documentNo }} · {{ sale.occurredAt | date: 'dd.MM HH:mm' }}
             </span>
 
+            <!-- The money, under the profit it did not decide — but only where the headline is the
+                 profit; otherwise the money is the headline already. -->
             <span class="text-muted-color shrink-0 text-sm tabular-nums">
-              @if (row.profits) {
+              @if (row.earning.state !== 'withheld') {
                 {{ row.amount | settlement: sale.currency }}
               }
             </span>
