@@ -45,6 +45,11 @@ public static class DependencyInjection
         // positions it has already advanced on this unit of work.
         services.AddScoped<Vaults.Common.VaultPosting>();
 
+        // This shop's milyem and çarpan rows, scoped to its tenant explicitly — see the type for why
+        // the global filter cannot answer that question. Shared by the board builder and the POS
+        // quote path so the two cannot scope it differently, and read once per request.
+        services.AddScoped<Valuables.Common.TenantRateSheet>();
+
         // The shop's multipliers and the day's rates, read once and frozen into a board. Scoped for
         // the same reason PureGoldRates is: every leg of one document has to be measured against one
         // reading, or the difference between its two sides is a profit nobody made.

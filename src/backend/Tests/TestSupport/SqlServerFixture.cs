@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.MsSql;
@@ -52,13 +53,19 @@ public sealed class SqlServerFixture : IAsyncLifetime
     }
 
     /// <summary>A context on the container's database. The caller disposes it.</summary>
-    public ApplicationDbContext CreateContext()
+    /// <param name="asUser">
+    /// Whose session the context's global filters answer for. Defaults to <see cref="FakeCurrentUser"/>
+    /// — a TenantAdmin on tenant 1 — which is what every test that only seeds and reads back wants.
+    /// A tenant-isolation test needs the other shop, and a SuperAdmin one needs no shop at all, and
+    /// neither can be expressed by a fixture that decides this for them.
+    /// </param>
+    public ApplicationDbContext CreateContext(ICurrentUser? asUser = null)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(_container.GetConnectionString())
             .Options;
 
-        return new ApplicationDbContext(options, new FakeCurrentUser());
+        return new ApplicationDbContext(options, asUser ?? new FakeCurrentUser());
     }
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();

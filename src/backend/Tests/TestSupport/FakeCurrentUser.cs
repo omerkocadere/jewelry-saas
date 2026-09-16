@@ -1,27 +1,52 @@
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 
+// Aliased because ICurrentUser.Roles is a member of this very class — unaliased, every mention below
+// binds to that property instead of the constants.
+using AppRoles = KuyumSmart.Domain.Common.Roles;
+
 namespace KuyumSmart.Tests.TestSupport;
 
 /// <summary>
 /// An authenticated TenantAdmin on tenant 1 — enough of an <see cref="ICurrentUser"/> for
 /// <c>ApplicationDbContext</c>'s global query filters to compose, which is all a model-only test
-/// needs. Every member is a fixed value; nothing here is meant to model a real session.
+/// needs.
 /// </summary>
+/// <remarks>
+/// Only the two members that change an answer are settable: which shop the request belongs to, and
+/// which role it carries. Everything else is a fixed value and nothing here models a real session.
+/// </remarks>
 internal sealed class FakeCurrentUser : ICurrentUser
 {
+    /// <summary>The same TenantAdmin, standing in another shop.</summary>
+    public static FakeCurrentUser OnTenant(int tenantId) => new() { TenantId = tenantId };
+
+    /// <summary>
+    /// A platform admin: authenticated, and belonging to no shop at all.
+    /// </summary>
+    /// <remarks>
+    /// The case worth having a name for. A null tenant turns the global tenant filter into a bypass,
+    /// so anything that reads a per-tenant table has to say what it means by "no tenant" — and every
+    /// answer but "no rows" is one shop's figures leaking into another's arithmetic.
+    /// </remarks>
+    public static FakeCurrentUser SuperAdmin() => new() { TenantId = null, Role = AppRoles.SuperAdmin };
+
+    /// <summary>The single role this session carries.</summary>
+    public string Role { get; init; } = AppRoles.TenantAdmin;
+
+    public int? TenantId { get; init; } = 1;
+
     public int? UserId => 1;
     public string? UserName => "test";
     public string? Email => "test@example.com";
     public string? FirstName => "Test";
     public string? LastName => "User";
     public string? PhoneNumber => null;
-    public IEnumerable<string> Roles => ["TenantAdmin"];
+    public IEnumerable<string> Roles => [Role];
     public bool IsAuthenticated => true;
-    public bool IsTenantAdmin => true;
-    public bool IsSuperAdmin => false;
-    public bool IsStoreStaff => false;
-    public bool IsStockOfficer => false;
-    public int? TenantId => 1;
+    public bool IsTenantAdmin => Role == AppRoles.TenantAdmin;
+    public bool IsSuperAdmin => Role == AppRoles.SuperAdmin;
+    public bool IsStoreStaff => Role == AppRoles.StoreStaff;
+    public bool IsStockOfficer => Role == AppRoles.StockOfficer;
     public int? StoreId => null;
     public int? ImpersonatorId => null;
 }

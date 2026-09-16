@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -16,7 +16,7 @@ namespace KuyumSmart.Infrastructure.Services.Valuation;
 /// and no rate feed, and keeping it that way is what makes them worth having.
 /// </remarks>
 internal sealed class ValuationService(
-    IApplicationDbContext dbContext,
+    TenantRateSheet rateSheet,
     IExchangeRateService exchangeRates,
     IGoldCoinCatalog coinCatalog
 ) : IValuationService
@@ -297,31 +297,21 @@ internal sealed class ValuationService(
 
     /// <summary>The tenant's own rate for this purity, or <c>null</c> to fall back to the hallmark.</summary>
     /// <remarks>
-    /// <para>The global tenant filter scopes this — no explicit TenantId predicate belongs here.</para>
+    /// <para><b>Through <see cref="TenantRateSheet"/> rather than off the context.</b> This read its
+    /// own dictionary once and relied on the global tenant filter to scope it — which it does not: a
+    /// SuperAdmin request has no tenant, the filter is a bypass, and every shop's 22K row came back to
+    /// be keyed by hallmark. The sheet states the scoping once and answers "no tenant, no rows", which
+    /// puts an unscoped request back on the hallmark instead of on a stranger's milyem.</para>
+    ///
     /// <para>Read once per scope, not once per call: a fiş values every scrap line and every scrap
     /// tender through here, and this is also the POS quote endpoint, which the dialog refires on every
     /// selection change and every fifteen seconds while it is open. The table is a handful of rows.</para>
     /// </remarks>
-    private async Task<TenantScrapRate?> ScrapRateAsync(Karat purity, CancellationToken cancellationToken)
-    {
-        _scrapRates ??= await dbContext.TenantScrapRates.AsNoTracking().ToDictionaryAsync(r => r.Purity, cancellationToken);
-
-        return _scrapRates.GetValueOrDefault(purity);
-    }
+    private async Task<TenantScrapRate?> ScrapRateAsync(Karat purity, CancellationToken cancellationToken) =>
+        (await rateSheet.ScrapAsync(cancellationToken)).GetValueOrDefault(purity);
 
     /// <summary>The tenant's own has multipliers for this coin, or <c>null</c> to fall back to the catalog.</summary>
-    /// <remarks><inheritdoc cref="ScrapRateAsync" path="/remarks/para[2]" /></remarks>
-    private async Task<TenantCoinRate?> CoinRateAsync(int coinId, CancellationToken cancellationToken)
-    {
-        _coinRates ??= await dbContext.TenantCoinRates.AsNoTracking().ToDictionaryAsync(r => r.GoldCoinId, cancellationToken);
-
-        return _coinRates.GetValueOrDefault(coinId);
-    }
-
-    /// <summary>
-    /// Scope-lifetime memos. The service is scoped, so these live for one request and no longer —
-    /// a tenant's rates changing mid-request is not a thing that happens.
-    /// </summary>
-    private Dictionary<Karat, TenantScrapRate>? _scrapRates;
-    private Dictionary<int, TenantCoinRate>? _coinRates;
+    /// <remarks><inheritdoc cref="ScrapRateAsync" path="/remarks/para[1]" /></remarks>
+    private async Task<TenantCoinRate?> CoinRateAsync(int coinId, CancellationToken cancellationToken) =>
+        (await rateSheet.CoinsAsync(cancellationToken)).GetValueOrDefault(coinId);
 }

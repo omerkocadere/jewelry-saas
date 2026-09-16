@@ -32,10 +32,11 @@ namespace KuyumSmart.Application.Valuables.Common;
 /// typed before they ask for a board — and the guard is what says so out loud rather than letting a
 /// late declaration go nowhere.</para>
 ///
-/// <para>Scoped, alongside the <see cref="IApplicationDbContext"/> it reads through.</para>
+/// <para>Scoped, alongside the <see cref="TenantRateSheet"/> and <see cref="PureGoldRates"/> it reads
+/// through.</para>
 /// </remarks>
 internal sealed class Valuer(
-    IApplicationDbContext context,
+    TenantRateSheet rateSheet,
     IGoldCoinCatalog coinCatalog,
     IExchangeRateService exchangeRates,
     PureGoldRates pureGoldRates
@@ -44,6 +45,13 @@ internal sealed class Valuer(
     private ValuationBoard? _board;
 
     /// <summary>The board for this request, loaded on first use and then reused.</summary>
+    /// <remarks>
+    /// <b>Loading it resolves the has altın rate for every currency, which closes
+    /// <see cref="PureGoldRates.Declare"/> for all of them.</b> A handler that lets the counter type a
+    /// rate while the feed is silent must declare it <i>before</i> it asks for a board — declared
+    /// after, the figure could not reach anything sealed with it, and <c>Declare</c> throws rather
+    /// than accepting one that would go nowhere.
+    /// </remarks>
     public async Task<ValuationBoard> BoardAsync(CancellationToken cancellationToken) =>
         _board ??= await LoadAsync(cancellationToken);
 
@@ -62,15 +70,13 @@ internal sealed class Valuer(
 
     private async Task<ValuationBoard> LoadAsync(CancellationToken cancellationToken)
     {
-        // The global tenant filter scopes both of these — no TenantId predicate belongs here. A
-        // handful of rows each: one per hallmark the shop trades, one per coin it has priced.
-        var scrapRates = await context
-            .TenantScrapRates.AsNoTracking()
-            .ToDictionaryAsync(rate => rate.Purity, rate => rate.PureFineness, cancellationToken);
+        // This tenant's rows and nobody else's — TenantRateSheet says why that needs stating.
+        var scrapRates = (await rateSheet.ScrapAsync(cancellationToken)).ToDictionary(
+            entry => entry.Key,
+            entry => entry.Value.PureFineness
+        );
 
-        var coinRates = await context
-            .TenantCoinRates.AsNoTracking()
-            .ToDictionaryAsync(rate => rate.GoldCoinId, cancellationToken);
+        var coinRates = await rateSheet.CoinsAsync(cancellationToken);
 
         // Every coin the catalog carries, at the shop's has çarpanı where it set one. Folded in here
         // rather than left to the board so that "no row means the catalog figure" is stated once, in
