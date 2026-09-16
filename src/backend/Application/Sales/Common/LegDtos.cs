@@ -64,9 +64,12 @@ public sealed record LegCardDto(
 /// balanced.</para>
 ///
 /// <para><b>What a seller may not read is marked, and <see cref="SaleConfidentiality"/> removes it.</b>
-/// <see cref="FineValue"/>, <see cref="CostAmount"/> and <see cref="Profit"/> are withheld from every
-/// role that may not see earnings: a fiş's profit is nothing but the difference of its legs' has
-/// values, so leaving those would leave the profit one subtraction away.</para>
+/// <see cref="FineValue"/>, <see cref="CostAmount"/>, <see cref="CostCurrency"/> and
+/// <see cref="Profit"/> are withheld from every role that may not see earnings, because a fiş's profit
+/// is nothing but the difference of its legs' has values. For a coin, hurda or money leg that is an
+/// honest UI rather than a boundary — a seller can rebuild its has from what stays visible; only a piece
+/// off the shelf, whose has includes the işçilik StoreStaff never sees, is genuinely protected. See
+/// <see cref="SaleConfidentiality"/>.</para>
 /// </remarks>
 /// <param name="Id">
 /// Unique within one transaction and stable across reads — <c>item:12</c>, <c>tender:7</c>,
@@ -85,8 +88,9 @@ public sealed record LegCardDto(
 /// </param>
 /// <param name="PureGoldGrams">
 /// Fine gold that physically crossed, at nominal fineness — the figure printed on the fiş and weighed
-/// into the drawer. <b>Visible to everyone</b>: it is the karat times the scale, not what the shop
-/// counts the metal at, and no profit can be read off it.
+/// into the drawer. <b>Visible to everyone.</b> For a piece off the shelf it is not what the piece
+/// counts for, which adds işçilik; for a coin or hurda it is, as long as the shop keeps the catalog
+/// çarpan and the hallmark milyem.
 /// </param>
 /// <param name="FineValue">
 /// What the leg was worth in the fiş's own metal, as a magnitude — <paramref name="Direction"/> says
@@ -98,7 +102,7 @@ public sealed record LegCardDto(
 /// <param name="Profit">What a fixed-cost line earned, in its cost currency. Withheld from sellers.</param>
 /// <param name="StandardAmount">
 /// The shop's own standard value for a tender, the figure the counter negotiated against. Visible:
-/// it is priced at the shop's <i>buying</i> multiplier, not at the has one profit is measured by.
+/// the seller argues from it at the counter.
 /// </param>
 /// <param name="RateUsed">The market figure a line was quoted from, or the rate a residual was converted at.</param>
 /// <param name="VaultId">

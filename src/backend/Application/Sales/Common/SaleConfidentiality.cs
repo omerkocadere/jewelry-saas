@@ -12,22 +12,26 @@ namespace KuyumSmart.Application.Sales.Common;
 /// and have to be computed either way, so they are built and then removed. It also keeps this a pure
 /// function over a DTO — testable without a user, a document or a database.</para>
 ///
-/// <para><b>The whole difference goes, not just its answer.</b> A fiş's profit is Σ has in − Σ has out
-/// and nothing else, so a seller holding every leg's <see cref="LegDto.FineValue"/> holds the profit
-/// one subtraction away. Every leg's has value is withheld, and so are a fixed-cost line's cost and
-/// profit — the cost plus the visible line total <i>is</i> the profit.</para>
+/// <para><b>What is withheld from a reader who may not see earnings</b> — every role but the admins:
+/// the fiş's profit rows and whether they could be computed, the sealed gold and silver rates, every
+/// leg's <see cref="LegDto.FineValue"/>, and a fixed-cost line's cost and profit. A fiş's profit is
+/// Σ has in − Σ has out and nothing else, so leaving the legs' has values would leave the profit one
+/// subtraction away; and a fixed-cost line's cost beside its visible total <i>is</i> its profit.</para>
 ///
-/// <para><b>What deliberately survives, and why it rebuilds nothing:</b></para>
-/// <list type="bullet">
-/// <item><see cref="LegDto.PureGoldGrams"/> — the karat times the scale, printed on the fiş. The has a
-/// piece counts for adds its işçilik, which the product endpoints already withhold.</item>
-/// <item><see cref="LegDto.StandardAmount"/> — the counter's negotiating figure. It is priced at the
-/// shop's <i>alış</i> milyem or çarpanı; profit is measured at the <i>has</i> one, which is on no
-/// payload a seller can read.</item>
-/// <item><see cref="LegDto.RateUsed"/> — the market quote the seller was shown at the counter. For a
-/// hurda it is the day's has rate, which values the money legs but leaves every metal leg — the other
-/// side of the difference — unknown.</item>
-/// </list>
+/// <para><b>For most fişler this is an honest UI, not a boundary.</b> What a seller still reads — the
+/// metal that crossed at nominal fineness (<see cref="LegDto.PureGoldGrams"/>, the list row's
+/// <c>PureGoldOut</c> and <c>PureGoldIn</c>), the counter's own negotiating figures
+/// (<see cref="LegDto.StandardAmount"/>, <see cref="LegDto.RateUsed"/>) and the day's public rates — is
+/// enough to rebuild the profit of a sarrafiye, hurda or money-only fiş: a coin's nominal has is its has
+/// çarpanı unless the shop has set its own, hurda is weighed at its hallmark, and money converts at a
+/// rate every screen in the shop prints. The trade reads those margins off its price board anyway, and
+/// the owner chose to accept that rather than hide more: sellers do not see a profit or a has value on
+/// the fiş, the list or its legs, and the Kasa screen keeps showing has values to every role.</para>
+///
+/// <para><b>The one real boundary is a piece's işçilik.</b> A barcoded piece counts for
+/// <c>(milyem + işçilik) × net gram</c>, and the product endpoints withhold işçilik from StoreStaff
+/// (<c>ProductConfidentiality</c>), so a seller cannot rebuild the profit of a fiş that sells pieces off
+/// the shelf. A StockOfficer sees the product card, so from that role even this is an honest UI.</para>
 ///
 /// <para><b>Withheld is its own value, never a fabricated one.</b> <c>IsProfitUncomputed</c> goes to
 /// <c>null</c> rather than <c>false</c>: <c>false</c> beside an empty profit list would be a state no
