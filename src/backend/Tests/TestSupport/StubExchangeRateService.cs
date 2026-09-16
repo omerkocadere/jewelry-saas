@@ -18,11 +18,20 @@ namespace KuyumSmart.Tests.TestSupport;
 internal class StubExchangeRateService(decimal? gramRate, decimal? lastKnown = null, DateTimeOffset? asOf = null)
     : IExchangeRateService
 {
+    /// <summary>
+    /// The moment a stubbed quote claims to have been read at, when a test does not care which.
+    /// </summary>
+    /// <remarks>
+    /// Fixed rather than <c>UtcNow</c>: a test that asserts a rate's <c>AsOf</c> reached a screen has
+    /// to be able to name the value it expects.
+    /// </remarks>
+    public static readonly DateTimeOffset QuotedAt = new(2026, 9, 16, 11, 32, 0, TimeSpan.Zero);
+
     public virtual Task<MetalRate?> GetMetalGramRateAsync(
         SettlementUnit metalUnit,
         DisplayCurrency currency,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult(gramRate is { } price ? new MetalRate(price, Provider.Harem) : null);
+    ) => Task.FromResult(gramRate is { } price ? new MetalRate(price, Provider.Harem, asOf ?? QuotedAt) : null);
 
     public virtual Task<LastKnownMetalRate?> GetLastKnownMetalGramRateAsync(
         SettlementUnit metalUnit,

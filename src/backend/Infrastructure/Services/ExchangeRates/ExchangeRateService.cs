@@ -59,7 +59,7 @@ public sealed class ExchangeRateService(
         return new MetalRatesResult(AsMetalRate(gold), AsMetalRate(silver));
 
         static MetalRate? AsMetalRate(ExchangeRate? rate) =>
-            rate is null ? null : new MetalRate(rate.BuyingPrice, rate.Provider);
+            rate is null ? null : new MetalRate(rate.BuyingPrice, rate.Provider, rate.QueryDate);
     }
 
     public async Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetConversionRatesAsync(
@@ -98,7 +98,7 @@ public sealed class ExchangeRateService(
 
         var rate = await TradedRateAsync(code, cancellationToken);
 
-        return rate is null ? null : new MetalRate(rate.BuyingPrice, rate.Provider);
+        return rate is null ? null : new MetalRate(rate.BuyingPrice, rate.Provider, rate.QueryDate);
     }
 
     /// <inheritdoc />

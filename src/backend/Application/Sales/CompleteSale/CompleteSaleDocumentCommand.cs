@@ -108,6 +108,25 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (request.Items.Count == 0 && request.Tenders.Count == 0)
             return Result.Failure<int>(SaleErrors.Empty);
 
+        // The seal: one has gram rate for the whole fiş, asked once. Every profit figure on the
+        // document and on each of its lines is computed against this number, so that the item side and
+        // the tender side cannot be priced off two different instants and leave the document's own
+        // arithmetic not adding up.
+        //
+        // What the counter typed is declared first, and PureGoldRates decides which figure actually
+        // stands — it never reads these while the feed can speak. Declaring has to happen before the
+        // first write to the drawer: VaultPosting reads the same PureGoldRates instance, so a figure
+        // declared here reaches the drawer's movements on its own.
+        //
+        // OUTSIDE THE TRANSACTION, AND THAT IS THE POINT. This used to sit inside WriteAsync, which
+        // ExecuteInTransactionAsync retries: the first attempt declared and then resolved, and the
+        // second attempt declared again over a currency already settled for this unit of work.
+        // PureGoldRates refuses that now, so left where it was, a deadlock retry — a transient fault
+        // the customer never sees — would have thrown out of a sale that was about to succeed.
+        // Declared once, before any attempt, a retry re-reads nothing and changes nothing.
+        foreach (var entered in request.EnteredPureGoldRates ?? [])
+            rates.Declare(entered.Currency, entered.Rate);
+
         var written = await context.ExecuteInTransactionAsync(WriteDrawerAsync, cancellationToken);
         if (written.IsFailure)
             return Result.Failure<int>(written.Error);
@@ -196,18 +215,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var coins = coinsResult.Value;
         var products = productsResult.Value;
 
-        // The seal: one has gram rate for the whole fiş, asked once. Every profit figure on the
-        // document and on each of its lines is computed against this number, so that the item side and
-        // the tender side cannot be priced off two different instants and leave the document's own
-        // arithmetic not adding up.
+        // The seal this fiş is measured by, resolved once. Whatever the counter typed was declared
+        // before the transaction opened — see Handle — so every attempt of this retried lambda reads
+        // the same number.
         //
-        // What the counter typed is declared first, and PureGoldRates decides which figure actually
-        // stands — it never reads these while the feed can speak. Declaring has to happen before the
-        // first write to the drawer: VaultPosting reads the same PureGoldRates instance, so a figure
-        // declared here reaches the drawer's movements on its own.
-        foreach (var entered in request.EnteredPureGoldRates ?? [])
-            rates.Declare(entered.Currency, entered.Rate);
-
         // A missing rate is not fatal here, unlike in ResolveResidualAsync. A residual has to be
         // sized in something and guessing would invent a debt; a profit column can simply be absent,
         // and refusing the sale would close the counter over a feed outage. What is fatal is
