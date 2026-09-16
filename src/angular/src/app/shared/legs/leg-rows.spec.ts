@@ -140,8 +140,9 @@ describe('toLegRows', () => {
     expect(row).toMatchObject({
       direction: 'in',
       code: 'scrapIn',
-      label: 'sale.tenderKind.ScrapGold',
-      sublabel: '14K Hurda',
+      // Metal over the counter is named by what it is; its instrument would only say it again.
+      label: '14K Hurda',
+      sublabel: null,
       quantity: '2.6 gr',
       unitPrice: `${lira(3_846.15)}/valuable.grams`,
       standardNote: `sale.standardBuy: ${lira(10_374)}`,
@@ -150,11 +151,13 @@ describe('toLegRows', () => {
     });
   });
 
-  it('prints nothing but the amount beside money in the fiş currency', () => {
+  it('names money by the instrument and the currency, and prints nothing else beside it', () => {
     const [row] = toLegRows([cash], context);
 
     expect(row).toMatchObject({
       code: 'cashIn',
+      label: 'sale.tenderKind.Cash',
+      sublabel: 'Türk Lirası',
       quantity: null,
       unitPrice: null,
       standardNote: null,

@@ -190,8 +190,7 @@ function toLegRow(leg: LegDto, context: LegRowContext): LegRow {
     codeText: t(`legs.code.${code}`),
     codeName: t(`legs.codeName.${code}`),
     label: labelOf(leg, context),
-    // Two axes on a tender, both printed: the instrument the seller pressed, then what it is made of.
-    sublabel: leg.kind === 'Tender' && leg.asset !== null ? context.namer.label(leg.asset) : null,
+    sublabel: isMoneyTender(leg) && leg.asset !== null ? context.namer.label(leg.asset) : null,
     amount: leg.amount === null ? null : amountOf(leg.amount, leg.amountUnit, context),
     quantity: leg.asset === null || atPar ? null : context.namer.quantity(leg.asset, leg.quantity),
     unitPrice:
@@ -220,13 +219,20 @@ function toLegRow(leg: LegDto, context: LegRowContext): LegRow {
  *
  * <p>A product carries no valuable, so its snapshot columns name it. A debt is named by who owes whom,
  * which is what the customer reads it for.</p>
+ *
+ * <p><b>A money tender has two axes and prints both</b> — the instrument the seller pressed, then the
+ * money it was in: "Kart · Türk Lirası", "Nakit · Dolar". A metal tender has one: the instrument
+ * <i>is</i> the substance, so it is named by what it is — "14K Hurda Altın", "Çeyrek" — rather than
+ * "Hurda Altın · 14K Hurda Altın".</p>
  */
 function labelOf(leg: LegDto, { namer, t }: LegRowContext): string {
   switch (leg.kind) {
     case 'Product':
       return leg.productName ? `${leg.productCode} · ${leg.productName}` : (leg.productCode ?? '');
     case 'Tender':
-      return t(`sale.tenderKind.${leg.tenderKind}`);
+      return isMoneyTender(leg) || leg.asset === null
+        ? t(`sale.tenderKind.${leg.tenderKind}`)
+        : namer.label(leg.asset);
     case 'Receivable':
       return t('legs.receivable');
     case 'Payable':
@@ -235,6 +241,11 @@ function labelOf(leg: LegDto, { namer, t }: LegRowContext): string {
     case 'VaultMovement':
       return leg.asset ? namer.label(leg.asset) : '';
   }
+}
+
+/** A tender made of money — cash, a card slip or a wire — as opposed to metal over the counter. */
+function isMoneyTender(leg: LegDto): boolean {
+  return leg.kind === 'Tender' && leg.asset?.kind === 'Cash';
 }
 
 /**
