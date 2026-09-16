@@ -36,8 +36,6 @@ export interface SaleDocumentDto {
   currentAccountUnitAmount: number;
   /** @nullable */
   currentAccountRate: number | null;
-  pureGoldOut: number;
-  pureGoldIn: number;
   /** @nullable */
   pureGoldRate: number | null;
   pureGoldRateSource: null | PureGoldRateSource;

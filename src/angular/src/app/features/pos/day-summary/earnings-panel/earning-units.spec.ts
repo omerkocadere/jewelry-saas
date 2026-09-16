@@ -19,10 +19,10 @@ const row = (
 describe('earningTiles', () => {
   it('draws one tile per unit, the two metals first', () => {
     const tiles = earningTiles([
-      { unit: 'TRY', amount: 300 },
-      { unit: 'EUR', amount: 100 },
-      { unit: 'PureSilverGram', amount: 5 },
-      { unit: 'PureGoldGram', amount: 0.073 },
+      { unit: 'TRY', amount: 300, documentCount: 1 },
+      { unit: 'EUR', amount: 100, documentCount: 1 },
+      { unit: 'PureSilverGram', amount: 5, documentCount: 1 },
+      { unit: 'PureGoldGram', amount: 0.073, documentCount: 2 },
     ]);
 
     expect(tiles.map((tile) => tile.unit)).toEqual([
@@ -31,13 +31,15 @@ describe('earningTiles', () => {
       'EUR',
       'TRY',
     ]);
+    // Each tile counts the fişler that earned in its own unit.
+    expect(tiles.map((tile) => tile.documentCount)).toEqual([2, 1, 1, 1]);
   });
 
   it('colours a loss and a gain, and leaves a nought plain', () => {
     const tiles = earningTiles([
-      { unit: 'PureGoldGram', amount: -0.132 },
-      { unit: 'EUR', amount: 100 },
-      { unit: 'TRY', amount: 0 },
+      { unit: 'PureGoldGram', amount: -0.132, documentCount: 1 },
+      { unit: 'EUR', amount: 100, documentCount: 1 },
+      { unit: 'TRY', amount: 0, documentCount: 1 },
     ]);
 
     expect(tiles.map((tile) => tile.color)).toEqual(['error', 'success', 'neutral']);
@@ -53,18 +55,19 @@ describe('unitName', () => {
 
 describe('rankByUnit', () => {
   const ayse = row(1, 'Ayşe', 2, [
-    { unit: 'PureGoldGram', amount: 0.054 },
-    { unit: 'EUR', amount: 100 },
+    { unit: 'PureGoldGram', amount: 0.054, documentCount: 1 },
+    { unit: 'EUR', amount: 100, documentCount: 1 },
   ]);
-  const mehmet = row(2, 'Mehmet', 5, [{ unit: 'PureGoldGram', amount: 0.398 }]);
-  const zeynep = row(3, 'Zeynep', 1, [{ unit: 'PureSilverGram', amount: 5 }]);
+  const mehmet = row(2, 'Mehmet', 5, [{ unit: 'PureGoldGram', amount: 0.398, documentCount: 3 }]);
+  const zeynep = row(3, 'Zeynep', 1, [{ unit: 'PureSilverGram', amount: 5, documentCount: 1 }]);
 
   it('ranks by what each earned in the unit asked about, most first', () => {
     const ranked = rankByUnit([ayse, mehmet, zeynep], 'PureGoldGram');
 
-    expect(ranked.map((r) => [r.row.label, r.amount])).toEqual([
-      ['Mehmet', 0.398],
-      ['Ayşe', 0.054],
+    // Ayşe wrote two fişler and one of them earned gold, so her count on this ranking is one.
+    expect(ranked.map((r) => [r.row.label, r.amount, r.documentCount])).toEqual([
+      ['Mehmet', 0.398, 3],
+      ['Ayşe', 0.054, 1],
     ]);
   });
 
@@ -72,9 +75,10 @@ describe('rankByUnit', () => {
     expect(rankByUnit([ayse, mehmet, zeynep], 'EUR').map((r) => r.row.label)).toEqual(['Ayşe']);
   });
 
-  it('puts the busier of two equal earners first', () => {
-    const quiet = row(4, 'Quiet', 1, [{ unit: 'TRY', amount: 50 }]);
-    const busy = row(5, 'Busy', 9, [{ unit: 'TRY', amount: 50 }]);
+  it('puts the one with more fişler in that unit first among equal earners', () => {
+    // Quiet wrote more fişler in all, but Busy earned its lira on more of them.
+    const quiet = row(4, 'Quiet', 9, [{ unit: 'TRY', amount: 50, documentCount: 1 }]);
+    const busy = row(5, 'Busy', 2, [{ unit: 'TRY', amount: 50, documentCount: 2 }]);
 
     expect(rankByUnit([quiet, busy], 'TRY').map((r) => r.row.label)).toEqual(['Busy', 'Quiet']);
   });

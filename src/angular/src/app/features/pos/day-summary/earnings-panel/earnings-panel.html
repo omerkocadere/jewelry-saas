@@ -19,6 +19,9 @@
         <span class="text-color mt-1 text-lg font-semibold tabular-nums">
           {{ tile.amount | earning: tile.unit }}
         </span>
+        <span class="mt-1 text-sm">
+          {{ t('reports.profit.documentCount', { count: tile.documentCount }) }}
+        </span>
       </app-stat-card>
     }
 

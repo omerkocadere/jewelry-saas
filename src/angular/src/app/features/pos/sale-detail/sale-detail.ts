@@ -9,7 +9,7 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { fineUnitOf, toLegRows } from '@shared/legs/leg-rows';
-import { FineGramPipe, formatFine, formatMoney, SettlementPipe } from '@shared/money';
+import { formatFine, formatMoney, SettlementPipe } from '@shared/money';
 import { GuideDrawer, LoadError, PageHeader, whatsappUrl } from '@shared/ui';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
@@ -40,7 +40,6 @@ import { SaleLegs } from './sale-legs/sale-legs';
     ButtonDirective,
     Card,
     DatePipe,
-    FineGramPipe,
     GuideDrawer,
     LoadError,
     Message,

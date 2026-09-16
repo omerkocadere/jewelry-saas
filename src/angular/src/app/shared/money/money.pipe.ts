@@ -3,16 +3,18 @@ import type { DisplayCurrency, SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import {
   formatEarning,
+  formatFine,
   formatFineGrams,
   formatGrams,
   formatSettlement,
   isFiniteAmount,
+  isMetalUnit,
 } from './money';
 
 /**
- * The template bindings over `money.ts`. Four, because they answer four different questions:
- * what a figure is worth, what a scale read, how much fine metal a calculation produced, and what a
- * fiş earned.
+ * The template bindings over `money.ts`. Five, because they answer five different questions:
+ * what a figure is worth, what a scale read, how much fine metal a calculation produced, what that
+ * has is in words, and what a fiş earned.
  *
  * <p>There were three: an `appCurrency` that took a {@link DisplayCurrency} and produced, byte for
  * byte, what {@link SettlementPipe} produces for the same figure. Two names for one output is a
@@ -121,5 +123,34 @@ export class EarningPipe implements PipeTransform {
 
   transform(value: number | null | undefined, unit: SettlementUnit): string {
     return isFiniteAmount(value) ? formatEarning(value, unit, this.locale, this.t) : '';
+  }
+}
+
+/**
+ * A has figure with its metal: `{{ row.fine | fine: row.fineUnit }}` → `1,714 has`,
+ * `45,000 has gümüş`; `{{ net.amount | fine: net.unit : true }}` → `+0,351 has`.
+ *
+ * <p>The template face of {@link formatFine}. Empty for a missing figure and for a unit that is not a
+ * metal, like every pipe here — the caller says what an unknown has reads as.</p>
+ */
+@Pipe({ name: 'fine' })
+export class FinePipe implements PipeTransform {
+  private readonly locale = inject(LOCALE_ID);
+  private readonly t = injectT();
+
+  /**
+   * @param signed Prefix a gain with `+`, for a difference whose direction is the point. A loss is
+   *   signed by the formatter; a nought stays unsigned.
+   */
+  transform(
+    value: number | null | undefined,
+    unit: SettlementUnit | null | undefined,
+    signed = false,
+  ): string {
+    if (!isFiniteAmount(value) || unit == null || !isMetalUnit(unit)) return '';
+
+    const text = formatFine(value, unit, this.locale, this.t);
+
+    return signed && value > 0 ? `+${text}` : text;
   }
 }

@@ -94,8 +94,12 @@
 
        `class` on the host, not `styleClass`: PrimeNG forwards `styleClass` to each toggle button
        rather than to the group, so `styleClass="w-full"` makes both halves full width and stacks
-       them. The host element *is* the group root — `pt` reaches the buttons. -->
+       them. The host element *is* the group root — `pt` reaches the buttons.
+
+       The group is named by the hidden label below: the two buttons say which basket, and a screen
+       reader also needs to hear what the pair is for. -->
       <div class="lg:hidden">
+        <span id="posBasketSwitch" class="sr-only">{{ t('sale.basketSwitch') }}</span>
         <p-selectbutton
           class="flex w-full"
           [pt]="{ pcToggleButton: { root: 'flex-1' } }"

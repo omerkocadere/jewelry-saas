@@ -51,7 +51,6 @@ function leg(overrides: Partial<LegDto>): LegDto {
     unitPrice: 12_000,
     amount: 12_000,
     amountUnit: 'TRY',
-    pureGoldGrams: 1.17,
     fineValue: 1.714,
     costAmount: null,
     costCurrency: null,
@@ -95,7 +94,6 @@ const scrap = tender({
   quantity: 2.6,
   unitPrice: 3_846.15,
   amount: 10_000,
-  pureGoldGrams: 1.521,
   fineValue: 1.482,
   standardAmount: 10_374,
 });
@@ -107,7 +105,6 @@ const cash = tender({
   quantity: 2_000,
   unitPrice: 1,
   amount: 2_000,
-  pureGoldGrams: 0,
   fineValue: 0.286,
   standardAmount: 2_000,
 });

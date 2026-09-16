@@ -33,7 +33,6 @@ export interface LegDto {
   /** @nullable */
   amount: number | null;
   amountUnit: null | SettlementUnit;
-  pureGoldGrams: number;
   /** @nullable */
   fineValue: number | null;
   /** @nullable */

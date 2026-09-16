@@ -168,29 +168,6 @@
               <dd class="shrink-0 text-xl font-semibold tabular-nums">{{ metal.amount }}</dd>
             </div>
           }
-
-          <!-- The gold that physically crossed, by hallmark — what the customer's copy states about
-               the metal. Only the sides that moved: a signed nought is not a direction anything
-               went, and a fiş with no gold on either side drops the row. -->
-          @if (s.pureGoldIn || s.pureGoldOut) {
-            <div
-              class="border-surface flex items-baseline justify-between gap-3 border-t pt-2 text-base"
-            >
-              <dt class="text-muted-color">{{ t('sale.pureGold') }}</dt>
-              <dd class="tabular-nums">
-                @if (s.pureGoldIn) {
-                  +{{ s.pureGoldIn | fineGram }}
-                }
-                @if (s.pureGoldIn && s.pureGoldOut) {
-                  /
-                }
-                @if (s.pureGoldOut) {
-                  −{{ s.pureGoldOut | fineGram }}
-                }
-                {{ t('valuable.grams') }}
-              </dd>
-            </div>
-          }
         </dl>
 
         @if (s.notes) {

@@ -7,7 +7,8 @@ import { Card } from 'primeng/card';
 import { rankByUnit } from '../earnings-panel/earning-units';
 
 /**
- * One ranking block — sellers or stores — by what each earned in one unit, most first.
+ * One ranking block — sellers or stores — by what each earned in one unit, most first, each with the
+ * number of fişler that earned it.
  *
  * <p><b>One unit at a time.</b> A seller's gold and a seller's euros are two figures that cannot be
  * put in one order, so the panel above picks the unit and this ranks by it (see {@link rankByUnit}).</p>
@@ -44,10 +45,10 @@ export class ProfitRankList {
   protected readonly signTone = signToneClass;
 
   protected readonly view = computed(() =>
-    rankByUnit(this.rows(), this.unit()).map(({ row, amount }) => ({
+    rankByUnit(this.rows(), this.unit()).map(({ row, amount, documentCount }) => ({
       key: `${row.id ?? 'none'}-${row.label}`,
       label: this.labelOf(row),
-      saleCount: row.saleCount,
+      documentCount,
       amount,
     })),
   );

@@ -6,10 +6,13 @@
  * OpenAPI spec version: v1
  */
 import type { GoodsKind } from './goodsKind';
+import type { SettlementUnit } from './settlementUnit';
 
 export interface GoodsRowDto {
   kind: GoodsKind;
+  fineUnit: null | SettlementUnit;
   lineCount: number;
   amount: number;
-  pureGoldGrams: number;
+  /** @nullable */
+  fine: number | null;
 }

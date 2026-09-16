@@ -5,12 +5,11 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { FineTotalDto } from './fineTotalDto';
 import type { GoodsSideDto } from './goodsSideDto';
 
 export interface GoodsFlowDto {
   sold: GoodsSideDto;
   bought: GoodsSideDto;
-  netPureGold: number;
-  /** @nullable */
-  pureGoldRate: number | null;
+  net: FineTotalDto[];
 }
