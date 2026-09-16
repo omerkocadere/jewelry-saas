@@ -84,7 +84,7 @@ const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source', 'profit'];
  *
  * <p><b>The rows are projected, not computed in the template.</b> `toDrawerRows` decides the sign,
  * the tone, the route and whether the has figures are worth printing; the template binds fields.
- * The same shape `movement-rows.ts` uses for a fiş, and testable without rendering anything.</p>
+ * The same shape `shared/legs/leg-rows.ts` gives a fiş, and testable without rendering anything.</p>
  *
  * <p><b>Two layouts, because the two readings are different jobs.</b> At the counter the question is
  * "why is my drawer at this number" — scan down, find the row, tap through to the fiş. At a desk it is

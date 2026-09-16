@@ -123,7 +123,7 @@ export class VaultPosition {
    * every check of the view. A position of fifteen valuables is a hundred-odd calls and forty-odd
    * allocations per pass, for figures that only change when the payload does.</p>
    *
-   * <p>The same shape the rest of this screen's neighbours already use — `toMovementRows`, the rank
+   * <p>The same shape the rest of this screen's neighbours already use — `toLegRows`, the rank
    * list's `view`, the goods panel's `sides`.</p>
    */
   protected readonly cards = computed(() =>

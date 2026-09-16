@@ -8,11 +8,9 @@
   </div>
 
   <!-- Outside every branch, because the way back has to exist while the fiş is still loading and
-       while it has failed, which is exactly when it is needed most — and now it costs no row: the
-       arrow rides at the head of the title. The number replaces the screen's name the moment it
-       arrives; the actions wait for the fiş, since there is nothing to print or send before it. -->
-  <!-- History first: a fiş is opened from the list, from the drawer row it moved, and from a
-       customer's ledger entry. Only the first of those wants /sales back. -->
+       while it has failed, which is exactly when it is needed most. History first: a fiş is opened
+       from the list, from the drawer row it moved, and from a customer's ledger entry. Only the first
+       of those wants /sales back. -->
   <app-page-header
     [title]="sale()?.documentNo ?? t('sale.detailTitle')"
     [subtitle]="headerSubtitle()"
@@ -74,9 +72,8 @@
       }
       <span class="text-muted-color text-base">{{ s.occurredAt | date: 'dd.MM.yyyy HH:mm' }}</span>
 
-      <!-- Every has figure on this page divides by it, and the customer's copy is the only record of
-           what gold cost at that minute. Printed for every role: it is the price the counter quoted
-           out loud, not a margin. -->
+      <!-- The customer's copy is the only record of what gold cost at that minute. Printed for
+           whoever the server sends it to: it is the price the counter quoted out loud. -->
       @if (s.pureGoldRate; as rate) {
         <span class="text-muted-color text-base tabular-nums">
           {{ t('sale.sealedRate') }} {{ rate | settlement: s.currency }}
@@ -106,98 +103,95 @@
       </p-message>
     }
 
-    <!-- The two sides of the counter, side by side from `lg:` and stacked on a phone. Each closes
-         with its own money; the fiş's profit is stated once, below them. -->
+    <!-- The two sides of the fiş, stacked on a phone and side by side from `lg`. -->
     <div class="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
-      <app-sale-movements [sale]="s" side="out" [showProfit]="showsProfit()" />
-      <app-sale-movements [sale]="s" side="in" [showProfit]="showsProfit()" />
+      <app-sale-legs [heading]="t('sale.outgoing')" [rows]="outgoing()" />
+      <app-sale-legs [heading]="t('sale.incoming')" [rows]="incoming()" />
     </div>
 
-    <!-- What the fiş earned, stated once: the has that came in less the has that went out, per
-         unit. The server withholds it from anyone who may not see earnings. -->
-    @if (showsProfit()) {
-      @if (s.isProfitUncomputed === false) {
-        <p-card data-print="hide">
-          <div class="flex items-baseline justify-between gap-3">
-            <span class="font-medium">{{ t('sale.totalProfit') }}</span>
-            <app-profit-amounts class="shrink-0 text-xl font-semibold" [profits]="s.profits" />
-          </div>
-        </p-card>
-      } @else {
-        <p data-print="hide" class="text-muted-color text-sm">
-          <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>{{ t('sale.profitUncomputed') }}
-        </p>
+    <!-- What the fiş earned under the sides it is worked out from, and what is left between them
+         beside it. The earnings are the shop's own reasoning: never on paper, and never drawn for a
+         reader the server withheld them from. -->
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      @if (showsEarnings()) {
+        <app-sale-earnings data-print="hide" [kind]="s.kind" [rows]="legs()" />
       }
-    }
 
-    <!-- What is left between the two sides, and the metal that actually moved. The two side
-         totals are on the cards above; repeating them here printed the same pair twice. -->
-    <p-card>
-      <div class="flex flex-col gap-2">
-        <div class="flex items-baseline justify-between gap-3">
-          <div class="min-w-0">
-            <span class="font-medium">{{ t('sale.remaining') }}</span>
-            <!-- In words, not only in colour: print drops the colour, and this is the number the
-                 customer came for. -->
-            @if (residualDirection(); as direction) {
-              <p class="text-muted-color text-sm">{{ direction }}</p>
-            }
+      <p-card>
+        <dl class="flex flex-col gap-2">
+          <div class="flex items-baseline justify-between gap-3 text-base">
+            <dt class="text-muted-color">{{ t('sale.itemsTotal') }}</dt>
+            <dd class="tabular-nums">{{ s.itemsTotal | settlement: s.currency }}</dd>
           </div>
-          <span
-            class="shrink-0 text-xl font-semibold tabular-nums"
-            [class.text-accent-error]="s.currentAccountAmount > 0"
-            [class.text-accent-success]="s.currentAccountAmount < 0"
-          >
-            {{ s.currentAccountAmount | settlement: s.currency }}
-          </span>
-        </div>
 
-        <!-- Only when the debt was agreed in metal. Then the lira above is what the goods came to and
-             this is what is actually owed — indistinguishable on the page without this line. -->
-        @if (metalResidual(); as metal) {
+          <div class="flex items-baseline justify-between gap-3 text-base">
+            <dt class="text-muted-color">{{ t('sale.tendersTotal') }}</dt>
+            <dd class="tabular-nums">{{ s.tendersTotal | settlement: s.currency }}</dd>
+          </div>
+
           <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
-            <div class="min-w-0">
-              <span class="font-medium">{{ t('sale.ledgerRegister') }}</span>
-              @if (metal.rate) {
-                <p class="text-muted-color text-sm tabular-nums">
-                  {{ t('sale.rateUsed') }} {{ metal.rate | settlement: s.currency }}
-                </p>
+            <dt class="min-w-0">
+              <span class="font-medium">{{ t('sale.remaining') }}</span>
+              <!-- In words, not only in colour: print drops the colour, and this is the number the
+                   customer came for. -->
+              @if (residualDirection(); as direction) {
+                <span class="text-muted-color block text-sm">{{ direction }}</span>
               }
-            </div>
-            <span class="shrink-0 text-xl font-semibold tabular-nums">
-              {{ metal.amount | settlement: metal.unit }}
-            </span>
+            </dt>
+            <dd
+              class="shrink-0 text-xl font-semibold tabular-nums"
+              [class.text-accent-error]="s.currentAccountAmount > 0"
+              [class.text-accent-success]="s.currentAccountAmount < 0"
+            >
+              {{ s.currentAccountAmount | settlement: s.currency }}
+            </dd>
           </div>
-        }
 
-        <!-- Only the sides that moved. A fiş that took metal in and gave none out read
-             "+9,950 / −0,000", and a signed nought is not a direction anything went. A document with no
-             metal on either side drops the row entirely rather than stating two of them. -->
-        @if (s.pureGoldIn || s.pureGoldOut) {
-          <div
-            class="border-surface flex items-baseline justify-between gap-3 border-t pt-2 text-base"
-          >
-            <span class="text-muted-color">{{ t('sale.pureGold') }}</span>
-            <span class="tabular-nums">
-              @if (s.pureGoldIn) {
-                +{{ s.pureGoldIn | fineGram }}
-              }
-              @if (s.pureGoldIn && s.pureGoldOut) {
-                /
-              }
-              @if (s.pureGoldOut) {
-                −{{ s.pureGoldOut | fineGram }}
-              }
-              {{ t('valuable.grams') }}
-            </span>
-          </div>
-        }
+          <!-- Only when the debt was agreed in metal. Then the lira above is what the goods came to
+               and this is what is actually owed — indistinguishable on the page without this line. -->
+          @if (metalResidual(); as metal) {
+            <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
+              <dt class="min-w-0">
+                <span class="font-medium">{{ t('sale.ledgerRegister') }}</span>
+                @if (metal.rate) {
+                  <span class="text-muted-color block text-sm tabular-nums">
+                    {{ t('sale.rateUsed') }} {{ metal.rate | settlement: s.currency }}
+                  </span>
+                }
+              </dt>
+              <dd class="shrink-0 text-xl font-semibold tabular-nums">{{ metal.amount }}</dd>
+            </div>
+          }
+
+          <!-- The gold that physically crossed, by hallmark — what the customer's copy states about
+               the metal. Only the sides that moved: a signed nought is not a direction anything
+               went, and a fiş with no gold on either side drops the row. -->
+          @if (s.pureGoldIn || s.pureGoldOut) {
+            <div
+              class="border-surface flex items-baseline justify-between gap-3 border-t pt-2 text-base"
+            >
+              <dt class="text-muted-color">{{ t('sale.pureGold') }}</dt>
+              <dd class="tabular-nums">
+                @if (s.pureGoldIn) {
+                  +{{ s.pureGoldIn | fineGram }}
+                }
+                @if (s.pureGoldIn && s.pureGoldOut) {
+                  /
+                }
+                @if (s.pureGoldOut) {
+                  −{{ s.pureGoldOut | fineGram }}
+                }
+                {{ t('valuable.grams') }}
+              </dd>
+            </div>
+          }
+        </dl>
 
         @if (s.notes) {
-          <p class="text-muted-color border-surface border-t pt-2 text-sm">{{ s.notes }}</p>
+          <p class="text-muted-color border-surface mt-2 border-t pt-2 text-sm">{{ s.notes }}</p>
         }
-      </div>
-    </p-card>
+      </p-card>
+    </div>
 
     <!-- Paper only, and not negotiable: a page that lists goods and a price, handed over at a
          counter, is taken for a fatura unless it says otherwise. -->

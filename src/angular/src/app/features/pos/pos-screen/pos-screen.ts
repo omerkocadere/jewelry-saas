@@ -908,9 +908,6 @@ export class PosScreen {
    * here: it is a pure line → row function that this screen only happens to call, and keeping it here
    * meant the type and every producer of it sat in two files that had to be edited together — adding
    * `cardNote` took both.</p>
-   *
-   * <p>It is also the shape {@link SaleDetail} uses for the same rows on the fiş it produces, so the
-   * counter and the receipt decide these things in one way rather than two.</p>
    */
   protected readonly itemRows = computed(() => toItemRows(this.draft.items(), this.rowContext()));
 

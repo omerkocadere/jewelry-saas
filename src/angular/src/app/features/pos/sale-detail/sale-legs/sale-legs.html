@@ -1,0 +1,97 @@
+<!--
+  One side of the fiş. 375 px first: the code and the name take the room they need, the money and the
+  has stack in a fixed column on the right. Everything under the name is muted and one step down — it
+  explains the money on the right, it is not a second amount.
+
+  `h-full` so the two cards match height when they sit side by side from `lg`.
+-->
+<section
+  class="bg-content border-surface rounded-border flex h-full flex-col border p-4"
+  [attr.aria-label]="heading()"
+>
+  <h2 class="pb-2 text-lg font-semibold">{{ heading() }}</h2>
+
+  <ul class="flex flex-col">
+    @for (row of rows(); track row.id) {
+      <li class="border-surface flex items-baseline gap-3 border-b py-2.5 last:border-b-0">
+        <!-- The letters a jeweler reads the fiş by. Neutral: the side's heading already says which
+             way the leg went, and a tint here would only repeat it. -->
+        <p-tag
+          [value]="row.codeText"
+          severity="secondary"
+          class="shrink-0 tabular-nums"
+          [attr.aria-label]="row.codeName"
+        />
+
+        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p class="text-base font-medium wrap-break-word">
+            {{ row.label }}
+            @if (row.sublabel) {
+              <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
+            }
+          </p>
+
+          @if (row.quantity) {
+            <p class="text-muted-color text-sm tabular-nums">
+              {{ row.quantity }}
+              @if (row.unitPrice) {
+                × {{ row.unitPrice }}
+              }
+            </p>
+          }
+
+          @for (note of row.cardNotes; track note) {
+            <p class="text-muted-color text-sm tabular-nums">{{ note }}</p>
+          }
+
+          <!-- What the shop's own rules said, when the counter agreed otherwise. Not a margin, so it
+               stays visible to whoever rang the sale — but it does not go on paper: a receipt that
+               prints "standart alış 10.374" beside a line taken at 10.000 hands the customer a
+               written record of the discount to argue from. -->
+          @if (row.standardNote) {
+            <p data-print="hide" class="text-muted-color text-sm tabular-nums">
+              {{ row.standardNote }}
+            </p>
+          }
+
+          <!-- A fixed-cost piece, in the currency it was bought in. The shop's cost never reaches the
+               customer's copy. -->
+          @if (row.fixedCost; as cost) {
+            <p data-print="hide" class="text-muted-color text-sm tabular-nums">
+              {{ t('sale.fixedCost.cost') }} {{ cost.cost | settlement: cost.currency }} ·
+              {{ t('sale.fixedCost.sale') }} {{ cost.sale | settlement: cost.currency }} ·
+              {{ t('sale.fixedCost.profit') }}
+              <span class="font-medium" [class]="signTone(cost.profit)">
+                {{ cost.profit | earning: cost.currency }}
+              </span>
+            </p>
+          }
+
+          <!-- A leg that never touched this fiş's drawer says where it is instead: the shelf, the
+               bank account a card landed in, the customer's account. -->
+          @if (row.place) {
+            <p-tag
+              [value]="row.place"
+              icon="pi pi-map-marker"
+              severity="secondary"
+              [rounded]="true"
+              class="mt-1 self-start"
+            />
+          }
+        </div>
+
+        <div class="shrink-0 text-right">
+          <p class="text-base font-semibold tabular-nums">{{ row.amount }}</p>
+
+          <!-- What the leg carried in the fiş's own metal — the shop's reasoning, never printed. A
+               row the server withheld it from simply has no line here. -->
+          @if (row.fine) {
+            <p data-print="hide" class="text-muted-color text-sm tabular-nums">{{ row.fine }}</p>
+          }
+        </div>
+      </li>
+    } @empty {
+      <li class="text-muted-color py-2 text-sm">{{ t('sale.noMovementsOnSide') }}</li>
+    }
+  </ul>
+</section>

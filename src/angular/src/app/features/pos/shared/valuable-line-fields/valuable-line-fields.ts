@@ -295,14 +295,14 @@ export class ValuableLineFields {
   }
 
   /**
-   * What the shop's own figure is called here — the same word the fiş and its earnings ladder use.
+   * What the shop's own figure is called here — the same word the fiş uses under a hurda.
    *
    * <p>It was "Standart değer" on both sides, which is a third name for a thing already called
    * "Standart alışın" one screen later. The figure is not one concept anyway: buying, it is the most
    * the shop will pay; selling, it is what its own board asks.</p>
    */
   protected readonly standardLabel = computed(() =>
-    this.t(this.buying() ? 'sale.basis.book' : 'sale.basis.standardSale'),
+    this.t(this.buying() ? 'sale.standardBuy' : 'sale.standardSell'),
   );
 
   private readonly limits = inject(SellerLimits);

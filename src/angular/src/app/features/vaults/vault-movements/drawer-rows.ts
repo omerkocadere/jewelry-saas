@@ -51,7 +51,7 @@ export interface DrawerLink {
 /**
  * One line of a drawer's history, with every decision already made.
  *
- * <p>The template renders and decides nothing — the same shape `movement-rows.ts` uses for a fiş, and
+ * <p>The template renders and decides nothing — the same shape `shared/legs/leg-rows.ts` gives a fiş, and
  * for the same reason: five methods called from a template are five computations nobody can test
  * without rendering the screen, re-run on every change-detection pass.</p>
  */

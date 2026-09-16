@@ -8,47 +8,49 @@ import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { FineGramPipe, formatFineGrams, formatMoney, SettlementPipe } from '@shared/money';
+import { fineUnitOf, toLegRows } from '@shared/legs/leg-rows';
+import { FineGramPipe, formatFine, formatMoney, SettlementPipe } from '@shared/money';
 import { GuideDrawer, LoadError, PageHeader, whatsappUrl } from '@shared/ui';
-import { ProfitAmounts } from '../shared/profit-amounts/profit-amounts';
-import { SaleMovements } from '../shared/sale-movements/sale-movements';
+import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
+import { SaleEarnings } from './sale-earnings/sale-earnings';
+import { SaleLegs } from './sale-legs/sale-legs';
 
 /**
- * One fiş, its movements, and the two things that may still happen to it.
+ * One fiş, its legs, what it earned, and the two things that may still happen to it.
  *
- * <p>What left and what arrived sit on two cards, each row carrying a two-letter code (AS is a sale,
- * NG and HG are receipts), and the totals block below states the residual once. What the fiş earned
- * is a figure of the whole document — the has that came in less the has that went out — so it is
- * printed once too, per unit, for a reader the server let see it. See {@link SaleMovements}.</p>
+ * <p>The legs sit on two cards, Çıkan and Giren, each row carrying a two-letter code (AS is a sale,
+ * NG and HG are receipts, CA and CB what was left on the account). What the fiş earned is a figure of
+ * the whole document — the has that came in less the has that went out — so it is written out once,
+ * under both, for a reader the server let see it. See {@link SaleLegs} and {@link SaleEarnings}.</p>
  *
  * <p><b>This screen is also the printed fiş.</b> There is no server-rendered PDF: the labels here
  * come from {@link ValuableNamer}, the i18n catalog and the locale's own number formatting, and a
  * second renderer on the server would have to reproduce all three and would drift from this one the
  * first time a coin was renamed. `styles/print.css` drops the shell and forces black on white; what
- * the customer gets on paper is what the jeweler is looking at.</p>
+ * the customer gets on paper is what the jeweler is looking at, less the shop's own reasoning.</p>
  */
 @Component({
   selector: 'app-sale-detail',
   imports: [
     ButtonDirective,
+    Card,
     DatePipe,
     FineGramPipe,
     GuideDrawer,
     LoadError,
     Message,
     PageHeader,
-    ProfitAmounts,
     RouterLink,
-    SaleMovements,
+    SaleEarnings,
+    SaleLegs,
     SettlementPipe,
     Skeleton,
     Tag,
-    Card,
   ],
   templateUrl: './sale-detail.html',
 })
@@ -57,7 +59,8 @@ export class SaleDetail {
   private readonly confirm = inject(ConfirmDialogHelper);
   private readonly document = inject(DOCUMENT);
   private readonly locale = inject(LOCALE_ID);
-  protected readonly session = inject(SessionStore);
+  private readonly namer = inject(ValuableNamer);
+  private readonly session = inject(SessionStore);
   protected readonly t = injectT();
 
   /** From the route. `numberAttribute` because a route param arrives as a string. */
@@ -89,21 +92,45 @@ export class SaleDetail {
   });
 
   /**
-   * Cancelling reverses drawer movements and a customer's debt, so it is a supervisor's call — the
-   * same line the endpoint's policy draws. Hiding the button is an honest UI, never the boundary.
+   * Every leg of the fiş, drawn once and split into the two sides.
+   *
+   * <p>Measured against the fiş's own drawer: a piece off the shelf, a card that landed at a bank and
+   * a debt left on the account each carry the place they are in instead.</p>
    */
-  protected readonly canCancel = computed(
-    () => this.session.canManageStore() && this.sale()?.status === 'Completed',
+  protected readonly legs = computed(() => {
+    const s = this.sale();
+    if (!s) return [];
+
+    return toLegRows(s.legs, {
+      vaultId: s.vaultId,
+      currency: s.currency,
+      metal: fineUnitOf(s.kind),
+      locale: this.locale,
+      namer: this.namer,
+      t: this.t,
+    });
+  });
+
+  protected readonly outgoing = computed(() =>
+    this.legs().filter((leg) => leg.direction === 'out'),
   );
 
+  protected readonly incoming = computed(() => this.legs().filter((leg) => leg.direction === 'in'));
+
   /**
-   * Whether the fiş shows what it earned.
+   * Whether the server let this reader see what the fiş earned.
    *
-   * <p>Mirrors the server exactly: `GetSaleByIdQuery` withholds every profit figure from anyone who
-   * is not an admin, so a store staff's payload carries nulls and this flag only stops the column
-   * heading being drawn over them. Hiding it here is an honest UI; the endpoint is the boundary.</p>
+   * <p><b>Read off the payload, not the role.</b> `SaleConfidentiality` withholds the profit, the
+   * uncomputed flag and every leg's has value together, and a withheld flag is `null` — its own value,
+   * never `false`. So this cannot disagree with what actually arrived: a seller's payload draws no
+   * block, and no has line under any leg, because there is nothing there to draw. Hiding it is an
+   * honest UI; the endpoint is the boundary.</p>
    */
-  protected readonly showsProfit = this.session.canSeeEarnings;
+  protected readonly showsEarnings = computed(() => {
+    const s = this.sale();
+
+    return s !== null && s.isProfitUncomputed !== null;
+  });
 
   /**
    * The guide's topics, in reading order.
@@ -112,7 +139,15 @@ export class SaleDetail {
    * `SaleConfidentiality` — so it is left out rather than describing a figure that is not there.</p>
    */
   protected readonly guideSections = computed(() =>
-    this.showsProfit() ? ['twoBaskets', 'earnings'] : ['twoBaskets'],
+    this.showsEarnings() ? ['twoSides', 'earnings'] : ['twoSides'],
+  );
+
+  /**
+   * Cancelling reverses drawer movements and a customer's debt, so it is a supervisor's call — the
+   * same line the endpoint's policy draws. Hiding the button is an honest UI, never the boundary.
+   */
+  protected readonly canCancel = computed(
+    () => this.session.canManageStore() && this.sale()?.status === 'Completed',
   );
 
   /**
@@ -136,6 +171,10 @@ export class SaleDetail {
    * <p>A fiş whose debt was agreed in grams says so here — the lira figure above it is what the
    * goods came to, not what the customer owes. Without this line the two are indistinguishable on
    * the page, and the customer settles the wrong one.</p>
+   *
+   * <p>In has, to the milligram the ledger holds, and named by its metal: a has gümüş debt printed as
+   * bare grams reads as gold to anyone who did not open the fiş. Unsigned — the direction is said in
+   * words above it.</p>
    */
   protected readonly metalResidual = computed(() => {
     const s = this.sale();
@@ -144,7 +183,10 @@ export class SaleDetail {
     const unit = s.currentAccountUnit;
     if (unit !== 'PureGoldGram' && unit !== 'PureSilverGram') return null;
 
-    return { unit, amount: s.currentAccountUnitAmount, rate: s.currentAccountRate };
+    return {
+      amount: formatFine(Math.abs(s.currentAccountUnitAmount), unit, this.locale, this.t),
+      rate: s.currentAccountRate,
+    };
   });
 
   /**
@@ -159,8 +201,6 @@ export class SaleDetail {
     const s = this.sale();
     if (!s?.customerPhoneNumber) return null;
 
-    const phone = s.customerPhoneNumber;
-
     const lines = [
       `${this.shopName()} — ${this.t('sale.documentNo')}: ${s.documentNo}`,
       `${this.t('sale.itemsTotal')}: ${formatMoney(s.itemsTotal, this.locale, s.currency)}`,
@@ -169,15 +209,14 @@ export class SaleDetail {
 
     const direction = this.residualDirection();
     if (direction) {
-      const metal = this.metalResidual();
-      const residual = metal
-        ? `${formatFineGrams(metal.amount, this.locale)} ${this.t('valuable.grams')}`
-        : formatMoney(s.currentAccountAmount, this.locale, s.currency);
+      const residual =
+        this.metalResidual()?.amount ??
+        formatMoney(s.currentAccountAmount, this.locale, s.currency);
 
       lines.push(`${this.t('sale.remaining')}: ${residual} (${direction})`);
     }
 
-    return whatsappUrl(phone, lines.join('\n'));
+    return whatsappUrl(s.customerPhoneNumber, lines.join('\n'));
   });
 
   /**
