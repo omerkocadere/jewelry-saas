@@ -16,6 +16,9 @@ import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { lastValueFrom } from 'rxjs';
 
+/** Which of a scrap row's three milyem a box writes. */
+type ScrapFinenessSide = 'buy' | 'sell' | 'pure';
+
 /**
  * The shop's margin on metal: the milyem it buys and sells scrap at.
  *
@@ -23,6 +26,11 @@ import { lastValueFrom } from 'rxjs';
  * hallmark, and that 26‰ gap is the profit on the trade. Until these are set the pricing path falls
  * back to the hallmark on every figure, which is a shop buying and selling metal at exactly what it is
  * worth — correct arithmetic, and no margin.</p>
+ *
+ * <p><b>Three figures per hallmark, not two.</b> Alış and satış are prices; the has milyemi is what the
+ * metal <i>is</i>, and it decides the drawer's has total and a fiş's profit on its own. A shop buying
+ * 22K at 0,890 and booking it at 0,900 has written a milyem of profit the moment the metal crossed
+ * the counter — which is the sentence printed over the sheet.</p>
  *
  * <p>Sarrafiye has its own screen: a coin is priced from the shop's has multipliers rather than from a
  * milyem on a weight, so the two sheets have nothing in common but the has rate they multiply.</p>
@@ -111,16 +119,25 @@ export class ValuationSettings {
    * <p>A cleared field reads as null from `p-inputnumber`; it lands as 0 and the server's validator
    * refuses it, which is the honest place for "a fineness of nothing" to be caught.</p>
    */
-  protected setScrapFineness(purity: Karat, side: 'buy' | 'sell', value: number | null): void {
+  protected setScrapFineness(purity: Karat, side: ScrapFinenessSide, value: number | null): void {
+    const fineness = value ?? 0;
+
     this.scrapRates.update((rows) =>
-      rows.map((row) =>
-        row.purity === purity
-          ? {
-              ...row,
-              ...(side === 'buy' ? { buyFineness: value ?? 0 } : { sellFineness: value ?? 0 }),
-            }
-          : row,
-      ),
+      rows.map((row) => {
+        if (row.purity !== purity) return row;
+
+        // Spelled out per side rather than written through a computed key: a `[field]:` spread of a
+        // union widens the row's type and would let a renamed DTO field compile into a property
+        // nothing reads.
+        switch (side) {
+          case 'buy':
+            return { ...row, buyFineness: fineness };
+          case 'sell':
+            return { ...row, sellFineness: fineness };
+          case 'pure':
+            return { ...row, pureFineness: fineness };
+        }
+      }),
     );
   }
 
@@ -153,10 +170,7 @@ export class ValuationSettings {
 
     await runBusy(
       this.saving,
-      () =>
-        lastValueFrom(
-          this.api.saveValuationSettings({ scrapRates: this.scrapRates() }),
-        ),
+      () => lastValueFrom(this.api.saveValuationSettings({ scrapRates: this.scrapRates() })),
       () => {
         this.toast.success(this.t('valuationSettings.saved'));
         this.resource.reload();

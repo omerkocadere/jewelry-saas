@@ -7,7 +7,7 @@
     <ng-template #actions>
       <app-guide-drawer
         key="valuationSettings.guide"
-        [sections]="['buyFineness', 'sellFineness', 'suggestion']"
+        [sections]="['buyFineness', 'sellFineness', 'pureFineness', 'suggestion']"
       />
       <button
         pButton
@@ -54,6 +54,10 @@
         <header>
           <h2 class="text-lg font-semibold">{{ t('valuationSettings.goldScrap') }}</h2>
           <p class="text-muted-color text-sm">{{ t('valuationSettings.scrapHint') }}</p>
+          <!-- The has milyemi's own sentence, beside the spread's: the third box is not a third
+               price, and a sheet that let it read as one would have the shop pricing metal from a
+               figure that only ever decides profit. -->
+          <p class="text-muted-color text-sm">{{ t('valuationSettings.pureHint') }}</p>
         </header>
 
         @for (rate of scrapRates(); track rate.purity) {
@@ -65,11 +69,14 @@
               </span>
             </div>
 
-            <!-- Two fields per row even at 375px: they are a pair and reading one without the other
-                 is what makes a spread hard to check. -->
-            <div class="grid grid-cols-2 gap-2">
+            <!-- All three fields on one row even at 375px: they are one spread, and reading a
+                 buying milyem without the selling and the has beside it is what makes a sheet hard
+                 to check. `text-sm` is the floor for anything read — the three labels fit a third
+                 of a phone at that size, and a caption under the page's own 14px baseline is one
+                 nobody reads at arm's length across a counter. -->
+            <div class="grid grid-cols-3 gap-2">
               <div class="flex flex-col gap-1">
-                <label [for]="'buy-' + rate.purity" class="text-muted-color text-xs">
+                <label [for]="'buy-' + rate.purity" class="text-muted-color text-sm">
                   {{ t('valuationSettings.buyFineness') }}
                 </label>
                 <p-inputnumber
@@ -82,10 +89,11 @@
                   [max]="1"
                   [locale]="locale"
                   fluid
+                  inputStyleClass="text-right tabular-nums"
                 />
               </div>
               <div class="flex flex-col gap-1">
-                <label [for]="'sell-' + rate.purity" class="text-muted-color text-xs">
+                <label [for]="'sell-' + rate.purity" class="text-muted-color text-sm">
                   {{ t('valuationSettings.sellFineness') }}
                 </label>
                 <p-inputnumber
@@ -98,6 +106,24 @@
                   [max]="1"
                   [locale]="locale"
                   fluid
+                  inputStyleClass="text-right tabular-nums"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label [for]="'pure-' + rate.purity" class="text-muted-color text-sm">
+                  {{ t('valuationSettings.pureFineness') }}
+                </label>
+                <p-inputnumber
+                  [inputId]="'pure-' + rate.purity"
+                  [ngModel]="rate.pureFineness"
+                  (ngModelChange)="setScrapFineness(rate.purity, 'pure', $event)"
+                  [minFractionDigits]="3"
+                  [maxFractionDigits]="4"
+                  [min]="0"
+                  [max]="1"
+                  [locale]="locale"
+                  fluid
+                  inputStyleClass="text-right tabular-nums"
                 />
               </div>
             </div>
