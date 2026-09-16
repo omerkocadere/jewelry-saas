@@ -77,12 +77,34 @@ export function getMenuItems(
       icon: 'pi pi-home',
       routerLink: '/home',
     },
+    // Stock and what the shop prices it from, under one heading — the same grouping that pulled the
+    // three customer rows together. Ürünler itself keeps no gating: every role opens the catalogue.
+    // Sarrafiye is admin-only, matching its endpoint's TenantAdmin policy and its route's guard, or
+    // the group would show a seller a link that bounces them to /home.
     {
-      id: 'products',
+      id: 'products-group',
       label: t('nav.products'),
       icon: 'pi pi-tag',
-      description: t('nav.desc.products'),
-      routerLink: '/products',
+      children: [
+        {
+          id: 'products',
+          label: t('nav.products'),
+          icon: 'pi pi-tag',
+          description: t('nav.desc.products'),
+          routerLink: '/products',
+        },
+        ...(session.isTenantAdmin()
+          ? [
+              {
+                id: 'coin-rates',
+                label: t('nav.coinRates'),
+                icon: 'pi ki-coin',
+                description: t('nav.desc.coinRates'),
+                routerLink: '/products/coins',
+              },
+            ]
+          : []),
+      ],
     },
     {
       id: 'kiosk',
