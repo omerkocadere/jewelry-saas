@@ -2,40 +2,31 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import type { SaleDocumentDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { Explain } from '@shared/ui';
-import { FineGramPipe, SettlementPipe, signToneClass } from '@shared/money';
+import { FineGramPipe, SettlementPipe } from '@shared/money';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { Tag } from 'primeng/tag';
 import { toMovementRows, type MovementDirection } from '../movement-rows';
 
 /**
- * One side of a fiş — what the drawer gave, or what it took — with what that side is worth and what
- * it earned.
+ * One side of a fiş — what the drawer gave, or what it took — with what that side is worth.
  *
  * <p><b>Two of these, never one.</b> A jeweler reads a fiş as two columns, and the document agrees:
- * it stores <c>ItemsTotal</c> against <c>TendersTotal</c> and <c>ItemProfitPureGold</c> against
- * <c>TenderProfitPureGold</c>. A single merged list was tried and flattened that; the reader then had
- * to separate by eye the two things the shop reasons about apart — what selling made, and what buying
- * made.</p>
- *
- * <p><b>Each side carries its own footer</b>, so neither total has to be reconstructed from the rows
- * above it. The grand total lives once, below both, on the screen that owns them.</p>
+ * it stores <c>ItemsTotal</c> against <c>TendersTotal</c>. What the fiş earned is not a figure of
+ * either side — it is the has of one less the has of the other — so it is stated once, by the screen
+ * that owns both.</p>
  *
  * <p>375 px first: the two sides stack, and inside each one a movement is a code, a name, an amount
- * and — for the shop's own eyes — what it earned. One shape at every width, because it already fits
- * the narrowest: the code and name take the room they need, the two figures stack in a fixed column
- * on the right. No table anywhere — a table would push the page sideways on the screen the seller
- * actually holds, and the widest thing on it is a product name that wraps perfectly well.</p>
+ * and — for the shop's own eyes — the has it carried. One shape at every width, because it already
+ * fits the narrowest: the code and name take the room they need, the two figures stack in a fixed
+ * column on the right. No table anywhere — a table would push the page sideways on the screen the
+ * seller actually holds, and the widest thing on it is a product name that wraps perfectly well.</p>
  */
 @Component({
   selector: 'app-sale-movements',
-  imports: [Explain, DecimalPipe, FineGramPipe, SettlementPipe, Tag],
+  imports: [DecimalPipe, FineGramPipe, SettlementPipe, Tag],
   templateUrl: './sale-movements.html',
 })
 export class SaleMovements {
-  /** Positive is better — the ordinary rule, and the inverse of a balance's colouring. */
-  protected readonly signTone = signToneClass;
-
   private readonly locale = inject(LOCALE_ID);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
@@ -51,7 +42,6 @@ export class SaleMovements {
   protected readonly rows = computed(() =>
     toMovementRows(this.sale(), this.side(), {
       currency: this.sale().currency,
-      pureGoldRate: this.sale().pureGoldRate ?? null,
       locale: this.locale,
       namer: this.namer,
       t: this.t,
@@ -68,17 +58,4 @@ export class SaleMovements {
   protected readonly total = computed(() =>
     this.isOut() ? this.sale().itemsTotal : this.sale().tendersTotal,
   );
-
-  /**
-   * What this side earned, or null when the fiş was written with no gold rate to measure against.
-   *
-   * <p>Null rather than zero: a fiş rung up during a feed outage earned something nobody can size,
-   * and printing 0,000 would say it earned nothing.</p>
-   */
-  protected readonly profit = computed(() => {
-    const sale = this.sale();
-    if (sale.pureGoldRate === null || sale.pureGoldRate === undefined) return null;
-
-    return this.isOut() ? sale.itemProfitPureGold : sale.tenderProfitPureGold;
-  });
 }

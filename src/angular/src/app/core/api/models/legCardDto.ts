@@ -5,10 +5,13 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { ValuableRefDto } from './valuableRefDto';
+import type { CommissionBearer } from './commissionBearer';
 
-export interface ProfitTenderRowDto {
-  asset: ValuableRefDto;
-  tenderCount: number;
-  profit: number;
+export interface LegCardDto {
+  instalments: number;
+  /** @nullable */
+  commissionRate: number | null;
+  bearer: null | CommissionBearer;
+  charged: number;
+  net: number;
 }

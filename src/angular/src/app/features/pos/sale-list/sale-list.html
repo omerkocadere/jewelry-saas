@@ -161,12 +161,9 @@
                  close: 0,351 of metal against 0,397 of profit, near enough that nothing would
                  prompt the question. One word settles it. -->
             <span class="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
-              @if (row.profit !== null) {
+              @if (row.profits; as profits) {
                 <span class="text-muted-color text-sm font-normal">{{ t('sale.profitColumn') }}</span>
-                <span class="text-lg font-semibold tabular-nums">
-                  {{ row.profit | fineGram: true }}
-                  <span class="text-muted-color text-sm font-normal">{{ t('sale.hasShort') }}</span>
-                </span>
+                <app-profit-amounts class="text-lg font-semibold" [profits]="profits" />
               } @else {
                 <span class="text-lg font-semibold tabular-nums">
                   {{ row.amount | settlement: sale.currency }}
@@ -179,7 +176,7 @@
             </span>
 
             <span class="text-muted-color shrink-0 text-sm tabular-nums">
-              @if (row.profit !== null) {
+              @if (row.profits) {
                 {{ row.amount | settlement: sale.currency }}
               }
             </span>

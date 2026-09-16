@@ -1,12 +1,5 @@
-import type {
-  DisplayCurrency,
-  SaleDocumentDto,
-  SaleItemDto,
-  SaleTenderDto,
-  ValuableRefDto,
-} from '@core/api/models';
+import type { DisplayCurrency, LegDto, SaleDocumentDto, ValuableRefDto } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
-import { formatFineGrams, isMaterialFineGrams } from '@shared/money';
 import { isPricedAtPar, quantitySuffixKey, ValuableNamer } from '@shared/valuables/valuable';
 
 /**
@@ -92,82 +85,34 @@ export interface MovementRow {
    * something else — "standart alış 10.374,00 ₺" beside a line taken at 10.000.
    */
   readonly standardAmount: number | null;
-  /** What the row earned, in grams of fine gold. Null for a caller who may not see it. */
-  readonly profit: number | null;
-  /** Where that figure came from, already worded and formatted. Empty when nothing can be shown. */
-  readonly basis: readonly MovementBasis[];
   /**
-   * What the ladder above means, when part of it is money the fiş deliberately does not book.
+   * What the row was worth in the fiş's own metal — the has that crossed on it.
    *
-   * <p>Its own field rather than a rung's aside: a shop that buys 14K at 570 milyem receives metal at
-   * 585, and that spread belongs to the gap between two rungs, not to either of them. Hung off a rung
-   * it printed between the figures and broke the one thing the ladder is for — three numbers on one
-   * scale, read down.</p>
+   * <p>Not what the row earned: a fiş's profit belongs to the whole document, the has in less the has
+   * out, and no single line owns a share of it. Null when nothing could value the line, on a
+   * fixed-cost fiş, and for a reader the server withheld it from.</p>
    */
-  readonly basisNote: MovementNote | null;
-}
-
-/**
- * A sentence under the ladder, and how loudly to say it.
- *
- * <p>The tone is decided here because the two cases are not the same statement. A shop buying under
- * its hallmark is holding metal back for the refinery, which is ordinary and grey. A shop whose book
- * value sits <i>above</i> the metal has written down gold that never arrived, and the earnings figure
- * on the same row is high by exactly that much — nothing else on the fiş says so.</p>
- */
-export interface MovementNote {
-  readonly text: string;
-  readonly tone: 'neutral' | 'warn';
-}
-
-/**
- * One rung of "where this row's earnings came from".
- *
- * <p>Worded and formatted here rather than in the template, for the same reason every other decision
- * on a row is: the arithmetic behind a jeweler's profit is the part that has to be right, and a
- * template that assembles it is a template nobody can test.</p>
- */
-export interface MovementBasis {
-  readonly label: string;
-  readonly value: string;
-  /**
-   * The i18n key behind the rung's "?", or <c>null</c> for a rung that needs no explaining.
-   *
-   * <p>On the rung rather than on the ladder: the three figures are different questions — what a
-   * piece cost, what its metal really holds, what was handed over — and one popover over the
-   * heading would have to answer all of them at once, which is how a jeweler ends up reading none
-   * of it.</p>
-   */
-  readonly help: string | null;
+  readonly fineValue: number | null;
 }
 
 /** What a fiş row needs from its screen before it can be drawn. */
 export interface MovementRowContext {
   /** The document's own money: what a rate is measured against, and what every total is printed in. */
   readonly currency: DisplayCurrency;
-  /** The fiş's sealed has gram rate, or null when it was written without one. No rate, no basis. */
-  readonly pureGoldRate: number | null;
   readonly locale: string;
   readonly namer: ValuableNamer;
   readonly t: TranslateFn;
 }
 
-/** Whether this line is a piece off the shelf rather than something weighed at the counter. */
-function isBarcoded(item: SaleItemDto): boolean {
-  return item.productId != null;
-}
-
 /**
  * One side of the fiş, in the document's own order.
  *
- * <p><b>The two sides are read apart, not folded together.</b> They were briefly one list, on the
- * reasoning that a fiş's two sources of profit are easier to add up in one column — but the document
- * itself keeps them apart (<c>ItemProfitPureGold</c> and <c>TenderProfitPureGold</c> are separate
- * columns), and a screen that flattens a distinction its own data holds makes the reader rebuild it.
- * Each side now carries its own money and its own earnings, which is the pair the shop actually
- * reasons with: what selling made, and what buying made.</p>
+ * <p><b>The two sides are read apart, not folded together.</b> What left the shop — pieces off the
+ * shelf and valuables off the drawer — and what arrived — the tenders — are the two columns a
+ * jeweler reads a fiş by. What is left on the account is neither, and the screen states it once,
+ * under both.</p>
  *
- * <p>Not sorted by time — lines carry none of their own; the document's order is the only order
+ * <p>Not sorted by time — legs carry none of their own; the document's order is the only order
  * there is.</p>
  */
 export function toMovementRows(
@@ -176,248 +121,76 @@ export function toMovementRows(
   context: MovementRowContext,
 ): MovementRow[] {
   return side === 'out'
-    ? sale.items.map((item) => itemRow(item, sale.currency, context))
-    : sale.tenders.map((tender) => tenderRow(tender, sale.currency, context));
+    ? sale.legs
+        .filter((leg) => leg.kind === 'Product' || leg.kind === 'DrawerItem')
+        .map((leg) => itemRow(leg, sale.currency, context))
+    : sale.legs
+        .filter((leg) => leg.kind === 'Tender')
+        .map((leg) => tenderRow(leg, sale.currency, context));
 }
 
-function itemRow(
-  item: SaleItemDto,
-  currency: DisplayCurrency,
-  context: MovementRowContext,
-): MovementRow {
-  const isProduct = isBarcoded(item);
+function itemRow(leg: LegDto, currency: DisplayCurrency, context: MovementRowContext): MovementRow {
+  const isProduct = leg.kind === 'Product';
 
   return {
-    id: `i${item.id}`,
-    code: itemCode(item.asset ?? null, isProduct),
+    id: leg.id,
+    code: itemCode(leg.asset, isProduct),
     direction: 'out',
     // A product carries no valuable; its snapshot columns name it instead.
-    label: item.asset
-      ? context.namer.label(item.asset)
-      : item.productName
-        ? `${item.productCode} · ${item.productName}`
-        : (item.productCode ?? ''),
+    label: leg.asset
+      ? context.namer.label(leg.asset)
+      : leg.productName
+        ? `${leg.productCode} · ${leg.productName}`
+        : (leg.productCode ?? ''),
     sublabel: null,
-    amount: item.lineTotal,
+    amount: leg.amount ?? 0,
     // A Product row is one physical piece — its quantity is fixed at 1, so the × would only repeat
     // the amount beside it.
-    unit: isProduct
-      ? null
-      : unitOf(item.asset ?? null, item.quantity, item.unitPrice, currency, context),
-    pureGold: item.pureGoldGrams > 0 ? item.pureGoldGrams : null,
+    unit: isProduct ? null : unitOf(leg.asset, leg.quantity, leg.unitPrice ?? 0, currency, context),
+    pureGold: leg.pureGoldGrams > 0 ? leg.pureGoldGrams : null,
     notes: [],
     // A sell-side line has no bank between it and the money — all three are card facts.
     netAmount: null,
     chargedAmount: null,
     customerCommissionRate: null,
     standardAmount: null,
-    profit: item.profitPureGoldGrams ?? null,
-    basis: itemBasis(item, context),
-    basisNote: null,
+    fineValue: leg.fineValue,
   };
 }
 
-/**
- * A fine-gram figure as the ladder prints it: the number, then the unit.
- *
- * Module-level rather than a closure inside each basis builder — it is the formatter for every rung
- * of the earnings ladder, and the ladder is what this file is for.
- */
-function has(value: number, context: MovementRowContext): string {
-  return `${formatFineGrams(value, context.locale)} ${context.t('sale.hasShort')}`;
-}
+function tenderRow(leg: LegDto, currency: DisplayCurrency, context: MovementRowContext): MovementRow {
+  const card = leg.card;
+  const amount = leg.amount ?? 0;
+  const atABank = leg.tenderKind === 'CreditCard' || leg.tenderKind === 'BankTransfer';
 
-/**
- * How a sold line's earnings were arrived at, on one scale: what it cost, what its label asked, and
- * what it fetched. The profit printed beside the row is the third less the first.
- *
- * <p><b>Par money keeps its ladder.</b> It lost one on the reasoning that lira has no standard
- * against itself — true of its face value, false of its cost. Fifty thousand taken in when has stood
- * at 7.153 is held at 6,990 has and is worth 7,143 going out today, and that difference is what the
- * shop made by holding money instead of metal. The receiving side is the one with nothing to say: a
- * par-money tender settles the fiş at face and takes no position, which is the shop owner's own
- * <c>NG = 0,0000</c>.</p>
- *
- * <p>Empty when the line was never costed — a piece with no workmanship on file, a drawer the
- * position cannot account for, or a fiş written while the rate feed was down. Nothing is invented to
- * fill the gap; the row simply does not explain itself, and the document says why elsewhere.</p>
- */
-function itemBasis(item: SaleItemDto, context: MovementRowContext): MovementBasis[] {
-  const { costPureGoldGrams: cost, realizedPureGoldGrams: realized } = item;
-  if (cost === null || cost === undefined || realized === null || realized === undefined) return [];
-
-  // One word on the first rung now, and it is the right one. It used to be two: a barcoded piece was
-  // measured against what it cost the shop, and anything off the drawer against the shop's own
-  // *selling* board — a plan, not a cost. A drawer line is measured against what the drawer paid for
-  // it now, so both rungs are costs and both may say so. The two still explain themselves
-  // differently, which is what the `?` behind each is for.
-  const isProduct = isBarcoded(item);
-
-  return [
-    {
-      label: context.t('sale.basis.cost'),
-      value: has(cost, context),
-      help: isProduct ? 'sale.help.basisCost' : 'sale.help.basisDrawerCost',
-    },
-    // The target is the label's ambition, not a step in the subtraction — it sits between the two so
-    // the reader can see at a glance which side of it the sale landed on.
-    ...(item.targetPureGoldGrams !== null && item.targetPureGoldGrams !== undefined
-      ? [
-          {
-            label: context.t('sale.basis.target'),
-            value: has(item.targetPureGoldGrams, context),
-            help: 'sale.help.basisTarget',
-          },
-        ]
-      : []),
-    {
-      label: context.t('sale.basis.realized'),
-      value: has(realized, context),
-      help: 'sale.help.basisRealized',
-    },
-  ];
-}
-
-function tenderRow(
-  tender: SaleTenderDto,
-  currency: DisplayCurrency,
-  context: MovementRowContext,
-): MovementRow {
   return {
-    id: `t${tender.id}`,
-    code: tenderCode(tender),
+    id: leg.id,
+    code: tenderCode(leg),
     direction: 'in',
     // Two axes, both printed: the instrument the seller pressed, then what it is made of.
-    label: context.t(`sale.tenderKind.${tender.tenderKind}`),
-    sublabel: context.namer.label(tender.asset),
-    amount: tender.lineAmount,
-    unit: unitOf(tender.asset, tender.quantity, tender.unitPrice, currency, context),
-    pureGold: tender.pureGoldGrams > 0 ? tender.pureGoldGrams : null,
+    label: context.t(`sale.tenderKind.${leg.tenderKind}`),
+    sublabel: leg.asset ? context.namer.label(leg.asset) : null,
+    amount,
+    unit: unitOf(leg.asset, leg.quantity, leg.unitPrice ?? 0, currency, context),
+    pureGold: leg.pureGoldGrams > 0 ? leg.pureGoldGrams : null,
     notes: [
-      ...(tender.instalments && tender.instalments > 1
-        ? [`${tender.instalments} ${context.t('sale.instalmentsShort')}`]
-        : []),
-      ...(tender.bankAccountName ? [tender.bankAccountName] : []),
+      ...(card && card.instalments > 1 ? [`${card.instalments} ${context.t('sale.instalmentsShort')}`] : []),
+      // The account a card or a havale landed in. Cash lands in the fiş's own drawer, which the page
+      // already names.
+      ...(atABank && leg.vaultName ? [leg.vaultName] : []),
     ],
     // Each only when it differs from the line: on any other tender they would be the same number
     // printed two and three times.
-    netAmount: tender.netAmount !== tender.lineAmount ? tender.netAmount : null,
-    // Gated on the instrument, not only on the figures. "Karta çekilecek" is a card fact, and a cash
-    // row is never the place to print one whatever the column happens to hold.
-    chargedAmount:
-      tender.tenderKind === 'CreditCard' && tender.chargedAmount !== tender.lineAmount
-        ? tender.chargedAmount
-        : null,
-    customerCommissionRate:
-      tender.commissionBearer === 'Customer' ? (tender.commissionRate ?? null) : null,
+    netAmount: card && card.net !== amount ? card.net : null,
+    // "Karta çekilecek" is a card fact, and only a card carries one.
+    chargedAmount: card && card.charged !== amount ? card.charged : null,
+    customerCommissionRate: card?.bearer === 'Customer' ? card.commissionRate : null,
     // Only when the counter agreed something other than the book value. Equal figures printed twice
     // say nothing, and cash in the shop's own money is always equal.
     standardAmount:
-      tender.standardAmount !== null &&
-      tender.standardAmount !== undefined &&
-      tender.standardAmount !== tender.lineAmount
-        ? tender.standardAmount
-        : null,
-    profit: tender.profitPureGoldGrams ?? null,
-    basis: tenderBasis(tender, currency, context),
-    basisNote: shortfallNote(tender, currency, context),
+      leg.standardAmount !== null && leg.standardAmount !== amount ? leg.standardAmount : null,
+    fineValue: leg.fineValue,
   };
-}
-
-/**
- * Says so when a line's standard sits <b>above</b> the metal it was written against — and says
- * nothing at all otherwise.
- *
- * <p><b>Only the fault, never the ordinary case.</b> A shop buying under its hallmark leaves a gap
- * that is not profit yet: the drawer carries the metal at the standard, and the gap becomes profit
- * when the metal actually fetches money. That is normal, it is already on Kasa Pozisyonu as
- * unrealised gain, and the fiş used to print it too — as a "milyem payı … stays in the drawer as
- * metal", which named a thing that does not exist. The drawer holds ten grams of hurda; it does not
- * hold ten grams plus a share.</p>
- *
- * <p>Above the hallmark the statement inverts and stops being ordinary. Earnings are
- * <c>standard − paid</c>, so a standard above the metal reports a gain on a trade that lost metal,
- * and the drawer is short by the difference. Nothing forbids it —
- * <c>SaveValuationSettingsCommandValidator</c> allows it on purpose, since a shop may buy over the
- * mark to win a customer — so the only thing left is to not let it pass in silence.</p>
- */
-function shortfallNote(
-  tender: SaleTenderDto,
-  currency: DisplayCurrency,
-  context: MovementRowContext,
-): MovementNote | null {
-  const rate = context.pureGoldRate;
-
-  if (rate === null || rate <= 0 || tender.pureGoldGrams <= 0) return null;
-  if (isPricedAtPar(tender.asset.kind, tender.asset.currency, currency)) return null;
-
-  // The server's own figure — `SaleTenderDto.standardPureGoldGrams`. It used to be divided out here,
-  // in a double with its own `Math.round`, which rounds negatives toward +∞ where every has figure in
-  // the module rounds away from zero: a milligram-boundary comparison between a client-rounded and a
-  // server-rounded number could fire this warning on a gap the fiş itself did not report.
-  const standard = tender.standardPureGoldGrams;
-  if (standard === null || standard === undefined) return null;
-
-  // Both figures arrive rounded to three places, so their difference carries a float residue. The
-  // module's own floor is what decides whether it is a gap or noise — there is no second rounding
-  // rule here to disagree with the one the pipe prints at.
-  const shortfall = standard - tender.pureGoldGrams;
-
-  if (!isMaterialFineGrams(shortfall) || shortfall < 0) return null;
-
-  return {
-    text: context.t('sale.basis.milyemShort', {
-      amount: formatFineGrams(shortfall, context.locale),
-    }),
-    tone: 'warn',
-  };
-}
-
-/**
- * How a receipt's earnings were arrived at: the two figures the subtraction is made of.
- *
- * <pre>
- *   1,482  the shop's standing value for the line  ─┬─ 1,482 − 1,429 = 0,053, the figure in green
- *   1,429  what the counter actually agreed        ─┘
- * </pre>
- *
- * <p>Empty for money in the document's own currency: its standard is its face, there is no ladder,
- * and printing one would invent a comparison nobody made.</p>
- */
-function tenderBasis(
-  tender: SaleTenderDto,
-  currency: DisplayCurrency,
-  context: MovementRowContext,
-): MovementBasis[] {
-  const rate = context.pureGoldRate;
-  const paid = tender.pureGoldValue;
-
-  if (rate === null || rate <= 0 || paid === null || paid === undefined) return [];
-  if (isPricedAtPar(tender.asset.kind, tender.asset.currency, currency)) return [];
-
-  const standard = tender.standardPureGoldGrams ?? null;
-
-  // Two rungs, and they are the two the subtraction is made of: the shop's standing value for the
-  // line, and what the counter actually agreed. Their difference is the figure in green beside it.
-  //
-  // The metal's own fine content used to sit above them as a third rung and no longer does. It is not
-  // an input to this arithmetic — it is what came in, which the row already prints ("10,00 gr ×
-  // ₺6.000,00 · has 9,950 gr"). Standing in the ladder it invited a subtraction the fiş does not make,
-  // and a jeweler who made it got a different, plausible number with nothing to reconcile it against.
-  // Where the metal exceeds the standard, that surplus is unrealised gain and belongs on Kasa
-  // Pozisyonu, beside the cost it is measured against.
-  return [
-    ...(standard !== null
-      ? [
-          {
-            label: context.t('sale.basis.book'),
-            value: has(standard, context),
-            help: 'sale.help.basisBook',
-          },
-        ]
-      : []),
-    { label: context.t('sale.basis.paid'), value: has(paid, context), help: 'sale.help.basisPaid' },
-  ];
 }
 
 /**
@@ -443,8 +216,8 @@ function itemCode(asset: ValuableRefDto | null, isProduct: boolean): MovementCod
 }
 
 /** What arrived, by the instrument the seller pressed — the axis the customer's copy reads by. */
-function tenderCode(tender: SaleTenderDto): MovementCode {
-  switch (tender.tenderKind) {
+function tenderCode(leg: LegDto): MovementCode {
+  switch (leg.tenderKind) {
     case 'CreditCard':
       return 'cardIn';
     case 'BankTransfer':

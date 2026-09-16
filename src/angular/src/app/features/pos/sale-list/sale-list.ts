@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import type {
   ExportSalesParams,
   GetSalesParams,
+  ProfitAmountDto,
   SaleDocumentListItemDto,
   SaleDocumentStatus,
 } from '@core/api/models';
@@ -12,7 +13,7 @@ import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { balanceToneClass, FineGramPipe, SettlementPipe } from '@shared/money';
+import { balanceToneClass, SettlementPipe } from '@shared/money';
 import {
   EmptyState,
   ExportButton,
@@ -31,6 +32,7 @@ import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
 import { datePresetOptions, rangeOf, type DatePreset } from '../shared/date-presets';
+import { ProfitAmounts } from '../shared/profit-amounts/profit-amounts';
 import { readSale, type SaleDirection, type SaleReading } from './sale-reading';
 
 /** The list's own extra window: not a period, and so not a member of {@link DatePreset}. */
@@ -55,12 +57,13 @@ interface SaleRow {
   readonly directionLabel: string;
 
   /**
-   * What the fiş earned, or null for a reader who may not see it.
+   * What the fiş earned, one row per unit — or null for a reader who may not see it, and for a fiş
+   * whose profit could not be computed.
    *
    * <p>Straight off the payload rather than derived: the server withholds it, and a client-side
    * decision would leave the figure on the wire for anyone with a browser.</p>
    */
-  readonly profit: number | null;
+  readonly profits: readonly ProfitAmountDto[] | null;
 
   /**
    * The fiş's money: the larger of what the drawer gave and what it took.
@@ -118,7 +121,7 @@ interface SaleRow {
     PageHeader,
     InfiniteScroll,
     InfiniteScrollFooter,
-    FineGramPipe,
+    ProfitAmounts,
     SettlementPipe,
     SIGNAL_FORM,
   ],
@@ -214,15 +217,16 @@ export class SaleList {
   protected readonly rows = computed<SaleRow[]>(() =>
     this.sales.accumulatedItems().map((sale) => {
       const reading = readSale(sale.pureGoldIn, sale.pureGoldOut);
+      const profits = sale.isProfitUncomputed === false ? sale.profits : null;
 
       return {
         sale,
         reading,
         amount: Math.max(sale.itemsTotal, sale.tendersTotal),
         style: SaleList.styles[reading.direction],
-        stripe: SaleList.stripeOf(sale.totalProfitPureGold ?? null),
+        stripe: SaleList.stripeOf(profits),
         directionLabel: this.t(`sale.direction.${reading.direction}`),
-        profit: sale.totalProfitPureGold ?? null,
+        profits,
       };
     }),
   );
@@ -266,12 +270,13 @@ export class SaleList {
    * a verdict deserves.</p>
    *
    * <p>Plain for a reader who may not see earnings: every one of their cards is uncoloured rather
-   * than coded by something else, so nobody learns a colour that means two things.</p>
+   * than coded by something else, so nobody learns a colour that means two things. A fiş earning in
+   * two units is red if either lost — a loss in one register is not paid for by a gain in another.</p>
    */
-  private static stripeOf(profit: number | null): string {
-    if (profit === null || profit === 0) return 'bg-emphasis';
+  private static stripeOf(profits: readonly ProfitAmountDto[] | null): string {
+    if (profits?.some((p) => p.amount < 0)) return 'bg-accent-error';
 
-    return profit > 0 ? 'bg-accent-success' : 'bg-accent-error';
+    return profits?.some((p) => p.amount > 0) ? 'bg-accent-success' : 'bg-emphasis';
   }
 
   /** Exactly what the filters select — the same criteria the list is reading. */

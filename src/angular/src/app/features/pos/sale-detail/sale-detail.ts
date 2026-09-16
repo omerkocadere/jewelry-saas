@@ -8,14 +8,9 @@ import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import {
-  FineGramPipe,
-  formatFineGrams,
-  formatMoney,
-  isMaterialFineGrams,
-  SettlementPipe,
-} from '@shared/money';
-import { Explain, GuideDrawer, LoadError, PageHeader, whatsappUrl } from '@shared/ui';
+import { FineGramPipe, formatFineGrams, formatMoney, SettlementPipe } from '@shared/money';
+import { GuideDrawer, LoadError, PageHeader, whatsappUrl } from '@shared/ui';
+import { ProfitAmounts } from '../shared/profit-amounts/profit-amounts';
 import { SaleMovements } from '../shared/sale-movements/sale-movements';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -26,16 +21,10 @@ import { Tag } from 'primeng/tag';
 /**
  * One fiş, its movements, and the two things that may still happen to it.
  *
- * <p><b>The two baskets are now one list, and the distinction they existed to draw is still drawn.</b>
- * This screen used to keep "what left" and "what arrived" in separate cards, on the reasoning that
- * merging them would lose that difference. What replaced them keeps it on every row instead — a
- * two-letter code (AS is a sale, NG and HG are receipts), an arrow and a tone — and the totals block
- * below is untouched, so the residual is still items minus tenders at a glance.</p>
- *
- * <p>What the split could not show is why the change was asked for: one fiş carries two independent
- * sources of profit — the ring, and the hurda taken under the shop's own milyem — and reading them
- * off two separate cards means adding them up by eye. The rows now sit in the order the conversation
- * went in, each with what it earned. See {@link SaleMovements}.</p>
+ * <p>What left and what arrived sit on two cards, each row carrying a two-letter code (AS is a sale,
+ * NG and HG are receipts), and the totals block below states the residual once. What the fiş earned
+ * is a figure of the whole document — the has that came in less the has that went out — so it is
+ * printed once too, per unit, for a reader the server let see it. See {@link SaleMovements}.</p>
  *
  * <p><b>This screen is also the printed fiş.</b> There is no server-rendered PDF: the labels here
  * come from {@link ValuableNamer}, the i18n catalog and the locale's own number formatting, and a
@@ -48,12 +37,12 @@ import { Tag } from 'primeng/tag';
   imports: [
     ButtonDirective,
     DatePipe,
-    Explain,
     FineGramPipe,
     GuideDrawer,
     LoadError,
     Message,
     PageHeader,
+    ProfitAmounts,
     RouterLink,
     SaleMovements,
     SettlementPipe,
@@ -89,27 +78,6 @@ export class SaleDetail {
     this.resource.reload();
   }
 
-  /**
-   * The milyem this fiş kept and has not earned — or null when there is nothing to say.
-   *
-   * <p><b>Read off the document, not recomputed here.</b> It was briefly folded on the client from
-   * the tenders' own figures, which worked and was still wrong: the same rule in two languages
-   * eventually disagrees, and the disagreement would be a number the shop could not reconcile
-   * against its own reports. The server seals it at write time like every other figure on this card.</p>
-   *
-   * <p>Null rather than zero at zero: a fiş that took in no metal past its own standard kept nothing,
-   * and a row reading "0,000" would be a sentence about nothing under the one figure this card
-   * exists for. Withheld from a reader who may not see the profit — it is the metal measured against
-   * what the shop paid for it.</p>
-   */
-  protected readonly finenessSurplus = computed(() => {
-    if (!this.showsProfit()) return null;
-
-    const gap = this.sale()?.finenessSurplusPureGold ?? null;
-
-    return isMaterialFineGrams(gap) ? gap : null;
-  });
-
   /** The shop's own name, off the session profile — the heading on the page the customer keeps. */
   protected readonly shopName = computed(() => this.session.user()?.tenantName ?? '');
 
@@ -140,11 +108,11 @@ export class SaleDetail {
   /**
    * The guide's topics, in reading order.
    *
-   * <p>The earnings and milyem sections explain figures a seller's payload does not carry — see
-   * `SaleConfidentiality` — so they are left out rather than describing a column that is not there.</p>
+   * <p>The earnings section explains a figure a seller's payload does not carry — see
+   * `SaleConfidentiality` — so it is left out rather than describing a figure that is not there.</p>
    */
   protected readonly guideSections = computed(() =>
-    this.showsProfit() ? ['twoBaskets', 'earnings', 'milyem'] : ['twoBaskets'],
+    this.showsProfit() ? ['twoBaskets', 'earnings'] : ['twoBaskets'],
   );
 
   /**

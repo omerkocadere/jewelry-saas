@@ -21,7 +21,7 @@
       {{ t('productDetail.saleInfo') }}
     </h2>
 
-    @if (outcome(); as outcome) {
+    @if (document(); as fis) {
       <!-- The document number is the link text: it is what the counter asks for by name, and a
            generic "open" would make the reader click to find out which fiş they are opening. A real
            anchor rather than a button — it is a destination, so it keeps middle-click and its own
@@ -31,10 +31,10 @@
         text
         size="small"
         class="-my-1.5"
-        [routerLink]="['/sales', outcome.documentId]"
-        [attr.aria-label]="t('productDetail.openDocument') + ': ' + outcome.documentNo"
+        [routerLink]="['/sales', fis.documentId]"
+        [attr.aria-label]="t('productDetail.openDocument') + ': ' + fis.documentNo"
       >
-        <span class="tabular-nums">{{ outcome.documentNo }}</span>
+        <span class="tabular-nums">{{ fis.documentNo }}</span>
         <i class="pi pi-external-link" aria-hidden="true"></i>
       </a>
     }
@@ -71,55 +71,4 @@
       </dd>
     </div>
   </dl>
-
-  <!-- What it earned, against what the label said it would. Sealed at completion, so these are the
-       sale's own figures and not today's arithmetic over a margin that may since have changed. -->
-  @if (figures(); as figures) {
-    <dl
-      class="border-accent-primary-surface-edge mt-3 grid gap-x-4 gap-y-3 border-t pt-3 sm:grid-cols-3"
-    >
-      <div class="flex items-baseline justify-between gap-2 sm:block">
-        <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
-          {{ t('productDetail.realized') }}<app-explain key="productDetail.help.realized" />
-        </dt>
-        <dd class="text-color font-light tracking-wider tabular-nums">
-          {{ figures.realized | fineGram }} {{ t('sale.hasShort') }}
-        </dd>
-      </div>
-
-      <div class="flex items-baseline justify-between gap-2 sm:block">
-        <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
-          {{ t('productDetail.realProfit') }}<app-explain key="productDetail.help.realProfit" />
-        </dt>
-        <dd
-          class="font-medium tracking-wider tabular-nums"
-          [class]="signTone(figures.profit)"
-        >
-          {{ figures.profit | fineGram: true }} {{ t('sale.hasShort') }}
-        </dd>
-      </div>
-
-      @if (figures.variance !== null) {
-        <div class="flex items-baseline justify-between gap-2 sm:block">
-          <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
-            {{ t('productDetail.variance') }}<app-explain key="productDetail.help.variance" />
-          </dt>
-          <!-- Negative is below the label, and reads by the same rule as every other figure on the
-               page: down is red, up is green. It used to be a shortfall, where positive meant bad and
-               the colours had to be swapped to match — a rule that needed explaining at every call
-               site was the wrong rule. -->
-          <dd
-            class="font-medium tracking-wider tabular-nums"
-            [class]="signTone(figures.variance)"
-          >
-            {{ figures.variance | fineGram: true }} {{ t('sale.hasShort') }}
-          </dd>
-        </div>
-      }
-    </dl>
-  } @else if (outcome()) {
-    <p class="text-muted-color mt-3 text-sm">
-      <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>{{ t('productDetail.uncosted') }}
-    </p>
-  }
 </section>

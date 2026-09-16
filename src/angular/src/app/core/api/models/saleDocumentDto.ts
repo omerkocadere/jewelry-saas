@@ -6,10 +6,11 @@
  * OpenAPI spec version: v1
  */
 import type { DisplayCurrency } from './displayCurrency';
+import type { LegDto } from './legDto';
+import type { ProfitAmountDto } from './profitAmountDto';
 import type { PureGoldRateSource } from './pureGoldRateSource';
 import type { SaleDocumentStatus } from './saleDocumentStatus';
-import type { SaleItemDto } from './saleItemDto';
-import type { SaleTenderDto } from './saleTenderDto';
+import type { SaleKind } from './saleKind';
 import type { SettlementUnit } from './settlementUnit';
 
 export interface SaleDocumentDto {
@@ -27,6 +28,7 @@ export interface SaleDocumentDto {
   /** @nullable */
   customerPhoneNumber: string | null;
   currency: DisplayCurrency;
+  kind: SaleKind;
   itemsTotal: number;
   tendersTotal: number;
   currentAccountAmount: number;
@@ -39,14 +41,11 @@ export interface SaleDocumentDto {
   /** @nullable */
   pureGoldRate: number | null;
   pureGoldRateSource: null | PureGoldRateSource;
-  costPureGold: number;
-  targetPureGold: number;
-  realizedPureGold: number;
-  itemProfitPureGold: number;
-  tenderProfitPureGold: number;
-  totalProfitPureGold: number;
-  finenessSurplusPureGold: number;
-  uncostedLineCount: number;
+  /** @nullable */
+  pureSilverRate: number | null;
+  profits: ProfitAmountDto[];
+  /** @nullable */
+  isProfitUncomputed: boolean | null;
   sellerFullName: string;
   /** @nullable */
   notes: string | null;
@@ -54,6 +53,5 @@ export interface SaleDocumentDto {
   cancelledAt: string | null;
   /** @nullable */
   cancelledByFullName: string | null;
-  items: SaleItemDto[];
-  tenders: SaleTenderDto[];
+  legs: LegDto[];
 }

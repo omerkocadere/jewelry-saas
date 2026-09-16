@@ -5,11 +5,10 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { ProfitAmountDto } from './profitAmountDto';
 
 export interface ProfitDayDto {
   day: string;
   documentCount: number;
-  itemProfit: number;
-  tenderProfit: number;
-  totalProfit: number;
+  profits: ProfitAmountDto[];
 }

@@ -1,9 +1,9 @@
 <!--
-  One side of the fiş. Two of these sit beside each other, and each closes with its own money and its
-  own earnings so neither has to be added up from the rows above it.
+  One side of the fiş. Two of these sit beside each other, and each closes with its own money so
+  neither has to be added up from the rows above it.
 
   375 px first: one shape at every width, because it already fits the narrowest one. The code and the
-  name take the room they need; the amount and what the row earned stack in a fixed column on the
+  name take the room they need; the amount and the has the row carried stack in a fixed column on the
   right. No table anywhere — a table would push the page sideways on the screen the seller actually
   holds, and the widest thing here is a product name that wraps perfectly well.
 
@@ -17,8 +17,8 @@
   <header class="flex items-baseline justify-between gap-2 pb-2">
     <h2 class="text-lg font-semibold">{{ heading() }}</h2>
 
-    @if (showProfit() && profit() !== null) {
-      <span data-print="hide" class="text-muted-color text-sm">{{ t('sale.profitColumn') }}</span>
+    @if (showProfit()) {
+      <span data-print="hide" class="text-muted-color text-sm">{{ t('sale.hasShort') }}</span>
     }
   </header>
 
@@ -89,72 +89,21 @@
           }
         </div>
 
-        <!-- Amount over earnings, in one column. They were two siblings pulled together by a
-             negative margin, which assumed every row had a description line to sit beside — a cash
-             line has none, and its earnings landed on top of its own amount. -->
+        <!-- Amount over has, in one column. -->
         <div class="shrink-0 text-right">
           <p class="text-base font-semibold tabular-nums">
             {{ row.amount | settlement: sale().currency }}
           </p>
 
-          <!-- A computed nought is printed, not hidden. Money in the fiş’s own currency settles it at
-               face and takes no position, so its gain is exactly zero — and saying so is the point: the
-               row was scored and found even. Hidden behind a truthiness check it read as "not
-               calculated", and the panel total under it printed the 0,000 the row would not.
-               A tender that does take a position — a negotiated dollar, a hurda — prints its real
-               figure here; null stays absent, because unknown is not zero. -->
-          @if (showProfit() && row.profit !== null) {
-            <p
-              data-print="hide"
-              class="text-sm font-medium tabular-nums"
-              [class]="signTone(row.profit)"
-            >
-              {{ row.profit | fineGram: true }} {{ t('sale.hasShort') }}
+          <!-- What the row carried in the fiş's own metal. Null stays absent, because unknown is not
+               zero; a fixed-cost fiş carries none at all. -->
+          @if (showProfit() && row.fineValue !== null) {
+            <p data-print="hide" class="text-muted-color text-sm tabular-nums">
+              {{ row.fineValue | fineGram }}
             </p>
           }
         </div>
       </li>
-
-      <!-- Where that figure came from. Under the row rather than inside it: the row is what happened,
-           this is the arithmetic behind it, and a jeweler asked to trust "+0,344" is owed the three
-           numbers it came out of. Admin-only and never printed — it is the shop's own reasoning. -->
-      @if (showProfit() && row.basis.length > 0) {
-        <li
-          data-print="hide"
-          class="border-surface bg-emphasis rounded-border mb-2 flex flex-col gap-0.5 border-b-0 px-3 py-2"
-        >
-          <span class="text-muted-color text-sm">
-            {{ t('sale.basis.heading') }}<app-explain key="sale.help.basisHeading" />
-          </span>
-
-          @for (step of row.basis; track step.label) {
-            <span class="flex items-baseline justify-between gap-3 text-sm">
-              <span class="text-muted-color">
-                {{ step.label }}
-                @if (step.help; as help) {
-                  <app-explain [key]="help" />
-                }
-              </span>
-              <span class="tabular-nums">{{ step.value }}</span>
-            </span>
-          }
-
-          <!-- After the ladder, never between its rungs: the three figures are read down one scale,
-               and a sentence in the middle of them is the one thing that breaks that. -->
-          @if (row.basisNote; as note) {
-            <span
-              class="border-surface mt-1 border-t pt-1 text-sm"
-              [class.text-muted-color]="note.tone === 'neutral'"
-              [class.text-accent-warn]="note.tone === 'warn'"
-            >
-              @if (note.tone === 'warn') {
-                <i class="pi pi-exclamation-triangle mr-1" aria-hidden="true"></i>
-              }
-              {{ note.text }}
-            </span>
-          }
-        </li>
-      }
     } @empty {
       <li class="text-muted-color py-2 text-sm">{{ t('sale.noMovementsOnSide') }}</li>
     }
@@ -165,20 +114,8 @@
   <div class="border-surface mt-auto flex items-baseline justify-between gap-3 border-t pt-3">
     <span class="font-medium">{{ t('common.total') }}</span>
 
-    <div class="shrink-0 text-right">
-      <p class="text-lg font-semibold tabular-nums">
-        {{ total() | settlement: sale().currency }}
-      </p>
-
-      @if (showProfit() && profit() !== null) {
-        <p
-          data-print="hide"
-          class="text-sm font-medium tabular-nums"
-          [class]="signTone(profit())"
-        >
-          {{ profit() | fineGram: true }} {{ t('sale.hasShort') }}
-        </p>
-      }
-    </div>
+    <p class="shrink-0 text-lg font-semibold tabular-nums">
+      {{ total() | settlement: sale().currency }}
+    </p>
   </div>
 </section>

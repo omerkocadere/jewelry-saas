@@ -11,7 +11,6 @@ import type { Karat } from './karat';
 import type { MetalType } from './metalType';
 import type { PricingMode } from './pricingMode';
 import type { ProductImageDto } from './productImageDto';
-import type { ProductSaleOutcomeDto } from './productSaleOutcomeDto';
 import type { ProductState } from './productState';
 import type { SaleDocumentRefDto } from './saleDocumentRefDto';
 
@@ -23,7 +22,6 @@ export interface ProductDto {
   /** @nullable */
   metalRateProvider?: string | null;
   images: ProductImageDto[];
-  saleOutcome?: null | ProductSaleOutcomeDto;
   soldOnDocument?: null | SaleDocumentRefDto;
   isOwner: boolean;
   accessWarnings: string[];
