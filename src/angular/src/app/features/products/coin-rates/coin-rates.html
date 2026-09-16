@@ -1,0 +1,180 @@
+<!-- The sheet is the form, so the whole page is inside it: the save bar at the bottom is a plain
+     `type="submit"`, which is also what makes Enter in any box save. -->
+<form [formRoot]="sheetForm" class="max-w-9xl mx-auto flex flex-col gap-4 pb-4">
+  <app-page-header
+    [title]="t('coinRates.title')"
+    [subtitle]="t('coinRates.subtitle')"
+    stackUntil="lg"
+  >
+    <ng-template #actions>
+      <app-guide-drawer key="coinRates.guide" [sections]="['pure', 'buy', 'sell']" />
+    </ng-template>
+  </app-page-header>
+
+  <!-- The one sentence the screen exists to make true, said before the boxes rather than in the
+       drawer: a shop that has never opened this page is trading every coin at the catalog figure,
+       and that is the one state in which sarrafiye earns nothing. -->
+  <p-message severity="info" class="w-full">{{ t('coinRates.hint') }}</p-message>
+
+  @if (isError()) {
+    <app-load-error [message]="t('coinRates.loadError')" (retry)="reload()" />
+  } @else if (isLoading() && !rows().length) {
+    <div class="flex flex-col gap-2">
+      @for (row of [1, 2, 3, 4, 5, 6]; track row) {
+        <p-skeleton height="4rem" />
+      }
+    </div>
+  } @else {
+    <p-card>
+      <div class="flex flex-col gap-3">
+        <header>
+          <h2 class="text-lg font-semibold">{{ t('coinRates.sheet') }}</h2>
+          <p class="text-muted-color text-sm">{{ t('coinRates.sheetHint') }}</p>
+        </header>
+
+        <!-- Column headings exist only where the rows line up under them. Below `sm` each box keeps
+             its own label beside it instead, which is what turns the same markup into a card. -->
+        <div
+          class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,7rem)] sm:gap-3"
+        >
+          <span>{{ t('coinRates.coin') }}</span>
+          <span>{{ t('coinRates.pureMultiplier') }}</span>
+          <span>{{ t('coinRates.buyMultiplier') }}</span>
+          <span>{{ t('coinRates.sellMultiplier') }}</span>
+        </div>
+
+        <div class="flex flex-col">
+          @for (rate of sheetForm.rates; track $index) {
+            @let row = rows()[$index];
+
+            <!-- One block per coin on a phone — name, then a labelled box per line — and the same
+                 markup as one aligned table row from `sm` up. Two layouts out of one set of inputs,
+                 because a second copy of three number boxes is a second place for a rule to drift. -->
+            <div
+              class="border-surface flex flex-col gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,7rem)] sm:items-center sm:gap-3"
+            >
+              <div class="flex min-w-0 flex-col">
+                <span class="truncate font-medium">{{ row.name }}</span>
+
+                <!-- What the counter will quote, at today's has rate and at the figure being typed
+                     rather than the one last saved. Quiet when the feed has nothing: a shop can set
+                     its multipliers perfectly well with the rate down. -->
+                @if (row.buyPrice && row.sellPrice) {
+                  <span class="text-muted-color text-sm tabular-nums">
+                    {{ t('coinRates.buyPrice') }} {{ row.buyPrice }} ·
+                    {{ t('coinRates.sellPrice') }} {{ row.sellPrice }}
+                  </span>
+                }
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-2 sm:block">
+                  <label [for]="'coin-pure-' + row.id" class="text-sm sm:sr-only">
+                    {{ t('coinRates.pureMultiplier') }}
+                  </label>
+                  <p-inputnumber
+                    [inputId]="'coin-pure-' + row.id"
+                    [formField]="rate.pureGoldGrams"
+                    [locale]="locale"
+                    mode="decimal"
+                    [minFractionDigits]="3"
+                    [maxFractionDigits]="3"
+                    [min]="0"
+                    class="w-32 sm:w-full"
+                    fluid
+                    inputStyleClass="text-right tabular-nums"
+                  />
+                </div>
+                <app-field-error
+                  [field]="rate.pureGoldGrams"
+                  [label]="t('coinRates.pureMultiplier')"
+                />
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-2 sm:block">
+                  <label [for]="'coin-buy-' + row.id" class="text-sm sm:sr-only">
+                    {{ t('coinRates.buyMultiplier') }}
+                  </label>
+                  <p-inputnumber
+                    [inputId]="'coin-buy-' + row.id"
+                    [formField]="rate.buyPureGoldGrams"
+                    [locale]="locale"
+                    mode="decimal"
+                    [minFractionDigits]="3"
+                    [maxFractionDigits]="3"
+                    [min]="0"
+                    class="w-32 sm:w-full"
+                    fluid
+                    inputStyleClass="text-right tabular-nums"
+                  />
+                </div>
+                <app-field-error
+                  [field]="rate.buyPureGoldGrams"
+                  [label]="t('coinRates.buyMultiplier')"
+                />
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-2 sm:block">
+                  <label [for]="'coin-sell-' + row.id" class="text-sm sm:sr-only">
+                    {{ t('coinRates.sellMultiplier') }}
+                  </label>
+                  <p-inputnumber
+                    [inputId]="'coin-sell-' + row.id"
+                    [formField]="rate.sellPureGoldGrams"
+                    [locale]="locale"
+                    mode="decimal"
+                    [minFractionDigits]="3"
+                    [maxFractionDigits]="3"
+                    [min]="0"
+                    class="w-32 sm:w-full"
+                    fluid
+                    inputStyleClass="text-right tabular-nums"
+                  />
+                </div>
+                <app-field-error
+                  [field]="rate.sellPureGoldGrams"
+                  [label]="t('coinRates.sellMultiplier')"
+                />
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Refusals about the sheet as a whole — a coin the catalog no longer trades, the same coin
+             twice — belong to the array and to no single box. -->
+        <app-field-error [field]="sheetForm.rates" />
+      </div>
+    </p-card>
+  }
+
+  <!-- Under the thumb rather than up in the header: fourteen coins is a page the jeweler scrolls,
+       and a Kaydet that scrolled away with the title is one they have to hunt for after every edit.
+       `sticky`, not `fixed`: <body> is the app's scroller, so the bar rides it and claims no layout. -->
+  <div
+    class="bg-content/95 border-surface rounded-border sticky bottom-0 z-10 flex items-center justify-end gap-2 border px-3 py-3 shadow-lg backdrop-blur"
+  >
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      [outlined]="true"
+      [disabled]="sheetForm().submitting()"
+      (click)="reload()"
+    >
+      <i class="pi pi-undo" aria-hidden="true"></i>
+      <span>{{ t('common.cancel') }}</span>
+    </button>
+    <button pButton type="submit" [disabled]="sheetForm().submitting()">
+      <i
+        [class]="sheetForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+        aria-hidden="true"
+      ></i>
+      <span>{{ t('common.save') }}</span>
+    </button>
+  </div>
+
+  <!-- A message the server sent that matches no field lands here and is otherwise invisible. -->
+  <app-field-error [field]="sheetForm" />
+</form>
