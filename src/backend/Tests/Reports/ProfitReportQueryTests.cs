@@ -54,7 +54,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             CoinPureGold = new Dictionary<int, decimal>(),
         };
 
-    private sealed record Shop(int StoreId, int VaultId, Product Watch);
+    private sealed record Shop(int StoreId, int VaultId, Product Watch, Product Strap);
 
     /// <summary>
     /// A hurda bought: 2,60 gr of 14K in (1,482 has) for <paramref name="paid"/> lira counted out.
@@ -117,7 +117,10 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
         );
     }
 
-    /// <summary>A watch bought for 100 € and sold for ₺9.000 at 45: +100 €.</summary>
+    /// <summary>
+    /// A watch bought for 100 € and sold for ₺9.000 at 45 (+100 €), and a strap bought for ₺500 and
+    /// sold for ₺800 (+₺300) — one fiş earning in two currencies.
+    /// </summary>
     private static SaleDocument WatchSale(Shop shop, string no, DateOnly day, string seller)
     {
         var none = new FineSettlement(null, Board());
@@ -136,12 +139,18 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
                     DisplayCurrency.TRY,
                     new Dictionary<DisplayCurrency, decimal?> { [DisplayCurrency.TRY] = 1m / 45m }
                 ),
+                SaleDocumentItem.ForFixedCostProduct(
+                    shop.Strap,
+                    800m,
+                    DisplayCurrency.TRY,
+                    new Dictionary<DisplayCurrency, decimal?>()
+                ),
             ],
             [
                 SaleDocumentTender.Take(
                     TenderKind.Cash,
                     ValuableRef.Cash(SettlementUnit.TRY),
-                    LinePricing.Of(PriceBasis.PerUnit, 9_000m, 1m),
+                    LinePricing.Of(PriceBasis.PerUnit, 9_800m, 1m),
                     0m,
                     none
                 ),
@@ -187,7 +196,8 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     /// One shop and a Monday–Tuesday of fişler, then the report over both days.
     /// </summary>
     /// <remarks>
-    /// Monday: Ayşe buys hurda for ₺10.000 (+0,053) and sells a watch (+100 €). Tuesday: Mehmet buys
+    /// Monday: Ayşe buys hurda for ₺10.000 (+0,053) and sells a watch and a strap on one fiş (+100 €,
+    /// +₺300). Tuesday: Mehmet buys
     /// hurda for ₺10.234 (+0,020), buys a silver bar (+5,000 has gümüş), and buys hurda during a gold
     /// outage (uncomputed); a fourth fiş of his, +0,053, was cancelled.
     /// </remarks>
@@ -230,10 +240,19 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
                 PricingMode = PricingMode.FixedCost,
                 FixedCostInfo = new FixedCostInfo(100m, DisplayCurrency.EUR),
             };
-            db.Products.Add(watch);
+            var strap = new Product
+            {
+                TenantId = Tenant,
+                StoreId = store.Id,
+                CategoryId = category.Id,
+                Code = "SAT-0002",
+                PricingMode = PricingMode.FixedCost,
+                FixedCostInfo = new FixedCostInfo(500m, DisplayCurrency.TRY),
+            };
+            db.Products.AddRange(watch, strap);
             await db.SaveChangesAsync();
 
-            var shop = new Shop(store.Id, vault.Id, watch);
+            var shop = new Shop(store.Id, vault.Id, watch, strap);
 
             var cancelled = ScrapPurchase(shop, "2026-00006", Tuesday, "Mehmet", 10_000m);
             cancelled.Cancel(DateTimeOffset.UtcNow, null, "Mehmet");
@@ -264,6 +283,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
 
     private static readonly ProfitAmountDto[] Everything =
     [
+        new(SettlementUnit.TRY, 300.00m),
         new(SettlementUnit.EUR, 100.00m),
         new(SettlementUnit.PureGoldGram, 0.073m),
         new(SettlementUnit.PureSilverGram, 5.000m),
@@ -274,8 +294,30 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     {
         var report = await ReportAsync();
 
-        // 0,053 + 0,020 has altın; 5,000 has gümüş; 100 €. Three rows, never one figure.
+        // ₺300; 100 €; 0,053 + 0,020 has altın; 5,000 has gümüş. Four rows, never one figure.
         Assert.Equal(Everything, report.Totals.Profits);
+    }
+
+    /// <summary>
+    /// A fiş with two profit rows is one fiş: it counts once and feeds both sums.
+    /// </summary>
+    /// <remarks>
+    /// The failure this pins is the tempting single query — documents joined to their profit rows and
+    /// counted — which would call Monday three fişler and Ayşe three sales.
+    /// </remarks>
+    [RequiresDockerFact]
+    public async Task AFisEarningInTwoCurrencies_CountsOnce_AndFeedsBothSums()
+    {
+        var report = await ReportAsync();
+
+        var monday = report.Daily.Single(d => d.Day == Monday);
+        Assert.Equal(2, monday.DocumentCount);
+        Assert.Contains(new ProfitAmountDto(SettlementUnit.TRY, 300.00m), monday.Profits);
+        Assert.Contains(new ProfitAmountDto(SettlementUnit.EUR, 100.00m), monday.Profits);
+
+        var ayse = report.BySeller.Single(s => s.Label == "Ayşe");
+        Assert.Equal(2, ayse.SaleCount);
+        Assert.Equal(3, ayse.Profits.Count);
     }
 
     [RequiresDockerFact]
@@ -305,7 +347,12 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
         Assert.Equal(new[] { (Monday, 2), (Tuesday, 3) }, report.Daily.Select(d => (d.Day, d.DocumentCount)));
 
         Assert.Equal(
-            new ProfitAmountDto[] { new(SettlementUnit.EUR, 100.00m), new(SettlementUnit.PureGoldGram, 0.053m) },
+            new ProfitAmountDto[]
+            {
+                new(SettlementUnit.TRY, 300.00m),
+                new(SettlementUnit.EUR, 100.00m),
+                new(SettlementUnit.PureGoldGram, 0.053m),
+            },
             report.Daily[0].Profits
         );
         Assert.Equal(
@@ -327,7 +374,12 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             report.BySeller[0].Profits
         );
         Assert.Equal(
-            new ProfitAmountDto[] { new(SettlementUnit.EUR, 100.00m), new(SettlementUnit.PureGoldGram, 0.053m) },
+            new ProfitAmountDto[]
+            {
+                new(SettlementUnit.TRY, 300.00m),
+                new(SettlementUnit.EUR, 100.00m),
+                new(SettlementUnit.PureGoldGram, 0.053m),
+            },
             report.BySeller[1].Profits
         );
     }
