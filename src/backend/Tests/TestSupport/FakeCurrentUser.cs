@@ -12,8 +12,9 @@ namespace KuyumSmart.Tests.TestSupport;
 /// needs.
 /// </summary>
 /// <remarks>
-/// Only the two members that change an answer are settable: which shop the request belongs to, and
-/// which role it carries. Everything else is a fixed value and nothing here models a real session.
+/// Only the members that change an answer are settable: which shop the request belongs to, which role
+/// it carries, and — for a store-bound role, whose drawers are the ones assigned to them — which user
+/// it is. Everything else is a fixed value and nothing here models a real session.
 /// </remarks>
 internal sealed class FakeCurrentUser : ICurrentUser
 {
@@ -35,7 +36,12 @@ internal sealed class FakeCurrentUser : ICurrentUser
 
     public int? TenantId { get; init; } = 1;
 
-    public int? UserId => 1;
+    /// <summary>
+    /// Which user this is. Only a store-bound role's answers depend on it; a SQL test that needs one
+    /// takes it from <see cref="CounterSeller"/>, whose user really exists.
+    /// </summary>
+    public int? UserId { get; init; } = 1;
+
     public string? UserName => "test";
     public string? Email => "test@example.com";
     public string? FirstName => "Test";

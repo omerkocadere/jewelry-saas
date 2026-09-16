@@ -102,9 +102,9 @@ public sealed record CustomerOptionDto(
 /// silver ones — as those fişler valued them, which is the has their profit was worked out from. The
 /// figure a jeweler actually thinks in: lira totals across three years of gold prices do not compare,
 /// has does. Empty when they never bought metal goods.
-/// <para>An entry's amount is <c>null</c> when any line behind it could not be valued, and for a
-/// reader who may not see earnings: the endpoint is open to the counter, and a piece's has gives away
-/// its işçilik.</para>
+/// <para>An entry's amount is <c>null</c> when any line behind it could not be valued. The whole list
+/// is empty for a reader who may not see earnings: the endpoint is open to the counter, and a piece's
+/// has gives away its işçilik.</para>
 /// </param>
 /// <param name="Currency">
 /// The money <paramref name="TotalPurchases"/> is in — the tenant's preferred currency, which the

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
@@ -45,10 +46,10 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
         // product. Enforced here rather than left to the screen: hiding a column in a template is an
         // honest UI, never a boundary, and this payload is one fetch away in any browser.
         //
-        // Built in full and then gated, so the whole rule lives in SaleConfidentiality rather than in a
+        // Built in full and then gated, so the whole rule lives in EarningsConfidentiality rather than in a
         // ternary per field.
         return Result.Success(
-            SaleConfidentiality.Redact(
+            EarningsConfidentiality.Redact(
                 new SaleDocumentDto(
                     document.Id,
                     document.DocumentNo,

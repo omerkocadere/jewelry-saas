@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
@@ -20,8 +21,9 @@ namespace KuyumSmart.Application.Sales.GetSalesSummary;
 /// <c>FineValue</c>, per register (has altın on gold fişler, has gümüş on silver ones) — so the goods
 /// panel and the earnings tiles beside it speak of one "has". A line nobody could value leaves its
 /// group unknown rather than partly summed. <b>The endpoint is open to every tenant role, and a
-/// product's has gives away its işçilik</b>, so every has figure is withheld from a reader who may not
-/// see earnings; counts and money stay for everyone.</para>
+/// product's has gives away its işçilik</b>, so the summary is built in full and handed to
+/// <c>EarningsConfidentiality</c>, which takes every has off it for a reader who may not see earnings;
+/// counts and money stay for everyone.</para>
 ///
 /// <para><b>Three money figures per instrument, and the gaps between them are the point.</b>
 /// <c>Amount</c> settles the fişler — the goods price the customer agreed to. <c>Charged</c> is what
@@ -94,9 +96,6 @@ internal sealed class GetSalesSummaryQueryHandler(
         };
 
         var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
-
-        // A product's has is its işçilik plus its metal, and this endpoint is read at the counter.
-        var showsFine = currentUser.CanSeeEarnings;
 
         var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
 
@@ -201,9 +200,9 @@ internal sealed class GetSalesSummaryQueryHandler(
             cancellationToken
         );
 
-        // The one place a group's has is decided: known only when every line in it was valued and the
-        // reader may see it.
-        decimal? FineOf(decimal? sum, int unvalued) => showsFine && unvalued == 0 ? sum ?? 0m : null;
+        // The one place a group's has is decided: known only when every line in it was valued. Who may
+        // read it is not decided here — see the return.
+        static decimal? FineOf(decimal? sum, int unvalued) => unvalued == 0 ? sum ?? 0m : null;
 
         var (paid, sold) = SaleFlow.SplitItems(
             itemGroups.Select(r => new ItemLineGroup(
@@ -229,15 +228,20 @@ internal sealed class GetSalesSummaryQueryHandler(
             bankNames
         );
 
+        // Built in full and then gated: a product's has is its işçilik plus its metal, this endpoint is
+        // read at the counter, and what a seller may read is EarningsConfidentiality's to say.
         return Result.Success(
-            new SalesSummaryDto(
-                from,
-                to,
-                currency,
-                documentCounts?.DocumentCount ?? 0,
-                documentCounts?.OtherCurrencyDocumentCount ?? 0,
-                new MoneyFlowDto(received, paid, received.Amount - paid.Amount, documentCounts?.OnAccount ?? 0m),
-                new GoodsFlowDto(sold, bought, SaleFlow.Net(sold, bought))
+            EarningsConfidentiality.Redact(
+                new SalesSummaryDto(
+                    from,
+                    to,
+                    currency,
+                    documentCounts?.DocumentCount ?? 0,
+                    documentCounts?.OtherCurrencyDocumentCount ?? 0,
+                    new MoneyFlowDto(received, paid, received.Amount - paid.Amount, documentCounts?.OnAccount ?? 0m),
+                    new GoodsFlowDto(sold, bought, SaleFlow.Net(sold, bought))
+                ),
+                currentUser.CanSeeEarnings
             )
         );
     }

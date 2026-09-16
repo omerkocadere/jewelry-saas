@@ -18,8 +18,8 @@ public sealed record ProfitAmountDto(SettlementUnit Unit, decimal Amount);
 /// <param name="Unit"><see cref="SettlementUnit.PureGoldGram"/> or <see cref="SettlementUnit.PureSilverGram"/>.</param>
 /// <param name="Amount">
 /// The sum of the lines' stored <c>FineValue</c>, the valuation the fiş's profit was worked out from.
-/// <c>null</c> when any line behind it could not be valued — never a partial sum — and for a reader
-/// who may not see earnings.
+/// <c>null</c> when any line behind it could not be valued — never a partial sum. A reader who may not
+/// see earnings gets no entry at all (<c>EarningsConfidentiality</c>).
 /// </param>
 /// <remarks>
 /// <b>One meaning of "has" on every screen.</b> This is the figure the profit is the difference of,
@@ -263,7 +263,7 @@ public sealed record GoodsRowDto(GoodsKind Kind, SettlementUnit? FineUnit, int L
 /// <summary>One direction of goods over a period: everything sold, or everything bought.</summary>
 /// <param name="Fine">
 /// The side's has, one entry per register its rows are in, gold first. An entry is <c>null</c> when
-/// any row of that register is.
+/// any row of that register is. Empty for a reader who may not see earnings.
 /// </param>
 /// <remarks>
 /// <paramref name="Amount"/> and <paramref name="Fine"/> are summed from <paramref name="Rows"/> rather
@@ -276,7 +276,7 @@ public sealed record GoodsSideDto(decimal Amount, IReadOnlyList<FineTotalDto> Fi
 /// <param name="Net">
 /// <c>Bought − Sold</c> in has, per register that moved, gold first: how much heavier in goods the shop
 /// is. A register missing on one side counts as nothing crossed that way; a <c>null</c> on either side
-/// makes it <c>null</c>.
+/// makes it <c>null</c>. Empty for a reader who may not see earnings.
 /// <para><b>Not the profit.</b> The day's işlem kârı also counts the has of the money taken and paid
 /// out, and of what was left on account, so the two are different figures — a shop that sells gold
 /// for cash runs this negative on its best days.</para>

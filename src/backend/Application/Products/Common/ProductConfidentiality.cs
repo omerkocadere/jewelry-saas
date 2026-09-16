@@ -37,7 +37,7 @@ public static class ProductConfidentiality
     ///
     /// <para>Named exactly, because this is a security gate and a docblock that understates one is
     /// how the next read path gets written against a narrower test than the three that exist — the
-    /// inconsistent gate this class was written to remove. <c>SaleConfidentiality</c> names
+    /// inconsistent gate this class was written to remove. <c>EarningsConfidentiality</c> names
     /// <c>CanSeeEarnings</c> for the same reason.</para>
     /// </param>
     /// <remarks>

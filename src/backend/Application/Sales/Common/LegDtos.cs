@@ -62,13 +62,13 @@ public sealed record LegCardDto(
 /// them by hand, and the residual had no row at all, so a document on veresiye never visibly
 /// balanced.</para>
 ///
-/// <para><b>What a seller may not read is marked, and <see cref="SaleConfidentiality"/> removes it.</b>
+/// <para><b>What a seller may not read is marked, and <c>EarningsConfidentiality</c> removes it.</b>
 /// <see cref="FineValue"/>, <see cref="CostAmount"/>, <see cref="CostCurrency"/> and
 /// <see cref="Profit"/> are withheld from every role that may not see earnings, because a fiş's profit
 /// is nothing but the difference of its legs' has values. For a coin, hurda or money leg that is an
 /// honest UI rather than a boundary — a seller can rebuild its has from what stays visible; only a piece
 /// off the shelf, whose has includes the işçilik StoreStaff never sees, is genuinely protected. See
-/// <see cref="SaleConfidentiality"/>.</para>
+/// <c>EarningsConfidentiality</c>.</para>
 /// </remarks>
 /// <param name="Id">
 /// Unique within one transaction and stable across reads — <c>item:12</c>, <c>tender:7</c>,

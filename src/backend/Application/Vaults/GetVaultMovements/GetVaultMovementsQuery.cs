@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -76,12 +77,6 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
         var toExclusive = request.To?.EndOfDayExclusive();
         var asset = request.Asset();
 
-        // Cost and the gain on it are the shop’s margin seen from the other end, withheld from a
-        // seller the way ProfitMargin is. PureGoldValue stays: it is the line’s own amount at the
-        // rate it moved, and the amount is already on the row. Hiding one of the pair is what makes
-        // the redaction real — value minus cost is the gain, so leaving both would state it.
-        var mayReadCost = currentUser.CanSeeEarnings;
-
         // The sort is hard-coded and is now a correctness constraint rather than a default: the
         // running balance walks this exact order, and `Id` is what breaks the tie between two
         // movements that share a second — which every multi-line fiş produces.
@@ -108,9 +103,9 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
                 m.Description,
                 m.ActorFullName,
                 BalanceAfter: null,
-                CostBasisPureGold: mayReadCost ? m.CostBasisPureGold : null,
+                CostBasisPureGold: m.CostBasisPureGold,
                 PureGoldValue: m.PureGoldValue,
-                RealizedProfitPureGold: mayReadCost ? m.RealizedProfitPureGold : null,
+                RealizedProfitPureGold: m.RealizedProfitPureGold,
                 Link: null
             ))
             .PageByAsync(request, cancellationToken);
@@ -131,11 +126,17 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
         // punches holes *inside* the page — the skipped rows moved the drawer between two visible ones
         // — so the walk down would be wrong rather than merely partial. A date range narrows to a
         // contiguous window and an asset filter to one ladder; both stay exact.
-        return Result.Success(
+        var complete =
             request.MovementType is not null
                 ? linked
-                : await WithRunningBalanceAsync(linked, request.VaultId, cancellationToken)
-        );
+                : await WithRunningBalanceAsync(linked, request.VaultId, cancellationToken);
+
+        // Built in full and then gated. Cost and the gain on it are the shop's margin seen from the
+        // drawer's end, and what a seller may read of them is EarningsConfidentiality's to say — never
+        // a ternary in the projection above.
+        var showsEarnings = currentUser.CanSeeEarnings;
+
+        return Result.Success(complete.Map(m => EarningsConfidentiality.Redact(m, showsEarnings)));
     }
 
     /// <summary>Gives every row that came from a document somewhere to go.</summary>

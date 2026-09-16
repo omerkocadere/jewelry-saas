@@ -1,31 +1,38 @@
 using System.Collections;
 using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
+using KuyumSmart.Application.Confidentiality;
+using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
 using AppRoles = KuyumSmart.Domain.Common.Roles;
 
-namespace KuyumSmart.Tests.Sales;
+namespace KuyumSmart.Tests.Confidentiality;
 
 /// <summary>
-/// What a seller may not read off a fiş, and the one gate that decides it.
+/// What a seller may not read about what the shop earned, and the one gate that decides it.
 /// </summary>
 /// <remarks>
 /// <para>A fiş's profit is the has of its incoming legs less the has of its outgoing ones, so the
 /// redaction is only real if it reaches every leg: a seller holding each <c>FineValue</c> holds the
 /// profit one subtraction away. The same goes for a fixed-cost line — its cost beside its visible line
-/// total <i>is</i> its profit.</para>
+/// total <i>is</i> its profit — and for every sum of those has values another screen prints: the day
+/// summary's goods and the has a customer bought.</para>
 ///
-/// <para>Two read paths — the document and the list row — carry the same figures, and both pass
-/// through this gate.</para>
+/// <para>Every read path hands its finished DTO to <see cref="EarningsConfidentiality"/>; the handlers
+/// that do are pinned against a real server in <c>SalesSummaryQueryTests</c>,
+/// <c>Customer360QueryTests</c> and <c>VaultMovementsQueryTests</c>.</para>
 /// </remarks>
-public class SaleConfidentialityTests
+public class EarningsConfidentialityTests
 {
     private static LegDto Leg(string id, LegKind kind, LegDirection direction) =>
         new(
@@ -144,6 +151,84 @@ public class SaleConfidentialityTests
             PureGoldRateSource: PureGoldRateSource.Entered
         );
 
+    /// <summary>
+    /// A day of a gold ring and a watch sold, a hurda bought — every has on it known.
+    /// </summary>
+    private static SalesSummaryDto Day() =>
+        new(
+            From: new DateOnly(2026, 9, 14),
+            To: new DateOnly(2026, 9, 14),
+            Currency: DisplayCurrency.TRY,
+            DocumentCount: 3,
+            OtherCurrencyDocumentCount: 0,
+            Money: new MoneyFlowDto(
+                new MoneyReceivedDto(
+                    21_000m,
+                    0m,
+                    [new TenderTotalDto(TenderKind.Cash, 2, 21_000m, 21_000m, 21_000m, [])]
+                ),
+                new MoneyPaidDto(10_000m, 1),
+                11_000m,
+                0m
+            ),
+            Goods: new GoodsFlowDto(
+                Sold: new GoodsSideDto(
+                    21_000m,
+                    [new FineTotalDto(SettlementUnit.PureGoldGram, 1.714m)],
+                    [
+                        new GoodsRowDto(GoodsKind.Product, SettlementUnit.PureGoldGram, 1, 12_000m, 1.714m),
+                        new GoodsRowDto(GoodsKind.Product, FineUnit: null, 1, 9_000m, Fine: null),
+                    ]
+                ),
+                Bought: new GoodsSideDto(
+                    10_000m,
+                    [new FineTotalDto(SettlementUnit.PureGoldGram, 1.482m)],
+                    [new GoodsRowDto(GoodsKind.ScrapGold, SettlementUnit.PureGoldGram, 1, 10_000m, 1.482m)]
+                ),
+                Net: [new FineTotalDto(SettlementUnit.PureGoldGram, -0.232m)]
+            )
+        );
+
+    /// <summary>A customer who bought gold and silver, owes a little, and has a birthday coming.</summary>
+    private static Customer360Dto Card() =>
+        new(
+            CustomerId: 5,
+            FullName: "Mehmet",
+            Currency: DisplayCurrency.TRY,
+            TotalPurchases: 15_000m,
+            HasBought:
+            [
+                new FineTotalDto(SettlementUnit.PureGoldGram, 1.714m),
+                new FineTotalDto(SettlementUnit.PureSilverGram, 45.000m),
+            ],
+            DocumentCount: 2,
+            LastPurchaseAt: DateTimeOffset.UnixEpoch,
+            Balances: [new CurrentAccountBalanceDto(SettlementUnit.TRY, 5_000m)],
+            UpcomingDates: [new CustomerSpecialDateDto(1, SpecialDateKind.Birthday, new DateOnly(1990, 9, 20), null, 3)]
+        );
+
+    /// <summary>A ring leaving the drawer on a fiş, relieved from the average at a known cost.</summary>
+    private static VaultMovementDto DrawerRow() =>
+        new(
+            Id: 91,
+            OccurredAt: DateTimeOffset.UnixEpoch,
+            Asset: new ValuableRefDto(ValuableKind.ScrapGold, null, Karat.Karat14, null, "scrapgold:14"),
+            Quantity: -2.60m,
+            MovementType: VaultMovementType.SaleItemOut,
+            SourceKind: VaultSourceKind.SaleDocument,
+            SourceId: 418,
+            UnitPrice: 3_990m,
+            Amount: 10_374m,
+            ValuationCurrency: SettlementUnit.TRY,
+            Description: null,
+            ActorFullName: "Ayşe",
+            BalanceAfter: 7.40m,
+            CostBasisPureGold: 1.400m,
+            PureGoldValue: 1.482m,
+            RealizedProfitPureGold: -0.082m,
+            Link: new VaultMovementLinkDto(VaultMovementLinkTarget.SaleDocument, 418, "F-2026-000418")
+        );
+
     [Theory]
     [InlineData(AppRoles.StoreStaff, false)]
     [InlineData(AppRoles.StockOfficer, false)]
@@ -161,7 +246,7 @@ public class SaleConfidentialityTests
     [Fact]
     public void ASellerReadsNoProfitOffTheDocument()
     {
-        var dto = SaleConfidentiality.Redact(Fis(), showsProfit: false);
+        var dto = EarningsConfidentiality.Redact(Fis(), showsEarnings: false);
 
         Assert.Empty(dto.Profits);
         // Withheld is its own answer: neither "computed" nor "uncomputed".
@@ -176,7 +261,7 @@ public class SaleConfidentialityTests
     {
         // The totals are the obvious half. Every leg's has value left standing rebuilds the profit by
         // subtraction, and a fixed-cost cost rebuilds it against the line total.
-        var dto = SaleConfidentiality.Redact(Fis(), showsProfit: false);
+        var dto = EarningsConfidentiality.Redact(Fis(), showsEarnings: false);
 
         Assert.Equal(5, dto.Legs.Count);
         Assert.All(
@@ -196,7 +281,7 @@ public class SaleConfidentialityTests
     {
         // Redaction hides what the shop made, never what the sale was. A seller who lost these could
         // not hand over the fiş.
-        var dto = SaleConfidentiality.Redact(Fis(), showsProfit: false);
+        var dto = EarningsConfidentiality.Redact(Fis(), showsEarnings: false);
 
         Assert.Equal("F-2026-000418", dto.DocumentNo);
         Assert.Equal(SaleKind.Gold, dto.Kind);
@@ -218,7 +303,7 @@ public class SaleConfidentialityTests
     [Fact]
     public void TheListRowWithholdsWhatTheDocumentWithholds()
     {
-        var row = SaleConfidentiality.Redact(ListRow(), showsProfit: false);
+        var row = EarningsConfidentiality.Redact(ListRow(), showsEarnings: false);
 
         Assert.Empty(row.Profits);
         Assert.Null(row.IsProfitUncomputed);
@@ -232,22 +317,74 @@ public class SaleConfidentialityTests
     }
 
     [Fact]
+    public void TheDaySummary_KeepsItsCountsAndMoney_AndLosesEveryHas()
+    {
+        var day = Day();
+        var dto = EarningsConfidentiality.Redact(day, showsEarnings: false);
+
+        // Per row, per side and the net — each is a sum of the same FineValues.
+        Assert.Empty(dto.Goods.Sold.Fine);
+        Assert.Empty(dto.Goods.Bought.Fine);
+        Assert.Empty(dto.Goods.Net);
+        Assert.All(dto.Goods.Sold.Rows.Concat(dto.Goods.Bought.Rows), row => Assert.Null(row.Fine));
+
+        // What the counter rang up stays: the rows, their register, their count and their money.
+        Assert.Equal(
+            day.Goods.Sold.Rows.Select(r => (r.Kind, r.FineUnit, r.LineCount, r.Amount)),
+            dto.Goods.Sold.Rows.Select(r => (r.Kind, r.FineUnit, r.LineCount, r.Amount))
+        );
+        Assert.Equal(21_000m, dto.Goods.Sold.Amount);
+        Assert.Equal(10_000m, dto.Goods.Bought.Amount);
+        Assert.Same(day.Money, dto.Money);
+        Assert.Equal(3, dto.DocumentCount);
+    }
+
+    [Fact]
+    public void TheCustomerCard_KeepsWhatTheyPaid_AndLosesTheHasTheyBought()
+    {
+        var dto = EarningsConfidentiality.Redact(Card(), showsEarnings: false);
+
+        Assert.Empty(dto.HasBought);
+
+        Assert.Equal(15_000m, dto.TotalPurchases);
+        Assert.Equal(2, dto.DocumentCount);
+        Assert.Equal(5_000m, Assert.Single(dto.Balances).Balance);
+        Assert.Single(dto.UpcomingDates);
+    }
+
+    [Fact]
+    public void ADrawerRow_KeepsWhatItWasWorth_AndLosesWhatItCostAndMade()
+    {
+        var dto = EarningsConfidentiality.Redact(DrawerRow(), showsEarnings: false);
+
+        // Value minus cost is the gain, so the pair goes together and the value alone stays.
+        Assert.Null(dto.CostBasisPureGold);
+        Assert.Null(dto.RealizedProfitPureGold);
+        Assert.Equal(1.482m, dto.PureGoldValue);
+        Assert.Equal(10_374m, dto.Amount);
+        Assert.Equal(7.40m, dto.BalanceAfter);
+    }
+
+    [Fact]
     public void AnAdminKeepsEveryFigure()
     {
-        var dto = SaleConfidentiality.Redact(Fis(), showsProfit: true);
+        // Nothing is rebuilt on the way through: an admin's read is the very object that went in.
+        var fis = Fis();
+        var row = ListRow();
+        var day = Day();
+        var card = Card();
+        var movement = DrawerRow();
 
-        Assert.Equal(7_000m, dto.PureGoldRate);
-        Assert.Equal(PureGoldRateSource.Entered, dto.PureGoldRateSource);
-        Assert.False(dto.IsProfitUncomputed);
-        Assert.Equal(0.054m, Assert.Single(dto.Profits).Amount);
-        Assert.Equal(1.714m, dto.Legs.Single(l => l.Id == "item:1").FineValue);
-        Assert.Equal(100m, dto.Legs.Single(l => l.Id == "item:2").Profit);
+        Assert.Same(fis, EarningsConfidentiality.Redact(fis, showsEarnings: true));
+        Assert.Same(row, EarningsConfidentiality.Redact(row, showsEarnings: true));
+        Assert.Same(day, EarningsConfidentiality.Redact(day, showsEarnings: true));
+        Assert.Same(card, EarningsConfidentiality.Redact(card, showsEarnings: true));
+        Assert.Same(movement, EarningsConfidentiality.Redact(movement, showsEarnings: true));
 
-        var row = SaleConfidentiality.Redact(ListRow(), showsProfit: true);
-
-        Assert.Equal(0.054m, Assert.Single(row.Profits).Amount);
-        Assert.False(row.IsProfitUncomputed);
-        Assert.Equal(7_000m, row.PureGoldRate);
+        Assert.Equal(0.054m, Assert.Single(fis.Profits).Amount);
+        Assert.Equal(-0.232m, Assert.Single(day.Goods.Net).Amount);
+        Assert.Equal(2, card.HasBought.Count);
+        Assert.Equal(-0.082m, movement.RealizedProfitPureGold);
     }
 
     /// <summary>
@@ -260,9 +397,14 @@ public class SaleConfidentialityTests
     /// decides. Matching names like "Profit" or "Rate" let a figure through simply by being called
     /// something else.</para>
     ///
+    /// <para><b>Every shape the gate touches has a row</b>, the nested ones included — a goods row
+    /// inside a side inside a day — and <see cref="EveryRedactedShape_HasARowHere"/> fails when an
+    /// overload is added without one.</para>
+    ///
     /// <para>What stays readable is what the sale was — the document, the money, the metal that
-    /// crossed, the counter's own negotiating figures. What goes is what the shop made and the has each
-    /// leg was worth; see <see cref="SaleConfidentiality"/> for what that does and does not protect.</para>
+    /// crossed, the counter's own negotiating figures, a drawer row's value at the rate it moved. What
+    /// goes is what the shop made, what it paid, and the has its goods were valued at; see
+    /// <see cref="EarningsConfidentiality"/> for what that does and does not protect.</para>
     /// </remarks>
     public static TheoryData<Type, string[]> VisibleToSellers() =>
         new()
@@ -343,7 +485,77 @@ public class SaleConfidentialityTests
                     nameof(LegDto.Description),
                 ]
             },
+            {
+                typeof(SalesSummaryDto),
+                [
+                    nameof(SalesSummaryDto.From),
+                    nameof(SalesSummaryDto.To),
+                    nameof(SalesSummaryDto.Currency),
+                    nameof(SalesSummaryDto.DocumentCount),
+                    nameof(SalesSummaryDto.OtherCurrencyDocumentCount),
+                    // Money is money: taken, paid, per instrument and per account — all rung up.
+                    nameof(SalesSummaryDto.Money),
+                    // The goods travel; what they carry is the GoodsFlowDto row's question.
+                    nameof(SalesSummaryDto.Goods),
+                ]
+            },
+            {
+                typeof(GoodsFlowDto),
+                [nameof(GoodsFlowDto.Sold), nameof(GoodsFlowDto.Bought)]
+            },
+            {
+                typeof(GoodsSideDto),
+                [nameof(GoodsSideDto.Amount), nameof(GoodsSideDto.Rows)]
+            },
+            {
+                typeof(GoodsRowDto),
+                [
+                    nameof(GoodsRowDto.Kind),
+                    // The register is the fiş's kind, which the seller chose — it is what tells a gold
+                    // ring from a silver bracelet on the card.
+                    nameof(GoodsRowDto.FineUnit),
+                    nameof(GoodsRowDto.LineCount),
+                    nameof(GoodsRowDto.Amount),
+                ]
+            },
+            {
+                typeof(Customer360Dto),
+                [
+                    nameof(Customer360Dto.CustomerId),
+                    nameof(Customer360Dto.FullName),
+                    nameof(Customer360Dto.Currency),
+                    nameof(Customer360Dto.TotalPurchases),
+                    nameof(Customer360Dto.DocumentCount),
+                    nameof(Customer360Dto.LastPurchaseAt),
+                    nameof(Customer360Dto.Balances),
+                    nameof(Customer360Dto.UpcomingDates),
+                ]
+            },
+            {
+                typeof(VaultMovementDto),
+                [
+                    nameof(VaultMovementDto.Id),
+                    nameof(VaultMovementDto.OccurredAt),
+                    nameof(VaultMovementDto.Asset),
+                    nameof(VaultMovementDto.Quantity),
+                    nameof(VaultMovementDto.MovementType),
+                    nameof(VaultMovementDto.SourceKind),
+                    nameof(VaultMovementDto.SourceId),
+                    nameof(VaultMovementDto.UnitPrice),
+                    nameof(VaultMovementDto.Amount),
+                    nameof(VaultMovementDto.ValuationCurrency),
+                    nameof(VaultMovementDto.Description),
+                    nameof(VaultMovementDto.ActorFullName),
+                    nameof(VaultMovementDto.BalanceAfter),
+                    // The row's own amount at the rate it moved; alone it states no gain.
+                    nameof(VaultMovementDto.PureGoldValue),
+                    nameof(VaultMovementDto.Link),
+                ]
+            },
         };
+
+    /// <summary>The shapes the allow-list names, for the checks that need the set rather than a row.</summary>
+    private static readonly HashSet<Type> Governed = [.. VisibleToSellers().Select(row => (Type)row[0])];
 
     [Theory]
     [MemberData(nameof(VisibleToSellers))]
@@ -366,33 +578,101 @@ public class SaleConfidentialityTests
             var before = property.GetValue(original);
             var after = property.GetValue(redacted);
 
-            if (visible.Contains(property.Name))
+            if (!visible.Contains(property.Name))
             {
-                // Collections are compared by what they hold, not by reference.
-                if (before is IEnumerable sequence and not string)
+                Assert.False(Says(after), $"{type.Name}.{property.Name} reaches a seller");
+            }
+            else if (Governed.Contains(ShapeOf(property.PropertyType)))
+            {
+                // A shape with its own row travels, and what it may carry is that row's question —
+                // here it only has to arrive, and a list of them whole.
+                Assert.True(Says(after), $"{type.Name}.{property.Name} was dropped");
+                if (before is IEnumerable sequence)
                     Assert.Equal(sequence.Cast<object>().Count(), ((IEnumerable)after!).Cast<object>().Count());
-                else
-                    Assert.Equal(before, after);
+            }
+            else if (before is IEnumerable sequence and not string)
+            {
+                // Everything else a seller reads arrives untouched; records compare by value.
+                Assert.Equal(sequence.Cast<object>(), ((IEnumerable)after!).Cast<object>());
             }
             else
             {
-                Assert.False(Says(after), $"{type.Name}.{property.Name} reaches a seller");
+                Assert.Equal(before, after);
             }
         }
     }
 
+    [Theory]
+    [MemberData(nameof(VisibleToSellers))]
+    public void NoHasTotalAndNoProfitRow_IsReadableBySellers_WhateverCarriesIt(Type type, string[] visible)
+    {
+        // The two shapes that are nothing but an earnings figure. Wherever one is carried, the member
+        // carrying it is withheld whole — so adding one to a record and to its allow-list at once
+        // fails here rather than shipping.
+        Type[] earningsOnly = [typeof(FineTotalDto), typeof(ProfitAmountDto)];
+
+        var exposed = type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => visible.Contains(p.Name) && earningsOnly.Contains(ShapeOf(p.PropertyType)))
+            .Select(p => p.Name);
+
+        Assert.Empty(exposed);
+    }
+
+    [Fact]
+    public void EveryRedactedShape_HasARowHere()
+    {
+        // An overload added for a new read path is a new shape a seller reads; without a row above,
+        // nothing would say which of its members may reach them.
+        var redacted = typeof(EarningsConfidentiality)
+            .GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Where(m => m.Name == nameof(EarningsConfidentiality.Redact))
+            .Select(m => m.GetParameters()[0].ParameterType);
+
+        Assert.Empty(redacted.Except(Governed));
+    }
+
     /// <summary>The redaction a seller's read goes through, for whichever shape is asked.</summary>
+    /// <remarks>
+    /// A nested shape is only ever read inside its parent, so it is redacted the way it travels: a leg
+    /// inside a fiş, a goods row inside a side inside a day.
+    /// </remarks>
     private static object RedactedForASeller(object dto) =>
         dto switch
         {
-            SaleDocumentDto document => SaleConfidentiality.Redact(document, showsProfit: false),
-            SaleDocumentListItemDto row => SaleConfidentiality.Redact(row, showsProfit: false),
-            // A leg is only ever read inside its document, so it is redacted the way it travels.
-            LegDto leg => SaleConfidentiality
-                .Redact((SaleDocumentDto)Populated(typeof(SaleDocumentDto)) with { Legs = [leg] }, showsProfit: false)
+            SaleDocumentDto document => EarningsConfidentiality.Redact(document, showsEarnings: false),
+            SaleDocumentListItemDto row => EarningsConfidentiality.Redact(row, showsEarnings: false),
+            LegDto leg => EarningsConfidentiality
+                .Redact(Populated<SaleDocumentDto>() with { Legs = [leg] }, showsEarnings: false)
                 .Legs.Single(),
+            SalesSummaryDto summary => EarningsConfidentiality.Redact(summary, showsEarnings: false),
+            GoodsFlowDto goods => InADay(goods).Goods,
+            GoodsSideDto side => InADay(Populated<GoodsFlowDto>() with { Sold = side }).Goods.Sold,
+            GoodsRowDto row => InADay(
+                    Populated<GoodsFlowDto>() with
+                    {
+                        Sold = Populated<GoodsSideDto>() with { Rows = [row] },
+                    }
+                )
+                .Goods.Sold.Rows.Single(),
+            Customer360Dto card => EarningsConfidentiality.Redact(card, showsEarnings: false),
+            VaultMovementDto movement => EarningsConfidentiality.Redact(movement, showsEarnings: false),
             _ => throw new NotSupportedException(dto.GetType().Name),
         };
+
+    private static SalesSummaryDto InADay(GoodsFlowDto goods) =>
+        EarningsConfidentiality.Redact(Populated<SalesSummaryDto>() with { Goods = goods }, showsEarnings: false);
+
+    /// <summary>The record a member carries — itself, or what its list holds.</summary>
+    private static Type ShapeOf(Type type)
+    {
+        var target = Nullable.GetUnderlyingType(type) ?? type;
+
+        return target.IsGenericType && target.GetGenericTypeDefinition() == typeof(IReadOnlyList<>)
+            ? target.GetGenericArguments()[0]
+            : target;
+    }
+
+    private static T Populated<T>() => (T)Populated(typeof(T));
 
     /// <summary>
     /// An instance with every member set to something — through the widest constructor, recursively.
@@ -418,6 +698,8 @@ public class SaleConfidentialityTests
             return true;
         if (target == typeof(DateTimeOffset))
             return DateTimeOffset.UnixEpoch;
+        if (target == typeof(DateOnly))
+            return new DateOnly(2026, 9, 14);
         if (target.IsEnum)
             return Enum.GetValues(target).Cast<object>().Last();
 

@@ -9,7 +9,6 @@ using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
-using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
@@ -103,33 +102,16 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
         return fis;
     }
 
-    /// <summary>A StoreStaff on <see cref="Tenant"/>, assigned to the drawer the fişler were rung on.</summary>
-    private sealed class Seller(int userId) : ICurrentUser
-    {
-        public int? UserId => userId;
-        public string? UserName => "tezgah";
-        public string? Email => "tezgah@example.com";
-        public string? FirstName => "Tezgah";
-        public string? LastName => "Personeli";
-        public string? PhoneNumber => null;
-        public IEnumerable<string> Roles => [Domain.Common.Roles.StoreStaff];
-        public bool IsAuthenticated => true;
-        public bool IsTenantAdmin => false;
-        public bool IsSuperAdmin => false;
-        public bool IsStoreStaff => true;
-        public bool IsStockOfficer => false;
-        public int? StoreId => null;
-        public int? TenantId => Tenant;
-        public int? ImpersonatorId => null;
-    }
-
     /// <summary>Seeds the shop and both days, and returns the seller assigned to its drawer.</summary>
-    private async Task<Seller> SeedAsync()
+    private async Task<FakeCurrentUser> SeedAsync()
     {
         await using var db = fixture.CreateContext();
 
         await db.SaleDocuments.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
+        // A drawer's history holds it in place, and a neighbour on the container writes some.
+        await db.VaultBalances.ExecuteDeleteAsync();
+        await db.VaultMovements.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
         await db.Categories.ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
@@ -140,20 +122,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        var seller = await db.Users.FirstOrDefaultAsync(u => u.NormalizedUserName == "TEZGAH");
-        if (seller is null)
-        {
-            seller = new ApplicationUser
-            {
-                UserName = "tezgah",
-                NormalizedUserName = "TEZGAH",
-                Email = "tezgah@example.com",
-                NormalizedEmail = "TEZGAH@EXAMPLE.COM",
-                TenantId = Tenant,
-            };
-            db.Users.Add(seller);
-            await db.SaveChangesAsync();
-        }
+        var seller = await CounterSeller.EnsureAsync(db);
 
         var store = new Store { TenantId = Tenant, Name = "Avcılar" };
         var category = new Category { Code = "YZK", Name = "Yüzük" };
@@ -163,7 +132,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
 
         var vault = Vault.OpenDrawer("Kasa", store.Id);
         vault.TenantId = Tenant;
-        vault.AssignedUsers.Add(new VaultUser { UserId = seller.Id });
+        vault.AssignedUsers.Add(new VaultUser { UserId = seller.UserId!.Value });
         db.Vaults.Add(vault);
 
         Product Piece(string code, PricingMode mode, MetalType? metal) =>
@@ -245,7 +214,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
         );
         await db.SaveChangesAsync();
 
-        return new Seller(seller.Id);
+        return seller;
     }
 
     private async Task<SalesSummaryDto> SummaryAsync(DateOnly day, ICurrentUser reader)
@@ -313,11 +282,13 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
             summary.Goods.Sold.Rows.Select(r => (r.Kind, r.FineUnit, r.LineCount, r.Amount))
         );
 
+        // Withheld, not unknown: no register is listed at all, where an admin reads each one.
         Assert.All(summary.Goods.Sold.Rows, r => Assert.Null(r.Fine));
         Assert.All(summary.Goods.Bought.Rows, r => Assert.Null(r.Fine));
-        Assert.Equal([GoldHas(null), SilverHas(null)], summary.Goods.Sold.Fine);
-        Assert.Equal([GoldHas(null)], summary.Goods.Bought.Fine);
-        Assert.Equal([GoldHas(null), SilverHas(null)], summary.Goods.Net);
+        Assert.Empty(summary.Goods.Sold.Fine);
+        Assert.Empty(summary.Goods.Bought.Fine);
+        Assert.Empty(summary.Goods.Net);
+        Assert.NotEmpty(admin.Goods.Net);
     }
 
     [RequiresDockerFact]

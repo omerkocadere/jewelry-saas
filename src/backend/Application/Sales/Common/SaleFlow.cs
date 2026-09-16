@@ -7,8 +7,9 @@ namespace KuyumSmart.Application.Sales.Common;
 /// <param name="Kind">The line's valuable, or <c>null</c> for a barcoded product.</param>
 /// <param name="Metal">The has the lines' fişler count in; <c>null</c> on a fixed-cost fiş.</param>
 /// <param name="Fine">
-/// The lines' stored has, summed — or <c>null</c> when any of them has none, or the reader may not see
-/// it. The caller decides both; this record only carries the answer.
+/// The lines' stored has, summed — or <c>null</c> when any of them has none. The caller decides that;
+/// this record only carries the answer. Who may read it is decided after the fold, over the finished
+/// summary.
 /// </param>
 internal sealed record ItemLineGroup(ValuableKind? Kind, FineMetal? Metal, int LineCount, decimal Amount, decimal? Fine);
 

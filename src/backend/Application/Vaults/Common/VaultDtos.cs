@@ -119,7 +119,8 @@ public sealed record VaultAssetOptionDto(
 /// </param>
 /// <param name="RealizedProfitPureGold">
 /// What the movement earned — the gap between the two above, read in the direction of travel.
-/// <b>Withheld from a reader who may not see cost</b>, the same way every other margin figure is.
+/// <b>Withheld, with the cost basis, from a reader who may not see earnings</b> — see
+/// <c>EarningsConfidentiality</c>.
 /// </param>
 /// <param name="Link">
 /// Where this row's reader can go, or <c>null</c> when there is nowhere. A count adjustment and a

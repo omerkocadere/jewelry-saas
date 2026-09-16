@@ -1,4 +1,5 @@
-﻿using KuyumSmart.Application.CurrentAccounts.Common;
+﻿using KuyumSmart.Application.Confidentiality;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Domain.Customers;
@@ -76,7 +77,8 @@ internal sealed class GetCustomer360QueryHandler(
 
         // What left the shop to them, as goods: the fişler' own item lines, money handed back excluded,
         // per register. Metal they sold *to* the shop arrives as tenders — the opposite trade — and
-        // must not add to what they bought. A watch carries no has, so fixed-cost fişler are out.
+        // must not add to what they bought. A watch carries no has, so fixed-cost fişler are out. One
+        // unvalued line leaves its register unknown rather than partly summed.
         var goods = await context
             .SaleDocuments.AsNoTracking()
             .Where(d =>
@@ -101,7 +103,7 @@ internal sealed class GetCustomer360QueryHandler(
                 .OrderBy(g => g.Kind)
                 .Select(g => new FineTotalDto(
                     g.Kind.ToFineMetal()!.Value.ToSettlementUnit(),
-                    currentUser.CanSeeEarnings && g.Unvalued == 0 ? g.Fine ?? 0m : null
+                    g.Unvalued == 0 ? g.Fine ?? 0m : null
                 )),
         ];
 
@@ -120,17 +122,22 @@ internal sealed class GetCustomer360QueryHandler(
             .OrderBy(d => d.DaysUntil)
             .ToList();
 
+        // Built in full and then gated. The card is opened at the counter, mid-sale, and a piece's has
+        // gives away its işçilik — what a seller may read off it is EarningsConfidentiality's to say.
         return Result.Success(
-            new Customer360Dto(
-                customer.Id,
-                customer.FullName,
-                currency,
-                totalPurchases,
-                hasBought,
-                documentCount,
-                lastPurchaseAt,
-                customer.Balances,
-                upcoming
+            EarningsConfidentiality.Redact(
+                new Customer360Dto(
+                    customer.Id,
+                    customer.FullName,
+                    currency,
+                    totalPurchases,
+                    hasBought,
+                    documentCount,
+                    lastPurchaseAt,
+                    customer.Balances,
+                    upcoming
+                ),
+                currentUser.CanSeeEarnings
             )
         );
     }
