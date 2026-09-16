@@ -41,23 +41,19 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// <c>SaleTotals</c> counts as taken in.
     /// </summary>
     /// <remarks>
-    /// <para><b>What the customer handed over for the goods</b> — always
-    /// <see cref="UnitPrice"/> × <see cref="Quantity"/>, the figure the seller typed, on a card as
-    /// much as on cash. A commission moves <see cref="ChargedAmount"/> and <see cref="NetAmount"/>
-    /// around it; it never moves this.</para>
+    /// <para><b>The money that actually lands</b> — the net of <see cref="CardSettlement"/>, which is
+    /// <see cref="UnitPrice"/> × <see cref="Quantity"/> on everything but a <i>store</i>-borne card.
+    /// A fiş is settled by money the shop has, not by money it was promised: closed on the charge
+    /// instead, ₺500 of cash counted out against a ₺500 card slip read as square while the drawer was
+    /// nine lira short.</para>
     ///
-    /// <para><b>Not what the shop banked</b>, and that distinction is why there are three figures. A
-    /// shop bearing the fee on a 1.000 ring charges the customer 1.000 and receives 975: the customer
-    /// has paid in full and owes nothing, while the shop is 25 out of pocket. Settling the fiş at 975
-    /// said the opposite — it put 25 on the customer's cari as a debt they never incurred, and
-    /// refused the sale outright when there was no customer to put it on, which is the commonest card
-    /// sale a jeweller makes. It also made the two bearers indistinguishable in practice, because the
-    /// counter had to gross the charge up to close the fiş, which is precisely what "the customer
-    /// bears it" means.</para>
+    /// <para><b>So a store-borne card leaves the fiş open by the bank's cut.</b> A 1.000 ring on a 2,5%
+    /// card the shop bears lands 975, and the 25 stands on the fiş until the counter answers it the way
+    /// the trade does: the customer covers it in cash, it goes on their account, or the shop agrees a
+    /// price of 975 and absorbs it.</para>
     ///
-    /// <para>The customer-borne arm is the mirror and always worked this way: the terminal is given
-    /// more than the goods came to, and the excess is the fee the customer agreed to pay. It settles
-    /// the goods, not the fee.</para>
+    /// <para>The customer-borne arm is the mirror: the terminal is given more than the goods came to,
+    /// the excess is the fee the customer agreed to pay, and what lands is exactly what was typed.</para>
     /// </remarks>
     public decimal LineAmount { get; private set; }
 
@@ -115,8 +111,8 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// What the terminal was actually charged — the figure on the customer's card statement.
     /// </summary>
     /// <remarks>
-    /// <para>Equal to <see cref="LineAmount"/> on every tender but a <i>customer</i>-borne card, where
-    /// the terminal is given the fee on top of the goods. The bank's cut is always
+    /// <para>Equal to the goods figure the seller typed on every tender but a <i>customer</i>-borne
+    /// card, where the terminal is given the fee on top of the goods. The bank's cut is always
     /// <c>Charged − <see cref="NetAmount"/></c>; <see cref="CommissionBearer"/> says whose money it
     /// was.</para>
     ///
@@ -161,7 +157,7 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     ///
     /// <para><b>Stored rather than derived.</b> Recovering the goods figure afterwards means reading it
     /// out of <see cref="ChargedAmount"/> or <see cref="NetAmount"/> depending on
-    /// <see cref="CommissionBearer"/> — an identity that belongs to <c>SettleCard</c> and would go
+    /// <see cref="CommissionBearer"/> — an identity that belongs to <see cref="CardSettlement"/> and would go
     /// wrong silently the day that changes. The three money figures beside it are stored for the same
     /// reason.</para>
     /// </remarks>
@@ -216,7 +212,7 @@ public sealed class SaleDocumentTender : BaseEntity<int>
             throw new ArgumentException($"A {tenderKind} tender cannot be made of {asset.Kind}.", nameof(asset));
         }
 
-        var settled = SettleCard(pricing.Amount, card);
+        var settled = CardSettlement.Of(pricing.Amount, card);
 
         var tender = new SaleDocumentTender
         {
@@ -227,25 +223,12 @@ public sealed class SaleDocumentTender : BaseEntity<int>
             GoldCoinId = asset.GoldCoinId,
             Quantity = pricing.Quantity,
             UnitPrice = pricing.UnitPrice,
-            // What the bank will actually deposit. On a customer-borne card that is the figure the
-            // seller typed, because the terminal was given more to cover the cut; on a store-borne one
-            // it is less, and the fiş stands open by the difference.
-            //
-            // <b>A fiş is settled by money the shop has, not by money it was promised.</b> Closed on
-            // the charge instead, ₺500 of cash counted out against a ₺500 card slip read as square
-            // while the drawer was nine lira short — and on a fiş that hands over cash rather than a
-            // ring there is no margin for the difference to hide inside. The counter answers it the
-            // way the trade does: the customer covers the cut on the card, or hands it over in cash.
+            // What the bank will actually deposit — see LineAmount for why that, and not the charge,
+            // is what settles the fiş.
             LineAmount = settled.Net,
-            // What of this line actually reaches a holding of the shop's. Scaled by the same ratio as
-            // the standard value below, and for the same reason: the bank's cut is not money the shop
-            // received, so it must not appear in a balance — nor set the cost of the money that did
-            // arrive. Short-circuited when nothing was cut, so cash and metal keep their exact figure
-            // rather than a quotient of two equal numbers.
-            SettledQuantity =
-                settled.Net == pricing.Amount || pricing.Amount == 0m
-                    ? pricing.Quantity
-                    : Round(pricing.Quantity * settled.Net / pricing.Amount),
+            // What of this line actually reaches a holding of the shop's: the bank's cut is not money
+            // the shop received, so it must not appear in a balance.
+            SettledQuantity = settled.Landed(pricing.Quantity),
             PureGoldGrams = pureGoldGrams,
             RateUsed = rateUsed,
             Instalments = card?.Instalments,
@@ -262,13 +245,7 @@ public sealed class SaleDocumentTender : BaseEntity<int>
         // the deposit, the counter would be shown ₺9 more of "standart alış değeri" than the shop
         // actually received, and the price policy would judge the line against it. Scaled rather than
         // re-quoted, so a card drawn in another money keeps its own conversion.
-        // Guarded rather than scaled and discarded: the divisor is the figure the outer condition
-        // just refused to divide by, so computing the ratio up front would be the one arrangement of
-        // these three lines that throws.
-        tender.StandardAmount =
-            settled.Net != pricing.Amount && pricing.Amount != 0m && standardAmount is { } standard
-                ? Round(standard * settled.Net / pricing.Amount)
-                : standardAmount;
+        tender.StandardAmount = standardAmount is { } standard ? settled.Landed(standard) : null;
 
         // What actually reached the shop, valued in the fiş's own metal. Asked of SettledQuantity and
         // not of the quantity the seller typed: a store-borne card's commission never arrives, so it
@@ -277,57 +254,6 @@ public sealed class SaleDocumentTender : BaseEntity<int>
 
         return tender;
     }
-
-    /// <summary>
-    /// What the terminal is given and what the shop is left with, from the one figure the seller
-    /// typed.
-    /// </summary>
-    /// <remarks>
-    /// <para>One equation governs both arms — the bank always takes its cut of what it was given:</para>
-    /// <code>Net = Charged × (1 − rate)</code>
-    ///
-    /// <para><b>The bearer decides which side of the goods price the fee falls on</b>, not which end
-    /// the seller typed. The seller types the goods figure either way, and it is
-    /// <see cref="LineAmount"/> either way:</para>
-    /// <list type="bullet">
-    /// <item><b>Store</b> — the terminal is given the goods price and the shop receives less. The fee
-    /// is the shop's own cost, visible as <c>Charged − Net</c>.</item>
-    /// <item><b>Customer</b> — the terminal is given more, so the shop still receives the goods price.
-    /// The fee rides on top of what the customer agreed to pay.</item>
-    /// </list>
-    ///
-    /// <para>So the fiş closes on exactly what was typed, and the two options differ where they should
-    /// — on the customer's statement and in the shop's account — rather than in whether the sale can
-    /// be completed at all.</para>
-    ///
-    /// <para><b>Grossing up divides.</b> The bank takes its percentage of what the terminal was given,
-    /// so <c>goods × (1 + rate)</c> would leave the shop short by the commission on the commission —
-    /// 62 kuruş on a 1.000 TL sale at 2,5%, in the one case whose entire point is that the customer is
-    /// paying it. Division is the exact inverse, which is what makes the sentence true. The Angular
-    /// twin is <c>cardSettlement</c> in <c>sale-draft.ts</c>, pinned to the same figures on both sides
-    /// of the wire.</para>
-    ///
-    /// <para>A rate of 100% the customer bears has no answer — no charge is large enough — so it falls
-    /// through untouched rather than dividing by zero. Both validators refuse it before it arrives,
-    /// bounded by <see cref="SaleTenderCardTerms.CommissionRateCeiling"/>; this is the arithmetic
-    /// staying total regardless.</para>
-    /// </remarks>
-    private static (decimal Charged, decimal Net) SettleCard(decimal amount, SaleTenderCardTerms? card)
-    {
-        if (card?.CommissionRate is not { } rate || rate <= 0)
-            return (amount, amount);
-
-        var remaining = 1 - rate / 100m;
-
-        return card.Bearer switch
-        {
-            Sales.CommissionBearer.Customer when remaining > 0 => (Round(amount / remaining), amount),
-            Sales.CommissionBearer.Store => (amount, Round(amount * remaining)),
-            _ => (amount, amount),
-        };
-    }
-
-    private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }
 
 /// <summary>The card-specific part of a tender: how many months, whose commission, at what rate.</summary>
@@ -350,7 +276,7 @@ public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRat
     /// </summary>
     /// <remarks>
     /// <para>Exclusive because 100% has no answer on a customer-borne line: no charge is large enough
-    /// to leave the shop the line, so <c>SettleCard</c> falls through untouched rather than dividing by
+    /// to leave the shop the line, so <see cref="CardSettlement"/> falls through untouched rather than dividing by
     /// zero. Bounding it here is what makes that fall-through unreachable rather than merely handled.</para>
     ///
     /// <para>Here for the same reason as <see cref="MaxInstalments"/>, and with more cause: the sheet
@@ -358,4 +284,71 @@ public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRat
     /// storable by typing it — and the fiş's own docblock claimed a guard the fiş did not have.</para>
     /// </remarks>
     public const decimal CommissionRateCeiling = 100m;
+}
+
+/// <summary>
+/// What the terminal is given and what the shop is left with, from the goods figure the seller typed.
+/// </summary>
+/// <param name="Amount">The goods figure the seller typed — <see cref="LinePricing.Amount"/>.</param>
+/// <param name="Charged">What the terminal is given: the customer's card statement.</param>
+/// <param name="Net">What the bank deposits, and therefore what settles the fiş.</param>
+/// <remarks>
+/// <para>One equation governs both arms — the bank always takes its cut of what it was given:</para>
+/// <code>Net = Charged × (1 − rate)</code>
+///
+/// <para><b>The bearer decides which side of the goods price the fee falls on.</b> The seller types
+/// the goods figure either way:</para>
+/// <list type="bullet">
+/// <item><b>Store</b> — the terminal is given the goods price and the shop receives less. The fee is
+/// the shop's own cost, visible as <c>Charged − Net</c>, and the fiş stands open by it.</item>
+/// <item><b>Customer</b> — the terminal is given more, so the shop still receives the goods price.
+/// The fee rides on top of what the customer agreed to pay.</item>
+/// </list>
+///
+/// <para><b>Public and pure</b>, because "does this basket leave anything on account" has to be
+/// answered before the lines are built — the fiş's kind depends on it — and the answer is this
+/// arithmetic and nothing else. Asked of the same function twice, the two answers cannot differ.</para>
+///
+/// <para><b>Grossing up divides.</b> The bank takes its percentage of what the terminal was given, so
+/// <c>goods × (1 + rate)</c> would leave the shop short by the commission on the commission — 62 kuruş
+/// on a 1.000 TL sale at 2,5%, in the one case whose entire point is that the customer is paying it.
+/// Division is the exact inverse, which is what makes the sentence true. The Angular twin is
+/// <c>cardSettlement</c> in <c>sale-draft.ts</c>, pinned to the same figures on both sides of the
+/// wire.</para>
+///
+/// <para>A rate of 100% the customer bears has no answer — no charge is large enough — so it falls
+/// through untouched rather than dividing by zero. Both validators refuse it before it arrives,
+/// bounded by <see cref="SaleTenderCardTerms.CommissionRateCeiling"/>; this is the arithmetic staying
+/// total regardless.</para>
+/// </remarks>
+public readonly record struct CardSettlement(decimal Amount, decimal Charged, decimal Net)
+{
+    /// <summary>The settlement of <paramref name="amount"/> under <paramref name="card"/>'s terms.</summary>
+    /// <param name="card">Null for anything that is not a card, which lands exactly what was typed.</param>
+    public static CardSettlement Of(decimal amount, SaleTenderCardTerms? card)
+    {
+        if (card?.CommissionRate is not { } rate || rate <= 0)
+            return new(amount, amount, amount);
+
+        var remaining = 1 - rate / 100m;
+
+        return card.Bearer switch
+        {
+            CommissionBearer.Customer when remaining > 0 => new(amount, Round(amount / remaining), amount),
+            CommissionBearer.Store => new(amount, amount, Round(amount * remaining)),
+            _ => new(amount, amount, amount),
+        };
+    }
+
+    /// <summary>
+    /// A figure of the whole line — a quantity, a standard value — scaled to the part that lands.
+    /// </summary>
+    /// <remarks>
+    /// Short-circuited when nothing was cut, so cash and metal keep their exact figure rather than a
+    /// quotient of two equal numbers — and guarded against a zero line, whose ratio has no answer.
+    /// </remarks>
+    public decimal Landed(decimal figure) =>
+        Net == Amount || Amount == 0m ? figure : Round(figure * Net / Amount);
+
+    private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }

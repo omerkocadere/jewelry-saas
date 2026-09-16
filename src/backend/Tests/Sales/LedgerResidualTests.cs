@@ -2,6 +2,8 @@ using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
 
+using KuyumSmart.Tests.TestSupport;
+
 namespace KuyumSmart.Tests.Sales;
 
 /// <summary>
@@ -84,8 +86,6 @@ public class LedgerResidualTests
     [Fact]
     public void ASettledDocumentCannotCarryAResidual()
     {
-        var settled = new SaleTotals(ItemsTotal: 100_000m, TendersTotal: 100_000m, PureGoldOut: 0m, PureGoldIn: 0m);
-
         // A register recorded against nothing is the first thing to mislead a statement.
         Assert.Throws<InvalidOperationException>(() =>
             SaleDocument.Complete(
@@ -95,9 +95,8 @@ public class LedgerResidualTests
                 customerId: 4,
                 currency: DisplayCurrency.TRY,
                 kind: SaleKind.Gold,
-                totals: settled,
-                items: [],
-                tenders: [],
+                items: [FisLines.Given(100_000m)],
+                tenders: [FisLines.Taken(100_000m)],
                 residual: LedgerResidual.InMetal(SettlementUnit.PureGoldGram, 20_000m, 6_625.67m),
                 seal: new SaleSeal(null, null, null, CurrentAccountFineValue: 3.019m),
                 context: new SaleDocumentContext(DateTimeOffset.UnixEpoch, 7, "Test")
@@ -108,8 +107,6 @@ public class LedgerResidualTests
     [Fact]
     public void ADocumentRecordsTheRegisterItCarried()
     {
-        var totals = new SaleTotals(ItemsTotal: 100_000m, TendersTotal: 80_000m, PureGoldOut: 0m, PureGoldIn: 0m);
-
         var document = SaleDocument.Complete(
             "FIS-2026-00003",
             storeId: 1,
@@ -117,9 +114,8 @@ public class LedgerResidualTests
             customerId: 4,
             currency: DisplayCurrency.TRY,
             kind: SaleKind.Gold,
-            totals: totals,
-            items: [],
-            tenders: [],
+            items: [FisLines.Given(100_000m)],
+            tenders: [FisLines.Taken(80_000m)],
             residual: LedgerResidual.InMetal(SettlementUnit.PureGoldGram, 20_000m, 6_625.67m),
             seal: new SaleSeal(null, null, null, CurrentAccountFineValue: 3.019m),
             context: new SaleDocumentContext(DateTimeOffset.UnixEpoch, 7, "Test")

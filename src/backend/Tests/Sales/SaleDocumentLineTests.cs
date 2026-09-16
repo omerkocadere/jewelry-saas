@@ -2,6 +2,7 @@ using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.Sales;
 
@@ -15,21 +16,6 @@ namespace KuyumSmart.Tests.Sales;
 /// </remarks>
 public class SaleDocumentLineTests
 {
-    /// <summary>
-    /// A register that measures nothing in has — what these money-only pins need, since what a line is
-    /// worth in metal is <c>SaleProfitTests</c>' business.
-    /// </summary>
-    private static readonly FineSettlement NoHas = new(
-        null,
-        new ValuationBoard
-        {
-            GoldRates = new Dictionary<DisplayCurrency, FineRate>(),
-            SilverRates = new Dictionary<DisplayCurrency, FineRate>(),
-            ScrapPureFineness = new Dictionary<Karat, decimal>(),
-            CoinPureGold = new Dictionary<int, decimal>(),
-        }
-    );
-
     // ── Items ────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -117,7 +103,7 @@ public class SaleDocumentLineTests
             ValuableRef.ScrapGold(Karat.Karat22),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 34.55m, price: 868m),
             pureGoldGrams: 31.6478m,
-            settlement: NoHas,
+            settlement: FisLines.NoHas,
             rateUsed: 6627.34m
         );
 
@@ -140,7 +126,7 @@ public class SaleDocumentLineTests
                 ValuableRef.ScrapGold(Karat.Karat22),
                 LinePricing.Of(PriceBasis.PerUnit, 1m, 1m),
                 0m,
-                NoHas
+                FisLines.NoHas
             )
         );
     }
@@ -157,7 +143,7 @@ public class SaleDocumentLineTests
             ValuableRef.Cash(SettlementUnit.TRY),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 25_000m, price: 1m),
             pureGoldGrams: 0m,
-            settlement: NoHas,
+            settlement: FisLines.NoHas,
             card: new SaleTenderCardTerms(Instalments: 3, CommissionRate: 2.4m, Bearer: CommissionBearer.Store)
         );
 
@@ -177,7 +163,7 @@ public class SaleDocumentLineTests
             ValuableRef.Cash(SettlementUnit.TRY),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 25_000m, price: 1m),
             pureGoldGrams: 0m,
-            settlement: NoHas,
+            settlement: FisLines.NoHas,
             card: new SaleTenderCardTerms(3, 2.4m, CommissionBearer.Customer)
         );
 
@@ -193,7 +179,7 @@ public class SaleDocumentLineTests
             ValuableRef.Cash(SettlementUnit.USD),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 1_000m, price: 41m),
             pureGoldGrams: 0m,
-            settlement: NoHas,
+            settlement: FisLines.NoHas,
             rateUsed: 45.71m
         );
 
@@ -211,7 +197,7 @@ public class SaleDocumentLineTests
             ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
             LinePricing.Of(PriceBasis.PerUnit, quantity: amount, price: 1m),
             pureGoldGrams: 0m,
-            settlement: NoHas,
+            settlement: FisLines.NoHas,
             card: new SaleTenderCardTerms(1, rate, bearer),
             bankAccountId: 7
         );
@@ -334,7 +320,7 @@ public class SaleDocumentLineTests
             ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 772m, price: 1m),
             pureGoldGrams: 0m,
-            settlement: NoHas
+            settlement: FisLines.NoHas
         );
 
         Assert.Equal(772m, cash.LineAmount);

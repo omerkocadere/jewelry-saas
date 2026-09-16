@@ -35,7 +35,12 @@ public sealed record SaleItemInput(
     internal ValuableRef? Asset => Kind is { } kind ? ValuableRef.From(kind, Currency, Purity, GoldCoinId) : null;
 
     /// <summary>The line's three money figures, resolved once from the one the seller entered.</summary>
-    internal LinePricing Pricing => LinePricing.Of(Basis, Quantity, Price);
+    /// <remarks>
+    /// A product is one physical piece whatever quantity and basis the client sent, so its line is the
+    /// price itself — the same resolution <c>SaleDocumentItem.ForProduct</c> makes.
+    /// </remarks>
+    internal LinePricing Pricing =>
+        ProductId is null ? LinePricing.Of(Basis, Quantity, Price) : LinePricing.ForOnePiece(Price);
 }
 
 /// <summary>
@@ -75,6 +80,9 @@ public sealed record SaleTenderInput(
 
     /// <summary>The line's three money figures, resolved once from the one the seller entered.</summary>
     internal LinePricing Pricing => LinePricing.Of(Basis, Quantity, Price);
+
+    /// <summary>What the terminal is given and what lands — the figure this line settles the fiş by.</summary>
+    internal CardSettlement Settlement => CardSettlement.Of(Pricing.Amount, CardTerms);
 
     /// <summary>
     /// The card half of this tender, or <c>null</c> when it is not a card.

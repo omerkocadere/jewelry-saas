@@ -286,9 +286,8 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
             customerId: null,
             DisplayCurrency.TRY,
             SaleKind.Gold,
-            new SaleTotals(42_000m, 42_000m, 4.626m, 0m),
             [SaleDocumentItem.ForProduct(product, 42_000m, 4.626m, LegValuation.Unvalued)],
-            [],
+            [FisLines.Taken(42_000m)],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(null, null, null, CurrentAccountFineValue: 0m),
             new SaleDocumentContext(Now, null, "Test User")

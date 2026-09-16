@@ -84,7 +84,6 @@ public class MetalRoundTripTests
             customerId: null,
             DisplayCurrency.TRY,
             SaleKind.Gold,
-            new SaleTotals(Paid, Paid, 0m, scrap.PureGoldGrams),
             [payout],
             [scrap],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),

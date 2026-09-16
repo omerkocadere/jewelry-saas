@@ -167,12 +167,6 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             customerId: null,
             DisplayCurrency.TRY,
             kind,
-            new SaleTotals(
-                items.Sum(i => i.LineTotal),
-                tenders.Sum(t => t.LineAmount),
-                items.Sum(i => i.PureGoldGrams),
-                tenders.Sum(t => t.PureGoldGrams)
-            ),
             items,
             tenders,
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),

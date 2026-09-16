@@ -148,20 +148,21 @@ public static class FineValuation
     /// <para><b>A debt already carried in grams is already the answer.</b> It was converted once, at
     /// the rate the two of them agreed, and re-deriving it here would restate what they settled on.</para>
     ///
-    /// <para><b>Nothing left is worth nothing, in any register and at any rate.</b> A fiş that settled
-    /// carries a zero residual in its own money; asked of the board, that zero would come back
-    /// unvalued whenever the feed is quiet, and a barter — hurda in, a çeyrek out, not a lira on it —
-    /// would lose its profit figure over a rate nothing on it needs.</para>
+    /// <para><b>Nothing left is worth nothing, in any register and at any rate</b> — checked first, so
+    /// it holds for a zero in any unit. A fiş that settled carries a zero residual in its own money;
+    /// asked of the board, that zero would come back unvalued whenever the feed is quiet, and a barter
+    /// — hurda in, a çeyrek out, not a lira on it — would lose its profit figure over a rate nothing on
+    /// it needs.</para>
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    /// The debt is carried in the other metal's grams — a gold fiş leaving a has gümüş balance. The
-    /// classifier refuses such a document before it is written.
+    /// A debt that is not zero is carried in the other metal's grams — a gold fiş leaving a has gümüş
+    /// balance. The classifier refuses such a document before it is written.
     /// </exception>
     public static LegValuation OfResidual(SettlementUnit unit, decimal amount, FineMetal metal, ValuationBoard board) =>
         unit switch
         {
+            _ when amount == 0m => new LegValuation(0m),
             _ when unit == metal.ToSettlementUnit() => new LegValuation(ValuationMath.RoundFineGrams(amount)),
-            _ when amount == 0m && !unit.IsMetal() => new LegValuation(0m),
             _ when unit.IsMetal() => throw new InvalidOperationException(
                 $"A {metal} fiş cannot carry a residual in {unit}."
             ),

@@ -205,21 +205,21 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     private SaleDocument() { }
 
     /// <summary>
-    /// Closes the fiş: attaches its legs, and folds what it earned out of them.
+    /// Closes the fiş: attaches its legs, and folds its totals and what it earned out of them.
     /// </summary>
     /// <param name="kind">
-    /// What <c>SaleKinds.Of</c> made of the whole basket — every item, every tender and the register
-    /// the residual is carried in. Decided by the caller because it takes the products' pricing modes,
-    /// which only the handler has loaded.
+    /// What <c>SaleKinds.Of</c> made of the whole basket — every item, every tender and, when anything
+    /// is left on account, the register it is carried in. Decided by the caller because it takes the
+    /// products' pricing modes, which only the handler has loaded.
     /// </param>
     /// <param name="items">What left the shop. Each carries its own has value, or its own money profit.</param>
     /// <param name="tenders">What arrived. Each carries the has of what actually landed.</param>
     /// <param name="seal">The day's rates, and what the residual came to in has.</param>
     /// <remarks>
-    /// <b>The profit is folded here and nowhere else.</b> It is the difference between two sides of
-    /// this document, so the only place that can compute it without being handed a figure to trust is
-    /// the document itself, holding both sides. A caller free to pass a profit in is a caller free to
-    /// pass one its own lines contradict.
+    /// <b>The totals and the profit are folded here, from the lines this method attaches.</b> Both are
+    /// facts about those lines, so the only place that can state them without being handed a figure to
+    /// trust is the document itself, holding both sides. A caller free to pass either in is a caller
+    /// free to pass one its own lines contradict — see <see cref="SaleTotals.Of"/>.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// The document does not settle and names no customer. Veresiye with nobody's name on it is a
@@ -233,7 +233,6 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         int? customerId,
         DisplayCurrency currency,
         SaleKind kind,
-        SaleTotals totals,
         IReadOnlyCollection<SaleDocumentItem> items,
         IReadOnlyCollection<SaleDocumentTender> tenders,
         LedgerResidual residual,
@@ -245,6 +244,8 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         ArgumentException.ThrowIfNullOrWhiteSpace(documentNo);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(storeId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(vaultId);
+
+        var totals = SaleTotals.Of(items, tenders);
 
         if (!totals.IsSettled && customerId is null)
         {

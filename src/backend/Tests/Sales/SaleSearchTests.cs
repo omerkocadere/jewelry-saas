@@ -53,9 +53,8 @@ public class SaleSearchTests(SqlServerFixture fixture)
             customerId,
             DisplayCurrency.TRY,
             SaleKind.Gold,
-            new SaleTotals(42_000m, 42_000m, 4.626m, 0m),
-            [],
-            [],
+            [FisLines.Given(42_000m)],
+            [FisLines.Taken(42_000m)],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(7_000m, PureGoldRateSource.Feed, null, CurrentAccountFineValue: 0m),
             new SaleDocumentContext(Now, null, "Omer Kocadere")

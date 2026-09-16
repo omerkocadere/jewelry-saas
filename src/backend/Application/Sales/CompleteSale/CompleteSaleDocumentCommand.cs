@@ -88,6 +88,18 @@ public sealed record CompleteSaleDocumentCommand(
     // documents themselves — a fiş list is a live thing a seller refreshes while working.
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
         [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport, CacheTags.VaultPosition];
+
+    /// <summary>Whether these lines leave anything on the customer's account.</summary>
+    /// <remarks>
+    /// <para>Answered from the request, before any line is built, because the fiş's kind depends on
+    /// it — a register named for a debt that does not exist constrains nothing. It is the same
+    /// arithmetic the built lines are folded by (<see cref="SaleItemInput.Pricing"/>,
+    /// <see cref="CardSettlement"/>), so it cannot disagree with <c>SaleTotals.Of</c> later on.</para>
+    ///
+    /// <para>Internal, so it never reaches the wire or the OpenAPI document.</para>
+    /// </remarks>
+    internal bool LeavesResidual =>
+        Items.Sum(item => item.Pricing.Amount) != Tenders.Sum(tender => tender.Settlement.Net);
 }
 
 internal sealed class CompleteSaleDocumentCommandHandler(
@@ -230,7 +242,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // two readings. Whatever the counter typed was declared before the transaction opened — see
         // Handle — because building a board closes PureGoldRates.Declare for every currency.
         //
-        // A missing rate is not fatal here, unlike in ResolveResidualAsync. A residual has to be sized
+        // A missing rate is not fatal here, unlike in ResolveResidual. A residual has to be sized
         // in something and guessing would invent a debt; a profit figure can simply be absent, and
         // refusing the sale would close the counter over a feed outage. What is fatal is something
         // entering the drawer with no cost behind it, and VaultPosting is what refuses it.
@@ -286,12 +298,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (policy.IsFailure)
             return Result.Failure<SaleWriteResult>(policy.Error);
 
-        var totals = new SaleTotals(
-            ItemsTotal: items.Sum(i => i.LineTotal),
-            TendersTotal: tenders.Sum(t => t.LineAmount),
-            PureGoldOut: items.Sum(i => i.PureGoldGrams),
-            PureGoldIn: tenders.Sum(t => t.PureGoldGrams)
-        );
+        // The same fold SaleDocument.Complete applies to these same lines, asked here because the
+        // customer and the residual have to be settled before the document exists.
+        var totals = SaleTotals.Of(items, tenders);
 
         if (!totals.IsSettled && request.CustomerId is null)
             return Result.Failure<SaleWriteResult>(SaleErrors.CustomerRequiredForCredit);
@@ -330,7 +339,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             request.CustomerId,
             request.Currency,
             kind,
-            totals,
             items,
             tenders,
             residual,
@@ -372,10 +380,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 }
             );
 
-            // Market, even though this line has a standard value of its own: a cost basis is something
-            // a valuable acquires on the way IN. What leaves realises against the average the drawer
-            // already holds, and letting a sale price set a basis would have it earn its own margin
-            // twice — once as item profit on the fiş, once again as position profit in the drawer.
+            // Market: a cost basis is something a valuable acquires on the way IN, and what leaves is
+            // relieved at the average the drawer already holds. The drawer's own ledger concern; the
+            // fiş's profit is already folded on the document.
             var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
             if (posted.IsFailure)
                 return Result.Failure<SaleWriteResult>(posted.Error);
@@ -638,8 +645,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// residual forgotten, and its lira would be valued at the gold rate. So the pieces, the drawer
     /// valuables, the tenders and the residual's register are all fed, here, in one expression.</para>
     ///
-    /// <para>An absent unit is the document's own money, which constrains nothing — the same default
-    /// <see cref="ResolveResidual"/> applies.</para>
+    /// <para><b>The residual's register counts only when there is a residual.</b> A fully paid fiş
+    /// leaves nothing to carry, so whatever unit the request names describes no debt — the POS keeps
+    /// the seller's last toggle, and a paid-up silver fiş once tapped to "gram altın" must not be
+    /// refused as mixed. <see cref="ResolveResidual"/> ignores the unit on a settled fiş for the same
+    /// reason. An absent unit is the document's own money, which constrains nothing.</para>
     /// </remarks>
     internal static Result<SaleKind> Classify(
         CompleteSaleDocumentCommand request,
@@ -656,7 +666,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                     }
                 ),
                 .. request.Tenders.Select(tender => SaleKinds.OfTender(tender.TenderKind)),
-                SaleKinds.OfResidualUnit(request.CurrentAccountUnit ?? request.Currency.ToSettlementUnit()),
+                request.LeavesResidual
+                    ? SaleKinds.OfResidualUnit(request.CurrentAccountUnit ?? request.Currency.ToSettlementUnit())
+                    : null,
             ]
         );
 
@@ -1013,16 +1025,16 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// What the shop's own rules say this line is worth, and the market figure behind it.
     /// </summary>
     /// <remarks>
-    /// <para><b>One call, two answers, and both were already being computed.</b> This used to keep only
-    /// <c>RateUsed</c> and throw <c>Amount</c> away — the very figure the counter reads as "bu hurdanın
-    /// standart alış değeri 10.374 ₺", and the one the gain on taking it is measured from. Nothing here
-    /// costs a query it did not cost before.</para>
+    /// <para><b>One call, two answers.</b> <c>Amount</c> is the figure the counter reads as "bu
+    /// hurdanın standart alış değeri 10.374 ₺" and the one the price policy holds the agreed price to;
+    /// <c>RateUsed</c> is the market quote behind it. Neither is a term of the fiş's profit, which is
+    /// measured in has.</para>
     ///
     /// <para>Asked server-side rather than accepted from the client: a client-supplied figure is a
-    /// record of what the shop was told it was quoted, and this one decides what the shop books as
-    /// profit. A failure is swallowed to <c>null</c> — the price was negotiated and the fiş is valid
-    /// without a quote, so a rate feed being down must not stop a sale. It only leaves the line
-    /// uncosted, which the document then says out loud.</para>
+    /// record of what the shop was told it was quoted, and this one decides what the seller may agree
+    /// to. A failure is swallowed to <c>null</c> — the price was negotiated and the fiş is valid
+    /// without a quote, so a rate feed being down must not stop a sale. The line then simply carries no
+    /// standard for the policy to judge it against.</para>
     /// </remarks>
     private async Task<(decimal? RateUsed, decimal? Amount)> StandardValueAsync(
         ValuableRef asset,

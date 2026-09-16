@@ -125,12 +125,7 @@ public class SaleProfitTests
         DisplayCurrency currency = DisplayCurrency.TRY
     )
     {
-        var totals = new SaleTotals(
-            items.Sum(i => i.LineTotal),
-            tenders.Sum(t => t.LineAmount),
-            items.Sum(i => i.PureGoldGrams),
-            tenders.Sum(t => t.PureGoldGrams)
-        );
+        var totals = SaleTotals.Of(items, tenders);
 
         var left = residual ?? LedgerResidual.InMoney(currency.ToSettlementUnit(), totals.CurrentAccountAmount);
 
@@ -141,7 +136,6 @@ public class SaleProfitTests
             customerId: totals.IsSettled ? null : 5,
             currency: currency,
             kind: kind,
-            totals: totals,
             items: items,
             tenders: tenders,
             residual: left,
@@ -603,7 +597,6 @@ public class SaleProfitTests
             customerId: 5,
             DisplayCurrency.TRY,
             SaleKind.Gold,
-            new SaleTotals(12_000m, 0m, 1.170m, 0m),
             [ring],
             [],
             LedgerResidual.InMoney(SettlementUnit.TRY, 12_000m),
@@ -656,6 +649,50 @@ public class SaleProfitTests
         var kind = Classify(Fis([], [CashIn(3_000m)], SettlementUnit.PureSilverGram));
 
         Assert.Equal(SaleKind.Silver, kind.Value);
+    }
+
+    [Fact]
+    public void APaidUpSilverFis_IgnoresAGramToggleLeftOverFromTheLastSale()
+    {
+        // A ₺1.000 bracelet paid ₺1.000 in cash, with the POS still set to "has altın" from the fiş
+        // before. Nothing is left on account, so the toggle names no debt and constrains nothing.
+        var kind = Classify(Fis([ShelfItem(4)], [CashIn(1_000m)], SettlementUnit.PureGoldGram));
+
+        Assert.Equal(SaleKind.Silver, kind.Value);
+    }
+
+    [Fact]
+    public void APaidUpFis_IsJudgedOnWhatLands_NotOnWhatWasTyped()
+    {
+        // ₺1.000 typed on a 2,5% card the shop bears lands ₺975 — exactly the bracelet's agreed price,
+        // so this fiş settles and the stale gram toggle is ignored like any other.
+        var card = new SaleTenderInput(
+            TenderKind.CreditCard,
+            SettlementUnit.TRY,
+            null,
+            null,
+            1_000m,
+            PriceBasis.PerUnit,
+            1m,
+            new SaleTenderCardInput(1, 2.5m, CommissionBearer.Store),
+            9,
+            null
+        );
+        var bracelet = new SaleItemInput(4, null, null, null, null, 1m, PriceBasis.PerUnit, 975m, null);
+
+        var kind = Classify(Fis([bracelet], [card], SettlementUnit.PureGoldGram));
+
+        Assert.Equal(SaleKind.Silver, kind.Value);
+    }
+
+    [Fact]
+    public void TheSameSilverFis_LeavingAHasAltinDebt_IsRefused()
+    {
+        // ₺500 of the ₺1.000 left on account in has altın: now the register names a real debt, in the
+        // wrong metal.
+        var kind = Classify(Fis([ShelfItem(4)], [CashIn(500m)], SettlementUnit.PureGoldGram));
+
+        Assert.Equal(SaleErrors.MixedKinds, kind.Error);
     }
 
     [Fact]

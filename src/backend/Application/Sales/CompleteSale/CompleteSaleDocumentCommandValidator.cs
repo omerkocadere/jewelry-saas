@@ -14,9 +14,8 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
         RuleFor(x => x.Currency).IsInEnum().WithName(localizer["PropertyName.Currency"]);
 
         // Undefined past this, IsMetal() reads any out-of-range value as metal (it is
-        // `unit >= SettlementUnit.PureGoldGram`), and ResolveResidualAsync would hand it straight to
-        // GetMetalGramRateAsync — which now throws for a code it cannot map, rather than the silent
-        // "priced as gold" a cast-in value used to fall through to.
+        // `unit >= SettlementUnit.PureGoldGram`), and ResolveResidual would size the debt as grams of
+        // a metal the value does not name — silently, at the gold rate.
         RuleFor(x => x.CurrentAccountUnit).IsInEnum().WithName(localizer["PropertyName.Unit"]);
 
         RuleFor(x => x.Notes).MaximumLength(1000).WithName(localizer["PropertyName.Notes"]);

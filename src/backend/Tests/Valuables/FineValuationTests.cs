@@ -213,6 +213,9 @@ public class FineValuationTests
         var value = FineValuation.OfResidual(SettlementUnit.TRY, 0m, FineMetal.Gold, Board(gold: false));
 
         Assert.Equal(0m, value.Fine);
+
+        // In any register: a zero in the other metal's grams names no debt to refuse.
+        Assert.Equal(0m, FineValuation.OfResidual(SettlementUnit.PureSilverGram, 0m, FineMetal.Gold, Board()).Fine);
     }
 
     [Fact]

@@ -23,6 +23,31 @@ namespace KuyumSmart.Domain.Sales;
 /// </remarks>
 public readonly record struct SaleTotals(decimal ItemsTotal, decimal TendersTotal, decimal PureGoldOut, decimal PureGoldIn)
 {
+    /// <summary>What a fiş's own lines add up to.</summary>
+    /// <remarks>
+    /// <b>The one derivation.</b> <c>SaleDocument.Complete</c> folds its totals through this, and a
+    /// handler that needs them before the document exists — to ask for a customer, to size a residual
+    /// — asks the same function of the same lines, so the two cannot disagree.
+    /// </remarks>
+    public static SaleTotals Of(IEnumerable<SaleDocumentItem> items, IEnumerable<SaleDocumentTender> tenders)
+    {
+        decimal itemsTotal = 0m, tendersTotal = 0m, pureGoldOut = 0m, pureGoldIn = 0m;
+
+        foreach (var item in items)
+        {
+            itemsTotal += item.LineTotal;
+            pureGoldOut += item.PureGoldGrams;
+        }
+
+        foreach (var tender in tenders)
+        {
+            tendersTotal += tender.LineAmount;
+            pureGoldIn += tender.PureGoldGrams;
+        }
+
+        return new SaleTotals(itemsTotal, tendersTotal, pureGoldOut, pureGoldIn);
+    }
+
     /// <summary>
     /// What is left on the current account. Positive: the customer owes (veresiye). Negative: the
     /// shop owes.
