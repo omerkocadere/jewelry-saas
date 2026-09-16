@@ -12,7 +12,12 @@ import { Injectable, inject } from '@angular/core';
 
 import type { Observable } from 'rxjs';
 
-import type { SaveValuationSettingsCommand, ValuationSettingsDto } from '../models';
+import type {
+  CoinRateDto,
+  SaveCoinRatesCommand,
+  SaveValuationSettingsCommand,
+  ValuationSettingsDto,
+} from '../models';
 
 import type { HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
 
@@ -56,7 +61,7 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class ValuationSettingsService {
   private readonly http = inject(HttpClient);
   /**
-   * @summary The shop's scrap milyem and coin premiums, complete with defaults
+   * @summary The shop's scrap milyem, complete with defaults
    */
   getValuationSettings<TData = ValuationSettingsDto>(
     options?: HttpClientBodyOptions,
@@ -90,7 +95,7 @@ export class ValuationSettingsService {
     });
   }
   /**
-   * @summary Replace the whole rate sheet
+   * @summary Replace the whole scrap rate sheet
    */
   saveValuationSettings<TData = void>(
     saveValuationSettingsCommand: SaveValuationSettingsCommand,
@@ -123,6 +128,76 @@ export class ValuationSettingsService {
     }
 
     return this.http.put<TData>(`/api/ValuationSettings`, saveValuationSettingsCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * @summary The shop's sarrafiye has multipliers, complete with catalog defaults
+   */
+  getCoinRates<TData = CoinRateDto[]>(options?: HttpClientBodyOptions): Observable<TData>;
+  getCoinRates<TData = CoinRateDto[]>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getCoinRates<TData = CoinRateDto[]>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getCoinRates<TData = CoinRateDto[]>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/ValuationSettings/coin-rates`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/ValuationSettings/coin-rates`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/ValuationSettings/coin-rates`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * @summary Replace the whole sarrafiye sheet
+   */
+  saveCoinRates<TData = void>(
+    saveCoinRatesCommand: SaveCoinRatesCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  saveCoinRates<TData = void>(
+    saveCoinRatesCommand: SaveCoinRatesCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  saveCoinRates<TData = void>(
+    saveCoinRatesCommand: SaveCoinRatesCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  saveCoinRates<TData = void>(
+    saveCoinRatesCommand: SaveCoinRatesCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(`/api/ValuationSettings/coin-rates`, saveCoinRatesCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(`/api/ValuationSettings/coin-rates`, saveCoinRatesCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.put<TData>(`/api/ValuationSettings/coin-rates`, saveCoinRatesCommand, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

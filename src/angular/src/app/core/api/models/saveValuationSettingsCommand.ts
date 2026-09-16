@@ -5,10 +5,8 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { CoinMarginDto } from './coinMarginDto';
 import type { ScrapRateDto } from './scrapRateDto';
 
 export interface SaveValuationSettingsCommand {
   scrapRates: ScrapRateDto[];
-  coinMargins: CoinMarginDto[];
 }

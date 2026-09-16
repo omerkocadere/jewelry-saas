@@ -7,7 +7,7 @@
     <ng-template #actions>
       <app-guide-drawer
         key="valuationSettings.guide"
-        [sections]="['buyFineness', 'sellFineness', 'premium', 'suggestion']"
+        [sections]="['buyFineness', 'sellFineness', 'suggestion']"
       />
       <button
         pButton
@@ -101,77 +101,6 @@
                 />
               </div>
             </div>
-          </div>
-        }
-      </div>
-    </p-card>
-
-    <!-- ── Coins ─────────────────────────────────────────────────────────── -->
-    <p-card>
-      <div class="flex flex-col gap-3">
-        <header>
-          <h2 class="text-lg font-semibold">{{ t('valuationSettings.coinMargins') }}</h2>
-          <p class="text-muted-color text-sm">{{ t('valuationSettings.coinHint') }}</p>
-        </header>
-
-        @for (coin of quotedCoins(); track coin.goldCoinId) {
-          <div class="border-surface flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
-            <div class="flex items-baseline justify-between gap-2">
-              <span class="font-medium">{{ coinName(coin.code) }}</span>
-              <span class="text-muted-color text-sm tabular-nums">
-                {{ coin.gramWeight }} {{ t('valuable.grams') }}
-              </span>
-            </div>
-
-            <!-- Both non-negative and both widen the spread: which column it is carries the
-                 direction, so a minus sign here would be a second and contradictory answer. -->
-            <div class="grid grid-cols-2 gap-2">
-              <div class="flex flex-col gap-1">
-                <label [for]="'coin-buy-' + coin.goldCoinId" class="text-muted-color text-xs">
-                  {{ t('valuationSettings.buyMargin') }}
-                </label>
-                <p-inputnumber
-                  [inputId]="'coin-buy-' + coin.goldCoinId"
-                  [(ngModel)]="coin.buyMarginPercent"
-                  suffix="%"
-                  [minFractionDigits]="2"
-                  [maxFractionDigits]="2"
-                  [min]="0"
-                  [max]="100"
-                  [locale]="locale"
-                  fluid
-                />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label [for]="'coin-sell-' + coin.goldCoinId" class="text-muted-color text-xs">
-                  {{ t('valuationSettings.sellMargin') }}
-                </label>
-                <p-inputnumber
-                  [inputId]="'coin-sell-' + coin.goldCoinId"
-                  [(ngModel)]="coin.sellMarginPercent"
-                  suffix="%"
-                  [minFractionDigits]="2"
-                  [maxFractionDigits]="2"
-                  [min]="0"
-                  [max]="100"
-                  [locale]="locale"
-                  fluid
-                />
-              </div>
-            </div>
-          </div>
-        }
-
-        <!-- No inputs for these, on purpose: a percentage needs a quote to widen, and nobody quotes
-             them. Two live-looking fields would take a number the counter can never use. -->
-        @if (unquotedCoins().length) {
-          <div class="border-surface flex flex-col gap-2 border-t pt-3">
-            <p class="text-muted-color text-sm">{{ t('valuationSettings.unquotedHint') }}</p>
-            <ul class="flex flex-wrap gap-x-4 gap-y-1">
-              @for (coin of unquotedCoins(); track coin.goldCoinId) {
-                <li class="text-sm font-medium">{{ coinName(coin.code) }}</li>
-              }
-            </ul>
           </div>
         }
       </div>

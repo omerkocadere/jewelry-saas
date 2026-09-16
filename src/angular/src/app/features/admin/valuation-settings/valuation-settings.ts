@@ -1,7 +1,7 @@
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import type { CoinMarginDto, Karat, ScrapRateDto } from '@core/api/models';
+import type { Karat, ScrapRateDto } from '@core/api/models';
 import { ValuationSettingsService } from '@core/api/valuation-settings/valuation-settings.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
@@ -17,18 +17,15 @@ import { Skeleton } from 'primeng/skeleton';
 import { lastValueFrom } from 'rxjs';
 
 /**
- * The shop's margin on metal: the milyem it buys and sells scrap at, and how far outside the market
- * quote it trades each coin.
+ * The shop's margin on metal: the milyem it buys and sells scrap at.
  *
  * <p><b>Why this screen exists at all.</b> A jeweler takes 22K scrap in at around 890‰, not its 916‰
  * hallmark, and that 26‰ gap is the profit on the trade. Until these are set the pricing path falls
- * back to the hallmark on both sides, which is a shop buying and selling metal at exactly what it is
+ * back to the hallmark on every figure, which is a shop buying and selling metal at exactly what it is
  * worth — correct arithmetic, and no margin.</p>
  *
- * <p><b>Coins work the other way round.</b> Their price comes from the market, not from the gold in
- * them, so the two figures here widen the provider's spread rather than build a price. Zero is a
- * working default: the shop then trades at exactly what the market quotes. Coins no provider carries
- * — reşat and hamit — take no margin at all, because there is no quote for one to widen.</p>
+ * <p>Sarrafiye has its own screen: a coin is priced from the shop's has multipliers rather than from a
+ * milyem on a weight, so the two sheets have nothing in common but the has rate they multiply.</p>
  *
  * <p>The whole sheet saves at once. These numbers are a spread, and landing half an edit leaves the
  * shop trading on a pair nobody chose.</p>
@@ -89,20 +86,6 @@ export class ValuationSettings {
     (this.settings()?.scrapRates ?? []).map((r) => ({ ...r })),
   );
 
-  protected readonly coinMargins = linkedSignal<CoinMarginDto[]>(() =>
-    (this.settings()?.coinMargins ?? []).map((m) => ({ ...m })),
-  );
-
-  /**
-   * Coins split by whether anyone quotes them.
-   *
-   * <p>Kept apart rather than flagged in place: a margin field beside a coin that has no quote is a
-   * control that does nothing, and a jeweler who types into it has been misled. The unquoted ones get
-   * a line of explanation instead of two inputs.</p>
-   */
-  protected readonly quotedCoins = computed(() => this.coinMargins().filter((m) => m.isQuoted));
-  protected readonly unquotedCoins = computed(() => this.coinMargins().filter((m) => !m.isQuoted));
-
   protected readonly karatLabel = getKaratLabel;
 
   /**
@@ -159,10 +142,6 @@ export class ValuationSettings {
       .join(', '),
   );
 
-  protected coinName(code: string): string {
-    return this.t(`goldCoin.${code}`);
-  }
-
   /**
    * Sends the sheet as it stands.
    *
@@ -176,10 +155,7 @@ export class ValuationSettings {
       this.saving,
       () =>
         lastValueFrom(
-          this.api.saveValuationSettings({
-            scrapRates: this.scrapRates(),
-            coinMargins: this.coinMargins(),
-          }),
+          this.api.saveValuationSettings({ scrapRates: this.scrapRates() }),
         ),
       () => {
         this.toast.success(this.t('valuationSettings.saved'));

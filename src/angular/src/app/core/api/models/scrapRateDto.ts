@@ -11,4 +11,5 @@ export interface ScrapRateDto {
   purity: Karat;
   buyFineness: number;
   sellFineness: number;
+  pureFineness: number;
 }
