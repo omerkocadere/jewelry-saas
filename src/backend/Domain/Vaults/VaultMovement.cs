@@ -104,7 +104,7 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// <remarks>
     /// <para><b>Usually the same as <see cref="PureGoldValue"/>, and deliberately not always.</b> When
     /// the shop takes something in below its own book value, the fiş has already booked that discount
-    /// as profit (<c>SaleDocumentTender.ProfitPureGoldGrams</c>). Carrying what was <i>paid</i> into
+    /// as profit (<c>SaleDocument.Profits</c>). Carrying what was <i>paid</i> into
     /// the drawer would then earn it a second time when the metal leaves: 2,60 g of 14K bought for
     /// 10.000 ₺ against a 10.374 ₺ book value holds 1,521 g of fine gold, and against a 1,429 g basis
     /// that reads as 0,092 g of profit still to come — of which 0,053 is already on the fiş. Against
@@ -138,7 +138,7 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// two figures the trade already reads on a fiş, and they were never in one column before.</para>
     ///
     /// <para><b>Stored rather than subtracted on read</b>, for the reason
-    /// <c>SaleDocumentItem.ProfitPureGoldGrams</c> is: the reports sum it in SQL, and a subtraction
+    /// <c>SaleDocument.Profits</c> are: the reports sum it in SQL, and a subtraction
     /// written there would round in the database while every figure beside it rounded in C#.</para>
     ///
     /// <para><c>null</c> when the movement could not be valued — a feed outage on the way out leaves

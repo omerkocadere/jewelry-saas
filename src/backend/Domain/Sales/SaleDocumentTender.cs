@@ -67,71 +67,40 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// <summary>The market rate the price was quoted from, or <c>null</c> when it was typed in.</summary>
     public decimal? RateUsed { get; private set; }
 
-    // ── What taking this tender earned, in fine gold. See TenderCosting. ──────
     /// <summary>
     /// What this tender is worth at the shop's <b>own</b> rates, in money — <c>2,60 g × 0,570 × 7.000
-    /// = 10.374 ₺</c> for scrap, the quote plus margin for a coin, face value for money in the
+    /// = 10.374 ₺</c> for scrap, the shop's alış çarpanı for a coin, face value for money in the
     /// document's own currency.
     /// </summary>
     /// <remarks>
-    /// <para><b>Money, not has, and that asymmetry with the item side is deliberate.</b> This is the
-    /// figure the seller reads on screen and negotiates against — "bu hurdanın standart alış değeri
-    /// 10.374 ₺" — so it is stored in the unit it was shown in. An item's basis is the fine gold
-    /// intrinsic to the piece and has no money form to be faithful to.</para>
+    /// <para><b>The counter's negotiating figure, and nothing else now.</b> "Bu hurdanın standart alış
+    /// değeri 10.374 ₺" is what the seller reads on screen and argues from, and what
+    /// <c>SalePolicy</c> holds the agreed price to. It is not a term of this fiş's profit: the shop's
+    /// buying milyem is what it pays, and what it <i>earns</i> is measured at its has milyemi, which
+    /// is <see cref="FineValue"/>'s business.</para>
     ///
-    /// <para><c>null</c> when nothing quotes the valuable, which is what leaves the line out of the
-    /// profit fold.</para>
+    /// <para><c>null</c> when nothing quotes the valuable — the price was negotiated and the line
+    /// stands regardless.</para>
     /// </remarks>
     public decimal? StandardAmount { get; private set; }
 
     /// <summary>
-    /// <see cref="LineAmount"/> in grams of fine gold at the fiş's rate — what the money that came in
-    /// was worth in metal at the moment it came in.
+    /// What arrived on this line, in the fiş's own metal — the has of <see cref="SettledQuantity"/>.
     /// </summary>
     /// <remarks>
-    /// <b>The seal.</b> Twelve thousand lira taken today is 1,714 has today and something else next
-    /// month; whatever the shop later makes or loses on that cash is a separate story, and it must not
-    /// be allowed to restate the sale that produced it. Stamped here so it cannot be re-derived from a
-    /// rate that has since moved.
-    /// </remarks>
-    public decimal? PureGoldValue { get; private set; }
-
-    /// <summary>
-    /// What the shop gained by taking this tender below its standard value:
-    /// <c>(StandardAmount − LineAmount) ÷ rate</c>, in grams of has.
-    /// </summary>
-    /// <remarks>
-    /// <b>Zero on money in the document's own currency, and that is the point.</b> Face value is the
-    /// standard, so cash settles the fiş without earning anything — the way the sale was paid for must
-    /// not move the profit on what was sold. A negotiated dollar or a hurda takes a real position and
-    /// earns a real figure.
-    /// </remarks>
-    public decimal? ProfitPureGoldGrams { get; private set; }
-
-    /// <summary>
-    /// The gold this tender holds above what the shop booked it at, in grams of has — the milyem it
-    /// keeps and has <b>not</b> earned.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>Not profit, and the distinction is the whole reason it has its own name.</b>
-    /// <see cref="ProfitPureGoldGrams"/> is what the counter negotiated below the shop's own standard,
-    /// which is money the moment the fiş closes. This is the gap between that standard and the
-    /// hallmark — 14 ayar booked at 570 milyem arrives at 585 — and it earns nothing until the metal
-    /// leaves. Until then it is what covers the refinery and the assay, so a shop that counted it
-    /// twice would be spending the same milyem on its margin and on its losses.</para>
+    /// <para><b>Measured on what actually lands, which is what makes a card's commission cost the shop
+    /// real money.</b> A ₺2.000 store-borne card at 2,5% deposits ₺1.950, so 0,279 has arrives where
+    /// ₺2.000 of cash would have brought 0,286 — the fee is the shop's and the fiş says so without
+    /// anyone folding it in. A customer-borne card deposits the whole ₺2.000 and the two are equal.</para>
     ///
-    /// <para><b>Zero for money.</b> A banknote has no hallmark to exceed its book value by, and cash
-    /// in the document's own currency is worth its face on both sides of the subtraction.</para>
+    /// <para><b>The seal.</b> Twelve thousand lira taken today is 1,714 has today and something else
+    /// next month; whatever the shop later makes or loses holding that cash is a separate story and
+    /// must not restate the sale that produced it.</para>
     ///
-    /// <para>Computed rather than stored: the two figures it is made of are already on the row, and a
-    /// third column holding their difference is a place for the three to disagree. The rate comes from
-    /// the document because <see cref="RateUsed"/> is this asset's own quote — lira per gram of hurda,
-    /// not lira per gram of has.</para>
+    /// <para><c>null</c> when nothing can say — a currency the feed has no has pair for — which leaves
+    /// the whole document uncomputed. Null also on a fixed-cost fiş, which measures nothing in has.</para>
     /// </remarks>
-    public decimal FinenessSurplusPureGold(decimal? pureGoldRate) =>
-        PureGoldGrams > 0m && SaleProfitMath.InPureGold(StandardAmount, pureGoldRate) is { } booked
-            ? PureGoldGrams - booked
-            : 0m;
+    public decimal? FineValue { get; private set; }
 
     // ── Card ──────────────────────────────────────────────────────────────────
     /// <summary>Instalment count; <c>1</c> or null for a single charge.</summary>
@@ -218,12 +187,21 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// equation and the bearer says which end — the charge to key into the terminal, or the sum the
     /// shop wants to be left with.
     /// </param>
+    /// <param name="settlement">
+    /// The register the fiş settles in and the board that values it. Consulted after the card
+    /// arithmetic, because what arrives is <see cref="SettledQuantity"/> and not what was typed.
+    /// </param>
+    /// <param name="standardAmount">
+    /// The shop's own value for this valuable at the moment it was taken, in money, or <c>null</c>
+    /// when nothing quoted it.
+    /// </param>
     public static SaleDocumentTender Take(
         TenderKind tenderKind,
         ValuableRef asset,
         LinePricing pricing,
         decimal pureGoldGrams,
-        TenderCosting costing,
+        FineSettlement settlement,
+        decimal? standardAmount = null,
         decimal? rateUsed = null,
         SaleTenderCardTerms? card = null,
         int? bankAccountId = null,
@@ -281,38 +259,23 @@ public sealed class SaleDocumentTender : BaseEntity<int>
 
         // The standard follows the figure that settles. Money is worth its face, so a card that
         // deposits ₺491 of a ₺500 charge is a ₺491 tender; left at the charge while the line moved to
-        // the deposit, the bank's ₺9 would arrive on the fiş as ₺9 of alım kârı — a gain on taking
-        // money, which is the one thing this module promises a tender cannot report. Scaled rather
-        // than re-quoted, so a card drawn in another money keeps its own conversion.
+        // the deposit, the counter would be shown ₺9 more of "standart alış değeri" than the shop
+        // actually received, and the price policy would judge the line against it. Scaled rather than
+        // re-quoted, so a card drawn in another money keeps its own conversion.
         // Guarded rather than scaled and discarded: the divisor is the figure the outer condition
         // just refused to divide by, so computing the ratio up front would be the one arrangement of
         // these three lines that throws.
-        var settledCosting = costing;
+        tender.StandardAmount =
+            settled.Net != pricing.Amount && pricing.Amount != 0m && standardAmount is { } standard
+                ? Round(standard * settled.Net / pricing.Amount)
+                : standardAmount;
 
-        if (settled.Net != pricing.Amount && pricing.Amount != 0m && costing.StandardAmount is { } standard)
-            settledCosting = costing with { StandardAmount = Round(standard * settled.Net / pricing.Amount) };
-
-        tender.Cost(settledCosting);
+        // What actually reached the shop, valued in the fiş's own metal. Asked of SettledQuantity and
+        // not of the quantity the seller typed: a store-borne card's commission never arrives, so it
+        // never counts as has taken in, and the fee lowers the fiş's profit by itself.
+        tender.FineValue = settlement.Of(tender.Asset, tender.SettledQuantity).Fine;
 
         return tender;
-    }
-
-    /// <summary>
-    /// Seals what this tender was worth in metal, and what taking it earned.
-    /// </summary>
-    /// <remarks>
-    /// Derived from <see cref="LineAmount"/> — what the customer handed over for the goods — and never
-    /// from <see cref="ChargedAmount"/> or <see cref="NetAmount"/>. A card fee is the shop's own cost
-    /// and is reported as one (<c>CommissionBorne</c>); folding it in here would make how a sale was
-    /// paid for change what the sale earned, which is the one thing this module promises it cannot.
-    /// </remarks>
-    private void Cost(TenderCosting costing)
-    {
-        StandardAmount = costing.StandardAmount;
-        PureGoldValue = SaleProfitMath.InPureGold(LineAmount, costing.PureGoldRate);
-        ProfitPureGoldGrams = costing.StandardAmount is { } standard
-            ? SaleProfitMath.InPureGold(standard - LineAmount, costing.PureGoldRate)
-            : null;
     }
 
     /// <summary>

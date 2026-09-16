@@ -206,6 +206,16 @@ public class FineValuationTests
     }
 
     [Fact]
+    public void NothingLeftOnAccount_IsWorthNothing_EvenWithNoRate()
+    {
+        // A settled fiş during an outage. Unvalued here would take a barter's profit away over a rate
+        // nothing on the document needs.
+        var value = FineValuation.OfResidual(SettlementUnit.TRY, 0m, FineMetal.Gold, Board(gold: false));
+
+        Assert.Equal(0m, value.Fine);
+    }
+
+    [Fact]
     public void AResidualAlreadyInGrams_IsTakenAsItIs()
     {
         // Converted once, at the rate the two of them agreed. Re-deriving it would restate the deal.

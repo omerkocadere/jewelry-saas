@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -344,13 +346,29 @@ public class MoneyConservationTests
         );
     }
 
+    /// <summary>
+    /// No register at all: these pins are about what a drawer is relieved and sealed at, which reads
+    /// the tender's money figures and never its has value.
+    /// </summary>
+    private static readonly FineSettlement NoHas = new(
+        null,
+        new ValuationBoard
+        {
+            GoldRates = new Dictionary<DisplayCurrency, FineRate>(),
+            SilverRates = new Dictionary<DisplayCurrency, FineRate>(),
+            ScrapPureFineness = new Dictionary<Karat, decimal>(),
+            CoinPureGold = new Dictionary<int, decimal>(),
+        }
+    );
+
     private static SaleDocumentTender Card(decimal price, CommissionBearer bearer, decimal hasRate) =>
         SaleDocumentTender.Take(
             TenderKind.CreditCard,
             ValuableRef.Cash(SettlementUnit.TRY),
             LinePricing.Of(PriceBasis.PerUnit, price, 1m),
             pureGoldGrams: 0m,
-            new TenderCosting(hasRate, price),
+            NoHas,
+            standardAmount: price,
             rateUsed: hasRate,
             new SaleTenderCardTerms(1, 2m, bearer),
             bankAccountId: 1
@@ -362,7 +380,8 @@ public class MoneyConservationTests
             ValuableRef.Cash(SettlementUnit.TRY),
             LinePricing.Of(PriceBasis.PerUnit, amount, 1m),
             pureGoldGrams: 0m,
-            new TenderCosting(hasRate, amount),
+            NoHas,
+            standardAmount: amount,
             rateUsed: hasRate
         );
 }

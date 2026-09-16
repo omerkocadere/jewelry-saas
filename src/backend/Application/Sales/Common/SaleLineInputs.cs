@@ -127,10 +127,9 @@ internal static class SaleLines
     /// <para><b>What it costs to let one through.</b> The drawer reads the two legs as two trades,
     /// because that is what a fiş with both of them says. The leg going out is relieved at the
     /// average the drawer already held; the leg coming back is sealed at today's rate and lifts that
-    /// average by exactly what the first leg booked. The drawer ends where it started, the position's
-    /// unrealised gain falls by what was booked, and the document reports the difference as earnings
-    /// — which <c>SaleProfit</c> sums into <c>SaleDocument.DrawerProfitPureGold</c> and the profit
-    /// report totals. Nothing was exchanged and the day reads richer.</para>
+    /// average by exactly what the first leg booked. The drawer ends where it started, and its
+    /// position reports the difference as a realised gain. Nothing was exchanged and the day reads
+    /// richer.</para>
     ///
     /// <para><b>Refused rather than netted.</b> Netting would accept the gross form and quietly post
     /// the difference, leaving a fiş whose lines no reader can trace to the drawer's — and being

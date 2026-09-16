@@ -109,12 +109,12 @@ internal sealed class VaultPosting(IApplicationDbContext context, PureGoldRates 
     /// zero would report the metal as acquired for free and turn its whole value into profit.
     /// </returns>
     /// <remarks>
-    /// <b>Asked of the writer, deliberately.</b> The figure a fiş measures a payout against and the
-    /// figure the movement is relieved at have to be the same one — and here they are the same read,
-    /// because this caches the row and <see cref="ApplyAsync"/> advances that same row. Asking a
-    /// separate reader would be two answers again, which is the whole thing this design removes.
+    /// <b>The drawer's own business now.</b> A fiş used to ask this in order to cost a line against
+    /// what the drawer paid; a fiş's profit is the difference between its two sides in has and takes
+    /// no carrying cost at all, so the only caller left is <see cref="ApplyAsync"/> relieving a
+    /// holding, which is what this figure was always for.
     /// </remarks>
-    public async Task<decimal?> CarryingUnitCostAsync(ValuableRef asset, CancellationToken cancellationToken)
+    private async Task<decimal?> CarryingUnitCostAsync(ValuableRef asset, CancellationToken cancellationToken)
     {
         if (_carrying.TryGetValue(asset, out var cached))
             return cached;

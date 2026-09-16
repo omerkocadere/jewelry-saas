@@ -37,10 +37,9 @@ internal sealed class GetProductByIdQueryHandler(
         var deletedSellers = await context.Users.DeletedIdsAsync([product.SoldByUserId], cancellationToken);
         product.SoldByUserIsDeleted = deletedSellers.Count > 0;
 
-        // Custody for everyone, figures for whoever may see them — see FillSaleAsync. The seller who
-        // may revert a sale is exactly who has to be told that a piece which left on a fiş is handed
-        // back by cancelling that fiş, so the document travels where the money does not.
-        await context.FillSaleAsync(product, currentUser.CanSeeEarnings, cancellationToken);
+        // Custody, for everyone — see FillSaleAsync. The seller who may revert a sale is exactly who
+        // has to be told that a piece which left on a fiş is handed back by cancelling that fiş.
+        await context.FillSaleAsync(product, cancellationToken);
 
         var tenantCurrency = product.TenantPreferredCurrency;
         var metalRates = await exchangeRateService.GetMetalRatesAsync(tenantCurrency, cancellationToken);

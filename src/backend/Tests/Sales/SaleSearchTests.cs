@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
@@ -51,9 +52,12 @@ public class SaleSearchTests(SqlServerFixture fixture)
             vaultId,
             customerId,
             DisplayCurrency.TRY,
+            SaleKind.Gold,
             new SaleTotals(42_000m, 42_000m, 4.626m, 0m),
+            [],
+            [],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
-            SaleProfitTotals.None,
+            new SaleSeal(7_000m, PureGoldRateSource.Feed, null, CurrentAccountFineValue: 0m),
             new SaleDocumentContext(Now, null, "Omer Kocadere")
         );
 

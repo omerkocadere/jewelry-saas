@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
@@ -10,9 +12,9 @@ namespace KuyumSmart.Tests.Vaults;
 /// across the two events, exactly what the whole trade earned and not a milligram more.
 /// </summary>
 /// <remarks>
-/// <para><b>Why this file exists.</b> A purchase books its gain twice over two screens — once on the
-/// fiş, as the discount negotiated under the shop's own standard, and once in the drawer, as whatever
-/// the metal fetches above what the drawer carried it at. The two only add up because the drawer
+/// <para><b>Why this file exists.</b> A purchase books its gain over two screens — once on the fiş, as
+/// the hurda's has at the shop's own milyem less the has paid out for it, and once in the drawer, as
+/// whatever the metal fetches above what the drawer carried it at. The two only add up because the drawer
 /// carries the metal at <i>the same standard the fiş measured against</i>. Nothing in the type system
 /// says so, both figures look independently reasonable, and getting it wrong changes no behaviour a
 /// screen or a build would notice.</para>
@@ -38,18 +40,59 @@ public class MetalRoundTripTests
     private const decimal StandardAmount = 10_374m; // 2,60 × 0,570 × 7.000
     private const decimal Paid = 10_000m; // what the counter actually agreed
 
-    /// <summary>The fiş's half — the discount won against the shop's own standard.</summary>
+    /// <summary>The shop's board: has at 7.000, and 14K counted at its 570 standard.</summary>
+    private static readonly FineSettlement Gold = new(
+        FineMetal.Gold,
+        new ValuationBoard
+        {
+            GoldRates = new Dictionary<DisplayCurrency, FineRate>
+            {
+                [DisplayCurrency.TRY] = new(Rate, PureGoldRateSource.Feed, DateTimeOffset.UnixEpoch),
+            },
+            SilverRates = new Dictionary<DisplayCurrency, FineRate>(),
+            ScrapPureFineness = new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m },
+            CoinPureGold = new Dictionary<int, decimal>(),
+        }
+    );
+
+    /// <summary>
+    /// The fiş's half — the purchase itself: the hurda in at the shop's has milyem, less the lira
+    /// counted out for it.
+    /// </summary>
     private static decimal BuyProfit()
     {
-        var tender = SaleDocumentTender.Take(
+        var scrap = SaleDocumentTender.Take(
             TenderKind.ScrapGold,
             ValuableRef.ScrapGold(Karat.Karat14),
             LinePricing.Of(PriceBasis.Lot, Grams, Paid),
             pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, Grams),
-            costing: new TenderCosting(Rate, StandardAmount)
+            Gold,
+            standardAmount: StandardAmount
         );
 
-        return tender.ProfitPureGoldGrams!.Value;
+        var payout = SaleDocumentItem.ForValuable(
+            ValuableRef.Cash(SettlementUnit.TRY),
+            LinePricing.Of(PriceBasis.PerUnit, Paid, 1m),
+            pureGoldGrams: 0m,
+            Gold.Of(ValuableRef.Cash(SettlementUnit.TRY), Paid)
+        );
+
+        var fis = SaleDocument.Complete(
+            "F-2026-000001",
+            storeId: 1,
+            vaultId: 1,
+            customerId: null,
+            DisplayCurrency.TRY,
+            SaleKind.Gold,
+            new SaleTotals(Paid, Paid, 0m, scrap.PureGoldGrams),
+            [payout],
+            [scrap],
+            LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
+            new SaleSeal(Rate, PureGoldRateSource.Feed, null, CurrentAccountFineValue: 0m),
+            new SaleDocumentContext(DateTimeOffset.UnixEpoch, 1, "Test Seller")
+        );
+
+        return Assert.Single(fis.Profits).Amount;
     }
 
     /// <summary>The drawer's half — what the metal fetched above what the drawer held it at.</summary>
@@ -86,8 +129,8 @@ public class MetalRoundTripTests
     {
         // Paid 10.000 ₺ (1,4286 has) for metal that later fetches 10.647 ₺ (1,521 has — its own fine
         // content). The trade made 0,0924 has, and the two screens must divide that, never restate it.
-        var paidInHas = SaleProfitMath.InPureGold(Paid, Rate)!.Value;
-        var standardInHas = SaleProfitMath.InPureGold(StandardAmount, Rate)!.Value;
+        var paidInHas = ValuationMath.FineGramsOf(Paid, Rate);
+        var standardInHas = ValuationMath.FineGramsOf(StandardAmount, Rate);
         var fetched = PureMetal.GoldGrams(Karat.Karat14, Grams); // 1,521
 
         var whole = fetched - paidInHas;
@@ -102,8 +145,8 @@ public class MetalRoundTripTests
         // The invariant stated as the equation it comes from:
         //     (standard − paid) + (fetched − basis) == fetched − paid   ⟺   basis == standard
         // Every other basis leaves a residue, and the two below are the ones a reader reaches for.
-        var paidInHas = SaleProfitMath.InPureGold(Paid, Rate)!.Value; // 1,429
-        var standardInHas = SaleProfitMath.InPureGold(StandardAmount, Rate)!.Value; // 1,482
+        var paidInHas = ValuationMath.FineGramsOf(Paid, Rate); // 1,429
+        var standardInHas = ValuationMath.FineGramsOf(StandardAmount, Rate); // 1,482
         var metalInHas = PureMetal.GoldGrams(Karat.Karat14, Grams); // 1,521
         var whole = metalInHas - paidInHas;
 
@@ -173,7 +216,7 @@ public class MetalRoundTripTests
         // What melting actually costs shows up here and nowhere earlier: the drawer held 1,482 and the
         // refinery's cheque was worth 1,450. The shop keeps the fiş's gain and eats the shortfall,
         // which is the whole reason the margin is not banked at purchase.
-        var standardInHas = SaleProfitMath.InPureGold(StandardAmount, Rate)!.Value;
+        var standardInHas = ValuationMath.FineGramsOf(StandardAmount, Rate);
 
         Assert.Equal(-0.032m, SellProfit(standardInHas, fetchedPureGold: 1.450m));
     }

@@ -1,4 +1,5 @@
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
 
@@ -27,11 +28,14 @@ public class SaleDocumentTests
             vaultId: 2,
             customerId: customerId,
             currency: DisplayCurrency.TRY,
+            kind: SaleKind.Gold,
             totals: totals,
+            items: [],
+            tenders: [],
             // Defaults to the money residual, which is what a fiş carried before grams were an option.
             residual: residual
                 ?? LedgerResidual.InMoney(SettlementUnit.TRY, totals.CurrentAccountAmount),
-            profit: SaleProfitTotals.None,
+            seal: new SaleSeal(7_000m, PureGoldRateSource.Entered, PureSilverRate: null, CurrentAccountFineValue: 0m),
             context: Counter
         );
 
@@ -48,6 +52,19 @@ public class SaleDocumentTests
         // and a later change to a price list must not restate a closed fiş.
         Assert.Equal(20_000m, document.CurrentAccountAmount);
         Assert.Equal(34.55m, document.PureGoldIn);
+    }
+
+    [Fact]
+    public void TheSeal_IsKeptAsTheCounterMadeIt()
+    {
+        var document = Complete(new SaleTotals(1_000m, 1_000m, 0m, 0m));
+
+        // What sealed it and where the figure came from travel as one — a typed rate is never read as
+        // the feed's.
+        Assert.Equal(SaleKind.Gold, document.Kind);
+        Assert.Equal(7_000m, document.PureGoldRate);
+        Assert.Equal(PureGoldRateSource.Entered, document.PureGoldRateSource);
+        Assert.Null(document.PureSilverRate);
     }
 
     [Fact]

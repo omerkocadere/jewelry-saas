@@ -1,6 +1,7 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Banking;
 using KuyumSmart.Domain.CurrentAccounts;
@@ -97,6 +98,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     IExchangeRateService exchangeRates,
     VaultPosting vaultPosting,
     PureGoldRates rates,
+    Valuer valuer,
     TimeProvider timeProvider,
     ILogger<CompleteSaleDocumentCommandHandler> logger
 ) : ICommandHandler<CompleteSaleDocumentCommand, int>
@@ -213,16 +215,29 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var coins = coinsResult.Value;
         var products = productsResult.Value;
 
-        // The seal this fiş is measured by, resolved once. Whatever the counter typed was declared
-        // before the transaction opened — see Handle — so every attempt of this retried lambda reads
-        // the same number.
+        // What kind of fiş this is, decided over every leg at once — the pieces off the shelf, the
+        // valuables off the drawer, the tenders, and the register the residual is carried in. Refused
+        // here rather than in the validator because a product's pricing mode is a row in the database
+        // and the validator has not loaded one; the POS warns the seller long before either.
+        var kindResult = Classify(request, products);
+        if (kindResult.IsFailure)
+            return Result.Failure<SaleWriteResult>(kindResult.Error);
+
+        var kind = kindResult.Value;
+
+        // The board this fiş is measured by, resolved once: the day's has altın and has gümüş rates
+        // and the shop's own multipliers, frozen so that no two legs of one document are priced off
+        // two readings. Whatever the counter typed was declared before the transaction opened — see
+        // Handle — because building a board closes PureGoldRates.Declare for every currency.
         //
-        // A missing rate is not fatal here, unlike in ResolveResidualAsync. A residual has to be
-        // sized in something and guessing would invent a debt; a profit column can simply be absent,
-        // and refusing the sale would close the counter over a feed outage. What is fatal is
-        // something entering the drawer with no cost behind it, and VaultPosting is what refuses it.
-        var resolved = await rates.ForAsync(request.Currency, cancellationToken);
-        var pureGoldRate = resolved?.Price;
+        // A missing rate is not fatal here, unlike in ResolveResidualAsync. A residual has to be sized
+        // in something and guessing would invent a debt; a profit figure can simply be absent, and
+        // refusing the sale would close the counter over a feed outage. What is fatal is something
+        // entering the drawer with no cost behind it, and VaultPosting is what refuses it.
+        var settlement = new FineSettlement(kind.ToFineMetal(), await valuer.BoardAsync(cancellationToken));
+
+        var goldRate = settlement.Board.RateFor(FineMetal.Gold, request.Currency);
+        var pureGoldRate = goldRate?.Price;
 
         // Every holding this fiş touches, tracked and in one query, so VaultPosting's Local lookup hits
         // for every line below. Left out, each distinct valuable costs its own round trip while the
@@ -230,17 +245,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // settlement accounts are in it because a card and a havale land in one of those rather than in
         // the drawer the fiş was rung on.
         //
-        // BEFORE THE LINES ARE BUILT, NOT AFTER THEM. These two reads used to sit further down, beside
-        // the posting loop they were written for — but BuildItemsAsync asks
-        // VaultPosting.CarryingUnitCostAsync for every valuable leaving the drawer, and that reads the
-        // position table through the very Local-first lookup these preloads exist to satisfy. Arriving
-        // afterwards, they satisfied nothing on the way in: each distinct valuable in the basket seeked
-        // its own position row first, and the bulk read then fetched the same rows again. Measured on a
-        // remote database — the dev backend talks to <db-host> — where each of those seeks is
-        // a full round trip and a fiş is thirteen of them.
-        //
-        // Read off the request rather than the built tenders, which is what made moving them possible:
-        // where a card settles is something the client said, not something building a line works out.
+        // Read off the request rather than the built tenders: where a card settles is something the
+        // client said, not something building a line works out.
         var touched = request
             .Tenders.Select(t => t.SettlementVaultId)
             .OfType<int>()
@@ -255,11 +261,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // whole set is a few dozen rows.
         await context.VaultAssetPositions.LoadAsync(cancellationToken);
 
-        var itemsResult = await BuildItemsAsync(request, products, coins, pureGoldRate, cancellationToken);
+        var itemsResult = await BuildItemsAsync(request, products, coins, settlement, cancellationToken);
         if (itemsResult.IsFailure)
             return Result.Failure<SaleWriteResult>(itemsResult.Error);
 
-        var tendersResult = await BuildTendersAsync(request, coins, pureGoldRate, cancellationToken);
+        var tendersResult = await BuildTendersAsync(request, coins, settlement, cancellationToken);
         if (tendersResult.IsFailure)
             return Result.Failure<SaleWriteResult>(tendersResult.Error);
 
@@ -280,8 +286,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (policy.IsFailure)
             return Result.Failure<SaleWriteResult>(policy.Error);
 
-        var profit = SaleProfitTotals.Of(pureGoldRate, items, tenders, resolved?.Source);
-
         var totals = new SaleTotals(
             ItemsTotal: items.Sum(i => i.LineTotal),
             TendersTotal: tenders.Sum(t => t.LineAmount),
@@ -298,11 +302,21 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var account = accountResult.Value;
 
-        var residualResult = await ResolveResidualAsync(request, totals, cancellationToken);
+        var residualResult = ResolveResidual(request, totals, settlement.Board);
         if (residualResult.IsFailure)
             return Result.Failure<SaleWriteResult>(residualResult.Error);
 
         var residual = residualResult.Value;
+
+        // What the two of them left between them, in the fiş's own metal and at this moment — a
+        // receivable is has that arrived, a payable has that left. A debt carried in grams is already
+        // the answer; one carried in money converts at the same board every other leg did.
+        var seal = new SaleSeal(
+            PureGoldRate: pureGoldRate,
+            PureGoldRateSource: goldRate?.Source,
+            PureSilverRate: kind == SaleKind.Silver ? settlement.RateIn(request.Currency)?.Price : null,
+            CurrentAccountFineValue: settlement.OfResidual(residual.Unit, residual.Amount).Fine
+        );
 
         var tenantId = currentUser.TenantId!.Value;
         var documentNo = await SaleDocumentNumbering.NextAsync(context, tenantId, occurredAt.Year, cancellationToken);
@@ -315,18 +329,15 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             request.VaultId,
             request.CustomerId,
             request.Currency,
+            kind,
             totals,
+            items,
+            tenders,
             residual,
-            profit,
+            seal,
             counterContext,
             request.Notes?.Trim()
         );
-
-        foreach (var item in items)
-            document.Items.Add(item);
-
-        foreach (var tender in tenders)
-            document.Tenders.Add(tender);
 
         context.SaleDocuments.Add(document);
         await context.SaveChangesAsync(cancellationToken);
@@ -398,11 +409,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 }
             );
 
-            // The drawer takes this in at the shop's OWN valuation, not at what it paid. The gap
-            // between them is the discount the counter negotiated, and the fiş has already booked it
-            // as TenderProfitPureGold — carrying the paid figure in here would earn it a second time
-            // when the metal leaves. Null for cash and for anything nothing quotes, and Stamp then
-            // falls back to what was paid, which for those is the same number.
+            // The drawer's own carrying figure for what arrived: the shop's standard value, or what was
+            // paid where nothing quotes one. A ledger concern of the drawer's and no part of this fiş's
+            // profit, which is already folded on the document.
             var posted = await vaultPosting.ApplyAsync(
                 movement,
                 MovementBasis.AtStandard(tender.StandardAmount),
@@ -453,18 +462,25 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// <remarks>
     /// <para><b>The rate is decided here, never accepted from the client.</b> A client-supplied gram
     /// rate is a record of what the shop was told it was quoted, and this one decides how much metal
-    /// a customer owes for years afterwards. For has that decision is <see cref="PureGoldRates"/>'s —
-    /// the feed while it can speak, and a figure typed at the counter only in its silence, stamped so
-    /// nobody can mistake one for the other.</para>
+    /// a customer owes for years afterwards. It is read off the fiş's own board — the one every other
+    /// leg was valued on, built for has altın through <see cref="PureGoldRates"/> and so the only
+    /// reader that can see a rate the jeweler typed while the feed was silent.</para>
     ///
     /// <para>Unlike a line price, a missing rate is <b>fatal</b> here rather than swallowed. A line
     /// with no quote falls back to a price the seller types; there is nothing to type here, and
-    /// guessing would invent a debt in the wrong size.</para>
+    /// guessing would invent a debt in the wrong size. There is nowhere at the counter to type a
+    /// silver rate, so a gümüş debt keeps refusing while the feed is quiet; the POS disables
+    /// completion for that case rather than letting the seller tap into this refusal — see
+    /// <c>PosScreen.residualUnpriceable</c>.</para>
+    ///
+    /// <para><b>The metal needs no check against the fiş's own.</b> A debt carried in grams names its
+    /// metal, and <see cref="Classify"/> has already refused a document whose residual disagrees with
+    /// the rest of it.</para>
     /// </remarks>
-    private async Task<Result<LedgerResidual>> ResolveResidualAsync(
+    private static Result<LedgerResidual> ResolveResidual(
         CompleteSaleDocumentCommand request,
         SaleTotals totals,
-        CancellationToken cancellationToken
+        ValuationBoard board
     )
     {
         var money = request.Currency.ToSettlementUnit();
@@ -484,35 +500,18 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 : Result.Failure<LedgerResidual>(SaleErrors.ResidualCurrencyMismatch);
         }
 
-        // Has goes through the one reader; silver does not, and the asymmetry is the point.
-        //
-        // PureGoldRates is already what this fiş and every drawer movement it writes are sealed by, so
-        // asking it here makes the residual the same figure rather than a second answer to the same
-        // question twenty-five lines later. Decisively, it is also the only reader that can see the
-        // rate the jeweler just typed: reading the feed a second way refused a routine credit fiş
-        // carried in has for exactly as long as the feed was quiet, which is the outage this whole
-        // branch exists to trade through.
-        //
-        // Silver is a genuinely different instrument with its own pair, and there is nowhere at the
-        // counter to type a silver rate — PureGoldRates quotes has and nothing else. So it keeps the
-        // direct read, and keeps refusing when the feed cannot answer. The POS disables completion for
-        // that case rather than letting the seller tap into this refusal; see
-        // PosScreen.residualUnpriceable.
-        var gramRate =
-            unit == SettlementUnit.PureGoldGram
-                ? (await rates.ForAsync(request.Currency, cancellationToken))?.Price
-                : (await exchangeRates.GetMetalGramRateAsync(unit, request.Currency, cancellationToken))?.Price;
+        var metal = unit == SettlementUnit.PureSilverGram ? FineMetal.Silver : FineMetal.Gold;
 
-        if (gramRate is not > 0m)
+        if (board.RateFor(metal, request.Currency) is not { Price: > 0m } rate)
         {
             return Result.Failure<LedgerResidual>(
-                unit == SettlementUnit.PureSilverGram
+                metal == FineMetal.Silver
                     ? ExchangeRateErrors.SilverRateUnavailable
                     : ExchangeRateErrors.GoldRateUnavailable
             );
         }
 
-        return Result.Success(LedgerResidual.InMetal(unit, totals.CurrentAccountAmount, gramRate.Value));
+        return Result.Success(LedgerResidual.InMetal(unit, totals.CurrentAccountAmount, rate.Price));
     }
 
     /// <summary>Posts what the document did not settle onto the customer's current account.</summary>
@@ -630,6 +629,38 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     }
 
     /// <summary>
+    /// Which kind of fiş the whole basket is — or <see cref="SaleErrors.MixedKinds"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>All four sources, every time.</b> <c>SaleKinds.Of</c> takes a flat list of per-leg
+    /// constraints, so a source left out does not fail to compile — it silently answers the wrong
+    /// kind. A fiş of banknotes whose debt is carried in has gümüş would read as a gold fiş with the
+    /// residual forgotten, and its lira would be valued at the gold rate. So the pieces, the drawer
+    /// valuables, the tenders and the residual's register are all fed, here, in one expression.</para>
+    ///
+    /// <para>An absent unit is the document's own money, which constrains nothing — the same default
+    /// <see cref="ResolveResidual"/> applies.</para>
+    /// </remarks>
+    internal static Result<SaleKind> Classify(
+        CompleteSaleDocumentCommand request,
+        IReadOnlyDictionary<int, Product> products
+    ) =>
+        SaleKinds.Of(
+            [
+                .. request.Items.Select(item =>
+                    item switch
+                    {
+                        { ProductId: { } id } => SaleKinds.OfProduct(products[id].PricingMode, products[id].MetalType),
+                        { Kind: { } valuable } => SaleKinds.OfValuable(valuable),
+                        _ => null,
+                    }
+                ),
+                .. request.Tenders.Select(tender => SaleKinds.OfTender(tender.TenderKind)),
+                SaleKinds.OfResidualUnit(request.CurrentAccountUnit ?? request.Currency.ToSettlementUnit()),
+            ]
+        );
+
+    /// <summary>
     /// Every account a tender names exists, is one of this tenant's, and is open for business.
     /// </summary>
     /// <remarks>
@@ -681,10 +712,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// A line, and the two figures the shop judges its price against.
     /// </summary>
     /// <remarks>
-    /// The lines travel beside the item rather than being read back off it, because the item stores
-    /// its basis in fine grams at three decimals and the price was agreed in money: multiplying those
-    /// grams back by the rate produces a label a few lira away from the one the POS printed from the
-    /// same product, which at zero latitude is the difference between a sale and a refusal.
+    /// The lines travel beside the item rather than being read back off it: the price policy is a
+    /// judgement in money against the shop's own label and standard, and the item stores neither —
+    /// it stores what the line was worth in has, which is a different question.
     /// </remarks>
     private readonly record struct PricedItem(SaleDocumentItem Item, PriceLines Lines);
 
@@ -692,12 +722,14 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         CompleteSaleDocumentCommand request,
         Dictionary<int, Product> products,
         IReadOnlyDictionary<int, GoldCoin> coins,
-        decimal? pureGoldRate,
+        FineSettlement settlement,
         CancellationToken cancellationToken
     )
     {
         var items = new List<PricedItem>(request.Items.Count);
+        var pureGoldRate = settlement.Board.RateFor(FineMetal.Gold, request.Currency)?.Price;
         var costCtx = await ProductCostRatesAsync(request, products, cancellationToken);
+        var conversions = await FixedCostConversionsAsync(request, products, cancellationToken);
 
         foreach (var input in request.Items)
         {
@@ -705,18 +737,27 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             {
                 var product = products[productId];
 
-                // Physics, from the product's own metal, karat and net weight — never from the
-                // client, and never from the karat alone: a silver mark converts just as happily and
-                // would book the bracelet's 46 g into the shop's gold position. PureMetal answers it
-                // for a product exactly as it does for a drawer line.
                 items.Add(
                     new PricedItem(
-                        SaleDocumentItem.ForProduct(
-                            product,
-                            input.Price,
-                            PureMetal.GoldOf(product),
-                            CostingFor(product, pureGoldRate, costCtx)
-                        ),
+                        product.PricingMode == PricingMode.FixedCost
+                            // A watch earns money in the currency it was bought in, so it is costed
+                            // against that — never crossed into has.
+                            ? SaleDocumentItem.ForFixedCostProduct(
+                                product,
+                                input.Price,
+                                request.Currency,
+                                conversions.GetValueOrDefault(product.FixedCostCurrency ?? request.Currency, NoConversions)
+                            )
+                            // Physics, from the product's own metal, karat and net weight — never from
+                            // the client, and never from the karat alone: a silver mark converts just as
+                            // happily and would book the bracelet's 46 g into the shop's gold position.
+                            // The has value is the piece's own milyem and işçilik, with no rate in it.
+                            : SaleDocumentItem.ForProduct(
+                                product,
+                                input.Price,
+                                PureMetal.GoldOf(product),
+                                settlement.OfProduct(product)
+                            ),
                         ProductPriceGuard.LinesFor(product, pureGoldRate, costCtx)
                     )
                 );
@@ -726,10 +767,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             if (input.Asset is not { } asset || !asset.IsValid())
                 return Result.Failure<List<PricedItem>>(ValuableErrors.InvalidReference(input.Asset?.AssetKey ?? "?"));
 
-            // A çeyrek out of the drawer has no acquisition cost on file, but it does have a price the
-            // shop would ordinarily have asked for it. Selling above that is a gain by exactly the rule
-            // that makes buying hurda below the shop's own milyem one — so it is that rule, on the Sell
-            // side.
+            // What the shop would ordinarily have asked for this — the seller's yellow line. A price
+            // judgement only: what the line earns is its has value against what came in for it.
             var standard = await StandardValueAsync(
                 asset,
                 input.Quantity,
@@ -740,20 +779,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
             var pureGold = PureMetal.GoldOf(asset, input.Quantity, coins);
 
-            // What the drawer paid, asked of the writer that is about to relieve this very metal.
-            // VaultPosting caches its answer for the unit of work, so the figure this line is costed
-            // against and the figure the movement is relieved at are one read rather than two.
-            var carrying = await vaultPosting.CarryingUnitCostAsync(asset, cancellationToken);
-
             items.Add(
                 new PricedItem(
                     SaleDocumentItem.ForValuable(
                         asset,
                         input.Pricing,
                         pureGold,
-                        // The board below is still the yellow line and still prints under the row; it
-                        // is a plan, and a plan is not a cost.
-                        LineCosting.FromVault(pureGoldRate, carrying, input.Quantity),
+                        settlement.Of(asset, input.Quantity),
                         input.Description?.Trim()
                     ),
                     // The standard is the shop's price list, so it is the yellow line and the seller's
@@ -767,6 +799,49 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         return Result.Success(items);
     }
 
+    /// <summary>No factor for anything — what a fixed-cost line is given when nothing could be read.</summary>
+    /// <remarks>
+    /// Still enough for the commonest case: a piece costed in the document's own currency never looks a
+    /// factor up (<see cref="FixedCostProfit.Of"/>), so it reports its profit during an outage too.
+    /// </remarks>
+    private static readonly IReadOnlyDictionary<DisplayCurrency, decimal?> NoConversions =
+        new Dictionary<DisplayCurrency, decimal?>();
+
+    /// <summary>
+    /// Conversion factors into each cost currency this basket's fixed-cost pieces were bought in.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Into the cost currency, not into the document's.</b> A watch bought for 100 € and sold
+    /// for ₺9.000 earned what ₺9.000 is in euros, less 100 € — so the factor needed is lira→euro, which
+    /// is <c>GetConversionRatesAsync(EUR)</c>. The product-pricing context beside this one converts the
+    /// other way and cannot answer it.</para>
+    ///
+    /// <para>Asked once per distinct currency and only where it differs from the document's: a ₺ watch
+    /// sold in ₺ costs no read at all, and a basket of five € watches costs one.</para>
+    /// </remarks>
+    private async Task<IReadOnlyDictionary<DisplayCurrency, IReadOnlyDictionary<DisplayCurrency, decimal?>>>
+        FixedCostConversionsAsync(
+            CompleteSaleDocumentCommand request,
+            Dictionary<int, Product> products,
+            CancellationToken cancellationToken
+        )
+    {
+        var currencies = request
+            .Items.Where(i => i.ProductId is not null)
+            .Select(i => products[i.ProductId!.Value])
+            .Where(p => p.PricingMode == PricingMode.FixedCost)
+            .Select(p => p.FixedCostCurrency)
+            .OfType<DisplayCurrency>()
+            .Where(c => c != request.Currency)
+            .Distinct();
+
+        var tables = new Dictionary<DisplayCurrency, IReadOnlyDictionary<DisplayCurrency, decimal?>>();
+
+        foreach (var currency in currencies)
+            tables[currency] = await exchangeRates.GetConversionRatesAsync(currency, cancellationToken);
+
+        return tables;
+    }
 
     /// <summary>
     /// Holds every line to the shop's own figures before the document exists.
@@ -865,28 +940,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
 
     /// <summary>
-    /// What a barcoded piece cost the shop, and what it was meant to fetch — both in fine gold.
-    /// </summary>
-    /// <remarks>
-    /// <b>Two routes, and the short one carries no rate.</b> A gram-based gold piece is costed from its
-    /// own milyem: <c>(0,100 + 0,585) × 2,00 = 1,370</c>, exact, whatever gold is doing that morning. A
-    /// silver piece or a fixed-cost one has no has weight of its own, so its money cost crosses at the
-    /// fiş's sealed rate — and comes back null when the feed had nothing to say, which is what
-    /// <c>SaleDocument.UncostedLineCount</c> then reports rather than hiding.
-    /// </remarks>
-    private static LineCosting CostingFor(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx)
-    {
-        var cost =
-            ProductCost.PureGoldOf(product)
-            ?? SaleProfitMath.InPureGold(
-                costCtx is null ? null : ProductEnrichment.CostOf(product, costCtx),
-                pureGoldRate
-            );
-
-        return new LineCosting(pureGoldRate, cost, ProductCost.TargetPureGoldOf(cost, product.ProfitMargin));
-    }
-
-    /// <summary>
     /// The rate board the money-costed pieces need, or <c>null</c> when this basket holds none.
     /// </summary>
     /// <remarks>
@@ -916,7 +969,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     private async Task<Result<List<SaleDocumentTender>>> BuildTendersAsync(
         CompleteSaleDocumentCommand request,
         IReadOnlyDictionary<int, GoldCoin> coins,
-        decimal? pureGoldRate,
+        FineSettlement settlement,
         CancellationToken cancellationToken
     )
     {
@@ -943,7 +996,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                     asset,
                     input.Pricing,
                     PureMetal.GoldOf(asset, input.Quantity, coins),
-                    new TenderCosting(pureGoldRate, standard.Amount),
+                    settlement,
+                    standard.Amount,
                     standard.RateUsed,
                     input.CardTerms,
                     input.SettlementVaultId,

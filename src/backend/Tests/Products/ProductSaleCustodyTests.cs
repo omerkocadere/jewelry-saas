@@ -96,63 +96,30 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The money reads off the same custody the refusal does.
+    /// The detail and scan screens read custody off the same query the refusal does.
     /// </summary>
     /// <remarks>
-    /// Characterisation, not a new rule: the outcome lookup already answered "which fiş owns this
-    /// piece" and the guard now asks it too. Pinned here so the two cannot drift apart — one of them
-    /// forgetting the cancelled clause is the failure this file exists to prevent.
+    /// Pinned so the two cannot drift apart — one of them forgetting the cancelled clause is the
+    /// failure this file exists to prevent.
     /// </remarks>
     [RequiresDockerFact]
-    public async Task TheOutcomeIsReadFromTheFisThatHoldsThePiece()
+    public async Task TheScreensAreToldWhichFisHoldsThePiece()
     {
         var productId = await SeedAsync(SaleDocumentStatus.Completed);
 
-        var dto = await SaleFactsAsync(productId, showsEarnings: true);
+        var dto = await SaleFactsAsync(productId);
 
-        Assert.Equal(FisNo, dto.SaleOutcome?.DocumentNo);
+        Assert.Equal(FisNo, dto.SoldOnDocument?.DocumentNo);
     }
 
     [RequiresDockerFact]
-    public async Task ACancelledFisReportsNothingAtAll()
+    public async Task TheScreensAreToldNothingOfACancelledFis()
     {
         var productId = await SeedAsync(SaleDocumentStatus.Cancelled);
 
-        var dto = await SaleFactsAsync(productId, showsEarnings: true);
+        var dto = await SaleFactsAsync(productId);
 
-        Assert.Null(dto.SaleOutcome);
         Assert.Null(dto.SoldOnDocument);
-    }
-
-    /// <summary>
-    /// The seller is told which fiş holds the piece, and nothing about what it made.
-    /// </summary>
-    /// <remarks>
-    /// The whole reason custody is a field of its own. Folded into the outcome it would travel only
-    /// to the roles that may see the shop's margin — leaving the counter, who may press "Müsait Yap"
-    /// and may not see a profit, facing a button with no way to know it is the wrong one.
-    /// </remarks>
-    [RequiresDockerFact]
-    public async Task ASellerWhoMayNotSeeTheMoney_IsStillToldWhichFisHoldsThePiece()
-    {
-        var productId = await SeedAsync(SaleDocumentStatus.Completed);
-
-        var dto = await SaleFactsAsync(productId, showsEarnings: false);
-
-        Assert.Equal(FisNo, dto.SoldOnDocument?.DocumentNo);
-        Assert.Null(dto.SaleOutcome);
-    }
-
-    /// <summary>The owner is told both, and the fiş comes out of the outcome's own query.</summary>
-    [RequiresDockerFact]
-    public async Task TheOwnerIsToldBothTheFisAndTheMoney()
-    {
-        var productId = await SeedAsync(SaleDocumentStatus.Completed);
-
-        var dto = await SaleFactsAsync(productId, showsEarnings: true);
-
-        Assert.Equal(FisNo, dto.SoldOnDocument?.DocumentNo);
-        Assert.Equal(dto.SaleOutcome?.DocumentId, dto.SoldOnDocument?.DocumentId);
     }
 
     [RequiresDockerFact]
@@ -160,18 +127,22 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
     {
         var productId = await SeedAsync(onNoFis: true);
 
-        var dto = await SaleFactsAsync(productId, showsEarnings: false);
+        var dto = await SaleFactsAsync(productId);
 
         Assert.Null(dto.SoldOnDocument);
     }
 
-    private async Task<ProductDto> SaleFactsAsync(int productId, bool showsEarnings)
+    /// <summary>
+    /// Custody for every role: a document number cannot be turned back into a cost, and the seller
+    /// who may press "Müsait Yap" is exactly who has to be told the piece is handed back by the fiş.
+    /// </summary>
+    private async Task<ProductDto> SaleFactsAsync(int productId)
     {
         await using var db = fixture.CreateContext();
 
         var dto = new ProductDto { Id = productId, State = ProductState.Sold };
 
-        await db.FillSaleAsync(dto, showsEarnings, CancellationToken.None);
+        await db.FillSaleAsync(dto, CancellationToken.None);
 
         return dto;
     }
@@ -314,13 +285,15 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
             vault.Id,
             customerId: null,
             DisplayCurrency.TRY,
+            SaleKind.Gold,
             new SaleTotals(42_000m, 42_000m, 4.626m, 0m),
+            [SaleDocumentItem.ForProduct(product, 42_000m, 4.626m, LegValuation.Unvalued)],
+            [],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
-            SaleProfitTotals.None,
+            new SaleSeal(null, null, null, CurrentAccountFineValue: 0m),
             new SaleDocumentContext(Now, null, "Test User")
         );
         fis.TenantId = Tenant;
-        fis.Items.Add(SaleDocumentItem.ForProduct(product, 42_000m, 4.626m, new LineCosting(null, null, null)));
 
         if (status == SaleDocumentStatus.Cancelled)
             fis.Cancel(Now, null, "Test User");

@@ -18,7 +18,7 @@ namespace KuyumSmart.Domain.Vaults;
 ///
 /// <item><see cref="AtStandard"/> — happening now, but the shop's <b>own</b> valuation is the cost
 /// basis rather than the money that changed hands. Scrap taken under its milyem is the case: the fiş
-/// has already booked that discount as <c>TenderProfitPureGold</c>, so carrying the paid figure into
+/// has already counted it at the shop's own milyem against the money paid, so carrying the paid figure into
 /// the drawer would book it a second time when the metal leaves. 10.000 ₺ paid against a 10.374 ₺
 /// book value enters the drawer at 10.374 — the 374 is already earned, and what is left to earn is
 /// the refining margin.</item>

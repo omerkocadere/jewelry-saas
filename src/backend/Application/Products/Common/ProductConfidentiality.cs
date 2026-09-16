@@ -13,8 +13,7 @@ namespace KuyumSmart.Application.Products.Common;
 /// own subtitle prints the arithmetic, <c>(0,100 + 0,585) × 2,00 = 1,370</c>.</para>
 ///
 /// <para><b>The gate is a role, never ownership.</b> A seller belongs to the tenant and still may not
-/// see what the shop made on the piece in their hand — the same rule <c>ScanProductQuery</c> already
-/// applied to <c>SaleOutcome</c> and to nothing else. Ownership still decides the shop's *own* facts
+/// see what the shop made on the piece in their hand. Ownership still decides the shop's *own* facts
 /// (store name, state, access warnings); it has never been the right test for money.</para>
 ///
 /// <para><b>A field is confidential if the cost can be rebuilt from it</b>, not only if it is named

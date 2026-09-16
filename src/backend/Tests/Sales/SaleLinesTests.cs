@@ -10,10 +10,9 @@ namespace KuyumSmart.Tests.Sales;
 /// </summary>
 /// <remarks>
 /// <para><b>The figure this protects.</b> ₺1.000 out and ₺1.000 back on one fiş leaves the drawer
-/// exactly where it started and books 0,012 Has of earnings — the outgoing leg relieved at the
-/// average, the returning leg lifting that same average back. It reaches the profit report through
-/// <c>SaleDocument.DrawerProfitPureGold</c>, so a shop could read a better day out of a transaction
-/// that never happened.</para>
+/// exactly where it started and books 0,012 Has of earnings in the drawer's position — the outgoing
+/// leg relieved at the average, the returning leg lifting that same average back — so a shop could
+/// read a better day out of a transaction that never happened.</para>
 ///
 /// <para>Nothing in the arithmetic is wrong, and <c>VaultPositionMathTests</c> proves the total is
 /// bounded. What is wrong is the document: it describes an exchange that no counter performs.</para>

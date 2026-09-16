@@ -54,9 +54,13 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
         // template is an honest UI and the payload is one fetch away in any browser.
         var showsProfit = currentUser.CanSeeEarnings;
 
-        var page = await context
+        var documents = context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(request, reachable, context.Customers)
+            .ApplySaleFilters(request, reachable, context.Customers);
+
+        // Counted on the documents rather than on the projection: every row below carries correlated
+        // reads — a customer, a drawer, its line counts, its profit rows — that a COUNT has no use for.
+        var page = await documents
             .OrderByDescending(d => d.OccurredAt)
             .ThenByDescending(d => d.Id)
             .Select(d => new SaleDocumentListItemDto(
@@ -75,11 +79,13 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
                 d.PureGoldIn,
                 d.SellerFullName,
                 d.Items.Count + d.Tenders.Count,
-                d.ItemProfitPureGold + d.TenderProfitPureGold,
+                d.Kind,
+                d.Profits.OrderBy(p => p.Unit).Select(p => new ProfitAmountDto(p.Unit, p.Amount)).ToList(),
+                d.IsProfitUncomputed,
                 d.PureGoldRate,
                 d.PureGoldRateSource
             ))
-            .PageByAsync(request, cancellationToken);
+            .PageByAsync(request, documents, cancellationToken);
 
         return Result.Success(page.Map(row => SaleConfidentiality.Redact(row, showsProfit)));
     }

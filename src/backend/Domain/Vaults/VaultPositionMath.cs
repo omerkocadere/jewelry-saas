@@ -128,8 +128,7 @@ public static class VaultPositionMath
         // column back to put the cost where it was. Left unrounded, SQL Server rounded it on the way
         // in by its own rule while the position kept the full figure — so the shop's basis drifted
         // from the sum of the fişler that moved it, and a voided fiş put back a different number than
-        // it took. The same product is rounded the same way on the fiş, by SaleProfitMath.HeldAt, so
-        // the two figures for one event agree to the digit.
+        // it took.
         var relieved = ValuationMath.RoundFineGrams(position.UnitCostPureGold * leaving);
 
         return new PositionStep(
@@ -212,8 +211,8 @@ public static class VaultPositionMath
     /// <remarks>
     /// <para><b>Null is not zero, and the difference is the whole point.</b> Zero says the metal was
     /// acquired for nothing, which turns its entire value into profit the moment it leaves. Null says
-    /// the shop does not know, and a line costed from null is left out of every profit figure and
-    /// counted in <c>SaleDocument.UncostedLineCount</c>.</para>
+    /// the shop does not know, and a movement relieved from null carries no realised figure at
+    /// all.</para>
     ///
     /// <para><b>Not rounded.</b> A lira is held at 0,0001398 has and three decimals would report it as
     /// free. The caller multiplies by a quantity first and rounds the product, which is the only

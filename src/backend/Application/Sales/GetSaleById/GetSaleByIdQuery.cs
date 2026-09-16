@@ -5,7 +5,7 @@ using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Sales.GetSaleById;
 
-/// <summary>One fiş in full — every line, both baskets.</summary>
+/// <summary>One fiş in full — every leg, and what it earned for a reader who may know.</summary>
 public sealed record GetSaleByIdQuery(int Id) : IQuery<SaleDocumentDto>, ITenantScoped;
 
 internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -30,14 +30,6 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
         if (!reachable)
             return Result.Failure<SaleDocumentDto>(VaultErrors.NotAssigned);
 
-        var vaultName =
-            await context
-                .Vaults.AsNoTracking()
-                .Where(v => v.Id == document.VaultId)
-                .Select(v => v.Name)
-                .FirstOrDefaultAsync(cancellationToken)
-            ?? string.Empty;
-
         var customer = document.CustomerId is { } customerId
             ? await context
                 .Customers.AsNoTracking()
@@ -46,7 +38,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
 
-        var bankAccountNames = await BankAccountNamesAsync(document, cancellationToken);
+        var vaultNames = await VaultNamesAsync(document, cancellationToken);
 
         // What the shop makes is the owner's business. StoreStaff ring the sale and never see the
         // margin behind it — the same rule that already nulls ProfitMargin and Workmanship on a
@@ -64,11 +56,12 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                     document.OccurredAt,
                     document.StoreId,
                     document.VaultId,
-                    vaultName,
+                    vaultNames.GetValueOrDefault(document.VaultId, string.Empty),
                     document.CustomerId,
                     customer?.FullName,
                     customer?.PhoneNumber,
                     document.Currency,
+                    document.Kind,
                     document.ItemsTotal,
                     document.TendersTotal,
                     document.CurrentAccountAmount,
@@ -79,35 +72,34 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                     document.PureGoldIn,
                     document.PureGoldRate,
                     document.PureGoldRateSource,
-                    document.CostPureGold,
-                    document.TargetPureGold,
-                    document.RealizedPureGold,
-                    document.ItemProfitPureGold,
-                    document.TenderProfitPureGold,
-                    document.TotalProfitPureGold,
-                    document.FinenessSurplusPureGold,
-                    document.UncostedLineCount,
+                    document.PureSilverRate,
+                    [.. document.Profits.OrderBy(p => p.Unit).Select(p => new ProfitAmountDto(p.Unit, p.Amount))],
+                    document.IsProfitUncomputed,
                     document.SellerFullName,
                     document.Notes,
                     document.CancelledAt,
                     document.CancelledByFullName,
-                    [.. document.Items.Select(ToDto)],
-                    [.. document.Tenders.Select(t => ToDto(t, bankAccountNames, document.PureGoldRate))]
+                    SaleLegProjection.Of(document, vaultNames)
                 ),
                 currentUser.CanSeeEarnings
             )
         );
     }
 
-    private async Task<Dictionary<int, string>> BankAccountNamesAsync(SaleDocument document, CancellationToken ct)
+    /// <summary>The fiş's own drawer and every account a tender settled in, by id.</summary>
+    /// <remarks>
+    /// One read for all of them. <c>WithDeleted</c> and every kind: an account closed and removed since
+    /// the fiş was written must still name itself on it, or a transfer line reads as landing nowhere.
+    /// </remarks>
+    private async Task<Dictionary<int, string>> VaultNamesAsync(SaleDocument document, CancellationToken ct)
     {
-        var ids = document.Tenders.Select(t => t.SettlementVaultId).OfType<int>().Distinct().ToList();
+        var ids = document
+            .Tenders.Select(t => t.SettlementVaultId)
+            .OfType<int>()
+            .Append(document.VaultId)
+            .Distinct()
+            .ToList();
 
-        if (ids.Count == 0)
-            return [];
-
-        // WithDeleted: an account closed and removed since the fiş was written must still name itself
-        // on it, or a transfer line reads as landing nowhere.
         return await context
             .Vaults.AsNoTracking()
             .WithDeleted()
@@ -115,50 +107,4 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             .Where(v => ids.Contains(v.Id))
             .ToDictionaryAsync(v => v.Id, v => v.Name, ct);
     }
-
-    private static SaleItemDto ToDto(SaleDocumentItem item) =>
-        new(
-            item.Id,
-            item.ProductId,
-            item.ProductCode,
-            item.ProductName,
-            item.Asset is { } asset ? ValuableRefDto.From(asset) : null,
-            item.Quantity,
-            item.UnitPrice,
-            item.LineTotal,
-            item.PureGoldGrams,
-            item.CostPureGoldGrams,
-            item.TargetPureGoldGrams,
-            item.RealizedPureGoldGrams,
-            item.ProfitPureGoldGrams,
-            item.Description
-        );
-
-    private static SaleTenderDto ToDto(
-        SaleDocumentTender tender,
-        Dictionary<int, string> bankAccountNames,
-        decimal? pureGoldRate
-    ) =>
-        new(
-            tender.Id,
-            tender.TenderKind,
-            ValuableRefDto.From(tender.Asset),
-            tender.Quantity,
-            tender.UnitPrice,
-            tender.LineAmount,
-            tender.ChargedAmount,
-            tender.NetAmount,
-            tender.PureGoldGrams,
-            tender.StandardAmount,
-            SaleProfitMath.InPureGold(tender.StandardAmount, pureGoldRate),
-            tender.PureGoldValue,
-            tender.ProfitPureGoldGrams,
-            tender.RateUsed,
-            tender.Instalments,
-            tender.CommissionRate,
-            tender.CommissionBearer,
-            tender.SettlementVaultId,
-            tender.SettlementVaultId is { } id ? bankAccountNames.GetValueOrDefault(id) : null,
-            tender.Description
-        );
 }

@@ -54,26 +54,14 @@ public class ProductDto : ProductBaseDto
     public List<ProductImageDto> Images { get; set; } = [];
 
     /// <summary>
-    /// What this piece earned and the fiş that recorded it.
-    /// </summary>
-    /// <remarks>
-    /// <c>null</c> unless the piece is sold <b>and</b> the caller may see what the shop makes — the
-    /// same boundary <see cref="ProfitMargin"/> sits behind, because a realised profit and a target
-    /// margin give away the same thing. Filled by the detail and scan queries alike, through
-    /// <c>ProductSaleLookup.FillSaleAsync</c>.
-    /// </remarks>
-    public ProductSaleOutcomeDto? SaleOutcome { get; set; }
-
-    /// <summary>
     /// The fiş this piece went out on, or <c>null</c> when it was sold loose.
     /// </summary>
     /// <remarks>
-    /// <para><b>Custody, and everyone in the shop may know it.</b> <see cref="SaleOutcome"/> is
-    /// withheld from anyone who may not see what the shop makes; this is not, because a document
-    /// number cannot be turned back into a cost. The distinction earns its keep at exactly one place:
-    /// the seller who may press "Müsait Yap" is precisely the one who has to be told that this piece
-    /// is not handed back that way — the fiş is. Folding this into <see cref="SaleOutcome"/> would
-    /// hide that from the only role that needs it.</para>
+    /// <para><b>Custody, and everyone in the shop may know it</b>, because a document number cannot be
+    /// turned back into a cost. The seller who may press "Müsait Yap" is precisely the one who has to
+    /// be told that this piece is not handed back that way — the fiş is. What the piece earned is not
+    /// here at all: a fiş's profit belongs to the whole document, not to one piece on it. Filled by the
+    /// detail and scan queries alike, through <c>ProductSaleLookup.FillSaleAsync</c>.</para>
     ///
     /// <para><b>Tenant, not rank.</b> A stranger scanning the piece is told nothing: the document
     /// belongs to somebody else's shop.</para>

@@ -16,12 +16,13 @@ public sealed class SaleDocumentItemConfiguration : IEntityTypeConfiguration<Sal
         builder.Property(i => i.Description).HasMaxLength(500);
         builder.Property(i => i.PureGoldGrams).HasPrecision(12, 3);
 
-        // Same (12,3) as every other fine-gram figure: a product of a weight and a rate, not something
-        // anyone put on a scale.
-        builder.Property(i => i.CostPureGoldGrams).HasPrecision(12, 3);
-        builder.Property(i => i.TargetPureGoldGrams).HasPrecision(12, 3);
-        builder.Property(i => i.RealizedPureGoldGrams).HasPrecision(12, 3);
-        builder.Property(i => i.ProfitPureGoldGrams).HasPrecision(12, 3);
+        // Same (12,3) as every other fine-gram figure: a product of a weight and a fineness, not
+        // something anyone put on a scale.
+        builder.Property(i => i.FineValue).HasPrecision(12, 3);
+
+        // A fixed-cost piece earns money, so both its figures are money: (18,2), the ledger's scale.
+        builder.Property(i => i.CostAmount).HasPrecision(18, 2);
+        builder.Property(i => i.Profit).HasPrecision(18, 2);
 
         // Scale readings, so (9,2) — the jeweler's scale reads two decimals and never three.
         builder.Property(i => i.GrossWeight).HasPrecision(9, 2);

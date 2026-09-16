@@ -30,6 +30,26 @@ public enum SaleKind
     FixedCost = 3,
 }
 
+/// <summary>Bridges <see cref="SaleKind"/> to the register its figures are written in.</summary>
+public static class SaleKindExtensions
+{
+    /// <summary>
+    /// The fine metal this kind settles in, or <c>null</c> for a fixed-cost fiş, which settles in none.
+    /// </summary>
+    /// <remarks>
+    /// The one crossing between "which kind of document is this" and "what are its legs worth". Stated
+    /// once so that a caller cannot answer <c>FineMetal.Gold</c> for a watch and quietly measure a
+    /// lira cost in grams.
+    /// </remarks>
+    public static FineMetal? ToFineMetal(this SaleKind kind) =>
+        kind switch
+        {
+            SaleKind.Gold => FineMetal.Gold,
+            SaleKind.Silver => FineMetal.Silver,
+            _ => null,
+        };
+}
+
 /// <summary>
 /// Reads a basket and says which kind of fiş it is, or that it is not one at all.
 /// </summary>

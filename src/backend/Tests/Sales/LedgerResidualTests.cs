@@ -94,9 +94,12 @@ public class LedgerResidualTests
                 vaultId: 2,
                 customerId: 4,
                 currency: DisplayCurrency.TRY,
+                kind: SaleKind.Gold,
                 totals: settled,
+                items: [],
+                tenders: [],
                 residual: LedgerResidual.InMetal(SettlementUnit.PureGoldGram, 20_000m, 6_625.67m),
-                profit: SaleProfitTotals.None,
+                seal: new SaleSeal(null, null, null, CurrentAccountFineValue: 3.019m),
                 context: new SaleDocumentContext(DateTimeOffset.UnixEpoch, 7, "Test")
             )
         );
@@ -113,9 +116,12 @@ public class LedgerResidualTests
             vaultId: 2,
             customerId: 4,
             currency: DisplayCurrency.TRY,
+            kind: SaleKind.Gold,
             totals: totals,
+            items: [],
+            tenders: [],
             residual: LedgerResidual.InMetal(SettlementUnit.PureGoldGram, 20_000m, 6_625.67m),
-            profit: SaleProfitTotals.None,
+            seal: new SaleSeal(null, null, null, CurrentAccountFineValue: 3.019m),
             context: new SaleDocumentContext(DateTimeOffset.UnixEpoch, 7, "Test")
         );
 
@@ -126,5 +132,8 @@ public class LedgerResidualTests
         Assert.Equal(SettlementUnit.PureGoldGram, document.CurrentAccountUnit);
         Assert.Equal(3.019m, document.CurrentAccountUnitAmount);
         Assert.Equal(6_625.67m, document.CurrentAccountRate);
+
+        // A debt carried in has is its own has value, sealed beside it as a receivable.
+        Assert.Equal(3.019m, document.CurrentAccountFineValue);
     }
 }
