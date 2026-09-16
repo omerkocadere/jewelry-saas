@@ -124,6 +124,11 @@ export class CoinRates {
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
+  // The spinners answer to the same bounds the schema validates against, so the box cannot reach a
+  // value the sheet would then refuse to save.
+  protected readonly minMultiplier = MIN_MULTIPLIER;
+  protected readonly maxMultiplier = MAX_MULTIPLIER;
+
   // Toast suppressed: the template draws this failure inline with its own retry, and without it the
   // same failure would reach the jeweler twice.
   private readonly resource = rxResource({
