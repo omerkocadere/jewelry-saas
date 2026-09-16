@@ -258,61 +258,192 @@ public class SaleConfidentialityTests
     }
 
     /// <summary>
-    /// Every earnings-looking property on the three DTOs is either redacted or named here as
-    /// deliberately left.
+    /// What a seller reads off each shape, by name. Everything else on it is withheld.
     /// </summary>
     /// <remarks>
-    /// The one test that survives the next field. A column added to any of them that says what the
-    /// shop made fails this until someone decides which list it belongs on.
+    /// <para><b>An allow-list, not a list of suspicious names.</b> A new member added to any of these
+    /// records is populated by the fixture below and is then either on this list — somebody decided a
+    /// seller may read it — or withheld; a member that is neither fails the theory until somebody
+    /// decides. Matching names like "Profit" or "Rate" let a figure through simply by being called
+    /// something else.</para>
+    ///
+    /// <para>What stays readable is what the sale was — the document, the money, the metal that
+    /// crossed, the counter's own negotiating figures. What goes is what the shop made and the has each
+    /// leg was worth; see <see cref="SaleConfidentiality"/> for what that does and does not protect.</para>
     /// </remarks>
-    [Theory]
-    [InlineData(typeof(SaleDocumentDto))]
-    [InlineData(typeof(SaleDocumentListItemDto))]
-    [InlineData(typeof(LegDto))]
-    public void EveryEarningsLookingProperty_IsAccountedFor(Type type)
-    {
-        // Left on purpose: what the sale was, not what it made. PureGoldOut/In and a leg's
-        // PureGoldGrams are the metal that physically crossed — printed on the fiş. StandardAmount and
-        // RateUsed are what the counter negotiated against. CurrentAccountRate converts a residual the
-        // customer is told about.
-        HashSet<string> deliberatelyVisible =
-        [
-            nameof(SaleDocumentDto.PureGoldOut),
-            nameof(SaleDocumentDto.PureGoldIn),
-            nameof(SaleDocumentDto.CurrentAccountRate),
-            nameof(LegDto.PureGoldGrams),
-            nameof(LegDto.StandardAmount),
-            nameof(LegDto.RateUsed),
-        ];
-
-        var redacted = SaleConfidentiality.Redact(Fis(), showsProfit: false);
-
-        IEnumerable<object> instances = type switch
+    public static TheoryData<Type, string[]> VisibleToSellers() =>
+        new()
         {
-            _ when type == typeof(LegDto) => redacted.Legs,
-            _ when type == typeof(SaleDocumentListItemDto) => [SaleConfidentiality.Redact(ListRow(), showsProfit: false)],
-            _ => [redacted],
+            {
+                typeof(SaleDocumentDto),
+                [
+                    nameof(SaleDocumentDto.Id),
+                    nameof(SaleDocumentDto.DocumentNo),
+                    nameof(SaleDocumentDto.Status),
+                    nameof(SaleDocumentDto.OccurredAt),
+                    nameof(SaleDocumentDto.StoreId),
+                    nameof(SaleDocumentDto.VaultId),
+                    nameof(SaleDocumentDto.VaultName),
+                    nameof(SaleDocumentDto.CustomerId),
+                    nameof(SaleDocumentDto.CustomerName),
+                    nameof(SaleDocumentDto.CustomerPhoneNumber),
+                    nameof(SaleDocumentDto.Currency),
+                    nameof(SaleDocumentDto.Kind),
+                    nameof(SaleDocumentDto.ItemsTotal),
+                    nameof(SaleDocumentDto.TendersTotal),
+                    nameof(SaleDocumentDto.CurrentAccountAmount),
+                    nameof(SaleDocumentDto.CurrentAccountUnit),
+                    nameof(SaleDocumentDto.CurrentAccountUnitAmount),
+                    nameof(SaleDocumentDto.CurrentAccountRate),
+                    nameof(SaleDocumentDto.PureGoldOut),
+                    nameof(SaleDocumentDto.PureGoldIn),
+                    nameof(SaleDocumentDto.SellerFullName),
+                    nameof(SaleDocumentDto.Notes),
+                    nameof(SaleDocumentDto.CancelledAt),
+                    nameof(SaleDocumentDto.CancelledByFullName),
+                    // The legs travel; what each may carry is the LegDto row's question.
+                    nameof(SaleDocumentDto.Legs),
+                ]
+            },
+            {
+                typeof(SaleDocumentListItemDto),
+                [
+                    nameof(SaleDocumentListItemDto.Id),
+                    nameof(SaleDocumentListItemDto.DocumentNo),
+                    nameof(SaleDocumentListItemDto.Status),
+                    nameof(SaleDocumentListItemDto.OccurredAt),
+                    nameof(SaleDocumentListItemDto.CustomerId),
+                    nameof(SaleDocumentListItemDto.CustomerName),
+                    nameof(SaleDocumentListItemDto.VaultName),
+                    nameof(SaleDocumentListItemDto.Currency),
+                    nameof(SaleDocumentListItemDto.ItemsTotal),
+                    nameof(SaleDocumentListItemDto.TendersTotal),
+                    nameof(SaleDocumentListItemDto.CurrentAccountAmount),
+                    nameof(SaleDocumentListItemDto.PureGoldOut),
+                    nameof(SaleDocumentListItemDto.PureGoldIn),
+                    nameof(SaleDocumentListItemDto.SellerFullName),
+                    nameof(SaleDocumentListItemDto.LineCount),
+                    nameof(SaleDocumentListItemDto.Kind),
+                ]
+            },
+            {
+                typeof(LegDto),
+                [
+                    nameof(LegDto.Id),
+                    nameof(LegDto.Kind),
+                    nameof(LegDto.Direction),
+                    nameof(LegDto.Asset),
+                    nameof(LegDto.ProductId),
+                    nameof(LegDto.ProductCode),
+                    nameof(LegDto.ProductName),
+                    nameof(LegDto.TenderKind),
+                    nameof(LegDto.MovementType),
+                    nameof(LegDto.Quantity),
+                    nameof(LegDto.UnitPrice),
+                    nameof(LegDto.Amount),
+                    nameof(LegDto.AmountUnit),
+                    nameof(LegDto.PureGoldGrams),
+                    nameof(LegDto.StandardAmount),
+                    nameof(LegDto.RateUsed),
+                    nameof(LegDto.Card),
+                    nameof(LegDto.VaultId),
+                    nameof(LegDto.VaultName),
+                    nameof(LegDto.IsReversal),
+                    nameof(LegDto.ActorFullName),
+                    nameof(LegDto.Description),
+                ]
+            },
         };
 
-        var unaccounted = type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p =>
-                p.Name.Contains("Profit", StringComparison.Ordinal)
-                || p.Name.Contains("Cost", StringComparison.Ordinal)
-                || p.Name.Contains("Fine", StringComparison.Ordinal)
-                || p.Name.Contains("PureGold", StringComparison.Ordinal)
-                || p.Name.Contains("PureSilver", StringComparison.Ordinal)
-                || p.Name.Contains("Rate", StringComparison.Ordinal)
-            )
-            .Where(p => !deliberatelyVisible.Contains(p.Name))
-            .Where(p => instances.Any(instance => Reveals(p.GetValue(instance))))
-            .Select(p => p.Name)
-            .ToList();
+    [Theory]
+    [MemberData(nameof(VisibleToSellers))]
+    public void ASeller_ReadsExactlyTheAllowedFields_AndNothingElse(Type type, string[] visible)
+    {
+        var properties = type.GetProperties(BindingFlags.Public | BindingFlags.Instance);
 
-        Assert.Empty(unaccounted);
+        // The list names real members — a rename cannot leave a stale entry quietly allowing nothing.
+        Assert.Empty(visible.Except(properties.Select(p => p.Name)));
+
+        var original = Populated(type);
+
+        // The fixture's own promise: every member carries something, so a withheld one is visibly gone.
+        Assert.All(properties, p => Assert.True(Says(p.GetValue(original)), $"{type.Name}.{p.Name} was left empty"));
+
+        var redacted = RedactedForASeller(original);
+
+        foreach (var property in properties)
+        {
+            var before = property.GetValue(original);
+            var after = property.GetValue(redacted);
+
+            if (visible.Contains(property.Name))
+            {
+                // Collections are compared by what they hold, not by reference.
+                if (before is IEnumerable sequence and not string)
+                    Assert.Equal(sequence.Cast<object>().Count(), ((IEnumerable)after!).Cast<object>().Count());
+                else
+                    Assert.Equal(before, after);
+            }
+            else
+            {
+                Assert.False(Says(after), $"{type.Name}.{property.Name} reaches a seller");
+            }
+        }
     }
 
-    /// <summary>Whether a redacted value still says something: null and an empty list say nothing.</summary>
-    private static bool Reveals(object? value) =>
+    /// <summary>The redaction a seller's read goes through, for whichever shape is asked.</summary>
+    private static object RedactedForASeller(object dto) =>
+        dto switch
+        {
+            SaleDocumentDto document => SaleConfidentiality.Redact(document, showsProfit: false),
+            SaleDocumentListItemDto row => SaleConfidentiality.Redact(row, showsProfit: false),
+            // A leg is only ever read inside its document, so it is redacted the way it travels.
+            LegDto leg => SaleConfidentiality
+                .Redact((SaleDocumentDto)Populated(typeof(SaleDocumentDto)) with { Legs = [leg] }, showsProfit: false)
+                .Legs.Single(),
+            _ => throw new NotSupportedException(dto.GetType().Name),
+        };
+
+    /// <summary>
+    /// An instance with every member set to something — through the widest constructor, recursively.
+    /// </summary>
+    private static object Populated(Type type)
+    {
+        var constructor = type.GetConstructors().OrderByDescending(c => c.GetParameters().Length).First();
+
+        return constructor.Invoke([.. constructor.GetParameters().Select(p => SomeValue(p.ParameterType))]);
+    }
+
+    private static object SomeValue(Type type)
+    {
+        var target = Nullable.GetUnderlyingType(type) ?? type;
+
+        if (target == typeof(string))
+            return "x";
+        if (target == typeof(int))
+            return 7;
+        if (target == typeof(decimal))
+            return 1.5m;
+        if (target == typeof(bool))
+            return true;
+        if (target == typeof(DateTimeOffset))
+            return DateTimeOffset.UnixEpoch;
+        if (target.IsEnum)
+            return Enum.GetValues(target).Cast<object>().Last();
+
+        if (target.IsGenericType && target.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
+        {
+            var element = target.GetGenericArguments()[0];
+            var array = Array.CreateInstance(element, 1);
+            array.SetValue(SomeValue(element), 0);
+            return array;
+        }
+
+        return Populated(target);
+    }
+
+    /// <summary>Whether a value still says something: null and an empty list say nothing.</summary>
+    private static bool Says(object? value) =>
         value switch
         {
             null => false,
