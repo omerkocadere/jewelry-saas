@@ -730,10 +730,9 @@ describe('what a card tender settles', () => {
  * What a fiş may not be: a document that gives and takes the same thing.
  *
  * <p>₺1.000 out and ₺1.000 back leaves the drawer exactly where it started and books 0,012 Has of
- * earnings — the leg going out relieved at the average, the leg coming back lifting that same
- * average. It reaches the profit report through `SaleDocument.DrawerProfitPureGold`, so a shop could
- * read a better day out of a transaction that never happened. The server holds the same rule; this
- * one only spares the seller a refusal after the basket is built.</p>
+ * earnings in its position — the leg going out relieved at the average, the leg coming back lifting
+ * that same average — so a shop could read a better day out of a transaction that never happened. The
+ * server holds the same rule; this one only spares the seller a refusal after the basket is built.</p>
  */
 describe('SaleDraft givenAndTaken', () => {
   const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);

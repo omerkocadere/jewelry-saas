@@ -684,7 +684,7 @@ export class PosScreen {
   /**
    * Whether this fiş asks for a residual in silver while nothing can price silver.
    *
-   * <p>`CompleteSaleDocumentCommand.ResolveResidualAsync` refuses that outright, because a debt has
+   * <p>`CompleteSaleDocumentCommand.ResolveResidual` refuses that outright, because a debt has
    * to be sized in something and guessing would invent one. The screen has to know it before the
    * tap: "Fişi tamamla" enabled onto a refusal is a red toast after the seller has already told the
    * customer the sale is done, which is the shape `sale-draft.canComplete` exists to avoid.</p>

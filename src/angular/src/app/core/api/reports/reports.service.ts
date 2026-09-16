@@ -222,8 +222,8 @@ export class ReportsService {
     });
   }
   /**
-   * Returns what the shop actually earned over a period, in grams of fine gold (has): cost, target and realised totals, the shortfall against the price list, and breakdowns by day, product, seller and store. Reads completed sale documents, so it covers both the profit on what was sold and the gain on metal taken in. From/To default to today. Optionally filter by VaultId - a drawer belongs to exactly one store, so it narrows further than a store filter would. Requires TenantAdmin or SuperAdmin role.
-   * @summary Get realised profit in fine gold
+   * Returns what completed sale documents earned over a period - each document's has in less its has out - summed per unit (fine gold, fine silver, or a fixed-cost piece's own currency) and never across units: totals with the number of documents whose profit could not be computed, and breakdowns by day, seller and store. From/To default to today. Optionally filter by VaultId - a drawer belongs to exactly one store, so it narrows further than a store filter would. Requires TenantAdmin or SuperAdmin role.
+   * @summary Get the period's transaction profit, per unit
    */
   getProfitReport<TData = ProfitReportDto>(
     params?: GetProfitReportParams,

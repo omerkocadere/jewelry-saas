@@ -760,7 +760,7 @@ export function cardSettlement(
  * <p><b>Grossing up divides; it does not multiply.</b> The bank takes its percentage of what was
  * actually charged, so `amount × (1 + rate)` leaves the shop short by the commission on the commission
  * — 62 kuruş on a 1.000 TL sale at 2,5%, every time. Division is the exact inverse of
- * `SaleDocumentTender.SettleCard`, which is the arithmetic the fiş will be written with, and only it
+ * the server's `CardSettlement`, which is the arithmetic the fiş will be written with, and only it
  * makes "müşteri öder" true.</p>
  *
  * <p>One function because both callers below need the same sentence to be true — stated twice it is a
