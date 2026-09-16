@@ -22,13 +22,13 @@ export function wideColumns(count: number): number {
 }
 
 /**
- * The dashboard's tile row: every card on one line where they fit, and an even split where they
- * don't — never one straggler alone on a second line.
+ * A row of metric tiles: every card on one line where they fit, and an even split where they don't —
+ * never one straggler alone on a second line.
  *
  * **Why a directive and not a class string.** The rule depends on how many tiles there are, and the
- * count is dynamic on all three rows that use it: the pulse strip drops its baselines before the
- * first sale, the twelve-month row drops silver and the average-days card, the inventory row drops
- * silver and fixed-cost. A fixed `lg:grid-cols-3` is right for six tiles and wrong for four — it
+ * count is dynamic on every row that uses it: the pulse strip drops its baselines before the first
+ * sale, the twelve-month row drops silver and the average-days card, the inventory row drops silver
+ * and fixed-cost, and the day summary shows one earnings tile per unit the period earned in. A fixed `lg:grid-cols-3` is right for six tiles and wrong for four — it
  * puts three up and one below, which is the exact thing this exists to prevent. So the column count
  * has to follow the tile count, and that is a computation, not a class.
  *

@@ -10,6 +10,8 @@
 // Keep it that way — measure the closure, not the file.
 export { AlertDialog } from './alert-dialog/alert-dialog';
 export { CardHeader } from './card-header/card-header';
+// A directive and two column rules — no library behind it.
+export { CardGrid } from './card-grid/card-grid';
 export { ChartCard } from './chart-card/chart-card';
 // `ChartSeries` stays unexported: nothing outside `chart-card.ts` names it, and `ChartCardConfig` is
 // the union callers actually build. `SingleSeriesConfig` was in that company until `heatmap` joined

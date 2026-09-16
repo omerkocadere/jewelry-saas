@@ -89,13 +89,13 @@ export class DaySummary {
   /**
    * The guide's topics, in reading order.
    *
-   * <p>The last two explain the earnings panel and the gain this screen deliberately does not show —
-   * both meaningless to a reader who never sees that panel, so the array is built here rather than
-   * `@if`-ed inside the drawer. Same rule, one place.</p>
+   * <p>The last two explain the earnings panel and why its figure is not the change in the vault's
+   * has — both meaningless to a reader who never sees that panel, so the array is built here rather
+   * than `@if`-ed inside the drawer. Same rule, one place.</p>
    */
   protected readonly guideSections = computed(() =>
     this.isAdmin()
-      ? ['split', 'money', 'goods', 'vault', 'earnings', 'notHere']
+      ? ['split', 'money', 'goods', 'vault', 'earnings', 'vaultChange']
       : ['split', 'money', 'goods', 'vault'],
   );
 

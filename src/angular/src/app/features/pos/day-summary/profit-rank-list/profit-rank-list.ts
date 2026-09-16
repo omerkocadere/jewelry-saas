@@ -1,20 +1,24 @@
 import { Component, computed, input } from '@angular/core';
-import type { ProfitRankRowDto } from '@core/api/models';
+import type { ProfitRankRowDto, SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { EarningPipe, signToneClass } from '@shared/money';
 import { EmptyState } from '@shared/ui';
 import { Card } from 'primeng/card';
-import { ProfitAmounts } from '../../shared/profit-amounts/profit-amounts';
+import { rankByUnit } from '../earnings-panel/earning-units';
 
 /**
- * One ranking block — sellers or stores — busiest first, each with what it earned per unit.
+ * One ranking block — sellers or stores — by what each earned in one unit, most first.
  *
- * <p><b>A list, not a table, at every width.</b> A row here is a name, a count and a figure per unit;
- * a `p-table` would buy column headers and cost the page its ability to fit a phone, which is the
+ * <p><b>One unit at a time.</b> A seller's gold and a seller's euros are two figures that cannot be
+ * put in one order, so the panel above picks the unit and this ranks by it (see {@link rankByUnit}).</p>
+ *
+ * <p><b>A list, not a table, at every width.</b> A row here is a name, a figure and a count; a
+ * `p-table` would buy column headers and cost the page its ability to fit a phone, which is the
  * screen a shop owner actually checks the day's takings on.</p>
  */
 @Component({
   selector: 'app-profit-rank-list',
-  imports: [Card, EmptyState, ProfitAmounts],
+  imports: [Card, EarningPipe, EmptyState],
   templateUrl: './profit-rank-list.html',
 })
 export class ProfitRankList {
@@ -22,6 +26,9 @@ export class ProfitRankList {
 
   readonly title = input.required<string>();
   readonly rows = input.required<readonly ProfitRankRowDto[]>();
+
+  /** The unit the rows are ranked by and printed in. */
+  readonly unit = input.required<SettlementUnit>();
 
   /**
    * Names the server left blank — stores, whose names the client already holds.
@@ -33,12 +40,15 @@ export class ProfitRankList {
 
   readonly emptyMessage = input.required<string>();
 
+  /** A loss is drawn as one; the figure carries its sign either way. */
+  protected readonly signTone = signToneClass;
+
   protected readonly view = computed(() =>
-    this.rows().map((row) => ({
+    rankByUnit(this.rows(), this.unit()).map(({ row, amount }) => ({
       key: `${row.id ?? 'none'}-${row.label}`,
       label: this.labelOf(row),
       saleCount: row.saleCount,
-      profits: row.profits,
+      amount,
     })),
   );
 

@@ -9,6 +9,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { formatGrams } from '@shared/money';
 import {
+  CardGrid,
   ChartCard,
   ChartCardConfig,
   ChartDataPoint,
@@ -24,7 +25,6 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { Tooltip } from 'primeng/tooltip';
-import { CardGrid } from './card-grid';
 import { DistributionTable } from './distribution-table/distribution-table';
 import { purityLabel } from './purity-label';
 import { PurityTable } from './purity-table/purity-table';

@@ -11,6 +11,7 @@ import type {
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import {
+  CardGrid,
   ChartCard,
   deltaBadge,
   HeatmapConfig,
@@ -19,7 +20,6 @@ import {
   SummaryCardData,
 } from '@shared/ui';
 import { MessageModule } from 'primeng/message';
-import { CardGrid } from '../card-grid';
 import { ChartSeriesRow, foldForChart } from '../chart-series-fold';
 import { metalOfPurity, purityLabel } from '../purity-label';
 import { PulseStrip } from '../pulse-strip/pulse-strip';

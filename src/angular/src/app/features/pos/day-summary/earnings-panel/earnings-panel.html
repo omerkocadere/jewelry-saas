@@ -7,40 +7,69 @@
 }
 
 @if (totals(); as totals) {
-  <!-- One tile, one row per unit inside it: the answer the panel is opened for. -->
-  <app-stat-card color="neutral">
-    <span class="text-sm">
-      {{ t('reports.profit.total') }}<app-explain key="daySummary.help.totalProfit" />
-    </span>
-    <app-profit-amounts class="mt-1 text-lg font-semibold" [profits]="totals.profits" />
-    <span class="mt-1 text-xs">
-      {{ t('reports.profit.documentCount', { count: totals.documentCount }) }}
-    </span>
-  </app-stat-card>
+  <!-- One tile per unit the period earned in, then the fişler it could not score. The count is a
+       tile of its own rather than a banner: it is part of the answer — "this much, and these many
+       I could not work out" — and it is the tile to act on when it is not nought. -->
+  <div [appCardGrid]="tiles().length + 1">
+    @for (tile of tiles(); track tile.unit) {
+      <app-stat-card [color]="tile.color">
+        <span class="text-sm">{{ tile.title }}</span>
+        <!-- The figure keeps the page's own colour in every tone, so the tiles read as one row of
+             numbers; the card carries the verdict in its wash, border and label. -->
+        <span class="text-color mt-1 text-lg font-semibold tabular-nums">
+          {{ tile.amount | earning: tile.unit }}
+        </span>
+      </app-stat-card>
+    }
 
-  <!-- Said out loud rather than silently thinning the period: a fiş with a leg nobody could value is
-       a real sale that simply could not be scored. -->
-  @if (totals.uncomputedDocumentCount > 0) {
-    <p-message severity="warn" class="w-full">
-      {{ t('reports.profit.uncomputedDocuments', { count: totals.uncomputedDocumentCount }) }}
-    </p-message>
-  }
-
-  <!-- ═══ Where it came from ═══════════════════════════════════════════════ -->
-  <h2 class="text-color mt-2 text-lg font-semibold">{{ t('daySummary.breakdown') }}</h2>
-
-  <!-- One column on a phone, two from lg. -->
-  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-    <app-profit-rank-list
-      [title]="t('reports.profit.bySeller')"
-      [rows]="bySeller()"
-      [emptyMessage]="t('reports.profit.noRows')"
-    />
-    <app-profit-rank-list
-      [title]="t('reports.profit.byStore')"
-      [rows]="byStore()"
-      [labels]="stores()"
-      [emptyMessage]="t('reports.profit.noRows')"
-    />
+    <app-stat-card [color]="totals.uncomputedDocumentCount > 0 ? 'warn' : 'neutral'">
+      <span class="text-sm">
+        {{ t('reports.profit.uncomputedTile') }}<app-explain key="daySummary.help.uncomputed" />
+      </span>
+      <span class="text-color mt-1 text-lg font-semibold tabular-nums">
+        {{ totals.uncomputedDocumentCount }}
+      </span>
+      <span class="mt-1 text-sm">
+        {{ t('reports.profit.ofDocuments', { count: totals.documentCount }) }}
+      </span>
+    </app-stat-card>
   </div>
+
+  @if (rankingUnit(); as unit) {
+    <!-- ═══ Where it came from ═══════════════════════════════════════════════ -->
+    <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-color text-lg font-semibold">{{ t('daySummary.breakdown') }}</h2>
+
+      <!-- Which unit the rankings are in. Only when there is a choice: a period that earned in one
+           unit has nothing to pick, and a one-button toggle is a label pretending to be a control. -->
+      @if (unitOptions().length > 1) {
+        <p-selectbutton
+          [formField]="rankingForm.unit"
+          [options]="unitOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          size="small"
+          [attr.aria-label]="t('reports.profit.rankUnit')"
+        />
+      }
+    </div>
+
+    <!-- One column on a phone, two from lg. -->
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <app-profit-rank-list
+        [title]="t('reports.profit.bySeller')"
+        [rows]="bySeller()"
+        [unit]="unit"
+        [emptyMessage]="t('reports.profit.noRows')"
+      />
+      <app-profit-rank-list
+        [title]="t('reports.profit.byStore')"
+        [rows]="byStore()"
+        [unit]="unit"
+        [labels]="stores()"
+        [emptyMessage]="t('reports.profit.noRows')"
+      />
+    </div>
+  }
 }

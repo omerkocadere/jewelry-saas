@@ -2,8 +2,15 @@ import { Component, computed, inject, input, LOCALE_ID, signal } from '@angular/
 import type { SalesReportDto } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { deltaBadge, StatCard, StatIcon, SummaryCard, SummaryCardData, UserName } from '@shared/ui';
-import { CardGrid } from '../card-grid';
+import {
+  CardGrid,
+  deltaBadge,
+  StatCard,
+  StatIcon,
+  SummaryCard,
+  SummaryCardData,
+  UserName,
+} from '@shared/ui';
 import { categoryLabel, metricText, sellerLabel, valueKindOf } from '../dashboard-format';
 import {
   expectedForPeriod,
