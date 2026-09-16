@@ -6,7 +6,10 @@ namespace KuyumSmart.Application.Valuables.GetGoldCoins;
 /// Localizing here instead would mean a cache entry per language for eight rows that are proper
 /// nouns in every one of them.
 /// </param>
-/// <param name="PureGoldGrams">Fine gold in one piece. Sent so a screen never multiplies weight by fineness itself.</param>
+/// <param name="PureGoldGrams">
+/// Has grams one piece counts for, as the market settles it — 1.605 for a çeyrek, not the 1.606664 its
+/// metal assays to. Sent so a screen never derives it from weight and fineness itself.
+/// </param>
 /// <param name="IsActive">
 /// False for a coin the shop retired. Sent rather than filtered away: a picker hides these, but a
 /// drawer that already holds one still has to name it.
@@ -60,7 +63,7 @@ internal sealed class GetGoldCoinsQueryHandler(IApplicationDbContext context)
                 c.Code,
                 c.GramWeight,
                 c.Fineness,
-                c.GramWeight * c.Fineness,
+                c.PureGoldGrams,
                 c.DisplayOrder,
                 c.IsActive
             ))

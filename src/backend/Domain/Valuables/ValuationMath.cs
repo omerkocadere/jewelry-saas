@@ -167,41 +167,39 @@ public static class ValuationMath
         );
 
     /// <summary>
-    /// Values minted coins (sarrafiye) off the market's own quote for them.
+    /// Values minted coins (sarrafiye) off the shop's own has multiplier for the piece.
     /// </summary>
-    /// <param name="pureGoldGramsPerCoin">Fine gold in one piece — <see cref="GoldCoin.PureGoldGrams"/>.</param>
+    /// <param name="pureGoldGramsPerCoin">
+    /// Has grams one piece counts for — the tenant's has çarpanı, or the catalog convention when it has
+    /// set none. Books the drawer, and takes no part in the price.
+    /// </param>
+    /// <param name="payablePureGoldGramsPerCoin">
+    /// Has grams one piece is priced against on this side: the alış çarpanı when the shop is buying,
+    /// the satış çarpanı when it is selling.
+    /// </param>
     /// <param name="count">Number of pieces.</param>
-    /// <param name="quotedPrice">
-    /// What a provider quotes for one piece on this side of the trade: its bid when the shop is
-    /// buying, its ask when selling.
-    /// </param>
-    /// <param name="marginPercent">
-    /// How far outside that quote the shop trades, non-negative. Applied in the direction that widens
-    /// the spread, which <paramref name="side"/> decides.
-    /// </param>
+    /// <param name="gramRate">Market price of one gram of fine gold — the has rate — in the display currency.</param>
     /// <remarks>
-    /// <para><b>A coin's price is quoted, not derived.</b> A çeyrek does not cost what the gold in it
-    /// costs — minting, recognisability and demand sit on top, and that gap moves on its own. Deriving
-    /// the price from the coin's weight put the gremse 3% away from where it actually traded.</para>
+    /// <para><b>A sarraf quotes coins in has, not in lira.</b> A çeyrek is "1,605 has", bought at 1,585
+    /// and sold at 1,625, and the price is whatever that many grams cost today. Reading a provider's
+    /// lira quote for the piece instead meant the shop could not price a coin nobody quoted — reşat,
+    /// hamit, anything it added itself — and could not price any coin at all during an outage.</para>
     ///
-    /// <para><paramref name="pureGoldGramsPerCoin"/> is still here and still comes from the catalog:
-    /// it fixes the fine gold booked into a drawer, which is physics and has nothing to do with what
-    /// the piece sells for. Price and metal move independently, and that is the point.</para>
+    /// <para><b>Exactly the shape of <see cref="Scrap"/>, and for the same reason.</b> One figure prices
+    /// the line and a different one books the metal, so the shop's margin never becomes gold in a
+    /// drawer and the drawer never quietly pays for the margin.</para>
     /// </remarks>
     public static ValuationResult Coin(
         decimal pureGoldGramsPerCoin,
+        decimal payablePureGoldGramsPerCoin,
         decimal count,
-        decimal quotedPrice,
-        decimal marginPercent,
-        ValuationSide side
+        decimal gramRate
     ) =>
         Line(
-            unitPrice: quotedPrice * (1 + (side == ValuationSide.Buy ? -marginPercent : marginPercent) / 100m),
+            unitPrice: payablePureGoldGramsPerCoin * gramRate,
             quantity: count,
             pureGrams: pureGoldGramsPerCoin * count,
-            // The quote itself is the rate this line was priced off. Recording the gram gold rate
-            // instead would name a number that took no part in the price.
-            rateUsed: quotedPrice
+            rateUsed: gramRate
         );
 
     /// <summary>

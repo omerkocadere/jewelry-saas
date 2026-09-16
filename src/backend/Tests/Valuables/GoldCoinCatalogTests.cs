@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.Valuables;
+﻿using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Tests.Valuables;
 
@@ -45,11 +45,13 @@ public class GoldCoinCatalogTests
     [InlineData(GoldCoinCatalog.BesibirlikEski, GoldCoinCatalog.BesibirlikYeni)]
     public void TheTwoMintages_WeighExactlyTheSame(string eski, string yeni)
     {
-        // Eski and yeni are the same coin from a different striking. The market quotes them 0.3%–1.9%
-        // apart, and each mintage carries its own RateSymbol so both prices arrive. A weight
-        // difference here would move the has total too, which is a claim about metal that is not there.
+        // Eski and yeni are the same coin from a different striking. They are separate rows because the
+        // market trades them 0.3%–1.9% apart, so a shop sets its own multipliers per mintage. What they
+        // must never differ on is the metal: a weight or a has difference here is a claim about gold
+        // that is not there.
         Assert.Equal(Coin(eski).GramWeight, Coin(yeni).GramWeight);
         Assert.Equal(Coin(eski).Fineness, Coin(yeni).Fineness);
+        Assert.Equal(Coin(eski).PureGoldGrams, Coin(yeni).PureGoldGrams);
     }
 
     [Fact]
@@ -88,10 +90,54 @@ public class GoldCoinCatalogTests
     }
 
     [Fact]
-    public void Ceyrek_HoldsTheExpectedFineGold()
+    public void Ceyrek_CountsForWhatTheBoardSaysItDoes()
     {
-        // 1.7540 g × 0.916 — the number the two-çeyrek tender in the Nasip call has to price off.
-        Assert.Equal(1.606664m, Coin(GoldCoinCatalog.CeyrekYeni).PureGoldGrams);
+        // 1,605 — the market's figure, and deliberately not the 1.606664 g its metal assays to. Every
+        // shop counts, quotes and settles a çeyrek on the board; a drawer that booked the assay would
+        // disagree with the shop's own sarrafiye sheet on every piece it holds.
+        Assert.Equal(1.605m, Coin(GoldCoinCatalog.CeyrekYeni).PureGoldGrams);
+    }
+
+    [Fact]
+    public void TheZiynetSeries_ScalesItsHasFromTheCeyrek()
+    {
+        // The board scales these exactly: a yarım is two çeyrek and a tam is four, in has as in weight.
+        var ceyrek = Coin(GoldCoinCatalog.CeyrekYeni).PureGoldGrams;
+
+        Assert.Equal(ceyrek * 2, Coin(GoldCoinCatalog.YarimYeni).PureGoldGrams);
+        Assert.Equal(ceyrek * 4, Coin(GoldCoinCatalog.TamYeni).PureGoldGrams);
+    }
+
+    [Fact]
+    public void TheBesibirlik_DoesNotScaleFromTheAta()
+    {
+        // 33,049 rather than the 33,050 five ata would give. A one-milyem quirk of the board, and the
+        // reason the has figures are a table rather than arithmetic over the weights.
+        Assert.Equal(33.049m, Coin(GoldCoinCatalog.BesibirlikYeni).PureGoldGrams);
+        Assert.NotEqual(Coin(GoldCoinCatalog.AtaYeni).PureGoldGrams * 5, Coin(GoldCoinCatalog.BesibirlikYeni).PureGoldGrams);
+    }
+
+    [Fact]
+    public void EveryCoin_CountsForSomething()
+    {
+        Assert.All(GoldCoinCatalog.All, c => Assert.True(c.PureGoldGrams > 0, $"{c.Code} counts for no has"));
+    }
+
+    [Fact]
+    public void TheHasFigure_SitsWithinAMilyemOfTheAssay()
+    {
+        // The board is a rounding of the assay, either way — a çeyrek counts for 1,605 against 1,606664
+        // and an ata for 6,610 against 6,609856. Within a milyem or two it is the market's convention;
+        // further than that it is a typo in the table, which prices and books every piece of that coin
+        // wrongly with nothing on screen saying so.
+        Assert.All(
+            GoldCoinCatalog.All,
+            c =>
+                Assert.True(
+                    Math.Abs(c.PureGoldGrams - (c.GramWeight * c.Fineness)) < 0.002m * c.GramWeight,
+                    $"{c.Code} counts for {c.PureGoldGrams} against an assay of {c.GramWeight * c.Fineness}"
+                )
+        );
     }
 
     [Fact]
@@ -122,49 +168,5 @@ public class GoldCoinCatalogTests
     public void EveryCoin_HasAPositiveWeight()
     {
         Assert.All(GoldCoinCatalog.All, c => Assert.True(c.GramWeight > 0, $"{c.Code} weighs nothing"));
-    }
-
-    // ── The quote link ────────────────────────────────────────────────────────
-
-    [Fact]
-    public void EveryRateSymbol_IsARealEnumMember()
-    {
-        // A symbol nobody defined would read as a permanent outage on that coin, and the screen would
-        // say "type a price" forever with nothing explaining why.
-        Assert.All(
-            GoldCoinCatalog.All.Where(c => c.RateSymbol is not null),
-            c => Assert.True(Enum.IsDefined(c.RateSymbol!.Value), $"{c.Code} points at an undefined symbol")
-        );
-    }
-
-    [Fact]
-    public void NoTwoCoins_ShareASymbol()
-    {
-        // Two coins on one quote is two prices claimed to be one, and the mintage split — the entire
-        // reason eski and yeni are separate rows — would silently collapse.
-        var symbols = GoldCoinCatalog.All.Where(c => c.RateSymbol is not null).Select(c => c.RateSymbol).ToList();
-
-        Assert.Equal(symbols.Count, symbols.Distinct().Count());
-    }
-
-    [Theory]
-    [InlineData(GoldCoinCatalog.Resat)]
-    [InlineData(GoldCoinCatalog.Hamit)]
-    public void TheOttomanCoins_CarryNoSymbol_BecauseNoProviderQuotesThem(string code)
-    {
-        // Deliberate, not an omission. Giving them one would report an outage that never clears;
-        // null says "the seller types this", which is the truth and what the screen shows.
-        Assert.Null(GoldCoinCatalog.All.Single(c => c.Code == code).RateSymbol);
-    }
-
-    [Fact]
-    public void EveryTurkishMintedCoin_CarriesASymbol()
-    {
-        // Everything except the Ottoman pair is quoted, so a null anywhere else is a coin that
-        // quietly stopped being priced.
-        Assert.All(
-            GoldCoinCatalog.All.Where(c => c.Code is not (GoldCoinCatalog.Resat or GoldCoinCatalog.Hamit)),
-            c => Assert.True(c.RateSymbol is not null, $"{c.Code} has no quote symbol")
-        );
     }
 }

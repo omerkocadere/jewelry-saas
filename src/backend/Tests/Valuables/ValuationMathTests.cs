@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.Products;
+﻿using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Tests.Valuables;
@@ -90,94 +90,88 @@ public class ValuationMathTests
         Assert.Equal(0m, result.PureGoldGrams);
     }
 
-    /// <summary>The provider's bid for an eski çeyrek in the 2026-05-22 capture.</summary>
-    private const decimal CeyrekQuote = 10_690m;
+    /// <summary>Has grams a çeyrek counts for — what the board settles it at, not what its metal assays to.</summary>
+    private const decimal CeyrekHas = 1.605m;
 
-    /// <summary>Fine gold in one çeyrek — 1.7540 g at 916‰. Physics, not price.</summary>
-    private const decimal CeyrekPureGrams = 1.606664m;
+    /// <summary>What this shop pays for one çeyrek, in has grams. Twenty milyem under what it counts it as.</summary>
+    private const decimal CeyrekBuyHas = 1.585m;
+
+    /// <summary>And what it charges for one. Twenty milyem over.</summary>
+    private const decimal CeyrekSellHas = 1.625m;
 
     [Fact]
-    public void Coin_WithNoMargin_PricesAtExactlyWhatTheMarketQuotes()
+    public void Coin_WithNoSpread_PricesAtWhatItCountsThePieceAs()
     {
-        // A shop that has set nothing charges what the market charges. Honest, and never accidentally
-        // at a loss — the same reasoning as the hallmark fallback on scrap.
-        var result = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, marginPercent: 0m, ValuationSide.Sell);
+        // A shop that has set nothing trades a çeyrek at exactly the board's figure: 1.605 × 4000. It
+        // makes no margin and can never accidentally trade at a loss — the same reasoning as the
+        // hallmark fallback on scrap.
+        var result = ValuationMath.Coin(CeyrekHas, CeyrekHas, count: 1m, GramRate);
 
-        Assert.Equal(CeyrekQuote, result.UnitPrice);
+        Assert.Equal(6420.00m, result.UnitPrice);
     }
 
     [Fact]
-    public void Coin_IsNotPricedFromTheGoldInIt()
+    public void Coin_Buying_PricesOnTheBuyingMultiplier()
     {
-        // The whole point of the rewrite. At 4000/g the çeyrek's melt is 6,426.66 — the market says
-        // 10,690, and deriving the price from the weight is what put the gremse 3% off.
-        var result = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, 0m, ValuationSide.Sell);
+        // 1.585 × 4000 = 6,340.00. The shop pays for less has than it books, and that gap is the profit.
+        var result = ValuationMath.Coin(CeyrekHas, CeyrekBuyHas, count: 1m, GramRate);
 
-        Assert.NotEqual(Math.Round(CeyrekPureGrams * GramRate, 2), result.UnitPrice);
-        Assert.Equal(CeyrekQuote, result.UnitPrice);
+        Assert.Equal(6340.00m, result.UnitPrice);
     }
 
     [Fact]
-    public void Coin_Buying_TakesTheMarginOffTheQuote()
+    public void Coin_Selling_PricesOnTheSellingMultiplier()
     {
-        // The shop pays under the provider's bid. 10,690 less 1% is 10,583.10.
-        var result = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, marginPercent: 1m, ValuationSide.Buy);
+        // 1.625 × 4000 = 6,500.00, and the same 20 milyem the other way.
+        var result = ValuationMath.Coin(CeyrekHas, CeyrekSellHas, count: 1m, GramRate);
 
-        Assert.Equal(10_583.10m, result.UnitPrice);
+        Assert.Equal(6500.00m, result.UnitPrice);
     }
 
     [Fact]
-    public void Coin_Selling_AddsTheMarginToTheQuote()
+    public void Coin_TheTwoMultipliers_WidenTheSpreadOnBothSides()
     {
-        // And charges over the ask. 10,690 plus 2% is 10,903.80.
-        var result = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, marginPercent: 2m, ValuationSide.Sell);
-
-        Assert.Equal(10_903.80m, result.UnitPrice);
-    }
-
-    [Fact]
-    public void Coin_TheSameMargin_WidensTheSpreadOnBothSides()
-    {
-        // One non-negative number per side, each widening outward. A sign would be a second and
+        // One figure per side, each outside what the piece is counted as. A sign would be a second and
         // contradictory answer to a question the column name already settles.
-        var buy = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, 1.5m, ValuationSide.Buy);
-        var sell = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, 1.5m, ValuationSide.Sell);
+        var buy = ValuationMath.Coin(CeyrekHas, CeyrekBuyHas, 1m, GramRate);
+        var sell = ValuationMath.Coin(CeyrekHas, CeyrekSellHas, 1m, GramRate);
+        var counted = ValuationMath.Coin(CeyrekHas, CeyrekHas, 1m, GramRate);
 
-        Assert.True(buy.UnitPrice < CeyrekQuote);
-        Assert.True(sell.UnitPrice > CeyrekQuote);
+        Assert.True(buy.UnitPrice < counted.UnitPrice);
+        Assert.True(sell.UnitPrice > counted.UnitPrice);
     }
 
     [Fact]
     public void Coin_MultipliesByTheCount()
     {
         // The two çeyrek the customer handed over in the Nasip call.
-        var one = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, 3m, ValuationSide.Sell);
-        var two = ValuationMath.Coin(CeyrekPureGrams, 2m, CeyrekQuote, 3m, ValuationSide.Sell);
+        var one = ValuationMath.Coin(CeyrekHas, CeyrekBuyHas, 1m, GramRate);
+        var two = ValuationMath.Coin(CeyrekHas, CeyrekBuyHas, 2m, GramRate);
 
         Assert.Equal(one.UnitPrice, two.UnitPrice);
         Assert.Equal(one.Amount * 2, two.Amount);
-        Assert.Equal(CeyrekPureGrams * 2, two.PureGoldGrams);
+        Assert.Equal(CeyrekHas * 2, two.PureGoldGrams);
     }
 
     [Fact]
-    public void Coin_BooksTheFineGoldItActuallyHolds_WhateverThePrice()
+    public void Coin_BooksWhatItCountsThePieceAs_WhateverThePrice()
     {
-        // Price and metal move independently. The margin is money; it never becomes gold in a drawer.
-        var cheap = ValuationMath.Coin(CeyrekPureGrams, 5m, CeyrekQuote, 0m, ValuationSide.Buy);
-        var dear = ValuationMath.Coin(CeyrekPureGrams, 5m, CeyrekQuote, 12m, ValuationSide.Sell);
+        // Price and metal move independently. The spread is money; it never becomes gold in a drawer.
+        var cheap = ValuationMath.Coin(CeyrekHas, CeyrekBuyHas, 5m, GramRate);
+        var dear = ValuationMath.Coin(CeyrekHas, CeyrekSellHas, 5m, GramRate);
 
-        Assert.Equal(CeyrekPureGrams * 5, cheap.PureGoldGrams);
+        Assert.Equal(CeyrekHas * 5, cheap.PureGoldGrams);
         Assert.Equal(cheap.PureGoldGrams, dear.PureGoldGrams);
     }
 
     [Fact]
-    public void Coin_RecordsTheQuoteItWasPricedOff()
+    public void Coin_RecordsTheHasGramRateItWasPricedOff()
     {
-        // Not the gram gold rate: that number took no part in this price, and naming it would send a
-        // reader looking for arithmetic that never happened.
-        var result = ValuationMath.Coin(CeyrekPureGrams, 1m, CeyrekQuote, 2m, ValuationSide.Sell);
+        // The only market figure that took part in this price. A provider's coin quote is read nowhere
+        // any more: a sarraf prices sarrafiye in has, and so does this.
+        var result = ValuationMath.Coin(CeyrekHas, CeyrekSellHas, 1m, GramRate);
 
-        Assert.Equal(CeyrekQuote, result.RateUsed);
+        Assert.Equal(GramRate, result.RateUsed);
     }
 
     [Fact]
@@ -301,11 +295,11 @@ public class ValuationMathTests
     {
         // Zero used to stand for "no price", and the POS pre-filled it into the field — a çeyrek
         // handed over for nothing, with every figure downstream adding up.
-        var result = ValuationResult.Unquoted(pureGoldGrams: 1.606664m);
+        var result = ValuationResult.Unquoted(pureGoldGrams: CeyrekHas);
 
         Assert.Null(result.UnitPrice);
         Assert.Null(result.Amount);
         Assert.False(result.IsQuoted);
-        Assert.Equal(1.606664m, result.PureGoldGrams);
+        Assert.Equal(CeyrekHas, result.PureGoldGrams);
     }
 }

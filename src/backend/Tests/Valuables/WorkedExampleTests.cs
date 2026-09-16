@@ -20,13 +20,10 @@ public class WorkedExampleTests
     private const decimal GoldGramRate = 4000m;
     private const decimal ScrapBuyFineness = 0.890m;
 
-    /// <summary>The provider's bid for a yeni çeyrek, 2026-05-22 capture. Quoted, not computed.</summary>
-    private const decimal CeyrekBid = 10_803m;
+    /// <summary>What this shop pays for one çeyrek, in has grams. Twenty milyem under what it counts it as.</summary>
+    private const decimal CeyrekBuyHas = 1.585m;
 
-    /// <summary>How far under that bid this shop buys.</summary>
-    private const decimal CeyrekBuyMargin = 1m;
-
-    private static decimal CeyrekPureGold =>
+    private static decimal CeyrekHas =>
         GoldCoinCatalog.All.Single(c => c.Code == GoldCoinCatalog.CeyrekYeni).PureGoldGrams;
 
     /// <summary>A scrap line, composed the way <c>ValuationService.ValueScrapAsync</c> composes it.</summary>
@@ -34,17 +31,21 @@ public class WorkedExampleTests
     private static ValuationResult Scrap(Karat purity, decimal grams, decimal payableFineness, decimal gramRate) =>
         ValuationMath.Scrap(grams, payableFineness, gramRate, PureMetal.GoldGrams(purity, grams));
 
-    [Fact]
-    public void TwoCeyrek_PriceOffTheMarketQuote_AndBookTheirFullMetal()
-    {
-        // 10,803 less the shop's 1% is 10,694.97 a piece. Note what it is *not*: the gold in a çeyrek
-        // is 1.606664 g, which at 4,000/g would be 6,426.66 — the market pays two thirds more for the
-        // minting, and no arithmetic over the weight recovers that.
-        var tender = ValuationMath.Coin(CeyrekPureGold, 2m, CeyrekBid, CeyrekBuyMargin, ValuationSide.Buy);
+    /// <summary>A coin line, composed the way <c>ValuationService.ValueCoinAsync</c> composes it.</summary>
+    private static ValuationResult Coins(decimal count, decimal payableHas) =>
+        ValuationMath.Coin(CeyrekHas, payableHas, count, GoldGramRate);
 
-        Assert.Equal(10_694.97m, tender.UnitPrice);
-        Assert.Equal(21_389.94m, tender.Amount);
-        Assert.Equal(3.213328m, tender.PureGoldGrams);
+    [Fact]
+    public void TwoCeyrek_PriceOnTheShopsBuyingMultiplier_AndBookWhatItCountsThemAs()
+    {
+        // A sarraf prices sarrafiye in has: 1,585 has a piece at 4,000/g is 6,340.00. The drawer books
+        // 1,605 a piece — the board's figure, not the 1.606664 g the metal assays to — so the shop keeps
+        // 20 milyem a coin the moment they cross the counter.
+        var tender = Coins(2m, CeyrekBuyHas);
+
+        Assert.Equal(6340.00m, tender.UnitPrice);
+        Assert.Equal(12_680.00m, tender.Amount);
+        Assert.Equal(3.210m, tender.PureGoldGrams);
     }
 
     [Fact]
@@ -69,20 +70,32 @@ public class WorkedExampleTests
     }
 
     [Fact]
+    public void TheCoinSpread_IsTheShopsMarginOnThePieces()
+    {
+        // The coin's counterpart of the milyem spread, and the reason both sides are stored: the two
+        // çeyrek book 3.210 g whichever multiplier priced them, and cost 80 TL less at the buying one.
+        var paid = Coins(2m, CeyrekBuyHas);
+        var atTheBoard = Coins(2m, CeyrekHas);
+
+        Assert.Equal(paid.PureGoldGrams, atTheBoard.PureGoldGrams);
+        Assert.Equal(160.00m, atTheBoard.Amount - paid.Amount);
+    }
+
+    [Fact]
     public void TheDocument_CollectsMoreThanTheSale_AndOwesTheDifferenceBack()
     {
         const decimal saleTotal = 100_000m;
         const decimal cash = 50_000m;
         const decimal card = 25_000m;
 
-        var coins = ValuationMath.Coin(CeyrekPureGold, 2m, CeyrekBid, CeyrekBuyMargin, ValuationSide.Buy);
+        var coins = Coins(2m, CeyrekBuyHas);
         var scrap = Scrap(Karat.Karat22, 28.25m, ScrapBuyFineness, GoldGramRate);
 
         var collected = cash + card + coins.Amount!.Value + scrap.Amount!.Value;
         var pureGoldIn = coins.PureGoldGrams + scrap.PureGoldGrams;
 
-        Assert.Equal(196_959.94m, collected);
-        Assert.Equal(29.090328m, pureGoldIn);
-        Assert.Equal(96_959.94m, collected - saleTotal);
+        Assert.Equal(188_250.00m, collected);
+        Assert.Equal(29.087m, pureGoldIn);
+        Assert.Equal(88_250.00m, collected - saleTotal);
     }
 }

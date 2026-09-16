@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.Products;
+﻿using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
@@ -18,13 +18,14 @@ namespace KuyumSmart.Tests.Vaults;
 /// </remarks>
 public class VaultHoldingsTests
 {
-    // Çeyrek ziynet: 1.7540 g at 916‰ → 1.606664 g fine.
+    // Çeyrek ziynet: 1.7540 g at 916‰, counted at the 1,605 has the board settles it at.
     private static readonly GoldCoin Ceyrek = new()
     {
         Id = 3,
         Code = "CEYREK",
         GramWeight = 1.7540m,
         Fineness = 0.916m,
+        PureGoldGrams = 1.605m,
     };
 
     private static readonly Dictionary<int, GoldCoin> Catalog = new() { [Ceyrek.Id] = Ceyrek };
@@ -56,12 +57,13 @@ public class VaultHoldingsTests
     }
 
     [Fact]
-    public void Coins_ReduceByCatalogWeight_NotByKarat()
+    public void Coins_ReduceByTheCatalogHas_NotByKarat()
     {
-        // A çeyrek's identity is its weight, and the weight is data. Five of them is 8.033 g fine.
+        // A çeyrek's identity is catalog data, and so is the has it counts for. Five of them is 8.025 g
+        // — the board's figure, not the 8.033 the metal assays to.
         var holdings = VaultHoldings.Of([Held(ValuableRef.Coin(Ceyrek.Id), 5m)], Catalog);
 
-        Assert.Equal(8.033m, holdings.PureGoldGrams, precision: 3);
+        Assert.Equal(8.025m, holdings.PureGoldGrams, precision: 3);
     }
 
     [Fact]
@@ -95,7 +97,7 @@ public class VaultHoldingsTests
 
         var holdings = VaultHoldings.Of(drawer, Catalog);
 
-        Assert.Equal(33.910m, holdings.PureGoldGrams, precision: 3);
+        Assert.Equal(33.902m, holdings.PureGoldGrams, precision: 3);
         Assert.Equal(12_400m, holdings.Cash[SettlementUnit.TRY]);
     }
 

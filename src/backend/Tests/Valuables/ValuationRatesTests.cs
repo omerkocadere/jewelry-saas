@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.Products;
+﻿using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Tests.Valuables;
@@ -66,24 +66,17 @@ public class ValuationRatesTests
     }
 
     [Fact]
-    public void MarginPercent_IsZero_WhenTheTenantHasSetNone()
+    public void PureFineness_FallsBackToTheHallmark_WhenTheTenantHasNoRate()
     {
-        // Nothing configured means the shop prices at exactly what the market quotes — a working
-        // default. Inventing one would have the shop charging something it never agreed to.
-        Assert.Equal(0m, ValuationRates.MarginPercent(margin: null, ValuationSide.Buy));
+        // The has milyem a fiş measures its profit against. At the hallmark, a purchase paid for at the
+        // hallmark earns exactly nothing — which is the honest answer for a shop that configured nothing.
+        var defaults = ValuationRates.DefaultScrapRates().ToList();
+
+        Assert.All(defaults, r => Assert.Equal(r.Purity.GetFineness(), r.PureFineness));
     }
 
     [Fact]
-    public void MarginPercent_PicksTheSide()
-    {
-        var margin = new TenantCoinMargin { BuyMarginPercent = 1m, SellMarginPercent = 2.5m };
-
-        Assert.Equal(1m, ValuationRates.MarginPercent(margin, ValuationSide.Buy));
-        Assert.Equal(2.5m, ValuationRates.MarginPercent(margin, ValuationSide.Sell));
-    }
-
-    [Fact]
-    public void DefaultRates_ForATenant_MirrorTheHallmarkOnBothSides()
+    public void DefaultRates_ForATenant_MirrorTheHallmarkOnAllThreeFigures()
     {
         // What a new tenant starts with: every gold karat present, no margin baked in, ready to edit.
         var defaults = ValuationRates.DefaultScrapRates().ToList();
@@ -95,6 +88,7 @@ public class ValuationRatesTests
             {
                 Assert.Equal(r.Purity.GetFineness(), r.BuyFineness);
                 Assert.Equal(r.Purity.GetFineness(), r.SellFineness);
+                Assert.Equal(r.Purity.GetFineness(), r.PureFineness);
             }
         );
     }

@@ -1,13 +1,13 @@
-/* =============================================================================
+﻿/* =============================================================================
    Test DB — TenantScrapRates tablosunu doldurur (hurda milyemi).
    -----------------------------------------------------------------------------
    NE ICIN. Bu tablo bostken degerleme motoru hurdayi NOMINAL ayarindan
    fiyatliyor: alis ile satis ayni rakam, marj sifir. Kod dogru, girilmemis olan
    veri.
 
-   SARRAFIYE BURADA YOK, OLMASI DA GEREKMIYOR. Sarrafiyenin fiyati Harem'den
-   ExchangeRates'e geliyor (03 numarali script) ve kuyumcunun marji sifir
-   varsayilanla calisiyor: hicbir sey girilmezse ekranda tam piyasa fiyati cikar.
+   SARRAFIYE BURADA YOK, OLMASI DA GEREKMIYOR. Sarrafiye artik kendi has
+   carpanlarindan fiyatlaniyor (TenantCoinRates) ve satir yoksa katalogdaki
+   piyasa carpanindan islem gorur: ceyrek 1,605 has, alis da satis da ayni.
    Yani sarrafiye tarafinin demo verisine ihtiyaci yok.
 
    RAKAMLAR YER TUTUCU - piyasa verisi DEGIL.
@@ -20,6 +20,11 @@
 
    SATIS MILYEMI NOMINALE ESIT birakildi. Hurdayi hurda olarak satarken ayarindan
    satmak olagan olan; iscilik barkodlu urunun kendi fiyatlamasinda.
+
+   HAS MILYEMI ALIS MILYEMINE ESIT yazilir. Fisin kari giren ile cikanin has
+   farki, yani kari olcen rakam bu. Alisa esitken alinan hurda tam odendigi
+   kadar has yazar: kar sifir, kimsenin girmedigi bir rakam kar gorunmez.
+   Kuyumcu kendi has milyemini ekrandan yukseltince fark oradan dogar.
 
    NOMINALE ESIT SATIR YAZILMAZ - ama buradaki satirlarin ALIS tarafi farkli
    oldugu icin hepsi anlamli. (Uygulamanin kaydetme yolu iki tarafi da nominale
@@ -63,6 +68,9 @@ DECLARE @Scrap TABLE (
     Label        nvarchar(20) NOT NULL
 );
 
+/* PureFineness kolonunun tabloda DEFAULT 0 kisiti var: INSERT'te yazilmazsa
+   sifir gider ve hurda hicbir has yazmaz. Bu yuzden asagida ACIKCA yazilir. */
+
 INSERT INTO @Scrap (Purity, BuyFineness, SellFineness, Label)
 VALUES
     (  8, 0.3000, 0.3330, N'8K'),
@@ -82,8 +90,8 @@ BEGIN TRY
 
     DELETE FROM TenantScrapRates WHERE TenantId = @TenantId;
 
-    INSERT INTO TenantScrapRates (TenantId, Purity, BuyFineness, SellFineness, Created, CreatedBy)
-    SELECT @TenantId, s.Purity, s.BuyFineness, s.SellFineness, @Now, NULL
+    INSERT INTO TenantScrapRates (TenantId, Purity, BuyFineness, SellFineness, PureFineness, Created, CreatedBy)
+    SELECT @TenantId, s.Purity, s.BuyFineness, s.SellFineness, s.BuyFineness, @Now, NULL
     FROM @Scrap AS s;
 
     /* --- Degismezler --------------------------------------------------------

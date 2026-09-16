@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.Products;
+﻿using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Tests.Valuables;
@@ -52,28 +52,5 @@ public class PureMetalTests
     public void Grams_OfNothing_IsZero()
     {
         Assert.Equal(0m, PureMetal.Grams(Karat.Karat22, 0m));
-    }
-
-    [Theory]
-    // Çeyrek ziynet: 1.7540 g at 916‰.
-    [InlineData(1.7540, 0.916, 1, 1.606664)]
-    // Two of them — what the customer in the Nasip call handed over.
-    [InlineData(1.7540, 0.916, 2, 3.213328)]
-    // Beşibirlik: five full coins.
-    [InlineData(36.080, 0.916, 1, 33.049280)]
-    public void Grams_ForCoins_MultipliesWeightFinenessAndCount(
-        decimal gramWeight,
-        decimal fineness,
-        decimal count,
-        decimal expected
-    )
-    {
-        Assert.Equal(expected, PureMetal.Grams(gramWeight, fineness, count));
-    }
-
-    [Fact]
-    public void Grams_ForCoins_DefaultsToASingleCoin()
-    {
-        Assert.Equal(PureMetal.Grams(1.7540m, 0.916m, 1m), PureMetal.Grams(1.7540m, 0.916m));
     }
 }

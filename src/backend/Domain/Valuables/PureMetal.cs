@@ -34,18 +34,6 @@ public static class PureMetal
         weightInGrams * purity.GetFineness();
 
     /// <summary>
-    /// Fine-metal grams in <paramref name="count"/> pieces that each weigh
-    /// <paramref name="gramWeight"/> at <paramref name="fineness"/>.
-    /// </summary>
-    /// <remarks>
-    /// Minted coins (sarrafiye) carry their weight and fineness as catalog data rather than as a
-    /// <see cref="Karat"/>: a çeyrek ziynet and a çeyrek cumhuriyet are both 916‰ but weigh
-    /// differently, so the pair has to travel together.
-    /// </remarks>
-    public static decimal Grams(decimal gramWeight, decimal fineness, decimal count = 1m) =>
-        gramWeight * fineness * count;
-
-    /// <summary>
     /// Fine <b>gold</b> grams in <paramref name="weightInGrams"/> at <paramref name="purity"/> —
     /// zero when the mark is a silver one.
     /// </summary>
@@ -62,8 +50,9 @@ public static class PureMetal
     /// Fine <b>gold</b> grams in <paramref name="quantity"/> of <paramref name="asset"/>.
     /// </summary>
     /// <param name="coins">
-    /// The minted-coin catalog. A coin's weight is catalog data, not a <see cref="Karat"/> — eski and
-    /// yeni are both 916‰ and priced apart — so it cannot be answered without this.
+    /// The minted-coin catalog. A coin's has figure is catalog data, not something a
+    /// <see cref="Karat"/> can answer — eski and yeni are both 916‰ and priced apart — so it cannot be
+    /// answered without this.
     /// </param>
     /// <remarks>
     /// <para>The single answer to "how much gold is on this line", asked by every drawer balance,
@@ -81,11 +70,11 @@ public static class PureMetal
     public static decimal GoldOf(ValuableRef asset, decimal quantity, IReadOnlyDictionary<int, GoldCoin> coins) =>
         asset.Kind switch
         {
-            ValuableKind.GoldCoin when asset.GoldCoinId is { } id && coins.TryGetValue(id, out var coin) => Grams(
-                coin.GramWeight,
-                coin.Fineness,
-                quantity
-            ),
+            // The coin's own has figure, not weight × fineness: the market settles a çeyrek at 1.605
+            // where its metal assays to 1.606664, and a drawer that books the assay disagrees with
+            // every sarrafiye board the shop reads.
+            ValuableKind.GoldCoin when asset.GoldCoinId is { } id && coins.TryGetValue(id, out var coin) =>
+                coin.PureGoldGrams * quantity,
             // Scrap and bar share one rule: a hallmark is a hallmark whatever shape the metal is in.
             // They were split while 24K scrap booked at 999.9 and a certified bar at 995; both are
             // 995 now, and a branch that computes the same number twice is a place to drift apart.

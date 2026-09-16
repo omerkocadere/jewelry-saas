@@ -24,13 +24,10 @@ public sealed class GoldCoinConfiguration : IEntityTypeConfiguration<GoldCoin>
         // then omits false from the INSERT, so a row could never be created inactive. The C#
         // initializer carries the default instead — same rule as TenantSettings.AllowPublicProducts.
 
-        // Stored as its name, matching ExchangeRate.CurrencyCode — the two columns hold the same
-        // vocabulary and joining them by eye is what someone reading the table will do first.
-        // Nullable: reşat, hamit and anything a shop adds are quoted by nobody.
-        builder.Property(c => c.RateSymbol).HasConversion<string>().HasMaxLength(20);
-
-        // Derived from GramWeight × Fineness — no column.
-        builder.Ignore(c => c.PureGoldGrams);
+        // precision(9,3): the market's has figure for one piece — 1.605 for a çeyrek, 33.049 for a
+        // beşibirlik. Three decimals is the module's has precision, and the boards quote no finer.
+        // A column, not GramWeight × Fineness: the assay (1.606664) is not what the market settles.
+        builder.Property(c => c.PureGoldGrams).HasPrecision(9, 3);
 
         // No DisplayOrder index: the catalog is a handful of rows, a scan sorts it fine (same call
         // as CategoryConfiguration).

@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.Products;
+﻿using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Tests.Valuables;
@@ -21,6 +21,7 @@ public class PureMetalOfValuableTests
             Code = GoldCoinCatalog.CeyrekYeni,
             GramWeight = 1.7540m,
             Fineness = 0.916m,
+            PureGoldGrams = 1.605m,
         },
     };
 
@@ -56,9 +57,10 @@ public class PureMetalOfValuableTests
     [Fact]
     public void Coins_ComeFromTheCatalogNotFromAKarat()
     {
-        // Five çeyrek: 1.7540 × 0.916 × 5. A çeyrek's weight is catalog data, so a Karat cannot answer
-        // this — eski and yeni are both 916‰ and priced apart.
-        Assert.Equal(8.03332m, PureMetal.GoldOf(ValuableRef.Coin(3), 5m, Coins));
+        // Five çeyrek at the 1,605 has the board settles one at. A Karat cannot answer this — eski and
+        // yeni are both 916‰ and traded apart — and neither can weight × fineness: that is the assay
+        // (1.606664 g), and the shop's own sarrafiye sheet counts the piece at the board's figure.
+        Assert.Equal(8.025m, PureMetal.GoldOf(ValuableRef.Coin(3), 5m, Coins));
     }
 
     [Fact]

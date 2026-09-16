@@ -50,30 +50,41 @@ public static class ValuationRates
     }
 
     /// <summary>
-    /// How far outside the market quote the shop trades this coin on the given
-    /// <paramref name="side"/>, or zero when the tenant has set nothing.
+    /// Has grams one piece of <paramref name="coin"/> counts for — the tenant's own figure, or the
+    /// catalog convention when it has set none.
     /// </summary>
     /// <remarks>
-    /// Zero means the shop prices at exactly what the market quotes — a working default, not a broken
-    /// one, and the same reasoning as the hallmark fallback above: never a margin the shop did not
-    /// agree to, and never accidentally at a loss.
+    /// The coin's counterpart to <see cref="PayableFineness"/>'s hallmark fallback, and the same
+    /// reasoning: a shop that has configured nothing trades at exactly what the market says a çeyrek
+    /// is, which earns it nothing and costs it nothing.
     /// </remarks>
-    public static decimal MarginPercent(TenantCoinMargin? margin, ValuationSide side) =>
-        (margin, side) switch
+    public static decimal CoinPureGoldGrams(GoldCoin coin, TenantCoinRate? rate) =>
+        rate?.PureGoldGrams ?? coin.PureGoldGrams;
+
+    /// <summary>
+    /// Has grams one piece of <paramref name="coin"/> is priced against on the given
+    /// <paramref name="side"/> — multiplied by the has altın gram rate, this is the piece's price.
+    /// </summary>
+    public static decimal CoinPayablePureGoldGrams(GoldCoin coin, TenantCoinRate? rate, ValuationSide side) =>
+        (rate, side) switch
         {
-            (null, _) => 0m,
-            (_, ValuationSide.Buy) => margin.BuyMarginPercent,
-            _ => margin.SellMarginPercent,
+            (null, _) => coin.PureGoldGrams,
+            (_, ValuationSide.Buy) => rate.BuyPureGoldGrams,
+            _ => rate.SellPureGoldGrams,
         };
 
     /// <summary>
-    /// The scrap rates a tenant starts with: every gold karat present, both sides at the hallmark, no
-    /// margin baked in and ready to edit.
+    /// The scrap rates a tenant starts with: every gold karat present, all three figures at the
+    /// hallmark, no margin baked in and ready to edit.
     /// </summary>
     /// <remarks>
     /// <para><b>Gold karats only, because scrap is only gold.</b> A silver purity has no scrap to
     /// price — the one silver a drawer holds is a bar, priced off the market's quote — so a silver
     /// row here would be a setting that changes nothing.</para>
+    ///
+    /// <para><b>The has milyem starts at the hallmark too</b>, which is what makes an unconfigured
+    /// shop's purchase earn exactly nothing: paid, charged and counted all coincide, so the has
+    /// difference a fiş reports is zero rather than a figure the jeweler never chose.</para>
     ///
     /// <para>Every gold karat rather than the common ones: a shop that takes 8K in should not have to
     /// discover a missing row to find out it can.</para>
@@ -86,5 +97,6 @@ public static class ValuationRates
                 Purity = purity,
                 BuyFineness = purity.GetFineness(),
                 SellFineness = purity.GetFineness(),
+                PureFineness = purity.GetFineness(),
             });
 }

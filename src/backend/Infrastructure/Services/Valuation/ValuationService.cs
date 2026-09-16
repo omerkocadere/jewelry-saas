@@ -198,15 +198,23 @@ internal sealed class ValuationService(
     }
 
     /// <summary>
-    /// Minted coins, priced off the market's own quote for them plus the shop's margin.
+    /// Minted coins, priced off the shop's own has multiplier for the piece and the day's has rate.
     /// </summary>
     /// <remarks>
-    /// <para><b>Quoted, never computed.</b> A çeyrek does not cost what the gold in it costs. The
-    /// arithmetic that used to derive one from the catalog weight disagreed with the market by 3% on
-    /// the gremse, and there was nothing on screen to say so.</para>
+    /// <para><b>A sarraf prices coins in has.</b> A çeyrek is "1,605 has", bought at 1,585 and sold at
+    /// 1,625, and the lira price is whatever that many grams cost today. Reading a provider's lira
+    /// quote for the piece instead — plus a percentage the shop set — meant a coin nobody quotes could
+    /// not be priced at all, and no coin could be priced during an outage. Now one gram rate prices
+    /// every piece in the catalog, and the shop's own figures decide the spread.</para>
     ///
-    /// <para>Providers quote coins in lira. A document in another currency converts at the ordinary
-    /// cross-rate — coins have a Turkish market and no direct pair.</para>
+    /// <para><b>The drawer books the catalog's figure, not the tenant's.</b> What a piece is worth to
+    /// this shop is policy; what a çeyrek counts for is the same on every board in the country, and a
+    /// drawer whose has total moved when the owner edited a sheet would restate metal it never
+    /// received. The tenant's has çarpanı is what a fiş measures its profit against — a document
+    /// figure, not a stock one.</para>
+    ///
+    /// <para><b>A missing gram rate is unquoted, not an error</b> — the same rule as scrap: the seller
+    /// types a price and the fiş carries on.</para>
     /// </remarks>
     private async Task<Result<ValuationResult>> ValueCoinAsync(
         ValuableRef asset,
@@ -227,18 +235,21 @@ internal sealed class ValuationService(
 
         var pureGrams = coin.PureGoldGrams * count;
 
-        // No symbol means no provider carries this coin — reşat, hamit, or one the shop added. That
-        // is a permanent state, not an outage, and it ends the same way: the seller types a price.
-        if (coin.RateSymbol is not { } symbol)
+        var metals = await exchangeRates.GetMetalRatesAsync(currency, cancellationToken);
+        var gramRate = metals.Gold?.Price;
+
+        if (gramRate is not > 0m)
             return Result.Success(ValuationResult.Unquoted(pureGrams));
 
-        if (await QuotedPriceAsync(symbol, side, currency, cancellationToken) is not { } price)
-            return Result.Success(ValuationResult.Unquoted(pureGrams));
-
-        var margin = await CoinMarginAsync(coinId, cancellationToken);
+        var rate = await CoinRateAsync(coinId, cancellationToken);
 
         return Result.Success(
-            ValuationMath.Coin(coin.PureGoldGrams, count, price, ValuationRates.MarginPercent(margin, side), side)
+            ValuationMath.Coin(
+                coin.PureGoldGrams,
+                ValuationRates.CoinPayablePureGoldGrams(coin, rate, side),
+                count,
+                gramRate.Value
+            )
         );
     }
 
@@ -247,10 +258,13 @@ internal sealed class ValuationService(
     /// currency — or <c>null</c> when the provider has no quote or no cross-rate.
     /// </summary>
     /// <remarks>
-    /// <para>The three quoted kinds — gold bar, silver bar, minted coin — each read a quote, pick a
-    /// side and cross into the document's currency, and each treats a gap at either step the same
-    /// way: <b>unquoted is not an error</b>. The seller types a price and the fiş carries on. Written
-    /// out per kind, that rule was three chances to turn an outage into a failed sale.</para>
+    /// <para>Both quoted kinds — gold bar and silver bar — read a quote, pick a side and cross into the
+    /// document's currency, and each treats a gap at either step the same way: <b>unquoted is not an
+    /// error</b>. The seller types a price and the fiş carries on. Written out per kind, that rule was
+    /// a chance per kind to turn an outage into a failed sale.</para>
+    ///
+    /// <para>Coins no longer come through here: they price off the has gram rate and the shop's own
+    /// multipliers, so a bar quote is the only market figure a whole piece is still read from.</para>
     /// </remarks>
     private async Task<decimal?> QuotedPriceAsync(
         CurrencyCode code,
@@ -295,13 +309,13 @@ internal sealed class ValuationService(
         return _scrapRates.GetValueOrDefault(purity);
     }
 
-    /// <summary>The tenant's margin over the market for this coin, or <c>null</c> for none.</summary>
+    /// <summary>The tenant's own has multipliers for this coin, or <c>null</c> to fall back to the catalog.</summary>
     /// <remarks><inheritdoc cref="ScrapRateAsync" path="/remarks/para[2]" /></remarks>
-    private async Task<TenantCoinMargin?> CoinMarginAsync(int coinId, CancellationToken cancellationToken)
+    private async Task<TenantCoinRate?> CoinRateAsync(int coinId, CancellationToken cancellationToken)
     {
-        _coinMargins ??= await dbContext.TenantCoinMargins.AsNoTracking().ToDictionaryAsync(m => m.GoldCoinId, cancellationToken);
+        _coinRates ??= await dbContext.TenantCoinRates.AsNoTracking().ToDictionaryAsync(r => r.GoldCoinId, cancellationToken);
 
-        return _coinMargins.GetValueOrDefault(coinId);
+        return _coinRates.GetValueOrDefault(coinId);
     }
 
     /// <summary>
@@ -309,5 +323,5 @@ internal sealed class ValuationService(
     /// a tenant's rates changing mid-request is not a thing that happens.
     /// </summary>
     private Dictionary<Karat, TenantScrapRate>? _scrapRates;
-    private Dictionary<int, TenantCoinMargin>? _coinMargins;
+    private Dictionary<int, TenantCoinRate>? _coinRates;
 }
