@@ -3,7 +3,6 @@ using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
-using KuyumSmart.Domain.Banking;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.ExchangeRates;

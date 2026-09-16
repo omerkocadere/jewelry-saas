@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Valuables;
 
