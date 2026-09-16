@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Test DB'de TenantScrapRates tablosunu doldurur (hurda milyemi).
 

@@ -1,4 +1,4 @@
-﻿using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Tests.Valuables;
 

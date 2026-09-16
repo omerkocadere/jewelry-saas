@@ -1,4 +1,4 @@
-﻿using FluentValidation.TestHelper;
+using FluentValidation.TestHelper;
 using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Application.ValuationSettings.SaveSettings;
 using KuyumSmart.Domain.Products;

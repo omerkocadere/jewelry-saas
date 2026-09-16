@@ -1,4 +1,4 @@
-﻿{
+{
   "RateLimit.TooManyRequests": "Too many requests. Please wait a moment and try again.",
   "Product.AccessWarning.Draft": "Product is in Draft status and not accessible to the public.",
   "Product.AccessWarning.NotPublic": "Product is not marked as public.",
