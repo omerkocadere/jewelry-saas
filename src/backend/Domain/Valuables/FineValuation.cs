@@ -71,8 +71,14 @@ public static class FineValuation
     }
 
     /// <summary>
-    /// What one piece off the shelf counts for, in its own metal.
+    /// What one piece off the shelf counts for, in <paramref name="metal"/>.
     /// </summary>
+    /// <param name="metal">
+    /// The fiş's own metal, exactly as in <see cref="Of"/>. <b>Taken rather than read off the piece</b>,
+    /// because a silver bracelet on a gold fiş would otherwise come back as a plain number of grams
+    /// and be added to the has altın column — the piece knows what it is made of and only the document
+    /// knows what that means.
+    /// </param>
     /// <remarks>
     /// <para><b>No rate in the expression at all.</b> A 14K ring of 2,00 g with 272 milyem of labour
     /// carries <c>(0,272 + 0,585) × 2,00 = 1,714</c> g of has whatever gold costs today, and that is
@@ -80,23 +86,29 @@ public static class FineValuation
     /// by the same number and pay two roundings for it.</para>
     ///
     /// <para>A gram-based row missing a field comes back <see cref="LegValuation.Unvalued"/> rather
-    /// than zero: an incomplete card leaves the fiş uncomputed, it does not make the piece free.</para>
+    /// than zero: an incomplete card leaves the fiş uncomputed, it does not make the piece free. A row
+    /// carrying no metal type at all is the same case — the validator requires one on every write, and
+    /// refusing a document over a stale row would close the counter.</para>
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    /// The piece is priced at a fixed cost. It is not measured in has at all — its profit is money in
-    /// its own currency, which is <see cref="Sales.FixedCostProfit"/>'s question.
+    /// The piece is made of the other metal, or is priced at a fixed cost — which is not measured in
+    /// has at all, its profit being money in its own currency (<see cref="Sales.FixedCostProfit"/>).
     /// </exception>
-    public static LegValuation OfProduct(Product product) =>
+    public static LegValuation OfProduct(Product product, FineMetal metal) =>
         product switch
         {
+            { PricingMode: PricingMode.FixedCost } => throw new InvalidOperationException(
+                $"Product {product.Code} is priced at a fixed cost and carries no has value — see FixedCostProfit."
+            ),
+            { PricingMode: PricingMode.GramBased, MetalType: { } made }
+                when MetalOf(made) != metal => throw new InvalidOperationException(
+                    $"Product {product.Code} is {made} and cannot be measured on a {metal} fiş."
+                ),
             { PricingMode: PricingMode.GramBased, MetalType: Products.MetalType.Gold } => new(
                 ProductCost.PureGoldOf(product)
             ),
             { PricingMode: PricingMode.GramBased, MetalType: Products.MetalType.Silver } => new(
                 ProductCost.PureSilverOf(product)
-            ),
-            { PricingMode: PricingMode.FixedCost } => throw new InvalidOperationException(
-                $"Product {product.Code} is priced at a fixed cost and carries no has value — see FixedCostProfit."
             ),
             _ => LegValuation.Unvalued,
         };
@@ -181,4 +193,13 @@ public static class FineValuation
             ValuableKind.SilverBar => FineMetal.Silver,
             _ => null,
         };
+
+    /// <summary>The register a piece off the shelf settles in, given what it is made of.</summary>
+    /// <remarks>
+    /// The whole distance between the two enums, in one line: <c>MetalType</c> is a material and
+    /// <see cref="FineMetal"/> is a register. Every crossing between them on this side goes through
+    /// here, so "silver jewelry settles in has gümüş" is stated once.
+    /// </remarks>
+    private static FineMetal MetalOf(Products.MetalType metal) =>
+        metal == Products.MetalType.Gold ? FineMetal.Gold : FineMetal.Silver;
 }

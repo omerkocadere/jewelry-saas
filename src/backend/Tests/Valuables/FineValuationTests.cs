@@ -163,14 +163,14 @@ public class FineValuationTests
     public void AGoldProduct_CountsAtItsMilyemPlusItsLabour()
     {
         // (0,272 + 0,585) × 2,00 = 1,714. No rate in the expression at all.
-        Assert.Equal(1.714m, FineValuation.OfProduct(GoldRing()).Fine);
+        Assert.Equal(1.714m, FineValuation.OfProduct(GoldRing(), FineMetal.Gold).Fine);
     }
 
     [Fact]
     public void ASilverProduct_CountsInHasGumus()
     {
         // (0,120 + 0,925) × 40,00 = 41,800 g of fine silver.
-        Assert.Equal(41.800m, FineValuation.OfProduct(SilverBracelet()).Fine);
+        Assert.Equal(41.800m, FineValuation.OfProduct(SilverBracelet(), FineMetal.Silver).Fine);
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public class FineValuationTests
         var incomplete = GoldRing();
         incomplete.Workmanship = null;
 
-        Assert.Null(FineValuation.OfProduct(incomplete).Fine);
+        Assert.Null(FineValuation.OfProduct(incomplete, FineMetal.Gold).Fine);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public class FineValuationTests
             FixedCostCurrency = DisplayCurrency.EUR,
         };
 
-        Assert.Throws<InvalidOperationException>(() => FineValuation.OfProduct(watch));
+        Assert.Throws<InvalidOperationException>(() => FineValuation.OfProduct(watch, FineMetal.Gold));
     }
 
     // ── What the fiş leaves on the account ────────────────────────────────────
@@ -231,6 +231,18 @@ public class FineValuationTests
     }
 
     // ── The boundaries ────────────────────────────────────────────────────────
+
+    [Fact]
+    public void APieceFromTheOtherRegister_IsRefused()
+    {
+        // The silver bracelet's grams are fine silver. Handed back bare, a caller would add them to
+        // the has altın column and every figure on the fiş would still look ordinary.
+        Assert.Throws<InvalidOperationException>(
+            () => FineValuation.OfProduct(SilverBracelet(), FineMetal.Gold)
+        );
+
+        Assert.Throws<InvalidOperationException>(() => FineValuation.OfProduct(GoldRing(), FineMetal.Silver));
+    }
 
     [Fact]
     public void AMetalFromTheOtherRegister_IsRefused()

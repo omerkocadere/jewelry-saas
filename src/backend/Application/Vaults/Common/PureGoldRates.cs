@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Valuables;
 

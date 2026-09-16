@@ -22,7 +22,4 @@ public readonly record struct LegValuation(decimal? Fine)
 {
     /// <summary>Nothing can say what this leg is worth.</summary>
     public static LegValuation Unvalued => default;
-
-    /// <summary>True when <see cref="Fine"/> holds a figure the caller may add up.</summary>
-    public bool IsValued => Fine is not null;
 }

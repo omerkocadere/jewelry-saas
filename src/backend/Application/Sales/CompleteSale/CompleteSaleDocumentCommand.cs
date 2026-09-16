@@ -1,5 +1,3 @@
-using KuyumSmart.Application.Common.Extensions;
-using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Sales.Common;
