@@ -244,7 +244,7 @@ export class SaleList {
    *
    * <p><b>`category-*`, never `accent-*`.</b> Those are the palette for "one of many, no severity
    * meaning", which is what a direction is: a shop that sells gold runs "çıktı" every good day, so
-   * green-in/red-out would paint its best week in warnings — the rule <c>GoodsFlowDto.NetPureGold</c>
+   * green-in/red-out would paint its best week in warnings — the rule <c>GoodsFlowDto.Net</c>
    * already states on the backend. The green and red on this card belong to the stripe, which carries
    * the one thing that <i>is</i> a verdict.</p>
    *

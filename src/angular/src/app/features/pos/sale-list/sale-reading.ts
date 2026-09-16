@@ -29,7 +29,7 @@ export interface SaleReading {
 /**
  * <b>Direction is not a verdict.</b> Metal leaving is what a selling day looks like, and the shop
  * that ran `out` every day is the one that made money. The caller draws an icon and a signed number
- * from this and never a colour that says good or bad — the same rule `GoodsFlowDto.NetPureGold`
+ * from this and never a colour that says good or bad — the same rule `GoodsFlowDto.Net`
  * carries on the backend, for the same reason.
  */
 export function readSale(pureGoldIn: number, pureGoldOut: number): SaleReading {
