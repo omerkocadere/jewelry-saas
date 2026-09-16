@@ -281,12 +281,16 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
         return result.Value;
     }
 
-    private static readonly ProfitAmountDto[] Everything =
+    /// <summary>
+    /// The period per unit: ₺300 and 100 € off Ayşe's one watch fiş, has altın off two hurda purchases
+    /// (the third, rung up in an outage, earned nothing), has gümüş off one silver bar.
+    /// </summary>
+    private static readonly ProfitUnitTotalDto[] Everything =
     [
-        new(SettlementUnit.TRY, 300.00m),
-        new(SettlementUnit.EUR, 100.00m),
-        new(SettlementUnit.PureGoldGram, 0.073m),
-        new(SettlementUnit.PureSilverGram, 5.000m),
+        new(SettlementUnit.TRY, 300.00m, 1),
+        new(SettlementUnit.EUR, 100.00m, 1),
+        new(SettlementUnit.PureGoldGram, 0.073m, 2),
+        new(SettlementUnit.PureSilverGram, 5.000m, 1),
     ];
 
     [RequiresDockerFact]
@@ -312,8 +316,8 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
 
         var monday = report.Daily.Single(d => d.Day == Monday);
         Assert.Equal(2, monday.DocumentCount);
-        Assert.Contains(new ProfitAmountDto(SettlementUnit.TRY, 300.00m), monday.Profits);
-        Assert.Contains(new ProfitAmountDto(SettlementUnit.EUR, 100.00m), monday.Profits);
+        Assert.Contains(new ProfitUnitTotalDto(SettlementUnit.TRY, 300.00m, 1), monday.Profits);
+        Assert.Contains(new ProfitUnitTotalDto(SettlementUnit.EUR, 100.00m, 1), monday.Profits);
 
         var ayse = report.BySeller.Single(s => s.Label == "Ayşe");
         Assert.Equal(2, ayse.SaleCount);
@@ -347,16 +351,20 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
         Assert.Equal(new[] { (Monday, 2), (Tuesday, 3) }, report.Daily.Select(d => (d.Day, d.DocumentCount)));
 
         Assert.Equal(
-            new ProfitAmountDto[]
+            new ProfitUnitTotalDto[]
             {
-                new(SettlementUnit.TRY, 300.00m),
-                new(SettlementUnit.EUR, 100.00m),
-                new(SettlementUnit.PureGoldGram, 0.053m),
+                new(SettlementUnit.TRY, 300.00m, 1),
+                new(SettlementUnit.EUR, 100.00m, 1),
+                new(SettlementUnit.PureGoldGram, 0.053m, 1),
             },
             report.Daily[0].Profits
         );
         Assert.Equal(
-            new ProfitAmountDto[] { new(SettlementUnit.PureGoldGram, 0.020m), new(SettlementUnit.PureSilverGram, 5.000m) },
+            new ProfitUnitTotalDto[]
+            {
+                new(SettlementUnit.PureGoldGram, 0.020m, 1),
+                new(SettlementUnit.PureSilverGram, 5.000m, 1),
+            },
             report.Daily[1].Profits
         );
     }
@@ -370,18 +378,44 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
         Assert.Equal(new[] { 3, 2 }, report.BySeller.Select(s => s.SaleCount));
 
         Assert.Equal(
-            new ProfitAmountDto[] { new(SettlementUnit.PureGoldGram, 0.020m), new(SettlementUnit.PureSilverGram, 5.000m) },
+            new ProfitUnitTotalDto[]
+            {
+                new(SettlementUnit.PureGoldGram, 0.020m, 1),
+                new(SettlementUnit.PureSilverGram, 5.000m, 1),
+            },
             report.BySeller[0].Profits
         );
         Assert.Equal(
-            new ProfitAmountDto[]
+            new ProfitUnitTotalDto[]
             {
-                new(SettlementUnit.TRY, 300.00m),
-                new(SettlementUnit.EUR, 100.00m),
-                new(SettlementUnit.PureGoldGram, 0.053m),
+                new(SettlementUnit.TRY, 300.00m, 1),
+                new(SettlementUnit.EUR, 100.00m, 1),
+                new(SettlementUnit.PureGoldGram, 0.053m, 1),
             },
             report.BySeller[1].Profits
         );
+    }
+
+    /// <summary>
+    /// A unit's count is the fişler that earned in that unit, never every fiş of the row.
+    /// </summary>
+    /// <remarks>
+    /// Mehmet wrote three fişler: a hurda that earned has altın, a silver bar that earned has gümüş and
+    /// a hurda rung up in an outage that earned nothing. His gold figure comes from one of them, and a
+    /// ranking that printed "3 fiş" beside it would say otherwise.
+    /// </remarks>
+    [RequiresDockerFact]
+    public async Task EachUnitRow_CountsOnlyTheFislerThatEarnedInIt()
+    {
+        var report = await ReportAsync();
+
+        var mehmet = report.BySeller.Single(s => s.Label == "Mehmet");
+        Assert.Equal(3, mehmet.SaleCount);
+        Assert.Equal(1, mehmet.Profits.Single(p => p.Unit == SettlementUnit.PureGoldGram).DocumentCount);
+        Assert.Equal(1, mehmet.Profits.Single(p => p.Unit == SettlementUnit.PureSilverGram).DocumentCount);
+
+        Assert.Equal(2, report.Totals.Profits.Single(p => p.Unit == SettlementUnit.PureGoldGram).DocumentCount);
+        Assert.Equal(5, report.ByStore.Single().SaleCount);
     }
 
     [RequiresDockerFact]

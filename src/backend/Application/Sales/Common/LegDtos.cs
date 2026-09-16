@@ -85,12 +85,6 @@ public sealed record LegCardDto(
 /// What the leg came to in <paramref name="AmountUnit"/> — the line's money on a fiş, the debt in its
 /// own register on a residual. <c>null</c> on a movement that carries only a quantity.
 /// </param>
-/// <param name="PureGoldGrams">
-/// Fine gold that physically crossed, at nominal fineness — the figure printed on the fiş and weighed
-/// into the drawer. <b>Visible to everyone.</b> For a piece off the shelf it is not what the piece
-/// counts for, which adds işçilik; for a coin or hurda it is, as long as the shop keeps the catalog
-/// çarpan and the hallmark milyem.
-/// </param>
 /// <param name="FineValue">
 /// What the leg was worth in the fiş's own metal, as a magnitude — <paramref name="Direction"/> says
 /// which side of the difference it sits on. <c>null</c> when nothing could value it, on a fixed-cost
@@ -124,7 +118,6 @@ public sealed record LegDto(
     decimal? UnitPrice,
     decimal? Amount,
     SettlementUnit? AmountUnit,
-    decimal PureGoldGrams,
     decimal? FineValue,
     decimal? CostAmount,
     DisplayCurrency? CostCurrency,
@@ -189,7 +182,6 @@ internal static class SaleLegProjection
             UnitPrice: item.UnitPrice,
             Amount: item.LineTotal,
             AmountUnit: document.Currency.ToSettlementUnit(),
-            PureGoldGrams: item.PureGoldGrams,
             FineValue: item.FineValue,
             CostAmount: item.CostAmount,
             CostCurrency: item.CostCurrency,
@@ -228,7 +220,6 @@ internal static class SaleLegProjection
             UnitPrice: tender.UnitPrice,
             Amount: tender.LineAmount,
             AmountUnit: document.Currency.ToSettlementUnit(),
-            PureGoldGrams: tender.PureGoldGrams,
             FineValue: tender.FineValue,
             CostAmount: null,
             CostCurrency: null,
@@ -279,7 +270,6 @@ internal static class SaleLegProjection
             UnitPrice: null,
             Amount: Math.Abs(document.CurrentAccountUnitAmount),
             AmountUnit: document.CurrentAccountUnit,
-            PureGoldGrams: 0m,
             FineValue: document.CurrentAccountFineValue is { } fine ? Math.Abs(fine) : null,
             CostAmount: null,
             CostCurrency: null,

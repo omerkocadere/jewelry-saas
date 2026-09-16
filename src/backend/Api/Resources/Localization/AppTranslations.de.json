@@ -461,8 +461,6 @@
   "Export.CurrentAccountAmount": "Auf Rechnung",
   "Export.ResidualUnit": "Konto-Einheit",
   "Export.ResidualUnitAmount": "Betrag in Einheit",
-  "Export.PureGoldOut": "Feingold Abgang (g)",
-  "Export.PureGoldIn": "Feingold Zugang (g)",
   "Export.DeletedUserSuffix": " (gelöscht)",
   "Export.Yes": "Ja",
   "Export.No": "Nein",

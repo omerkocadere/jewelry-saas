@@ -461,8 +461,6 @@
   "Export.CurrentAccountAmount": "On Account",
   "Export.ResidualUnit": "Account Register",
   "Export.ResidualUnitAmount": "Amount in Register",
-  "Export.PureGoldOut": "Fine Gold Out (g)",
-  "Export.PureGoldIn": "Fine Gold In (g)",
   "Export.DeletedUserSuffix": " (deleted)",
   "Export.Yes": "Yes",
   "Export.No": "No",

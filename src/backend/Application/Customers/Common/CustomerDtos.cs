@@ -1,5 +1,6 @@
 ﻿using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.CustomerTags.Common;
+using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -96,9 +97,14 @@ public sealed record CustomerOptionDto(
 /// <summary>
 /// The 360 view — what this customer has been worth, and where they stand.
 /// </summary>
-/// <param name="PureGoldGramsBought">
-/// Fine gold that left the shop to this customer, in grams. The figure a jeweler actually thinks in:
-/// lira totals across three years of gold prices do not compare, grams do.
+/// <param name="HasBought">
+/// The has of the goods that left the shop to this customer — has altın off gold fişler, has gümüş off
+/// silver ones — as those fişler valued them, which is the has their profit was worked out from. The
+/// figure a jeweler actually thinks in: lira totals across three years of gold prices do not compare,
+/// has does. Empty when they never bought metal goods.
+/// <para>An entry's amount is <c>null</c> when any line behind it could not be valued, and for a
+/// reader who may not see earnings: the endpoint is open to the counter, and a piece's has gives away
+/// its işçilik.</para>
 /// </param>
 /// <param name="Currency">
 /// The money <paramref name="TotalPurchases"/> is in — the tenant's preferred currency, which the
@@ -110,7 +116,7 @@ public sealed record Customer360Dto(
     string FullName,
     DisplayCurrency Currency,
     decimal TotalPurchases,
-    decimal PureGoldGramsBought,
+    IReadOnlyList<FineTotalDto> HasBought,
     int DocumentCount,
     DateTimeOffset? LastPurchaseAt,
     IReadOnlyList<CurrentAccountBalanceDto> Balances,

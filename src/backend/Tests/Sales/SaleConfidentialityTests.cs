@@ -42,7 +42,6 @@ public class SaleConfidentialityTests
             UnitPrice: 12_000m,
             Amount: 12_000m,
             AmountUnit: SettlementUnit.TRY,
-            PureGoldGrams: 1.170m,
             FineValue: 1.714m,
             CostAmount: null,
             CostCurrency: null,
@@ -78,8 +77,6 @@ public class SaleConfidentialityTests
             CurrentAccountUnit: SettlementUnit.TRY,
             CurrentAccountUnitAmount: 5_000m,
             CurrentAccountRate: null,
-            PureGoldOut: 1.170m,
-            PureGoldIn: 1.521m,
             PureGoldRate: 7_000m,
             PureGoldRateSource: PureGoldRateSource.Entered,
             PureSilverRate: 60m,
@@ -99,7 +96,6 @@ public class SaleConfidentialityTests
                 Leg("item:2", LegKind.Product, LegDirection.Out) with
                 {
                     FineValue = null,
-                    PureGoldGrams = 0m,
                     CostAmount = 100m,
                     CostCurrency = DisplayCurrency.EUR,
                     Profit = 100m,
@@ -109,7 +105,6 @@ public class SaleConfidentialityTests
                     Asset = new ValuableRefDto(ValuableKind.ScrapGold, null, Karat.Karat14, null, "scrapgold:14"),
                     TenderKind = TenderKind.ScrapGold,
                     Quantity = 2.60m,
-                    PureGoldGrams = 1.521m,
                     FineValue = 1.482m,
                     StandardAmount = 10_374m,
                     RateUsed = 7_000m,
@@ -207,11 +202,9 @@ public class SaleConfidentialityTests
         Assert.Equal(SaleKind.Gold, dto.Kind);
         Assert.Equal(12_000m, dto.ItemsTotal);
         Assert.Equal(5_000m, dto.CurrentAccountAmount);
-        Assert.Equal(1.170m, dto.PureGoldOut);
 
         var scrap = dto.Legs.Single(l => l.Id == "tender:1");
         Assert.Equal(2.60m, scrap.Quantity);
-        Assert.Equal(1.521m, scrap.PureGoldGrams);
 
         // The counter's own negotiating figure, priced at the shop's alış milyem rather than the has
         // one profit is measured by.
@@ -295,8 +288,6 @@ public class SaleConfidentialityTests
                     nameof(SaleDocumentDto.CurrentAccountUnit),
                     nameof(SaleDocumentDto.CurrentAccountUnitAmount),
                     nameof(SaleDocumentDto.CurrentAccountRate),
-                    nameof(SaleDocumentDto.PureGoldOut),
-                    nameof(SaleDocumentDto.PureGoldIn),
                     nameof(SaleDocumentDto.SellerFullName),
                     nameof(SaleDocumentDto.Notes),
                     nameof(SaleDocumentDto.CancelledAt),
@@ -342,7 +333,6 @@ public class SaleConfidentialityTests
                     nameof(LegDto.UnitPrice),
                     nameof(LegDto.Amount),
                     nameof(LegDto.AmountUnit),
-                    nameof(LegDto.PureGoldGrams),
                     nameof(LegDto.StandardAmount),
                     nameof(LegDto.RateUsed),
                     nameof(LegDto.Card),

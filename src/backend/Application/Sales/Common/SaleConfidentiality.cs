@@ -19,8 +19,9 @@ namespace KuyumSmart.Application.Sales.Common;
 /// subtraction away; and a fixed-cost line's cost beside its visible total <i>is</i> its profit.</para>
 ///
 /// <para><b>For most fişler this is an honest UI, not a boundary.</b> What a seller still reads — the
-/// metal that crossed at nominal fineness (<see cref="LegDto.PureGoldGrams"/>, the list row's
-/// <c>PureGoldOut</c> and <c>PureGoldIn</c>), the counter's own negotiating figures
+/// goods themselves (a coin's count, a hurda's weight and karat on each leg; the list row's nominal
+/// <c>PureGoldOut</c> and <c>PureGoldIn</c>, which drive its direction chip), the counter's own
+/// negotiating figures
 /// (<see cref="LegDto.StandardAmount"/>, <see cref="LegDto.RateUsed"/>) and the day's public rates — is
 /// enough to rebuild the profit of a sarrafiye, hurda or money-only fiş: a coin's nominal has is its has
 /// çarpanı unless the shop has set its own, hurda is weighed at its hallmark, and money converts at a

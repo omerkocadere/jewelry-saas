@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Reports.Common;
 
@@ -8,7 +8,7 @@ namespace KuyumSmart.Application.Reports.Common;
 /// <remarks>
 /// <para><b>Per unit, and never across units.</b> A gold fiş earns has altın, a silver one has gümüş,
 /// and a watch earns money in the currency it was bought in. Every figure here is a list of
-/// <see cref="ProfitAmountDto"/> rows, one per unit that earned anything in the slice, and a screen
+/// <see cref="ProfitUnitTotalDto"/> rows, one per unit that earned anything in the slice, and a screen
 /// prints them side by side — "0,412 has altın · 5,000 has gümüş · 100 €". Adding them would produce a
 /// number with no unit.</para>
 ///
@@ -35,11 +35,11 @@ public sealed record ProfitReportDto(
 public sealed record ProfitTotalsDto(
     int DocumentCount,
     int UncomputedDocumentCount,
-    IReadOnlyList<ProfitAmountDto> Profits
+    IReadOnlyList<ProfitUnitTotalDto> Profits
 );
 
 /// <summary>One day of the period. Days with no sales are absent rather than zero-filled.</summary>
-public sealed record ProfitDayDto(DateOnly Day, int DocumentCount, IReadOnlyList<ProfitAmountDto> Profits);
+public sealed record ProfitDayDto(DateOnly Day, int DocumentCount, IReadOnlyList<ProfitUnitTotalDto> Profits);
 
 /// <summary>
 /// One row of a ranking — a seller, a store.
@@ -52,6 +52,14 @@ public sealed record ProfitDayDto(DateOnly Day, int DocumentCount, IReadOnlyList
 /// The name as snapshotted on the document, never joined — a seller who leaves has to keep reading
 /// correctly. Empty for a store, whose name the client already holds.
 /// </param>
-/// <param name="SaleCount">Completed fişler in the slice, computed or not.</param>
-/// <param name="Profits">What they earned, one row per unit.</param>
-public sealed record ProfitRankRowDto(int? Id, string Label, int SaleCount, IReadOnlyList<ProfitAmountDto> Profits);
+/// <param name="SaleCount">Completed fişler in the slice, computed or not, whatever they earned in.</param>
+/// <param name="Profits">What they earned, one row per unit, each with its own fiş count.</param>
+public sealed record ProfitRankRowDto(int? Id, string Label, int SaleCount, IReadOnlyList<ProfitUnitTotalDto> Profits);
+
+/// <summary>What a slice earned in one unit, and how many fişler earned it.</summary>
+/// <param name="DocumentCount">
+/// The fişler behind <paramref name="Amount"/> — only those that earned in this unit. A seller's gold
+/// figure beside a count of every fiş they wrote, watches included, would read as "this much gold from
+/// that many fişler", which it is not.
+/// </param>
+public sealed record ProfitUnitTotalDto(SettlementUnit Unit, decimal Amount, int DocumentCount);

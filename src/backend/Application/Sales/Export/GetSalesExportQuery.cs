@@ -20,6 +20,10 @@ namespace KuyumSmart.Application.Sales.Export;
 /// and a store-borne one means less arrived. Both were invisible here — the sheet showed gross
 /// takings and the fee simply vanished between the fiş and the bank statement. The columns are
 /// blank on a document with no card, rather than repeating the total.</para>
+///
+/// <para><b>A money sheet, with no has column.</b> The two it had were nominal fine gold labelled
+/// "has", which is not the has a fiş's profit is worked out from — and this sheet is exported from the
+/// counter, where the valued has is withheld. The has flows live on the day summary.</para>
 /// </remarks>
 public sealed record GetSalesExportQuery : IQuery<byte[]>, ITenantScoped, ISaleFilter
 {
@@ -78,8 +82,6 @@ internal sealed class GetSalesExportQueryHandler(
                 CurrentAccountAmount = d.CurrentAccountAmount,
                 CurrentAccountUnit = d.CurrentAccountUnit,
                 CurrentAccountUnitAmount = d.CurrentAccountUnitAmount,
-                PureGoldOut = d.PureGoldOut,
-                PureGoldIn = d.PureGoldIn,
                 SellerFullName = d.SellerFullName,
                 // Cards only. Summing every tender would put the cash back in and make the two
                 // columns another spelling of TendersTotal.
@@ -119,8 +121,6 @@ internal sealed class GetSalesExportQueryHandler(
             ),
             (localizer["Export.CardCharged"], r => r.CardCharged),
             (localizer["Export.CardCommission"], r => r.CardCommission),
-            (localizer["Export.PureGoldOut"], r => r.PureGoldOut),
-            (localizer["Export.PureGoldIn"], r => r.PureGoldIn),
             (localizer["Export.SoldBy"], r => r.SellerFullName),
         ];
 }
@@ -138,8 +138,6 @@ internal sealed class SaleExportRow
     public decimal CurrentAccountAmount { get; init; }
     public SettlementUnit CurrentAccountUnit { get; init; }
     public decimal CurrentAccountUnitAmount { get; init; }
-    public decimal PureGoldOut { get; init; }
-    public decimal PureGoldIn { get; init; }
 
     /// <summary>What the terminals were charged on this fiş, or null when no card was used.</summary>
     public decimal? CardCharged { get; init; }

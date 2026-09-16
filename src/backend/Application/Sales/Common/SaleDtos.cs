@@ -12,16 +12,36 @@ namespace KuyumSmart.Application.Sales.Common;
 /// </remarks>
 public sealed record ProfitAmountDto(SettlementUnit Unit, decimal Amount);
 
+/// <summary>
+/// A has figure in one metal — has altın or has gümüş — as the fiş's own legs valued it.
+/// </summary>
+/// <param name="Unit"><see cref="SettlementUnit.PureGoldGram"/> or <see cref="SettlementUnit.PureSilverGram"/>.</param>
+/// <param name="Amount">
+/// The sum of the lines' stored <c>FineValue</c>, the valuation the fiş's profit was worked out from.
+/// <c>null</c> when any line behind it could not be valued — never a partial sum — and for a reader
+/// who may not see earnings.
+/// </param>
+/// <remarks>
+/// <b>One meaning of "has" on every screen.</b> This is the figure the profit is the difference of,
+/// never the nominal fine metal a hallmark implies: a piece's has includes its işçilik, a hurda's is
+/// counted at the shop's has milyem, and a screen that printed the other number beside the profit
+/// would show two different "has" for the same goods.
+/// </remarks>
+public sealed record FineTotalDto(SettlementUnit Unit, decimal? Amount);
+
 /// <summary>One fiş as the list shows it.</summary>
 /// <param name="CurrentAccountAmount">
 /// Positive: the customer owes. Negative: the shop owes. Zero on every fiş that closed, which is most
 /// of them — so a list draws it where a fiş left something open and nowhere else.
 /// </param>
 /// <param name="PureGoldOut">
-/// With <paramref name="PureGoldIn"/>, the only pair here that says which way the deal went.
-/// <paramref name="ItemsTotal"/> and <paramref name="TendersTotal"/> do not: on a settled fiş they are
-/// equal, and they are equal on a ring sold for ₺42.000 and on a hurda bought for ₺60.000 alike,
-/// because the cash the shop hands over is an item like any other. The metal is what differs.
+/// With <paramref name="PureGoldIn"/>, the only pair here that says which way the gold went — the
+/// fine gold that physically crossed, at hallmark. <paramref name="ItemsTotal"/> and
+/// <paramref name="TendersTotal"/> cannot: on a settled fiş they are equal, on a ring sold for
+/// ₺42.000 and on a hurda bought for ₺60.000 alike.
+/// <para><b>A direction, never a figure on screen.</b> The list reads the pair for its "Altın aldın /
+/// verdin / Takas / Para" chip and prints neither number; every has a screen prints is the valuation
+/// the profit was worked out from (<see cref="FineTotalDto"/>).</para>
 /// </param>
 /// <param name="LineCount">
 /// Items and tenders together — how big the fiş is, which nothing else here says. One ring paid in
@@ -122,8 +142,6 @@ public sealed record SaleDocumentDto(
     SettlementUnit CurrentAccountUnit,
     decimal CurrentAccountUnitAmount,
     decimal? CurrentAccountRate,
-    decimal PureGoldOut,
-    decimal PureGoldIn,
     decimal? PureGoldRate,
     PureGoldRateSource? PureGoldRateSource,
     decimal? PureSilverRate,
@@ -225,35 +243,45 @@ public sealed record TenderTotalDto(
 /// </remarks>
 public sealed record VaultRailTakingsDto(int VaultId, DisplayCurrency Currency, IReadOnlyList<TenderTotalDto> ByTender);
 
-/// <summary>One kind of goods over a period — the pieces, the hurda, the sarrafiye.</summary>
-/// <param name="Amount">What these lines came to in money, in the period's currency.</param>
-/// <param name="PureGoldGrams">
-/// The fine gold in them, at nominal fineness. <b>Zero on silver</b>, which holds none — so a screen
-/// prints it only where there is something to print, or a silver counter reads as worthless.
+/// <summary>One kind of goods in one register over a period — the gold pieces, the hurda, the silver bars.</summary>
+/// <param name="FineUnit">
+/// The has the row is counted in: has altın for the lines of gold fişler, has gümüş for silver ones.
+/// <c>null</c> for the pieces of fixed-cost fişler, which carry no has at all — their profit is money,
+/// and it is on the money tiles.
 /// </param>
-public sealed record GoodsRowDto(GoodsKind Kind, int LineCount, decimal Amount, decimal PureGoldGrams);
+/// <param name="Amount">What these lines came to in money, in the period's currency.</param>
+/// <param name="Fine">
+/// The has of these lines, as valued on their fişler. <c>null</c> when <paramref name="FineUnit"/> is,
+/// when any line in the row could not be valued, and for a reader who may not see earnings.
+/// </param>
+/// <remarks>
+/// A product row is split by register because a gold ring, a silver bracelet and a watch are three
+/// different questions; one "Ürün" row adding their has would add grams of two metals.
+/// </remarks>
+public sealed record GoodsRowDto(GoodsKind Kind, SettlementUnit? FineUnit, int LineCount, decimal Amount, decimal? Fine);
 
 /// <summary>One direction of goods over a period: everything sold, or everything bought.</summary>
+/// <param name="Fine">
+/// The side's has, one entry per register its rows are in, gold first. An entry is <c>null</c> when
+/// any row of that register is.
+/// </param>
 /// <remarks>
-/// <paramref name="Amount"/> and <paramref name="PureGoldGrams"/> are summed from
-/// <paramref name="Rows"/> rather than aggregated separately, so the breakdown always adds up to the
-/// heading above it — a total the rows contradict sends the reader hunting a line that is not missing.
+/// <paramref name="Amount"/> and <paramref name="Fine"/> are summed from <paramref name="Rows"/> rather
+/// than aggregated separately, so the breakdown always adds up to the heading above it — a total the
+/// rows contradict sends the reader hunting a line that is not missing.
 /// </remarks>
-public sealed record GoodsSideDto(decimal Amount, decimal PureGoldGrams, IReadOnlyList<GoodsRowDto> Rows);
+public sealed record GoodsSideDto(decimal Amount, IReadOnlyList<FineTotalDto> Fine, IReadOnlyList<GoodsRowDto> Rows);
 
-/// <summary>Goods across the counter over a period, and how the shop's metal position moved.</summary>
-/// <param name="NetPureGold">
-/// <c>Bought − Sold</c> in fine grams: how much heavier the shop is. <b>Not a profit and not a
-/// verdict</b> — a shop that sells gold runs this negative every good day.
+/// <summary>Goods across the counter over a period, and how their has moved.</summary>
+/// <param name="Net">
+/// <c>Bought − Sold</c> in has, per register that moved, gold first: how much heavier in goods the shop
+/// is. A register missing on one side counts as nothing crossed that way; a <c>null</c> on either side
+/// makes it <c>null</c>.
+/// <para><b>Not the profit.</b> The day's işlem kârı also counts the has of the money taken and paid
+/// out, and of what was left on account, so the two are different figures — a shop that sells gold
+/// for cash runs this negative on its best days.</para>
 /// </param>
-/// <param name="PureGoldRate">
-/// What a gram of has was rung up at over this period — the shop's own sealed rates, weighed by
-/// the metal each moved. <b>The reference the two sides are read against</b>: without it, a per-side
-/// rate is a price with nothing to be a price relative to. <c>null</c> when no priced metal moved.
-/// <para>Never today's quote, which would judge August’s trades at September’s price the moment the
-/// reader picks a range wider than a day. <c>SealedHasRate</c> holds the rule.</para>
-/// </param>
-public sealed record GoodsFlowDto(GoodsSideDto Sold, GoodsSideDto Bought, decimal NetPureGold, decimal? PureGoldRate);
+public sealed record GoodsFlowDto(GoodsSideDto Sold, GoodsSideDto Bought, IReadOnlyList<FineTotalDto> Net);
 
 /// <summary>What the shop was paid over a period, and how it arrived.</summary>
 /// <param name="Amount">
