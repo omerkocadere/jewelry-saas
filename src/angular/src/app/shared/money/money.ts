@@ -150,6 +150,110 @@ export function isMaterialFineGrams(value: number | null | undefined): value is 
 }
 
 /**
+ * Moves the decimal point by `places`, through the number's own decimal spelling.
+ *
+ * <p><b>Not `value * 10 ** places`.</b> That multiplication is where binary floating point loses
+ * the boundary: `2.345 * 100` is `234.49999999999997`, so `Math.round` sees a number just under the
+ * half and rounds down, while the backend's `decimal` sees exactly `234.5` and rounds up. Going via
+ * `toString()` asks JavaScript for the shortest decimal that round-trips — "2.345" — and re-parses
+ * "2.345e2", which lands on exactly 234.5. That is the same figure C#'s `decimal` is working with,
+ * which is the whole point.</p>
+ *
+ * <p>The exponent is folded rather than appended: a value already in exponential form stringifies as
+ * `"1e-7"`, and `"1e-7e2"` parses to `NaN`.</p>
+ */
+function shiftPoint(value: number, places: number): number {
+  const [mantissa, exponent = '0'] = value.toString().split('e');
+
+  return Number(`${mantissa}e${Number(exponent) + places}`);
+}
+
+/**
+ * `decimals` places, halves away from zero — the rule `Math.Round(…, MidpointRounding.AwayFromZero)`
+ * applies on the backend, and the one `ValuationMath` rounds every has figure by.
+ *
+ * <p>`Math.round` alone rounds halves toward +∞, which agrees with away-from-zero on positives and
+ * disagrees on every negative one: it turns −2.345 into −2.34 where the backend gives −2.35. A
+ * purchase fiş's residual is negative and so is a losing fiş's profit, so the sign is folded out
+ * first and back in after.</p>
+ *
+ * <p>Here rather than in the basket that first needed it: a fiş's has totals are the same kind of
+ * figure, added on a different screen, and two copies of this rule are two chances for the counter
+ * and the receipt to disagree in the third decimal.</p>
+ */
+export function roundAwayFromZero(value: number, decimals: number): number {
+  if (!Number.isFinite(value)) return value;
+
+  const shifted = shiftPoint(value, decimals);
+  const rounded = shifted < 0 ? -Math.round(-shifted) : Math.round(shifted);
+
+  return shiftPoint(rounded, -decimals);
+}
+
+// ── Earnings ────────────────────────────────────────────────────────────────
+
+/**
+ * The units a fiş can earn in, in the order a jeweler reads them: the two metals, then money.
+ *
+ * <p>A gold fiş earns has altın, a silver one has gümüş, and a watch earns the currency it was bought
+ * in. The server sends one row per unit and never adds them; this is the order every screen stacks
+ * them in, so "Altın kârı" is never second on one screen and first on the next.</p>
+ */
+export const EARNING_UNITS: readonly SettlementUnit[] = [
+  'PureGoldGram',
+  'PureSilverGram',
+  'EUR',
+  'USD',
+  'TRY',
+  'GBP',
+] as const;
+
+/** Orders two units the way {@link EARNING_UNITS} does. */
+export function compareEarningUnits(a: SettlementUnit, b: SettlementUnit): number {
+  return EARNING_UNITS.indexOf(a) - EARNING_UNITS.indexOf(b);
+}
+
+/**
+ * What a has figure is a number of — "has" for gold, "has gümüş" for silver.
+ *
+ * <p>The two are never the same word. A silver fiş that printed "5,000 has" would read as five grams
+ * of gold to anyone who did not open it, which is ninety times the money.</p>
+ */
+export function fineUnitKey(metal: MetalUnit): string {
+  return `fineUnit.${metal}`;
+}
+
+/** A has figure with its metal: `1,714 has`, `5,000 has gümüş`. */
+export function formatFine(
+  value: number,
+  metal: MetalUnit,
+  locale: string,
+  t: TranslateFn,
+): string {
+  return `${formatFineGrams(value, locale)} ${t(fineUnitKey(metal))}`;
+}
+
+/**
+ * What something earned, signed, in its own unit: `+0,054 has`, `−5,000 has gümüş`, `+100,00 €`.
+ *
+ * <p><b>The one spelling of a profit.</b> The fiş, the fiş list, the day's tiles and the rankings all
+ * print through this, so a fiş's figure and the total it feeds cannot be written two ways. A plus is
+ * written because a profit is read as a verdict; a minus comes from the formatter itself.</p>
+ */
+export function formatEarning(
+  value: number,
+  unit: SettlementUnit,
+  locale: string,
+  t: TranslateFn,
+): string {
+  const sign = value > 0 ? '+' : '';
+
+  return isMetalUnit(unit)
+    ? `${sign}${formatFine(value, unit, locale, t)}`
+    : `${sign}${formatMoney(value, locale, unit)}`;
+}
+
+/**
  * An amount in whatever it is denominated in: grams with a `gr` after them, money with its symbol.
  *
  * <p><b>Which of the two is one decision, made here.</b> Reaching {@link formatGrams} or

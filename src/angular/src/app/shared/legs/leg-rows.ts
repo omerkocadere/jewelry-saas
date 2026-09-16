@@ -1,0 +1,447 @@
+import { formatNumber } from '@angular/common';
+import type {
+  DisplayCurrency,
+  LegDto,
+  LegKind,
+  SaleKind,
+  SettlementUnit,
+  ValuableRefDto,
+} from '@core/api/models';
+import type { TranslateFn } from '@core/i18n';
+import {
+  compareEarningUnits,
+  formatFine,
+  formatMoney,
+  isMetalUnit,
+  roundAwayFromZero,
+  type CurrencyUnit,
+  type MetalUnit,
+} from '@shared/money';
+import { isPricedAtPar, quantitySuffixKey, type ValuableNamer } from '@shared/valuables/valuable';
+
+/**
+ * Which way a leg crossed the counter, from the shop's side.
+ *
+ * <p>Lower-case and local rather than the generated `LegDirection`, because a template compares it
+ * and a screen groups by it — the two columns a jeweler reads a fiş by are "çıkan" and "giren".</p>
+ */
+export type LegSide = 'in' | 'out';
+
+/**
+ * The two-letter code a jeweler reads a leg by — AS, NG, HG, CA.
+ *
+ * <p><b>Derived, never stored.</b> It is a display convention over facts the leg already holds: what
+ * kind of leg it is, which way it went and what it is made of. Putting it in the domain would invent
+ * a third taxonomy beside `VaultMovementType` and `TenderKind`, and the three would drift.</p>
+ *
+ * <p>The letters live in the i18n catalog: they are Turkish abbreviations (Altın Satış, Nakit Giriş,
+ * Cari Alacak) and an English fiş wants different ones.</p>
+ */
+export type LegCode =
+  | 'productOut'
+  | 'coinOut'
+  | 'barOut'
+  | 'scrapOut'
+  | 'cashOut'
+  | 'payableOut'
+  | 'cashIn'
+  | 'cardIn'
+  | 'transferIn'
+  | 'coinIn'
+  | 'barIn'
+  | 'scrapIn'
+  | 'receivableIn';
+
+/**
+ * What a fixed-cost piece cost and fetched, in the currency it was bought in.
+ *
+ * <p><b>The sale is the cost plus the profit, not the line amount.</b> A watch bought for €100 and
+ * sold for ₺9.000 while the euro stood at 45 fetched €200: the server converted the line into the
+ * piece's own currency before it took the cost away, and the leg carries the two figures that
+ * conversion produced. Printing the lira amount beside a euro cost would ask the reader to do it
+ * again, with a rate the page does not show.</p>
+ */
+export interface FixedCostLine {
+  readonly currency: DisplayCurrency;
+  readonly cost: number;
+  readonly sale: number;
+  readonly profit: number;
+}
+
+/** One leg as a screen draws it, with every decision already made. The template decides nothing. */
+export interface LegRow {
+  /** Unique within one transaction — `item:12`, `tender:7`, `residual:418`. */
+  readonly id: string;
+  readonly kind: LegKind;
+  readonly direction: LegSide;
+  readonly code: LegCode;
+  /** The letters themselves — "AS". */
+  readonly codeText: string;
+  /** What the letters stand for — "Altın satış" — for a screen reader and for a reader who asks. */
+  readonly codeName: string;
+  readonly label: string;
+  /** The substance under a tender's instrument — "Kart · Türk Lirası". */
+  readonly sublabel: string | null;
+  /** The line's money, or a residual in its own register. Null on a movement with no price. */
+  readonly amount: string | null;
+  /**
+   * How much of the thing crossed — "2,60 gr", "2 adet", "$100,00".
+   *
+   * <p>Null wherever it would only repeat the amount: one piece off the shelf, a debt, and money in
+   * the fiş's own currency. The quantity arrives already written out, because what a thing is
+   * counted in depends on what it is, and {@link ValuableNamer.quantity} is where that rule lives.</p>
+   */
+  readonly quantity: string | null;
+  /**
+   * What the counter agreed per unit — "3.846,15 ₺/gr" — or null where there is no rate to speak of.
+   *
+   * <p>The denominator is written because a bare figure beside a weight is read as the day's has
+   * rate, and on a hurda line the two are routinely a thousand lira apart.</p>
+   */
+  readonly unitPrice: string | null;
+  /**
+   * A card's own terms, one line each: the run, what the terminal was charged, what the bank kept.
+   *
+   * <p>Each only when it says something the amount does not. The customer's copy has to state the
+   * charge: on a customer-borne card the slip was larger than the goods, and a fiş that said ₺1.000
+   * beside a statement reading ₺1.025,64 explained nothing.</p>
+   */
+  readonly cardNotes: readonly string[];
+  /**
+   * What the shop's own rules said a tender was worth, when the counter agreed something else —
+   * "Standart alışın: 10.374,00 ₺" beside a line taken at 10.000.
+   */
+  readonly standardNote: string | null;
+  /**
+   * What the leg was worth in the fiş's own metal, as a magnitude; the direction says which side of
+   * the difference it sits on.
+   *
+   * <p>Null when nothing could value it, on a fixed-cost fiş, and for a reader the server withheld it
+   * from. <b>Absent, never zero</b> — unknown is not nothing, and a withheld value is not a
+   * placeholder either: the row simply has no has line.</p>
+   */
+  readonly fineValue: number | null;
+  /** {@link fineValue} in words — "1,714 has", "45,000 has gümüş". */
+  readonly fine: string | null;
+  /** A fixed-cost piece's cost, sale and profit; null on every other leg and for a seller. */
+  readonly fixedCost: FixedCostLine | null;
+  /**
+   * Where the leg is when it is not in the drawer the screen is about — "Raf" for a piece off the
+   * shelf, the bank account a card landed in, "Cari" for what was left on the customer's account.
+   *
+   * <p>A fiş is shown whole, so some of its legs never touched this drawer. Naming the place is what
+   * lets the reader see that without the screen hiding a line the fiş needs to balance.</p>
+   */
+  readonly place: string | null;
+}
+
+/** What a leg needs from its screen before it can be drawn. */
+export interface LegRowContext {
+  /** The drawer the screen is about. A leg anywhere else carries a {@link LegRow.place}. */
+  readonly vaultId: number;
+  /** The document's own money: what a rate is measured against. */
+  readonly currency: DisplayCurrency;
+  /** The metal the has values are in — see {@link fineUnitOf}. Null when there is none. */
+  readonly metal: MetalUnit | null;
+  readonly locale: string;
+  readonly namer: ValuableNamer;
+  readonly t: TranslateFn;
+}
+
+/**
+ * The register a fiş of this kind counts has in, or null for a fixed-cost fiş, which counts none.
+ *
+ * <p>The client half of `SaleKindExtensions.ToFineMetal`. A silver fiş's figures are has gümüş and
+ * never has altın; a watch has no has value at all.</p>
+ */
+export function fineUnitOf(kind: SaleKind): MetalUnit | null {
+  switch (kind) {
+    case 'Gold':
+      return 'PureGoldGram';
+    case 'Silver':
+      return 'PureSilverGram';
+    case 'FixedCost':
+      return null;
+  }
+}
+
+/**
+ * The legs, in the order they came — the document's order is the only order there is.
+ *
+ * <p>Legs carry no time of their own. The server writes a fiş's items, then its tenders, then what
+ * was left on the account, which is the order the counter entered them in and the order a jeweler
+ * reads a fiş back.</p>
+ */
+export function toLegRows(legs: readonly LegDto[], context: LegRowContext): LegRow[] {
+  return legs.map((leg) => toLegRow(leg, context));
+}
+
+function toLegRow(leg: LegDto, context: LegRowContext): LegRow {
+  const { t } = context;
+  const code = codeOf(leg);
+  const money = (value: number) => formatMoney(value, context.locale, moneyOf(leg, context));
+  const atPar = leg.asset !== null && isAtPar(leg.asset, leg, context);
+
+  return {
+    id: leg.id,
+    kind: leg.kind,
+    direction: leg.direction === 'In' ? 'in' : 'out',
+    code,
+    codeText: t(`legs.code.${code}`),
+    codeName: t(`legs.codeName.${code}`),
+    label: labelOf(leg, context),
+    // Two axes on a tender, both printed: the instrument the seller pressed, then what it is made of.
+    sublabel: leg.kind === 'Tender' && leg.asset !== null ? context.namer.label(leg.asset) : null,
+    amount: leg.amount === null ? null : amountOf(leg.amount, leg.amountUnit, context),
+    quantity: leg.asset === null || atPar ? null : context.namer.quantity(leg.asset, leg.quantity),
+    unitPrice:
+      leg.asset === null || atPar || leg.unitPrice === null
+        ? null
+        : `${money(leg.unitPrice)}${perUnit(leg.asset, context)}`,
+    cardNotes: cardNotesOf(leg, money, context),
+    // Only when the counter agreed something other than the book value. Equal figures printed twice
+    // say nothing, and cash in the shop's own money is always equal.
+    standardNote:
+      leg.standardAmount !== null && leg.standardAmount !== leg.amount
+        ? `${t('sale.standardBuy')}: ${money(leg.standardAmount)}`
+        : null,
+    fineValue: leg.fineValue,
+    fine:
+      leg.fineValue !== null && context.metal !== null
+        ? formatFine(leg.fineValue, context.metal, context.locale, t)
+        : null,
+    fixedCost: fixedCostOf(leg),
+    place: placeOf(leg, context),
+  };
+}
+
+/**
+ * What the leg is called.
+ *
+ * <p>A product carries no valuable, so its snapshot columns name it. A debt is named by who owes whom,
+ * which is what the customer reads it for.</p>
+ */
+function labelOf(leg: LegDto, { namer, t }: LegRowContext): string {
+  switch (leg.kind) {
+    case 'Product':
+      return leg.productName ? `${leg.productCode} · ${leg.productName}` : (leg.productCode ?? '');
+    case 'Tender':
+      return t(`sale.tenderKind.${leg.tenderKind}`);
+    case 'Receivable':
+      return t('legs.receivable');
+    case 'Payable':
+      return t('legs.payable');
+    case 'DrawerItem':
+    case 'VaultMovement':
+      return leg.asset ? namer.label(leg.asset) : '';
+  }
+}
+
+/**
+ * The letters, by what kind of leg it is and what it is made of.
+ *
+ * <p>Cash leaving is a <i>çıkış</i>, not a sale: it is the change or the payout on a fiş the shop is
+ * buying on, and calling it a sale would put a purchase in the day's sales figures. A tender is read
+ * by the instrument the seller pressed, which is the axis the customer's copy reads by.</p>
+ */
+function codeOf(leg: LegDto): LegCode {
+  switch (leg.kind) {
+    case 'Product':
+      return 'productOut';
+    case 'Receivable':
+      return 'receivableIn';
+    case 'Payable':
+      return 'payableOut';
+    case 'Tender':
+      if (leg.tenderKind === 'CreditCard') return 'cardIn';
+      if (leg.tenderKind === 'BankTransfer') return 'transferIn';
+      return substanceCode(leg.asset, 'in');
+    case 'DrawerItem':
+    case 'VaultMovement':
+      return substanceCode(leg.asset, leg.direction === 'In' ? 'in' : 'out');
+  }
+}
+
+function substanceCode(asset: ValuableRefDto | null, side: LegSide): LegCode {
+  const incoming = side === 'in';
+
+  switch (asset?.kind) {
+    case 'GoldCoin':
+      return incoming ? 'coinIn' : 'coinOut';
+    case 'GoldBar':
+    case 'SilverBar':
+      return incoming ? 'barIn' : 'barOut';
+    case 'ScrapGold':
+      return incoming ? 'scrapIn' : 'scrapOut';
+    default:
+      return incoming ? 'cashIn' : 'cashOut';
+  }
+}
+
+/**
+ * The money a leg's own figures are written in: its amount's unit when that is money, the fiş's
+ * otherwise.
+ */
+function moneyOf(leg: LegDto, context: LegRowContext): CurrencyUnit {
+  const unit = leg.amountUnit;
+
+  return unit !== null && !isMetalUnit(unit) ? unit : context.currency;
+}
+
+/** An amount in its own register: money with its symbol, a has debt in has. */
+function amountOf(amount: number, unit: SettlementUnit | null, context: LegRowContext): string {
+  const register = unit ?? context.currency;
+
+  return isMetalUnit(register)
+    ? formatFine(amount, register, context.locale, context.t)
+    : formatMoney(amount, context.locale, register);
+}
+
+/**
+ * Money in the fiş's own currency, with an amount beside it that already says how much.
+ *
+ * <p><b>Money has no rate against itself.</b> The unit price could only ever read 1,00 — the POS
+ * dialog hides it for exactly that reason, and a fiş that printed it would disagree with the screen
+ * that produced it. Foreign cash keeps both: "doları 41'den aldım" is the entire content of that
+ * line. A movement with no amount keeps its quantity, since then it is the only figure there is.</p>
+ */
+function isAtPar(asset: ValuableRefDto, leg: LegDto, context: LegRowContext): boolean {
+  return leg.amount !== null && isPricedAtPar(asset.kind, asset.currency, context.currency);
+}
+
+/** "/gr", "/adet", or nothing for foreign money, whose rate is per unit of itself. */
+function perUnit(asset: ValuableRefDto, { t }: LegRowContext): string {
+  const key = quantitySuffixKey(asset.kind);
+
+  return key === null ? '' : `/${t(key)}`;
+}
+
+function cardNotesOf(
+  leg: LegDto,
+  money: (value: number) => string,
+  { locale, t }: LegRowContext,
+): string[] {
+  const card = leg.card;
+  if (card === null) return [];
+
+  const amount = leg.amount ?? 0;
+  const notes: string[] = [];
+
+  if (card.instalments > 1) notes.push(`${card.instalments} ${t('sale.instalmentsShort')}`);
+
+  if (card.charged !== amount) {
+    // The rate only where the customer paid it. A cut the shop bore is the shop's cost of taking a
+    // card, and printing it on a customer's receipt volunteers the shop's banking terms.
+    const rate =
+      card.bearer === 'Customer' && card.commissionRate !== null
+        ? ` (${t('sale.commissionRate')} %${formatNumber(card.commissionRate, locale, '1.2-2')})`
+        : '';
+
+    notes.push(`${t('sale.cardCharged')}: ${money(card.charged)}${rate}`);
+  }
+
+  if (card.net !== amount) notes.push(`${t('sale.netAfterCommission')}: ${money(card.net)}`);
+
+  return notes;
+}
+
+function fixedCostOf(leg: LegDto): FixedCostLine | null {
+  if (leg.costAmount === null || leg.costCurrency === null || leg.profit === null) return null;
+
+  return {
+    currency: leg.costCurrency,
+    cost: leg.costAmount,
+    sale: roundAwayFromZero(leg.costAmount + leg.profit, 2),
+    profit: leg.profit,
+  };
+}
+
+function placeOf(leg: LegDto, { vaultId, t }: LegRowContext): string | null {
+  if (leg.vaultId === vaultId) return null;
+
+  switch (leg.kind) {
+    case 'Product':
+      return t('legs.place.shelf');
+    case 'Receivable':
+    case 'Payable':
+      return t('legs.place.account');
+    default:
+      // An account removed since the fiş names nothing; the leg still has to say it was elsewhere.
+      return leg.vaultName ?? t('legs.place.unknown');
+  }
+}
+
+/** The has that went out, the has that came in, and the difference — what a metal fiş earned. */
+export interface LegTotals {
+  readonly outgoing: number | null;
+  readonly incoming: number | null;
+  readonly profit: number | null;
+}
+
+/**
+ * The fiş's own arithmetic: Σ has(giren) − Σ has(çıkan).
+ *
+ * <p><b>All or nothing.</b> A side with one unvalued leg has no total — a partial sum would be a
+ * figure that looks like a profit and is not one — and a difference with an unknown side is unknown.
+ * The same rule `SaleProfitMath.Profit` applies, and rounded the way `ValuationMath` rounds, so the
+ * three figures on the screen add up to the one the document stores.</p>
+ */
+export function legTotals(rows: readonly LegRow[]): LegTotals {
+  const outgoing = fineSum(rows.filter((row) => row.direction === 'out'));
+  const incoming = fineSum(rows.filter((row) => row.direction === 'in'));
+
+  return {
+    outgoing,
+    incoming,
+    profit:
+      outgoing === null || incoming === null ? null : roundAwayFromZero(incoming - outgoing, 3),
+  };
+}
+
+function fineSum(rows: readonly LegRow[]): number | null {
+  let total = 0;
+
+  for (const row of rows) {
+    if (row.fineValue === null) return null;
+    total += row.fineValue;
+  }
+
+  return roundAwayFromZero(total, 3);
+}
+
+/**
+ * A fixed-cost fiş's pieces, added up per currency: what they cost, fetched and earned.
+ *
+ * <p>Per currency and never across: a €100 watch and a ₺500 strap earned "€100 · ₺300", not a sum in
+ * either. Only the pieces count — change handed back on a watch is part of the settlement, not an
+ * earning, which is how the server folds it too.</p>
+ *
+ * <p>Null when any piece carries no figures, which is what a seller's payload looks like: the whole
+ * block is withheld rather than a partial one drawn.</p>
+ */
+export function fixedCostTotals(rows: readonly LegRow[]): FixedCostLine[] | null {
+  const totals = new Map<DisplayCurrency, FixedCostLine>();
+
+  for (const row of rows) {
+    if (row.kind !== 'Product') continue;
+
+    const line = row.fixedCost;
+    if (line === null) return null;
+
+    const sum = totals.get(line.currency);
+
+    totals.set(
+      line.currency,
+      sum === undefined
+        ? line
+        : {
+            currency: line.currency,
+            cost: roundAwayFromZero(sum.cost + line.cost, 2),
+            sale: roundAwayFromZero(sum.sale + line.sale, 2),
+            profit: roundAwayFromZero(sum.profit + line.profit, 2),
+          },
+    );
+  }
+
+  return [...totals.values()].sort((a, b) => compareEarningUnits(a.currency, b.currency));
+}

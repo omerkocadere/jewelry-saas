@@ -1,10 +1,18 @@
 import { inject, LOCALE_ID, Pipe, type PipeTransform } from '@angular/core';
 import type { DisplayCurrency, SettlementUnit } from '@core/api/models';
-import { formatFineGrams, formatGrams, formatSettlement, isFiniteAmount } from './money';
+import { injectT } from '@core/i18n';
+import {
+  formatEarning,
+  formatFineGrams,
+  formatGrams,
+  formatSettlement,
+  isFiniteAmount,
+} from './money';
 
 /**
- * The template bindings over `money.ts`. Three, because they answer three different questions:
- * what a figure is worth, what a scale read, and how much fine metal a calculation produced.
+ * The template bindings over `money.ts`. Four, because they answer four different questions:
+ * what a figure is worth, what a scale read, how much fine metal a calculation produced, and what a
+ * fiş earned.
  *
  * <p>There were three: an `appCurrency` that took a {@link DisplayCurrency} and produced, byte for
  * byte, what {@link SettlementPipe} produces for the same figure. Two names for one output is a
@@ -95,5 +103,23 @@ export class FineGramPipe implements PipeTransform {
     const text = formatFineGrams(value, this.locale);
 
     return signed && value > 0 ? `+${text}` : text;
+  }
+}
+
+/**
+ * What something earned, in its own unit and signed: `{{ p.amount | earning: p.unit }}` →
+ * `+0,054 has`, `+5,000 has gümüş`, `+100,00 €`.
+ *
+ * <p>The template face of {@link formatEarning}, which the list rows and tiles call directly — one
+ * spelling of a profit whichever side of a binding it is built on. Pure: the language is fixed for
+ * the tab, since switching it reloads the app.</p>
+ */
+@Pipe({ name: 'earning' })
+export class EarningPipe implements PipeTransform {
+  private readonly locale = inject(LOCALE_ID);
+  private readonly t = injectT();
+
+  transform(value: number | null | undefined, unit: SettlementUnit): string {
+    return isFiniteAmount(value) ? formatEarning(value, unit, this.locale, this.t) : '';
   }
 }
