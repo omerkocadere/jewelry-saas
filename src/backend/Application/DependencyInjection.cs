@@ -45,6 +45,11 @@ public static class DependencyInjection
         // positions it has already advanced on this unit of work.
         services.AddScoped<Vaults.Common.VaultPosting>();
 
+        // The shop's multipliers and the day's rates, read once and frozen into a board. Scoped for
+        // the same reason PureGoldRates is: every leg of one document has to be measured against one
+        // reading, or the difference between its two sides is a profit nobody made.
+        services.AddScoped<Valuables.Common.Valuer>();
+
         // The mirror of the writer: turns the ledger back into what it cost. Scoped for the DbContext
         // it reads through, and shared so the position report and the command that resets a cost can
         // never disagree about the number one of them is overwriting.
