@@ -536,6 +536,7 @@
   "Sale.Get.NotFound": "{0} numaralı fiş bulunamadı.",
   "Sale.CustomerRequiredForCredit": "Tamamı tahsil edilmeyen fişte müşteri seçilmesi zorunludur.",
   "Sale.Empty": "Fişte en az bir ürün ya da bir tahsilat satırı olmalı.",
+  "Sale.MixedKinds": "Bir fiş tek birimde kapanır: altın, gümüş ya da sabit maliyetli ürünün kendi para birimi. Fişi ayır.",
   "Sale.Product.NotFound": "{0} numaralı ürün bulunamadı.",
   "Sale.Product.NotSellable.Draft": "{0} kodlu ürün taslak durumunda — önce satışa açman gerekiyor.",
   "Sale.Product.NotSellable.Archived": "{0} kodlu ürün arşivlenmiş — önce yeniden aktif etmen gerekiyor.",

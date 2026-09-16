@@ -536,6 +536,7 @@
   "Sale.Get.NotFound": "Beleg {0} wurde nicht gefunden.",
   "Sale.CustomerRequiredForCredit": "Ein nicht vollständig beglichener Beleg muss einen Kunden nennen.",
   "Sale.Empty": "Ein Beleg braucht mindestens eine Position oder eine Zahlung.",
+  "Sale.MixedKinds": "Ein Beleg rechnet in einer Einheit ab: Gold, Silber oder die eigene Währung eines Festpreisartikels. Bitte aufteilen.",
   "Sale.Product.NotFound": "Produkt {0} wurde nicht gefunden.",
   "Sale.Product.NotSellable.Draft": "Artikel {0} ist noch ein Entwurf — vor dem Verkauf freigeben.",
   "Sale.Product.NotSellable.Archived": "Artikel {0} ist archiviert — vor dem Verkauf wieder aktivieren.",

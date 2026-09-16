@@ -60,6 +60,38 @@ public static class ProductCost
         };
 
     /// <summary>
+    /// Fine silver the piece cost, in grams: <c>(İşçilik + Milyem) × NetGram</c>.
+    /// </summary>
+    /// <returns>
+    /// <c>null</c> for anything this cannot answer honestly — a fixed-cost piece, a gold one, or a
+    /// gram-based row missing a field.
+    /// </returns>
+    /// <remarks>
+    /// <para><b>The same arithmetic as <see cref="PureGoldOf(Product)"/>, and it has to be.</b> A
+    /// silver fiş balances in has gümüş exactly the way a gold one balances in has altın: a 925
+    /// bracelet of 40 g with 120 milyem of labour carries <c>(0.120 + 0.925) × 40 = 41.800</c> g of
+    /// fine silver, no rate in the expression. Silver had no has answer at all before the fiş started
+    /// settling in it, and reached the profit figures through a money cost divided by the <i>gold</i>
+    /// rate — which reported a silver bracelet's margin as gold the shop never owned.</para>
+    ///
+    /// <para><b>Separate from <see cref="PureGoldOf(Product)"/> rather than one metal-agnostic
+    /// method</b>, because the caller has to know which column the grams belong in. A single answer
+    /// returning a bare <c>decimal?</c> is exactly how 46.25 g of fine silver came to be booked as
+    /// gold — see <see cref="PureMetal.GoldGrams"/>.</para>
+    /// </remarks>
+    public static decimal? PureSilverOf(Product product) =>
+        product is
+        {
+            PricingMode: PricingMode.GramBased,
+            MetalType: Products.MetalType.Silver,
+            Purity: { } purity,
+            NetWeight: { } netWeight,
+            Workmanship: { } workmanship,
+        }
+            ? ValuationMath.RoundFineGrams(FinenessWithLabour(purity, workmanship) * netWeight)
+            : null;
+
+    /// <summary>
     /// What the piece cost in money, at the rate its pricing mode is denominated against.
     /// </summary>
     /// <param name="rate">
