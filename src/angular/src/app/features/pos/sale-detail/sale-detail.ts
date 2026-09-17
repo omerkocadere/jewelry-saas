@@ -119,7 +119,7 @@ export class SaleDetail {
   /**
    * Whether the server let this reader see what the fiş earned.
    *
-   * <p><b>Read off the payload, not the role.</b> `SaleConfidentiality` withholds the profit, the
+   * <p><b>Read off the payload, not the role.</b> `EarningsConfidentiality` withholds the profit, the
    * uncomputed flag and every leg's has value together, and a withheld flag is `null` — its own value,
    * never `false`. So this cannot disagree with what actually arrived: a seller's payload draws no
    * block, and no has line under any leg, because there is nothing there to draw. Hiding it is an
@@ -135,7 +135,7 @@ export class SaleDetail {
    * The guide's topics, in reading order.
    *
    * <p>The earnings section explains a figure a seller's payload does not carry — see
-   * `SaleConfidentiality` — so it is left out rather than describing a figure that is not there.</p>
+   * `EarningsConfidentiality` — so it is left out rather than describing a figure that is not there.</p>
    */
   protected readonly guideSections = computed(() =>
     this.showsEarnings() ? ['twoSides', 'earnings'] : ['twoSides'],
