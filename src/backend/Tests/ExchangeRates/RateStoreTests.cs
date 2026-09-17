@@ -168,6 +168,34 @@ public class RateStoreTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
+    public async Task A_row_whose_code_the_enum_no_longer_has_is_skipped_and_the_rest_still_load()
+    {
+        // The external writer may keep sending the retired coin quotes. The column stores names, and
+        // materialising "CEYREK_ESKI" would throw — failing every instrument in the shared snapshot, not
+        // just the coin. The store must never select such a row.
+        await using var db = fixture.CreateContext();
+
+        await db.ExchangeRates.ExecuteDeleteAsync();
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO [ExchangeRates] ([Provider], [CurrencyCode], [SourceSymbol], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate])
+            VALUES (1, N'CEYREK_ESKI', N'CEYREK_ESKI', 10690, 10806, {Now}, {Now})
+            """
+        );
+        db.ExchangeRates.Add(Row(Provider.Harem, CurrencyCode.HAS_ALTIN, 4850m, secondsAgo: 3));
+        await db.SaveChangesAsync();
+
+        var snapshot = await new RateStore(db, new FixedTimeProvider(Now)).LoadAsync(
+            WindowMinutes,
+            RowsPerPair,
+            CancellationToken.None
+        );
+
+        Assert.Equal(2, await db.ExchangeRates.CountAsync());
+        Assert.Equal(4850m, Assert.Single(snapshot).Value.Latest.BuyingPrice);
+    }
+
+    [RequiresDockerFact]
     public async Task The_reading_carries_the_symbol_it_was_read_from()
     {
         // The one part of the pipeline no price could reveal: a rate from the wrong symbol looks

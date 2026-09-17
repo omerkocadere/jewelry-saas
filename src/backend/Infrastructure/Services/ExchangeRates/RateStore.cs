@@ -27,9 +27,10 @@ public sealed record StoredRate(ExchangeRate Latest, decimal? Baseline);
 /// reaches.
 /// </para>
 /// <para><b>Unknown symbols cannot take the feed down.</b> The join is driven from our own enums
-/// outwards, so a symbol the writer invented is never selected. Reading one would throw while
-/// materialising the shared snapshot and fail <i>every</i> instrument at once — silver, dollars,
-/// coins — not merely the unknown row.</para>
+/// outwards, so a symbol the writer invented — or one this enum has since dropped, like the coin
+/// quotes the writer may still send — is never selected. Reading one would throw while materialising
+/// the shared snapshot and fail <i>every</i> instrument at once — gold, silver, dollars — not merely the
+/// unknown row.</para>
 /// </remarks>
 public sealed class RateStore(IApplicationDbContext dbContext, TimeProvider timeProvider)
 {

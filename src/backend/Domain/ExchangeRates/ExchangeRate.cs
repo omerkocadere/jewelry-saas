@@ -37,7 +37,7 @@ public class ExchangeRate : BaseEntity<int>
 
     /// <summary>
     /// The provider's own name for the instrument this row was read from — <c>ALTIN</c>,
-    /// <c>GUMUSTRY</c>, <c>CEYREK_ESKI</c>. Null when the writer doesn't record it.
+    /// <c>GUMUSTRY</c>, <c>KULCEALTIN</c>. Null when the writer doesn't record it.
     /// </summary>
     /// <remarks>
     /// Nothing reads this to price anything; <see cref="CurrencyCode"/> is what the app matches on.

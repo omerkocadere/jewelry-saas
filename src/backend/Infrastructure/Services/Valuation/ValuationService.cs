@@ -141,8 +141,7 @@ internal sealed class ValuationService(
     ///
     /// <para>Always priced off the lira quote and cross-converted: <see cref="CurrencyCode.GRAM_USD"/>/
     /// <see cref="CurrencyCode.GRAM_EUR"/> exist as their own direct quotes, but this method doesn't
-    /// read them — a document in another currency converts at the ordinary cross-rate, same as the
-    /// coins.</para>
+    /// read them — a document in another currency converts at the ordinary cross-rate.</para>
     /// </remarks>
     private async Task<Result<ValuationResult>> ValueBullionAsync(
         ValuableRef asset,

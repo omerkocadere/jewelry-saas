@@ -13,7 +13,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// </summary>
 /// <remarks>
 /// <para><b>One database read serves a whole request, and usually a burst of them.</b> A product list
-/// prices dozens of rows and the status screen asks about twenty-six instruments; each of those used
+/// prices dozens of rows and the status screen asks about fourteen instruments; each of those used
 /// to be a question. Instead the newest readings for every pair are loaded once into an immutable
 /// snapshot, memoised for the request and shared process-wide for
 /// <see cref="ExchangeRateOptions.SnapshotCacheTtlSeconds"/>, and every method here answers from it.</para>

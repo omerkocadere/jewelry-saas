@@ -15,7 +15,7 @@ namespace KuyumSmart.Domain.ExchangeRates;
 /// <remarks>
 /// <para><b>Both sides, unlike <see cref="MetalRate"/>.</b> Scrap needs only one, because the shop's
 /// buying and selling fineness are what separate the two sides of that trade. Anything the shop does
-/// not re-fine has no fineness to apply — a minted coin, a 24-karat bar — and there the market's two
+/// not re-fine has no fineness to apply — a stamped bar, a gram of silver — and there the market's two
 /// sides <i>are</i> the two sides of the trade.</para>
 /// </remarks>
 public sealed record Quote(decimal Buy, decimal Sell, Provider Source, DateTimeOffset AsOf)

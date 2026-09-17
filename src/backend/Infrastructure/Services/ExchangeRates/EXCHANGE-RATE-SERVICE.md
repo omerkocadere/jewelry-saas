@@ -30,7 +30,7 @@ the plumbing.
 ```
 Domain/ExchangeRates/            pure — no DB, no options, no I/O
   ExchangeRate        the stored row
-  CurrencyCode        every instrument a feed quotes (26 members)
+  CurrencyCode        every instrument a feed quotes (14 members; coins are not among them)
   Provider            Harem = 1, Secondary = 2 — value order is priority order
   ProviderStatus      Valid / Anomalous / Missing
   RatePairs           metal + currency -> CurrencyCode; cross-pair + direction
@@ -138,7 +138,7 @@ built by casting an enum to `int`.
 
 Two layers, both in `ExchangeRateService`:
 
-1. **Per request** — a field, so the twenty-six instruments the status screen asks about cost one
+1. **Per request** — a field, so the fourteen instruments the status screen asks about cost one
    read between them.
 2. **Process-wide** — `HybridCache` for `SnapshotCacheTtlSeconds`. It also collapses a stampede: on a
    cold cache one request loads and the rest wait on it.

@@ -8,7 +8,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// <param name="RateDate">When the market moved, as the feed reports it — not when we looked.</param>
 /// <param name="SourceSymbol">
 /// The provider's own name for the instrument this was read from — <c>ALTIN</c>, <c>GUMTRY</c>,
-/// <c>TEK_ESKI</c>, or the pair a derived cross came out of.
+/// <c>KULCEALTIN</c>, or the pair a derived cross came out of.
 /// </param>
 /// <remarks>
 /// <b><see cref="SourceSymbol"/> is carried, not dropped.</b> It is what
@@ -48,6 +48,11 @@ public sealed record FeedQuote(
 /// one and <c>DOVIZ</c> in the other. The grouping is the provider's presentation and it moves. The
 /// symbol is the identifier and it does not.</para>
 ///
+/// <para><b>The coin quotes are not read at all.</b> The payload prices every sarrafiye in lira per
+/// piece, plain and again under <c>DS_</c>-prefixed variants, but a coin is valued from the shop's own
+/// has multipliers at the has altın rate. A symbol missing from the table below is simply skipped, so
+/// the feed may keep sending them.</para>
+///
 /// <para>Pure and total — no clock, no database, no HTTP. That is what lets the unit trap be pinned by
 /// tests that need none of those, and it is why this lives apart from whoever fetches the payload.</para>
 /// </remarks>
@@ -55,18 +60,6 @@ public static class HaremFeedMapper
 {
     /// <summary>Feed symbols that are already a per-gram or per-unit price for a pair we store.</summary>
     /// <remarks>
-    /// <para>Minted coins sit here too: they are quoted per piece in lira, which is already the unit
-    /// stored, so they need no conversion and no separate pass. Three carry the provider's name for
-    /// our coin — <c>TEK</c> is the full coin, <c>ATA5</c> the beşibirlik, and gremse is spelled with
-    /// an extra e.</para>
-    ///
-    /// <para><b>Only the plain coin symbols.</b> The payload also carries <c>DS_</c>-prefixed rows
-    /// restating the same coins as a has-gram equivalent, a workmanship figure, or a mirror of the
-    /// price. Two captures disagreed about which of those exist and what they hold: one had both an
-    /// <c>_alis</c> and a <c>_satis</c> variant, the other only <c>_satis</c>, and some <c>_TL_</c>
-    /// rows held a gram figure where others held lira. The plain symbol was present and consistent in
-    /// both, and its bid/ask already say everything the counter needs.</para>
-    ///
     /// <para><b><c>AYAR22</c>, <c>AYAR14</c> are their own retail tier, not scrap.</b> They quote
     /// finished 22K and 14K gram gold and go straight to <see cref="CurrencyCode.AYAR_22"/> /
     /// <see cref="CurrencyCode.AYAR_14"/> with no fineness multiplier — a third and fourth
@@ -95,20 +88,6 @@ public static class HaremFeedMapper
         ["USDTRY"] = CurrencyCode.USD_TRY,
         ["EURTRY"] = CurrencyCode.EUR_TRY,
         ["EURUSD"] = CurrencyCode.EUR_USD,
-
-        // Sarrafiye — TRY per coin. No reşat or hamit: the provider does not quote them.
-        ["CEYREK_ESKI"] = CurrencyCode.CEYREK_ESKI,
-        ["CEYREK_YENI"] = CurrencyCode.CEYREK_YENI,
-        ["YARIM_ESKI"] = CurrencyCode.YARIM_ESKI,
-        ["YARIM_YENI"] = CurrencyCode.YARIM_YENI,
-        ["TEK_ESKI"] = CurrencyCode.TAM_ESKI,
-        ["TEK_YENI"] = CurrencyCode.TAM_YENI,
-        ["ATA_ESKI"] = CurrencyCode.ATA_ESKI,
-        ["ATA_YENI"] = CurrencyCode.ATA_YENI,
-        ["GREMESE_ESKI"] = CurrencyCode.GREMSE_ESKI,
-        ["GREMESE_YENI"] = CurrencyCode.GREMSE_YENI,
-        ["ATA5_ESKI"] = CurrencyCode.ATA5_ESKI,
-        ["ATA5_YENI"] = CurrencyCode.ATA5_YENI,
     };
 
     /// <summary>

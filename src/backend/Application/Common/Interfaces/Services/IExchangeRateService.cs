@@ -66,8 +66,9 @@ public interface IExchangeRateService
     /// freshness window, or zeroed by the provider — outcomes a shop sees often. The counter's
     /// response is the same for all three: no price is offered and the seller types one.</para>
     ///
-    /// <para>Used for anything the shop trades as a finished article — a minted coin, a stamped bar —
-    /// where the market's own bid and ask are the two prices. Scrap goes through
+    /// <para>Used for anything the shop trades as a finished article at the market's price — a stamped
+    /// bar, a gram of silver — where the market's own bid and ask are the two prices. A minted coin is
+    /// not one of them: it is priced from the shop's has multipliers at the has altın rate. Scrap goes through
     /// <see cref="GetMetalRatesAsync"/> instead: there the shop's own buying and selling fineness
     /// supply the spread, and applying the market's on top would charge it twice.</para>
     /// </remarks>

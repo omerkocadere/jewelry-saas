@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.ExchangeRates.GetStatus;
 /// </summary>
 /// <remarks>
 /// Per-feed detail is SuperAdmin-only. <c>ExchangeRateService</c> is request-scoped over a shared
-/// snapshot, so the twenty-six instruments below cost one database read between them.
+/// snapshot, so the fourteen instruments below cost one database read between them.
 /// </remarks>
 public record GetExchangeRateStatusQuery : IQuery<ExchangeRateStatusDto>;
 
@@ -51,8 +51,8 @@ public partial class GetExchangeRateStatusQueryHandler(
 
             // Sequential, never Task.WhenAll: IExchangeRateService resolves through the scoped
             // IApplicationDbContext, which is not thread-safe. Today every one of these resolves from
-            // the snapshot the two awaits above primed, so the fan-out bought nothing and cost 26 state
-            // machines; the day one of them misses, twenty-six tasks would race one DbContext.
+            // the snapshot the two awaits above primed, so the fan-out bought nothing and cost 14 state
+            // machines; the day one of them misses, fourteen tasks would race one DbContext.
             List<RateItem> allRates = [];
 
             if (isSuperAdmin)
