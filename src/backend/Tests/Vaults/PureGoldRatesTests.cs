@@ -80,12 +80,12 @@ public class PureGoldRatesTests
     /// <summary>
     /// <b>Declare everything before reading anything.</b> The first read settles that currency for
     /// the whole unit of work, so a declaration arriving afterwards cannot change what was already
-    /// sealed with it.
+    /// valued with it.
     /// </summary>
     /// <remarks>
     /// Loud rather than harmless, because the shape that produced it was invisible: a handler
     /// declaring inside a retried transaction lambda declared a second time on the second attempt,
-    /// believing its typed rate was in force over rows already sealed without it.
+    /// believing its typed rate was in force over figures already worked out without it.
     /// </remarks>
     [Fact]
     public async Task ADeclarationAfterTheCurrencyWasRead_IsRefused()

@@ -85,9 +85,10 @@ public static class VaultMovementTypeExtensions
     /// document or a transfer.
     /// </summary>
     /// <remarks>
-    /// The three that are left are the ones only a person knows: what the drawer started with, money
-    /// put in, money taken out. A tender typed straight onto a drawer would be value with no document
-    /// behind it — nothing to show the customer, and nothing to reverse when the document is cancelled.
+    /// The four that are left are the ones only a person knows: what the drawer started with, money put
+    /// in, money taken out, and money the shop spent. A tender typed straight onto a drawer would be value
+    /// with no document behind it — nothing to show the customer, and nothing to reverse when the
+    /// document is cancelled.
     /// </remarks>
     public static bool IsRecordableByHand(this VaultMovementType type) =>
         type

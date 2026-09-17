@@ -151,9 +151,9 @@ public class AssetFoldTests
     /// Money at the bank is reported, and is never folded into the drawers' cash.
     /// </summary>
     /// <remarks>
-    /// <para>The two share one carrying cost in fine gold — that is the whole reason an account is a
-    /// vault — and this screen is not where that shows. Here the question is what is <i>where</i>: one
-    /// of these a person opens and counts, the other they read off a statement. Added together under
+    /// <para>Both are the shop's money — that is the whole reason an account is a vault — but here the
+    /// question is what is <i>where</i>: one of these a person opens and counts, the other they read off
+    /// a statement. Added together under
     /// "kasadaki para" the figure is one no morning count can ever agree with, and the seller would be
     /// the one holding the difference.</para>
     ///

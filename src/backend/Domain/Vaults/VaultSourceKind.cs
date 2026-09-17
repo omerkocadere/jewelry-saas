@@ -17,7 +17,14 @@ public enum VaultSourceKind
     /// <summary>A transfer between two drawers.</summary>
     VaultTransfer = 2,
 
-    /// <summary>A count session that found a difference.</summary>
+    /// <summary>A count session. Retired as a writer: nothing records it any more.</summary>
+    /// <remarks>
+    /// A count used to settle its differences into the drawer with movements of its own; it now records
+    /// the difference on the sheet and moves nothing, so no new movement carries this kind. The member
+    /// stays, and its number stays reserved, because rows written before that change still hold 3 —
+    /// dropping it would leave them naming nothing, and reusing it would make them name something they
+    /// were not.
+    /// </remarks>
     VaultCount = 3,
 
     /// <summary>

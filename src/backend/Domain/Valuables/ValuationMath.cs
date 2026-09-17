@@ -9,8 +9,9 @@ namespace KuyumSmart.Domain.Valuables;
 /// this valuable</b>: sterling, a coin no provider carries, or any of them during an outage.
 /// </param>
 /// <param name="Amount">
-/// <paramref name="UnitPrice"/> × quantity, in the display currency. What posts to a drawer and a
-/// ledger. <c>null</c> whenever <paramref name="UnitPrice"/> is.
+/// <paramref name="UnitPrice"/> × quantity, in the display currency — the figure the counter is quoted,
+/// and the shop's standard a fiş line's price is judged against. <c>null</c> whenever
+/// <paramref name="UnitPrice"/> is.
 /// </param>
 /// <param name="PureGoldGrams">
 /// Fine metal that physically moved, at <b>nominal</b> fineness — not at whatever fineness was paid

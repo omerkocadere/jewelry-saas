@@ -10,8 +10,8 @@ namespace KuyumSmart.Tests.Vaults;
 /// </summary>
 /// <remarks>
 /// <para><b>A bank account is a <c>Vault</c> in the model and is not a kasa at the counter.</b> The
-/// first half is load-bearing — it is what gives money one carrying cost wherever it is kept. The
-/// second half is what a jeweler sees: a çekmece is opened and counted, an account is read off a
+/// first half is load-bearing — it is what gives card and havale money a balance and a history at all.
+/// The second half is what a jeweler sees: a çekmece is opened and counted, an account is read off a
 /// statement, and no screen should offer one where the other belongs.</para>
 ///
 /// <para><b>That split used to live nowhere.</b> It was remembered at each call site, and forgotten at

@@ -8,11 +8,11 @@ namespace KuyumSmart.Tests.Vaults;
 /// What separates a drawer from a bank account, and what does not.
 /// </summary>
 /// <remarks>
-/// <para>The two are one entity because the cost model never asked which vault a valuable was in —
-/// quantity lives in a place, cost belongs to the shop. So the seal, the never-negative balance, the
-/// movement history, transfers and counts all apply to a bank account unchanged, and the only things
-/// worth pinning are the three that differ: where it stands, what it is denominated in, and what it
-/// will take.</para>
+/// <para>The two are one entity because a holding is a holding: a lira at the bank and a lira in the
+/// çekmece are the same valuable, and the shop owns both. So the never-negative balance, the movement
+/// history, transfers and counts all apply to a bank account unchanged, and the only things worth
+/// pinning are the three that differ: where it stands, what it is denominated in, and what it will
+/// take.</para>
 ///
 /// <para>Pinned on the entity rather than on a handler because there were three writers and the
 /// fourth would have been the one that forgot.</para>
@@ -110,9 +110,9 @@ public class VaultKindTests
     }
 
     /// <summary>
-    /// Sterling may be carried on a customer's cari and can enter no holding: nothing prices it in fine
-    /// gold, so every arrival would be refused as uncosted — and one that slipped through would make
-    /// <c>CarryingUnitCost</c> answer nothing for lira-at-the-bank for good.
+    /// Sterling may be carried on a customer's cari and can enter no holding: nothing values it in has,
+    /// so every door money comes in by refuses it, and an account in it could never take its own
+    /// currency.
     /// </summary>
     [Fact]
     public void AnAccountInAMoneyNothingCanPrice_IsRefusedAtTheDoor()

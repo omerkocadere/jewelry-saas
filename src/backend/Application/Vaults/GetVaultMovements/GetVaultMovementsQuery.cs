@@ -228,15 +228,20 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
                 customer.CustomerId,
                 customer.FullName
             ),
-            // Manual by design, and VaultCount, which no longer writes a movement; a source whose row
-            // has since been deleted by accident —
-            // the label is what the link is for, and inventing one would send the reader nowhere.
+            // Manual by design, and VaultCount, which no longer writes a movement. A source whose row
+            // has since been deleted by accident gets nothing either: the label is what the link is for,
+            // and inventing one would send the reader nowhere.
             _ => null,
         };
     }
 
     private static List<int> SourceIds(PaginatedList<VaultMovementDto> page, VaultSourceKind kind) =>
-        [.. page.Items.Where(m => m.SourceKind == kind && m.SourceId != null).Select(m => m.SourceId!.Value).Distinct()];
+        [
+            .. page
+                .Items.Where(m => m.SourceKind == kind && m.SourceId != null)
+                .Select(m => m.SourceId!.Value)
+                .Distinct(),
+        ];
 
     /// <summary>Fills the "kalan" column by counting back from what the drawer holds now.</summary>
     /// <remarks>

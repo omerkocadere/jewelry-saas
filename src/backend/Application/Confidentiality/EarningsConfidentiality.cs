@@ -9,10 +9,12 @@ namespace KuyumSmart.Application.Confidentiality;
 /// <remarks>
 /// <para><b>One component per role gate, every read path.</b> This is the one place that decides what
 /// <c>ICurrentUser.CanSeeEarnings</c> hides, as <c>ProductConfidentiality</c> is for
-/// <c>CanSeeProductCost</c>; a handler reads the flag and hands it over, nothing more. Written as a <c>showsProfit ? x : y</c> per field it was fourteen
-/// independent copies of one decision; after that, the day summary and the customer card each gated
-/// their has by hand again — and a field somebody forgets does not fail, it ships. Every shape this gate governs is redacted here, and the allow-list test beside
-/// it names each one, so a figure added to any of them is either named as readable or withheld.</para>
+/// <c>CanSeeProductCost</c>; a handler reads the flag and hands it over, nothing more. Written as a
+/// <c>showsProfit ? x : y</c> per field it was fourteen independent copies of one decision; after that,
+/// the day summary and the customer card each gated their has by hand again — and a field somebody
+/// forgets does not fail, it ships. Every shape this gate governs is redacted here, and the allow-list
+/// test beside it names each one, so a figure added to any of them is either named as readable or
+/// withheld.</para>
 ///
 /// <para><b>Beside the features, not under one.</b> It redacts a fiş, a period of fişler and a
 /// customer's fişler, so it lives at the nearest folder all three share. Not in

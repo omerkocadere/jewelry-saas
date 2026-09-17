@@ -27,8 +27,8 @@ namespace KuyumSmart.Application.Sales.GetVaultRailTakings;
 /// <para><b>The rails have a balance of their own now, and it is on another screen.</b> A card settles
 /// into a bank account, which is a vault, so its money has a balance the way a çekmece's does — just
 /// not on <i>this</i> card, which belongs to a drawer somebody stands at. What is at the bank is asked
-/// on Varlıklarım and on the account's own Kasa card; what came through this drawer's terminal today
-/// is asked here.</para>
+/// on Varlıklarım and Banka Hesapları (<c>GetBankAccountBalancesQuery</c>); what came through this
+/// drawer's terminal today is asked here.</para>
 /// </remarks>
 public sealed record GetVaultRailTakingsQuery : IQuery<IReadOnlyList<VaultRailTakingsDto>>, ITenantScoped;
 

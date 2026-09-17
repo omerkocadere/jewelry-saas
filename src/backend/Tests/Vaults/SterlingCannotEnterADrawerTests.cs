@@ -109,7 +109,9 @@ public class SterlingCannotEnterADrawerTests
     [Fact]
     public async Task ASterlingCollectionIntoADrawer_IsRefusedAtTheUnitField()
     {
-        var result = await new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidateAsync(Entry(SettlementUnit.GBP));
+        var result = await new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidateAsync(
+            Entry(SettlementUnit.GBP)
+        );
 
         result.ShouldHaveValidationErrorFor(x => x.Unit).WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
     }
@@ -121,7 +123,9 @@ public class SterlingCannotEnterADrawerTests
     [Fact]
     public async Task ASterlingCollectionNamingNoDrawer_Passes()
     {
-        var result = await new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidateAsync(Entry(SettlementUnit.GBP, vaultId: null));
+        var result = await new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidateAsync(
+            Entry(SettlementUnit.GBP, vaultId: null)
+        );
 
         result.ShouldNotHaveValidationErrorFor(x => x.Unit);
     }
@@ -130,7 +134,9 @@ public class SterlingCannotEnterADrawerTests
     [Fact]
     public async Task ASterlingPaymentOutOfADrawer_Passes()
     {
-        var result = await new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidateAsync(Entry(SettlementUnit.GBP, CurrentAccountEntryType.Payment));
+        var result = await new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidateAsync(
+            Entry(SettlementUnit.GBP, CurrentAccountEntryType.Payment)
+        );
 
         result.ShouldNotHaveValidationErrorFor(x => x.Unit);
     }
@@ -205,7 +211,9 @@ public class SterlingCannotEnterADrawerTests
             .WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
     }
 
-    /// <summary>A card in a money the shop can price is untouched — the rule is the currency, not the instrument.</summary>
+    /// <summary>
+    /// A card in a money the shop can price is untouched — the rule is the currency, not the instrument.
+    /// </summary>
     [Theory]
     [InlineData(TenderKind.CreditCard)]
     [InlineData(TenderKind.BankTransfer)]
